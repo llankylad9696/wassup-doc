@@ -1,0 +1,910 @@
+{
+    "schema":  "claim-ledger.v1",
+    "topic":  "Hoover Dam + Lake Mead",
+    "access_date":  "2026-09-24",
+    "status_definitions":  {
+                               "verified":  "Directly supported by the cited primary or official institutional source at the stated locator.",
+                               "disputed":  "A relevant primary source conflicts with another source or the supplied figure; retain the qualification and do not choose a single unqualified version.",
+                               "unverifiable":  "The proposition or rights status could not be established from accessible primary evidence; do not narrate as fact."
+                           },
+    "status_counts":  {
+                          "verified":  30,
+                          "disputed":  3,
+                          "unverifiable":  4
+                      },
+    "claims":  [
+                   {
+                       "id":  "C01",
+                       "status":  "verified",
+                       "claim":  "Hoover Dam is 726.4 ft structural height, 1,244 ft long along the crest, and 660 ft wide at the base.",
+                       "safe_wording":  "The concrete arch-gravity dam rises 726.4 feet from foundation rock to crest roadway; its crest is 1,244 feet long and its base is 660 feet wide.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S01",
+                                           "source_url":  "https://www.usbr.gov/projects/index.php?id=122",
+                                           "quoted_passage":  "726.4 feet high and 1,244 feet long",
+                                           "locator":  "Overview; General/Dimensions table: Structural Height, Crest Length, Base Width",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation project data",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S01",
+                                           "source_url":  "https://www.usbr.gov/projects/index.php?id=122",
+                                           "quoted_passage":  "Base Width | 660 ft",
+                                           "locator":  "General table, Base Width row",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C02",
+                       "status":  "verified",
+                       "claim":  "The dam contains about 3.25 million cubic yards of concrete; the dam plus powerplant and appurtenant works used about 4.36 million cubic yards (rounded to 4.4 million in a newer Reclamation sheet).",
+                       "safe_wording":  "The dam alone contains about 3.25 million cubic yards of concrete; the dam and associated works together are about 4.36 million cubic yards, often rounded to 4.4 million.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S16",
+                                           "source_url":  "https://www.usbr.gov/lc/region/pao/faq.html",
+                                           "quoted_passage":  "Three and one-quarter million cubic yards",
+                                           "locator":  "Hoover Dam FAQ, “How much concrete is in the dam?”",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S16",
+                                           "source_url":  "https://www.usbr.gov/lc/region/pao/faq.html",
+                                           "quoted_passage":  "4,360,000 cubic yards of concrete",
+                                           "locator":  "Same answer; dam, powerplant, and appurtenant works",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S01",
+                                           "source_url":  "https://www.usbr.gov/projects/index.php?id=122",
+                                           "quoted_passage":  "4.4 million cubic yards",
+                                           "locator":  "Overview; project material total",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C03",
+                       "status":  "verified",
+                       "claim":  "The first concrete was placed June 6, 1933; the last concrete in the dam was placed May 29, 1935.",
+                       "safe_wording":  "Concrete placement in the dam ran from June 6, 1933, to May 29, 1935.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S02",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/damfaqs.html",
+                                           "quoted_passage":  "June 6, 1933 ... May 29, 1935",
+                                           "locator":  "FAQ, answer on first and last dam concrete",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C04",
+                       "status":  "verified",
+                       "claim":  "Four diversion tunnels were excavated to 56 ft and lined to a 50-ft diameter; their combined length is 15,946 ft; diversion began through the two Arizona tunnels on November 14, 1932.",
+                       "safe_wording":  "Four tunnels around the site carried the Colorado River while the dam was built; each was excavated 56 feet wide, lined to 50 feet, and all four totalled 15,946 feet.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S03",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html",
+                                           "quoted_passage":  "four 50-foot-diameter tunnels ... 15,946 feet ... excavated to 56 feet",
+                                           "locator":  "FAQ, “How was the river diverted during dam construction?”",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S03",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html",
+                                           "quoted_passage":  "November 14, 1932",
+                                           "locator":  "Same answer; first diversion through Arizona tunnels",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C05",
+                       "status":  "verified",
+                       "claim":  "Concrete heat was removed through more than 582 miles of embedded 1-in steel pipe; the refrigeration plant could produce 1,000 tons of ice per 24 hours.",
+                       "safe_wording":  "Workers circulated ice water through more than 582 miles of embedded one-inch pipe; the refrigeration plant could make 1,000 tons of ice in a day.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S02",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/damfaqs.html",
+                                           "quoted_passage":  "582 miles of 1-inch steel pipe",
+                                           "locator":  "FAQ, heat-dissipation answer",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S02",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/damfaqs.html",
+                                           "quoted_passage":  "1,000 tons of ice in 24 hours",
+                                           "locator":  "Same answer",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C06",
+                       "status":  "verified",
+                       "claim":  "Reclamation reports 21,000 total workers over the job, averaging 3,500, with a peak daily workforce of 5,218 in June 1934.",
+                       "safe_wording":  "Reclamation says 21,000 men worked on the dam over the project; 3,500 was the average workforce and 5,218 the peak day in June 1934.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S02",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/damfaqs.html",
+                                           "quoted_passage":  "21,000 men worked on the dam",
+                                           "locator":  "FAQ, employment answer; full answer also provides average, peak, month",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C07",
+                       "status":  "verified",
+                       "claim":  "John L. Savage was chief design engineer; Walker R. Young was the Reclamation construction engineer; Frank T. Crowe was the Six Companies construction superintendent.",
+                       "safe_wording":  "Savage led design, Young supervised construction for Reclamation, and Crowe led construction for Six Companies.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "John L. Savage, Chief Design Engineer",
+                                           "locator":  "Project history, design and site-supervision sections",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation history",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "Frank T. Crowe, General Superintendent",
+                                           "locator":  "Construction section",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C08",
+                       "status":  "verified",
+                       "claim":  "Reclamation’s specific on-site industrial-fatality count is 96, excluding illness deaths such as heat, pneumonia, or heart trouble.",
+                       "safe_wording":  "Reclamation’s on-site industrial count is 96; it excludes deaths from illnesses and other non-industrial causes.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S04",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fatal.html",
+                                           "quoted_passage":  "official number ... is 96",
+                                           "locator":  "Fatalities at Hoover Dam, intro, line 26",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation historical essay citing project histories",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C09",
+                       "status":  "disputed",
+                       "claim":  "The often-repeated 112 deaths figure is not the same scope as Reclamation’s on-site industrial count; Reclamation says broad versions can include pre-authorization survey deaths and non-construction deaths, while a legacy history page repeats 112 as construction-related accidents or illness.",
+                       "safe_wording":  "Some Reclamation material says 112 under a broader accidents-or-illness scope; its fatality essay explains why that broad tally is not the on-site industrial count of 96.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S04",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fatal.html",
+                                           "quoted_passage":  "some sources cite the number of deaths as 112",
+                                           "locator":  "Fatalities at Hoover Dam, explanation of varying counts, line 23",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "One-hundred and twelve men died",
+                                           "locator":  "Legacy history article, closing project summary",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation legacy history",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C10",
+                       "status":  "verified",
+                       "claim":  "No workers are buried in the dam’s concrete; Reclamation states that none are buried there and describes monitored block placement that made this virtually impossible.",
+                       "safe_wording":  "The story that workers were buried in Hoover Dam is false; Reclamation says no one is buried in the concrete.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S04",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fatal.html",
+                                           "quoted_passage":  "No one is buried in Hoover Dam",
+                                           "locator":  "Fatalities at Hoover Dam, introduction, lines 19–21",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C11",
+                       "status":  "verified",
+                       "claim":  "Six Companies submitted the winning construction contract bid of $48,890,995.",
+                       "safe_wording":  "The Six Companies construction contract was awarded on a bid of $48,890,995; do not label that figure as the total project cost.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "winning bid was $48,890,995",
+                                           "locator":  "Hoover history, construction contract section",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation history",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C12",
+                       "status":  "verified",
+                       "claim":  "The Boulder Canyon Project Act authorized aggregate appropriations not exceeding $165 million for the purposes of the Act.",
+                       "safe_wording":  "Congress set a $165 million aggregate appropriation ceiling for the Act’s purposes; it is not an audited final expenditure.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S17",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g1000/pdfiles/bcpact.pdf",
+                                           "quoted_passage":  "not exceeding in the aggregate $165,000,000",
+                                           "locator":  "Boulder Canyon Project Act, section 3, PDF page 2 / lines 57–59",
+                                           "source_tier":  "Tier 1 — enacted federal statute, hosted by Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C13",
+                       "status":  "verified",
+                       "claim":  "Using annual-average CPI-U, the $48,890,995 1931 bid is about $1.036 billion in 2025 purchasing-power dollars; the $165 million ceiling is about $3.495 billion.",
+                       "safe_wording":  "A CPI-U purchasing-power comparison puts the bid near $1.04 billion and the Act’s maximum authorization near $3.49 billion in 2025 dollars; neither is a modern replacement cost.",
+                       "calculation":  "value_2025 = nominal_value × (CPI-U annual average 2025 / CPI-U annual average 1931) = nominal_value × (321.943 / 15.2).",
+                       "support":  [
+                                       {
+                                           "source_id":  "S22",
+                                           "source_url":  "https://www.bls.gov/regions/mid-atlantic/data/consumerpriceindexannualandsemiannual_table.htm",
+                                           "quoted_passage":  "2025 annual average: 321.943",
+                                           "locator":  "CPI-U annual table, U.S. city average, 2025 annual average row",
+                                           "source_tier":  "Tier 1 — Bureau of Labor Statistics",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S23",
+                                           "source_url":  "https://www.bls.gov/cpi/tables/supplemental-files/historical-cpi-u-202312.pdf",
+                                           "quoted_passage":  "1931 ... 15.2",
+                                           "locator":  "Historical CPI-U table, annual average column, 1931 row",
+                                           "source_tier":  "Tier 1 — Bureau of Labor Statistics",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ],
+                       "access_date":  "2026-09-24"
+                   },
+                   {
+                       "id":  "C14",
+                       "status":  "verified",
+                       "claim":  "The facility has 17 main turbines; Reclamation describes historical capacity up to 2,074 MW, with drought having reduced generation by about 30% in its 2026 release.",
+                       "safe_wording":  "Hoover has 17 main turbine units. Its power output changes with lake level and unit availability; Reclamation’s 2026 release says drought has reduced generation about 30%.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S24",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/powerfaq.html",
+                                           "quoted_passage":  "17 main turbines",
+                                           "locator":  "Hydropower FAQ, plant capacity answer",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S25",
+                                           "source_url":  "https://www.usbr.gov/newsroom/news-release/5340",
+                                           "quoted_passage":  "up to 2,074 megawatts",
+                                           "locator":  "2026 power reliability release, historical capacity paragraph",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation current release",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S25",
+                                           "source_url":  "https://www.usbr.gov/newsroom/news-release/5340",
+                                           "quoted_passage":  "generation has decreased by about 30%",
+                                           "locator":  "Same paragraph",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C15",
+                       "status":  "verified",
+                       "claim":  "The 2022 Reclamation capacity sheet lists 30.167 million acre-feet total capacity at 1,229 ft, 25.614 million acre-feet active capacity between 950 and 1,229 ft, and 28.945 million acre-feet at 1,221.4 ft in the older FAQ.",
+                       "safe_wording":  "State the elevation and data vintage with every storage number: the 2022 allocation sheet gives 30.167 MAF at 1,229 ft; the older FAQ gives 28.945 MAF at 1,221.4 ft.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S07",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
+                                           "quoted_passage":  "Total capacity ... 30,167,000",
+                                           "locator":  "PDF p.2, capacity allocations table; maximum water surface elevation 1,229.0 ft",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation capacity allocation sheet",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S07",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
+                                           "quoted_passage":  "Active capacity ... 25,614,000",
+                                           "locator":  "Same table; estimated minimum power pool note",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S26",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/lakefaqs.html",
+                                           "quoted_passage":  "28,945,000 acre-feet",
+                                           "locator":  "Lake Mead FAQ, “How much water will Lake Mead hold?” at elevation 1,221.4 ft",
+                                           "source_tier":  "Tier 1 — older Reclamation FAQ, last updated 2015",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C16",
+                       "status":  "verified",
+                       "claim":  "Reclamation’s annual high/low table lists Lake Mead’s highest annual elevation as 1,225.85 ft on July 24, 1983.",
+                       "safe_wording":  "Reclamation’s annual table records the 1983 high at 1,225.85 feet on July 24.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S08",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g4000/lakemead_line.pdf",
+                                           "quoted_passage":  "24-Jul 2200 ... 1225.85",
+                                           "locator":  "One-page Lake Mead Annual High and Low Elevations table, 1983 row, High columns",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation annual extrema table",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C17",
+                       "status":  "disputed",
+                       "claim":  "The topic note’s 2022 low of 1,040.71 ft conflicts with Reclamation’s current annual table, which reports 1,040.50 ft on July 28, 2022.",
+                       "safe_wording":  "Use 1,040.50 feet as the figure in Reclamation’s current annual-extrema table, and leave the 1,040.71-foot alternative unresolved unless its station/datum is established.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S08",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g4000/lakemead_line.pdf",
+                                           "quoted_passage":  "28-Jul 2300 ... 1040.50",
+                                           "locator":  "One-page annual extrema table, 2022 row, Low columns",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ],
+                       "conflict_note":  "The supplied topic research cites 1,040.71 ft from secondary reporting. No matching primary station/datum record was located in this pass."
+                   },
+                   {
+                       "id":  "C18",
+                       "status":  "verified",
+                       "claim":  "Reclamation’s current-year daily table reports 1,038.5 ft on September 16, 2026; the report is provisional and can be revised, so the all-time-record label is not final.",
+                       "safe_wording":  "Reclamation’s provisional daily table shows 1,038.5 feet on September 16, 2026—below its 2022 annual-table low, pending year-end quality review.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S09",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g4000/riverops/HOVR_FB_CurrentYear_Daily.html",
+                                           "quoted_passage":  "provisional records ... subject to change",
+                                           "locator":  "Notice above current-year table; table last updated Sep. 23, 2026",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation daily hydrologic record",
+                                           "confidence":  "high for posted value; provisional for finality",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S09",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g4000/riverops/HOVR_FB_CurrentYear_Daily.html",
+                                           "quoted_passage":  "1038.5",
+                                           "locator":  "September column, day 16 row; end-of-period primary reading in feet",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high for posted value; provisional",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C19",
+                       "status":  "verified",
+                       "claim":  "The 2022 capacity sheet lowered the estimated minimum power pool to 950 ft after turbine replacements; the 2027–28 guidelines say hydropower cannot be produced below that elevation.",
+                       "safe_wording":  "The wide-head turbines moved the estimated minimum power pool from 1,050 to 950 feet; below 950 feet, Reclamation says Hoover cannot generate hydropower.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S07",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
+                                           "quoted_passage":  "New top of inactive pool: 950 feet",
+                                           "locator":  "PDF p.1 key information; minimum power pool update",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "below this elevation hydropower can no longer be produced",
+                                           "locator":  "PDF p.7, section 5.3 operations below 950 ft",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation final operating guideline",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C20",
+                       "status":  "verified",
+                       "claim":  "Reclamation lists the top of Lake Mead dead storage at elevation 895 ft; this is not the same as the 950-ft estimated minimum power pool.",
+                       "safe_wording":  "The top of dead storage is listed at 895 feet, 55 feet below the estimated 950-foot minimum power pool.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S07",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
+                                           "quoted_passage":  "Top of Dead ... 895.0",
+                                           "locator":  "PDF p.2 capacity allocation diagram/table",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C21",
+                       "status":  "verified",
+                       "claim":  "The 1922 Compact divides consumptive use between Upper and Lower Basins at 7.5 MAF each, and does not allocate fixed amounts to individual states.",
+                       "safe_wording":  "The 1922 Compact split basin use, not individual state quotas: 7.5 million acre-feet to each basin, with a further Lower Basin provision under the Compact.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S16",
+                                           "source_url":  "https://www.usbr.gov/lc/region/pao/faq.html",
+                                           "quoted_passage":  "7,500,000 acre-feet of water per year",
+                                           "locator":  "Colorado River FAQ, water-apportionment answer",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S16",
+                                           "source_url":  "https://www.usbr.gov/lc/region/pao/faq.html",
+                                           "quoted_passage":  "did not apportion water to any State",
+                                           "locator":  "Same FAQ, state-apportionment answer",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C22",
+                       "status":  "verified",
+                       "claim":  "The 1928 Act’s lower-basin arrangement and later Supreme Court decree produce baseline mainstem quantities of California 4.4 MAF, Arizona 2.8 MAF, and Nevada 0.3 MAF, subject to the governing laws and shortage rules.",
+                       "safe_wording":  "The familiar Lower Basin mainstem baseline is California 4.4, Arizona 2.8, and Nevada 0.3 million acre-feet; it does not describe every current delivery, tribal right, or shortage condition.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S16",
+                                           "source_url":  "https://www.usbr.gov/lc/region/pao/faq.html",
+                                           "quoted_passage":  "California ... 4,400,000 ... Arizona 2,800,000 ... Nevada ... 300,000",
+                                           "locator":  "Colorado River FAQ, 1962 Supreme Court allocation summary",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S17",
+                                           "source_url":  "https://www.usbr.gov/lc/region/g1000/pdfiles/bcpact.pdf",
+                                           "quoted_passage":  "Nevada 300,000 acre-feet ... Arizona 2,800,000 acre-feet",
+                                           "locator":  "Boulder Canyon Project Act, section 4(a), PDF pages 2–3",
+                                           "source_tier":  "Tier 1 — enacted federal statute",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C23",
+                       "status":  "verified",
+                       "claim":  "The Upper Colorado River Basin Compact gives Arizona 50,000 acre-feet per year and divides the remaining Upper Basin apportionment 51.75% to Colorado, 11.25% to New Mexico, 23% to Utah, and 14% to Wyoming.",
+                       "safe_wording":  "The 1948 Upper Basin Compact assigns Arizona a fixed 50,000 acre-feet and divides the remainder by stated percentages among Colorado, New Mexico, Utah, and Wyoming.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S18",
+                                           "source_url":  "https://www.ose.nm.gov/Compacts/UpperColoradoRiver/PDF/Upper_Colorado_River_Basin_Compact.pdf",
+                                           "quoted_passage":  "Arizona ... 50,000 acre-feet ... Colorado ... 51.75 percent ... Wyoming ... 14 percent",
+                                           "locator":  "Upper Colorado River Basin Compact, Article III(a), PDF text",
+                                           "source_tier":  "Tier 1 — state-published compact text",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C24",
+                       "status":  "verified",
+                       "claim":  "The 1944 U.S.–Mexico Water Treaty guarantees Mexico 1.5 MAF annually and permits additional surplus deliveries to a maximum total of 1.7 MAF under the treaty’s conditions.",
+                       "safe_wording":  "The treaty guarantees 1.5 million acre-feet annually to Mexico; surplus conditions can raise the total to 1.7 million.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S19",
+                                           "source_url":  "https://www.ibwc.gov/wp-content/uploads/2022/11/1944Treaty.pdf",
+                                           "quoted_passage":  "guaranteed annual quantity of 1,500,000 acre-feet",
+                                           "locator":  "1944 Treaty, Article 10(a), PDF p.21",
+                                           "source_tier":  "Tier 1 — treaty text, hosted by IBWC",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S19",
+                                           "source_url":  "https://www.ibwc.gov/wp-content/uploads/2022/11/1944Treaty.pdf",
+                                           "quoted_passage":  "not to exceed 1,700,000 acre-feet",
+                                           "locator":  "Article 10(b), PDF pp.21–22",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C25",
+                       "status":  "verified",
+                       "claim":  "On August 21, 2026, Interior issued a 2027–36 adaptive Decision Framework after the seven Basin States failed to reach consensus on long-term operations.",
+                       "safe_wording":  "On August 21, Interior adopted a ten-year adaptive operating framework; the seven states had not reached a long-term consensus.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S12",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/P26_RecordofDecision_Final.pdf",
+                                           "quoted_passage":  "consensus on long-term operations has not been reached",
+                                           "locator":  "ROD PDF p.1, lines 43–49",
+                                           "source_tier":  "Tier 1 — final federal Record of Decision",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S12",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/P26_RecordofDecision_Final.pdf",
+                                           "quoted_passage":  "adopts the Decision Framework",
+                                           "locator":  "ROD PDF p.2, 2027–2036 framework paragraph",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C26",
+                       "status":  "verified",
+                       "claim":  "The 2027–36 ROD does not set specific shortage volumes, distributions, or conservation activities without consensus; these are to be established through subsequent operating guidelines.",
+                       "safe_wording":  "The ROD provides a framework and sideboards; it does not itself settle specific long-term state shortage distributions.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S12",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/P26_RecordofDecision_Final.pdf",
+                                           "quoted_passage":  "does not adopt specific operational provisions",
+                                           "locator":  "ROD PDF pp.4–5, lines 163–184",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C27",
+                       "status":  "verified",
+                       "claim":  "Separate final 2027–28 guidelines provide 6.25 MAF/year for Lower Division consumptive use, a 1.25 MAF reduction from normal, with AZ 2.04 MAF, CA 3.96 MAF, NV 250,000 acre-feet and respective cuts of 760,000 / 440,000 / 50,000 acre-feet; state figures depend on implementing agreement(s), with federal fallback under applicable law.",
+                       "safe_wording":  "The two-year guideline calls for a 1.25 million acre-foot annual Lower Division reduction, apportioned among the states under an implementing agreement or federal determination under law.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "6.25 maf ... reduction of 1.25 maf",
+                                           "locator":  "Guidelines PDF p.7, section 5.3.A.1",
+                                           "source_tier":  "Tier 1 — final federal operating guideline",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "2.04 maf ... 3.96 maf ... 250,000 acre-feet",
+                                           "locator":  "PDF p.7, section 5.3.A.2",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "760,000 af ... 440,000 af ... 50,000 af",
+                                           "locator":  "Same section; stated state reductions",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "implementing agreement(s)",
+                                           "locator":  "PDF p.7, sections 5.3.A.2–3",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C28",
+                       "status":  "verified",
+                       "claim":  "Minute 334, signed September 2, 2026, is a U.S.–Mexico Colorado River cooperation agreement through December 31, 2028; Reclamation describes shared water-use reductions, salinity management, new water-source evaluation, and desalination.",
+                       "safe_wording":  "A separate U.S.–Mexico Minute 334 agreement runs through 2028 and covers shared reductions and other cooperative measures; do not collapse it into the U.S. state operating guidelines.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S20",
+                                           "source_url":  "https://www.ibwc.gov/minutes/",
+                                           "quoted_passage":  "Colorado River Basin Cooperative Measures Through December 31, 2028",
+                                           "locator":  "IBWC Minutes index, Minute 334 entry and approval record",
+                                           "source_tier":  "Tier 1 — International Boundary and Water Commission",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S21",
+                                           "source_url":  "https://www.usbr.gov/newsroom/news-release/5410",
+                                           "quoted_passage":  "including shared water use reductions",
+                                           "locator":  "Reclamation/Interior release, Sep. 9, 2026",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C29",
+                       "status":  "verified",
+                       "claim":  "Reclamation confirmed a routine-maintenance cableway carriage movement prompted the July 27, 2026 visitor closure; dam and powerhouse stayed in normal operation, repairs were completed, and visitors returned July 31.",
+                       "safe_wording":  "A cableway carriage shifted unexpectedly during routine maintenance; the dam and powerplant stayed operational and visitors returned July 31.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S14",
+                                           "source_url":  "https://www.usbr.gov/newsroom/news-release/5379",
+                                           "quoted_passage":  "moved unexpectedly",
+                                           "locator":  "Initial visitor-closure release, Jul. 28, 2026",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation event release",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S14",
+                                           "source_url":  "https://www.usbr.gov/newsroom/news-release/5379",
+                                           "quoted_passage":  "continue to operate normally",
+                                           "locator":  "Same release, opening paragraph",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S15",
+                                           "source_url":  "https://www.usbr.gov/newsroom/news-release/5382",
+                                           "quoted_passage":  "reopen to visitors Friday, July 31",
+                                           "locator":  "Reopening release, Jul. 30, 2026",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation event release",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C30",
+                       "status":  "unverifiable",
+                       "claim":  "The July 2026 news release does not establish the manufacture date or whether the specific carriage/components involved were the original 1930s parts, even though an older FAQ says the 150-ton cableway was used during construction and was still used when needed.",
+                       "safe_wording":  "Call it the Hoover Dam cableway system; do not say the original cable or original components failed.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S14",
+                                           "source_url":  "https://www.usbr.gov/newsroom/news-release/5379",
+                                           "quoted_passage":  "150-ton cableway system",
+                                           "locator":  "Release describing the 2026 incident; no component age stated",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high for system capacity; no age finding",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S24",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/powerfaq.html",
+                                           "quoted_passage":  "The cableway is still used when necessary",
+                                           "locator":  "FAQ on construction-era powerplant machinery transport",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation; last update not shown in excerpt",
+                                           "confidence":  "medium for historic system continuity; not proof of component age in 2026",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C31",
+                       "status":  "unverifiable",
+                       "claim":  "The proposition that the 1922 Compact was explicitly based on exactly 16.4 MAF of natural annual flow is not established by the Compact text or reviewed primary sources; Reclamation’s 2026 model appendix reports natural-flow averages of 14.6 MAF over 1906–2024, 13.0 MAF over 1988–2024, and 12.4 MAF over 2000–2024.",
+                       "safe_wording":  "Do not narrate an exact 16.4 MAF “design assumption” as established. If needed, say the 1922 Compact apportioned use, while later observed/modelled natural flows average less over the cited periods.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S16",
+                                           "source_url":  "https://www.usbr.gov/lc/region/pao/faq.html",
+                                           "quoted_passage":  "did not apportion water to any State",
+                                           "locator":  "FAQ, state-apportionment answer; no 16.4 MAF assumption stated",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high for legal scope; non-mention does not prove no negotiation estimate",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S27",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/draft-eis/docs/vol-2/P26-DEIS-Appendix-F.pdf",
+                                           "quoted_passage":  "14.6 MAF 1906–2024",
+                                           "locator":  "Final EIS Appendix F, natural flow statistics",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation hydrology appendix",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C32",
+                       "status":  "verified",
+                       "claim":  "Reclamation documents that some Colorado River Basin tribes have unquantified rights and claims, and that specific quantities may be unavailable for technical and political reasons; they must not be treated as zero.",
+                       "safe_wording":  "Some tribal rights remain unquantified; unquantified does not mean no right or no water demand.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S28",
+                                           "source_url":  "https://www.usbr.gov/lc/region/programs/crbstudy/TechMemoC/TMCreport.pdf",
+                                           "quoted_passage":  "a number of tribes in the Basin have unquantified rights and claims",
+                                           "locator":  "Colorado River Basin Water Supply and Demand Study, Technical Memo C, section 4.4.6 Tribal",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation technical report",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C33",
+                       "status":  "verified",
+                       "claim":  "NPS states that part of Hualapai ancestral homelands lies within what is now Lake Mead National Recreation Area.",
+                       "safe_wording":  "The reservoir landscape is also an Indigenous homeland; NPS notes that part of Hualapai ancestral territory lies within the present recreation area.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S29",
+                                           "source_url":  "https://home.nps.gov/articles/000/home-malinda-powskey.htm",
+                                           "quoted_passage":  "a portion now lie within Lake Mead National Recreation Area",
+                                           "locator":  "NPS feature on Hualapai knowledge and ancestral homelands",
+                                           "source_tier":  "Tier 1 — National Park Service cultural-history source",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C34",
+                       "status":  "verified",
+                       "claim":  "NPS describes archaeological evidence of Native American cultures in the Lake Mead NRA region 8,000–10,000 years ago; use this as regional archaeological evidence, not a claim that one present-day tribe alone occupied the whole area.",
+                       "safe_wording":  "NPS archaeological summaries describe people living in the region thousands of years before the reservoir; avoid assigning all early evidence to one modern nation.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S30",
+                                           "source_url":  "https://www.nps.gov/lake/learn/historyculture/index.htm",
+                                           "quoted_passage":  "8,000 to 10,000 years ago",
+                                           "locator":  "NPS Lake Mead NRA History \u0026 Culture page, opening history text",
+                                           "source_tier":  "Tier 1 — National Park Service",
+                                           "confidence":  "high for NPS statement; archaeological framing should remain regional",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C35",
+                       "status":  "unverifiable",
+                       "claim":  "The FDR Presidential Library provides a digitized 21-minute recording listed as the September 30, 1935 Boulder Dam dedication, but the page’s general copyright note does not establish that this exact master is public domain or cleared for commercial rebroadcast.",
+                       "safe_wording":  "Use as a research/listening candidate only; do not clear it as PD until the specific recording rights are confirmed.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S31",
+                                           "source_url":  "https://www.fdrlibrary.org/utterancesfdr",
+                                           "quoted_passage":  "Dedication of Boulder Dam (21 min)",
+                                           "locator":  "Recorded Speeches and Utterances table, 1935/09/30 row; Library IDs 65-9:3-7 etc.",
+                                           "source_tier":  "Tier 1 — Franklin D. Roosevelt Presidential Library \u0026 Museum",
+                                           "confidence":  "high for provenance and availability; low/unsettled for reuse rights",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S31",
+                                           "source_url":  "https://www.fdrlibrary.org/utterancesfdr",
+                                           "quoted_passage":  "Most materials ... duplicated for reference purposes",
+                                           "locator":  "Page copyright note; commercial rebroadcast caveat follows",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high that rights require item-level review",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C36",
+                       "status":  "unverifiable",
+                       "claim":  "The accessible official Minute 334 release confirms shared reductions but does not specify a numerical Mexico reduction. A reported exact acre-foot figure was not independently verified against a readable signed primary text in this pass.",
+                       "safe_wording":  "Describe the agreement’s scope without assigning a numerical reduction until the signed minute is read at the relevant article/table.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S21",
+                                           "source_url":  "https://www.usbr.gov/newsroom/news-release/5410",
+                                           "quoted_passage":  "shared water use reductions",
+                                           "locator":  "Release, Sep. 9, 2026; agreement summary",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation/Interior release",
+                                           "confidence":  "high for general scope; no numeric volume stated",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S20",
+                                           "source_url":  "https://www.ibwc.gov/minutes/",
+                                           "quoted_passage":  "Minute 334",
+                                           "locator":  "IBWC minutes page, signed minute link; PDF available as scan but text could not be reliably extracted",
+                                           "source_tier":  "Tier 1 — International Boundary and Water Commission",
+                                           "confidence":  "low for exact reduction amount until manual read",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C37",
+                       "status":  "disputed",
+                       "claim":  "Reclamation pages differ on the contractor’s notice-to-proceed date: the project history says April 16, 1931; the official chronology says April 20, 1931.",
+                       "safe_wording":  "Use “April 1931” unless the signed contract notice is checked; the award itself was March 11, 1931.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "order to proceed was issued on April 16, 1931",
+                                           "locator":  "Hoover history construction contract section",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation history",
+                                           "confidence":  "high as printed, conflicting",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S06",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/articles/chrono.html",
+                                           "quoted_passage":  "notice to proceed April 20th",
+                                           "locator":  "Chronology, 1931 entry",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation chronology",
+                                           "confidence":  "high as printed, conflicting",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   }
+               ]
+}

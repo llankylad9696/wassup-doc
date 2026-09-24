@@ -1,0 +1,288 @@
+{
+    "schema":  "visuals-plan-inputs.v1",
+    "topic":  "Hoover Dam + Lake Mead",
+    "access_date":  "2026-09-24",
+    "coordinate_reference":  "WGS84 decimal degrees [latitude, longitude] unless otherwise noted",
+    "coordinates":  {
+                        "dam":  {
+                                    "label":  "Hoover Dam / USBR Lake Mead station",
+                                    "lat":  36.0163,
+                                    "lon":  -114.7374,
+                                    "confidence":  "high; USBR RISE coordinates",
+                                    "source_url":  "https://data.usbr.gov/catalog/4370",
+                                    "notes":  "USBR project site gives lon -114.7372; RISE catalog gives -114.7374. Differences are small and likely reflect point/rounding choices. Use one documented point consistently."
+                                },
+                        "lake_mead_map_anchor":  {
+                                                     "label":  "Approximate Lake Mead center for map label only",
+                                                     "lat":  36.15,
+                                                     "lon":  -114.45,
+                                                     "confidence":  "approximate cartographic anchor, not an official gauging coordinate",
+                                                     "source_url":  "https://www.usgs.gov/media/images/map-colorado-river-basin",
+                                                     "notes":  "Lake Mead is a long, branched reservoir polygon; use a current hydrography geometry for fill/shoreline. Place its text label using the rendered polygon centroid, not this point."
+                                                 },
+                        "las_vegas":  {
+                                          "label":  "Las Vegas city-center map anchor",
+                                          "lat":  36.1699,
+                                          "lon":  -115.1398,
+                                          "confidence":  "approximate city-center point for cartography",
+                                          "source_url":  "https://www.usbr.gov/projects/index.php?id=122",
+                                          "notes":  "USBR project page locates Hoover Dam about 35 miles southeast of Las Vegas. Use a Census/GNIS place geometry for production map accuracy."
+                                      },
+                        "basin_state_capital_anchors":  [
+                                                            {
+                                                                "state":  "Arizona",
+                                                                "capital":  "Phoenix",
+                                                                "lat":  33.4484,
+                                                                "lon":  -112.0740,
+                                                                "use":  "approximate label anchor"
+                                                            },
+                                                            {
+                                                                "state":  "California",
+                                                                "capital":  "Sacramento",
+                                                                "lat":  38.5816,
+                                                                "lon":  -121.4944,
+                                                                "use":  "approximate label anchor"
+                                                            },
+                                                            {
+                                                                "state":  "Colorado",
+                                                                "capital":  "Denver",
+                                                                "lat":  39.7392,
+                                                                "lon":  -104.9903,
+                                                                "use":  "approximate label anchor"
+                                                            },
+                                                            {
+                                                                "state":  "Nevada",
+                                                                "capital":  "Carson City",
+                                                                "lat":  39.1638,
+                                                                "lon":  -119.7674,
+                                                                "use":  "approximate label anchor"
+                                                            },
+                                                            {
+                                                                "state":  "New Mexico",
+                                                                "capital":  "Santa Fe",
+                                                                "lat":  35.6870,
+                                                                "lon":  -105.9378,
+                                                                "use":  "approximate label anchor"
+                                                            },
+                                                            {
+                                                                "state":  "Utah",
+                                                                "capital":  "Salt Lake City",
+                                                                "lat":  40.7608,
+                                                                "lon":  -111.8910,
+                                                                "use":  "approximate label anchor"
+                                                            },
+                                                            {
+                                                                "state":  "Wyoming",
+                                                                "capital":  "Cheyenne",
+                                                                "lat":  41.1400,
+                                                                "lon":  -104.8202,
+                                                                "use":  "approximate label anchor"
+                                                            }
+                                                        ],
+                        "basin_geometry":  {
+                                               "recommendation":  "Use USGS or Reclamation Upper/Lower Colorado River Basin polygon data and current state polygons; do not infer basin footprint from capital anchors.",
+                                               "public_domain_reference_map":  "https://www.usgs.gov/media/images/map-colorado-river-basin",
+                                               "coordinate_schema_reference":  "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html"
+                                           }
+                    },
+    "elevation_series":  {
+                             "series_name":  "Lake Mead elevation annual high/low plus current provisional daily point",
+                             "vertical_unit":  "feet; Reclamation Lake Mead elevation record",
+                             "annual_source_url":  "https://www.usbr.gov/lc/region/g4000/lakemead_line.pdf",
+                             "current_daily_source_url":  "https://www.usbr.gov/lc/region/g4000/riverops/HOVR_FB_CurrentYear_Daily.html",
+                             "method":  "Use full annual high/low table for 1935–2025. Add separately styled 2026 daily observation; do not connect it as finalized annual record. Do not interpolate annual highs/lows as daily readings.",
+                             "selected_points":  [
+                                                     {
+                                                         "date":  "1935-02-03",
+                                                         "value_ft":  673.50,
+                                                         "series":  "annual_low",
+                                                         "status":  "historical source table"
+                                                     },
+                                                     {
+                                                         "date":  "1935-07-31",
+                                                         "value_ft":  928.45,
+                                                         "series":  "annual_high",
+                                                         "status":  "historical source table"
+                                                     },
+                                                     {
+                                                         "date":  "1941-07-30",
+                                                         "value_ft":  1220.46,
+                                                         "series":  "annual_high",
+                                                         "status":  "historical source table"
+                                                     },
+                                                     {
+                                                         "date":  "1983-07-24",
+                                                         "time_local":  "22:00",
+                                                         "value_ft":  1225.85,
+                                                         "series":  "annual_high",
+                                                         "status":  "highest annual value in posted table"
+                                                     },
+                                                     {
+                                                         "date":  "2000-01-10",
+                                                         "value_ft":  1214.14,
+                                                         "series":  "annual_high",
+                                                         "status":  "historical source table"
+                                                     },
+                                                     {
+                                                         "date":  "2022-07-28",
+                                                         "time_local":  "23:00",
+                                                         "value_ft":  1040.50,
+                                                         "series":  "annual_low",
+                                                         "status":  "current Reclamation annual table; conflicts with 1040.71 secondary/topic figure"
+                                                     },
+                                                     {
+                                                         "date":  "2025-08-08",
+                                                         "time_local":  "02:00",
+                                                         "value_ft":  1054.03,
+                                                         "series":  "annual_low",
+                                                         "status":  "current Reclamation annual table"
+                                                     },
+                                                     {
+                                                         "date":  "2026-09-16",
+                                                         "value_ft":  1038.5,
+                                                         "series":  "daily_observation",
+                                                         "status":  "provisional; current report last updated 2026-09-23"
+                                                     }
+                                                 ],
+                             "reference_elevations_ft":  [
+                                                             {
+                                                                 "elevation":  1229.0,
+                                                                 "label":  "maximum water surface / 2022 capacity-sheet total"
+                                                             },
+                                                             {
+                                                                 "elevation":  1221.4,
+                                                                 "label":  "spillway gates, raised; older FAQ capacity datum"
+                                                             },
+                                                             {
+                                                                 "elevation":  1219.64,
+                                                                 "label":  "top of joint-use pool"
+                                                             },
+                                                             {
+                                                                 "elevation":  950.0,
+                                                                 "label":  "estimated minimum power pool / top of inactive pool after wide-head turbines"
+                                                             },
+                                                             {
+                                                                 "elevation":  895.0,
+                                                                 "label":  "top of dead storage"
+                                                             }
+                                                         ],
+                             "capacity_sheet_url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
+                             "capacity_million_acre_feet":  {
+                                                                "total_at_1229_ft":  30.167,
+                                                                "live":  27.620,
+                                                                "active_950_to_1229_ft":  25.614,
+                                                                "inactive_895_to_950_ft":  2.006,
+                                                                "dead":  2.547,
+                                                                "older_faq_total_at_1221_4_ft":  28.945
+                                                            },
+                             "conversion":  {
+                                                "1_acre_foot_m3":  1233.48184,
+                                                "1_acre_foot_us_gallons":  325851.4
+                                            }
+                         },
+    "allocation_chart_inputs":  {
+                                    "compact_basins_million_acre_feet_per_year":  {
+                                                                                      "upper":  7.5,
+                                                                                      "lower":  7.5,
+                                                                                      "note":  "1922 Compact basin-level quantities; Lower Basin has a further Compact provision. Not state quotas."
+                                                                                  },
+                                    "lower_division_baseline_million_acre_feet_per_year":  {
+                                                                                               "Arizona":  2.8,
+                                                                                               "California":  4.4,
+                                                                                               "Nevada":  0.3
+                                                                                           },
+                                    "upper_compact":  {
+                                                          "Arizona_fixed_acre_feet":  50000,
+                                                          "Colorado_percent_remaining":  51.75,
+                                                          "New_Mexico_percent_remaining":  11.25,
+                                                          "Utah_percent_remaining":  23.0,
+                                                          "Wyoming_percent_remaining":  14.0
+                                                      },
+                                    "mexico_treaty_million_acre_feet_per_year":  {
+                                                                                     "guaranteed":  1.5,
+                                                                                     "surplus_total_max":  1.7
+                                                                                 },
+                                    "guidelines_2027_2028":  {
+                                                                 "lower_division_total":  6.25,
+                                                                 "normal_to_shortage_reduction":  1.25,
+                                                                 "Arizona":  2.04,
+                                                                 "California":  3.96,
+                                                                 "Nevada":  0.25,
+                                                                 "condition":  "Lower Basin implementing agreement(s); federal fallback under applicable law if agreements incomplete"
+                                                             }
+                                },
+    "visual_candidates":  [
+                              {
+                                  "id":  "media_archival_film_01",
+                                  "source_id":  "S32",
+                                  "url":  "https://archive.org/details/BoulderD1931",
+                                  "beat":  "1931 setup / Boulder City / construction beginning",
+                                  "rights":  "Internet Archive labels Usage: Public Domain; verify exact film master and soundtrack against co-producer history."
+                              },
+                              {
+                                  "id":  "media_haer_01",
+                                  "source_id":  "S34",
+                                  "url":  "https://www.loc.gov/item/nv0244/",
+                                  "beat":  "engineering detail / modern condition / HAER drawings and captions",
+                                  "rights":  "No known restrictions on U.S.-government-made images; copied-source images may have restrictions."
+                              },
+                              {
+                                  "id":  "media_nara_concrete_01",
+                                  "source_id":  "S38",
+                                  "url":  "https://hoover.archives.gov/galleries/pouring-concrete",
+                                  "beat":  "first forms, mixing plant, cooling plant",
+                                  "rights":  "Federal archive images; verify each item record."
+                              },
+                              {
+                                  "id":  "media_nasa_1984_2016",
+                                  "source_id":  "S40",
+                                  "url":  "https://science.nasa.gov/earth/earth-observatory/visualizing-the-highs-and-lows-of-lake-mead-88099/",
+                                  "beat":  "high/low satellite comparison",
+                                  "rights":  "NASA media guidance; verify item credit and any third-party mark."
+                              },
+                              {
+                                  "id":  "media_nasa_2000_2022",
+                                  "source_id":  "S41",
+                                  "url":  "https://science.nasa.gov/missions/landsat/mapping-reservoirs-for-better-water-management/",
+                                  "beat":  "recent bathtub-ring shoreline comparison",
+                                  "rights":  "NASA Earth Observatory/Lauren Dauphin image credit; preserve credit."
+                              },
+                              {
+                                  "id":  "media_usgs_basin_map",
+                                  "source_id":  "S43",
+                                  "url":  "https://www.usgs.gov/media/images/map-colorado-river-basin",
+                                  "beat":  "basin orientation map",
+                                  "rights":  "USGS source marks Public Domain."
+                              },
+                              {
+                                  "id":  "media_commons_concrete_01",
+                                  "source_id":  "S50",
+                                  "url":  "https://commons.wikimedia.org/wiki/File:Pourdam.jpg",
+                                  "beat":  "1934 concrete placement / block construction",
+                                  "rights":  "Commons labels PD-USGov; file page credits a Bureau of Reclamation photographer and gives date/source; preserve page credit and source photo ID."
+                              }
+                          ],
+    "procedural_3d_spec":  {
+                               "title":  "Hoover Dam cross-section — illustrative, not as-built engineering model",
+                               "source_dimensions_ft":  {
+                                                            "structural_height":  726.4,
+                                                            "crest_length":  1244,
+                                                            "base_width":  660
+                                                        },
+                               "source_url":  "https://www.usbr.gov/projects/index.php?id=122",
+                               "geometry":  [
+                                                "Create a canyon plan view with the dam crest as a shallow convex arch upstream-facing toward Lake Mead.",
+                                                "Use a simplified concrete section that widens from a 45-ft crest width to a 660-ft base width, with overall structural height 726.4 ft; mark that the profile is schematic because the source dimensions alone do not define the exact curved section.",
+                                                "Color upstream/reservoir face separately from downstream face; add animated waterline and horizontal elevation rules at 1,229, 1,219.64, 950, and 895 ft.",
+                                                "Optional explanatory cutaway: four intake towers feed penstocks/powerhouse; show diversion tunnels as historical dotted lines, not current bypass conduits."
+                                            ],
+                               "scale":  "Choose a consistent vertical/horizontal scale for comprehension; exaggeration must be disclosed as schematic.",
+                               "rights":  "Procedural geometry based on cited dimensions; no external model asset or license required."
+                           },
+    "map_cautions":  [
+                         "Use basin and state polygon layers for exact boundaries; capital coordinates are label anchors only.",
+                         "Lake Mead has no single meaningful point coordinate; build its shape from a current hydrography polygon or dated satellite scene.",
+                         "Keep USGS/Reclamation station location separate from a reservoir centroid label.",
+                         "Do not portray a map of the seven states as a complete water-rights map; overlay Tribe and Mexico context where the script discusses allocation."
+                     ]
+}

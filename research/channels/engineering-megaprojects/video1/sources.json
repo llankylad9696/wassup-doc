@@ -1,0 +1,733 @@
+{
+    "schema":  "source-register.v1",
+    "topic":  "Hoover Dam + Lake Mead",
+    "access_date":  "2026-09-24",
+    "source_tier_guide":  {
+                              "Tier 1":  "Primary government, statute, treaty, official data, or government archival record/official history.",
+                              "Tier 2":  "Institutional catalog or reputable preservation/archive metadata that supports media discovery or corroboration.",
+                              "Tier 3":  "Secondary contextual source; not used as sole authority for claim-ledger facts."
+                          },
+    "sources":  [
+                    {
+                        "id":  "S01",
+                        "title":  "Hoover Dam | Projects \u0026 Facilities",
+                        "url":  "https://www.usbr.gov/projects/index.php?id=122",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "project specification page",
+                        "locator":  "Overview; General and Dimensions tables",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C01",
+                                         "C02"
+                                     ],
+                        "notes":  "Provides coordinates, dimensions, type, water-pool elevations, and reservoir storage at a stated elevation."
+                    },
+                    {
+                        "id":  "S02",
+                        "title":  "Hoover Dam FAQs: dam construction",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/faqs/damfaqs.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "technical FAQ",
+                        "locator":  "Concrete dates, workforce, cooling, block construction",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C03",
+                                         "C05",
+                                         "C06"
+                                     ],
+                        "notes":  "Older Reclamation FAQ, last updated 2015; useful for historical construction details."
+                    },
+                    {
+                        "id":  "S03",
+                        "title":  "Hoover Dam FAQs: tunnels, towers, penstocks and spillways",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "technical FAQ",
+                        "locator":  "River diversion answer and tunnel re-use answers",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C04"
+                                     ],
+                        "notes":  "States excavated and lined tunnel dimensions separately."
+                    },
+                    {
+                        "id":  "S04",
+                        "title":  "Fatalities at Hoover Dam",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fatal.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "historical essay based on project histories",
+                        "locator":  "Intro paragraphs, lines 19–28",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C08",
+                                         "C09",
+                                         "C10"
+                                     ],
+                        "notes":  "Most useful official explanation of the 96/112 discrepancy and concrete burial myth."
+                    },
+                    {
+                        "id":  "S05",
+                        "title":  "Hoover Dam project history",
+                        "url":  "https://www.usbr.gov/history/hoover.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official historical narrative",
+                        "locator":  "Construction contract, supervision, tunnel, dedication, and power sections",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C07",
+                                         "C09",
+                                         "C11",
+                                         "C37"
+                                     ],
+                        "notes":  "Legacy page; contains differing notice-to-proceed date and broad 112 death statement."
+                    },
+                    {
+                        "id":  "S06",
+                        "title":  "Hoover Dam chronology",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/articles/chrono.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official chronology",
+                        "locator":  "1931 and later year entries",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C37"
+                                     ],
+                        "notes":  "Lists April 20, 1931 notice to proceed, unlike the separate history page."
+                    },
+                    {
+                        "id":  "S07",
+                        "title":  "Lake Mead Reservoir Capacity Allocation (2022)",
+                        "url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "signed reservoir-capacity sheet",
+                        "locator":  "PDF pp.1–2; key information and capacity allocation diagram/table",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C15",
+                                         "C19",
+                                         "C20"
+                                     ],
+                        "notes":  "Uses 1,229-ft maximum water surface; details 950-ft estimated minimum power pool, inactive/dead storage, and capacity vintages."
+                    },
+                    {
+                        "id":  "S08",
+                        "title":  "Lake Mead Annual High and Low Elevations (1935–2025)",
+                        "url":  "https://www.usbr.gov/lc/region/g4000/lakemead_line.pdf",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "annual extrema table and chart",
+                        "locator":  "One-page PDF; 1983 and 2022 rows; reference-elevation block",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C16",
+                                         "C17"
+                                     ],
+                        "notes":  "Table includes source eras: hydrographic records, Watermaster logs, Hoover Dam Control Room; dead storage and spillway reference elevations."
+                    },
+                    {
+                        "id":  "S09",
+                        "title":  "Lake Mead current-year daily end-of-period elevation",
+                        "url":  "https://www.usbr.gov/lc/region/g4000/riverops/HOVR_FB_CurrentYear_Daily.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "provisional daily operations data",
+                        "locator":  "Report header and day-by-month elevation table",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C18"
+                                     ],
+                        "notes":  "Last updated 2026-09-23; agency explicitly marks current hydrologic data provisional and subject to revision."
+                    },
+                    {
+                        "id":  "S10",
+                        "title":  "24-Month Study",
+                        "url":  "https://www.usbr.gov/lc/region/g4000/24mo/",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "operations forecast archive",
+                        "locator":  "Study selection and monthly report archives",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Provides official Most Probable / Probable Minimum / Probable Maximum reservoir projections. Use the specific report date and scenario; forecasts are not observations."
+                    },
+                    {
+                        "id":  "S11",
+                        "title":  "USGS Water Data for the Nation: Lk Mead at Hoover Dam, AZ-NV (USBR-09421000)",
+                        "url":  "https://waterdata.usgs.gov/monitoring-location/USBR-09421000/all-graphs/",
+                        "publisher":  "U.S. Geological Survey / Bureau of Reclamation station record",
+                        "tier":  "Tier 1",
+                        "type":  "monitoring portal",
+                        "locator":  "Continuous data graphs page; station ID USBR-09421000",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Use as a discovery/graph source for the Hoover Dam reservoir record; check provider, parameter, datum, and current data status before export."
+                    },
+                    {
+                        "id":  "S12",
+                        "title":  "Record of Decision: Decision Framework for Colorado River Guidelines (2027–2036)",
+                        "url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/P26_RecordofDecision_Final.pdf",
+                        "publisher":  "Department of the Interior / Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "final agency decision",
+                        "locator":  "PDF pp.1–2 and 4–5; consensus, framework, and non-specific-shortage statements",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C25",
+                                         "C26"
+                                     ],
+                        "notes":  "Signed August 21, 2026; distinguishes broad sideboards from later operating guidelines."
+                    },
+                    {
+                        "id":  "S13",
+                        "title":  "Colorado River Guidelines for Coordinated Operations of Lake Powell and Lake Mead: Operating Years 2027 and 2028",
+                        "url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                        "publisher":  "Department of the Interior / Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "final operating guideline",
+                        "locator":  "PDF p.7, section 5.3.A; p.8 additional system conservation",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C19",
+                                         "C27"
+                                     ],
+                        "notes":  "Near-term state reductions and quantities are conditional on Lower Basin implementing agreement(s); legal fallback is specified."
+                    },
+                    {
+                        "id":  "S14",
+                        "title":  "Hoover Dam Visitor Closure Update",
+                        "url":  "https://www.usbr.gov/newsroom/news-release/5379",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official incident release",
+                        "locator":  "Release dated July 28, 2026; opening paragraphs and official statement",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C29",
+                                         "C30"
+                                     ],
+                        "notes":  "Describes July 2026 cableway maintenance issue; says dam and powerhouse operated normally and facility was not at risk."
+                    },
+                    {
+                        "id":  "S15",
+                        "title":  "Hoover Dam welcomes visitors back tomorrow",
+                        "url":  "https://www.usbr.gov/newsroom/news-release/5382",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official incident update",
+                        "locator":  "Release dated July 30, 2026; reopening and repair account",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C29"
+                                     ],
+                        "notes":  "Says visitors returned Friday, July 31, after repair; operations remained normal."
+                    },
+                    {
+                        "id":  "S16",
+                        "title":  "The Colorado River and Hoover Dam Facts and Figures",
+                        "url":  "https://www.usbr.gov/lc/region/pao/faq.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "agency facts and FAQ",
+                        "locator":  "Colorado River apportionment and Hoover Dam sections",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C02",
+                                         "C21",
+                                         "C22",
+                                         "C31"
+                                     ],
+                        "notes":  "Official summary of Compact basin allocation, state distribution, Mexican treaty quantity, dam dimensions, and concrete totals."
+                    },
+                    {
+                        "id":  "S17",
+                        "title":  "Boulder Canyon Project Act",
+                        "url":  "https://www.usbr.gov/lc/region/g1000/pdfiles/bcpact.pdf",
+                        "publisher":  "U.S. Congress (statute), hosted by Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "enacted federal statute",
+                        "locator":  "PDF p.2 section 3; PDF pp.2–3 section 4(a)",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C12",
+                                         "C22"
+                                     ],
+                        "notes":  "Primary legal text; $165m is an aggregate authorized appropriation ceiling, not a final cost."
+                    },
+                    {
+                        "id":  "S18",
+                        "title":  "Upper Colorado River Basin Compact",
+                        "url":  "https://www.ose.nm.gov/Compacts/UpperColoradoRiver/PDF/Upper_Colorado_River_Basin_Compact.pdf",
+                        "publisher":  "New Mexico Office of the State Engineer; compact text",
+                        "tier":  "Tier 1",
+                        "type":  "interstate compact text",
+                        "locator":  "Article III(a), PDF text",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C23"
+                                     ],
+                        "notes":  "Primary text of the 1948 Upper Colorado River Basin Compact."
+                    },
+                    {
+                        "id":  "S19",
+                        "title":  "Treaty between the United States and Mexico for the Utilization of Waters of the Colorado and Tijuana Rivers and of the Rio Grande (1944)",
+                        "url":  "https://www.ibwc.gov/wp-content/uploads/2022/11/1944Treaty.pdf",
+                        "publisher":  "International Boundary and Water Commission",
+                        "tier":  "Tier 1",
+                        "type":  "bilateral treaty text",
+                        "locator":  "Article 10(a)–(b), PDF pp.21–22",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C24"
+                                     ],
+                        "notes":  "Official English/Spanish treaty text."
+                    },
+                    {
+                        "id":  "S20",
+                        "title":  "IBWC Minutes",
+                        "url":  "https://www.ibwc.gov/minutes/",
+                        "publisher":  "International Boundary and Water Commission",
+                        "tier":  "Tier 1",
+                        "type":  "bilateral agreement index",
+                        "locator":  "Minute 334 entry and linked scanned English text",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C28",
+                                         "C36"
+                                     ],
+                        "notes":  "Minute 334 title is “Colorado River Basin Cooperative Measures Through December 31, 2028.” Scanned signed PDF needs visual/manual page verification for numerical terms."
+                    },
+                    {
+                        "id":  "S21",
+                        "title":  "Statement from the Department of the Interior — Signing of Minute 334 between the United States and Mexico on Colorado River Operations for 2027 and 2028",
+                        "url":  "https://www.usbr.gov/newsroom/news-release/5410",
+                        "publisher":  "Department of the Interior / Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official news release",
+                        "locator":  "Release dated September 9, 2026, paragraphs 1–4",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C28",
+                                         "C36"
+                                     ],
+                        "notes":  "Confirms signature date and general measures; does not state an acre-foot reduction volume."
+                    },
+                    {
+                        "id":  "S22",
+                        "title":  "CPI-U annual averages, U.S. city average",
+                        "url":  "https://www.bls.gov/regions/mid-atlantic/data/consumerpriceindexannualandsemiannual_table.htm",
+                        "publisher":  "U.S. Bureau of Labor Statistics",
+                        "tier":  "Tier 1",
+                        "type":  "official economic time series",
+                        "locator":  "Annual average CPI-U table, 2025 row",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C13"
+                                     ],
+                        "notes":  "2025 annual average index 321.943 on the 1982–84=100 base."
+                    },
+                    {
+                        "id":  "S23",
+                        "title":  "Historical Consumer Price Index for All Urban Consumers (CPI-U): U.S. city average, all items, by month",
+                        "url":  "https://www.bls.gov/cpi/tables/supplemental-files/historical-cpi-u-202312.pdf",
+                        "publisher":  "U.S. Bureau of Labor Statistics",
+                        "tier":  "Tier 1",
+                        "type":  "official historical time series",
+                        "locator":  "Historical annual-average column, 1931 row",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C13"
+                                     ],
+                        "notes":  "1931 annual average CPI-U 15.2. BLS calculator uses annual calendar-year averages."
+                    },
+                    {
+                        "id":  "S24",
+                        "title":  "Hoover Powerplant FAQs",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/faqs/powerfaq.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "facility technical FAQ",
+                        "locator":  "Powerplant capacity, annual generation, and construction cableway answers",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C14",
+                                         "C30"
+                                     ],
+                        "notes":  "Older FAQ gives 17 main turbines and states the construction-equipment cableway remained used when necessary; does not date individual current components."
+                    },
+                    {
+                        "id":  "S25",
+                        "title":  "Enhancing Hoover Dam’s Infrastructure and Energy Reliability",
+                        "url":  "https://www.usbr.gov/newsroom/news-release/5340",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "current agency release",
+                        "locator":  "Release paragraphs on turbine upgrades, elevations, and generation",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C14"
+                                     ],
+                        "notes":  "2026 agency account: older turbines sustain severe cavitation below 1,035 ft; wide-head units can work near 950 ft; historical maximum capacity up to 2,074 MW; generation down about 30%."
+                    },
+                    {
+                        "id":  "S26",
+                        "title":  "Hoover Dam FAQs: Lake Mead",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/faqs/lakefaqs.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "facility FAQ",
+                        "locator":  "High-water, storage, and capacity-allocation answers",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C15"
+                                     ],
+                        "notes":  "Older FAQ’s 28.945 MAF figure is explicitly at elevation 1,221.4 ft; last updated 2015."
+                    },
+                    {
+                        "id":  "S27",
+                        "title":  "Final EIS Appendix F: Hydrologic Modeling",
+                        "url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/draft-eis/docs/vol-2/P26-DEIS-Appendix-F.pdf",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "hydrology technical appendix",
+                        "locator":  "Natural-flow statistics and period averages",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C31"
+                                     ],
+                        "notes":  "Provides 1906–2024, 1988–2024 and 2000–2024 natural-flow averages; model statistics do not prove what negotiators assumed in 1922."
+                    },
+                    {
+                        "id":  "S28",
+                        "title":  "Colorado River Basin Water Supply and Demand Study: Technical Memo C",
+                        "url":  "https://www.usbr.gov/lc/region/programs/crbstudy/TechMemoC/TMCreport.pdf",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "agency technical report",
+                        "locator":  "Section 4.4.6 Tribal; Table C-5",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C32"
+                                     ],
+                        "notes":  "Documents unquantified tribal rights/claims and study limits on represented demand."
+                    },
+                    {
+                        "id":  "S29",
+                        "title":  "Mescal Agave Knife and Malinda Powskey",
+                        "url":  "https://home.nps.gov/articles/000/home-malinda-powskey.htm",
+                        "publisher":  "National Park Service",
+                        "tier":  "Tier 1",
+                        "type":  "official cultural-history feature",
+                        "locator":  "Paragraph on Hualapai ancestral homelands and Lake Mead NRA",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C33"
+                                     ],
+                        "notes":  "Culturally specific source; cite Hualapai people accurately and do not generalize their history to all basin tribes."
+                    },
+                    {
+                        "id":  "S30",
+                        "title":  "History \u0026 Culture — Lake Mead National Recreation Area",
+                        "url":  "https://www.nps.gov/lake/learn/historyculture/index.htm",
+                        "publisher":  "National Park Service",
+                        "tier":  "Tier 1",
+                        "type":  "official park history",
+                        "locator":  "Opening history text",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C34"
+                                     ],
+                        "notes":  "NPS archaeological summary identifies early cultures in the region; regional phrasing is important."
+                    },
+                    {
+                        "id":  "S31",
+                        "title":  "Recorded Speeches and Utterances of Franklin D. Roosevelt, 1920–1945",
+                        "url":  "https://www.fdrlibrary.org/utterancesfdr",
+                        "publisher":  "Franklin D. Roosevelt Presidential Library \u0026 Museum / NARA",
+                        "tier":  "Tier 1",
+                        "type":  "digitized archival audio catalog",
+                        "locator":  "1935/09/30 row, item IDs 65-9:3-7 etc.; copyright note near top",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C35"
+                                     ],
+                        "notes":  "The page streams/downloads a 21-minute dedication recording; its general rights note does not declare this item public domain or clear commercial rebroadcast."
+                    },
+                    {
+                        "id":  "S32",
+                        "title":  "Boulder Dam (Part I)",
+                        "url":  "https://archive.org/details/BoulderD1931",
+                        "publisher":  "U.S. Bureau of Reclamation in collaboration with Six Companies, Inc. and Babcock \u0026 Wilcox; Internet Archive / Prelinger Archives item",
+                        "tier":  "Tier 2 — archive catalog for media; production record is primary metadata",
+                        "type":  "sound moving image, 10:27",
+                        "locator":  "Internet Archive item metadata lines 200–244; usage field",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Item is tagged Public Domain by Internet Archive and describes the start of construction. NFPF catalog says related 1937 sound film copyright was not registered and names both government and private co-producers; inspect the exact part/master and soundtrack before final clearance."
+                    },
+                    {
+                        "id":  "S33",
+                        "title":  "Boulder Dam: The Pictorial Record of Man’s Conquest of the Colorado River",
+                        "url":  "https://www.filmpreservation.org/userfiles/image/PDFs/sponsored-2017-10-30.pdf",
+                        "publisher":  "National Film Preservation Foundation",
+                        "tier":  "Tier 2 — film-preservation catalog",
+                        "type":  "film catalog entry",
+                        "locator":  "PDF p.25, item 56",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Catalog describes ca.1937 sound film, sponsors/producers, and reports “Copyright not registered”; this is rights research, not a legal ruling."
+                    },
+                    {
+                        "id":  "S34",
+                        "title":  "Hoover Dam, Spanning Colorado River at Route 93, Boulder City, Clark County, NV (HAER NV-27)",
+                        "url":  "https://www.loc.gov/item/nv0244/",
+                        "publisher":  "Library of Congress Prints \u0026 Photographs Division / HAER",
+                        "tier":  "Tier 1 — federal archival record",
+                        "type":  "photo and documentation collection",
+                        "locator":  "Item record: 45 photos, 228 data pages, 8 caption pages; rights advisory",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Rights advisory: no known restrictions on images made by the U.S. Government; images copied from other sources may be restricted. For transfer/download avoid the www.loc.gov collection endpoint during its documented cooldown; asset delivery is available via tile.loc.gov/LoC Labs under the host budget."
+                    },
+                    {
+                        "id":  "S35",
+                        "title":  "Three construction workers painting Hoover Dam spillway steel plates",
+                        "url":  "https://www.loc.gov/item/2008676666/",
+                        "publisher":  "U.S. Bureau of Reclamation photo in Library of Congress Prints \u0026 Photographs Division",
+                        "tier":  "Tier 1 — government photo record",
+                        "type":  "photograph",
+                        "locator":  "Item record, title/creator/rights advisory",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "LoC rights advisory says no known restrictions on publication. Confirm scan provenance and credit item-level metadata."
+                    },
+                    {
+                        "id":  "S36",
+                        "title":  "Boulder Dam construction overview, ca. 1933",
+                        "url":  "https://www.loc.gov/item/2004680467/",
+                        "publisher":  "Library of Congress Prints \u0026 Photographs Division",
+                        "tier":  "Tier 1 — federal archive record",
+                        "type":  "photograph",
+                        "locator":  "Item record, Rights Advisory",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "LoC explicitly marks rights status not evaluated; not a cleared candidate without additional rights research."
+                    },
+                    {
+                        "id":  "S37",
+                        "title":  "Historic Views — Hoover Dam Photo Gallery",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/gallery/historicviews.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1 — government photo source",
+                        "type":  "photo gallery",
+                        "locator":  "Construction-era image captions and lab contact",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Gallery includes Black Canyon before construction, high scalers, tunnels, cofferdams, foundation, powerhouse, and 1935 dam views. Page does not state a blanket item-specific license; confirm federal creation/provenance or clear with Reclamation photo lab."
+                    },
+                    {
+                        "id":  "S38",
+                        "title":  "Pouring the Concrete — Herbert Hoover Presidential Library and Museum",
+                        "url":  "https://hoover.archives.gov/galleries/pouring-concrete",
+                        "publisher":  "Herbert Hoover Presidential Library and Museum / NARA",
+                        "tier":  "Tier 1 — federal presidential library archive",
+                        "type":  "photograph gallery",
+                        "locator":  "Dated 1933–34 image captions; collection record numbers",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Strong dated construction images, including the concrete plant and first forms. NARA says many federal images are public domain but item restrictions vary; check item record/credit before use."
+                    },
+                    {
+                        "id":  "S39",
+                        "title":  "Workers on the Job — Herbert Hoover Presidential Library and Museum",
+                        "url":  "https://hoover.archives.gov/galleries/workers-job",
+                        "publisher":  "Herbert Hoover Presidential Library and Museum / NARA",
+                        "tier":  "Tier 1 — federal presidential library archive",
+                        "type":  "photograph gallery",
+                        "locator":  "Dated worker captions, high scalers, concrete pours, and memorial day images",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Useful primary photos for work and labor context; verify image record and rights statement for each file."
+                    },
+                    {
+                        "id":  "S40",
+                        "title":  "NASA: Visualizing the Highs and Lows of Lake Mead",
+                        "url":  "https://science.nasa.gov/earth/earth-observatory/visualizing-the-highs-and-lows-of-lake-mead-88099/",
+                        "publisher":  "NASA Earth Observatory",
+                        "tier":  "Tier 1 — federal earth-observation source",
+                        "type":  "Landsat comparison",
+                        "locator":  "1984 and 2016 images; text lines 305–306",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Landsat 5 image from 1984 and Landsat 8 image from 2016; source explains a 135-ft shoreline-stage difference. Check image credit/captions and NASA usage guidance."
+                    },
+                    {
+                        "id":  "S41",
+                        "title":  "NASA: Mapping Reservoirs for Better Water Management",
+                        "url":  "https://science.nasa.gov/missions/landsat/mapping-reservoirs-for-better-water-management/",
+                        "publisher":  "NASA / Landsat / Earth Observatory",
+                        "tier":  "Tier 1 — federal earth-observation source",
+                        "type":  "Landsat before/after comparison",
+                        "locator":  "July 6, 2000 and July 3, 2022 image pair",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Excellent comparison for bathtub-ring and shoreline retreat visuals; image credit NASA Earth Observatory/Lauren Dauphin."
+                    },
+                    {
+                        "id":  "S42",
+                        "title":  "NASA Images and Media Usage Guidelines",
+                        "url":  "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+                        "publisher":  "NASA",
+                        "tier":  "Tier 1 — official rights guidance",
+                        "type":  "media usage guidance",
+                        "locator":  "Usage guidelines, including third-party material and commercial use",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "NASA content generally is not subject to U.S. copyright, but third-party material can appear and requires item-level verification; no implied endorsement."
+                    },
+                    {
+                        "id":  "S43",
+                        "title":  "USGS Map of the Colorado River Basin",
+                        "url":  "https://www.usgs.gov/media/images/map-colorado-river-basin",
+                        "publisher":  "U.S. Geological Survey",
+                        "tier":  "Tier 1 — federal map",
+                        "type":  "public-domain basin map",
+                        "locator":  "Map description and Sources/Usage section",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Shows basin in Wyoming, Colorado, Utah, Nevada, California, Arizona, and New Mexico; source marks it public domain. Use a current GIS boundary if the map needs exact boundary accuracy."
+                    },
+                    {
+                        "id":  "S44",
+                        "title":  "NARA Still Picture Copyright and Permissions",
+                        "url":  "https://www.archives.gov/research/still-pictures/permissions",
+                        "publisher":  "National Archives and Records Administration",
+                        "tier":  "Tier 1 — official rights guidance",
+                        "type":  "archival rights guidance",
+                        "locator":  "Copyright and Permissions page; government works/public domain and exceptions",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Federal works generally are public domain, but NARA does not confirm rights for every item and some special media may be restricted."
+                    },
+                    {
+                        "id":  "S45",
+                        "title":  "NPS NPGallery: Lake Mead NRA aerial image",
+                        "url":  "https://npgallery.nps.gov/AssetDetail/bbec361d-e8c7-42d0-952f-14cd27c6408d",
+                        "publisher":  "National Park Service",
+                        "tier":  "Tier 1 — federal image catalog",
+                        "type":  "aerial photograph",
+                        "locator":  "Asset detail; rights and coordinates fields",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "This asset states public domain for digital assets without restrictions; verify the individual item record before use."
+                    },
+                    {
+                        "id":  "S46",
+                        "title":  "USGS Map of the Colorado River Basin (alternate map)",
+                        "url":  "https://www.usgs.gov/media/images/colorado-river-basin",
+                        "publisher":  "U.S. Geological Survey",
+                        "tier":  "Tier 1 — federal map",
+                        "type":  "public-domain basin map",
+                        "locator":  "Map description, credit and usage note",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Shows Upper/Lower Basin and major dams/cities; source marks public domain and credits Bureau of Reclamation basin-map lineage."
+                    },
+                    {
+                        "id":  "S47",
+                        "title":  "Lake Mead Hoover Dam and Powerplant Water Operations Monitoring Data",
+                        "url":  "https://data.usbr.gov/catalog/4370",
+                        "publisher":  "Bureau of Reclamation RISE",
+                        "tier":  "Tier 1 — agency data catalog",
+                        "type":  "geospatial time-series catalog",
+                        "locator":  "Catalog record; location coordinates and WGS84 horizontal datum",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Catalog gives station/location coordinate 36.0163, -114.7374 and Lake Mead/Hoover Dam operational series."
+                    },
+                    {
+                        "id":  "S48",
+                        "title":  "U.S. Gazetteer Files — 2026 and record layout",
+                        "url":  "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html",
+                        "publisher":  "U.S. Census Bureau",
+                        "tier":  "Tier 1 — federal geographic data",
+                        "type":  "gazetteer and coordinate schema",
+                        "locator":  "2026 state/place files; INTPTLAT and INTPTLONG record layout",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Use state boundary geometries or representative internal points, not capital labels, when map accuracy matters."
+                    },
+                    {
+                        "id":  "S49",
+                        "title":  "NARA Copyright FAQ",
+                        "url":  "https://www.archives.gov/faqs",
+                        "publisher":  "National Archives and Records Administration",
+                        "tier":  "Tier 1 — official rights guidance",
+                        "type":  "rights FAQ",
+                        "locator":  "Copyright questions section",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Most catalog images are public domain, but item-level Use Restriction(s) field must be checked for exceptions."
+                    },
+                    {
+                        "id":  "S50",
+                        "title":  "Wikimedia Commons: Pourdam.jpg",
+                        "url":  "https://commons.wikimedia.org/wiki/File:Pourdam.jpg",
+                        "publisher":  "Wikimedia Commons; source photo credited to Bureau of Reclamation photographer",
+                        "tier":  "Tier 2 — repository record of a federal photograph",
+                        "type":  "archival image / rights metadata",
+                        "locator":  "File summary: description, date, source, author; Licensing section; hidden PD USBR category",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+
+                                     ],
+                        "notes":  "Page says “Yet another bucket of concrete is poured into Hoover Dam,” dated October 29, 1934; traces source to Reclamation photo library PICIDTYPE=7587; labels public domain as a Reclamation employee work. Verify source caption and retain provenance."
+                    }
+                ]
+}
