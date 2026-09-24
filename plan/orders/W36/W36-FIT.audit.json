@@ -1,0 +1,699 @@
+[
+  {
+    "file": "build/config/storyboard_intelligence.json",
+    "line": 28,
+    "knob": "Global storyboard shotRangesSec taxonomy and timing envelope",
+    "value": "Grocery classes: cold-open 1.5–2.8s; authority-promise 2–3.5s; rank-reveal 1.2–2s; product-proof 3–5.5s; label-evidence 4.5–8s; context-action 3–5.5s; comparison 4–7s; safe-pick 3–5.5s.",
+    "class": "C",
+    "resolvedAt": "Global config read by author_storyboard_draft.mjs and enforced by storyboard.mjs pacing validation",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Provisional: opening 3–6s; body 5–10s; maps/diagrams/evidence 6–12s.",
+      "earth-ocean-science": "Provisional: opening 4–8s; body 6–15s; evidence 4–10s; allow long scenic holds.",
+      "ambient-longform": "Opening 6–15s; body 12–30s; favor continuous movement over forced subcuts.",
+      "lost-local-history": "Archive photos 5–8s; documents 4–6s; maps 6–10s; slow dissolves.",
+      "military-engineering-history": "Provisional: opening 4–8s; archival/action 4–10s; technical diagrams 6–12s.",
+      "grocery-label-investigation": "Retain current Grocery bands: opening 1.5–2.8s; body 3–5.5s; label proof 4.5–8s.",
+      "true-crime-investigative": "Case photos 2–5s; documents 3–5s; location 2–4s. Do not treat visual-change counts as cuts."
+    },
+    "evidence": [
+      "research/niche_evidence/niche_evidence.json:134-145,176-180 (single-sample caution); research/channel_opportunities_notes.md:35-45,59"
+    ]
+  },
+  {
+    "file": "production/FORMAT_DNA.json",
+    "line": 16,
+    "knob": "Grocery countdown and ranked scene grammar",
+    "value": "Avoid-countdown, exact-product/package ratios, 3–5 safe picks, rank card with exact product/verdict, shelf-rule ending and Grocery scene-mix targets; gen.mjs applies safe-picks/light-leak and first-items/radial accents.",
+    "class": "D",
+    "resolvedAt": "Single active production FORMAT_DNA read by S07, plan_structure, storyboard authoring and Grocery composition templates in build/gen.mjs",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Mechanism investigation: promise, map/place, engineering constraint, build process, failure/operation, consequence.",
+      "earth-ocean-science": "Question-led exploration, scale/context, observation, scientific evidence, uncertainty, consequence.",
+      "ambient-longform": "Chaptered ambient journey; minimal interruption, no countdown, no forced cliffhangers.",
+      "lost-local-history": "Place identity, archival chronology, then/now, local impact, attributable testimony.",
+      "military-engineering-history": "System/mission, engineering constraint, archival record, operation, consequence; no rank/safe-pick cards.",
+      "grocery-label-investigation": "Keep avoid-list/ranked proof/safe-pick grammar; preserve exact-product evidence floors.",
+      "true-crime-investigative": "Evidence-led case chronology/dossier; public records, corroboration, uncertainty and dignity; no ranked picks."
+    },
+    "evidence": [
+      "production/FORMAT_DNA.json:16-46; build/gen.mjs:2345-2346; research/channel_opportunities_notes.md:35-59"
+    ]
+  },
+  {
+    "file": "build/config/documentary_profile.json",
+    "line": 34,
+    "knob": "Default transition is hard-cut for every drafted beat",
+    "value": "hard-cut; author_storyboard_draft.mjs reads documentary_profile.shotRules.transitionDefault and applies it to every beat.",
+    "class": "C",
+    "resolvedAt": "Global documentary_profile fallback; current channel style transition palettes do not replace this default",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "65–85% hard cuts; technical wipes/dissolves only for meaningful time/scale changes.",
+      "earth-ocean-science": "50–75% cuts with dissolves for scale, time and exploration transitions.",
+      "ambient-longform": "0–30% hard cuts; long dissolves or seamless holds, no accent quota.",
+      "lost-local-history": "Start near 15% hard cuts / 85% dissolves as a provisional archival treatment.",
+      "military-engineering-history": "60–85% cuts; restrained map-fold/dark dissolves at chronology and scene shifts.",
+      "grocery-label-investigation": "Retain Grocery reference range 81–90% hard cuts.",
+      "true-crime-investigative": "Use 78% hard cuts as a provisional reference; dissolve for time skips, not as evidence styling."
+    },
+    "evidence": [
+      "research/niche_evidence/niche_evidence.json:55-56,126-128; research/COMPETITOR_AUDIT.md:141-150"
+    ]
+  },
+  {
+    "file": "build/config/domain_strategies.json",
+    "line": 2708,
+    "knob": "true-crime alias resolves to generic strategy",
+    "value": "aliases.true-crime = generic; true_crime style profile exists but there is no true-crime-investigative domain strategy.",
+    "class": "C",
+    "resolvedAt": "Domain alias resolver selects generic evidence, sourcing, YouTube and SOT policies",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Keep engineering-megaprojects strategy.",
+      "earth-ocean-science": "Keep earth-ocean-science strategy.",
+      "ambient-longform": "Use ambient-longform overlay plus earth-ocean science evidence.",
+      "lost-local-history": "Keep lost-local-history strategy.",
+      "military-engineering-history": "Keep military-engineering-history strategy.",
+      "grocery-label-investigation": "Keep grocery-label-investigation strategy.",
+      "true-crime-investigative": "Add true-crime-investigative strategy: court/public records, verified chronology, restrained visuals, source-specific SOT and sensitivity rules."
+    },
+    "evidence": [
+      "build/style_profiles/true_crime.json:92-120; research/niche_evidence/niche_evidence.json:91-103,176-180"
+    ]
+  },
+  {
+    "file": "build/tools/lib/review.mjs",
+    "line": 301,
+    "knob": "Hardcoded YouTube action-window limit",
+    "value": "review validator rejects actionVisibleFrom/actionVisibleUntil intervals longer than 9s; llm_review_media.mjs repeats the 9s maximum in its reviewer prompt at line 2052. Existing domain strategies allow 15s or 18s outside Grocery.",
+    "class": "C",
+    "resolvedAt": "Global review validator and prompt override channel-resolved maximumClipSeconds",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Accept up to 15s when bound channel policy allows it.",
+      "earth-ocean-science": "Accept up to 15s for cited footage; longer only under explicit source rights.",
+      "ambient-longform": "Accept up to 30s only for owned/licensed/public-domain scenic footage; keep transformative lane sparse.",
+      "lost-local-history": "Accept up to 18s for archive source when current policy and rights allow it.",
+      "military-engineering-history": "Accept up to 18s for archive source when current policy and rights allow it.",
+      "grocery-label-investigation": "Keep up to 9s.",
+      "true-crime-investigative": "Accept up to 15s for verified public/official SOT; enforce the resolved cap end-to-end."
+    },
+    "evidence": [
+      "build/config/domain_strategies.json:697-713,1009-1025,1318-1334; build/tools/lib/review.mjs:301; build/tools/llm_review_media.mjs:2052"
+    ]
+  },
+  {
+    "file": "build/tools/fetch_history_media.mjs",
+    "line": 135,
+    "knob": "Downloaded YouTube clip face gate reads global top-level threshold",
+    "value": "maxFaceAreaFraction loads youtube_transformative_policy.json; clip rejection at lines 142–156 ignores the per-strategy allowFacesForPurposes/presenter decision used at discovery.",
+    "class": "C",
+    "resolvedAt": "Global fallback face threshold at final materialization; thumbnail discovery has a channel-aware presenter heuristic in W34 working-tree changes",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Keep 0.10 as detector signal; permit centered faces only for declared, rights-cleared SOT/interview purposes.",
+      "earth-ocean-science": "Keep 0.10; allow identified scientists/interviewees only on declared SOT beats.",
+      "ambient-longform": "Keep 0.10; no talking-head default; allow declared narrator/SOT only.",
+      "lost-local-history": "Keep 0.10; allow attributable oral-history interview windows as declared SOT.",
+      "military-engineering-history": "Keep 0.10; allow official/archive speaker SOT, not unreviewed creator commentary.",
+      "grocery-label-investigation": "Keep 0.10; reject reviewer-presenter footage unless a separately reviewed SOT policy expressly allows it.",
+      "true-crime-investigative": "Keep 0.10; allow public official/interview SOT by declared purpose; preserve privacy and dignity rules."
+    },
+    "evidence": [
+      "build/tools/lib/face_check.mjs:66-103; build/tools/fetch_history_media.mjs:135-156,1720-1724; current W34 working-tree diff"
+    ]
+  },
+  {
+    "file": "engine/adapters/mappers/S07.mjs",
+    "line": 30,
+    "knob": "FORMAT_DNA.referenceClass takes precedence over channel profile format",
+    "value": "format.referenceClass ?? profile.format; active production FORMAT_DNA currently names a US grocery avoid-list/safer-pick format.",
+    "class": "C",
+    "resolvedAt": "S07 and build/tools/briefing.mjs resolve the same global FORMAT_DNA fallback at briefing.mjs:121",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Engineering and megaproject investigation.",
+      "earth-ocean-science": "Earth/ocean science documentary.",
+      "ambient-longform": "Ambient natural-history long-form.",
+      "lost-local-history": "Lost local-history investigation.",
+      "military-engineering-history": "Military engineering history.",
+      "grocery-label-investigation": "US grocery avoid-list and safer-pick faceless longform.",
+      "true-crime-investigative": "Evidence-led true-crime case chronology."
+    },
+    "evidence": [
+      "engine/adapters/mappers/S07.mjs:24-34; build/tools/briefing.mjs:119-125; production/FORMAT_DNA.json:5"
+    ]
+  },
+  {
+    "file": "build/tools/fetch_entity_inventory.mjs",
+    "line": 135,
+    "knob": "Every entity gets a YouTube subject + review query",
+    "value": "`${subject} review`, role youtube-brand-review; source comment explicitly cites the Grocery manual workflow “wonderbread review”.",
+    "class": "D",
+    "resolvedAt": "Shared entity inventory appends this query for every entity regardless of domain strategy",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Query official construction, inspection, commissioning and engineering walkthroughs by claim/entity type.",
+      "earth-ocean-science": "Query expedition, observatory, agency imagery and measurement footage by claim/entity type.",
+      "ambient-longform": "Prefer owned/licensed/PD long-form scenic sources; no reviewer query by default.",
+      "lost-local-history": "Query named place, archive, then-and-now, oral-history and municipal records.",
+      "military-engineering-history": "Query archive/reel/official service records and specific machinery/operation terms.",
+      "grocery-label-investigation": "Retain exact product + review/ad/commercial query as Grocery-only acquisition option.",
+      "true-crime-investigative": "Query official public records, court proceedings, verified interviews and contemporaneous reporting; no generic subject-review query."
+    },
+    "evidence": [
+      "build/tools/fetch_entity_inventory.mjs:130-135; research/channel_opportunities_notes.md:61-62"
+    ]
+  },
+  {
+    "file": "build/config/storyboard_intelligence.json",
+    "line": 23,
+    "knob": "Mandatory hero-moment cadence",
+    "value": "Every five-minute window must contain 1–4 hero moments; storyboard.mjs enforces both minimum and maximum.",
+    "class": "C",
+    "resolvedAt": "Global storyboard validator",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "1–2 authored scale or mechanism reveals per five minutes.",
+      "earth-ocean-science": "1–2 evidence/scale reveals per five minutes.",
+      "ambient-longform": "0–1 per five minutes; no compulsory interruption.",
+      "lost-local-history": "1–2 archival/place reveals per five minutes.",
+      "military-engineering-history": "1–2 system/engineering reveals per five minutes.",
+      "grocery-label-investigation": "Retain current 1–4 Grocery cadence.",
+      "true-crime-investigative": "1–2 evidence reveals per five minutes; no forced sensational beat."
+    },
+    "evidence": [
+      "build/tools/storyboard.mjs:278; research/niche_evidence/niche_evidence.json:128-145; research/channel_opportunities_notes.md:59"
+    ]
+  },
+  {
+    "file": "build/config/storyboard_intelligence.json",
+    "line": 21,
+    "knob": "Same visual type consecutive ceiling",
+    "value": "6 consecutive media entries of the same visual type; global hard validator.",
+    "class": "C",
+    "resolvedAt": "Global storyboard validator",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "8 with meaningful map/diagram/action changes.",
+      "earth-ocean-science": "10 with varied science imagery and data.",
+      "ambient-longform": "24 within a chapter, with motion and scene change still required.",
+      "lost-local-history": "8 with archive/then-and-now variation.",
+      "military-engineering-history": "8 with varied archive/diagram/action material.",
+      "grocery-label-investigation": "Keep 6.",
+      "true-crime-investigative": "8; vary evidence source and scene rather than inserting decorative graphics."
+    },
+    "evidence": [
+      "build/tools/storyboard.mjs:292; research/niche_evidence/niche_evidence.json:126-172"
+    ]
+  },
+  {
+    "file": "build/config/storyboard_intelligence.json",
+    "line": 22,
+    "knob": "Same visual type runtime share ceiling",
+    "value": "No image/video/designed class may exceed 70% of episode runtime.",
+    "class": "C",
+    "resolvedAt": "Global storyboard validator",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "0.80 with substantive diagram/archive diversity.",
+      "earth-ocean-science": "0.85 with scientific and scenic diversity.",
+      "ambient-longform": "0.98 for an intentionally scenic visual track; vary actual scenes rather than media class.",
+      "lost-local-history": "0.85 for archival-led episodes.",
+      "military-engineering-history": "0.85 for archival/diagram-led history.",
+      "grocery-label-investigation": "Keep 0.70 unless measured Grocery evidence justifies change.",
+      "true-crime-investigative": "0.85; avoid a single reused visual class from dominating."
+    },
+    "evidence": [
+      "build/tools/storyboard.mjs:292; research/niche_evidence/niche_evidence.json:152,170"
+    ]
+  },
+  {
+    "file": "build/config/storyboard_intelligence.json",
+    "line": 18,
+    "knob": "Exact asset reuse and callback ceiling",
+    "value": "sameAssetReuseMax=1; callbackReuseMax=2; callback separation=60s.",
+    "class": "C",
+    "resolvedAt": "Global storyboard validator",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Allow 2 reviewed placements when each supports a distinct mechanism/context.",
+      "earth-ocean-science": "Allow 3 rights-cleared scene uses across distinct science chapters.",
+      "ambient-longform": "Allow up to 12 owned/licensed loop windows per asset with >=300s separation and changed crop/motion.",
+      "lost-local-history": "Allow 2 archive appearances with new chronology/context.",
+      "military-engineering-history": "Allow 2 archive appearances with distinct explanatory purpose.",
+      "grocery-label-investigation": "Keep 1 except a documented callback under current rule.",
+      "true-crime-investigative": "Allow 2 when a record is re-examined at a new evidentiary point; never reuse to imply new evidence."
+    },
+    "evidence": [
+      "build/tools/storyboard.mjs:293; research/channel_opportunities_notes.md:59"
+    ]
+  },
+  {
+    "file": "build/config/retention_policy.json",
+    "line": 4,
+    "knob": "Global retention scoring windows and prose assumptions",
+    "value": "150 WPM; hook 15s; dead zone 60s; first payoff 60s; CTA min 60s; loop payoff max 180s; chapter rehook 12s; advisory score weights.",
+    "class": "C",
+    "resolvedAt": "Global advisory script-retention checker; not a hard production gate",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "145–165 WPM; hook 15–30s; payoff <=240s; dead-zone review window 90s.",
+      "earth-ocean-science": "130–155 WPM; payoff <=300s; longer evidence setup allowed.",
+      "ambient-longform": "100–130 WPM; payoff <=900s; dead-zone window >=300s; suppress interruptive CTAs.",
+      "lost-local-history": "130–155 WPM; payoff <=300s with clear place/context setup.",
+      "military-engineering-history": "130–155 WPM; payoff <=300s; source context before interpretation.",
+      "grocery-label-investigation": "Retain present 150 WPM/15s hook/60s payoff; assess with own retention after publication.",
+      "true-crime-investigative": "135–155 WPM; payoff <=240s; suppress CTA on victim-sensitive/grief/allegation sections."
+    },
+    "evidence": [
+      "build/config/retention_policy.json:4-13; build/tools/script_retention_check.mjs:12; research/niche_evidence/niche_evidence.json:180"
+    ]
+  },
+  {
+    "file": "build/config/creative_contract_defaults.json",
+    "line": 4,
+    "knob": "Chapter restart guidance every 180 seconds",
+    "value": "chapterRestartEverySec=180; global creative contract default.",
+    "class": "C",
+    "resolvedAt": "Creative director serializes into resolved creative contract; no genre-specific chapter value is selected here",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "240s guidance; chapter only on a real causal shift.",
+      "earth-ocean-science": "360s guidance; chapter on question/evidence shift.",
+      "ambient-longform": "900s or chapter-led continuous form; never force a break by timer.",
+      "lost-local-history": "300s guidance; chapter on place/period shift.",
+      "military-engineering-history": "300s guidance; chapter on system/operation shift.",
+      "grocery-label-investigation": "Keep 180s guidance but never force pattern interrupts.",
+      "true-crime-investigative": "240s guidance; chapter on sourced chronology/claim shift; no timer-only suspense."
+    },
+    "evidence": [
+      "build/config/creative_contract_defaults.json:4-5; build/tools/lib/creative_director.mjs:289; build/config/narrative_intelligence.json:8"
+    ]
+  },
+  {
+    "file": "build/config/spatial_visual_policy.json",
+    "line": 18,
+    "knob": "Global spatial frequency and same-mode spacing",
+    "value": "Maximum 3 spatial beats per five minutes; minimum 45s between same-mode uses.",
+    "class": "C",
+    "resolvedAt": "Global spatial selection policy enforced by lib/spatial_visuals.mjs",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "5 per five minutes; >=30s same-mode spacing for scale/mechanism proof.",
+      "earth-ocean-science": "5 per five minutes; >=30s spacing for location, data and Earth observation.",
+      "ambient-longform": "1 per five minutes; >=120s between maps unless essential to orientation.",
+      "lost-local-history": "4 per five minutes; >=45s for place/route/then-and-now.",
+      "military-engineering-history": "3 per five minutes; >=45s for operational geography.",
+      "grocery-label-investigation": "Keep 3/45s; require material factual use.",
+      "true-crime-investigative": "1 per five minutes; >=60s; no map unless jurisdiction or chronology materially helps."
+    },
+    "evidence": [
+      "build/config/spatial_visual_policy.json:18-19; build/tools/lib/spatial_visuals.mjs:97; research/niche_evidence/niche_evidence.json:170"
+    ]
+  },
+  {
+    "file": "build/config/media_review_policy.json",
+    "line": 4,
+    "knob": "Initial semantic-review budget per beat",
+    "value": "3 candidates initially activated per beat; policy notes it is a Phase-2 cost bootstrap, not an architectural constant.",
+    "class": "C",
+    "resolvedAt": "Global review frontier cost policy; environment override is diagnostic only",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "3; raise only on real engineering ambiguity.",
+      "earth-ocean-science": "4 where multiple data/imagery sources need comparison.",
+      "ambient-longform": "2 for low-risk ambient scenes; keep factual claims at normal floor.",
+      "lost-local-history": "4 for archival identity/place verification.",
+      "military-engineering-history": "4 for record/diagram/source comparison.",
+      "grocery-label-investigation": "Keep 3.",
+      "true-crime-investigative": "5 for contested/high-risk case claims; 3 for ordinary contextual media, without weakening independent factual review."
+    },
+    "evidence": [
+      "build/config/media_review_policy.json:4,9-12; build/tools/lib/review_frontier.mjs:84,112"
+    ]
+  },
+  {
+    "file": "build/tools/lib/provider_clients.mjs",
+    "line": 908,
+    "knob": "YouTube source ranking prefers smaller channels and older uploads",
+    "value": "Hardcoded sort orders fewer subscribers, then older than one year/oldest first; channelPreference config is not read by this sort.",
+    "class": "C",
+    "resolvedAt": "Global provider ranking code",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Rank official project/agency/engineering source tier, relevance, rights and record quality; no subscriber-size proxy.",
+      "earth-ocean-science": "Rank NASA/NOAA/USGS/observatory and licensed field source quality; no size proxy.",
+      "ambient-longform": "Rank owned/licensed/public-domain full-scene suitability and rights; avoid creator popularity proxy.",
+      "lost-local-history": "Rank archive/oral-history provenance and place match.",
+      "military-engineering-history": "Rank archive/official service records and rights evidence.",
+      "grocery-label-investigation": "Keep only as optional Grocery discovery preference; never infer permission from channel size.",
+      "true-crime-investigative": "Rank official record/provenance and evidentiary quality; never infer rights clearance from channel age or size."
+    },
+    "evidence": [
+      "build/tools/lib/provider_clients.mjs:901-912; build/config/youtube_transformative_policy.json:27-30"
+    ]
+  },
+  {
+    "file": "build/tools/lib/sot_plan.mjs",
+    "line": 42,
+    "knob": "Format overlay does not participate in YouTube/SOT policy selection",
+    "value": "resolveYoutubeChannelPolicy and resolveSotChannelPolicy select strategy.youtube/sot only; ambient-longform cannot override earth-ocean source policy.",
+    "class": "C",
+    "resolvedAt": "Global policy resolver selects domain strategy but not its formatOverlay",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Use engineering strategy policy.",
+      "earth-ocean-science": "Use earth-ocean strategy policy.",
+      "ambient-longform": "Resolve an ambient-longform policy for longer licensed sources, very small transformative share and source-audio rules.",
+      "lost-local-history": "Use local-history policy.",
+      "military-engineering-history": "Use military-history policy.",
+      "grocery-label-investigation": "Use Grocery policy.",
+      "true-crime-investigative": "Resolve true-crime-investigative policy and public-record/interview purposes."
+    },
+    "evidence": [
+      "build/tools/lib/sot_plan.mjs:20-56; build/tools/lib/domain_strategy.mjs:116-136; build/config/domain_strategies.json:2655-2696"
+    ]
+  },
+  {
+    "file": "build/config/grocery_evidence_sources.json",
+    "line": 4,
+    "knob": "Grocery-only evidence source registry/adapter",
+    "value": "Registry explicitly disallows generic use and dispatches only grocery-label-investigation to USDA/openFDA/product evidence implementation.",
+    "class": "D",
+    "resolvedAt": "Domain-specific compatibility adapter lacks a reusable typed evidence-provider interface",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "General adapter registry: engineering documents, project records, inspection and commissioning evidence.",
+      "earth-ocean-science": "General adapter registry: NASA/NOAA/USGS, observatory and peer-reviewed science records.",
+      "ambient-longform": "Licensed/owned/public-domain natural footage plus attributable factual reference records.",
+      "lost-local-history": "General adapter registry: municipal records, libraries, newspapers and oral-history provenance.",
+      "military-engineering-history": "NARA/LOC/service records and source-attributed archive providers.",
+      "grocery-label-investigation": "Keep Grocery USDA/openFDA/FSIS/product-label adapter isolated under the general interface.",
+      "true-crime-investigative": "Court/public-record and verified reporting adapters with strict source identity and sensitivity tags."
+    },
+    "evidence": [
+      "build/config/grocery_evidence_sources.json:3-7; build/tools/research_grocery_evidence_impl.mjs:23-64; research/channel_opportunities_notes.md:61-62"
+    ]
+  },
+  {
+    "file": "build/config/domain_strategies.json",
+    "line": 697,
+    "knob": "YouTube source duration, clip, share, audio and presenter settings already stored per strategy",
+    "value": "Grocery=180s/9s/0.35/muted; other strategies have 3600–14400s, 15–18s, 0.35/sot-only; face thresholds repeat 0.10. W34 changes in current dirty worktree added resolver and profile bundle.",
+    "class": "B",
+    "resolvedAt": "resolveYoutubeChannelPolicy resolves domain_strategies.youtube over legacy Grocery defaults",
+    "overridable": true,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "7200s source; 15s clip; <=0.25 runtime share; SOT-only audio; allow declared sourced interviews.",
+      "earth-ocean-science": "7200s; 15s; <=0.25; SOT-only; allow declared scientist/interview SOT.",
+      "ambient-longform": "14400s source; up to 30s only for owned/licensed/PD scenic media; <=0.05 third-party share; third-party audio muted.",
+      "lost-local-history": "14400s; 18s; <=0.20; SOT-only for attributable oral history.",
+      "military-engineering-history": "14400s; 18s; <=0.20; SOT-only for rights-cleared archive speech.",
+      "grocery-label-investigation": "Keep 180s/9s/0.35/muted for Grocery-compatible path.",
+      "true-crime-investigative": "7200s; 15s; <=0.15; SOT-only for verified public official/interview source."
+    },
+    "evidence": [
+      "build/tools/lib/sot_plan.mjs:34-56; build/config/domain_strategies.json:697-713,1009-1025,1318-1334,1648-1664,1978-1994,2298-2314,2622-2638; W34-SOT active"
+    ]
+  },
+  {
+    "file": "build/config/domain_strategies.json",
+    "line": 679,
+    "knob": "SOT max seconds/share and allowed speaker/source roles already per strategy",
+    "value": "Grocery 9s/12%; engineering and earth-science 12s/18%; local/military 15s/22%; true crime still resolves to generic. Current W34 worktree changes add resolver and strategy values.",
+    "class": "B",
+    "resolvedAt": "resolveSotChannelPolicy validates and returns domain strategy SOT limits",
+    "overridable": true,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "12s; <=18%; engineering/official/interview/archival speech with source tier attached.",
+      "earth-ocean-science": "12s; <=18%; scientist/official/archival speech.",
+      "ambient-longform": "12s; <=10%; only authored, licensed SOT; ambience is not SOT.",
+      "lost-local-history": "15s; <=22%; oral-history and archival speech.",
+      "military-engineering-history": "15s; <=22%; official/archive speech.",
+      "grocery-label-investigation": "Keep 9s; <=12%; only allowed speaker/source roles.",
+      "true-crime-investigative": "12s; <=15%; public official/interview speech with context and sensitivity flags."
+    },
+    "evidence": [
+      "build/tools/lib/sot_plan.mjs:14-31; build/config/domain_strategies.json:679-713,990-1025,1298-1334; W34-SOT working-tree changes"
+    ]
+  },
+  {
+    "file": "build/config/domain_strategies.json",
+    "line": 1424,
+    "knob": "Per-channel media-plan hold and look profile",
+    "value": "Strategies define mediaPlan min/max shot, ASL, transition palette, caption style, sonic identity, evidence and review rules; Grocery ASL 1.5–3.5s vs documentary strategies about 3–6s.",
+    "class": "B",
+    "resolvedAt": "Domain strategy and channel profile; creative director merges strategy look with style profile",
+    "overridable": true,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "ASL 3.5–5.5s; 3–14s plan; maps/diagrams/object models where useful.",
+      "earth-ocean-science": "ASL 4–6s; 4–18s plan; science/data/source records.",
+      "ambient-longform": "ASL 8–12s; 8–30s plan with slow movement.",
+      "lost-local-history": "ASL 3–5s; 4–16s archive-focused plan.",
+      "military-engineering-history": "ASL 3–5s; 3–14s record/diagram-led plan.",
+      "grocery-label-investigation": "Retain Grocery ASL 1.5–3.5s target and exact-proof rules.",
+      "true-crime-investigative": "Use true_crime profile only after reconciling cadence measurement definitions."
+    },
+    "evidence": [
+      "build/config/domain_strategies.json:400-416,1408-1424,1738-1754,2063-2079,2385-2401; build/tools/lib/creative_director.mjs:177-214"
+    ]
+  },
+  {
+    "file": "build/config/creative_contract_defaults.json",
+    "line": 13,
+    "knob": "Default SFX density per minute",
+    "value": "Global fallback density 1–4 effects/min; creative director prefers weighted style-profile sfx.densityPerMinute when present.",
+    "class": "B",
+    "resolvedAt": "Style profile mix, with global fallback in creative_contract_defaults.json",
+    "overridable": true,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "0.5–1.5/min; use only for machine/diagram events.",
+      "earth-ocean-science": "0.2–0.8/min; sparse, broad environmental cues.",
+      "ambient-longform": "0–0.25/min; ambience carries the bed, effects only for real events.",
+      "lost-local-history": "0.25–0.75/min; quiet archival/page/place cues.",
+      "military-engineering-history": "0.25–1/min; restrained mechanical/archival punctuation.",
+      "grocery-label-investigation": "Keep 0.5–1.5/min, with each cue tied to a visible proof/reveal.",
+      "true-crime-investigative": "0–1/min; avoid suspense stingers on sensitive or unverified material."
+    },
+    "evidence": [
+      "build/config/creative_contract_defaults.json:13",
+      "build/tools/lib/creative_director.mjs:313",
+      "W35-GROWTH active (SFX); recommendations provisional"
+    ]
+  },
+  {
+    "file": "build/config/domain_strategies.json",
+    "line": 2657,
+    "knob": "Ambient-longform format overlay duration and pacing preset",
+    "value": "60–180min duration; body target 12s; opening target 10s; heavy-treatment cap 1/min; ASL 8–12s; continuous ambience/chapter cards declared.",
+    "class": "B",
+    "resolvedAt": "Format overlay merges mediaPlan, treatment pacing, look and duration; global storyboard shot ranges still constrain timing",
+    "overridable": true,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "30–60min investigative engineering documentary.",
+      "earth-ocean-science": "15–50min investigative science; select ambient overlay for long scenes.",
+      "ambient-longform": "120–210min target; 12–30s natural-scene holds, calm chapter rhythm, minimal heavy treatments.",
+      "lost-local-history": "30–60min archival place history.",
+      "military-engineering-history": "30–60min military engineering history.",
+      "grocery-label-investigation": "21–33min Grocery target.",
+      "true-crime-investigative": "30–60min case documentary; no ambient overlay unless sleep/background is the actual format."
+    },
+    "evidence": [
+      "build/config/domain_strategies.json:2655-2696; research/channel_opportunities_notes.md:13-15,59; build/config/storyboard_intelligence.json:28-39"
+    ]
+  },
+  {
+    "file": "build/config/domain_strategies.json",
+    "line": 66,
+    "knob": "Canvas resolution is per-channel but current niche canvases resolve to 1920x1080",
+    "value": "lookProfile.canvas is overridable and gen.mjs reads the resolved canvas; opportunity notes describe 4K long-form formats.",
+    "class": "B",
+    "resolvedAt": "Per-channel lookProfile.canvas consumed by composition generator",
+    "overridable": true,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "1920x1080 default; 4K only when source/render budget supports it.",
+      "earth-ocean-science": "3840x2160 for a true 4K source-led channel; otherwise disclose 1080p.",
+      "ambient-longform": "3840x2160 when 4K footage and render path are real; otherwise use truthful 1080p.",
+      "lost-local-history": "1920x1080 archival default.",
+      "military-engineering-history": "1920x1080 archival default.",
+      "grocery-label-investigation": "Keep 1920x1080.",
+      "true-crime-investigative": "1920x1080; 4K only when verified footage/rendering supports it."
+    },
+    "evidence": [
+      "build/config/domain_strategies.json:66-72,400-406,785-791,1094-1100,1408-1414,1738-1744; research/channel_opportunities_notes.md:13-15,59"
+    ]
+  },
+  {
+    "file": "build/style_profiles/true_crime.json",
+    "line": 101,
+    "knob": "True-crime authored cuts-per-minute conflicts with measured visual-change counts",
+    "value": "Authored pacing 5–10 cuts/min; one specimen measured 22–24 visual changes/min; profile marks mismatch UNRESOLVED because visual changes are not necessarily cuts.",
+    "class": "B",
+    "resolvedAt": "Style profile feeds creative director and storyboard author; metric conflict remains explicitly unresolved",
+    "overridable": true,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Use niche profile only after matching cut-count method.",
+      "earth-ocean-science": "Use science-tech profile after matching cut-count method.",
+      "ambient-longform": "Use sleep-documentary profile; do not transfer true-crime counts.",
+      "lost-local-history": "Use archival profile and archive-specific motion measures.",
+      "military-engineering-history": "Use military-history profile and record-specific cadence measures.",
+      "grocery-label-investigation": "Measure cuts, not overlays, before changing Grocery cadence.",
+      "true-crime-investigative": "Keep 5–10 cuts/min provisional; separately measure actual cuts and visual changes before adjustment."
+    },
+    "evidence": [
+      "build/style_profiles/true_crime.json:101-120; research/niche_evidence/niche_evidence.json:91-103,176-180"
+    ]
+  },
+  {
+    "file": "build/config/storyboard_intelligence.json",
+    "line": 16,
+    "knob": "Unused/obsolete storyboard intelligence limits and contracts",
+    "value": "minimumShotSec=1.2, hardCutShareMinimum=0.78, accentTransitionsPerMinuteMaximum=0.5, creditedExcerptRuntimeShareMaximum=0.02, captionContract and transitionContract have no code consumer found; active transition default is elsewhere.",
+    "class": "E",
+    "resolvedAt": "Config-only fields; no active enforcement/consumer found in build/tools or build/gen.mjs",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Remove or wire only after engineering evidence test.",
+      "earth-ocean-science": "Remove or wire only after science-format test.",
+      "ambient-longform": "Remove or replace with actual ambient continuity contract.",
+      "lost-local-history": "Remove or wire to archival format contract.",
+      "military-engineering-history": "Remove or wire to military-history profile.",
+      "grocery-label-investigation": "Delete duplicate values or preserve active Grocery owner only.",
+      "true-crime-investigative": "Remove or wire to true-crime review criteria after measurement."
+    },
+    "evidence": [
+      "build/config/storyboard_intelligence.json:16,24-26,41-55; static consumer search"
+    ]
+  },
+  {
+    "file": "build/config/documentary_profile.json",
+    "line": 4,
+    "knob": "Unused Grocery documentary profile fields",
+    "value": "Runtime 21–33min, US audience age 55–85, ranked cards, intro/re-hook timing, Grocery fallback ladders and SFX values; runtime consumer reads transitionDefault only (plus documentary id in Grocery media-plan wrapper).",
+    "class": "E",
+    "resolvedAt": "Global legacy documentary profile; non-transition profile properties have no current source consumer found",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Move active dimensions to engineering channel profile; remove dead Grocery fields.",
+      "earth-ocean-science": "Move active dimensions to earth-science channel profile; remove dead Grocery fields.",
+      "ambient-longform": "Use ambient format overlay; remove dead Grocery fields.",
+      "lost-local-history": "Use local-history channel profile.",
+      "military-engineering-history": "Use military-history channel profile.",
+      "grocery-label-investigation": "Keep only fields with active Grocery consumer.",
+      "true-crime-investigative": "Add true-crime strategy/profile; remove or isolate Grocery-only legacy values."
+    },
+    "evidence": [
+      "build/config/documentary_profile.json:4-49; build/tools/author_storyboard_draft.mjs:57-72; build/tools/author_grocery_media_plan_impl.mjs"
+    ]
+  },
+  {
+    "file": "build/config/youtube_transformative_policy.json",
+    "line": 28,
+    "knob": "Legacy older/smaller channel preference config fields",
+    "value": "preferOlderUpload=true and preferSmallerChannel=true are not read by adapter; actual sort is hardcoded separately in provider_clients.mjs.",
+    "class": "E",
+    "resolvedAt": "Unconsumed config fields; provider ranking is implemented elsewhere",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Remove stale flags after moving source ranking into channel policy.",
+      "earth-ocean-science": "Same.",
+      "ambient-longform": "Same.",
+      "lost-local-history": "Same.",
+      "military-engineering-history": "Same.",
+      "grocery-label-investigation": "Keep only as explicitly owned Grocery preference if still wanted.",
+      "true-crime-investigative": "Same; no age/size proxy for clearance."
+    },
+    "evidence": [
+      "build/config/youtube_transformative_policy.json:27-30; build/tools/lib/provider_clients.mjs:901-912"
+    ]
+  },
+  {
+    "file": "build/config/domain_strategies.json",
+    "line": 2693,
+    "knob": "Ambient-longform sound overlay is serialized but not consumed",
+    "value": "sfxDensity=low, continuousAmbience=true, chapterCards=true are copied into resolvedCreativeContract.formatOverlay; no audio planner/render consumer reads formatOverlay.sound.",
+    "class": "E",
+    "resolvedAt": "Creative director serializes settings; tests inspect the data, no production consumer found",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Use per-channel sonic identity.",
+      "earth-ocean-science": "Use per-channel sonic identity.",
+      "ambient-longform": "Wire into music/SFX plan and render: continuous owned/licensed ambience, sparse SFX, chapter cues.",
+      "lost-local-history": "Use archival sonic identity.",
+      "military-engineering-history": "Use military sonic identity.",
+      "grocery-label-investigation": "Use Grocery sonic identity.",
+      "true-crime-investigative": "Use true-crime sensitivity-aware sound profile."
+    },
+    "evidence": [
+      "build/config/domain_strategies.json:2693-2696; build/tools/lib/creative_director.mjs:254-259; build/tools/test_niche_presets.mjs:69"
+    ]
+  },
+  {
+    "file": "production/FORMAT_DNA.json",
+    "line": 16,
+    "knob": "Declarative Grocery reference cadence and scene-mix numeric targets",
+    "value": "Grocery body median 3–5.5s; label proof 4.5–8s; exact product 28–42%; label/evidence 18–28%; context b-roll 20–34%; designed graphics 10–20%; credited commentary <=2%; generic filler <=3%; hard-cut minimum 0.78; SFX 0.5–1.5/min.",
+    "class": "E",
+    "resolvedAt": "FORMAT_DNA research/contract fields; exact groceryVerdictTargets and sceneMixTargets have no active code consumer found",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Provisional mix: 35–50% project/archive footage, 25–40% maps/diagrams/data, 10–20% source documents; generic filler <=3%. Measure against engineering references before enforcement.",
+      "earth-ocean-science": "Provisional mix: 45–65% truthful scenic/agency imagery, 15–30% scientific evidence/data, 5–20% maps/3D; generic filler <=3%.",
+      "ambient-longform": "Provisional 80–95% continuous owned/licensed/PD scene footage; 0–8% chapter/title graphics; third-party excerpt share <=5% only if rights-qualified.",
+      "lost-local-history": "Provisional 40–60% attributable archive, 15–25% maps/then-and-now, 10–20% sourced testimony, 5–15% designed chronology.",
+      "military-engineering-history": "Provisional 35–55% archival/official footage, 20–35% maps/diagrams, 10–20% source documents/testimony; filler <=3%.",
+      "grocery-label-investigation": "Retain exact current Grocery mix targets; keep as Grocery profile data, not universal FORMAT_DNA.",
+      "true-crime-investigative": "Provisional 20–40% sourced records/photos, 20–35% verified location/context, 15–30% public interviews/released media, designed chronology <=10%; exclude sensational filler."
+    },
+    "evidence": [
+      "production/FORMAT_DNA.json:16-37,77,86-96",
+      "static consumer search for groceryVerdictTargets/sceneMixTargets found no runtime consumer",
+      "research/niche_evidence/niche_evidence.json:176-180; numeric non-Grocery mixes are unvalidated proposals"
+    ]
+  },
+  {
+    "file": "build/config/spatial_visual_policy.json",
+    "line": 16,
+    "knob": "Spatial editorial-utility and factual-fit minimums",
+    "value": "minimumEditorialUtility=0.62 and minimumFactualFit=0.70; universal quality gates rather than pacing targets.",
+    "class": "A",
+    "resolvedAt": "Global spatial candidate eligibility floor; no niche override recommended",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Keep 0.62/0.70.",
+      "earth-ocean-science": "Keep 0.62/0.70.",
+      "ambient-longform": "Keep 0.62/0.70.",
+      "lost-local-history": "Keep 0.62/0.70.",
+      "military-engineering-history": "Keep 0.62/0.70.",
+      "grocery-label-investigation": "Keep 0.62/0.70.",
+      "true-crime-investigative": "Keep 0.62/0.70."
+    },
+    "evidence": [
+      "build/config/spatial_visual_policy.json:16-17; build/tools/lib/spatial_visuals.mjs:81-105"
+    ]
+  },
+  {
+    "file": "build/config/storyboard_intelligence.json",
+    "line": 17,
+    "knob": "Motion treatment floor for still imagery",
+    "value": "Validator only requires a moving treatment when an image spans >3s; global static exception is too permissive for the sampled reference set.",
+    "class": "A",
+    "resolvedAt": "Universal visual-integrity rule; require treatment for every still",
+    "overridable": false,
+    "perNicheRecommendation": {
+      "engineering-megaprojects": "Every still gets purposeful motion.",
+      "earth-ocean-science": "Every still gets purposeful motion.",
+      "ambient-longform": "Every still gets slow, low-amplitude movement; no static exception.",
+      "lost-local-history": "Every still gets restrained movement/parallax.",
+      "military-engineering-history": "Every still gets purposeful movement.",
+      "grocery-label-investigation": "Every still gets purposeful movement.",
+      "true-crime-investigative": "Every still gets restrained movement; avoid decorative zoom on sensitive evidence."
+    },
+    "evidence": [
+      "build/tools/storyboard.mjs:269; research/niche_evidence/niche_evidence.json:132-133,144-145,176-180 (n=5; low confidence)"
+    ]
+  }
+]
