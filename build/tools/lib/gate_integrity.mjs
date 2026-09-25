@@ -113,6 +113,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/autopilot.mjs",
   "build/tools/lib/autopilot_supervisor.mjs",
   "build/tools/test_autopilot_supervisor.mjs",
+  "build/tools/test_explicit_episode_reservation.mjs",
   // Autonomous recovery is executable production authority. Its policy, controller and
   // regression proof must be reviewed together; runtime recovery state stays untracked.
   "build/config/autonomous_recovery.json",

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "workOrderId": "W59-V1CLIPS",
+  "clips": [
+    {
+      "id": "BR-NASA-LAKE-MEAD-RECEDES-01",
+      "file": "clips/nasa-lake-mead-recedes.mp4",
+      "fileSha256": "85e78b0cfa152667377227ace6458f45b09270ce3ff8d33dc4fc2b93b5d677ce",
+      "durationSec": 4.334,
+      "source": {
+        "title": "Lake Mead Recedes",
+        "owner": "NASA's Goddard Space Flight Center",
+        "itemUrl": "https://svs.gsfc.nasa.gov/15010",
+        "assetUrl": "https://svs.gsfc.nasa.gov/vis/a010000/a015000/a015010/Lake_Mead_-_Web.mp4",
+        "sourceLengthSec": 6.666667,
+        "inSec": 2.32,
+        "outSec": 6.654,
+        "visualizer": "Ross K. Walter (SSAI)"
+      },
+      "inSec": 2.32,
+      "outSec": 6.654,
+      "targetParagraph": "P33",
+      "targetSection": "The lake's ruler",
+      "narrationTime": {
+        "startSec": 841.289,
+        "endSec": 845.623,
+        "start": "14:01.289",
+        "end": "14:05.623",
+        "anchor": "The falling lake exposed another piece of the system. By May twenty twenty two,"
+      },
+      "contextNote": "Shows Lake Mead shoreline change; it does not depict the drinking-water intake. Keep the original intake schematic on that factual claim.",
+      "audio": {
+        "sourceTrack": "none",
+        "retained": false
+      },
+      "decision": "use",
+      "decisionRecord": {
+        "schemaVersion": 1,
+        "id": "BR-NASA-LAKE-MEAD-RECEDES-01",
+        "mediaType": "video",
+        "source": {
+          "title": "Lake Mead Recedes",
+          "owner": "NASA's Goddard Space Flight Center",
+          "url": "https://svs.gsfc.nasa.gov/vis/a010000/a015000/a015010/Lake_Mead_-_Web.mp4",
+          "startSec": 2.32,
+          "endSec": 6.654,
+          "lengthSec": 6.666667
+        },
+        "used": {
+          "startSec": 0,
+          "endSec": 4.334,
+          "durationSec": 4.334
+        },
+        "rightsBasis": "federal-work",
+        "rightsEvidence": "NASA SVS item 15010 credits NASA's Goddard Space Flight Center and visualizer Ross K. Walter (SSAI), and identifies a Landsat time series from 1985-2025. NASA's media guidelines state its media generally are not subject to U.S. copyright, require source acknowledgement, and note third-party materials are identified. The official MP4 has no audio stream.",
+        "decision": "use",
+        "reasons": [
+          "rights-basis-and-evidence-recorded"
+        ],
+        "fourFactors": null,
+        "narrationQuote": null,
+        "credit": {
+          "text": "Source: NASA's Goddard Space Flight Center; visualizer Ross K. Walter (SSAI)",
+          "position": "top-left",
+          "attributionIsPermission": false
+        },
+        "sourceAudioRetained": false,
+        "notice": "Attribution identifies the source; it does not grant permission or establish fair use. This record supports review and a possible dispute; it is not a legal opinion."
+      },
+      "creditLine": "Source: NASA's Goddard Space Flight Center; visualizer Ross K. Walter (SSAI)",
+      "onScreenCredit": {
+        "text": "Source: NASA / Goddard Space Flight Center",
+        "position": "top-left",
+        "visibleForEntireClip": true,
+        "bakedIntoClip": true
+      }
+    }
+  ]
+}

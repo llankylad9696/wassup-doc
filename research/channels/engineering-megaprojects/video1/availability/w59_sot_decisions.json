@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 2,
+  "workOrderId": "W59-V1CLIPS",
+  "parentWorkOrderId": "W57-V1SOT",
+  "clips": [],
+  "dropped": [
+    {
+      "id": "SOT-NARA-11722-01",
+      "sourceUrl": "https://catalog.archives.gov/id/11722",
+      "candidateWindowSourceUrl": "https://www.youtube.com/watch?v=PSMDPzd11ek",
+      "sourceStartSec": 604.36,
+      "sourceEndSec": 614.86,
+      "sourceLengthSec": 2099,
+      "candidateDurationSeconds": 10.5,
+      "proposedUseSeconds": 10.5,
+      "usedDurationSeconds": 0,
+      "transcript": "The Colorado River, under control for the first time in its history, was flowing around and past the dam site through the huge diversion tubes.",
+      "rightsDecision": "reject",
+      "rightsBasis": "fair-use-assessed",
+      "rightsEvidence": "The official NARA transcript confirms title and wording. YouTube metadata identifies a 2,099-second NARA-channel film, but no exact audio stream was available for review.",
+      "dropReason": "Exact selected audio was not retrieved; the format request returned no available stream without a JavaScript runtime.; The source audio and any third-party music or footage in the exact window remain unverified.; No JavaScript challenge or CAPTCHA workaround was used.",
+      "attributionLine": null,
+      "draftAttributionLine": "Source: U.S. National Archives, Boulder Dam (1937), ARC 11722",
+      "transcriptCheck": "Official transcript text only; exact sound not checked.",
+      "decisionRecord": {
+        "schemaVersion": 1,
+        "id": "SOT-NARA-11722-01",
+        "mediaType": "audio",
+        "source": {
+          "title": "Boulder Dam - 1937",
+          "owner": "U.S. National Archives",
+          "url": "https://www.youtube.com/watch?v=PSMDPzd11ek",
+          "startSec": 604.36,
+          "endSec": 614.86,
+          "lengthSec": 2099
+        },
+        "used": {
+          "startSec": 0,
+          "endSec": 10.5,
+          "durationSec": 10.5
+        },
+        "rightsBasis": "fair-use-assessed",
+        "rightsEvidence": "The official NARA transcript confirms title and wording. YouTube metadata identifies a 2,099-second NARA-channel film, but no exact audio stream was available for review.",
+        "decision": "reject",
+        "reasons": [
+          "Exact selected audio was not retrieved; the format request returned no available stream without a JavaScript runtime.",
+          "The source audio and any third-party music or footage in the exact window remain unverified.",
+          "No JavaScript challenge or CAPTCHA workaround was used."
+        ],
+        "fourFactors": {
+          "purpose": "Narration quote: “The official nineteen thirty seven film described the turn; the narration then explains that work continued while the river kept moving.” Purpose: The short line is introduced to analyze the historical film's description of diversion, then contrasted with the continuing construction account.",
+          "nature": "factual: A historical federal engineering film narrates an existing public works project and its construction sequence.",
+          "amount": "The edit uses 10.5 seconds of a 2099-second source (0.5%). Source's qualitative heart used: no. One factual sentence of ten and a half seconds from a roughly thirty-five-minute film; no extended sequence or expressive montage.",
+          "marketEffect": "Substitutes for the source: no. This excerpt cannot substitute for viewing or licensing the archival documentary; it is a brief analytical quotation."
+        },
+        "narrationQuote": "The official nineteen thirty seven film described the turn; the narration then explains that work continued while the river kept moving.",
+        "credit": {
+          "text": "Source: U.S. National Archives, Boulder Dam (1937), ARC 11722",
+          "position": "top-left",
+          "attributionIsPermission": false
+        },
+        "sourceAudioRetained": false,
+        "notice": "Attribution identifies the source; it does not grant permission or establish fair use. This record supports review and a possible dispute; it is not a legal opinion."
+      }
+    },
+    {
+      "id": "SOT-USBR-WEBINAR-20260821-01",
+      "sourceUrl": "https://www.usbr.gov/ColoradoRiverBasin/post2026/",
+      "candidateWindowSourceUrl": "https://www.youtube.com/watch?v=9upizAyvlaw",
+      "sourceStartSec": 208.49,
+      "sourceEndSec": 213.06,
+      "sourceLengthSec": 4258,
+      "candidateDurationSeconds": 4.57,
+      "proposedUseSeconds": 4.57,
+      "usedDurationSeconds": 0,
+      "transcript": "We've seen over the last two weeks Lake Mead and Lake Powell hit record-level lows.",
+      "rightsDecision": "reject",
+      "rightsBasis": "fair-use-assessed",
+      "rightsEvidence": "The Reclamation event page confirms the public webinar was recorded and links to YouTube. It does not state recording reuse terms; only title and duration metadata were retrievable.",
+      "dropReason": "The exact audio window was not retrieved from the official recording.; Speaker identity, source audio, and third-party music or footage in this window remain unverified.; The earlier YouTube 429 was honored; no challenge workaround was used.",
+      "attributionLine": null,
+      "draftAttributionLine": "Source: U.S. Bureau of Reclamation / Department of the Interior, August 21, 2026 webinar",
+      "transcriptCheck": "Prior caption estimate only; exact sound not checked.",
+      "decisionRecord": {
+        "schemaVersion": 1,
+        "id": "SOT-USBR-WEBINAR-20260821-01",
+        "mediaType": "audio",
+        "source": {
+          "title": "Colorado River Basin - Lake Powell and Lake Mead Operations Post 2026",
+          "owner": "Bureau of Reclamation / U.S. Department of the Interior",
+          "url": "https://www.youtube.com/watch?v=9upizAyvlaw",
+          "startSec": 208.49,
+          "endSec": 213.06,
+          "lengthSec": 4258
+        },
+        "used": {
+          "startSec": 0,
+          "endSec": 4.57,
+          "durationSec": 4.57
+        },
+        "rightsBasis": "fair-use-assessed",
+        "rightsEvidence": "The Reclamation event page confirms the public webinar was recorded and links to YouTube. It does not state recording reuse terms; only title and duration metadata were retrievable.",
+        "decision": "reject",
+        "reasons": [
+          "The exact audio window was not retrieved from the official recording.",
+          "Speaker identity, source audio, and third-party music or footage in this window remain unverified.",
+          "The earlier YouTube 429 was honored; no challenge workaround was used."
+        ],
+        "fourFactors": {
+          "purpose": "Narration quote: “On August twenty first, the Interior Department's water and science lead said; the narration then compares the remark with the annual low and the later daily reading.” Purpose: The planned quote would identify an official's description of reservoir conditions and let the narration test it against dated lake readings.",
+          "nature": "factual: A public federal webinar about Colorado River operations and reservoir conditions.",
+          "amount": "The edit uses 4.57 seconds of a 4258-second source (0.11%). Source's qualitative heart used: no. A four-point-five-seven-second factual remark from a roughly seventy-one-minute webinar; no slides or extended section.",
+          "marketEffect": "Substitutes for the source: no. The short remark does not replace the public webinar or its presentation; it would be used only with narration commentary."
+        },
+        "narrationQuote": "On August twenty first, the Interior Department's water and science lead said; the narration then compares the remark with the annual low and the later daily reading.",
+        "credit": {
+          "text": "Source: U.S. Bureau of Reclamation / Department of the Interior, August 21, 2026 webinar",
+          "position": "top-left",
+          "attributionIsPermission": false
+        },
+        "sourceAudioRetained": false,
+        "notice": "Attribution identifies the source; it does not grant permission or establish fair use. This record supports review and a possible dispute; it is not a legal opinion."
+      }
+    },
+    {
+      "id": "SOT-PBS-NEVADAWEEK-CHALLENGING-01",
+      "sourceUrl": "https://www.pbs.org/video/exploring-nevadas-water-issues-in-2025-qn3zvz/",
+      "candidateWindowSourceUrl": "https://www.pbs.org/video/exploring-nevadas-water-issues-in-2025-qn3zvz/",
+      "sourceStartSec": 145.8,
+      "sourceEndSec": 150.5,
+      "sourceLengthSec": 1174,
+      "candidateDurationSeconds": 4.7,
+      "proposedUseSeconds": 3.47,
+      "usedDurationSeconds": 0,
+      "transcript": "I would say this round of negotiations is particularly challenging.",
+      "rightsDecision": "reject",
+      "rightsBasis": "fair-use-assessed",
+      "rightsEvidence": "The PBS page identifies the local public television program, Colby Pellegrino and the program duration. A 4.705-second window was fetched and visually checked; exact audio was not audibly reviewed.",
+      "dropReason": "The video preview and official captions were checked, but the execution host cannot audibly inspect the downloaded audio.; The exact spoken mix and any background music or third-party audio remain unverified.",
+      "attributionLine": null,
+      "draftAttributionLine": "Source: Vegas PBS / Nevada Week; Colby Pellegrino, Southern Nevada Water Authority",
+      "transcriptCheck": "Official caption timing 146.479-149.949 seconds; exact sound not checked.",
+      "decisionRecord": {
+        "schemaVersion": 1,
+        "id": "SOT-PBS-NEVADAWEEK-CHALLENGING-01",
+        "mediaType": "audio",
+        "source": {
+          "title": "Exploring Nevada's water issues in 2025",
+          "owner": "Vegas PBS / Nevada Week",
+          "url": "https://www.pbs.org/video/exploring-nevadas-water-issues-in-2025-qn3zvz/",
+          "startSec": 145.8,
+          "endSec": 150.5,
+          "lengthSec": 1174
+        },
+        "used": {
+          "startSec": 0.679,
+          "endSec": 4.149,
+          "durationSec": 3.47
+        },
+        "rightsBasis": "fair-use-assessed",
+        "rightsEvidence": "The PBS page identifies the local public television program, Colby Pellegrino and the program duration. A 4.705-second window was fetched and visually checked; exact audio was not audibly reviewed.",
+        "decision": "reject",
+        "reasons": [
+          "The video preview and official captions were checked, but the execution host cannot audibly inspect the downloaded audio.",
+          "The exact spoken mix and any background music or third-party audio remain unverified."
+        ],
+        "fourFactors": {
+          "purpose": "Narration quote: “A Nevada water manager described the negotiations this way; the narration then explains why long-term agreement over reductions remains difficult.” Purpose: The brief answer would support the narration's account of disputed long-term allocations and the consequences for water users.",
+          "nature": "news: A public-affairs interview with the Southern Nevada Water Authority's deputy general manager of resources.",
+          "amount": "The edit uses 3.47 seconds of a 1174-second source (0.3%). Source's qualitative heart used: no. A proposed three-point-four-seven-second sentence from a nineteen-minute-thirty-four-second program; the speaker's full answer is not used.",
+          "marketEffect": "Substitutes for the source: no. This short quote would not replace the PBS program and would be framed by original narration about Colorado River negotiations."
+        },
+        "narrationQuote": "A Nevada water manager described the negotiations this way; the narration then explains why long-term agreement over reductions remains difficult.",
+        "credit": {
+          "text": "Source: Vegas PBS / Nevada Week; Colby Pellegrino, Southern Nevada Water Authority",
+          "position": "top-left",
+          "attributionIsPermission": false
+        },
+        "sourceAudioRetained": false,
+        "notice": "Attribution identifies the source; it does not grant permission or establish fair use. This record supports review and a possible dispute; it is not a legal opinion."
+      }
+    },
+    {
+      "id": "SOT-PBS-NEVADAWEEK-CUTS-01",
+      "sourceUrl": "https://www.pbs.org/video/exploring-nevadas-water-issues-in-2025-qn3zvz/",
+      "candidateWindowSourceUrl": "https://www.pbs.org/video/exploring-nevadas-water-issues-in-2025-qn3zvz/",
+      "sourceStartSec": 169.6,
+      "sourceEndSec": 175.9,
+      "sourceLengthSec": 1174,
+      "candidateDurationSeconds": 6.3,
+      "proposedUseSeconds": 5.431,
+      "usedDurationSeconds": 0,
+      "transcript": "The bigger those cuts get, the more painful they are to the local economies.",
+      "rightsDecision": "reject",
+      "rightsBasis": "fair-use-assessed",
+      "rightsEvidence": "PBS captions place the statement at 170.069-176.409 seconds. A 6.307-second window was fetched; its ending does not prove a clean speech boundary and exact audio was not audibly reviewed.",
+      "dropReason": "The available source window does not establish a clean sentence ending for this candidate.; The exact spoken mix and any background music or third-party audio remain unverified.",
+      "attributionLine": null,
+      "draftAttributionLine": "Source: Vegas PBS / Nevada Week; Colby Pellegrino, Southern Nevada Water Authority",
+      "transcriptCheck": "Captioned phrase extends beyond the fetched window; exact sound not checked.",
+      "decisionRecord": {
+        "schemaVersion": 1,
+        "id": "SOT-PBS-NEVADAWEEK-CUTS-01",
+        "mediaType": "audio",
+        "source": {
+          "title": "Exploring Nevada's water issues in 2025",
+          "owner": "Vegas PBS / Nevada Week",
+          "url": "https://www.pbs.org/video/exploring-nevadas-water-issues-in-2025-qn3zvz/",
+          "startSec": 169.6,
+          "endSec": 175.9,
+          "lengthSec": 1174
+        },
+        "used": {
+          "startSec": 0.469,
+          "endSec": 5.9,
+          "durationSec": 5.431
+        },
+        "rightsBasis": "fair-use-assessed",
+        "rightsEvidence": "PBS captions place the statement at 170.069-176.409 seconds. A 6.307-second window was fetched; its ending does not prove a clean speech boundary and exact audio was not audibly reviewed.",
+        "decision": "reject",
+        "reasons": [
+          "The available source window does not establish a clean sentence ending for this candidate.",
+          "The exact spoken mix and any background music or third-party audio remain unverified."
+        ],
+        "fourFactors": {
+          "purpose": "Narration quote: “A Nevada water manager described the growing cost of cuts; the narration would return to who bears those reductions.” Purpose: The proposed quote ties reduced allocations to local costs, which the narration connects to the unresolved question of who gives up water.",
+          "nature": "news: A public-affairs interview with a water authority official on a factual policy dispute.",
+          "amount": "The edit uses 5.431 seconds of a 1174-second source (0.46%). Source's qualitative heart used: no. A proposed five-point-four-three-second excerpt from a nineteen-minute-thirty-four-second program; the candidate window reaches the end of a longer answer.",
+          "marketEffect": "Substitutes for the source: no. The short excerpt would not replace the program and would be used only to support original analysis."
+        },
+        "narrationQuote": "A Nevada water manager described the growing cost of cuts; the narration would return to who bears those reductions.",
+        "credit": {
+          "text": "Source: Vegas PBS / Nevada Week; Colby Pellegrino, Southern Nevada Water Authority",
+          "position": "top-left",
+          "attributionIsPermission": false
+        },
+        "sourceAudioRetained": false,
+        "notice": "Attribution identifies the source; it does not grant permission or establish fair use. This record supports review and a possible dispute; it is not a legal opinion."
+      }
+    }
+  ],
+  "summary": {
+    "shortlistedSotCandidates": 4,
+    "approvedSotClips": 0,
+    "usedSotSeconds": 0,
+    "networkNewsRiskSecondsUsed": 0,
+    "networkNewsRiskLimitSeconds": 6,
+    "voiceSpliceApplied": false,
+    "reason": "Every fair-use candidate was recorded, then rejected because exact audio and third-party sound could not be verified within the authorized review path."
+  }
+}

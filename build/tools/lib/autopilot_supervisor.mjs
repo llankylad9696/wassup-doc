@@ -5127,6 +5127,15 @@ export class AutopilotSupervisor {
     atomicJson(owner, { ...value, released: true, release, heartbeatAt: releasedAt });
     return release;
   }
+  explicitEpisodeUnreserved(policy, job) {
+    if (!job.episode) return false;
+    const id = job.episode.toUpperCase();
+    return ![
+      path.join(this.paths(policy).reservations, id),
+      path.join(this.root, "scripts", id),
+      path.join(this.root, "videos", id),
+    ].some((dir) => fs.existsSync(dir));
+  }
   reserve(policy, job) {
     const p = this.paths(policy);
     fs.mkdirSync(p.reservations, { recursive: true });
@@ -5639,7 +5648,9 @@ export class AutopilotSupervisor {
     }
     this.heartbeat(dir);
     try {
-      if (!job.episode) job.episode = this.reserve(policy, job);
+      // A job may name a fresh episode; intake still requires this job's reservation, so reserve an
+      // explicit id that nothing uses yet. An existing episode (resume) keeps the prior behaviour.
+      if (!job.episode || this.explicitEpisodeUnreserved(policy, job)) job.episode = this.reserve(policy, job);
       this.persist(dir, job, {
         status: "claimed",
         leaseOwner: { instanceId: this.instanceId, pid: process.pid },
