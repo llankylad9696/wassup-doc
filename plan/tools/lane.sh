@@ -48,11 +48,29 @@ agent_space_unavailable() {
 }
 
 : > "$log"
+if [ "${LANE_ROUTE:-}" = "codex-router" ]; then
+  route=codex-router
+  "$codex_bin" exec -C "$root" -c model_provider="codex-router" -m "$model" "${common[@]}" "${tier[@]}" "${extra[@]}" \
+    -o "$report" - < "$order" >> "$log" 2>&1
+  status=$?
+  echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
+  exit $status
+fi
+if [ "${LANE_ROUTE:-}" = "codex-subscription" ]; then
+  route=codex-subscription; run_codex_subscription; status=$?
+  echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
+  exit $status
+fi
 route=agent-space
 if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
   run_agent_space; status=$?
   if [ $status -ne 0 ] && agent_space_unavailable; then
     echo "[lane] agent-space unavailable before any work; falling back to the Codex subscription" >> "$log"
+    route=codex-subscription; run_codex_subscription; status=$?
+  elif [ $status -ne 0 ] && grep -q '"code":"invalid_request"' "$log"; then
+    # Agent.Space rejects some long sessions mid-run (2026-09-25, W71). Orders tolerate partial tree
+    # state, so a fresh Codex-subscription run continues from what is already on disk.
+    echo "[lane] agent-space rejected the session mid-run (invalid_request); continuing on the Codex subscription" >> "$log"
     route=codex-subscription; run_codex_subscription; status=$?
   fi
 else
