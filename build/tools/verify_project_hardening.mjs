@@ -123,7 +123,10 @@ function repositoryStatus() {
 
 // Evidence must describe committed code only: refuse a dirty start. Each child is also compared
 // against its own pre-run status, so any tracked/untracked mutation a test makes fails that test.
-const initialRepositoryStatus = repositoryStatus();
+// build/gate_manifest.json is pin state (verified separately by gate integrity), not source: gated
+// wrappers auto-re-pin AUTO-tier files into it right before a release-adoption replay. It alone may
+// be dirty at start; every other path must be clean, and per-test mutation checks still cover it.
+const initialRepositoryStatus = repositoryStatus().split("\n").filter(line => line && line.slice(3).trim() !== "build/gate_manifest.json").join("\n");
 if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
 
 function runOne(name, round = null) {

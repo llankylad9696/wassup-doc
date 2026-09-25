@@ -43,7 +43,11 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync} =
   const output = `${Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")}\n${Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "")}`;
   const actual = protectedSuiteOutputEvidence(output);
   if (result.error || result.status !== 0 || actual.outputLineCount < 1 || actual.outputRows.some(row => row.status !== "PASS")) {
-    throw new Error(`protected critical suite did not pass during adoption (exit ${result.status ?? "unknown"})`);
+    const failed = actual.outputRows.filter(row => row.status !== "PASS").map(row => row.test);
+    const lines = output.trim().split("\n").map(line => line.trim()).filter(Boolean);
+    const tail = (lines.find(line => /^(?:Error|[A-Z][A-Za-z]*Error)\b|requires a clean|FAILED_TESTS=/.test(line)) || lines.slice(-3).join(" | ")).slice(0, 400);
+    const detail = failed.length ? `; failing: ${failed.join(", ")}` : result.error ? `; ${result.error.message}` : `; output tail: ${tail}`;
+    throw new Error(`protected critical suite did not pass during adoption (exit ${result.status ?? "unknown"})${detail}`);
   }
   if (actual.outputSha256 !== expected.outputSha256 || actual.outputLineCount !== expected.outputLineCount) {
     throw new Error("protected critical suite output digest does not match the release evidence");
