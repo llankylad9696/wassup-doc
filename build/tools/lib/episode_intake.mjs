@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { probeDurationMs } from "./media_duration.mjs";
+import { stageJobSotManifest } from "./sot_phase_b.mjs";
 
 export const CURRENT_INPUT_BINDING = "build/intake/current_input_binding.json";
 const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -37,6 +38,7 @@ export function validateCurrentInputBinding(binding) {
 }
 function validateIntakeRecord(record) {
   if(!record || record.schemaVersion!==2 || !/^EP\d{3,}$/i.test(record.episode||"") || typeof record.channel!=="string" || !record.channel.trim() || !/^[a-f0-9]{64}$/i.test(record.inputs?.audio?.sha256||"") || !/^[a-f0-9]{64}$/i.test(record.inputs?.script?.sha256||"")) throw new Error("intake record is malformed or untrusted");
+  if(record.inputs?.sot && (!safeRelative(record.inputs.sot.file) || !validHash(record.inputs.sot.sha256) || !validHash(record.inputs.sot.sourceSha256))) throw new Error("intake SOT binding is malformed or untrusted");
   return record;
 }
 function atomicJson(file,value,validator) {
@@ -78,17 +80,23 @@ function validateSupervisor(root,episode,supervisor) {
   const matches=fs.readdirSync(jobs,{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>path.join(jobs,entry.name)).filter(dir=>{try{return readJson(path.join(dir,"job.json")).jobId===supervisor.jobId;}catch{return false;}});
   if(matches.length!==1)throw new Error("supervisor intake job identity is missing or ambiguous");
   const jobDir=matches[0],job=readJson(path.join(jobDir,"job.json"));
-  if(job.episode!==episode || job.inputs?.audio!==supervisor.sourceAudio || job.inputs?.script!==supervisor.sourceScript)throw new Error("supervisor intake manifest provenance does not match the requested sources");
+  if(job.episode!==episode || job.inputs?.audio!==supervisor.sourceAudio || job.inputs?.script!==supervisor.sourceScript || (job.inputs?.sot||null)!==(supervisor.sourceSot||null))throw new Error("supervisor intake manifest provenance does not match the requested sources");
   const canonical=file=>fs.realpathSync.native(path.resolve(file));
   const canonicalJobDir=canonical(jobDir),expectedAudio=canonical(path.join(jobDir,supervisor.sourceAudio)),expectedScript=canonical(path.join(jobDir,supervisor.sourceScript));
   if(!isPathDescendant(canonicalJobDir,expectedAudio) || !isPathDescendant(canonicalJobDir,expectedScript))throw new Error("supervisor intake manifest sources escape the active job");
   if(canonical(supervisor.audioSource)!==expectedAudio)throw new Error("supervisor intake audio source does not belong to the active job");
   if(canonical(supervisor.scriptSource)!==expectedScript)throw new Error("supervisor intake script source does not belong to the active job");
+  if(supervisor.sourceSot){
+    if(!safeRelative(supervisor.sourceSot))throw new Error("supervisor SOT source must be job-relative");
+    const expectedSot=canonical(path.join(jobDir,supervisor.sourceSot));
+    if(!isPathDescendant(canonicalJobDir,expectedSot))throw new Error("supervisor intake SOT source escapes the active job");
+    if(!supervisor.sotSource||canonical(supervisor.sotSource)!==expectedSot)throw new Error("supervisor intake SOT source does not belong to the active job");
+  } else if(supervisor.sotSource) throw new Error("supervisor supplied a SOT source absent from the job manifest");
   const reservation=path.join(root,"production","reservations",episode,"reservation.json");
   if(!fs.existsSync(reservation))throw new Error(`supervisor intake requires reservation evidence: ${rel(root,reservation)}`);
   const record=readJson(reservation);
   if(record.episode!==episode || record.jobId!==supervisor.jobId)throw new Error("supervisor intake reservation is not bound to this job and episode");
-  return {...supervisor,reservation:rel(root,reservation)};
+  return {...supervisor,reservation:rel(root,reservation),jobDir};
 }
 function bindingFor({episode,supervisor,audioSha,scriptSha,audioPath,scriptPath,preparedAt,status="bound",pending=null}) {
   return {schemaVersion:1,status,episode,jobId:supervisor.jobId,audio:{path:audioPath,sha256:audioSha,source:supervisor.sourceAudio},script:{path:scriptPath,sha256:scriptSha,source:supervisor.sourceScript},reservation:supervisor.reservation,...(preparedAt?{preparedAt}:{}),...(pending?{pending}:{}),engineIdentity:supervisor.engineIdentity||null};
@@ -116,12 +124,12 @@ function ensureGlobalAudio(root,paths,identity) {
   return {action:"handover",binding};
 }
 
-export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,channel,replace=false,supervisor=null}) {
+export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,sotSource=null,channel,replace=false,supervisor=null}) {
   const audioSha=hash(audioSource),scriptSha=hash(scriptSource),scriptText=fs.readFileSync(scriptSource,"utf8").trim();
   if(scriptText.length<500)throw new Error(`script is too short to be a final long-form package (${scriptText.length} characters)`);
   if(/\[(?:placeholder|host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<[^>\r\n]{2,80}>/i.test(scriptText))throw new Error("script contains unresolved placeholders; final intake must be production-ready");
-  const paths={audio:path.join(root,"assets","TH_Converted.mp3"),script:path.join(root,"scripts",episode,"script.md"),narration:path.join(root,"scripts",episode,"narration.txt"),intake:path.join(root,"build","intake",`${episode}.json`),binding:path.join(root,CURRENT_INPUT_BINDING)};
-  const controlled=validateSupervisor(root,episode,supervisor?{...supervisor,audioSource,scriptSource}:null);
+  const paths={audio:path.join(root,"assets","TH_Converted.mp3"),script:path.join(root,"scripts",episode,"script.md"),narration:path.join(root,"scripts",episode,"narration.txt"),sot:path.join(root,"scripts",episode,"sot.json"),intake:path.join(root,"build","intake",`${episode}.json`),binding:path.join(root,CURRENT_INPUT_BINDING)};
+  const controlled=validateSupervisor(root,episode,supervisor?{...supervisor,audioSource,scriptSource,sotSource}:null);
   if(!controlled) {
     const existing=[paths.audio,paths.script,paths.narration,paths.intake].filter(fs.existsSync);
     if(existing.length&&!replace)throw new Error(`episode intake already exists; inspect it or rerun with --replace:\n${existing.join("\n")}`);
@@ -141,12 +149,19 @@ export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,chan
     const record=bindingFor({...identity,audioPath:rel(root,paths.audio),scriptPath:rel(root,paths.script),preparedAt:new Date().toISOString()});
     writeValidatedCurrentInputBinding(root,record);
   }
+  let sotBinding=null;
+  if(controlled?.sourceSot){
+    sotBinding=stageJobSotManifest({root,episode,jobDir:controlled.jobDir,sourceRelative:controlled.sourceSot,targetFile:rel(root,paths.sot)});
+  } else if(fs.existsSync(paths.sot)){
+    throw new Error(`episode SOT input already exists; inspect it or remove it through the authorized episode workflow: ${rel(root,paths.sot)}`);
+  }
   const audioDurationMs = probeDurationMs(paths.audio);
   const rights = {
     script: { basis: "operator-supplied-input" },
-    narration: { basis: "operator-supplied-input" }
+    narration: { basis: "operator-supplied-input" },
+    ...(sotBinding ? { sot: { basis: "source-use-assessed-per-clip", attributionIsPermission: false } } : {})
   };
-  const record={schemaVersion:2,channel,episode,preparedAt:new Date().toISOString(),inputs:{audio:{originalPath:audioSource,file:rel(root,paths.audio),bytes:fs.statSync(paths.audio).size,sha256:hash(paths.audio),durationMs:audioDurationMs},script:{originalPath:scriptSource,file:rel(root,paths.script),narrationFile:rel(root,paths.narration),bytes:fs.statSync(paths.script).size,characters:scriptText.length,sha256:hash(paths.script)}},rights,...(controlled?{supervisor:{jobId:controlled.jobId,binding:CURRENT_INPUT_BINDING}}:{}),allowedModes:["claude-only","codex-only","claude+codex"],suggestedMode:"claude+codex",status:"staged-not-declared"};
+  const record={schemaVersion:2,channel,episode,preparedAt:new Date().toISOString(),inputs:{audio:{originalPath:audioSource,file:rel(root,paths.audio),bytes:fs.statSync(paths.audio).size,sha256:hash(paths.audio),durationMs:audioDurationMs},script:{originalPath:scriptSource,file:rel(root,paths.script),narrationFile:rel(root,paths.narration),bytes:fs.statSync(paths.script).size,characters:scriptText.length,sha256:hash(paths.script)},...(sotBinding?{sot:{file:sotBinding.file,sha256:sotBinding.sha256,sourceSha256:sotBinding.sourceSha256,clipFiles:sotBinding.clips.map(row=>({id:row.id,file:row.file,fileSha256:row.fileSha256}))}}:{})},rights,...(controlled?{supervisor:{jobId:controlled.jobId,binding:CURRENT_INPUT_BINDING}}:{}),allowedModes:["claude-only","codex-only","claude+codex"],suggestedMode:"claude+codex",status:"staged-not-declared"};
   const prior=fs.existsSync(paths.intake)?readJson(paths.intake):null;
   if(!prior || JSON.stringify(prior.inputs)!==JSON.stringify(record.inputs) || JSON.stringify(prior.rights)!==JSON.stringify(record.rights) || prior.supervisor?.jobId!==record.supervisor?.jobId)atomicJson(paths.intake,record,validateIntakeRecord);
   return {paths,record,idempotent:existingHash(paths.audio)===audioSha&&existingHash(paths.script)===scriptSha&&existingHash(paths.narration)===scriptSha};

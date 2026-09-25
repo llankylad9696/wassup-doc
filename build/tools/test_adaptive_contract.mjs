@@ -16,13 +16,15 @@ const root = process.cwd();
 const FIXTURE_EPISODE = FIXTURE_RANGE_LABEL.split("-").at(-1);
 const profile = id => JSON.parse(fs.readFileSync(path.join(root, "build", "style_profiles", `${id}.json`), "utf8"));
 const profiles = (mix, confidence = 0.8) => Object.entries(mix).map(([id, weight]) => ({ id, weight, profile: { ...profile(id), confidence }, file: path.join(root, "build", "style_profiles", `${id}.json`) }));
-const channel = (id, domain, mix, audience = {}) => ({ channel_id: id, domain_strategy: domain, profile_mix: mix, audience });
+// The generic adaptive-contract fixtures exercise legacy/channel-neutral layers. A channel ID
+// opts into mandatory channel-owned standards, so only the real standards-backed fixture carries one.
+const channel = (id, domain, mix, audience = {}) => ({ ...(id === "engineering-megaprojects" ? { channel_id: id } : {}), domain_strategy: domain, profile_mix: mix, audience });
 
 const fixtures = {
   senior: resolveAdaptiveContract({ root, channelProfile: channel("senior-explainer-fixture", "generic", { listicle_senior: .7, explainer: .3 }, { age_range: "65-85", reading_speed: "slow", visual_sensitivity: "high", knowledge_level: "beginner" }), profileEntries: profiles({ listicle_senior: .7, explainer: .3 }) }),
   crime: resolveAdaptiveContract({ root, channelProfile: channel("true-crime-fixture", "true-crime-investigative", { true_crime: 1 }), profileEntries: profiles({ true_crime: 1 }) }),
   sleep: resolveAdaptiveContract({ root, channelProfile: { ...channel("sleep-documentary-fixture", "generic", { sleep_documentary: 1 }), format_overlay: "ambient-longform" }, profileEntries: profiles({ sleep_documentary: 1 }) }),
-  engineering: resolveAdaptiveContract({ root, channelProfile: channel("engineering-megaprojects-fixture", "engineering-megaprojects", { science_tech: 1 }), profileEntries: profiles({ science_tech: 1 }) }),
+  engineering: resolveAdaptiveContract({ root, channelProfile: channel("engineering-megaprojects", "engineering-megaprojects", { science_tech: 1 }), profileEntries: profiles({ science_tech: 1 }) }),
 };
 
 const checkedPaths = [
@@ -49,6 +51,8 @@ const seniorHook = fixtures.senior.values.sections.hook;
 const crimeHook = fixtures.crime.values.sections.hook;
 const sleepHook = fixtures.sleep.values.sections.hook;
 const engineeringHook = fixtures.engineering.values.sections.hook;
+assert.equal(fixtures.engineering.provenance["sections.hook.visual.cutsPerMinute"].basedOn.source, "channel-override");
+assert.equal(fixtures.engineering.provenance["sections.hook.visual.cutsPerMinute"].basedOn.standardsVersion, 1, "channel standards feed the adaptive contract's channel override layer");
 assert.ok(seniorHook.visual.cutsPerMinute[1] <= 12.1, `senior hook stays at ~12 cuts/minute: ${seniorHook.visual.cutsPerMinute}`);
 assert.ok(seniorHook.text.minReadSeconds >= 3);
 assert.ok(seniorHook.audio.ambienceLevelDb <= -39);

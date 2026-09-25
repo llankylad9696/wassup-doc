@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {flattenedQueries, validateSearchPasses, apiTiers, sourcingTierOrder} from "./lib/sourcing_policy.mjs";
 import {EVIDENCE_CARD_TIER, evidenceCardEligibility} from "./lib/evidence_card.mjs";
+import {loadChannelStandards, evaluateVisualStandards} from "./lib/channel_standards.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -22,6 +23,15 @@ if (!fs.existsSync(REGISTRY)) throw new Error("provider registry missing");
 const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
 const registry = JSON.parse(fs.readFileSync(REGISTRY, "utf8"));
 const errors = [];
+const profileFile = path.join(ROOT,"build","intelligence","channel_profile.json");
+const channelProfile = fs.existsSync(profileFile) ? JSON.parse(fs.readFileSync(profileFile,"utf8")) : {};
+const channelStandards = loadChannelStandards(ROOT,channelProfile,{required:Boolean(channelProfile.channel_id)});
+let channelVisualWarnings=[];
+if(channelStandards){
+  const checked=evaluateVisualStandards({standards:channelStandards,plan,phase:"plan"});
+  errors.push(...checked.errors.map(message=>"channel-standards-visual-hard-fail: "+message));
+  channelVisualWarnings=checked.warnings;
+}
 const scriptBeatsFile = path.join(ROOT, "scripts", String(plan.episode || ""), "beats.json");
 let scriptBeatIds = new Set();
 try {
@@ -219,4 +229,5 @@ for (const [key, configured] of Object.entries(intelligence.timeline?.brollFloor
 }
 
 if (errors.length) throw new Error(`MEDIA PLAN REFUSED:\n- ${errors.join("\n- ")}`);
+for(const warning of channelVisualWarnings)console.warn("CHANNEL STANDARDS VISUAL WARNING: "+warning);
 console.log(`MEDIA PLAN PASS: ${plan.items.length} rungs across ${new Set(plan.items.map(item => item.allocationId)).size} allocations, exact ${Number(plan.durationSec).toFixed(3)}s coverage`);

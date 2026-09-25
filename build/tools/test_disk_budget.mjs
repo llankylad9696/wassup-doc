@@ -10,7 +10,6 @@ import {
   formatDiskBudgetReport,
   loadDiskBudgetConfig,
   measureDiskBudget,
-  probeFreeSpace,
   estimateAssemblyBytes,
   estimateProjectedNeed,
   ensureStageDiskBudget,
@@ -31,7 +30,8 @@ const writeAt = (base, relative, bytes = 128, value = "x") => {
   fs.writeFileSync(file, typeof value === "string" ? value.repeat(Math.max(1, bytes)) : Buffer.alloc(bytes));
   return file;
 };
-const free = probeFreeSpace(root).availableBytes;
+const free = 100_000;
+const freeSpaceProbe = () => ({availableBytes: free});
 try {
   const canonical = write("assets/history/selected/keep.mp4", 64);
   write("assets/history/history_manifest.json", 1, JSON.stringify({ items: [{ artifactPath: "assets/history/selected/keep.mp4" }] }));
@@ -56,25 +56,28 @@ try {
   assert.equal(classifyPath(unknown, { root }).class, "unknown");
   assert(measured.totals.canonical > 0 && measured.totals.cache > 0 && measured.totals.unknown > 0);
 
-  const floorPressure = probeFreeSpace(root).availableBytes + measured.totals.cache + 1;
+  const floorPressure = free + measured.totals.cache + 1;
   const sharedCacheConfig = {...loadDiskBudgetConfig(root), retention: {cache: {closedEpisodesOnly: true, allowSharedCaches: true}}};
-  const dryRun = ensureDiskBudget({ root, floorBytes: floorPressure, dryRun: true, config: sharedCacheConfig });
+  const dryRun = ensureDiskBudget({ root, floorBytes: floorPressure, dryRun: true, config: sharedCacheConfig, freeSpaceProbe });
   assert.equal(dryRun.classification, "disk_budget_insufficient");
   assert(dryRun.plannedEntries.length > 0);
   assert(fs.existsSync(reviewCache), "dry-run must not remove cache");
   assert(fs.existsSync(canonical), "dry-run must not touch canonical evidence");
 
-  const postClose = ensureDiskBudget({ root, floorBytes: probeFreeSpace(root).availableBytes + 1, episode: closedEpisode, dryRun: false });
+  const closedCacheBytes = fs.statSync(closedCache).size;
+  let postCloseProbeCount = 0;
+  const postCloseProbe = () => ({availableBytes: 10_000 + (postCloseProbeCount++ === 0 ? 0 : closedCacheBytes)});
+  const postClose = ensureDiskBudget({ root, floorBytes: 10_001, episode: closedEpisode, dryRun: false, freeSpaceProbe: postCloseProbe });
   assert.equal(postClose.ok, true);
   assert(!fs.existsSync(closedCache), "post-close eviction should remove only the closed episode cache");
   assert(fs.existsSync(activeCache), "active episode cache is not evictable");
   assert(fs.existsSync(frozenLease), "lease files are never evictable");
   assert(fs.existsSync(canonical), "canonical evidence must survive eviction");
 
-  const otherFirst = ensureDiskBudget({ root, floorBytes: free + 1, excludeEpisode: closedEpisode, preferOtherEpisodes: true, dryRun: true });
+  const otherFirst = ensureDiskBudget({ root, floorBytes: free + 1, excludeEpisode: closedEpisode, preferOtherEpisodes: true, dryRun: true, freeSpaceProbe });
   assert(otherFirst.plannedEntries.every(entry => entry.episode !== closedEpisode));
 
-  const impossible = diskBudgetPreflight({ root, floorBytes: free + 10 ** 9, dryRun: true });
+  const impossible = diskBudgetPreflight({ root, floorBytes: free + 10 ** 9, dryRun: true, freeSpaceProbe });
   assert.equal(impossible.ok, false);
   assert.equal(impossible.classification, "disk_budget_insufficient");
   assert.equal(typeof impossible.bytesNeeded, "number");

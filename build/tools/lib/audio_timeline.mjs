@@ -149,13 +149,34 @@ export function validateAmbienceBeds({root, episode = null, manifestFile, expect
 export function buildAudioMixPlan(timeline,sfx={files:[],cues:[]},ambience={files:[],cues:[]},options={} ){
   const audible=timeline.cues.filter(cue=>cue.mode!=="silence");
   const ambienceCues = ambience.cues || ambience.beds || [];
+  const voiceClips = options.voiceClips || [];
   const gains = options.elementGains || {};
   const droppedSfx = new Set((options.droppedSfx || []).map(Number));
-  const hasElements = audible.length || ambienceCues.length || sfx.cues.length;
+  const hasElements = audible.length || ambienceCues.length || sfx.cues.length || voiceClips.length;
   if(!hasElements && options.masterVoice === false)return {passthrough:true,inputs:[],filterComplex:"",outputLabel:""};
   const voMaster = buildVoMasterFilter({ policy: options.voPolicy || loadVoMasterPolicy(options.root || process.cwd()), voiceId: options.voiceId || null });
   const filters=[`[0:a]${voMaster}[vo_master]`];
-  if(!hasElements) return {passthrough:false,inputs:[],filterComplex:"[0:a]" + voMaster + ",loudnorm=I=-14:TP=-1:LRA=9:linear=true:print_format=summary[out]",outputLabel:"[out]",mastering:{targetI:-14,targetTP:-1,targetLra:9,passes:2},ducking:null,voiceFirst:{speechBand:[1000,4000],bedSpeechBandCarveDb:-6,bedUnderVoDb:20,sfxOverlapUnderVoPeakDb:6,maxRemediationIterations:3,measurement:"ffmpeg-bandpass-ebur128",voMaster:true}};
+  const sourceOffset = 1 + timeline.files.length + (ambience.files || []).length + sfx.files.length;
+  const addDuckWindows = (dbField) => voiceClips.map(cue => {
+    const start = Number(cue.startSec), end = Number(cue.endSec), db = Number(cue[dbField]);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !Number.isFinite(db) || db > 0 || db < -60) fail(`SOT ${cue.id || "clip"} has invalid ${dbField} duck window`);
+    const gain = Math.pow(10, db / 20).toFixed(6);
+    return `volume=${gain}:enable='between(t\\,${start.toFixed(3)}\\,${end.toFixed(3)})'`;
+  });
+  for (const [index, cue] of voiceClips.entries()) {
+    const duration = Number(cue.durationSeconds ?? Number(cue.endSec) - Number(cue.startSec));
+    const sourceStart = Number(cue.sourceStartSec || 0), start = Number(cue.startSec), volume = Number(cue.volume ?? 1);
+    const fadeIn = Math.max(0, Number(cue.fadeInMs ?? 80)) / 1000, fadeOut = Math.max(0, Number(cue.fadeOutMs ?? 120)) / 1000;
+    if (!cue.path || !Number.isFinite(duration) || duration <= 0 || !Number.isFinite(sourceStart) || sourceStart < 0 || !Number.isFinite(start) || start < 0 || !Number.isFinite(volume) || volume <= 0 || volume > 1) fail(`SOT ${cue.id || index + 1} has invalid audio source, trim, timing, or volume`);
+    const file = path.resolve(String(cue.path));
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile() || (cue.fileSha256 && sha256File(file) !== cue.fileSha256)) fail(`SOT ${cue.id || index + 1} audio file is missing or changed`);
+    const fades = `${fadeIn ? `,afade=t=in:st=0:d=${Math.min(fadeIn, duration / 2).toFixed(3)}` : ""}${fadeOut ? `,afade=t=out:st=${Math.max(0, duration - fadeOut).toFixed(3)}:d=${Math.min(fadeOut, duration / 2).toFixed(3)}` : ""}`;
+    filters.push(`[${sourceOffset + index}:a]atrim=start=${sourceStart.toFixed(3)}:duration=${duration.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)}${fades},adelay=${Math.round(start * 1000)}:all=1[sot_voice_${index}]`);
+  }
+  const voiceLabels = voiceClips.map((_, index) => `[sot_voice_${index}]`).join("");
+  if (voiceLabels) filters.push(`[vo_master]${voiceLabels}amix=inputs=${1 + voiceClips.length}:duration=first:normalize=0[vo_mix]`);
+  else filters.push("[vo_master]anull[vo_mix]");
+  if(!hasElements) return {passthrough:false,inputs:[],filterComplex:`${filters.join(";")};[vo_mix]loudnorm=I=-14:TP=-1:LRA=9:linear=true:print_format=summary[out]`,outputLabel:"[out]",mastering:{targetI:-14,targetTP:-1,targetLra:9,passes:2},ducking:null,voiceFirst:{speechBand:[1000,4000],bedSpeechBandCarveDb:-6,bedUnderVoDb:20,sfxOverlapUnderVoPeakDb:6,maxRemediationIterations:3,measurement:"ffmpeg-bandpass-ebur128",voMaster:true}};
   for(const [index,cue] of audible.entries()){
     const duration=cue.endSec-cue.startSec,fadeIn=Math.min(1.5,Math.max(.15,Number(cue.mix?.fadeInSec ?? duration/5))),fadeOut=Math.min(1.5,Math.max(.15,Number(cue.mix?.fadeOutSec ?? duration/5))),outStart=Math.max(0,duration-fadeOut),delay=Math.round(cue.startSec*1000),volume=Math.pow(10,cue.duckDb/20).toFixed(6);
     const gain = Number.isFinite(Number(gains.music?.[index])) ? Number(gains.music[index]) : 1;
@@ -163,32 +184,39 @@ export function buildAudioMixPlan(timeline,sfx={files:[],cues:[]},ambience={file
     const dropoutFilter = Number.isFinite(dropout) && dropout > 0 && Number.isFinite(revealLocal) && revealLocal > dropout
       ? `,volume=0:enable='between(t\\,${(revealLocal-dropout).toFixed(3)}\\,${revealLocal.toFixed(3)})'`
       : "";
-    filters.push(`[${cue.inputIndex}:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,loudnorm=I=${cue.integratedLufs}:TP=-2:LRA=11,volume=${(Number(volume) * gain).toFixed(6)}${dropoutFilter},equalizer=f=1000:t=q:w=1:g=-6,equalizer=f=2000:t=q:w=1:g=-6,equalizer=f=3000:t=q:w=1:g=-6,equalizer=f=4000:t=q:w=1:g=-6,afade=t=in:st=0:d=${fadeIn.toFixed(3)},afade=t=out:st=${outStart.toFixed(3)}:d=${fadeOut.toFixed(3)},adelay=${delay}:all=1[music_${index}]`);
+    const sotDucks = addDuckWindows("duckMusicDb").map(filter => `,${filter}`).join("");
+    filters.push(`[${cue.inputIndex}:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,loudnorm=I=${cue.integratedLufs}:TP=-2:LRA=11,volume=${(Number(volume) * gain).toFixed(6)}${dropoutFilter},equalizer=f=1000:t=q:w=1:g=-6,equalizer=f=2000:t=q:w=1:g=-6,equalizer=f=3000:t=q:w=1:g=-6,equalizer=f=4000:t=q:w=1:g=-6,afade=t=in:st=0:d=${fadeIn.toFixed(3)},afade=t=out:st=${outStart.toFixed(3)}:d=${fadeOut.toFixed(3)},adelay=${delay}:all=1${sotDucks}[music_${index}]`);
   }
   for (const [index, cue] of ambienceCues.entries()) {
     const inputIndex = 1 + timeline.files.length + index, duration = Math.max(.05, Number(cue.endSec ?? cue.startSec + cue.durationSec) - Number(cue.startSec || 0)), delay = Math.round(Number(cue.startSec || 0) * 1000), levelDb = Number(cue.levelDb ?? -30), volume = Math.pow(10, levelDb / 20).toFixed(6), fade = Math.min(.3, duration / 2);
     const gain = Number.isFinite(Number(gains.ambience?.[index])) ? Number(gains.ambience[index]) : 1;
-    filters.push(`[${inputIndex}:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,volume=${(Number(volume) * gain).toFixed(6)},equalizer=f=1000:t=q:w=1:g=-6,equalizer=f=2000:t=q:w=1:g=-6,equalizer=f=3000:t=q:w=1:g=-6,equalizer=f=4000:t=q:w=1:g=-6,afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${Math.max(0, duration - fade).toFixed(3)}:d=${fade.toFixed(3)},adelay=${delay}:all=1[ambience_${index}]`);
+    const sotDucks = addDuckWindows("ambienceDb").map(filter => `,${filter}`).join("");
+    filters.push(`[${inputIndex}:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,volume=${(Number(volume) * gain).toFixed(6)},equalizer=f=1000:t=q:w=1:g=-6,equalizer=f=2000:t=q:w=1:g=-6,equalizer=f=3000:t=q:w=1:g=-6,equalizer=f=4000:t=q:w=1:g=-6,afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${Math.max(0, duration - fade).toFixed(3)}:d=${fade.toFixed(3)},adelay=${delay}:all=1${sotDucks}[ambience_${index}]`);
   }
   const bedLabels = [...audible.map((_,index)=>`[music_${index}]`), ...ambienceCues.map((_,index)=>`[ambience_${index}]`)].join("");
+  const activeSfxIndices = sfx.cues.map((_, index) => index).filter(index => !droppedSfx.has(index));
+  const voiceKeys = [...(bedLabels ? ["[vo_key_bed]"] : []), ...activeSfxIndices.map(index => `[vo_key_sfx_${index}]`)];
+  if (voiceKeys.length) filters.push(`[vo_mix]asplit=${voiceKeys.length + 1}${[...voiceKeys, "[vo_final]"].join("")}`);
+  else filters.push("[vo_mix]anull[vo_final]");
+  const sfxVoiceKey = new Map(activeSfxIndices.map(index => [index, `[vo_key_sfx_${index}]`]));
   if (bedLabels) {
     const count = audible.length + ambienceCues.length;
     filters.push(count === 1 ? `${bedLabels}anull[bed_pre]` : `${bedLabels}amix=inputs=${count}:duration=longest:normalize=0[bed_pre]`);
-    filters.push("[bed_pre][0:a]sidechaincompress=threshold=0.02:ratio=10:attack=180:release=650:makeup=1[bed_ducked]");
+    filters.push(`[bed_pre][vo_key_bed]sidechaincompress=threshold=0.02:ratio=10:attack=180:release=650:makeup=1[bed_ducked]`);
   }
   for(const [index,cue] of sfx.cues.entries()){
     if (droppedSfx.has(index)) continue;
     const inputIndex=1+timeline.files.length+ambienceCues.length+index,delay=Math.round(cue.startSec*1000),duck=Number.isFinite(Number(cue.duckDb))?Math.pow(10,Number(cue.duckDb)/20):1,gain=Number.isFinite(Number(gains.sfx?.[index]))?Number(gains.sfx[index]):1,volume=Math.min(1,Number(cue.volume)*duck*gain);
-    filters.push(`[${inputIndex}:a]atrim=0:${cue.durationSeconds.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)},alimiter=limit=0.5,adelay=${delay}:all=1[sfx_raw_${index}]`);filters.push(`[sfx_raw_${index}][0:a]sidechaincompress=threshold=0.02:ratio=4:attack=5:release=180:makeup=1[sfx_${index}]`);
+    filters.push(`[${inputIndex}:a]atrim=0:${cue.durationSeconds.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)},alimiter=limit=0.5,adelay=${delay}:all=1[sfx_raw_${index}]`);filters.push(`[sfx_raw_${index}]${sfxVoiceKey.get(index)}sidechaincompress=threshold=0.02:ratio=4:attack=5:release=180:makeup=1[sfx_${index}]`);
   }
-  const mixLabels=["[vo_master]",...(bedLabels?["[bed_ducked]"]:[]),...sfx.cues.map((_,index)=>droppedSfx.has(index)?null:`[sfx_${index}]`).filter(Boolean)].join("");
+  const mixLabels=["[vo_final]",...(bedLabels?["[bed_ducked]"]:[]),...sfx.cues.map((_,index)=>droppedSfx.has(index)?null:`[sfx_${index}]`).filter(Boolean)].join("");
   // A first loudnorm pass feeds measured values to the final pass in production;
   // this deterministic graph keeps the two-pass contract explicit and targets the
   // delivery standard rather than the older -16 LUFS interim mix.
   filters.push(`${mixLabels}amix=inputs=${1+(bedLabels?1:0)+sfx.cues.filter((_, index) => !droppedSfx.has(index)).length}:duration=first:normalize=0[mix_pre]`);
   filters.push("[mix_pre]loudnorm=I=-14:TP=-1:LRA=9:print_format=json[mix_pass1]");
   filters.push("[mix_pass1]loudnorm=I=-14:TP=-1:LRA=9:linear=true:print_format=summary[out]");
-  return {passthrough:false,inputs:[...timeline.files,...(ambience.files || []).map(row=>typeof row === "string" ? {path: row} : row),...sfx.files].map(row=>row.path),filterComplex:filters.join(";"),outputLabel:"[out]",mastering:{targetI:-14,targetTP:-1,targetLra:9,passes:2},ducking:{method:"ffmpeg-sidechaincompress",key:"[0:a]",ratio:10},voiceFirst:{speechBand:[1000,4000],bedSpeechBandCarveDb:-6,bedUnderVoDb:20,sfxOverlapUnderVoPeakDb:6,maxRemediationIterations:3,measurement:"ffmpeg-bandpass-ebur128"}};
+  return {passthrough:false,inputs:[...timeline.files,...(ambience.files || []).map(row=>typeof row === "string" ? {path: row} : row),...sfx.files,...voiceClips.map(cue=>({path:cue.path}))].map(row=>row.path),filterComplex:filters.join(";"),outputLabel:"[out]",mastering:{targetI:-14,targetTP:-1,targetLra:9,passes:2},ducking:{method:"ffmpeg-sidechaincompress",key:"[vo_mix]",ratio:10},voiceFirst:{speechBand:[1000,4000],bedUnderVoDb:20,sfxOverlapUnderVoPeakDb:6,maxRemediationIterations:3,measurement:"ffmpeg-bandpass-ebur128"}};
 }
 
 /** Build the stem graph used by the mixer to measure the rendered VO, each
@@ -198,34 +226,56 @@ export function buildAudioStemPlan(timeline, sfx = { files: [], cues: [] }, ambi
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("audio stem plan requires a positive durationSec");
   const audible = timeline.cues.filter(cue => cue.mode !== "silence");
   const ambienceCues = ambience.cues || ambience.beds || [];
+  const voiceClips = options.voiceClips || [];
   const gains = options.elementGains || {}, droppedSfx = new Set((options.droppedSfx || []).map(Number)), filters = [];
   const voMaster = buildVoMasterFilter({ policy: options.voPolicy || loadVoMasterPolicy(options.root || process.cwd()), voiceId: options.voiceId || null });
   const music = [], ambienceLabels = [], sfxLabels = [];
-  filters.push(`[0:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,${voMaster}[vo_stem]`);
+  filters.push(`[0:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,${voMaster}[vo_master_stem]`);
+  const voiceOffset = 1 + timeline.files.length + (ambience.files || []).length + sfx.files.length;
+  for (const [index, cue] of voiceClips.entries()) {
+    const cueDuration = Number(cue.durationSeconds ?? Number(cue.endSec) - Number(cue.startSec)), sourceStart = Number(cue.sourceStartSec || 0), start = Number(cue.startSec), volume = Number(cue.volume ?? 1);
+    const fadeIn = Math.max(0, Number(cue.fadeInMs ?? 80)) / 1000, fadeOut = Math.max(0, Number(cue.fadeOutMs ?? 120)) / 1000;
+    if (!cue.path || !Number.isFinite(cueDuration) || cueDuration <= 0 || !Number.isFinite(sourceStart) || sourceStart < 0 || !Number.isFinite(start) || start < 0 || !Number.isFinite(volume) || volume <= 0 || volume > 1) fail(`SOT ${cue.id || index + 1} has invalid audio source, trim, timing, or volume`);
+    const file = path.resolve(String(cue.path));
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile() || (cue.fileSha256 && sha256File(file) !== cue.fileSha256)) fail(`SOT ${cue.id || index + 1} audio file is missing or changed`);
+    const fades = `${fadeIn ? `,afade=t=in:st=0:d=${Math.min(fadeIn, cueDuration / 2).toFixed(3)}` : ""}${fadeOut ? `,afade=t=out:st=${Math.max(0, cueDuration - fadeOut).toFixed(3)}:d=${Math.min(fadeOut, cueDuration / 2).toFixed(3)}` : ""}`;
+    filters.push(`[${voiceOffset + index}:a]atrim=start=${sourceStart.toFixed(3)}:duration=${cueDuration.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)}${fades},adelay=${Math.round(start * 1000)}:all=1[sot_voice_${index}]`);
+  }
+  const voiceLabels = voiceClips.map((_, index) => `[sot_voice_${index}]`).join("");
+  if (voiceLabels) filters.push(`[vo_master_stem]${voiceLabels}amix=inputs=${1 + voiceClips.length}:duration=first:normalize=0[vo_mix_stem]`);
+  else filters.push("[vo_master_stem]anull[vo_mix_stem]");
+  const stemActiveSfxIndices = sfx.cues.map((_, index) => index).filter(index => !droppedSfx.has(index));
+  const stemBedActive = audible.length + ambienceCues.length > 0;
+  const stemVoiceKeys = [...(stemBedActive ? ["[stem_vo_key_bed]"] : []), ...stemActiveSfxIndices.map(index => `[stem_vo_key_sfx_${index}]`)];
+  if (stemVoiceKeys.length) filters.push(`[vo_mix_stem]asplit=${stemVoiceKeys.length + 1}${[...stemVoiceKeys, "[vo_stem]"].join("")}`);
+  else filters.push("[vo_mix_stem]anull[vo_stem]");
+  const stemSfxVoiceKey = new Map(stemActiveSfxIndices.map(index => [index, `[stem_vo_key_sfx_${index}]`]));
   for (const [index, cue] of audible.entries()) {
     const cueDuration = cue.endSec - cue.startSec, delay = Math.round(cue.startSec * 1000), volume = Math.pow(10, cue.duckDb / 20) * (Number(gains.music?.[index]) || 1), dropout = Number(cue.preRevealDropoutSec), revealLocal = Number(cue.revealAtSec) - cue.startSec;
     const dropoutFilter = Number.isFinite(dropout) && dropout > 0 && Number.isFinite(revealLocal) && revealLocal > dropout
       ? `,volume=0:enable='between(t\\,${(revealLocal-dropout).toFixed(3)}\\,${revealLocal.toFixed(3)})'`
       : "";
-    filters.push(`[${cue.inputIndex}:a]atrim=0:${cueDuration.toFixed(3)},asetpts=PTS-STARTPTS,loudnorm=I=${cue.integratedLufs}:TP=-2:LRA=11,volume=${volume.toFixed(6)}${dropoutFilter},equalizer=f=1000:t=q:w=1:g=-6,equalizer=f=2000:t=q:w=1:g=-6,equalizer=f=3000:t=q:w=1:g=-6,equalizer=f=4000:t=q:w=1:g=-6,adelay=${delay}:all=1[stem_music_${index}]`);
+    const sotDucks = voiceClips.map(voice => `volume=${Math.pow(10, Number(voice.duckMusicDb ?? -18) / 20).toFixed(6)}:enable='between(t\\,${Number(voice.startSec).toFixed(3)}\\,${Number(voice.endSec).toFixed(3)})'`).map(filter => `,${filter}`).join("");
+    filters.push(`[${cue.inputIndex}:a]atrim=0:${cueDuration.toFixed(3)},asetpts=PTS-STARTPTS,loudnorm=I=${cue.integratedLufs}:TP=-2:LRA=11,volume=${volume.toFixed(6)}${dropoutFilter},equalizer=f=1000:t=q:w=1:g=-6,equalizer=f=2000:t=q:w=1:g=-6,equalizer=f=3000:t=q:w=1:g=-6,equalizer=f=4000:t=q:w=1:g=-6,adelay=${delay}:all=1${sotDucks}[stem_music_${index}]`);
     music.push({ id: `music-${index}`, label: `[stem_music_${index}]` });
   }
   for (const [index, cue] of ambienceCues.entries()) {
     const inputIndex = 1 + timeline.files.length + index, cueDuration = Math.max(.05, Number(cue.endSec ?? cue.startSec + cue.durationSec) - Number(cue.startSec || 0)), delay = Math.round(Number(cue.startSec || 0) * 1000), volume = Math.pow(10, Number(cue.levelDb ?? -30) / 20) * (Number(gains.ambience?.[index]) || 1);
-    filters.push(`[${inputIndex}:a]atrim=0:${cueDuration.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)},equalizer=f=1000:t=q:w=1:g=-6,equalizer=f=2000:t=q:w=1:g=-6,equalizer=f=3000:t=q:w=1:g=-6,equalizer=f=4000:t=q:w=1:g=-6,adelay=${delay}:all=1[stem_ambience_${index}]`);
+    const sotDucks = voiceClips.map(voice => `volume=${Math.pow(10, Number(voice.ambienceDb ?? -30) / 20).toFixed(6)}:enable='between(t\\,${Number(voice.startSec).toFixed(3)}\\,${Number(voice.endSec).toFixed(3)})'`).map(filter => `,${filter}`).join("");
+    filters.push(`[${inputIndex}:a]atrim=0:${cueDuration.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)},equalizer=f=1000:t=q:w=1:g=-6,equalizer=f=2000:t=q:w=1:g=-6,equalizer=f=3000:t=q:w=1:g=-6,equalizer=f=4000:t=q:w=1:g=-6,adelay=${delay}:all=1${sotDucks}[stem_ambience_${index}]`);
     ambienceLabels.push({ id: `ambience-${index}`, label: `[stem_ambience_${index}]` });
   }
   const bedLabels = [...music, ...ambienceLabels].map(row => row.label).join("");
   if (bedLabels) {
     const count = music.length + ambienceLabels.length;
     filters.push(count === 1 ? `${bedLabels}anull[stem_bed_pre]` : `${bedLabels}amix=inputs=${count}:duration=longest:normalize=0[stem_bed_pre]`);
-    filters.push(`[stem_bed_pre][0:a]sidechaincompress=threshold=0.02:ratio=10:attack=180:release=650:makeup=1[stem_bed]`);
+    filters.push(`[stem_bed_pre][stem_vo_key_bed]sidechaincompress=threshold=0.02:ratio=10:attack=180:release=650:makeup=1[stem_bed]`);
   }
   for (const [index, cue] of sfx.cues.entries()) {
     if (droppedSfx.has(index)) continue;
     const inputIndex = 1 + timeline.files.length + ambienceCues.length + index, delay = Math.round(cue.startSec * 1000), duck = Number.isFinite(Number(cue.duckDb)) ? Math.pow(10, Number(cue.duckDb) / 20) : 1, gain = Number(gains.sfx?.[index]) || 1, volume = Math.min(1, Number(cue.volume) * duck * gain);
     filters.push(`[${inputIndex}:a]atrim=0:${cue.durationSeconds.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)},alimiter=limit=0.5,adelay=${delay}:all=1[stem_sfx_raw_${index}]`);
-    filters.push(`[stem_sfx_raw_${index}][0:a]sidechaincompress=threshold=0.02:ratio=4:attack=5:release=180:makeup=1[stem_sfx_${index}]`);
+    filters.push(`[stem_sfx_raw_${index}]${stemSfxVoiceKey.get(index)}sidechaincompress=threshold=0.02:ratio=4:attack=5:release=180:makeup=1[stem_sfx_${index}]`);
     sfxLabels.push({ id: `sfx-${index}`, label: `[stem_sfx_${index}]` });
   }
   const labels = { vo: "[vo_stem]", bed: bedLabels ? "[stem_bed]" : null, music, ambience: ambienceLabels, sfx: sfxLabels };
@@ -234,5 +284,5 @@ export function buildAudioStemPlan(timeline, sfx = { files: [], cues: [] }, ambi
   // in the target sink set so music and ambience can be measured separately.
   const allLabels = [labels.vo, labels.bed, ...labels.music.map(row => row.label), ...labels.ambience.map(row => row.label), ...labels.sfx.map(row => row.label)].filter(Boolean);
   if (options.targetLabel) for (const label of allLabels.filter(label => label !== options.targetLabel)) filters.push(`${label}anullsink`);
-  return { inputs: [...timeline.files, ...(ambience.files || []).map(row => typeof row === "string" ? { path: row } : row), ...sfx.files].map(row => row.path), filterComplex: filters.join(";"), labels };
+  return { inputs: [...timeline.files, ...(ambience.files || []).map(row => typeof row === "string" ? { path: row } : row), ...sfx.files, ...voiceClips.map(cue => ({ path: cue.path }))].map(row => row.path), filterComplex: filters.join(";"), labels };
 }

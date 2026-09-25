@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wassupdoc.local/schemas/channel_standards.schema.json",
+  "title": "Per-channel production quality standards",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "kind", "version", "status", "generatedAt", "channel",
+    "audience", "sampleCounts", "sourceEvidence", "metrics", "beatThem",
+    "packaging", "antiTemplate", "variation", "variationRequirements", "drift", "evolution",
+    "adaptiveContract", "warnings"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "kind": {"const": "channel-quality-standards"},
+    "version": {"type": "integer", "minimum": 1},
+    "status": {"enum": ["active", "superseded"]},
+    "generatedAt": {"type": "string", "format": "date-time"},
+    "channel": {
+      "type": "object",
+      "required": ["channelId", "slug", "name", "domainStrategy"],
+      "properties": {
+        "channelId": {"type": "string", "minLength": 1},
+        "slug": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+        "name": {"type": "string", "minLength": 1},
+        "domainStrategy": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "audience": {
+      "type": "object",
+      "required": ["profile", "status", "provenance"],
+      "properties": {
+        "profile": {"type": ["object", "null"]},
+        "status": {"enum": ["configured", "channel-profile-required"]},
+        "provenance": {"type": "array", "items": {"$ref": "#/$defs/provenance"}, "minItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "sampleCounts": {
+      "type": "object",
+      "required": ["winningTranscripts", "totalTranscripts", "lowPerformersExcluded", "visualVideos"],
+      "properties": {
+        "winningTranscripts": {"type": "integer", "minimum": 1},
+        "totalTranscripts": {"type": "integer", "minimum": 1},
+        "lowPerformersExcluded": {"type": "integer", "minimum": 0},
+        "visualVideos": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "sourceEvidence": {"type": "array", "items": {"$ref": "#/$defs/provenance"}, "minItems": 1},
+    "metrics": {
+      "type": "object",
+      "minProperties": 20,
+      "additionalProperties": {"$ref": "#/$defs/metric"}
+    },
+    "beatThem": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["weakness", "engineAnswer", "qualityBar"],
+        "properties": {
+          "weakness": {"type": "string", "minLength": 10},
+          "engineAnswer": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 2}},
+          "qualityBar": {"type": "string", "minLength": 12}
+        },
+        "additionalProperties": true
+      }
+    },
+    "packaging": {
+      "type": "object",
+      "required": ["titleFormulas", "thumbnailRules", "chapterRules"],
+      "properties": {
+        "titleFormulas": {"type": "array", "items": {"type": "string"}},
+        "thumbnailRules": {"type": "array", "items": {"type": "string"}},
+        "chapterRules": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "antiTemplate": {
+      "type": "object",
+      "required": ["windowEpisodes", "maxNgramJaccard", "maxStructureSimilarity", "shingleWords", "provenance"],
+      "properties": {
+        "windowEpisodes": {"type": "integer", "minimum": 2},
+        "maxNgramJaccard": {"type": "number", "minimum": 0, "maximum": 1},
+        "maxStructureSimilarity": {"type": "number", "minimum": 0, "maximum": 1},
+        "shingleWords": {"type": "integer", "minimum": 2},
+        "provenance": {"type": "array", "items": {"$ref": "#/$defs/provenance"}, "minItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "variation": {
+      "type": "object",
+      "required": ["windowEpisodes", "minimumDistinct", "features", "provenance"],
+      "properties": {
+        "windowEpisodes": {"type": "integer", "minimum": 2},
+        "minimumDistinct": {"type": "integer", "minimum": 2},
+        "features": {"type": "array", "minItems": 3, "uniqueItems": true, "items": {"type": "string"}},
+        "provenance": {"type": "array", "items": {"$ref": "#/$defs/provenance"}, "minItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "variationRequirements": {
+      "type": "object",
+      "minProperties": 3,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["distinctWithinWindow", "windowEpisodes"],
+        "properties": {
+          "distinctWithinWindow": {"type": "integer", "minimum": 2},
+          "windowEpisodes": {"type": "integer", "minimum": 2}
+        },
+        "additionalProperties": false
+      }
+    },
+    "drift": {
+      "type": "object",
+      "required": ["windowEpisodes", "metrics"],
+      "properties": {
+        "windowEpisodes": {"type": "integer", "minimum": 2},
+        "metrics": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "evolution": {
+      "type": "object",
+      "required": ["minimumSamples", "preserveHistory"],
+      "properties": {
+        "minimumSamples": {
+          "type": "object",
+          "required": ["retentionVideos", "retentionEvents", "commentVideos", "comments"],
+          "properties": {
+            "retentionVideos": {"type": "integer", "minimum": 1},
+            "retentionEvents": {"type": "integer", "minimum": 1},
+            "commentVideos": {"type": "integer", "minimum": 1},
+            "comments": {"type": "integer", "minimum": 1}
+          },
+          "additionalProperties": false
+        },
+        "preserveHistory": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "adaptiveContract": {
+      "type": "object",
+      "required": ["sections"],
+      "properties": {
+        "sections": {"type": "object", "minProperties": 1}
+      },
+      "additionalProperties": false
+    },
+    "updateHistory": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["fromVersion", "toVersion", "source", "proposalSha256", "appliedAt", "sampleCounts", "changes", "directorDecisionId", "provenance", "beforeSha256"],
+        "properties": {
+          "fromVersion": {"type": "integer", "minimum": 1},
+          "toVersion": {"type": "integer", "minimum": 2},
+          "source": {"enum": ["retention-learn", "comments-learn"]},
+          "proposalSha256": {"type": ["string", "null"]},
+          "appliedAt": {"type": "string", "format": "date-time"},
+          "sampleCounts": {"type": "object"},
+          "changes": {"type": "array", "minItems": 1, "items": {"type": "object"}},
+          "directorDecisionId": {"type": ["string", "null"]},
+          "provenance": {"type": "array", "items": {"$ref": "#/$defs/provenance"}},
+          "beforeSha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}
+        },
+        "additionalProperties": true
+      }
+    },
+    "warnings": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "required": ["path", "sha256", "claim"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "claim": {"type": "string", "minLength": 4}
+      },
+      "additionalProperties": false
+    },
+    "metric": {
+      "type": "object",
+      "required": ["unit", "competitorDistribution", "target", "hardGate", "variationBand", "provenance", "hardness", "note"],
+      "properties": {
+        "unit": {"type": "string", "minLength": 1},
+        "competitorDistribution": {
+          "type": "object",
+          "required": ["p25", "median", "p75", "n", "status"],
+          "properties": {
+            "p25": {"type": ["number", "null"]},
+            "median": {"type": ["number", "null"]},
+            "p75": {"type": ["number", "null"]},
+            "n": {"type": "integer", "minimum": 0},
+            "status": {"enum": ["measured", "not_measured"]}
+          },
+          "additionalProperties": false
+        },
+        "target": {"type": ["number", "object"]},
+        "hardGate": {
+          "type": "object",
+          "required": ["floor", "ceiling"],
+          "properties": {
+            "floor": {"type": "number"},
+            "ceiling": {"type": "number"}
+          },
+          "additionalProperties": false
+        },
+        "variationBand": {
+          "type": "object",
+          "required": ["floor", "ceiling"],
+          "properties": {
+            "floor": {"type": "number"},
+            "ceiling": {"type": "number"}
+          },
+          "additionalProperties": false
+        },
+        "provenance": {"type": "array", "items": {"$ref": "#/$defs/provenance"}, "minItems": 1},
+        "hardness": {"enum": ["hard", "soft"]},
+        "note": {"type": "string"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

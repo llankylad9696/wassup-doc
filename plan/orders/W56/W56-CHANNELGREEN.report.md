@@ -1,0 +1,7 @@
+W56 fixes are complete. The report is saved at [W56-CHANNELGREEN.report.md](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/plan/orders/W56/W56-CHANNELGREEN.report.md>).
+
+- **Original failures:** channel portability and thumbnail read active channel defaults, so they now use owned fixtures; disk budget used host disk state, so it now uses deterministic probes; treatment rendering stored paths relative to the caller’s CWD, so paths are fixture-root-relative; W23 wrote into the repo, so its artifact stays in `os.tmpdir()`.
+- **Sweep:** removed active cursor and brand-system assumptions, moved startup policy/map assertions to temp fixtures, made the mocked LLM test self-contained, and pinned hashed map JSON fixtures to LF on Windows.
+- **Results, engine and Titanic Works:** critical **31/31**, all **161/161**, stress **24/24** across two rounds. No live tests were skipped.
+- The protected hardcoded files changed were [test_execution_blueprint.mjs](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/test_execution_blueprint.mjs) and [test_architecture_regressions.mjs](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/test_architecture_regressions.mjs). Their checked properties remain enforced.
+- `TW-val4` is restored to clean tracked status; its `.env` and junctions were untouched. No network calls, paid calls, episode-state changes, or commits were made. The director can review, commit, and proceed through the canonical re-pin route.

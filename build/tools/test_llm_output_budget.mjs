@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {admitOutputBudget, normalizeStructuredContract, OUTPUT_HEADROOM_RATIO, validateLlmCompletion} from "./lib/llm_limits.mjs";
 import {callReviewGateway} from "./lib/openai_review_gateway.mjs";
 import {executeOpenCodeWorker} from "./lib/opencode_worker_executor.mjs";
@@ -84,11 +86,13 @@ const gatewayMissing = await callReviewGateway({
 assert.equal(gatewayMissing.ok, false);
 assert.equal(gatewayMissing.errorClass, "missing-termination");
 
-const priorOpenCodeKey = process.env.OPENCODE_API_KEY;
-process.env.OPENCODE_API_KEY = "fixture-opencode-secret";
+const openCodeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "llm-output-budget-opencode-"));
+fs.mkdirSync(path.join(openCodeRoot, "build", "config"), {recursive: true});
+fs.copyFileSync(path.join(root, "build", "config", "worker_orchestration.json"), path.join(openCodeRoot, "build", "config", "worker_orchestration.json"));
+fs.writeFileSync(path.join(openCodeRoot, ".env"), "OPENCODE_API_KEY=fixture-opencode-secret\n");
 try {
   const openCode = await executeOpenCodeWorker({
-    root,
+    root: openCodeRoot,
     model: "mimo-v2-flash",
     metadata: {apiStyle: "chat-completions", maxOutputTokens: 22000},
     prompt: "budget",
@@ -102,8 +106,7 @@ try {
   assert.equal(openCode.finishReason, "stop");
   assert.equal(openCode.outputBudget.admitted, true);
 } finally {
-  if (priorOpenCodeKey === undefined) delete process.env.OPENCODE_API_KEY;
-  else process.env.OPENCODE_API_KEY = priorOpenCodeKey;
+  fs.rmSync(openCodeRoot, {recursive: true, force: true});
 }
 
 const media = [{mimeType: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="}];

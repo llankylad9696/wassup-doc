@@ -56,6 +56,37 @@ function prepareRoot(name, index) {
   const beats = readJson(path.join(fixtureDir, "beats.json"));
   const sources = readJson(path.join(fixtureDir, "sources.json"));
   profile.domain_strategy = fixtureStrategy;
+  const standardsProvenance = [{path:"fixture/channel_standards.json",sha256:"f".repeat(64),claim:"Synthetic standards fixture source"}];
+  const fixtureStandards = {
+    schemaVersion: 1,
+    kind: "channel-quality-standards",
+    version: 1,
+    status:"active",
+    generatedAt:"2026-09-25T00:00:00.000Z",
+    channel: {channelId:profile.channel_id,slug: profile.channel_id,name:profile.channel_id,domainStrategy:profile.domain_strategy},
+    audience:{profile:profile.audience,status:"configured",provenance:standardsProvenance},
+    sampleCounts:{winningTranscripts:3,totalTranscripts:3,lowPerformersExcluded:0,visualVideos:3},
+    sourceEvidence:standardsProvenance,
+    metrics: Object.fromEntries(Array.from({length: 20}, (_, metricIndex) => ["fixture.metric."+(metricIndex+1), {
+      unit: "fixture",
+      competitorDistribution: {p25: 0, median: 0, p75: 0, n: 1, status: "measured"},
+      target: 1,
+      hardGate: {floor: 0, ceiling: 2},
+      variationBand: {floor: 0, ceiling: 2},
+      hardness: "soft",
+      note:"Synthetic test metric.",
+      provenance:standardsProvenance,
+    }])) ,
+    beatThem: [{weakness: "fixture weakness", engineAnswer: ["fixture response"], qualityBar: "fixture quality bar"}],
+    packaging:{titleFormulas:[],thumbnailRules:[],chapterRules:[]},
+    adaptiveContract: {sections: {body:{}}},
+    antiTemplate: {windowEpisodes:5,maxNgramJaccard:.42,maxStructureSimilarity:.88,shingleWords:5,provenance:standardsProvenance},
+    variation: {windowEpisodes:4,minimumDistinct:2,features:["hookDevice","sectionOrderVariant","visualOpener"],provenance:standardsProvenance},
+    variationRequirements:{hookDevice:{distinctWithinWindow:2,windowEpisodes:4},sectionOrderVariant:{distinctWithinWindow:2,windowEpisodes:4},visualOpener:{distinctWithinWindow:2,windowEpisodes:4}},
+    drift: {windowEpisodes:5,metrics:["fixture.metric.1"]},
+    evolution: {minimumSamples:{retentionVideos:5,retentionEvents:20,commentVideos:5,comments:100},preserveHistory:true},
+    warnings:[],
+  };
   const episode = episodeFor(index);
   assert.equal(beats.episode, episode, `${name} fixture beat identity must stay bound to its synthetic episode`);
   assert.equal(sources.episode, episode, `${name} fixture source identity must stay bound to its synthetic episode`);
@@ -63,6 +94,7 @@ function prepareRoot(name, index) {
   assert.ok(sources.sources.every(source => source.verifyBeforeProduction === true), `${name} sources must remain verify-before-production evidence`);
 
   writeJson(path.join(temp, "build", "intelligence", "channel_profile.json"), profile);
+  writeJson(path.join(temp, "research", "channels", profile.channel_id, "channel_standards.json"), fixtureStandards);
   fs.writeFileSync(path.join(temp, "production", "CHANNEL_PROFILE.md"), `# ${profile.channel_id}\n\n- Name: ${name}\n- Primary audience: ${profile.audience.knowledge_level}\n`);
   writeJson(path.join(temp, "build", "briefing_ack.json"), {ranAt: "2026-09-23T00:00:00.000Z"});
 
@@ -165,11 +197,18 @@ function runOfflineMappers(channel) {
   return resolved;
 }
 
-const baseProfile = readJson("build/intelligence/channel_profile.json");
-assert.equal(baseProfile.domain_strategy, null, "engine channel profile leaves domain identity unlocked");
-assert.equal(resolveDomainStrategy(ROOT).id, "generic");
-assert.equal(resolveProjectIdentity(ROOT), "channel-config");
-assert.ok(relevanceTerms("food label galaxy", {root: ROOT}).includes("food"), "shared tokenization must preserve legitimate subject terms");
+const neutralRoot = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-channel-neutral-"));
+try {
+  copyConfigRoot(neutralRoot);
+  const baseProfile = readJson(path.join(ROOT, "build", "intelligence", "channel_profile.json.template"));
+  assert.equal(baseProfile.domain_strategy, null, "neutral channel-profile template leaves domain identity unlocked");
+  writeJson(path.join(neutralRoot, "build", "intelligence", "channel_profile.json"), baseProfile);
+  assert.equal(resolveDomainStrategy(neutralRoot).id, "generic");
+  assert.equal(resolveProjectIdentity(neutralRoot), "channel-config");
+  assert.ok(relevanceTerms("food label galaxy", {root: neutralRoot}).includes("food"), "shared tokenization must preserve legitimate subject terms");
+} finally {
+  fs.rmSync(neutralRoot, {recursive: true, force: true});
+}
 
 const results = [];
 const looks = [];

@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { learnRetention } from "./lib/retention_feedback.mjs";
+import { loadChannelStandards, learningProposal } from "./lib/channel_standards.mjs";
 
 const args = process.argv.slice(2);
 const value = flag => { const index = args.indexOf(flag); return index >= 0 ? String(args[index + 1] || "") : ""; };
@@ -28,4 +29,17 @@ fs.mkdirSync(path.dirname(profilePath), { recursive: true });
 const temp = `${profilePath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
 fs.writeFileSync(temp, `${JSON.stringify(profile, null, 2)}\n`, { flag: "wx" });
 fs.renameSync(temp, profilePath);
-console.log(JSON.stringify({ analysis, profilePath: path.relative(root, profilePath).replaceAll("\\", "/"), profile: { channel: profile.channel, videoCount: profile.videoCount, featureCount: Object.keys(profile.featureEffects).length, eligibleAdvisories: profile.advisories.length } }, null, 2));
+let standardsProposalPath=null;
+const standards=loadChannelStandards(root,{channel_id:channel,channel_slug:channel});
+if(standards){
+  const evidence=[value("--export"),value("--transcript"),value("--storyboard"),path.relative(root,profilePath)].map(relative=>{const file=path.resolve(root,relative),normalized=path.relative(root,file).replaceAll("\\","/");if(normalized===".."||normalized.startsWith("../"))throw new Error("retention evidence path escapes project root");return{path:normalized,sha256:crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),claim:"retention-learning input/profile evidence"};});
+  const mappings=[["open-loops:present","script.openLoopCount",1],["visual-change:high","visual.cutsPerMinute.body",1],["visual-change:low","visual.cutsPerMinute.body",-1]];
+  const changes=[];
+  const totalEvents=Object.values(profile.videos||{}).reduce((sum,row)=>sum+Number(row.eventCount||0),0);
+  for(const [feature,metricPath,polarity] of mappings){const row=profile.featureEffects?.[feature],standard=standards.metrics[metricPath];if(!row?.eligible||!standard||!Number.isFinite(Number(standard.target)))continue;const direction=Math.sign(Number(row.meanEffectPp))*polarity;if(!direction)continue;const proposedTarget=Math.max(standard.hardGate.floor,Math.min(standard.hardGate.ceiling,Number(standard.target)+direction));if(proposedTarget===Number(standard.target))continue;changes.push({metricPath,proposedTarget,rationale:`Test a small ${direction>0?"increase":"decrease"} after ${feature} showed ${row.meanEffectPp} retention points; association remains advisory.`,sampleCounts:{videos:row.sampleVideos,events:totalEvents,featureBeats:row.sampleBeats},provenance:evidence});}
+  if(changes.length){
+    const proposal=learningProposal({channel,source:"retention-learn",sampleCounts:{videos:profile.videoCount,events:totalEvents},changes,evidence});
+    const proposalFile=path.join(root,"build","channels",channel,"standards_update_proposal.retention.json");fs.mkdirSync(path.dirname(proposalFile),{recursive:true});const proposalTemp=`${proposalFile}.${process.pid}.tmp`;fs.writeFileSync(proposalTemp,`${JSON.stringify(proposal,null,2)}\n`,{flag:"wx"});fs.renameSync(proposalTemp,proposalFile);standardsProposalPath=path.relative(root,proposalFile).replaceAll("\\","/");
+  }
+}
+console.log(JSON.stringify({ analysis, profilePath: path.relative(root, profilePath).replaceAll("\\", "/"), standardsProposalPath, profile: { channel: profile.channel, videoCount: profile.videoCount, featureCount: Object.keys(profile.featureEffects).length, eligibleAdvisories: profile.advisories.length } }, null, 2));

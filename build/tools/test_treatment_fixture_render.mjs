@@ -9,14 +9,14 @@ const pixelOnly = process.argv.includes("--pixel-only");
 const fast = process.argv.includes("--fast");
 const cachedSummary = fs.existsSync(summaryFile) ? JSON.parse(fs.readFileSync(summaryFile, "utf8")) : null;
 const expectedRenderFps = pixelOnly ? Math.min(PROJECT_FPS, 5) : PROJECT_FPS;
-const summary = (process.argv.includes("--existing") || pixelOnly) && cachedSummary && (!pixelOnly || (
+const summary = (process.argv.includes("--existing") || pixelOnly) && cachedSummary?.schemaVersion === 3 && (!pixelOnly || (
   cachedSummary.pixelOnly === true && cachedSummary.status === "pixel-passed-review-pending" &&
   cachedSummary.renderFps === expectedRenderFps && (!fast || (cachedSummary.fast === true && cachedSummary.beatCount >= 18))
 ))
   ? cachedSummary
   : await buildAndRenderTreatmentFixture({ pixelOnly, fast });
 
-assert.equal(summary.schemaVersion, 2);
+assert.equal(summary.schemaVersion, 3);
 assert.equal(summary.pixelChecksPassed, true, `fixture pixel/DOM failures: ${JSON.stringify(summary.failures)}`);
 assert.equal(summary.status, pixelOnly ? "pixel-passed-review-pending" : "passed", `fixture failures: ${JSON.stringify(summary.failures)}`);
 assert.equal(summary.pixelOnly, pixelOnly);
@@ -80,7 +80,7 @@ for (const row of summary.domEvidence.filter(item => ["callout", "tracked-annota
 }
 for (const id of ["map-locator", "map-route", "map-choropleth", "globe-corridor", "object-3d", "tracked-annotation", "still-motion", "atmosphere"]) {
   assert.equal(pixelOnly ? summary.pixelTreatmentPassed[id] : summary.treatmentPassed[id], true, `${id} render proof must pass`);
-  const sheet = path.resolve(process.cwd(), summary.contactSheets[id]);
+  const sheet = path.resolve(FIXTURE_ROOT, ...summary.contactSheets[id].split("/"));
   assert.ok(fs.existsSync(sheet), `${id} contact sheet missing: ${summary.contactSheets[id]}`);
 }
 assert.equal(summary.stillMotionModuleApproved, !fast, "full still-motion approval is withheld from the representative-only fast fixture");

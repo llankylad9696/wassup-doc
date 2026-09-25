@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { SECTION_NAMES, buildSectionBoundaries, normalizeSectionName, sectionNameFor } from "./section_boundaries.mjs";
+import { loadChannelStandards } from "./channel_standards.mjs";
 
 const round = value => Number(Number(value).toFixed(3));
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -368,6 +369,16 @@ export function resolveAdaptiveContract({ root = process.cwd(), channelProfile, 
 
   const channelOverrides = channelProfile.adaptiveContract?.sections || channelProfile.adaptive_overrides?.sections || {};
   applyLayer(values, provenance, { sections: channelOverrides }, { source: "channel-override", channelId: channelProfile.channel_id || null });
+  const channelStandards = loadChannelStandards(root, channelProfile, { required: Boolean(channelProfile.channel_id) });
+  if (channelStandards) {
+    applyLayer(values, provenance, { sections: channelStandards.adaptiveContract.sections }, {
+      source: "channel-override",
+      channelId: channelProfile.channel_id || null,
+      standardsVersion: channelStandards.version,
+      standardsFile: channelStandards.__file,
+      standardsSha256: channelStandards.__sha256,
+    });
+  }
   const project = projectOverrides?.sections || channelProfile.projectOverrides?.adaptiveContract?.sections || channelProfile.project_overrides?.adaptive_contract?.sections || {};
   applyLayer(values, provenance, { sections: project }, { source: "project-episode-override", projectId: channelProfile.project_id || channelProfile.episode_id || null });
 
@@ -399,6 +410,7 @@ export function resolveAdaptiveContract({ root = process.cwd(), channelProfile, 
     path.join(root, "build", "config", "retention_policy.json"),
     strategy.row.sceneGrammar?.formatDnaFile ? path.resolve(root, strategy.row.sceneGrammar.formatDnaFile) : null,
     fs.existsSync(channelProfileFile) ? channelProfileFile : null,
+    channelStandards ? path.resolve(root, channelStandards.__file) : null,
     ...profileEntries.map(row => row.file).filter(Boolean), loadedDna.file,
   ].filter((file, index, all) => Boolean(file) && all.indexOf(file) === index);
   const policyHashes = Object.fromEntries(policyFiles.map(file => [path.relative(root, file).replaceAll("\\", "/"), digest(fs.readFileSync(file))]));

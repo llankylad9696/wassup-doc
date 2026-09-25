@@ -24,6 +24,9 @@ import {
 import { resolveLookLayer } from "./tools/lib/look_layer.mjs";
 import { applyConfiguredMediaEnhancements, loadMediaEnhancePolicy } from "./tools/lib/media_enhance.mjs";
 import { ledgerPath as mediaReviewLedgerPath } from "./tools/lib/media_review_ledger.mjs";
+import { validateClipUseDecision } from "./tools/lib/clip_use_decision.mjs";
+import { buildSotRenderWindows } from "./tools/lib/sot_phase_b.mjs";
+import { collectStoryboardClipUse } from "./tools/lib/clip_credit_binding.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -58,7 +61,16 @@ if (!fs.existsSync(STORYBOARD_FINAL)) {
   console.error("gen: locked storyboard final.json is missing — do not author a timeline without it");
   process.exit(2);
 }
-let STORYBOARD_BEATS = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8")).beats || [];
+const STORYBOARD_DOC = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8"));
+collectStoryboardClipUse({ storyboard: STORYBOARD_DOC });
+let STORYBOARD_BEATS = STORYBOARD_DOC.beats || [];
+const SOT_BEATS = STORYBOARD_DOC.sotBeats || [];
+const fileSha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+for (const sot of SOT_BEATS) {
+  validateClipUseDecision(sot);
+  const file = path.resolve(ROOT, sot.file || "");
+  if (!sot.file || !file.startsWith(`${ROOT}${path.sep}`) || !fs.existsSync(file) || fileSha256(file) !== sot.fileSha256) throw new Error(`locked SOT ${sot.id} source file is missing, outside the project, or changed`);
+}
 // youtube-transformative source credit: history_manifest.json's per-asset `source`/`creator`
 // fields (already written by fetch_history_media.mjs's applySelections()) are the ONLY place
 // that carries real provider identity per file -- beat.media.source in the locked storyboard
@@ -965,6 +977,30 @@ export function buildChapter(ch){
   const isSafePicksChapter = Boolean(safeChapterPattern?.test(id));
   const isFirstItemsChapter = id === FIRST_ITEMS_CHAPTER_ID;
 
+  for (const decision of STORYBOARD_DOC.clipUseDecisions || []) {
+    if (decision.renderPlacement !== "audio-allocation") continue;
+    const start = Number(decision.used?.startSec), end = Number(decision.used?.endSec);
+    const overlapStart = Math.max(start, ch.start), overlapEnd = Math.min(end, ch.end);
+    if (overlapEnd > overlapStart) emitSourceCreditChip(hosts, tlines, `audio_credit_${String(decision.id).replace(/[^a-z0-9_-]/gi, "_")}`, rel(overlapStart), overlapEnd - overlapStart, decision.credit.text, { entire: true, position: decision.credit.position });
+  }
+
+  for (const renderWindow of buildSotRenderWindows(SOT_BEATS, { chapterStartSec: ch.start, chapterEndSec: ch.end })) {
+    const sot = renderWindow.clip, start = rel(renderWindow.startSec), span = Q(renderWindow.durationSec), safeId = `sot_${String(sot.id).replace(/[^a-z0-9_-]/gi, "_")}`;
+    if (sot.visualMode === "source-footage") {
+      const asset = String(sot.file).replaceAll("\\", "/");
+      const sourceDuration = mediaDur(asset);
+      const sourceOffset = renderWindow.sourceOffsetSec;
+      if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)) || sourceDuration == null || !Number.isFinite(sourceOffset) || sourceOffset < 0 || sourceOffset + span > sourceDuration + 0.05) throw new Error(`locked SOT ${sot.id} source footage is missing, unsafe, or shorter than its selected local file window`);
+      hosts.push(`<video id="${safeId}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(sot.id)}" src="${esc(asset)}" muted playsinline data-start="${start.toFixed(4)}" data-duration="${span.toFixed(4)}" data-media-offset="${sourceOffset.toFixed(3)}" data-track-index="72" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:38;"></video>`);
+    } else {
+      const source = esc(sot.source?.owner || sot.source?.title || sot.speakerRole);
+      const quote = esc(sot.transcript || sot.narrationQuote || "");
+      hosts.push(`<div id="${safeId}" class="clip" data-storyboard-beat="${esc(sot.id)}" data-start="${start.toFixed(4)}" data-duration="${span.toFixed(4)}" data-track-index="72" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(120deg,rgba(9,18,26,.92),rgba(20,35,47,.84));z-index:38;padding:140px 220px;box-sizing:border-box;text-align:center;"><div style="max-width:1400px;color:#f7f3e9;font-family:var(--font-display);font-size:50px;line-height:1.2;font-weight:600;">“${quote}”<div style="margin-top:30px;font-family:var(--font-body);font-size:24px;letter-spacing:.12em;text-transform:uppercase;opacity:.78;">${esc(sot.speakerRole)} · ${source}</div></div></div>`);
+    }
+    if (!renderWindow.creditOverlay?.visible || renderWindow.credit !== renderWindow.creditOverlay.text) throw new Error(`locked SOT ${sot.id} has no bound on-screen credit overlay`);
+    emitSourceCreditChip(hosts, tlines, `${safeId}_credit`, start, span, renderWindow.credit, { entire: true, position: renderWindow.creditOverlay.position });
+  }
+
   // host helper: visible window [enter, enter+vis]; fades handled in tl
   function host(cid, enter, vis, bounds, inner, trackOverride){
     // derive z-track from card-id prefix so simultaneous overlays never share a track
@@ -1708,8 +1744,8 @@ export function buildChapter(ch){
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
-        const ytCredit = youtubeCreditFor(asset);
-        if (ytCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, ytCredit);
+        const sourceCredit = media.clipUseDecision?.credit?.text || (youtubeCreditFor(asset) ? `Source: ${youtubeCreditFor(asset)}` : null);
+        if (sourceCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, sourceCredit, { entire: media.creditOverlay?.requiredForEntireClip === true, position: media.clipUseDecision?.credit?.position || media.creditOverlay?.position || "top-left" });
       } else {
         emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
       }
@@ -1767,8 +1803,8 @@ export function buildChapter(ch){
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
-        const ytCredit = youtubeCreditFor(asset);
-        if (ytCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, ytCredit);
+        const sourceCredit = media.clipUseDecision?.credit?.text || (youtubeCreditFor(asset) ? `Source: ${youtubeCreditFor(asset)}` : null);
+        if (sourceCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, sourceCredit, { entire: media.creditOverlay?.requiredForEntireClip === true, position: media.clipUseDecision?.credit?.position || media.creditOverlay?.position || "top-left" });
       } else {
         emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
       }
@@ -2498,11 +2534,20 @@ const SFX_PRIO = {whoosh:2,chime:2,"impact-bass-1":2,"impact-bass-2":2,"whoosh-s
 // excerpt gets a single start-only pulse rather than two overlapping ones. Anchored at the same
 // 192/108 brand safe-margin the item-label chip uses (clears the caption bar and face-zone),
 // single line, at the policy's minimumFontPxAt1080p:24 floor.
-function emitSourceCreditChip(hosts, tlines, id, startSec, durSec, creditText){
+function emitSourceCreditChip(hosts, tlines, id, startSec, durSec, creditText, { entire = false, position = "top-left" } = {}){
   const start = Q(startSec), dur = Q(durSec);
-  if (dur <= 0.6) return; // too short for the credit to be legibly present -- caller should not have called this
-  const HOLD = 1.6, FADE = 0.35, OPACITY = 0.85;
-  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:52px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:flex;align-items:center;background:var(--glass);border-radius:10px;padding:7px 18px;width:max-content;max-width:640px;"><span style="font-family:var(--font-body);font-weight:700;font-size:24px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Source: ${esc(creditText)}</span></div></div>`);
+  if (dur <= 0) return;
+  if (!new Set(["top-left", "top-right"]).has(position)) throw new Error(`credit annotation has unsupported corner: ${position}`);
+  const FADE = Math.min(0.35, dur / 4), HOLD = Math.min(1.6, Math.max(0, dur - 2 * FADE)), OPACITY = 0.85;
+  const label = /^Source:\s*/i.test(String(creditText)) ? String(creditText) : `Source: ${creditText}`;
+  const corner = position === "top-right" ? "right:192px;" : "left:192px;";
+  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="${corner}top:108px;width:640px;height:52px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:flex;align-items:center;background:var(--glass);border-radius:10px;padding:7px 18px;width:max-content;max-width:640px;"><span style="font-family:var(--font-body);font-weight:700;font-size:24px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span></div></div>`);
+  if (entire || dur <= 0.6) {
+    tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:${OPACITY},duration:${FADE},ease:'power2.out'},${start.toFixed(4)});`);
+    tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0.72,duration:${FADE},ease:'power2.in'},${Q(start+dur-FADE).toFixed(4)});`);
+    tlines.push(`tl.set('.card-host[data-card-id="${id}"]',{opacity:0},${Q(start+dur).toFixed(4)});`);
+    return;
+  }
   const pulse = (pulseStart, pulseEnd) => {
     tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:${OPACITY},duration:${FADE},ease:'power2.out'},${pulseStart.toFixed(4)});`);
     tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0,duration:${FADE},ease:'power2.in'},${Q(pulseEnd-FADE).toFixed(4)});`);

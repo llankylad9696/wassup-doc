@@ -42,6 +42,7 @@ const PAGE_RGB = [238, 0, 151];
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const slash = value => String(value).replaceAll("\\", "/");
 const relativeRoot = file => slash(path.relative(ROOT, file));
+const relativeFixtureRoot = file => slash(path.relative(FIXTURE_ROOT, file));
 const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const cssAttr = value => String(value ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"');
 const safeName = value => String(value).toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
@@ -906,7 +907,7 @@ async function makeContactSheets(cases, frameFiles) {
     }
     const output = path.join(CONTACT_DIR, `${safeName(treatment)}.png`);
     await sharp({ create: { width: tileWidth * 3, height: rows.length * (tileHeight + labelHeight), channels: 3, background: "#071A33" } }).composite(composite).png().toFile(output);
-    outputs[treatment] = relativeRoot(output);
+    outputs[treatment] = relativeFixtureRoot(output);
   }
   return outputs;
 }
@@ -987,7 +988,7 @@ async function runS27FixtureReviews(contactSheets) {
       rows.push({ treatmentId, qaProfile: treatment?.qaProfile || null, verdict: "FAIL", passed: false, errorClass: "qa-profile-missing" });
       continue;
     }
-    const file = path.join(ROOT, ...relative.split("/"));
+    const file = path.join(FIXTURE_ROOT, ...relative.split("/"));
     const prompt = `You are the independent S27 semantic-frame reviewer for a labelled treatment contact sheet.\nTreatment: ${treatmentId}\nQA profile: ${treatment.qaProfile}\nChecks:\n${profile.checks.map((check, index) => `${index + 1}. ${check}`).join("\n")}\nThe sheet labels each variant row and shows 10%, 50%, and 90% frames. Judge only visible evidence. Return ONLY JSON: {"verdict":"PASS"|"FAIL","note":"shows: <literal visible evidence> | checks: <which checks pass/fail> | verdict because: <reason>"}.`;
     const result = await runLlmTask(ROOT, "semantic-frame-review", {
       userText: prompt,
@@ -1046,7 +1047,7 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
   const pixelChecksPassed = Object.values(pixelTreatmentPassed).every(Boolean);
   const allPassed = pixelChecksPassed && s27.status === "passed" && Object.values(treatmentPassed).every(Boolean);
   const summary = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     status: pixelOnly ? pixelChecksPassed ? "pixel-passed-review-pending" : "failed" : allPassed ? "passed" : "failed",
     pixelOnly,
     fast,

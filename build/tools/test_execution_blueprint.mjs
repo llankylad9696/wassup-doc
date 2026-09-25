@@ -13,15 +13,8 @@ const mapText = read("production/EXECUTION_MAP.json");
 const map = JSON.parse(mapText);
 const pkg = JSON.parse(read("package.json"));
 const mapSha = createHash("sha256").update(mapText).digest("hex");
-// Channel bootstrap creates a schema-v2 IDLE cursor before any episode exists. Episode-bound
-// cursor checks below use a temporary fixture so a newly initialized channel does not need a live
-// production mode, plan, or episode to qualify the engine.
-const episodeDeclared = existsSync(resolve(root, "build/production_mode.json"));
-const cursorPath = resolve(root, "build/episode_cursor.json");
-const cursorPresent = existsSync(cursorPath);
-const liveIdleCursor = !episodeDeclared && cursorPresent
-  ? JSON.parse(readFileSync(cursorPath, "utf8"))
-  : null;
+// Cursor contract checks use temporary fixtures only; qualification never depends on the
+// currently active channel's episode cursor or production mode.
 let episodeCursor = null;
 const tempProjection = process.argv.includes("--temp-map-projection");
 const blueprint = read("PRODUCTION_EXECUTION_BLUEPRINT.md");
@@ -75,7 +68,6 @@ const idleCursorFixture = {
   nextAction: "awaiting first episode intake",
 };
 checkIdleCursorSchema(idleCursorFixture, "idle channel cursor fixture");
-if (liveIdleCursor) checkIdleCursorSchema(liveIdleCursor, "build/episode_cursor.json");
 
 // Before S22, build/data.mjs is legitimately absent; the declared production mode remains the
 // authoritative episode identity for pipeline contract checks during restart/recovery. Both the

@@ -13,3 +13,7 @@
 # Node regression tests inspect source text as part of contract verification. Keep module bytes LF
 # on Windows and Unix so source assertions do not change meaning with checkout configuration.
 *.mjs text eol=lf
+
+# Registered map fixture hashes bind exact bytes; keep their JSON assets stable on Windows.
+/build/fixtures/maps/cape-town/style.json text eol=lf
+/build/fixtures/maps/cape-town/sprites/sprite.json text eol=lf

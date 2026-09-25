@@ -7,6 +7,7 @@ import {fileURLToPath} from "node:url";
 
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readItemStructure} from "./lib/item_structure.mjs";
+import {loadChannelStandards, auditEpisodeStandards} from "./lib/channel_standards.mjs";
 import {
   SEMANTIC_FRAME_EXTRACTION_CONTRACT,
   reusableSemanticFrameRow,
@@ -86,6 +87,39 @@ function currentSourceHashesMatch(sheet) {
     const file = path.resolve(ROOT, String(relative || ""));
     return inside(file) && fs.existsSync(file) && fs.statSync(file).isFile() && /^[a-f0-9]{64}$/i.test(String(expected || "")) && sha256(file) === String(expected).toLowerCase();
   });
+}
+
+function runChannelStandardsAudit() {
+  const profileFile=path.join(ROOT,"build","intelligence","channel_profile.json");
+  const profile=fs.existsSync(profileFile)?readJson(profileFile):{};
+  const standards=loadChannelStandards(ROOT,profile,{required:Boolean(profile.channel_id)});
+  if(!standards)return 0;
+  const files={
+    script:`scripts/${EP}/script.md`,narration:`scripts/${EP}/narration.txt`,beats:`scripts/${EP}/beats.json`,
+    sources:`scripts/${EP}/sources.json`,plan:"build/media_plan.json",storyboard:"build/storyboard/final.json",
+    review:"build/semantic_qa_pass.json",sheet:`build/semantic_qa/${EP}/review_sheet.json`,
+    metadataDraft:"build/drafts/youtube_metadata_draft.json",chapterManifest:`videos/${EP}/chapters/manifest.json`,
+  };
+  const absolute=Object.fromEntries(Object.entries(files).map(([key,relative])=>[key,path.resolve(ROOT,relative)]));
+  for(const [key,file] of Object.entries(absolute))if(!inside(file)||!fs.existsSync(file))throw new Error(`channel standards audit requires current ${key}: ${files[key]}`);
+  const readRelative=key=>readJson(absolute[key]);
+  const scriptText=fs.readFileSync(absolute.script,"utf8"),narrationText=fs.readFileSync(absolute.narration,"utf8"),beats=readRelative("beats"),sources=readRelative("sources");
+  const plan=readRelative("plan"),storyboard=readRelative("storyboard"),reviewPass=readRelative("review"),draft=readRelative("metadataDraft"),chapters=readRelative("chapterManifest");
+  const titles=draft.titleOptions||draft.titleVariants||[],thumbnailCopy=draft.thumbnailCopy||draft.thumbnailTexts||[];
+  const thumbnailCoverage=Math.min(1,new Set(thumbnailCopy.map(value=>String(value).trim().toLowerCase()).filter(Boolean)).size/3);
+  const chapterCoverage=Array.isArray(chapters)&&chapters.length?1:0;
+  const beatsWithPackaging={...beats,channelStandards:{...(beats.channelStandards||{}),packaging:{...(beats.channelStandards?.packaging||{}),thumbnailConceptCoverage:thumbnailCoverage,chaptersCoverage:chapterCoverage}}};
+  const title=String(titles[0]||draft.title||"");
+  if(!reviewPass||reviewPass.episode!==EP)throw new Error("channel standards audit cannot bind a current semantic review pass");
+  const inputHashes=Object.fromEntries(Object.entries(absolute).map(([key,file])=>[files[key],sha256(file)]));
+  inputHashes[standards.__file]=standards.__sha256;
+  const report=auditEpisodeStandards({root:ROOT,episode:EP,standards,scriptText,narrationText,beatsDoc:beatsWithPackaging,sourcesDoc:sources,title,plan,storyboard,reviewPass,inputHashes});
+  report.semanticReview={reviewerRunId:reviewPass.reviewerRunId,reviewSheetSha256:reviewPass.reviewSheetSha256,status:"PASS"};
+  const output=`videos/${EP}/standards_audit.json`;
+  atomicJson(path.join(ROOT,output),report);
+  console.log(`CHANNEL STANDARDS ${report.status} ${EP} -> ${output}`);
+  if(report.status!=="PASS")throw new Error("channel standards S27 rubric failed: "+report.errors.join("; "));
+  return 0;
 }
 
 function exactCacheHit() {
@@ -187,7 +221,8 @@ try {
   } else if (argv.includes("--verify")) {
     // The pinned core owns freshness verification and rejects a semantic_qa_pass.json that is
     // OLDER than review_sheet.json; this wrapper deliberately delegates rather than duplicating it.
-    process.exitCode = runCore();
+    const status = runCore();
+    process.exitCode = status === 0 ? runChannelStandardsAudit() : status;
   } else {
     const cached = exactCacheHit();
     if (cached) {

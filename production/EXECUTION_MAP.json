@@ -206,7 +206,8 @@
         "scripts/EP###/narration.txt",
         "scripts/EP###/beats.json",
         "scripts/EP###/sources.json",
-        "scripts/EP###/pronunciations.json"
+        "scripts/EP###/pronunciations.json",
+        "scripts/EP###/standards_preflight.json"
       ],
       "next": "S07",
       "staleRecovery": {
@@ -1257,7 +1258,8 @@
       ],
       "evidence": [
         "build/semantic_qa_pass.json",
-        "build/semantic_qa/EP###/review_sheet.json"
+        "build/semantic_qa/EP###/review_sheet.json",
+        "videos/EP###/standards_audit.json"
       ],
       "next": "S25",
       "nextMeaning": "rerun guarded assembly; slice/render reuse valid fingerprints, visual QA verifies semantic evidence, then concat and ytmeta continue",
@@ -1318,7 +1320,11 @@
         "build/semantic_qa_pass.json",
         "build/visual_qa_pass.json",
         "build/youtube_meta_pass.json",
-        "videos/EP###/EP###_FINAL.mp4"
+        "videos/EP###/EP###_FINAL.mp4",
+        "videos/EP###/standards_audit.json",
+        "videos/EP###/YOUTUBE.md",
+        "videos/EP###/thumbnails/package.json",
+        "videos/EP###/chapters/manifest.json"
       ],
       "next": "S29",
       "owner": "deterministic-control-plane",

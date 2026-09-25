@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {checkRetention} from "./lib/retention_check.mjs";
 import {validateSpokenText} from "./lib/spoken_text.mjs";
+import {loadChannelStandards, evaluateScriptStandards, auditScriptSimilarity} from "./lib/channel_standards.mjs";
 
 const PLACEHOLDER_RE = /\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
 const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "pronunciations.json"];
@@ -98,13 +100,41 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     }
   }
   if (!Array.isArray(pronunciations.entries)) errors.push("pronunciations.json requires entries[] (may be empty)");
+  let standardsAudit = null;
+  try {
+    const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+    const profile = fs.existsSync(profileFile) ? readJson(profileFile) : {};
+    const standards = loadChannelStandards(root, profile, {required: Boolean(profile.channel_id)});
+    if (standards) {
+      const title = (scriptText.match(/^\s*(?:video\s+)?title\s*:\s*(.+)$/im) || scriptText.match(/^#\s+(.+)$/m) || [])[1]?.trim() || "";
+      const checked = evaluateScriptStandards({standards, scriptText, narrationText, beatsDoc: beats, sourcesDoc: sources, title, deferMeasuredWpm: true, deferPackaging:true});
+      const inputFiles=["script.md","narration.txt","beats.json","sources.json"].map(name=>[`scripts/${normalizedEpisode}/${name}`,path.join(dir,name)]);
+      const inputHashes=Object.fromEntries(inputFiles.map(([relative,file])=>[relative,crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")]));
+      inputHashes[standards.__file]=standards.__sha256;
+      standardsAudit = {schemaVersion: 1, kind:"channel-standards-script-preflight", episode: normalizedEpisode, channel: standards.channel.slug, standards:{file:standards.__file,version:standards.version,sha256:standards.__sha256},status: checked.ok ? "PASS" : "FAIL", inputHashes, observed: checked.observed, metrics: checked.metrics, warnings: checked.warnings, findings: checked.errors.map(message => ({type: "hard-fail", code: "CHANNEL_STANDARDS_HARD", message}))};
+      errors.push(...checked.errors.map(message => "channel-standards-hard-fail: " + message));
+      const similarity = auditScriptSimilarity({root, episode: normalizedEpisode, scriptText, structureFingerprint: checked.structureFingerprint, standards});
+      standardsAudit.similarity = similarity.comparisons;
+      standardsAudit.findings.push(...similarity.errors.map(message => ({type: "hard-fail", code: "CHANNEL_SCRIPT_SIMILARITY", message})));
+      errors.push(...similarity.errors.map(message => "channel-script-similarity-fail: " + message));
+      standardsAudit.warnings.push(...checked.warnings);
+    }
+  } catch (error) {
+    standardsAudit = {schemaVersion: 1, episode: normalizedEpisode, status: "FAIL", findings: [{type: "hard-fail", code: "CHANNEL_STANDARDS_UNAVAILABLE", message: error.message}]};
+    errors.push("channel-standards-unavailable: " + error.message);
+  }
+  if(standardsAudit){
+    const output=path.join(dir,"standards_preflight.json"),temporary=`${output}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    try{fs.writeFileSync(temporary,`${JSON.stringify(standardsAudit,null,2)}\n`,{flag:"wx"});fs.renameSync(temporary,output);}
+    catch(error){errors.push(`could not persist channel standards preflight: ${error.message}`);}
+  }
   let retention;
   try { retention = checkRetention({ text: fs.readFileSync(path.join(dir, "script.md"), "utf8"), chapters: beatsList.filter(beat => beat.chapterStart || beat.sectionStart), root }); }
   catch (error) { retention = { schemaVersion: 1, status: "advisory-unavailable", advisoryOnly: true, error: error.message }; }
   const retentionFile = path.join(dir, "retention_advisory.json");
   try { fs.writeFileSync(retentionFile, `${JSON.stringify({ ...retention, episode: normalizedEpisode, generatedAt: new Date().toISOString() }, null, 2)}\n`); }
   catch (error) { retention = { ...retention, status: "advisory-unavailable", advisoryOnly: true, error: `could not persist advisory report: ${error.message}` }; }
-  return {ok: errors.length === 0, errors, episode: normalizedEpisode, beats: beatsList.length, sources: sourcesList.length, retention};
+  return {ok: errors.length === 0, errors, episode: normalizedEpisode, beats: beatsList.length, sources: sourcesList.length, retention, standardsAudit};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -34,57 +34,76 @@ this file is the engine's memory of how to launch, not a one-off plan.
    evidence cards) with a measurable quality bar.
 7. **Comment mining (before launch)**: top comments on competitor videos → topic requests, complaints, praise,
    viewer questions, factual corrections → topic slate + improvement rules.
+8. **Channel standards evidence pack**: collect the winner analysis, edit DNA, causal weakness-to-treatment
+   "beat them" items, packaging rules and comment rules here. After Phase 2 has established the channel's
+   identity/audience and measured full-read voice pace, finalize the versioned standards before the first S06
+   script with `npm.cmd run channel:standards -- --channel <slug>`. Review
+   `research/channels/<slug>/channel_standards.json`: every threshold has winner p25/median/p75 or an explicit
+   not_measured marker, a target, hard floor/ceiling, allowed episode variation band and hash-bound provenance.
+   Keep each "beat them" row causal: name the observed weakness, the specific craft answer (tracked annotation,
+   parallax still, real route map, sourced evidence card or labeled 3D cutaway), and the measurable bar.
 
 ## Phase 2 — Channel identity
-8. Name: many creative, memorable options; verify handle free (`youtube.com/@handle` 404) and no same-name
+9. Name: many creative, memorable options; verify handle free (`youtube.com/@handle` 404) and no same-name
    channel (yt-dlp `ytsearch`); **the user chooses**.
-9. Positioning, pillars, tone of voice, audience persona (age band, region weighting for RPM, knowledge
+10. Positioning, pillars, tone of voice, audience persona (age band, region weighting for RPM, knowledge
    level, reading speed, visual sensitivity — these drive the adaptive contract).
-10. `channel_profile.json` (schema-validated), YouTube metadata (description, keywords, playlists, schedule,
+11. `channel_profile.json` (schema-validated), YouTube metadata (description, keywords, playlists, schedule,
     description template with sources/credits + AI disclosure, pinned comment, end screens), visual identity
     (palette, type, avatar/banner prompts), 10-video slate.
-11. **Voice**: the user supplies the AI33 voice id; **never pick one**. Calibrate it once (≈300 words,
+12. **Voice**: the user supplies the AI33 voice id; **never pick one**. Calibrate it once (≈300 words,
     `plan/tools/voice_calibrate.mjs`) → measured WPM drives every word-count target.
-12. Create the channel project: `node build/tools/channel_init.mjs --channel <slug> --name "<Name>"
+13. Create the channel project: `node build/tools/channel_init.mjs --channel <slug> --name "<Name>"
     --domain <strategy>` (worktree `..\channels\<slug>`, branch `channel/<slug>`); engine updates flow via
     `channel_sync`.
 
 ## Phase 3 — Every episode
-13. **Topic**: scored for demand (vidIQ keywords), competition gap (recent small-channel outliers), story
+14. **Topic**: scored for demand (vidIQ keywords), competition gap (recent small-channel outliers), story
     strength, evergreen, risk, and **visual availability in our sources** (PD archives first).
-14. **Dossier** (Luna): primary sources first; claim ledger with FULL verbatim supporting passages + locators;
+15. **Dossier** (Luna): primary sources first; claim ledger with FULL verbatim supporting passages + locators;
     disputed/unverifiable never upgraded; story texture (people, place, stakes), media leads with rights
     basis, SOT candidates only with verified rights, sensitivity notes.
-15. **Script** (Sol draft → Sol self-critique → Opus director notes → Sol rewrite → Opus final polish):
+16. **Script** (Sol draft → Sol self-critique → Opus director notes → Sol rewrite → Opus final polish):
     - matches the channel's winning structure (hook anatomy, first mechanism payoff by the channel p50,
       re-hooks at the measured cadence, section plan, ending + next-video tease);
     - awe/stakes first, people and texture, no meta-caveats (precision lives in the wording);
     - **numbers as words — HARD RULE**: no digits or symbols in spoken text (on-screen text may use numerals);
     - only verified claims, tagged; word count = target minutes × the voice's measured WPM.
-15b. **Availability pass BEFORE the voice read** (user 2026-09-25): the script draft marks candidate original-audio
+16b. **Availability pass BEFORE the voice read** (user 2026-09-25): the script draft marks candidate original-audio
     (SOT) moments and visual needs; a sourcing lane searches public-domain SOT (newsreels, federal/agency
     video, hearings) and key visuals and clears rights; the script is revised to what is actually available
     (real lead-ins to real clips); only then is the voice read. Length is judged on the WHOLE projected
     timeline — narration + SOT + deliberate holds (reveals, chapter turns, after big numbers) — never on
     narration alone.
-16. **Voice workflow**: one full read with `with_transcript=true` (word timings) → cut at sentence boundaries
+17. **Voice workflow**: one full read with `with_transcript=true` (word timings) → cut at sentence boundaries
     around media and SOT gaps; re-read only edited paragraphs. Pronunciation dictionary for hard names.
     Length: close to target (slightly under/over) is fine and never disqualifies a read; only a read that is
     well off gets fixed — by generating small insert/replacement sections spliced at sentence boundaries via
     word timings, never a full re-read. Full reads run faster than short calibration samples (Video 1: 158 vs
     139.9 wpm) — set word targets from full reads.
-17. **Visuals**: follow the adaptive contract (per-section pacing, transition ceilings, family variety caps,
+18. **Visuals**: follow the adaptive contract (per-section pacing, transition ceilings, family variety caps,
     source-class budgets) and the "beat them" doctrine; archival > stock > designed > generated; rights at fetch.
-18. **Packaging**: title from winning formulas (score with vidIQ), three thumbnail concepts for YouTube
+19. **Packaging**: title from winning formulas (score with vidIQ), three thumbnail concepts for YouTube
     "Test & compare", chapters, description with sources.
+20. **Standards gates**: S06 writes a script preflight and checks hook/promise, first mechanism timing, re-hook
+    spacing, loop closure, section/sentence pace, measured voice WPM, spoken numerals and verified claims.
+    Media planning and storyboard lock enforce source/family budgets, per-section cut and shot bands, chart/map
+    evidence bars and reconstruction labels. After independent frame review, S27 writes
+    videos/EP###/standards_audit.json with per-section rubric, similarity/variation/drift checks and input
+    hashes; delivery requires that PASS report and rechecks the final thumbnail package and chapters.
 
 ## Phase 4 — After posting (the loop never stops)
-19. **Retention graphs** per video → `retention:learn` (W35) → channel learned profile (advisories after ≥5
+21. **Retention graphs** per video → `retention:learn` (W35) → channel learned profile (advisories after ≥5
     videos); the formula changes only when this data demands it.
-20. **Our own comments** (and continued competitor comments) → `comments:learn` (W50) → topics, fixes,
+22. **Our own comments** (and continued competitor comments) → `comments:learn` (W50) → topics, fixes,
     corrections, pinned-comment replies.
-21. **Competitor watch** monthly: new outliers, format shifts, updated EDIT_DNA and "beat them" list.
-22. Record every lesson here.
+23. **Competitor watch** monthly: new outliers, format shifts, updated EDIT_DNA and "beat them" list.
+24. Record every lesson here.
+25. **Standards proposals**: retention and comment learning write proposal-only, sample-counted changes when
+    measured evidence maps to a current standard. Review build/channels/<slug>/standards_update_proposal.*.json;
+    apply with `npm.cmd run channel:standards -- --channel <slug> --proposal <path>` only after the retention/comment minimum
+    sample gate, or with an exact-hash director decision. Each application creates version n+1, records
+    before/after targets and evidence, and archives the previous version under standards_history/.
 
 ## Hard rules collected so far
 - Narration numbers/symbols as words. Voice = user's AI33 id. Rights-clean media only; never bypass bot
@@ -125,3 +144,10 @@ this file is the engine's memory of how to launch, not a one-off plan.
 **Records**
 - Per episode: rights/attribution ledger (credit CC-BY sources in the description), claim ledger, the final
   video + small JSON evidence only (zero local media retention).
+
+**Third-party clips (every channel)**
+- Make a per-clip use decision from the actual edit, keep a source URL and source interval, and reject clips
+  that fail the editorial, rights, privacy, or music checks. Show a small one-line source credit on screen
+  and list each used clip under “Sources & credits” with its source and our video timestamp.
+- Save the per-clip decision, source evidence, narration quote and fair-use factors where applicable in the
+  delivery dispute packet. Attribution identifies a source; it never grants permission or establishes fair use.

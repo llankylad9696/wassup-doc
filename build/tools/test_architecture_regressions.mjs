@@ -615,10 +615,10 @@ assert.equal(storyboardPolicy.workflow.minimumIndependentReviews,1,"storyboard p
 assert.equal(storyboardPolicy.workflow.maximumDistinctRevisions,3,"storyboard policy must cap revision attempts");
 assert.match(storyboardCycle,/previous review is already clean; lock the cycle instead of fabricating another revision/,"clean review must converge instead of forcing churn");
 assert.match(storyboardCycle,/later revision is forced churn/,"cycle lock must reject a revision appended after a clean review");
-const generator=read("build/gen.mjs"),renderSignatureAudit=read("build/tools/audit_render_signature.mjs"),brandSystem=read("production/BRAND_SYSTEM.md");
+const generator=read("build/gen.mjs"),renderSignatureAudit=read("build/tools/audit_render_signature.mjs"),channelInitializer=read("build/tools/channel_init.mjs");
 assert(!/accentGlitch|accentWhipPan|ACCENT_ITEM_PICKS|accent-glitch/.test(generator),"renderer must not schedule policy-forbidden automatic glitch/whip accents");
 assert.match(renderSignatureAudit,/rendered a forbidden glitch\/whip transition accent/,"render audit must fail if forbidden accents reappear");
-assert.match(brandSystem,/Glitch and\s+random whip-pan (?:are not automatic transitions|remain forbidden)/,"neutral brand template must preserve the universal transition ban");
+assert.match(channelInitializer,/Glitch and[\s\S]{0,40}random whip-pan remain forbidden/,"channel bootstrap must carry the universal transition ban into its neutral brand template");
 const cycleFinalization = workflowStep("S21", "cycle-finalization-lock");
 assert.deepEqual(cycleFinalization, {id:"cycle-finalization-lock",kind:"cycle-finalization-lock",packageScript:"storyboard:cycle",args:["--lock"],artifact:"build/storyboard_cycle_lock.json"}, "S21 cycle-finalization must bind only its reviewed-cycle lock artifact");
 const canonicalS22Outputs = ["build/storyboard_lock.json", "build/storyboard_compiled.json", "build/media_geometry.json", "build/render_input.json", "build/data.mjs", "build/snap_report.json"];

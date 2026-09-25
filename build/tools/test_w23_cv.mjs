@@ -166,7 +166,9 @@ try {
     deterministic: { texturedKeyframesEqual: true, backend: textured.parsed.backend },
     before: { source: "plan/orders/W23/W23-CV.benchmark.json", csrtMeanIoU: 0.06091350872410016, templateFallbackMeanIoU: 0.011111110182098807, note: "legacy lavfi/yuv420p fixture decoded as an all-black frame and had a causal EMA; retained as historical evidence" },
   };
-  fs.writeFileSync(path.resolve(root, "plan/orders/W25/W25-TRK.benchmark.json"), `${JSON.stringify(benchmark, null, 2)}\n`, "utf8");
+  const benchmarkFile = path.join(temp, "W25-TRK.benchmark.json");
+  fs.writeFileSync(benchmarkFile, `${JSON.stringify(benchmark, null, 2)}\n`, "utf8");
+  assert.equal(JSON.parse(fs.readFileSync(benchmarkFile, "utf8")).workOrder, "W25-TRK", "benchmark output remains available as an OS-temp fixture artifact");
   console.log(`test_w23_cv: PASS (textured CSRT ${texturedMetrics.meanIoU.toFixed(3)} IoU, flat ${flatMetrics.meanIoU.toFixed(3)} IoU, ${texturedMetrics.runtimeMsPerFrame.toFixed(3)} ms/frame)`);
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });

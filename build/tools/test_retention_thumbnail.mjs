@@ -45,11 +45,40 @@ assert.equal(thumbnailPackage.thumbnailTest, "YouTube Test & compare");
 assert.equal(thumbnailPackage.brandLookSource, "package-data.look");
 assert(fs.existsSync(path.join(root, thumbnailPackage.contactSheet.path)));
 assert.deepEqual(thumbnailPackage.contactSheet.variants, thumbnailPackage.thumbnails.map(row => row.variantId));
-const channelLook = resolveThumbnailLook({ root: process.cwd(), packageData: {} });
-assert.equal(channelLook.look.background.toLowerCase(), "#0e1626");
-assert.equal(channelLook.look.accent.toLowerCase(), "#ffc53d");
-assert.equal(channelLook.look.text.toLowerCase(), "#ffffff");
-assert.equal(channelLook.look.fontFamily, "Space Grotesk");
+const channelLookRoot = fs.mkdtempSync(path.join(os.tmpdir(), "thumbnail-channel-look-"));
+try {
+  const configDir = path.join(channelLookRoot, "build", "config");
+  const intelligenceDir = path.join(channelLookRoot, "build", "intelligence");
+  fs.mkdirSync(configDir, { recursive: true });
+  fs.mkdirSync(intelligenceDir, { recursive: true });
+  const fixtureLook = {
+    brand: "Thumbnail Fixture",
+    palette: { background: "#0e1626", accent: "#ffc53d", text: "#ffffff" },
+    typography: { display: "Space Grotesk" },
+    canvas: { width: 1920, height: 1080, fps: 25, aspect: "16:9" },
+    grade: "neutral-documentary",
+    grain: 0,
+    vignette: false,
+    textureOverlay: "none",
+    transitionPalette: ["fixture-cut"],
+    captionStyle: "fixture-quiet",
+    aslTargetBand: [130, 155],
+  };
+  fs.writeFileSync(path.join(configDir, "domain_strategies.json"), JSON.stringify({
+    schemaVersion: 1,
+    defaultStrategy: "fixture-documentary",
+    strategies: { "fixture-documentary": { id: "fixture-documentary", researchMode: "generic-web-v1", mediaPlanMode: "generic-v1", lookProfile: fixtureLook } },
+    aliases: {},
+  }));
+  fs.writeFileSync(path.join(intelligenceDir, "channel_profile.json"), JSON.stringify({ channel_id: "thumbnail-fixture", domain_strategy: "fixture-documentary" }));
+  const channelLook = resolveThumbnailLook({ root: channelLookRoot, packageData: {} });
+  assert.equal(channelLook.look.background.toLowerCase(), "#0e1626");
+  assert.equal(channelLook.look.accent.toLowerCase(), "#ffc53d");
+  assert.equal(channelLook.look.text.toLowerCase(), "#ffffff");
+  assert.equal(channelLook.look.fontFamily, "Space Grotesk");
+} finally {
+  fs.rmSync(channelLookRoot, { recursive: true, force: true });
+}
 assert.deepEqual(normalizeThumbnailCopy("This is a deliberately overlong thumbnail phrase with filler"), ["deliberately", "overlong", "thumbnail", "phrase"]);
 assert.deepEqual(normalizeThumbnailCopy("WHAT IS INSIDE", { short: true }), ["WHAT", "IS", "INSIDE"]);
 assert.deepEqual(normalizeThumbnailCopy("A closer look at 5 labels", { short: true }), ["look", "at", "5", "labels"]);

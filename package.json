@@ -8,6 +8,8 @@
     "credentials:archives": "powershell -NoProfile -ExecutionPolicy Bypass -File build/tools/configure_credentials.ps1 -ArchivesOnly",
     "credentials:status": "node build/tools/credentials_status.mjs",
     "channel:init": "node build/tools/stage_runner.mjs channel-init --next \"commit the new channel project, then review its profile\" -- node build/tools/channel_init.mjs",
+    "channel:standards": "node build/tools/stage_runner.mjs channel-standards --next \"review the versioned channel standards, then validate the next script and visual plan\" -- node build/tools/channel_standards.mjs",
+    "test:channel-standards": "node build/tools/test_channel_standards.mjs",
     "channel:status": "node build/tools/stage_runner.mjs channel-status --next \"sync channels that are behind the engine\" -- node build/tools/channel_status.mjs",
     "channel:sync": "node build/tools/stage_runner.mjs channel-sync --next \"review merge results and rerun channel tests\" -- node build/tools/channel_sync.mjs",
     "test:channel-projects": "node build/tools/stage_runner.mjs channel-projects-test --next \"review channel bootstrap evidence\" -- node build/tools/test_channel_projects.mjs",

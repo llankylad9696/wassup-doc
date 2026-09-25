@@ -217,6 +217,9 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/prepare_concat.mjs",
   "build/tools/verify_final_media.mjs",
   "build/tools/mix_final_audio.mjs",
+  "build/tools/lib/clip_use_decision.mjs",
+  "build/tools/lib/clip_credit_binding.mjs",
+  "build/tools/lib/sot_phase_b.mjs",
   "build/final_concat.sh",
   "build/tools/media_census.mjs",
   "build/tools/storyboard_cycle.mjs",
@@ -225,6 +228,13 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/validate_music_plan.mjs",
   "build/tools/validate_sfx_plan.mjs",
   "build/tools/validate_script_package.mjs",
+  // W53 channel standards: the evidence-derived standards generator, schema, evaluator,
+  // adaptive-contract consumer, episode validators and regression fixtures define hard gates.
+  "build/tools/channel_standards.mjs",
+  "build/tools/lib/channel_standards.mjs",
+  "build/schemas/channel_standards.schema.json",
+  "build/tools/lib/adaptive_contract.mjs",
+  "build/tools/test_channel_standards.mjs",
   "build/tools/verify_library_review.mjs",
   "build/tools/verify_generated_media.mjs",
   "build/tools/verify_media_review.mjs",
@@ -304,6 +314,9 @@ export const GATE_FILES_HARDCODED = [
   // contract while its production routes still appear intact.
   "build/tools/test_music_plan.mjs",
   "build/tools/test_audio_timeline.mjs",
+  "build/tools/test_clip_use_decision.mjs",
+  "build/tools/test_clip_credit_binding.mjs",
+  "build/tools/test_sot_phase_b.mjs",
   "build/tools/test_execution_blueprint.mjs",
   // Pins the canonical-transcript contract (2026-08-07), including the repo-wide scan that stops
   // any tool rebuilding the dead TH_Converted.json literal. Unpinned, the scan could be quietly
@@ -521,6 +534,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/sot_safety.mjs",
   "build/tools/lib/media_enhance.mjs",
   "build/tools/test_sot_phase_a.mjs",
+  "build/tools/lib/clip_credits.mjs",
+  "build/tools/test_clip_credits.mjs",
   "build/tools/test_sot_voice_isolation.mjs",
   "build/tools/test_sot_update.mjs",
   "build/tools/test_media_enhance_archival.mjs",

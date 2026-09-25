@@ -1640,6 +1640,13 @@ export function validateManifest(root, jobDir) {
     if (!fs.existsSync(input) || !fs.statSync(input).isFile())
       throw new Error(`inputs.${key} is missing: ${rel}`);
   }
+  if (job.inputs.sot !== undefined) {
+    const rel = job.inputs.sot;
+    if (typeof rel !== "string" || !rel || path.isAbsolute(rel) || path.win32.isAbsolute(rel) || rel.includes("..") || rel.includes("\0"))
+      throw new Error("inputs.sot must be a relative file inside the job");
+    const input = path.join(jobDir, rel);
+    if (!fs.existsSync(input) || !fs.statSync(input).isFile()) throw new Error(`inputs.sot is missing: ${rel}`);
+  }
   if (job.episode && !/^EP\d{3,}$/i.test(job.episode))
     throw new Error("episode must match EP### when supplied");
   return job;

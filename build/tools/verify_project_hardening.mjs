@@ -54,6 +54,10 @@ const CRITICAL = [
   "test_zero_touch_delivery.mjs",
   "test_local_vision.mjs",
   "test_local_vision_model_acquisition.mjs",
+  "test_clip_use_decision.mjs",
+  "test_clip_credit_binding.mjs",
+  "test_clip_credits.mjs",
+  "test_sot_phase_b.mjs",
 ];
 
 const STRESS = [

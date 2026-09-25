@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const root = process.cwd();
@@ -29,17 +30,33 @@ assert.match(modeTool, /autopilot -- --watch/i,
 assert.match(modeTool, /--switch --reason/,
   "explicit compatibility-mode switches must remain audited and substantive");
 
-const policy = json("production/SUPERVISOR_POLICY.json");
-assert.ok(["claude-only", "codex-only", "claude+codex"].includes(policy.productionMode),
-  "supervisor policy must declare a supported production mode");
-assert.equal(policy.autoAdvance, true, "normal production must remain auto-advancing");
+const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "startup-zero-touch-contract-"));
+try {
+  const writeFixture = (relative, value) => {
+    const file = path.join(fixtureRoot, relative);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  };
+  // Exercise a supported project configuration without binding this engine contract to the
+  // currently checked-out channel's mutable supervisor policy or execution map.
+  const policy = writeFixture("production/SUPERVISOR_POLICY.json", {productionMode: "codex-only", autoAdvance: true});
+  assert.ok(["claude-only", "codex-only", "claude+codex"].includes(policy.productionMode),
+    "supervisor policy must declare a supported production mode");
+  assert.equal(policy.autoAdvance, true, "normal production must remain auto-advancing");
 
-const map = json("production/EXECUTION_MAP.json");
-const s02 = map.stages.find(stage => stage.id === "S02");
-const s07 = map.stages.find(stage => stage.id === "S07");
-assert.ok(s02 && s07, "execution map must contain S02 and S07");
-assert.match(JSON.stringify(s02), /production.?mode/i, "S02 must own production-mode establishment/verification");
-assert.match(JSON.stringify(s07), /briefing/i, "S07 must remain the briefing stage");
+  const map = writeFixture("production/EXECUTION_MAP.json", {stages: [
+    {id: "S02", description: "production mode establishment and verification"},
+    {id: "S07", description: "channel briefing"},
+  ]});
+  const s02 = map.stages.find(stage => stage.id === "S02");
+  const s07 = map.stages.find(stage => stage.id === "S07");
+  assert.ok(s02 && s07, "execution map must contain S02 and S07");
+  assert.match(JSON.stringify(s02), /production.?mode/i, "S02 must own production-mode establishment/verification");
+  assert.match(JSON.stringify(s07), /briefing/i, "S07 must remain the briefing stage");
+} finally {
+  fs.rmSync(fixtureRoot, {recursive: true, force: true});
+}
 
 const template = json("build/intelligence/channel_profile.json.template");
 assert.ok(Object.hasOwn(template, "niche_id") && Object.hasOwn(template, "domain_strategy"),

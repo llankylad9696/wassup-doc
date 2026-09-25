@@ -1,0 +1,118 @@
+#!/usr/bin/env node
+// Synthetic W53 standards generator/enforcement/evolution contract cases.
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  applyStandardsUpdate, auditEpisodeStandards, auditScriptSimilarity,
+  buildChannelStandards, evaluateScriptStandards, learningProposal,
+  validateChannelStandards, verifyLearningProposalEvidence,
+} from "./lib/channel_standards.mjs";
+
+const root=fs.mkdtempSync(path.join(os.tmpdir(),"channel-standards-"));
+const write=(relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2)+"\n");};
+const digest=value=>crypto.createHash("sha256").update(value).digest("hex");
+const channel="synthetic-canal";
+const names=["hook_0_30s","build_30_120s","body","final_60s"];
+try{
+  const winners=Array.from({length:3},(_,index)=>({id:"winner-"+index,title:"How engineers built a bridge over the river",wpm:140+index,sentenceLenMedian:11+index,hookPayoffSec:70+index*5,sections:Array(8).fill("section"),openLoops:["cause","cost","outcome"]}));
+  write("research/channels/"+channel+"/summary.json",{scope:"synthetic winner sample",videos:[...winners,{id:"low",performance:"LOWPERFORMER"}],aggregate:{lowPerformer:{id:"low"}},proposedEDIT_DNA:{narration:{wpmRange:[135,150],sentenceLengthCeilingWords:22}}});
+  write("research/channels/"+channel+"/edit_dna.json",{slug:channel,channel:"Synthetic Canal",originality:{beatThem:[{weakness:"Flat unlabeled canal stills obscure the route and mechanism.",engineAnswer:["real-route-map","tracked-annotation","3d-cutaway"],qualityBar:"Name and source the locator by thirty seconds; route labels bind both endpoints; all explanatory 3D is labeled."}]},perSection:{}});
+  const videos=Array.from({length:3},(_,index)=>({sections:Object.fromEntries(names.map(name=>[name,{cutsPerMinute:12+index,shotLen:{median:3+index*.2}}]))}));
+  write("research/channels/"+channel+"/visual_measurements.json",{videosStudied:3,videos,aggregate:Object.fromEntries(names.map((name,index)=>[name,{cutsPerMinute:{p25:12,median:14,p75:16,n:3},shotLenMedianAcrossVideosSec:{p25:2.8,median:3.2,p75:3.8,n:3}}]))});
+  write("research/channels/"+channel+"/packaging.md","## Titles\n| **How [country] built [scale] across an impossible place** |\n## Thumbnail rules\n- One focal object.\n- One clear consequence.\n- Three distinct concepts.\n## Chapter rules\n- Rendered chapters only.\n");
+  write("research/channels/"+channel+"/comments/improvement_rules.md","## Viewer rules\n- Correct factual claims with primary sources.\n");
+  write("research/channels/"+channel+"/video1_brief.md","Measured voice pace and a sourced engineering promise guide the episode.");
+  write("build/intelligence/channel_profile.json",{channel_id:channel,name:"Synthetic Canal",domain_strategy:"engineering-megaprojects",audience:{knowledgeLevel:"general",locale:"en-US"}});
+  write("production/AUDIENCE_STYLE.md","Synthetic audience fixture.");
+  write("plan/orders/W37/W37-ADAPT.report.md","W37 adaptive channel layer fixture.");
+  write("plan/orders/W48/W48-SPOKEN.report.md","W48 spoken numbers fixture.");
+  const source=buildChannelStandards({root,channel});
+  validateChannelStandards(source);
+  const schema=JSON.parse(fs.readFileSync("build/schemas/channel_standards.schema.json","utf8"));
+  assert(schema.required.includes("metrics")&&schema.required.includes("variationRequirements"));
+  assert(schema.$defs.metric.required.includes("competitorDistribution")&&schema.$defs.metric.required.includes("hardGate"));
+  assert.equal(source.sampleCounts.winningTranscripts,3);
+  assert.equal(source.sampleCounts.visualVideos,3);
+  assert.equal(source.metrics["visual.cutsPerMinute.body"].competitorDistribution.n,3);
+  assert.equal(source.metrics["visual.sourceClassShare.stock"].competitorDistribution.status,"not_measured");
+  assert(source.beatThem[0].weakness&&source.beatThem[0].engineAnswer.length&&source.beatThem[0].qualityBar);
+
+  const relax=input=>{const doc=structuredClone(input);for(const row of Object.values(doc.metrics)){row.hardGate={floor:0,ceiling:10000};row.variationBand={floor:0,ceiling:10000};}return doc;};
+  const broad=relax(source);
+  const beatRows=Array.from({length:8},(_,index)=>{
+    const id="b"+(index+1),role=["hook","constraint","mechanism","scale","build","failure","tradeoff","outcome"][index];
+    const opening=index===0?"The bridge rises above the river, but boats cannot pass. ":"";
+    const narration=opening+Array(12).fill("Engineers moved steel through narrow passages while the river pressed overhead.").join(" ");
+    return{id,role,sectionStart:true,sectionRole:role,narration,approxDurationSec:12,sourceIds:["source-a"],factual:true,timelineStartSec:index*45,nextEpisodeTease:index===7};
+  });
+  const beats={beats:beatRows,firstMechanismPayoffSec:72,channelStandards:{hook:{physicalContradictionPhrase:"bridge rises above the river",stakePhrase:"boats cannot pass",promisePhrase:"bridge rises above the river",device:"scale-reveal"},hookDevice:"scale-reveal",sectionOrderVariant:"hook>constraint>mechanism>scale>build>failure>tradeoff>outcome",firstMechanismPayoffSec:72,rehooks:[{timeSec:50},{timeSec:100},{timeSec:150}],openLoops:[{openBeatId:"b1",payoffBeatId:"b3"},{openBeatId:"b2",payoffBeatId:"b4"},{openBeatId:"b3",payoffBeatId:"b6"}],ending:{nextEpisodeTeaseBeatId:"b8"},voiceMeasurement:{fullReadWpm:142},packaging:{thumbnailConceptCoverage:1,chaptersCoverage:1}}};
+  const narration=beatRows.map(row=>row.narration).join("\n");
+  const scriptText="# How engineers built a bridge over the river\n"+narration;
+  const sources={sources:[{id:"source-a",url:"https://example.test/source",title:"Synthetic source",accessedAt:"2026-01-01"}]};
+  const title="How engineers built a bridge under the river nobody can cross";
+  const clean=evaluateScriptStandards({standards:source,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title});
+  assert.equal(clean.ok,true,"script standards synthetic PASS: "+clean.errors.join("; "));
+
+  const softStandards=structuredClone(source);
+  softStandards.metrics["script.spokenWpm"].target={range:[145,146]};
+  const soft=evaluateScriptStandards({standards:softStandards,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title});
+  assert.equal(soft.ok,true);
+  assert(soft.warnings.some(row=>row.includes("script.spokenWpm")&&row.includes("soft-warn")));
+
+  const hardStandards=structuredClone(source);
+  hardStandards.metrics["script.verifiedClaimCoverage"].hardGate={floor:1,ceiling:1};
+  hardStandards.metrics["script.verifiedClaimCoverage"].variationBand={floor:1,ceiling:1};
+  const unsupported={...beats,beats:beatRows.map((row,index)=>index===0?{...row,sourceIds:["missing-source"]}:row)};
+  const hard=evaluateScriptStandards({standards:hardStandards,scriptText,narrationText:narration,beatsDoc:unsupported,sourcesDoc:sources,title});
+  assert.equal(hard.ok,false);
+  assert(hard.errors.some(row=>row.includes("verifiedClaimCoverage")));
+
+  write("scripts/EP001/script.md",scriptText);
+  write("scripts/EP001/beats.json",{beats:beatRows.map(row=>({id:row.id,sectionStart:true,sectionRole:row.sectionRole}))});
+  const similar=auditScriptSimilarity({root,episode:"EP002",scriptText,structureFingerprint:clean.structureFingerprint,standards:source});
+  assert.equal(similar.ok,false,"exact prior-script reuse must fail similarity");
+
+  const treatmentIds=["map-locator","chart","tracked-annotation","object-3d","archival-still","stock-video","text-card","diagram"];
+  const plan={episode:"EP004",durationSec:360,items:beatRows.map((beat,index)=>({beatId:beat.id,scriptBeatId:beat.id,lane:"visual-primary",outcome:"selected",tier:"owned-library",mediaType:"image",productionClass:index===5?"stock":"archival",treatmentId:treatmentIds[index],timelineStartSec:index*45,timelineEndSec:(index+1)*45,sourceIds:["source-a"]}))};
+  const storyboard={durationSec:360,beats:beatRows.map((beat,index)=>({id:beat.id,timelineStartSec:index*45,durationSec:45,factual:true,sourceIds:["source-a"],media:{treatmentId:treatmentIds[index],productionClass:index===5?"stock":"archival",sourceIds:["source-a"],durationSec:45,label:index===3?"Illustrative reconstruction":undefined,chartContext:index===1?{source:"Synthetic source",date:"2026",units:"m",definition:"synthetic value"}:undefined,annotationTargetId:index===2?"moving-span":undefined,treatmentParams:index===2?{keyframes:[{x:.2,y:.4},{x:.7,y:.5}],label:"Span",style:"label-follow"}:undefined,evidenceChanges:index===1?[5,10,15,20,25,30,35,40]:undefined}})),audioAllocations:[]};
+  const reviewPass={episode:"EP004",verdicts:beatRows.map(beat=>({beat:beat.id,verdict:"PASS"}))};
+  const visualRoot=path.join(root,"synthetic-episode");
+  fs.mkdirSync(visualRoot,{recursive:true});
+  const episodePass=auditEpisodeStandards({root:visualRoot,episode:"EP004",standards:broad,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title,plan,storyboard,reviewPass});
+  assert.equal(episodePass.status,"PASS","script/visual/S27 synthetic PASS: "+episodePass.errors.join("; "));
+  assert(episodePass.s27Rubric.some(row=>row.score>0&&row.status==="PASS"));
+
+  const driftRoot=path.join(root,"drift-episode");fs.mkdirSync(driftRoot,{recursive:true});
+  const driftStandards=relax(source);
+  driftStandards.metrics["script.spokenWpm"].variationBand={floor:135,ceiling:150};
+  for(let index=1;index<=3;index++){
+    const ep="EP00"+index,values={"script.spokenWpm":200,"script.firstMechanismPayoffSec":100,"visual.cutsPerMinute.body":12};
+    const varied=index===1?"old-a":index===2?"old-b":"old-c";
+    write(path.join("drift-episode","videos",ep,"standards_audit.json"),{status:"PASS",channel:{slug:channel},observedMetrics:values,variation:{hookDevice:varied,sectionOrderVariant:varied,visualOpener:varied}});
+  }
+  const drift=auditEpisodeStandards({root:driftRoot,episode:"EP004",standards:driftStandards,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title,plan,storyboard,reviewPass});
+  assert.equal(drift.status,"FAIL");
+  assert(drift.errors.some(row=>row.includes("rolling mean outside variation band")));
+
+  const evidence=[{path:"research/channels/"+channel+"/summary.json",sha256:digest(fs.readFileSync(path.join(root,"research/channels/"+channel+"/summary.json"))),claim:"Synthetic retention cohort"}];
+  const proposal=learningProposal({channel,source:"retention-learn",sampleCounts:{videos:5,events:20},changes:[{metricPath:"script.firstMechanismPayoffSec",proposedTarget:110,sampleCounts:{videos:5,events:20},rationale:"synthetic evidence update",provenance:evidence}],evidence});
+  assert.equal(verifyLearningProposalEvidence(root,proposal),true);
+  const staleProposal=structuredClone(proposal);staleProposal.evidence[0].sha256="0".repeat(64);
+  assert.throws(()=>verifyLearningProposalEvidence(root,staleProposal),/hash changed/);
+  const update=applyStandardsUpdate(source,proposal,{proposalSha256:digest(JSON.stringify(proposal))});
+  assert.equal(update.after.version,2);
+  assert.equal(update.after.metrics["script.firstMechanismPayoffSec"].target,110);
+  assert.equal(update.after.updateHistory.length,1);
+  const insufficient={...proposal,sampleCounts:{videos:4,events:10},changes:proposal.changes.map(row=>({...row,sampleCounts:{videos:4,events:10}}))};
+  assert.throws(()=>applyStandardsUpdate(source,insufficient),/sample gate/);
+  const commentProposal=learningProposal({channel,source:"comments-learn",sampleCounts:{videos:5,comments:100},changes:[{metricPath:"antiTemplate.maxNgramJaccard",proposedTarget:.4,sampleCounts:{videos:5,comments:100},rationale:"synthetic repetition feedback",provenance:evidence}],evidence});
+  assert.equal(applyStandardsUpdate(source,commentProposal).after.antiTemplate.maxNgramJaccard,.4);
+  console.log("CHANNEL STANDARDS TEST PASS: synthetic generation, hard fail, soft warning, similarity, drift, and evidence update");
+}finally{
+  const resolvedRoot=path.resolve(root),resolvedTmp=path.resolve(os.tmpdir());
+  if(!resolvedRoot.startsWith(resolvedTmp+path.sep))throw new Error("synthetic test cleanup escaped OS temp directory");
+  fs.rmSync(root,{recursive:true,force:true});
+}

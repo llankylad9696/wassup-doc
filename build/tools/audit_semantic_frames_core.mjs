@@ -274,7 +274,21 @@ for (let i = 0; i < beats.length; i++) {
       avoid: b.avoid,
       visual_intent: b.visual_intent,
       treatment_qa: treatmentQaByBeat.get(String(b.id || "")) || null,
-    } });
+  } });
+}
+for (const sot of finalDoc.sotBeats || []) {
+  const start = Number(sot.timelineStartSec), end = Number(sot.timelineEndSec);
+  windows.push({
+    beat: `sot_${String(sot.id || "clip").replace(/[^a-z0-9._-]/gi, "_")}`,
+    start,
+    end,
+    intent: {
+      viewer_takeaway: `Original SOT ${sot.speakerRole}: ${sot.transcript}`,
+      must_show: sot.visualMode === "source-footage" ? "the rights-approved source footage during its locked SOT window" : `a designed quote card with ${sot.speakerRole} and source credit`,
+      avoid: "missing source credit, an unbound or different source, or replacing the locked quote",
+      visual_intent: `Show ${sot.credit?.text || sot.source?.owner || "the source"} over ${start.toFixed(3)}–${end.toFixed(3)} seconds`,
+    },
+  });
 }
 const unresolved = windows.filter(w => w.start == null);
 if (unresolved.length) {

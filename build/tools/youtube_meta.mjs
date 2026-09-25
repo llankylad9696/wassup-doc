@@ -11,6 +11,8 @@ import crypto from "node:crypto";
 import { buildTitleVariants } from "./lib/thumbnail_compose.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import { transcriptCandidates } from "./lib/transcript_path.mjs";
+import { collectStoryboardClipUse } from "./lib/clip_credit_binding.mjs";
+import { buildSourcesCreditsSection, writeDisputePacket } from "./lib/clip_credits.mjs";
 verifyGateIntegrity("youtube_meta.mjs");
 
 const ROOT = process.cwd();
@@ -21,6 +23,12 @@ const BASE = path.join(ROOT, "videos", EP);
 const CH = path.join(BASE, "chapters");
 const manifest = JSON.parse(fs.readFileSync(path.join(CH, "manifest.json"), "utf8"));
 if (!Array.isArray(manifest) || !manifest.length) { console.error("HARD FAIL: chapters/manifest.json is empty or malformed"); process.exit(1); }
+const storyboardFile = path.join(ROOT, "build", "storyboard", "final.json");
+if (!fs.existsSync(storyboardFile)) throw new Error("locked storyboard final.json is required to package clip credits and dispute evidence");
+const storyboard = JSON.parse(fs.readFileSync(storyboardFile, "utf8"));
+if (String(storyboard.episode || "").toUpperCase() !== EP.toUpperCase()) throw new Error("locked storyboard belongs to a different episode");
+const { records: clipUseRecords } = collectStoryboardClipUse({ storyboard });
+const disputePacket = writeDisputePacket({ root: ROOT, episode: EP, records: clipUseRecords });
 
 // Packaging authority: existing metadata drafts may supply five bounded title options.
 // This is deterministic validation only; it never invents unsupported claims or calls a provider.
@@ -101,6 +109,7 @@ if(fs.existsSync(historyManifest)){
   const used=doc.assets.filter(m=>isReferenced(path.basename(String(m.file||""))));
   if(used.length)attrib+="\n## Historical and archival media credits\n"+used.map(m=>`${m.creator||"Unknown creator"} — ${m.title||m.name} — ${m.license||m.rightsVerdict||"rights recorded in manifest"} — ${m.sourceUrl||m.recordUrl||"source recorded in manifest"}`).join("\n")+"\n";
 }
+attrib += buildSourcesCreditsSection(clipUseRecords);
 fs.writeFileSync(path.join(BASE, "YOUTUBE.md"),
   `# ${EP} — YouTube packaging\n\n${titleVariants.length ? `## Title variants (Test & Compare)\n${titleVariants.map((title, index) => `${index + 1}. ${title}`).join("\n")}\n\n` : ""}## Chapters (paste into description)\n${lines.join("\n")}\n${attrib}`);
 console.log(`YOUTUBE.md written (${lines.length} chapters, total ${hhmmss(t)})`);
@@ -161,7 +170,8 @@ if (!tPath) {
 
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),finalFile=path.join(BASE,`${EP}_FINAL.mp4`),youtubeFile=path.join(BASE,"YOUTUBE.md"),srtFile=path.join(BASE,`${EP}.srt`);
 if(!fs.existsSync(finalFile)||!fs.existsSync(youtubeFile)||!fs.existsSync(srtFile)){console.error("HARD FAIL: final MP4, YOUTUBE.md, and SRT must all exist before packaging can pass");process.exit(1);}
-const pass={schemaVersion:1,episode:EP,finalSha256:sha(finalFile),transcript:path.relative(ROOT,tPath),transcriptSha256:sha(tPath),youtubeSha256:sha(youtubeFile),srtSha256:sha(srtFile),createdAt:new Date().toISOString()};
+const disputeJsonFile=path.join(disputePacket.directory,"dispute_packet.json"),disputeMarkdownFile=path.join(disputePacket.directory,"dispute_packet.md");
+const pass={schemaVersion:1,episode:EP,finalSha256:sha(finalFile),transcript:path.relative(ROOT,tPath),transcriptSha256:sha(tPath),youtubeSha256:sha(youtubeFile),srtSha256:sha(srtFile),disputePacket:{json:{path:path.relative(ROOT,disputeJsonFile).replaceAll("\\","/"),sha256:sha(disputeJsonFile)},markdown:{path:path.relative(ROOT,disputeMarkdownFile).replaceAll("\\","/"),sha256:sha(disputeMarkdownFile)},clipCount:disputePacket.json.clips.length},createdAt:new Date().toISOString()};
 const passFile=path.join(ROOT,"build","youtube_meta_pass.json"),passTemp=`${passFile}.${process.pid}.tmp`;fs.writeFileSync(passTemp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});fs.renameSync(passTemp,passFile);
 // auto-record in pipeline state and fail if the state write itself fails
 const stateResult=spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "state.mjs"),
