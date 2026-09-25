@@ -54,6 +54,63 @@ function pathTreesOverlap(left, right) {
   return leftPath === rightPath || leftPath.startsWith(`${rightPath}/`) || rightPath.startsWith(`${leftPath}/`);
 }
 
+function safeRuntimePath(root, relative) {
+  const value = String(relative).replaceAll("\\", "/");
+  const parts = value.split("/");
+  if (!value || path.isAbsolute(value) || parts.some(part => !part || part === "." || part === ".." || part.includes(":")) || value.includes("\0")) {
+    throw new Error(`unsafe runtime state path: ${relative}`);
+  }
+  const rootPath = fs.realpathSync(root);
+  let cursor = rootPath;
+  for (const part of parts) {
+    cursor = path.join(cursor, part);
+    try {
+      const stat = fs.lstatSync(cursor);
+      if (stat.isSymbolicLink()) throw new Error(`runtime state path contains a junction or symlink: ${relative}`);
+      const resolved = fs.realpathSync(cursor);
+      const base = process.platform === "win32" ? rootPath.toLowerCase() : rootPath;
+      const real = process.platform === "win32" ? resolved.toLowerCase() : resolved;
+      if (!(real === base || real.startsWith(`${base}${path.sep}`))) throw new Error(`runtime state path resolves outside the worktree: ${relative}`);
+      cursor = resolved;
+    } catch (error) {
+      if (error?.code === "ENOENT") break;
+      throw error;
+    }
+  }
+  const target = path.resolve(rootPath, ...parts);
+  const base = process.platform === "win32" ? rootPath.toLowerCase() : rootPath;
+  const absolute = process.platform === "win32" ? target.toLowerCase() : target;
+  if (!(absolute.startsWith(`${base}${path.sep}`))) throw new Error(`runtime state path escaped worktree: ${relative}`);
+  return target;
+}
+
+function acquireRuntimeSyncLock(root) {
+  const build = safeRuntimePath(root, "build");
+  fs.mkdirSync(build, {recursive: true});
+  const lock = safeRuntimePath(root, "build/stage_journal.json.lock");
+  let fd;
+  try { fd = fs.openSync(lock, "wx"); }
+  catch (error) {
+    if (error?.code === "EEXIST") throw new Error("runtime sync lock or stage journal owner already exists; refusing to overlap live state");
+    throw error;
+  }
+  try {
+    fs.writeFileSync(fd, `${JSON.stringify({kind: "channel-runtime-sync", pid: process.pid, acquiredAt: new Date().toISOString()})}\n`);
+    fs.fsyncSync(fd);
+  } catch (error) {
+    try { fs.closeSync(fd); } catch {}
+    try { fs.rmSync(lock, {force: true}); } catch {}
+    throw error;
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    try { fs.closeSync(fd); } catch {}
+    try { fs.rmSync(lock, {force: true}); } catch {}
+  };
+}
+
 export function untrackRuntimeState(root = process.cwd()) {
   const tracked = String(git(root, ["ls-files", "-z"]).stdout).split("\0").filter(Boolean)
     .map(relative => relative.replaceAll("\\", "/"))
@@ -64,9 +121,8 @@ export function untrackRuntimeState(root = process.cwd()) {
 }
 
 function copyEntry(root, backupRoot, relative) {
-  const source = path.resolve(root, relative);
-  const target = path.resolve(backupRoot, relative);
-  if (!(source === root || source.startsWith(`${path.resolve(root)}${path.sep}`))) throw new Error(`runtime state path escaped worktree: ${relative}`);
+  const source = safeRuntimePath(root, relative);
+  const target = safeRuntimePath(backupRoot, relative);
   const present = fs.existsSync(source);
   if (present) {
     fs.mkdirSync(path.dirname(target), {recursive: true});
@@ -77,13 +133,12 @@ function copyEntry(root, backupRoot, relative) {
 
 function restoreEntries(root, backupRoot, entries) {
   for (const entry of entries) {
-    const target = path.resolve(root, entry.path);
-    if (!(target === path.resolve(root) || target.startsWith(`${path.resolve(root)}${path.sep}`))) throw new Error(`runtime state restore path escaped worktree: ${entry.path}`);
+    const target = safeRuntimePath(root, entry.path);
     if (!entry.present) {
       fs.rmSync(target, {recursive: true, force: true});
       continue;
     }
-    const source = path.resolve(backupRoot, entry.path);
+    const source = safeRuntimePath(backupRoot, entry.path);
     fs.rmSync(target, {recursive: true, force: true});
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.cpSync(source, target, {recursive: true, preserveTimestamps: true, dereference: false, force: true});
@@ -91,7 +146,13 @@ function restoreEntries(root, backupRoot, entries) {
 }
 
 export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} = {}) {
-  const initialStatus = statusEntries(root);
+  const releaseLock = acquireRuntimeSyncLock(root);
+  let backupRoot = null;
+  let entries = [];
+  let restored = false;
+  const releaseOnce = () => { if (!restored) { restored = true; releaseLock(); } };
+  try {
+  const initialStatus = statusEntries(root).filter(item => item.path !== "build/stage_journal.json.lock");
   const dirtyNonRuntime = initialStatus.filter(item => !item.runtime).map(item => item.path);
   if (dirtyNonRuntime.length) throw new Error(`channel tree has dirty channel-owned or engine files: ${[...new Set(dirtyNonRuntime)].join(", ")}`);
   const trackedInIndex = String(git(root, ["ls-files", "-z"]).stdout).split("\0").filter(Boolean)
@@ -101,6 +162,32 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
     .map(relative => relative.replaceAll("\\", "/"))
     .filter(relative => isRuntimeStatePath(relative, root));
   const tracked = [...new Set([...trackedInIndex, ...trackedAtHead])];
+  const journalFile = safeRuntimePath(root, "build/stage_journal.json");
+  if (fs.existsSync(journalFile)) {
+    let journal;
+    try { journal = JSON.parse(fs.readFileSync(journalFile, "utf8")); }
+    catch (error) { throw new Error(`runtime sync refuses an unreadable stage journal: ${error.message}`); }
+    if (!journal || typeof journal !== "object" || Array.isArray(journal) || !Array.isArray(journal.history) || journal.active != null && (typeof journal.active !== "object" || Array.isArray(journal.active))) throw new Error("runtime sync refuses a malformed stage journal ownership record");
+    const active = new Map(Object.entries(journal.active || {}));
+    if (!journal.active) {
+      for (const row of journal.history) {
+        const event = String(row?.event || "").toLowerCase();
+        const key = row?.runId || `${row?.episode || ""}:${row?.stage || ""}`;
+        if (!key) continue;
+        if (["started", "running"].includes(event)) active.set(key, row);
+        else if (["completed", "failed", "interrupted", "parked", "aborted"].includes(event)) active.delete(key);
+      }
+    }
+    if (active.size) throw new Error(`runtime sync refuses active stage ownership: ${[...active.keys()].join(", ")}`);
+  }
+  const jobsRoot = safeRuntimePath(root, "production/jobs");
+  if (fs.existsSync(jobsRoot)) {
+    for (const entry of fs.readdirSync(jobsRoot, {withFileTypes: true})) {
+      if (!entry.isDirectory()) continue;
+      const lease = safeRuntimePath(root, `production/jobs/${entry.name}/.supervisor-lease`);
+      if (fs.existsSync(lease)) throw new Error(`runtime sync refuses active supervisor lease: ${entry.name}`);
+    }
+  }
   const runtimeRoots = loadEngineTreePolicy(root).runtimeStatePaths.map(pattern => String(pattern).replaceAll("\\", "/").replace(/\/\*\*$/, "").replace(/\/\*$/, ""));
   const ignoredUntracked = String(git(root, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", ...runtimeRoots]).stdout).split("\0").filter(Boolean)
     .map(relative => relative.replaceAll("\\", "/"))
@@ -115,14 +202,16 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
     ...ignoredUntracked,
   ].filter(relative => !tracked.includes(relative) && overlapsIncoming(relative)))];
   const all = [...new Set([...tracked, ...changedUntracked])].sort((a, b) => a.localeCompare(b));
-  const backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), "channel-runtime-state-"));
-  const entries = all.map(relative => copyEntry(root, backupRoot, relative));
+  for (const relative of all) safeRuntimePath(root, relative);
+  backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), "channel-runtime-state-"));
+  entries = all.map(relative => copyEntry(root, backupRoot, relative));
   try {
     for (const relative of tracked) git(root, ["restore", "--source=HEAD", "--staged", "--worktree", "--", relative]);
-    for (const relative of changedUntracked) fs.rmSync(path.resolve(root, relative), {recursive: true, force: true});
+    for (const relative of changedUntracked) fs.rmSync(safeRuntimePath(root, relative), {recursive: true, force: true});
   } catch (error) {
     restoreEntries(root, backupRoot, entries);
     fs.rmSync(backupRoot, {recursive: true, force: true});
+    releaseOnce();
     throw error;
   }
   return {
@@ -131,18 +220,30 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
     tracked,
     changedUntracked,
     restore() {
-      restoreEntries(root, backupRoot, entries);
-      fs.rmSync(backupRoot, {recursive: true, force: true});
+      try { restoreEntries(root, backupRoot, entries); }
+      finally { fs.rmSync(backupRoot, {recursive: true, force: true}); releaseOnce(); }
     },
     finish() {
-      restoreEntries(root, backupRoot, entries);
-      const untracked = untrackRuntimeState(root);
-      const preserved = new Set(entries.map(entry => entry.path));
-      for (const relative of untracked) {
-        if (!preserved.has(relative)) fs.rmSync(path.resolve(root, relative), {recursive: true, force: true});
+      try {
+        restoreEntries(root, backupRoot, entries);
+        const untracked = untrackRuntimeState(root);
+        const preserved = new Set(entries.map(entry => entry.path));
+        for (const relative of untracked) {
+          if (!preserved.has(relative)) fs.rmSync(safeRuntimePath(root, relative), {recursive: true, force: true});
+        }
+        return untracked;
+      } finally {
+        fs.rmSync(backupRoot, {recursive: true, force: true});
+        releaseOnce();
       }
-      fs.rmSync(backupRoot, {recursive: true, force: true});
-      return untracked;
     },
   };
+  } catch (error) {
+    if (backupRoot && fs.existsSync(backupRoot)) {
+      try { restoreEntries(root, backupRoot, entries); } catch {}
+      try { fs.rmSync(backupRoot, {recursive: true, force: true}); } catch {}
+    }
+    releaseOnce();
+    throw error;
+  }
 }

@@ -9,6 +9,16 @@
     "primary_niche": { "type": "string" },
     "niche_id": { "type": "string", "description": "Stable project/channel niche identifier. It may match a registered niche/domain strategy, but an unregistered niche is valid and uses the channel-neutral domain strategy unless domain_strategy explicitly selects a registered adapter." },
     "domain_strategy": { "type": ["string", "null"], "description": "Optional explicit key/alias from build/config/domain_strategies.json. When absent/null, a registered niche_id is used; otherwise the channel-neutral default applies. Explicit unknown values fail closed." },
+    "channel_standards_file": { "type": "string", "minLength": 1, "description": "Optional safe path to this channel's hard script and packaging standards; S06 binds its hash and authors against it without modifying it." },
+    "research": {
+      "type": "object",
+      "description": "Optional channel-owned verified research inputs consumed by S06. Paths are relative to the channel project root and their current hashes are bound into the S06 authoring manifest.",
+      "properties": {
+        "claimsFile": {"type": "string", "minLength": 1},
+        "sourcesFile": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
     "format": { "type": "string", "description": "Human-readable format name retained for compatibility. When profile_mix is empty, it may resolve only if it exactly matches a registered style-profile alias." },
     "format_id": { "type": "string", "description": "Optional stable format/style alias from build/config/style_profile_registry.json. It takes precedence over format for style inference when profile_mix is intentionally empty." },
     "profile_mix": {

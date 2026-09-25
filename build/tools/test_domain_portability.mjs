@@ -78,7 +78,7 @@ assert.match(planner, /creativeContractSha256/);
 assert.doesNotMatch(planner, /documentary_profile\.json/);
 const researcher = fs.readFileSync(path.join(root, "build/tools/research_evidence_generic.mjs"), "utf8");
 assert.match(researcher, /evidenceAuthority:\s*"none"/);
-assert.match(researcher, /requiresLiveWebResearch:\s*true/);
+assert.match(researcher, /requiresLiveWebResearch:\s*normalized\.length\s*>\s*0/);
 assert.doesNotMatch(researcher, /process\.env\.[A-Z0-9_]*(?:API_KEY|API_TOKEN)/i,
   "generic evidence research does not bind its route to a provider-specific credential name");
 

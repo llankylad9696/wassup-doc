@@ -5,7 +5,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createAi33PronunciationDictionary} from "./lib/ai33_pronunciation_dictionary.mjs";
 import {assertSpokenTextAllowed, toSpokenText, validateSpokenText} from "./lib/spoken_text.mjs";
-import {validateScriptPackage} from "./validate_script_package.mjs";
+import {validateScriptPackage, writeScriptAuthoringManifest} from "./validate_script_package.mjs";
 
 assert.equal(toSpokenText("$48,890,995"), "forty-eight million, eight hundred ninety thousand, nine hundred ninety-five dollars");
 assert.equal(toSpokenText("5€"), "five euros");
@@ -65,13 +65,23 @@ try {
   const episodeDir = path.join(tempRoot, "scripts", fixtureEpisode);
   fs.mkdirSync(episodeDir, {recursive: true});
   const source = {id: "bridge_history", url: "https://example.test/bridge", title: "Bridge history", accessedAt: "2026-09-25"};
-  const makeBeat = narration => ({id: "bridge_opening", narration, approxDurationSec: 8, visualAnchors: ["bridge span", "opening photograph"], queryFamilies: ["bridge history", "opening day"], sourceIds: [source.id], visualIntent: "A 3.5-mile span.", onScreenText: ["1931"]});
+  const makeBeat = narration => ({id: "bridge_opening", narration, approxDurationSec: 8, visualAnchors: ["bridge span", "opening photograph"], queryFamilies: ["bridge history", "opening day"], anchors: {objects: ["bridge"]}, sourceIds: [source.id], claimIds: [], visualIntent: "A 3.5-mile span.", onScreenText: ["1931"]});
   const cleanScript = "The bridge opened to the public in nineteen thirty-one.\nON-SCREEN: 1931\nVISUAL: 3.5 miles across the river.\nVISUAL INTENT: 2,000-foot span.\n";
   fs.writeFileSync(path.join(episodeDir, "script.md"), cleanScript);
   fs.writeFileSync(path.join(episodeDir, "narration.txt"), "The bridge opened to the public in nineteen thirty-one.\n");
   fs.writeFileSync(path.join(episodeDir, "beats.json"), JSON.stringify({beats: [makeBeat("The bridge opened in 1931.")]}, null, 2));
-  fs.writeFileSync(path.join(episodeDir, "sources.json"), JSON.stringify({sources: [source]}, null, 2));
+  fs.writeFileSync(path.join(episodeDir, "sources.json"), JSON.stringify({sources: [source], claims: [], claimBindings: [{beatId: "bridge_opening", claimIds: [], sourceIds: [source.id]}], unmatchedFactualSentences: []}, null, 2));
   fs.writeFileSync(path.join(episodeDir, "pronunciations.json"), JSON.stringify({entries: []}, null, 2));
+  fs.mkdirSync(path.join(tempRoot, "build", "intelligence"), {recursive: true});
+  fs.writeFileSync(path.join(tempRoot, "build", "intelligence", "channel_profile.json"), JSON.stringify({audience: {language: "en-US"}}));
+  fs.mkdirSync(path.join(tempRoot, "videos", fixtureEpisode, "build", "transcript"), {recursive: true});
+  fs.writeFileSync(path.join(tempRoot, "videos", fixtureEpisode, "build", "transcript", "audio.json"), JSON.stringify({segments: []}));
+  fs.mkdirSync(path.join(tempRoot, "research", fixtureEpisode), {recursive: true});
+  fs.writeFileSync(path.join(tempRoot, "research", fixtureEpisode, "evidence_queries.json"), JSON.stringify({schemaVersion: 1, episode: fixtureEpisode, items: []}));
+  fs.writeFileSync(path.join(tempRoot, "research", fixtureEpisode, "evidence_research.json"), JSON.stringify({schemaVersion: 1, episode: fixtureEpisode, results: []}));
+  fs.mkdirSync(path.join(tempRoot, "metadata", fixtureEpisode), {recursive: true});
+  fs.writeFileSync(path.join(tempRoot, "metadata", fixtureEpisode, "youtube.md"), "Bridge history\n");
+  writeScriptAuthoringManifest({root: tempRoot, episode: fixtureEpisode});
 
   const rejected = validateScriptPackage({root: tempRoot, episode: fixtureEpisode, locale: "en-US"});
   assert.equal(rejected.ok, false);
@@ -88,7 +98,6 @@ try {
   const scriptRejected = validateScriptPackage({root: tempRoot, episode: fixtureEpisode, locale: "en-US"});
   assert(scriptRejected.errors.some(error => /script\.md:1 .*\[digit\].*suggestion: The bridge opened in nineteen thirty-one\./.test(error)), scriptRejected.errors.join("\n"));
 
-  fs.mkdirSync(path.join(tempRoot, "build", "intelligence"), {recursive: true});
   fs.writeFileSync(path.join(tempRoot, "build", "intelligence", "channel_profile.json"), JSON.stringify({spokenTextAbbreviations: [{abbreviation: "HQ.", expansion: "headquarters"}]}));
   fs.writeFileSync(path.join(episodeDir, "script.md"), "HQ. opened in nineteen thirty-one.\n");
   fs.writeFileSync(path.join(episodeDir, "narration.txt"), "HQ. opened in nineteen thirty-one.\n");
@@ -98,7 +107,9 @@ try {
 
   fs.writeFileSync(path.join(episodeDir, "script.md"), cleanScript);
   fs.writeFileSync(path.join(episodeDir, "narration.txt"), "The bridge opened to the public in nineteen thirty-one.\n");
-  fs.writeFileSync(path.join(episodeDir, "beats.json"), JSON.stringify({beats: [makeBeat("The bridge opened in nineteen thirty-one.")]}, null, 2));
+  fs.writeFileSync(path.join(episodeDir, "beats.json"), JSON.stringify({beats: [makeBeat("The bridge opened to the public in nineteen thirty-one.")]}, null, 2));
+  fs.writeFileSync(path.join(episodeDir, "sources.json"), JSON.stringify({sources: [source], claims: [], claimBindings: [{beatId: "bridge_opening", claimIds: [], sourceIds: [source.id]}], unmatchedFactualSentences: []}, null, 2));
+  writeScriptAuthoringManifest({root: tempRoot, episode: fixtureEpisode});
   const accepted = validateScriptPackage({root: tempRoot, episode: fixtureEpisode, locale: "en-US"});
   assert.equal(accepted.ok, true, accepted.errors.join("\n"));
 } finally {

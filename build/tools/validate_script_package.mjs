@@ -7,10 +7,102 @@ import {readJson} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {checkRetention} from "./lib/retention_check.mjs";
 import {validateSpokenText} from "./lib/spoken_text.mjs";
+import {validateScriptStructure} from "./lib/claims_schema.mjs";
 import {loadChannelStandards, evaluateScriptStandards, auditScriptSimilarity} from "./lib/channel_standards.mjs";
 
 const PLACEHOLDER_RE = /\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
 const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "pronunciations.json"];
+const AUTHORING_MANIFEST = "authoring_manifest.json";
+const BASE_AUTHORING_INPUTS = episode => [
+  `scripts/${episode}/script.md`,
+  `videos/${episode}/build/transcript/audio.json`,
+  "build/intelligence/channel_profile.json",
+  `research/${episode}/evidence_queries.json`,
+  `research/${episode}/evidence_research.json`,
+];
+const AUTHORING_OUTPUTS = episode => [
+  `scripts/${episode}/narration.txt`,
+  `scripts/${episode}/beats.json`,
+  `scripts/${episode}/sources.json`,
+  `scripts/${episode}/pronunciations.json`,
+  `metadata/${episode}/youtube.md`,
+];
+const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+function safeProfileResearchPath(root, value, label) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const normalized = value.trim().replaceAll("\\", "/");
+  if (path.isAbsolute(normalized) || normalized.includes(":" ) || normalized.split("/").some(part => !part || part === "." || part === "..")) {
+    throw new Error(`channel_profile.${label} must be a safe path relative to the channel project`);
+  }
+  const base = path.resolve(root), file = path.resolve(base, normalized);
+  if (file !== base && !file.startsWith(`${base}${path.sep}`)) throw new Error(`channel_profile.${label} escapes the channel project`);
+  return normalized;
+}
+
+export function scriptAuthoringPaths({root = process.cwd(), episode} = {}) {
+  const normalizedEpisode = String(episode || "").toUpperCase();
+  if (!/^EP\d{3}$/.test(normalizedEpisode)) throw new Error("episode must match EP###");
+  const profilePath = path.join(root, "build", "intelligence", "channel_profile.json");
+  let profile = {};
+  if (fs.existsSync(profilePath)) profile = readJson(profilePath);
+  const research = profile?.research || {};
+  if (Boolean(research.claimsFile) !== Boolean(research.sourcesFile)) throw new Error("channel_profile.research must declare claimsFile and sourcesFile together");
+  const inputs = [...BASE_AUTHORING_INPUTS(normalizedEpisode)];
+  for (const key of ["claimsFile", "sourcesFile"]) {
+    const relative = safeProfileResearchPath(root, research[key], `research.${key}`);
+    if (relative) inputs.push(relative);
+  }
+  const standardsFile = safeProfileResearchPath(root, profile?.channel_standards_file || profile?.channelStandardsFile, "channel_standards_file");
+  if (standardsFile) inputs.push(standardsFile);
+  return {episode: normalizedEpisode, inputs: [...new Set(inputs)].sort(), outputs: AUTHORING_OUTPUTS(normalizedEpisode)};
+}
+
+export function scriptAuthoringIdentityStatus({root = process.cwd(), episode} = {}) {
+  const paths = scriptAuthoringPaths({root, episode}), manifestRelative = `scripts/${paths.episode}/${AUTHORING_MANIFEST}`,
+    manifestFile = path.join(root, manifestRelative), errors = [];
+  let manifest = null;
+  try { manifest = readJson(manifestFile); } catch {}
+  if (!manifest) return {current: false, errors: [`missing or unreadable scripts/${paths.episode}/${AUTHORING_MANIFEST}`], paths};
+  if (manifest.schemaVersion !== 1 || manifest.episode !== paths.episode) errors.push("authoring manifest schemaVersion or episode mismatch");
+  const hashes = relatives => Object.fromEntries(relatives.map(relative => {
+    const file = path.join(root, relative);
+    return [relative, fs.existsSync(file) && fs.statSync(file).isFile() ? sha256File(file) : null];
+  }));
+  const actualInputs = hashes(paths.inputs), actualOutputs = hashes(paths.outputs);
+  for (const [relative, digest] of Object.entries(actualInputs)) {
+    if (!digest) errors.push(`authoring input missing: ${relative}`);
+    else if (manifest.inputs?.[relative] !== digest) errors.push(`authoring input changed: ${relative}`);
+  }
+  for (const [relative, digest] of Object.entries(actualOutputs)) {
+    if (!digest) errors.push(`authored output missing: ${relative}`);
+    else if (manifest.outputs?.[relative] !== digest) errors.push(`authored output changed: ${relative}`);
+  }
+  if (Object.keys(manifest.inputs || {}).some(relative => !Object.hasOwn(actualInputs, relative))) errors.push("authoring manifest input set is stale");
+  if (Object.keys(manifest.outputs || {}).some(relative => !Object.hasOwn(actualOutputs, relative))) errors.push("authoring manifest output set is stale");
+  return {current: errors.length === 0, errors, paths, manifest};
+}
+
+export function writeScriptAuthoringManifest({root = process.cwd(), episode} = {}) {
+  const paths = scriptAuthoringPaths({root, episode}), hashFiles = relatives => Object.fromEntries(relatives.map(relative => {
+    const file = path.join(root, relative);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`cannot bind missing S06 authoring file ${relative}`);
+    return [relative, sha256File(file)];
+  }));
+  const manifest = {
+    schemaVersion: 1,
+    kind: "s06-script-authoring-identity",
+    episode: paths.episode,
+    inputs: hashFiles(paths.inputs),
+    outputs: hashFiles(paths.outputs),
+    boundAt: new Date().toISOString(),
+  };
+  const output = path.join(root, "scripts", paths.episode, AUTHORING_MANIFEST), temporary = `${output}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.mkdirSync(path.dirname(output), {recursive: true});
+  fs.writeFileSync(temporary, `${JSON.stringify(manifest, null, 2)}\n`, {flag: "wx"});
+  fs.renameSync(temporary, output);
+  return manifest;
+}
 
 function inferredSpokenTextConfig(root) {
   const config = {};
@@ -36,6 +128,14 @@ function isNonSpokenScriptLine(line) {
   return /^\s*(?:(?:[-*]\s*)?)(?:visual(?:\s+intent)?|on[ -]?screen)\s*:/i.test(line);
 }
 
+const normalizeSpoken = value => String(value || "").replace(/\s+/g, " ").trim();
+function spokenScriptParagraphs(scriptText) {
+  return String(scriptText || "").split(/\r?\n\s*\r?\n/).map(block => block.split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line && !/^#{1,6}\s/.test(line) && !/^title\s*:/i.test(line) && !isNonSpokenScriptLine(line))
+    .join(" ")).filter(Boolean);
+}
+
 function beatNarrationLine(beatsText, beatId) {
   const encodedId = JSON.stringify(beatId);
   const idPattern = new RegExp(`"id"\\s*:\\s*${encodedId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
@@ -52,6 +152,7 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
   const dir = path.join(root, "scripts", normalizedEpisode);
   const errors = [];
   for (const name of REQUIRED) if (!fs.existsSync(path.join(dir, name))) errors.push(`missing scripts/${normalizedEpisode}/${name}`);
+  if (!fs.existsSync(path.join(root, "metadata", normalizedEpisode, "youtube.md"))) errors.push(`missing metadata/${normalizedEpisode}/youtube.md`);
   if (errors.length) return {ok: false, errors};
   for (const name of REQUIRED) if (PLACEHOLDER_RE.test(fs.readFileSync(path.join(dir, name), "utf8"))) errors.push(`${name} contains unresolved placeholder text`);
   const spokenConfig = inferredSpokenTextConfig(root);
@@ -78,7 +179,54 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
   if (!Array.isArray(sources.sources) || !sources.sources.length) errors.push("sources.json requires sources[]");
   const beatsList = Array.isArray(beats.beats) ? beats.beats : [];
   const sourcesList = Array.isArray(sources.sources) ? sources.sources : [];
+  const expectedParagraphs = spokenScriptParagraphs(scriptText), actualParagraphs = narrationText.split(/\r?\n\s*\r?\n/).map(normalizeSpoken).filter(Boolean);
+  if (JSON.stringify(actualParagraphs) !== JSON.stringify(expectedParagraphs.map(normalizeSpoken))) errors.push("narration.txt must contain the spoken script paragraphs in order, without headings or VISUAL/VISUAL INTENT/ON-SCREEN lines");
+  if (beatsList.length !== expectedParagraphs.length || beatsList.some((beat, index) => normalizeSpoken(beat?.narration) !== normalizeSpoken(expectedParagraphs[index]))) errors.push("beats.json narration must preserve each spoken script paragraph exactly once and in order; visual intent and headings are non-spoken");
+  errors.push(...validateScriptStructure(beatsList, sourcesList));
   const sourceIds = new Set(sourcesList.map(source => source.id));
+  const authoringIdentity = scriptAuthoringIdentityStatus({root, episode: normalizedEpisode});
+  errors.push(...authoringIdentity.errors.map(message => `script-authoring-identity: ${message}`));
+  if (!Array.isArray(sources.unmatchedFactualSentences)) errors.push("sources.json requires unmatchedFactualSentences[] to account for uncited factual narration (may be empty)");
+  const queryIds = new Set();
+  try {
+    const queryPlan = readJson(path.join(root, "research", normalizedEpisode, "evidence_queries.json"));
+    for (const query of queryPlan.items || []) if (query?.id) queryIds.add(String(query.id));
+  } catch { /* the missing/invalid research input is also caught by the bound identity */ }
+  if (Array.isArray(sources.unmatchedFactualSentences)) {
+    for (const row of sources.unmatchedFactualSentences) {
+      const query = row?.queryId ? ` (evidence query ${row.queryId})` : "";
+      errors.push(`unmatched factual sentence in ${row?.beatId || "unknown beat"}${query}: ${String(row?.text || "").trim() || "text missing"}`);
+      if (!row?.queryId || !queryIds.has(String(row.queryId))) errors.push(`unmatched factual sentence in ${row?.beatId || "unknown beat"} has no resolving evidence query`);
+    }
+  }
+  if (sources.claimBindings === undefined) errors.push("sources.json requires claimBindings[] (may contain empty claimIds for a non-factual beat)");
+  if (sources.claimBindings !== undefined) {
+    if (!Array.isArray(sources.claimBindings)) errors.push("sources.json claimBindings must be an array");
+    else {
+      const claimRows = new Map((Array.isArray(sources.claims) ? sources.claims : []).map(row => [String(row?.id || ""), row]));
+      const beatRows = new Map(beatsList.map(beat => [String(beat?.id || ""), beat]));
+      const seenBindings = new Set();
+      for (const row of sources.claimBindings) {
+        const beatId = String(row?.beatId || ""), beat = beatRows.get(beatId), bindingKey = `${beatId}\u0000${JSON.stringify(row?.claimIds || [])}`;
+        if (!beat) errors.push(`sources.json claimBindings references unknown beat ${beatId || "?"}`);
+        if (seenBindings.has(bindingKey)) errors.push(`sources.json duplicates claim binding for ${beatId || "?"}`);
+        seenBindings.add(bindingKey);
+        if (!Array.isArray(row?.claimIds) || !Array.isArray(row?.sourceIds)) errors.push(`sources.json claim binding for ${beatId || "?"} requires claimIds[] and sourceIds[]`);
+        for (const claimId of row?.claimIds || []) {
+          const claim = claimRows.get(String(claimId));
+          if (!claim) errors.push(`sources.json claim binding for ${beatId || "?"} cites unknown claim ${claimId}`);
+          else {
+            if (claim.status !== "verified") errors.push(`claim ${claimId} is not status=verified`);
+            for (const sourceId of claim.sourceIds || []) if (!sourceIds.has(sourceId)) errors.push(`claim ${claimId} cites unknown source ${sourceId}`);
+            for (const sourceId of claim.sourceIds || []) if (!(row.sourceIds || []).includes(sourceId)) errors.push(`claim binding for ${beatId || "?"} omits source ${sourceId} required by claim ${claimId}`);
+          }
+        }
+        for (const sourceId of row?.sourceIds || []) if (!sourceIds.has(sourceId)) errors.push(`claim binding for ${beatId || "?"} cites unknown source ${sourceId}`);
+        if (beat && Array.isArray(beat.claimIds) && JSON.stringify([...beat.claimIds].sort()) !== JSON.stringify([...(row.claimIds || [])].map(String).sort())) errors.push(`beat ${beatId} claimIds do not match sources.json claimBindings`);
+      }
+      for (const beat of beatsList) if (!seenBindings.has(`${beat.id}\u0000${JSON.stringify(beat.claimIds || [])}`)) errors.push(`sources.json has no claim binding for beat ${beat.id}`);
+    }
+  }
   const beatIds = new Set(), seenSourceIds = new Set();
   for (const beat of beatsList) {
     if (!beat.id || beatIds.has(beat.id)) errors.push(`invalid/duplicate beat id ${beat.id}`);
@@ -88,6 +236,8 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     if (!Number.isFinite(beat.approxDurationSec) || beat.approxDurationSec <= 0) errors.push(`${beat.id}: invalid approxDurationSec`);
     if (!Array.isArray(beat.visualAnchors) || beat.visualAnchors.length < 2) errors.push(`${beat.id}: at least two concrete visualAnchors required`);
     if (!Array.isArray(beat.queryFamilies) || beat.queryFamilies.length < 2) errors.push(`${beat.id}: at least two queryFamilies required`);
+    if (!beat.visualIntent || typeof beat.visualIntent !== "string") errors.push(`${beat.id}: visualIntent missing`);
+    if (!beat.anchors || typeof beat.anchors !== "object" || Array.isArray(beat.anchors) || !Object.values(beat.anchors).some(value => Array.isArray(value) && value.length)) errors.push(`${beat.id}: typed anchors object missing or empty`);
     if (!Array.isArray(beat.sourceIds) || !beat.sourceIds.length) errors.push(`${beat.id}: sourceIds missing`);
     for (const id of beat.sourceIds || []) if (!sourceIds.has(id)) errors.push(`${beat.id}: unknown source ${id}`);
   }
@@ -134,14 +284,22 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
   const retentionFile = path.join(dir, "retention_advisory.json");
   try { fs.writeFileSync(retentionFile, `${JSON.stringify({ ...retention, episode: normalizedEpisode, generatedAt: new Date().toISOString() }, null, 2)}\n`); }
   catch (error) { retention = { ...retention, status: "advisory-unavailable", advisoryOnly: true, error: `could not persist advisory report: ${error.message}` }; }
-  return {ok: errors.length === 0, errors, episode: normalizedEpisode, beats: beatsList.length, sources: sourcesList.length, retention, standardsAudit};
+  return {ok: errors.length === 0, errors, episode: normalizedEpisode, beats: beatsList.length, sources: sourcesList.length, retention, standardsAudit, authoringIdentity: {current: authoringIdentity.current, errors: authoringIdentity.errors}};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   verifyGateIntegrity("validate_script_package.mjs");
+  if (process.argv[2] === "--bind") {
+    const {requireStageContext} = await import("./lib/stage_context.mjs");
+    requireStageContext("bind_script_authoring_manifest");
+    const episode = String(process.argv[3] || "").toUpperCase();
+    const manifest = writeScriptAuthoringManifest({root: process.cwd(), episode});
+    console.log(`SCRIPT AUTHORING IDENTITY BOUND: scripts/${episode}/${AUTHORING_MANIFEST} (${Object.keys(manifest.inputs).length} inputs, ${Object.keys(manifest.outputs).length} outputs).`);
+  } else {
   const episode = String(process.argv[2] || "").toUpperCase();
   if (!/^EP\d{3}$/.test(episode)) throw new Error("Usage: npm.cmd run script:validate -- <EPxxx>");
   const result = validateScriptPackage({root: process.cwd(), episode});
   if (!result.ok) throw new Error(`SCRIPT PACKAGE FAIL:\n- ${result.errors.join("\n- ")}`);
   console.log(`SCRIPT PACKAGE PASS: ${result.beats} beats, ${result.sources} sources, placeholder-free. RETENTION ADVISORY: ${result.retention?.score ?? "unavailable"}/${result.retention?.maxScore ?? "?"}.`);
+  }
 }

@@ -6,6 +6,7 @@
       "baseMs": 30000,
       "maxMs": 900000,
       "maxAttempts": 8,
+      "maxCircuitProbes": 2,
       "jitterRatio": 0.2,
       "circuitProbeMs": 900000,
       "humanRequired": false
@@ -50,6 +51,7 @@
     },
     "control-flow": {
       "action": "preserve-stage-route",
+      "maxRetriesPerStageEpisode": 1,
       "humanRequired": false
     }
   },
@@ -72,6 +74,7 @@
     "quota-blocked": {"class": "transient", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
     "deferred": {"class": "transient", "source": ["build/tools/lib/work_orders.mjs"]},
     "pre-egress-retryable": {"class": "transient", "source": ["build/tools/lib/work_orders.mjs"]},
+    "superseded-by-s06-input-change": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
     "materialization-retryable": {"class": "transient", "source": ["build/tools/lib/work_orders.mjs"]},
     "network-transport": {"class": "transient", "source": ["build/tools/lib/autopilot_supervisor.mjs","build/tools/llm_review_media.mjs"]},
     "deferred-rate-limit": {"class": "transient", "source": ["build/tools/episode_worker_bridge.mjs"]},

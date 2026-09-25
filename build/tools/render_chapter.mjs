@@ -16,6 +16,8 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
+import {createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
+import {verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
@@ -85,6 +87,27 @@ const state = (kind, subject, status, note = "") =>
   sh("node", [path.join(here, "state.mjs"), kind, subject, "--status", status,
     ...(note ? ["--note", note] : []), ...(status === "done" ? ["--auto"] : [])], { stdio: "pipe",
     env: { ...process.env, PIPELINE_INTERNAL_CALL: "1" } });
+
+function verifyCatalogChapterIfPresent(chDir) {
+  const html = fs.readFileSync(path.join(chDir, "index.html"), "utf8");
+  if (!/data-generic-catalog="true"/.test(html)) return false;
+  const storyboard = JSON.parse(fs.readFileSync(path.join(ROOT, "build/storyboard/final.json"), "utf8"));
+  verifyGenericCatalogChapter({root: ROOT, chapterDir: chDir, episodeRoot: path.resolve(chDir, "../.."), storyboard, html});
+  return true;
+}
+
+function runHyperFrames(chDir, commandArgs, options = {}) {
+  if (!verifyCatalogChapterIfPresent(chDir)) return sh("npx", ["hyperframes", ...commandArgs], options);
+  const isolated = createNetworkIsolatedHyperFramesCli(ROOT);
+  const spawnOptions = withHyperframesSpawnOptions(options);
+  const baseEnv = spawnOptions.env || process.env;
+  const env = {
+    ...baseEnv,
+    HTTP_PROXY: "http://127.0.0.1:9", HTTPS_PROXY: "http://127.0.0.1:9", ALL_PROXY: "http://127.0.0.1:9",
+    NO_PROXY: "localhost,127.0.0.1,::1", npm_config_offline: "true", npm_config_ignore_scripts: "true",
+  };
+  return spawnSync(process.execPath, [isolated.cli, ...commandArgs], {...spawnOptions, cwd: ROOT, shell: false, windowsHide: true, encoding: spawnOptions.encoding || "utf8", env});
+}
 
 // checklist keys are EPISODE-SCOPED (EpXXX/chId) — chapter names recur across episodes
 // (every episode has a ch0_intro); an unscoped DONE from a past episode must never skip
@@ -183,7 +206,7 @@ function renderOne(chDir) {
   // Keep them after success so an interrupted re-render can resume rather than recapturing
   // several minutes of identical chapter frames. Short chapters retain the simpler path.
   const segmentedArgs = isLongChapter ? ["--resume", "--keep-segments"] : [];
-  const r = sh("npx", ["hyperframes", "render", chDir,
+  const r = runHyperFrames(chDir, ["render", chDir,
     "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu", ...segmentedArgs],
     withHyperframesSpawnOptions({ stdio: "inherit", cwd: ROOT,
       env: { ...process.env, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout,
@@ -267,7 +290,7 @@ for (const d of dirs) {
   state("step", `hyperframes ${label} ${epGuess}/${chId}`, "start");
   // capture (not inherit) so contrast lines can be scanned; still printed below so the
   // live terminal view is unchanged for the user watching locally.
-  const r = sh("npx", ["hyperframes", "check", d], withHyperframesSpawnOptions({ stdio: "pipe" }));
+  const r = runHyperFrames(d, ["check", d], withHyperframesSpawnOptions({ stdio: "pipe" }));
   process.stdout.write(r.stdout || "");
   process.stderr.write(r.stderr || "");
   let hardFail = r.status !== 0;

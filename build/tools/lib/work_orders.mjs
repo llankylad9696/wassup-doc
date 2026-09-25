@@ -671,8 +671,23 @@ function prepareWorkflowSupersession(store, normalizedOrders) {
   if (!cause) return {previousByStep: new Map(), cause: null, ledgerKey: null};
   const livePrior = priorRows.filter(order => liveWorkflowStates.has(order.status));
   if (livePrior.length) {
-    const details = livePrior.map(order => `${order.id}:${order.status}`).join(", ");
-    throw new Error(`live workflow order prevents stage ${stage} retry/supersession: ${details}`);
+    const s06InputChange = stage === "S06" && ["input-change", "s06-authoring-input-drift"].includes(cause.kind),
+      liveClaims = livePrior.filter(order => order.status === WorkOrderState.CLAIMED && ownerLiveness(order) !== false);
+    if (!s06InputChange || liveClaims.length) {
+      const details = (liveClaims.length ? liveClaims : livePrior).map(order => `${order.id}:${order.status}`).join(", ");
+      throw new Error(`live workflow order prevents stage ${stage} retry/supersession: ${details}`);
+    }
+    for (const order of livePrior) {
+      const priorStatus = order.status;
+      order.status = WorkOrderState.BLOCKED;
+      order.claimedBy = null;
+      order.claimedAt = null;
+      order.claimedPid = null;
+      order.nextEligibleAt = null;
+      order.failure = {classification: "superseded-by-s06-input-change", message: "S06 authoring inputs changed; the previous workflow generation is stale", retryCauseId: cause.id};
+      order.updatedAt = now();
+      store.history.push({at: order.updatedAt, event: "s06-workflow-superseded-by-input-change", stage, orderId: order.id, priorStatus, retryCauseId: cause.id, retryCauseKind: cause.kind});
+    }
   }
   const ledgerKey = workflowRetryKey(stage, cause.id);
   const priorUse = store.workflowRetryCauses[ledgerKey];
@@ -739,13 +754,17 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
       }
       if (next.type === "RUN_STAGE_WORKFLOW" && workflowRetry.cause && !workflowRetry.existingGeneration) {
         const previous = workflowRetry.previousByStep.get(String(next.inputs?.stepId || ""));
-        if (previous?.status === WorkOrderState.COMPLETED) {
+        const invalidateCompletedS06 = next.stage === "S06" && ["input-change", "s06-authoring-input-drift"].includes(workflowRetry.cause.kind);
+        if (previous?.status === WorkOrderState.COMPLETED && !invalidateCompletedS06) {
           next.status = WorkOrderState.COMPLETED;
           next.result = previous.result || null;
           next.attempts = previous.attempts || 0;
           next.reusedFromOrderId = previous.id;
           next.completedAt = previous.completedAt || previous.updatedAt || previous.createdAt;
           store.history.push({at: now(), event: "workflow-order-reused-after-retry", stage: next.stage, orderId: next.id, sourceOrderId: previous.id, retryCauseId: workflowRetry.cause.id});
+        } else if (previous?.status === WorkOrderState.COMPLETED && invalidateCompletedS06) {
+          next.supersedes = {predecessorId: previous.id, causeId: workflowRetry.cause.id, reason: workflowRetry.cause.reason};
+          store.history.push({at: now(), event: "s06-completed-workflow-invalidated-by-input-change", stage: next.stage, predecessorId: previous.id, successorId: next.id, retryCauseId: workflowRetry.cause.id, retryCauseKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
         } else if (previous && workflowTerminalStates.has(previous.status)) {
           next.supersedes = {predecessorId: previous.id, causeId: workflowRetry.cause.id, reason: workflowRetry.cause.reason};
           store.history.push({at: now(), event: "workflow-order-superseded", stage: next.stage, predecessorId: previous.id, successorId: next.id, causeId: workflowRetry.cause.id, causeKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});

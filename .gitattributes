@@ -10,6 +10,13 @@
 # reach disk on the next checkout.
 *.ps1 -text
 
+# Shell entrypoints are format-sensitive: preserve exact bytes across Windows checkouts so
+# protected gate hashes can detect content/line-ending changes without checkout rewriting.
+*.sh -text
+*.bash -text
+*.cmd -text
+*.bat -text
+
 # Node regression tests inspect source text as part of contract verification. Keep module bytes LF
 # on Windows and Unix so source assertions do not change meaning with checkout configuration.
 *.mjs text eol=lf

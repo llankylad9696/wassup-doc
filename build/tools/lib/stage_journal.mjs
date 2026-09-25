@@ -161,7 +161,11 @@ function mutate(root,fn) {
     try { fd=fs.openSync(lock,"wx"); break; }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
-      try { if (Date.now()-fs.statSync(lock).mtimeMs > 120000) fs.rmSync(lock,{force:true}); } catch {}
+      try {
+        let owner=null;
+        try { owner=JSON.parse(fs.readFileSync(lock,"utf8")); } catch {}
+        if(owner?.kind!=="channel-runtime-sync"&&Date.now()-fs.statSync(lock).mtimeMs > 120000) fs.rmSync(lock,{force:true});
+      } catch {}
       sleep(25);
     }
   }

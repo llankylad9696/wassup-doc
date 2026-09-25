@@ -8,7 +8,7 @@ import {pathToFileURL} from "node:url";
 import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {selectAffectedTests, runAffectedTests, repositoryStatus} from "./affected_tests.mjs";
-import {createProtectedValidationEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
+import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
 
 function git(root, args, {allowFailure = false} = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
@@ -279,7 +279,8 @@ function runReleaseSuite(root, mode, args, run) {
   const failedMatch = combined.match(/FAILED_TESTS=([^\r\n]*)/);
   const failedTests = failedMatch?.[1].split(",").map(value => value.trim()).filter(Boolean) || [];
   const passed = !result.error && result.status === 0;
-  const row = {mode, status: passed ? "passed" : "failed", failed: passed ? 0 : Math.max(1, failedTests.length), failedTests, exitCode: result.status ?? null, error: result.error?.message || null, output: combined.slice(-12000), startedAt, durationMs: Date.now() - started};
+  const outputEvidence = protectedSuiteOutputEvidence(combined);
+  const row = {mode, status: passed ? "passed" : "failed", failed: passed ? 0 : Math.max(1, failedTests.length), failedTests, ...outputEvidence, exitCode: result.status ?? null, error: result.error?.message || null, output: combined.slice(-12000), startedAt, durationMs: Date.now() - started};
   appendReleaseLedger(root, {step: `suite:${mode}`, ...row});
   return row;
 }

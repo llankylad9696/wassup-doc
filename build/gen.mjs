@@ -27,6 +27,7 @@ import { ledgerPath as mediaReviewLedgerPath } from "./tools/lib/media_review_le
 import { validateClipUseDecision } from "./tools/lib/clip_use_decision.mjs";
 import { buildSotRenderWindows } from "./tools/lib/sot_phase_b.mjs";
 import { collectStoryboardClipUse } from "./tools/lib/clip_credit_binding.mjs";
+import { materializeGenericCatalogEmission } from "./tools/lib/generic_catalog_emission.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -924,6 +925,7 @@ export function buildChapter(ch){
   const hosts = [];   // html strings
   const treatmentMedia = []; // framework-owned media lifted out of timed treatment hosts
   const tlines = [];  // timeline js lines
+  const catalogEmissions = [];
   const treatmentCss = [];
   let stagedTreatmentVendors = null;
   let treatmentHead = "";
@@ -1724,6 +1726,15 @@ export function buildChapter(ch){
         }
       }
       const id = `sbmedia${it.n}_${i}`;
+      if (media.catalogItem?.tier === "catalog") {
+        const emission = materializeGenericCatalogEmission({root: ROOT, media, episodeRoot: path.dirname(OUT), chapterDir: chDir, beatId: b.id, startSec: cursor, durationSec: dur, absoluteStartSec: beatStart, absoluteEndSec: beatEnd, track: 2, width: CANVAS_WIDTH, height: CANVAS_HEIGHT});
+        hosts.push(emission.markup);
+        catalogEmissions.push({chapterId: ch.id, beatId: b.id, itemId: emission.itemId, itemVersion: emission.itemVersion, fixtureCacheKey: emission.fixtureCacheKey, sourceHtmlPath: emission.sourceHtmlPath, sourceHtmlSha256: emission.sourceHtmlSha256, emittedHtmlPath: emission.emittedHtmlPath, emittedHtmlSha256: emission.emittedHtmlSha256, slotBindingsHash: emission.slotBindingsHash, brandTokensHash: emission.brandTokensHash, installedFiles: emission.installedFiles});
+        tlines.push(`tl.fromTo('#${emission.frameId}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
+        tlines.push(`tl.to('#${emission.frameId}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
+        tlines.push(`tl.set('#${emission.frameId}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
+        continue;
+      }
       if (emitRegisteredSubcomposition({ id, beat: b, media, cursor, dur })) continue;
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, media, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
@@ -2482,6 +2493,7 @@ export function buildChapter(ch){
       treatmentId: attrs["data-treatment-id"] || null,
       treatmentParams,
       treatmentParamsHash: attrs["data-treatment-params-hash"] || null,
+      ...(attrs["data-generic-catalog"] === "true" ? {catalogItemId: attrs["data-catalog-item-id"], catalogItemVersion: attrs["data-catalog-item-version"], catalogFixtureCacheKey: attrs["data-catalog-fixture-cache-key"], catalogSourceSha256: attrs["data-catalog-source-sha256"], catalogEmissionSha256: attrs["data-catalog-emission-sha256"]} : {}),
       assetClass: attrs["data-treatment-asset-class"] || null,
       rightsPolicyId: attrs["data-treatment-rights"] || null,
       qaProfileId: attrs["data-treatment-qa-profile"] || attrs["data-treatment-qa"] || null,
@@ -2496,7 +2508,7 @@ export function buildChapter(ch){
       } : null,
     });
   }
-  return { id, dur, file: `${id}/index.html`, elements };
+  return { id, start, dur, file: `${id}/index.html`, elements, catalogEmissions };
 }
 
 // SFX collection (module-level, flushed per chapter)
@@ -2552,6 +2564,7 @@ fs.writeFileSync(path.join(OUT,"manifest.json"), JSON.stringify(manifest,null,2)
 fs.writeFileSync(path.join(ROOT,"build","render_plan.json"), JSON.stringify({
   episode: EPISODE_ID,
   generatedAt: new Date().toISOString(),
+  catalogEmissions: manifest.flatMap(chapter => chapter.catalogEmissions || []),
   elements: manifest.flatMap(m => m.elements || [])
 }, null, 2));
 console.log("Generated chapters:", manifest.map(m=>`${m.id} (${m.dur}s)`).join(", "));

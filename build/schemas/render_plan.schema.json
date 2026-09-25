@@ -15,6 +15,28 @@
       "minLength": 1,
       "description": "ISO timestamp written by gen.mjs. Present so a plan left over from a previous run is distinguishable from one just emitted."
     },
+    "catalogEmissions": {
+      "type": "array",
+      "description": "Generic registry compositions emitted only after pinned source hashes, fixture evidence, and locked slots are reverified.",
+      "items": {
+        "type": "object",
+        "required": ["chapterId", "beatId", "itemId", "itemVersion", "fixtureCacheKey", "sourceHtmlPath", "sourceHtmlSha256", "emittedHtmlPath", "emittedHtmlSha256", "slotBindingsHash", "brandTokensHash", "installedFiles"],
+        "properties": {
+          "chapterId": {"type": "string", "minLength": 1},
+          "beatId": {"type": "string", "minLength": 1},
+          "itemId": {"type": "string", "minLength": 1},
+          "itemVersion": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "fixtureCacheKey": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "sourceHtmlPath": {"type": "string", "minLength": 1},
+          "sourceHtmlSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "emittedHtmlPath": {"type": "string", "minLength": 1},
+          "emittedHtmlSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "slotBindingsHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "brandTokensHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "installedFiles": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["path", "sourceSha256", "emittedSha256"], "properties": {"path": {"type": "string", "minLength": 1}, "sourceSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "emittedSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}}}
+        }
+      }
+    },
     "elements": {
       "type": "array",
       "minItems": 1,
@@ -51,6 +73,11 @@
           "rightsPolicyId": { "type": ["string", "null"] },
           "qaProfileId": { "type": ["string", "null"] },
           "treatmentRationale": { "type": ["string", "null"] },
+          "catalogItemId": { "type": "string" },
+          "catalogItemVersion": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "catalogFixtureCacheKey": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "catalogSourceSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "catalogEmissionSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
           "renderer": {
             "type": ["object", "null"],
             "properties": {

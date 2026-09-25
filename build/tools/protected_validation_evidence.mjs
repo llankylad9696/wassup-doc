@@ -17,6 +17,40 @@ export function sha256(value) {
   return crypto.createHash("sha256").update(typeof value === "string" ? value : stableStringify(value)).digest("hex");
 }
 
+export function protectedSuiteOutputEvidence(output) {
+  const rows = String(output || "").split(/\r?\n/).flatMap(line => {
+    const match = line.trim().match(/^(PASS|FAIL)\s+(\S+)/);
+    return match ? [{status: match[1], test: match[2]}] : [];
+  });
+  return {outputSha256: sha256(rows), outputLineCount: rows.length, outputRows: rows};
+}
+
+// Release tags are content labels, not signatures. Adoption replays this protected suite on the
+// channel checkout and checks its stable PASS/FAIL ledger against the release evidence.
+export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync} = {}) {
+  const policy = JSON.parse(fs.readFileSync(path.join(root, "build/config/engine_release_policy.json"), "utf8"));
+  const args = policy?.suites?.critical;
+  if (!Array.isArray(args) || !args.includes("--critical")) throw new Error("release adoption cannot resolve the protected critical suite policy");
+  const expected = evidence?.suites?.find(row => row?.mode === "critical");
+  if (!expected || !SHA256.test(String(expected.outputSha256 || "")) || !Number.isInteger(expected.outputLineCount) || expected.outputLineCount < 1) {
+    throw new Error("release evidence has no critical-suite output digest to verify");
+  }
+  const result = run(process.execPath, [path.join(root, "build/tools/verify_project_hardening.mjs"), ...args], {
+    cwd: root,
+    env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
+    stdio: "pipe", windowsHide: true, shell: false, timeout: 900_000, maxBuffer: 64 * 1024 * 1024,
+  });
+  const output = `${Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")}\n${Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "")}`;
+  const actual = protectedSuiteOutputEvidence(output);
+  if (result.error || result.status !== 0 || actual.outputLineCount < 1 || actual.outputRows.some(row => row.status !== "PASS")) {
+    throw new Error(`protected critical suite did not pass during adoption (exit ${result.status ?? "unknown"})`);
+  }
+  if (actual.outputSha256 !== expected.outputSha256 || actual.outputLineCount !== expected.outputLineCount) {
+    throw new Error("protected critical suite output digest does not match the release evidence");
+  }
+  return {status: "passed", outputSha256: actual.outputSha256, outputLineCount: actual.outputLineCount};
+}
+
 export function createProtectedValidationEvidence({
   sourceCommit,
   engineTreeHash,
@@ -65,10 +99,12 @@ export function validateProtectedValidationEvidence(evidence, {
   for (const mode of ["critical", "all"]) {
     const row = rowFor(mode);
     if (!row || row.status !== "passed" || Number(row.failed || 0) !== 0) throw new Error(`delegated gate re-pin requires a passed ${mode} protected validation suite`);
+    if (!SHA256.test(String(row.outputSha256 || "")) || !Number.isInteger(row.outputLineCount) || row.outputLineCount < 1) throw new Error(`delegated gate re-pin requires hash-bound ${mode} suite output evidence`);
   }
   const stress = rowFor("stress");
   if (evidence.stressRequired === true) {
     if (!stress || stress.status !== "passed" || Number(stress.failed || 0) !== 0) throw new Error("delegated gate re-pin requires passed stress validation when supervisor/concurrency/lease/journal paths changed");
+    if (!SHA256.test(String(stress.outputSha256 || "")) || !Number.isInteger(stress.outputLineCount) || stress.outputLineCount < 1) throw new Error("delegated gate re-pin requires hash-bound stress suite output evidence");
   } else if (evidence.stressRequired === false) {
     if (!stress || stress.status !== "not-required" || Number(stress.failed || 0) !== 0 || !Array.isArray(evidence.changedPaths)) {
       throw new Error("delegated validation evidence must explicitly record stress as not-required and include its changed-path decision");

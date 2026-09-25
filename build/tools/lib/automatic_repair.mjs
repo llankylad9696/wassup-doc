@@ -10,7 +10,10 @@ const QUEUE_ROOT = "build/runtime/repair_queue";
 const ORDER_ROOT = "plan/orders/auto";
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const norm = value => String(value || "").replaceAll("\\", "/");
-const redact = value => String(value || "").replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi, "$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi, "Bearer [REDACTED]");
+const redact = value => String(value || "")
+  .replace(/(["']?(?:api[_-]?key|authorization|cookie|access[_-]?token|refresh[_-]?token|password|client[_-]?secret|secret)["']?\s*:\s*["'])([^"']*)(["'])/gi, "$1[REDACTED]$3")
+  .replace(/(api[_-]?key|authorization|cookie|access[_-]?token|refresh[_-]?token|password|client[_-]?secret|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi, "$1=[REDACTED]")
+  .replace(/Bearer\s+[^\s,;}]*/gi, "Bearer [REDACTED]");
 function gitRevision(root) {
   const result = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
   return result.error || result.status !== 0 ? null : String(result.stdout || "").trim();

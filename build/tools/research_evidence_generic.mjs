@@ -14,8 +14,8 @@ if (inputIndex < 0 || !fs.existsSync(inputFile)) {
 
 const input = JSON.parse(fs.readFileSync(inputFile, "utf8"));
 const episode = String(input.episode || "").toUpperCase();
-if (!/^EP\d{3}$/.test(episode) || !Array.isArray(input.items) || !input.items.length) {
-  throw new Error("generic evidence query input needs episode EP### and non-empty items[]");
+if (!/^EP\d{3}$/.test(episode) || !Array.isArray(input.items)) {
+  throw new Error("generic evidence query input needs episode EP### and items[]");
 }
 const strategy = resolveDomainStrategy(ROOT);
 if (strategy.researchMode !== "generic-web-v1") throw new Error(`no registered evidence researcher for strategy ${strategy.id}`);
@@ -51,9 +51,11 @@ const payload = {
   strategyProvenance: strategy.provenance,
   inputFile: path.relative(ROOT, inputFile).replaceAll("\\", "/"),
   inputSha256,
-  requiresLiveWebResearch: true,
+  requiresLiveWebResearch: normalized.length > 0,
   evidenceAuthority: "none",
-  disclaimer: "This artifact is a structured research plan, not claim evidence. The persistent S06 authoring step must perform live source retrieval and bind exact supporting sources/spans before a claim can enter the script package.",
+  disclaimer: normalized.length
+    ? "This artifact is a structured research plan, not claim evidence. A qualified research route must retrieve current sources and bind exact supporting passages before a claim can enter the script package."
+    : "No factual sentence remained unmatched to the channel's verified research; this empty plan contains no claim evidence and requires no live research.",
   results: normalized.map(item => ({
     item,
     evidence: [],
@@ -70,4 +72,4 @@ const writeAtomic = (file, value) => {
 };
 writeAtomic(path.join(dir, "evidence_queries.json"), {schemaVersion:1, episode, domainStrategy:strategy.id, items:normalized});
 writeAtomic(path.join(dir, "evidence_research.json"), payload);
-console.log(`GENERIC EVIDENCE QUERY PLAN READY: research/${episode}/evidence_research.json (${normalized.length} item(s)); live S06 sourcing remains mandatory`);
+console.log(`GENERIC EVIDENCE QUERY PLAN READY: research/${episode}/evidence_research.json (${normalized.length} unmatched factual item(s)${normalized.length ? "; live research required before S06 can pass" : "; no live research required"})`);

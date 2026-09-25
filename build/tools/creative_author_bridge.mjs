@@ -6,7 +6,7 @@ import {fileURLToPath} from "node:url";
 import {runLlmTask} from "./lib/llm_client.mjs";
 import {validateCatalogAdoptedParams} from "../treatments/catalog_adopted.mjs";
 import {
-  bindOrFallbackCatalogItem, createGenericCatalogBindingRecord, rankCatalogForBeat,
+  bindOrFallbackCatalogItem, catalogEvidenceForBeat, createGenericCatalogBindingRecord, rankCatalogForBeat,
   catalogItemPolicyStatus, validateAuthoredCatalogTransition,
 } from "./lib/hyperframes_catalog.mjs";
 import {loadChannelStandards} from "./lib/channel_standards.mjs";
@@ -87,7 +87,7 @@ export function formatStoryboardCatalog(root, scaffold) {
   return `\nFULL PINNED HYPERFRAMES CATALOG INDEX (${full.index.counts.total} items; ${full.index.counts.integratedRegistryItems + full.index.counts.integratedExamplePorts} integrated ports first, ${full.index.counts.genericCatalogItems} generic registry items), ranked per this video below:\nChannel policy: ${JSON.stringify(full.policy)}\nItems appear once in the ranked full index; integrated ports always precede generic entries. Per-beat shortlists reflect this channel's loaded standards, exact beat intent, policy, and available variation history. Excluded entries remain visible for transparency and must not be selected. Integrated treatments have source-aware typed contracts. Generic catalog items require a per-beat reason, typed slots, on-demand install, and a brand-token/version-keyed fixture render before use. If binding or verification fails, fail closed and use/report an already-bound integrated fallback. Treatments never provide factual evidence. Authored transitions must cite an editorial reason for the exact adjacent seam; renderer-scheduled or automatic transitions are forbidden.\nPER-BEAT SHORTLISTS:${lines.join("\n")}\n\nCOMPLETE VIDEO-RANKED INDEX (all ${fullIndex.length} items):\n${JSON.stringify(fullIndex)}`;
 }
 
-export async function bindAuthoredCatalogSelections({intent, scaffold, root = ROOT, install, verifyFixture} = {}) {
+export async function bindAuthoredCatalogSelections({intent, scaffold, census, root = ROOT, install, verifyFixture} = {}) {
   const nextIntent = structuredClone(intent), nextScaffold = structuredClone(scaffold);
   const catalog = storyboardCatalog(root, nextScaffold), profile = readJson(inside(root, "build/intelligence/channel_profile.json"));
   const integratedItems = approvedCatalog(root, nextScaffold).map(item => ({...item, tier: "integrated"}));
@@ -118,6 +118,7 @@ export async function bindAuthoredCatalogSelections({intent, scaffold, root = RO
     const fallbackMedia = fallback ? {...beat.media, catalogTreatmentId: fallback.id} : beat.media;
     const options = {
       root, item, slots: row.treatment.catalogSlots || {}, brandTokens,
+      evidenceBinding: catalogEvidenceForBeat({root,episode:nextScaffold.episode,beatId:beat.id,allocationId:beat.media?.allocationId,census}),
       fallbackMedia, integratedItems,
       ...(install ? {install} : {}), ...(verifyFixture ? {verifyFixture} : {}),
     };
@@ -301,7 +302,7 @@ export function bindStoryboardIntent({intent, scaffold, census, editorialScaffol
       const id = row.treatment.catalogItemId;
       beat.media.catalogSelection = {id, reason: row.treatment.catalogReason || row.rationale};
       const binding = beat.media.catalogBinding;
-      beat.media.catalogItem = {id, version: binding.itemVersion, tier: "catalog", slots: binding.slotContract.slots, fixtureCacheKey: binding.fixtureCacheKey, fixtureStatus: binding.fixtureStatus, installedFiles: binding.installedFiles};
+      beat.media.catalogItem = {id, version: binding.itemVersion, tier: "catalog", slots: binding.slotContract.slots, fixtureCacheKey: binding.fixtureCacheKey, fixtureStatus: binding.fixtureStatus, installedFiles: binding.installedFiles, brandTokens: binding.brandTokens};
     }
     if (row.treatment?.catalogFallback) beat.media.catalogFallback = structuredClone(row.treatment.catalogFallback);
     const transitionId = row.transitionTreatmentId || row.treatment?.transitionTreatmentId;
@@ -412,7 +413,7 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
     };
     authored = combine();
     for (let round = 0; round < 2; round += 1) {
-      const prepared = await bindAuthoredCatalogSelections({intent: authored, scaffold, root, install: installCatalogItem, verifyFixture: verifyCatalogFixture});
+      const prepared = await bindAuthoredCatalogSelections({intent: authored, scaffold, census, root, install: installCatalogItem, verifyFixture: verifyCatalogFixture});
       const bound = bindStoryboardIntent({intent: prepared.intent, scaffold: prepared.scaffold, census, editorialScaffold, priorReview, root});
       if (bound.ok) {
         authored = prepared.intent;

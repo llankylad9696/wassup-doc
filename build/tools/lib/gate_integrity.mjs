@@ -43,6 +43,8 @@ import {computeEngineTreeHash} from "./engine_tree.mjs";
 // this list is itself in the
 // list, so it cannot be quietly expanded or shrunk without the same human review.
 export const GATE_FILES_HARDCODED = [
+  // Attribute rules control checkout byte normalization used by engine identity checks.
+  ".gitattributes",
   // Daily maintenance applies qualified free routing replacements to llm_routing.json and judges
   // route health, so both the tool and its route policy are change-controlled.
   "build/tools/maintenance_daily.mjs",
@@ -479,6 +481,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/channel_doctor.mjs",
   "build/tools/test_channel_doctor.mjs",
   "build/tools/lib/hyperframes_catalog.mjs",
+  "build/tools/lib/generic_catalog_emission.mjs",
   "build/tools/lib/hyperframes_render_wrapper.mjs",
   "build/tools/lib/hyperframes_registry_watch.mjs",
   "build/tools/lib/treatment_registry.mjs",
@@ -487,7 +490,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_hyperframes_registry_watch.mjs",
   "build/tools/test_treatment_fixture_render.mjs",
   "build/tools/test_treatment_registry.mjs",
+  "build/tools/render_chapter.mjs",
+  "build/gen.mjs",
   "build/treatments/catalog_adopted.mjs",
+  "build/config/hyperframes_registry_hashes.json",
+  "build/schemas/hyperframes_registry_hashes.schema.json",
   "hyperframes.lock.json",
 ];
 
@@ -594,7 +601,6 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/face_check.mjs",
   "build/tools/lib/detect_faces.py",
   "build/tools/snap_timestamps.mjs",
-  "build/tools/render_chapter.mjs",
   "build/tools/slice_episode.mjs",
   "build/tools/lib/http.mjs",
   // OpenCode Go transport adapter: API protocol/auth plumbing is AUTO, while model selection,
@@ -612,7 +618,6 @@ export const GATE_FILES_AUTO = [
   "build/tools/gemini_key_status.mjs",
   "build/tools/slice_source.mjs",
   "build/tools/wm_login.mjs",
-  "build/gen.mjs",
   "build/tools/fetch_history_media.mjs",
   "build/tools/media_library.mjs",
   "build/tools/generate_image_ai33.mjs",
@@ -701,7 +706,8 @@ export const GATE_FILES = [...GATE_FILES_HARDCODED, ...GATE_FILES_AUTO];
 const MANIFEST = () => path.join(process.cwd(), "build", "gate_manifest.json");
 const MODE_FILE = () => path.join(process.cwd(), "build", "production_mode.json");
 
-function canonicalGateBytes(bytes) {
+function canonicalGateBytes(bytes, relative) {
+  if (/\.(?:sh|bash|ps1|cmd|bat|mjs|cjs|js|ts|tsx|jsx|py)$/i.test(String(relative || ""))) return bytes;
   try {
     // Git may check the same committed text file out with LF or CRLF in separate worktrees.
     // Gate identity follows Git's text-content semantics while preserving byte-exact hashing
@@ -718,7 +724,7 @@ function hashFiles(list, root = process.cwd()) {
   for (const rel of list) {
     const p = path.join(root, rel);
     files[rel] = fs.existsSync(p)
-      ? crypto.createHash("sha256").update(canonicalGateBytes(fs.readFileSync(p))).digest("hex")
+      ? crypto.createHash("sha256").update(canonicalGateBytes(fs.readFileSync(p), rel)).digest("hex")
       : null; // absent files pin as null — appearing later is drift, disappearing is drift
   }
   return files;

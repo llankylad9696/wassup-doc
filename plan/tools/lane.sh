@@ -12,8 +12,13 @@
 set -u
 order="$1"; report="$2"; log="$3"; model="${4:-gpt-6-luna}"; net="${5:-0}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-extra=()
-[ "$net" = "1" ] && extra+=(-c sandbox_workspace_write.network_access=true)
+if [ "${LANE_REPAIR_WORKER:-0}" = "1" ]; then
+  if [ "$net" = "1" ]; then echo "repair workers are always network-isolated" >&2; exit 64; fi
+  extra=(-c sandbox_workspace_write.network_access=false)
+else
+  extra=(-c sandbox_workspace_write.network_access=false)
+  [ "$net" = "1" ] && extra=(-c sandbox_workspace_write.network_access=true)
+fi
 # Codex CLI: the repo-pinned install (build/runtime/tools/codex-cli, gitignored; set up by
 # plan/tools/setup_codex_cli.sh) — 0.156+ is required for gpt-6-* models on the ChatGPT login;
 # the global npm codex (0.147) is only a fallback. Override with LANE_CODEX_BIN.

@@ -207,6 +207,8 @@
         "scripts/EP###/beats.json",
         "scripts/EP###/sources.json",
         "scripts/EP###/pronunciations.json",
+        "scripts/EP###/authoring_manifest.json",
+        "metadata/EP###/youtube.md",
         "scripts/EP###/standards_preflight.json"
       ],
       "next": "S07",
@@ -216,7 +218,8 @@
         "args": [
           "EP###"
         ],
-        "requiresExistingEvidence": true
+        "requiresExistingEvidence": true,
+        "requiresCurrentInputs": true
       },
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -234,14 +237,17 @@
             ],
             "inputs": [
               "scripts/EP###/script.md",
-              "scripts/EP###/narration.txt",
               "videos/EP###/build/transcript/audio.json",
-              "build/config/domain_strategies.json"
-            ]
+              "build/config/domain_strategies.json",
+              "build/intelligence/channel_profile.json",
+              "{channelProfile.research.claimsFile}",
+              "{channelProfile.research.sourcesFile}"
+            ],
+            "instruction": "Read only the supplied script, transcript, channel profile, and configured verified research files. Match factual spoken sentences to status=verified claims by content; emit evidence queries only for factual sentences without supported claims. Return strict JSON artifacts/evidence_queries.json with schemaVersion, episode, items[] rows {id,query,subject,evidenceIntent,preferredSourceTypes,sourceUrls}; items may be empty. Do not perform web search or invent sources."
           },
           {
             "id": "research-evidence",
-            "kind": "remote-producer",
+            "kind": "deterministic-producer",
             "packageScript": "research:evidence",
             "args": [
               "--input",
@@ -254,19 +260,32 @@
             "owner": "implementation-lane",
             "implementationRoute": {"adapter": "codex-router", "model": "gpt-5.6-luna"},
             "artifacts": [
+              "scripts/EP###/narration.txt",
               "scripts/EP###/beats.json",
               "scripts/EP###/sources.json",
-              "scripts/EP###/pronunciations.json"
+              "scripts/EP###/pronunciations.json",
+              "metadata/EP###/youtube.md"
             ],
             "inputs": [
               "scripts/EP###/script.md",
-              "scripts/EP###/narration.txt",
               "videos/EP###/build/transcript/audio.json",
               "research/EP###/evidence_queries.json",
-              "research/EP###/evidence_research.json"
+              "research/EP###/evidence_research.json",
+              "build/intelligence/channel_profile.json",
+              "{channelProfile.research.claimsFile}",
+              "{channelProfile.research.sourcesFile}",
+              "{channelProfile.channel_standards_file}"
             ],
-            "webSearch": "live",
+            "instruction": "Author a complete S06 package from the exact supplied script and S05 transcript. Copy only spoken prose paragraphs into narration.txt and one beat narration per paragraph; exclude headings and VISUAL, VISUAL INTENT, and ON-SCREEN lines. Use transcript word timing to estimate each beat's approxDurationSec. Use opaque beat IDs. Map each VISUAL INTENT line to its neighboring beat's visualIntent, at least two concrete visualAnchors, typed anchors using only orgs/people/places/dates/objects/actions, and at least two concrete queryFamilies. Bind only status=verified claims from channel_profile.research.claimsFile to beats by content, and resolve every claim source through channel_profile.research.sourcesFile; include per-beat claimBindings, claimIds, and sourceIds in sources.json/beats.json. Keep unmatched factual sentences in unmatchedFactualSentences and point them at matching evidence-query IDs; never invent support or treat query-plan output as evidence. Read the configured channel standards and declare hook promise/contradiction/stake, mechanism payoff, rehooks, open loops/closures, section roles, and ending tease only when the supplied script supports them; do not change the standards or invent the missing editorial structure. Include en-GB names/places/acronyms in pronunciations.json. Draft metadata/EP###/youtube.md from the script title and supported description facts. Return only the declared artifacts.",
             "noFabrication": true
+          },
+          {
+            "id": "bind-script-authoring-identity",
+            "kind": "deterministic-producer",
+            "packageScript": "script:bind",
+            "args": [
+              "EP###"
+            ]
           },
           {
             "id": "validate-script-evidence",

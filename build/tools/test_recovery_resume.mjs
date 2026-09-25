@@ -187,7 +187,7 @@ assert.deepEqual(s15.persistentSupervisor.terminalRecovery,{stageIds:["S13","S14
 assert.equal(s15.unattended?.safe,true,"S15 is explicitly safe for the persistent supervisor's bounded review route");
 assert.equal(s15.recovery?.retrySafe,true,"S15 retry safety is explicit for durable current-frontier recovery");
 assert.equal(decideResumeAction({state:RecoveryState.FAILED_RETRYABLE},s15).action,ResumeAction.RUN,"S15 FAILED_RETRYABLE resumes only when both safety flags are declared");
-assert.deepEqual(productionMap.stages.find(row=>row.id==="S06")?.staleRecovery,{kind:"deterministic-validator",packageScript:"script:validate",args:["EP###"],requiresExistingEvidence:true},"evicted S06 producer proof is recovered only through the canonical deterministic validator");
+assert.deepEqual(productionMap.stages.find(row=>row.id==="S06")?.staleRecovery,{kind:"deterministic-validator",packageScript:"script:validate",args:["EP###"],requiresExistingEvidence:true,requiresCurrentInputs:true},"evicted S06 evidence validates only when the authoring manifest matches current inputs");
 assert.equal(s09Workflow.find(step=>step.packageScript==="media:plan:author")?.artifact,"build/media_plan.json","S09 producer owns the canonical media-plan artifact");
 assert.match(fs.readFileSync(path.join(ROOT,"build","tools","author_media_plan_generic_impl.mjs"),"utf8"),/episodeFrom\(ROOT,\s*process\.argv/,"generic S09 implementation resolves the explicit episode through episodeFrom");
 assert.match(fs.readFileSync(path.join(ROOT,"build","tools","validate_media_plan.mjs"),"utf8"),/plan\.episode|episode/,"S09 validator remains episode-bound");

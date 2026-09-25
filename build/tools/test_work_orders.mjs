@@ -540,6 +540,31 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   fs.rmSync(retryRoot,{recursive:true,force:true});
 }
 
+// An S06 source/input drift may close an unclaimed/deferred old DAG and publish a fresh
+// generation. A genuinely live claimed owner still blocks supersession.
+{
+  const retryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-s06-input-change-")),retryJob="s06-input-change-job",
+    workflow=[{id:"author",kind:"author",artifact:"scripts/EP742/beats.json"},{id:"validate",kind:"deterministic-validator",packageScript:"script:validate"}],
+    old=syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S06",workflow}),
+    cause={id:"c".repeat(64),kind:"s06-authoring-input-drift",reason:"script/research input identity changed",details:{inputIdentity:"d".repeat(64)}};
+  const next=syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S06",workflow,retryCause:cause});
+  const oldRows=Object.values(next.orders).filter(order=>order.stage==="S06"&&!order.inputs.workflowRetry),newRows=Object.values(next.orders).filter(order=>order.stage==="S06"&&order.inputs.workflowRetry?.id===cause.id);
+  assert.equal(oldRows.length,2,"previous S06 generation remains auditable");
+  assert(oldRows.every(order=>order.status===WorkOrderState.BLOCKED&&order.failure?.classification==="superseded-by-s06-input-change"),"changed S06 inputs terminalize old unclaimed work instead of reusing it");
+  assert.equal(newRows.length,2,"new S06 identity publishes a complete replacement DAG");
+  const liveRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-s06-live-owner-")),liveJob="s06-live-owner-job",
+    first=syncWorkflowWorkOrders({root:liveRoot,episode,jobId:liveJob,stage:"S06",workflow}),claimed=Object.values(first.orders).find(order=>order.status===WorkOrderState.READY);
+  claimWorkOrder({root:liveRoot,episode,jobId:liveJob,id:claimed.id,owner:`s06-live-${process.pid}`});
+  assert.throws(()=>syncWorkflowWorkOrders({root:liveRoot,episode,jobId:liveJob,stage:"S06",workflow,retryCause:cause}),/live workflow order prevents/,"S06 input drift cannot duplicate a genuinely live claim");
+  const completedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-s06-completed-drift-")),completedJob="s06-completed-drift-job",
+    completed=syncWorkflowWorkOrders({root:completedRoot,episode,jobId:completedJob,stage:"S06",workflow});
+  for(const step of workflow){const row=Object.values(loadWorkOrderStore({root:completedRoot,episode,jobId:completedJob}).orders).find(order=>order.stage==="S06"&&order.inputs.stepId===step.id&&!order.inputs.workflowRetry);claimWorkOrder({root:completedRoot,episode,jobId:completedJob,id:row.id,owner:`s06-complete-${step.id}`});completeWorkOrder({root:completedRoot,episode,jobId:completedJob,id:row.id,owner:`s06-complete-${step.id}`,result:{ok:true}});}
+  const changedCause={id:"e".repeat(64),kind:"input-change",reason:"S06 input changed",details:{inputFingerprint:"f".repeat(64)}},changed=syncWorkflowWorkOrders({root:completedRoot,episode,jobId:completedJob,stage:"S06",workflow,retryCause:changedCause}),changedRows=Object.values(changed.orders).filter(order=>order.stage==="S06"&&order.inputs.workflowRetry?.id===changedCause.id);
+  assert(changedRows.every(order=>order.status!==WorkOrderState.COMPLETED&&!order.reusedFromOrderId),"S06 input-change retry invalidates completed authoring and research work instead of copying stale completion");
+  assert.equal(changed.history.filter(event=>event.event==="s06-completed-workflow-invalidated-by-input-change").length,2,"S06 invalidation is recorded for each completed predecessor");
+  fs.rmSync(completedRoot,{recursive:true,force:true});fs.rmSync(liveRoot,{recursive:true,force:true});fs.rmSync(retryRoot,{recursive:true,force:true});
+}
+
 fs.rmSync(workflowRoot,{recursive:true,force:true});
 fs.rmSync(s15Root,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});

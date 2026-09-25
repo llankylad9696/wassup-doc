@@ -72,7 +72,7 @@ export function engineTreeEntries(root = process.cwd(), ref = "HEAD") {
     if (tab < 0) throw new Error("git returned a malformed tree record");
     const [mode, kind, objectId] = record.slice(0, tab).split(" ");
     const relative = record.slice(tab + 1).replaceAll("\\", "/");
-    if (kind !== "blob" || !/^[0-9a-f]{40,64}$/i.test(objectId || "")) continue;
+    if (!(["blob", "commit"].includes(kind) && /^(?:100644|100755|120000|160000)$/.test(mode || "") && /^(?:100644|100755|120000)$/.test(mode || "") === (kind === "blob") && /^(?:160000)$/.test(mode || "") === (kind === "commit") && /^[0-9a-f]{40,64}$/i.test(objectId || ""))) continue;
     const excluded = [...policy.channelOwnedPaths, ...policy.runtimeStatePaths, ...policy.releaseArtifactPaths]
       .some(pattern => globPathMatches(pattern, relative));
     if (!excluded) rows.push({path: relative, mode, objectId});

@@ -8,12 +8,20 @@
       ]
     },
     {
+      "path": ".gitattributes",
+      "tests": [
+        "build/tools/test_engine_release_train.mjs"
+      ]
+    },
+    {
       "path": "package.json",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
         "build/tools/test_engine_release_train.mjs",
         "build/tools/test_channel_doctor.mjs",
-        "build/tools/test_failure_policy.mjs"
+        "build/tools/test_failure_policy.mjs",
+        "build/tools/test_s06_authoring.mjs",
+        "build/tools/test_spoken_text.mjs"
       ]
     },
     {
@@ -88,6 +96,12 @@
       ]
     },
     {
+      "path": "build/tools/lib/stage_journal.mjs",
+      "tests": [
+        "build/tools/test_engine_release_train.mjs"
+      ]
+    },
+    {
       "path": "build/tools/channel_init.mjs",
       "tests": [
         "build/tools/test_channel_init_portability.mjs",
@@ -144,7 +158,30 @@
       "path": "build/schemas/channel_profile.schema.json",
       "tests": [
         "build/tools/test_channel_init_portability.mjs",
-        "build/tools/test_channel_doctor.mjs"
+        "build/tools/test_channel_doctor.mjs",
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
+      "path": "build/intelligence/channel_profile.json.template",
+      "tests": [
+        "build/tools/test_channel_init_portability.mjs",
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/validate_script_package.mjs",
+      "tests": [
+        "build/tools/test_spoken_text.mjs",
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/research_evidence_generic.mjs",
+      "tests": [
+        "build/tools/test_domain_portability.mjs",
+        "build/tools/test_channel_init_portability.mjs",
+        "build/tools/test_s06_authoring.mjs"
       ]
     },
     {
@@ -182,6 +219,12 @@
       ]
     },
     {
+      "path": "build/config/staleness_reconciliation.json",
+      "tests": [
+        "build/tools/test_autopilot_supervisor.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/stage_input_fingerprint.mjs",
       "tests": [
         "build/tools/test_stage_input_fingerprint.mjs"
@@ -197,11 +240,19 @@
       ]
     },
     {
+      "path": "PRODUCTION_EXECUTION_BLUEPRINT.md",
+      "tests": [
+        "build/tools/test_execution_blueprint.mjs"
+      ]
+    },
+    {
       "path": "production/EXECUTION_MAP.json",
       "tests": [
         "build/tools/test_execution_blueprint.mjs",
         "build/tools/test_failure_policy.mjs",
-        "build/tools/test_creative_routing.mjs"
+        "build/tools/test_creative_routing.mjs",
+        "build/tools/test_recovery_resume.mjs",
+        "build/tools/test_s06_authoring.mjs"
       ]
     },
     {
@@ -238,6 +289,49 @@
       ]
     },
     {
+      "path": "build/tools/lib/generic_catalog_emission.mjs",
+      "tests": [
+        "build/tools/test_hyperframes_catalog.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/creative_author_bridge.mjs",
+      "tests": [
+        "build/tools/test_hyperframes_catalog.mjs",
+        "build/tools/test_creative_routing.mjs"
+      ]
+    },
+    {
+      "path": "build/schemas/render_plan.schema.json",
+      "tests": [
+        "build/tools/test_hyperframes_catalog.mjs"
+      ]
+    },
+    {
+      "path": "build/gen.mjs",
+      "tests": [
+        "build/tools/test_hyperframes_catalog.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/render_chapter.mjs",
+      "tests": [
+        "build/tools/test_hyperframes_catalog.mjs"
+      ]
+    },
+    {
+      "path": "build/config/hyperframes_registry_hashes.json",
+      "tests": [
+        "build/tools/test_hyperframes_catalog.mjs"
+      ]
+    },
+    {
+      "path": "build/schemas/hyperframes_registry_hashes.schema.json",
+      "tests": [
+        "build/tools/test_hyperframes_catalog.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/hardening_test_catalog.mjs",
       "tests": [
         "build/tools/test_engine_release_train.mjs"
@@ -253,6 +347,7 @@
     {
       "path": "build/tools/lib/hyperframes_render_wrapper.mjs",
       "tests": [
+        "build/tools/test_hyperframes_catalog.mjs",
         "build/tools/test_treatment_fixture_render.mjs"
       ]
     },
@@ -344,6 +439,25 @@
       "path": "build/tools/test_work_orders.mjs",
       "tests": [
         "build/tools/test_work_orders.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_s06_authoring.mjs",
+      "tests": [
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_spoken_text.mjs",
+      "tests": [
+        "build/tools/test_spoken_text.mjs"
+      ]
+    },
+    {
+      "path": "engine/registry/stage_registry.json",
+      "tests": [
+        "engine-tests/test_engine_foundation.mjs",
+        "build/tools/test_execution_blueprint.mjs"
       ]
     },
     {

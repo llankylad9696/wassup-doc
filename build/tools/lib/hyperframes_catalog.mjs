@@ -143,7 +143,16 @@ export function rankCatalogForBeat(index,{profile={},beat={},standards={},histor
   }).sort((a,b)=>(a.tier==="integrated"?0:1)-(b.tier==="integrated"?0:1)||Number(b.allowed)-Number(a.allowed)||b.rankScore-a.rankScore||a.id.localeCompare(b.id));
 }
 
-export function validateCatalogSlots(item,slots) {
+function stringValues(value) {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(stringValues);
+  if (value && typeof value === "object") return Object.values(value).flatMap(stringValues);
+  return [];
+}
+
+function sameJson(left,right) { return JSON.stringify(left)===JSON.stringify(right); }
+
+export function validateCatalogSlots(item,slots,evidence=null) {
   const errors=[];
   if(!slots||typeof slots!=="object"||Array.isArray(slots))return{valid:false,errors:["slots must be a typed object"]};
   for(const need of item.slots||[]){
@@ -156,14 +165,103 @@ export function validateCatalogSlots(item,slots) {
     if(need.type==="data"&&value!==undefined&&(!value||typeof value!=="object"||!text(value.sourceId||value.source?.sourceId)||!Array.isArray(value.rows||value.points)))errors.push("data slots require sourceId and source-bound rows/points");
     if(need.type==="timing"&&value!==undefined&&(!value||typeof value!=="object"||![value.startSec,value.durationSec].every(entry=>Number.isFinite(Number(entry)))||Number(value.startSec)<0||Number(value.durationSec)<=0))errors.push("timing slots require non-negative startSec and positive durationSec");
   }
+  const decorative=(item?.factualSafetyNotes||[]).some(note=>/decorative treatment only/i.test(note));
+  const factualData=slots.data;
+  if(factualData!==undefined){
+    const claim=evidence?.claims?.[factualData.claimKey];
+    if(!evidence||!claim||factualData.sourceId!==claim.sourceId||!evidence.beatSourceIds?.includes(factualData.sourceId)||!evidence.sourceIds?.includes(factualData.sourceId)||!evidence.censusAsset?.evidenceSources?.includes(factualData.sourceId))errors.push("data slots must bind an exact script claim, beat source id, and census evidence source");
+    else {
+      const expected=claim.value?.rows||claim.value?.points||claim.value;
+      if(!sameJson(factualData.rows||factualData.points,expected))errors.push("chart rows/points differ from the exact reviewed script claim");
+      if(decorative)errors.push("decorative-only catalog items cannot carry factual data or claims");
+    }
+  }
+  for(const type of ["image","video"]){
+    const value=slots[type];if(value===undefined)continue;
+    const file=typeof value==="string"?value:value.file;
+    const allocation=evidence?.censusAsset;
+    const absolute=allocation?.file?path.resolve(evidence?.root||process.cwd(),allocation.file):"";
+    const liveHash=absolute&&absolute.startsWith(`${path.resolve(evidence?.root||process.cwd())}${path.sep}`)&&fs.existsSync(absolute)?sha(fs.readFileSync(absolute)):null;
+    if(!allocation||allocation.status!=="ready"||allocation.file!==file||!allocation.sha256||liveHash!==allocation.sha256||value?.sha256&&value.sha256!==allocation.sha256||!evidence?.censusAsset?.evidenceSources?.length)errors.push(`${type} slots must match the exact current reviewed, hash-bound census asset for this beat`);
+    else if(decorative&&value?.claim)errors.push("decorative-only catalog items cannot attach factual claims to media slots");
+  }
+  if(slots.text!==undefined){
+    const values=stringValues(slots.text).map(value=>value.trim()).filter(Boolean);
+    const allowed=new Set(evidence?.allowedText||[]);
+    if(values.some(value=>!allowed.has(value)))errors.push("text slots must copy exact on-screen or reviewed claim text from the bound script beat");
+    if(decorative&&values.some(value=>evidence?.claimText?.includes(value)))errors.push("decorative-only catalog items cannot carry factual claim text");
+  }
+  if(decorative&&(slots.data!==undefined||Object.values(slots).some(value=>value&&typeof value==="object"&&("claim" in value||"claimId" in value||"claims" in value||"sourceId" in value))))errors.push("decorative-only catalog items cannot carry factual claims");
   return{valid:errors.length===0,errors};
 }
 
-export function genericFixtureCacheKey(item,brandTokens) { return sha(JSON.stringify({schemaVersion:1,itemId:item.id,itemVersion:item.version,pinnedHyperFramesVersion:item.compatibility?.pinnedHyperFrames,brandTokens})); }
+function registryHashManifest(root){
+  const manifest=readJson(path.join(root,"build/config/hyperframes_registry_hashes.json"));
+  if(manifest?.schemaVersion!==1||!/^\d+\.\d+\.\d+$/.test(String(manifest.pinnedHyperFramesVersion||""))||!manifest.items||typeof manifest.items!=="object"||Array.isArray(manifest.items))throw new Error("catalog-hash-pin-missing: protected registry hash manifest is missing or malformed");
+  return manifest;
+}
+
+export function verifyCatalogRegistryFiles({root=process.cwd(),item,files}={}){
+  const manifest=registryHashManifest(root),pin=manifest.items[item?.id];
+  if(!pin||pin.itemVersion!==item.version||pin.hyperframesVersion!==item.compatibility?.pinnedHyperFrames||pin.hyperframesVersion!==manifest.pinnedHyperFramesVersion||!pin.files||typeof pin.files!=="object"||Array.isArray(pin.files))throw new Error(`catalog-hash-pin-missing: no immutable registry file hashes are pinned for ${item?.id||"unknown item"}`);
+  const actual=(files||[]).map(row=>typeof row==="string"?{path:row}:row);
+  const expectedPaths=Object.keys(pin.files).sort(),actualPaths=actual.map(row=>String(row?.path||"").replaceAll("\\","/")).sort();
+  if(!actual.length||!sameJson(actualPaths,expectedPaths))throw new Error(`catalog-hash-pin-mismatch: installed file set differs from protected hashes for ${item.id}`);
+  const rootPath=path.resolve(root);
+  for(const row of actual){
+    const relative=String(row.path||"").replaceAll("\\","/");
+    if(!relative||path.isAbsolute(relative)||relative.split("/").includes(".."))throw new Error(`catalog-hash-pin-mismatch: unsafe installed path ${relative}`);
+    const file=path.resolve(rootPath,relative),expected=String(pin.files[relative]||"");
+    if(!file.startsWith(`${rootPath}${path.sep}`)||!fs.existsSync(file)||!fs.statSync(file).isFile()||!/^([a-f0-9]{64})$/i.test(expected)||sha(fs.readFileSync(file))!==expected)throw new Error(`catalog-hash-pin-mismatch: registry content hash differs for ${relative}`);
+  }
+  return {itemId:item.id,itemVersion:item.version,hyperframesVersion:pin.hyperframesVersion,files:expectedPaths.map(relative=>({path:relative,sha256:pin.files[relative]}))};
+}
+
+export function catalogEvidenceForBeat({root=process.cwd(),episode,beatId,allocationId,census}={}){
+  const base=path.join(root,"scripts",episode||"");
+  let scriptBeats,sources;
+  try{scriptBeats=readJson(path.join(base,"beats.json"));sources=readJson(path.join(base,"sources.json"));}catch{return null;}
+  const beats=Array.isArray(scriptBeats)?scriptBeats:scriptBeats?.beats;
+  const beat=Array.isArray(beats)?beats.find(row=>row?.id===beatId):null;
+  const allocation=census?.allocations?.find(row=>row?.allocationId===allocationId&&row?.beatId===beatId);
+  const censusItem=census?.items?.find(row=>row?.allocationId===allocationId&&row?.status==="ready"&&row?.selected?.file===allocation?.selectedFile);
+  if(!beat||!allocation||allocation.status!=="ready"||!censusItem||!Array.isArray(beat.sourceIds)||!Array.isArray(censusItem.evidenceSources))return null;
+  const sourceRows=Array.isArray(sources)?sources:sources?.sources;
+  const sourceIds=Array.isArray(sourceRows)?sourceRows.map(row=>row?.id).filter(Boolean):[];
+  const claims={};
+  for(const [key,value] of Object.entries(beat.claims||{})){
+    if(key==="sourceId")continue;
+    const rowSourceIds=Array.isArray(value)?[...new Set(value.map(row=>row?.sourceId).filter(Boolean))]:[];
+    const sourceId=key==="stat"?value?.sourceId:value?.sourceId||beat.claims?.sourceId|| (rowSourceIds.length===1?rowSourceIds[0]:null);
+    if(sourceId)claims[key]={sourceId,value};
+  }
+  const claimText=Object.values(claims).flatMap(row=>stringValues(row.value));
+  return {root,beatSourceIds:beat.sourceIds,sourceIds,claims,claimText,allowedText:[...(Array.isArray(beat.onScreenText)?beat.onScreenText:[]),...claimText],censusAsset:{status:allocation.status,file:allocation.selectedFile,sha256:censusItem.selected?.fileSha256,evidenceSources:censusItem.evidenceSources}};
+}
+
+export function resolveGenericCatalogEmission({root=process.cwd(),media}={}){
+  const item=media?.catalogItem;
+  if(!item||item.tier!=="catalog"||item.fixtureStatus!=="passed"||!item.id||!item.version||!Array.isArray(item.installedFiles))throw new Error("generic catalog render binding is incomplete or unverified");
+  if(typeof item.fixtureCacheKey!=="string"||!/^([a-f0-9]{64})$/i.test(item.fixtureCacheKey))throw new Error("generic catalog render binding has no verified fixture cache identity");
+  const fixtureFile=path.join(root,"build/runtime/catalog-fixtures",`${item.fixtureCacheKey}.json`);
+  let fixture;try{fixture=readJson(fixtureFile);}catch{throw new Error(`generic catalog item ${item.id} has no current fixture proof`);}
+  const slotBindingsHash=sha(JSON.stringify(item.slots||{})),brandTokensHash=sha(JSON.stringify(item.brandTokens||{}));
+  if(genericFixtureCacheKey({id:item.id,version:item.version,compatibility:{pinnedHyperFrames:registryHashManifest(root).pinnedHyperFramesVersion}},item.brandTokens||{},item.slots||{})!==item.fixtureCacheKey)throw new Error(`generic catalog item ${item.id} fixture cache identity does not bind its slot and brand values`);
+  if(fixture?.status!=="passed"||fixture.cacheKey!==item.fixtureCacheKey||fixture.itemId!==item.id||fixture.itemVersion!==item.version||fixture.slotBindingsHash!==slotBindingsHash||fixture.brandTokensHash!==brandTokensHash||!Array.isArray(fixture.installedFiles)||!sameJson(fixture.installedFiles,item.installedFiles)||!fixture.renderPath||!fixture.renderSha256)throw new Error(`generic catalog item ${item.id} fixture proof does not match its locked storyboard binding`);
+  const fixtureRender=path.resolve(root,fixture.renderPath),rootPath=path.resolve(root);
+  if(!fixtureRender.startsWith(`${rootPath}${path.sep}`)||!fs.existsSync(fixtureRender)||sha(fs.readFileSync(fixtureRender))!==fixture.renderSha256)throw new Error(`generic catalog item ${item.id} fixture render is missing or changed`);
+  const pinnedVersion=registryHashManifest(root).pinnedHyperFramesVersion;
+  const pin=verifyCatalogRegistryFiles({root,item:{id:item.id,version:item.version,compatibility:{pinnedHyperFrames:pinnedVersion}},files:item.installedFiles});
+  const html=pin.files.find(row=>row.path.endsWith(".html"));
+  if(!html)throw new Error(`generic catalog item ${item.id} has no pinned HTML composition`);
+  return {id:item.id,version:item.version,file:path.join(root,html.path),relativeFile:html.path,sha256:html.sha256};
+}
+
+export function genericFixtureCacheKey(item,brandTokens,slots={}) { return sha(JSON.stringify({schemaVersion:2,itemId:item.id,itemVersion:item.version,pinnedHyperFramesVersion:item.compatibility?.pinnedHyperFrames,brandTokens,slots})); }
 
 export function createGenericCatalogBindingRecord(binding) {
   if (binding?.tier !== "catalog" || binding.fixtureStatus !== "passed" || !binding.itemId || !binding.version || !binding.fixtureCacheKey || !binding.slotContract || !Array.isArray(binding.installedFiles) || !binding.installedFiles.length) throw new Error("catalog-binding-record-invalid: generic selection needs a complete installed-file, typed-slot, and fixture proof");
-  return {status:"bound",itemId:binding.itemId,itemVersion:binding.version,fixtureStatus:binding.fixtureStatus,fixtureCacheKey:binding.fixtureCacheKey,slotContract:binding.slotContract,installedFiles:binding.installedFiles,brandTokens:binding.brandTokens};
+  return {status:"bound",itemId:binding.itemId,itemVersion:binding.version,fixtureStatus:binding.fixtureStatus,fixtureCacheKey:binding.fixtureCacheKey,slotContract:binding.slotContract,installedFiles:binding.installedFiles,brandTokens:binding.brandTokens,slotBindingsHash:sha(JSON.stringify(binding.slotContract.slots))};
 }
 
 export async function installHyperFramesCatalogItem({root=process.cwd(),item,timeoutMs=120000,run=spawnSync}={}) {
@@ -171,8 +269,10 @@ export async function installHyperFramesCatalogItem({root=process.cwd(),item,tim
   const packageJson=readJson(path.join(root,"package.json")),installed=readJson(path.join(root,"node_modules","hyperframes","package.json"));
   const pinned=String(packageJson.devDependencies?.hyperframes||packageJson.dependencies?.hyperframes||"").replace(/^[~^]/,"");
   if(pinned!==item.compatibility?.pinnedHyperFrames||installed.version!==item.compatibility?.pinnedHyperFrames)throw new Error("catalog-install-failed: registry item is not bound to the currently pinned HyperFrames version");
+  const manifest=registryHashManifest(root),pin=manifest.items[item.id];
+  if(!pin||pin.itemVersion!==item.version||pin.hyperframesVersion!==item.compatibility.pinnedHyperFrames||!pin.files||typeof pin.files!=="object"||!Object.keys(pin.files).length)throw new Error(`catalog-hash-pin-missing: no immutable registry file hashes are pinned for ${item.id}`);
   const cli=path.join(root,"node_modules","hyperframes",typeof installed.bin==="string"?installed.bin:installed.bin?.hyperframes||"bin/hyperframes.mjs");
-  const result=run(process.execPath,[cli,"add",item.id,"--dir",root,"--no-clipboard","--json"],{cwd:root,encoding:"utf8",timeout:timeoutMs,maxBuffer:8*1024*1024,shell:false});
+  const result=run(process.execPath,[cli,"add",item.id,"--dir",root,"--no-clipboard","--json"],{cwd:root,encoding:"utf8",timeout:timeoutMs,maxBuffer:8*1024*1024,shell:false,env:{...process.env,npm_config_ignore_scripts:"true",npm_config_offline:"true"}});
   if(result.error||result.status!==0)throw new Error(`catalog-install-failed: ${String(result.stderr||result.error?.message||`exit ${result.status}`).slice(0,1200)}`);
   let payload;try{payload=JSON.parse(result.stdout);}catch(error){throw new Error(`catalog-install-failed: HyperFrames did not return valid JSON (${error.message})`);}
   const files=payload.filesWritten||payload.files||payload.installedFiles||[];
@@ -180,13 +280,17 @@ export async function installHyperFramesCatalogItem({root=process.cwd(),item,tim
   const discovered=[path.join(root,typeDirectory,`${item.id}.html`),path.join(root,typeDirectory,`${item.id}.json`) ].filter(file=>fs.existsSync(file));
   const relFiles=[...new Set([...files.map(file=>typeof file==="string"?file:file?.path).filter(Boolean).map(file=>path.isAbsolute(file)?path.relative(root,file):file.replaceAll("\\","/")),...discovered.map(file=>path.relative(root,file).replaceAll("\\","/"))])];
   if(!relFiles.length||relFiles.some(file=>file.startsWith("../")||path.isAbsolute(file)||!fs.existsSync(path.join(root,file))))throw new Error("catalog-install-failed: CLI did not confirm installed files inside the selected composition library");
-  return{status:"installed",files:relFiles,itemId:item.id,itemVersion:item.version,registryPayload:payload};
+  const registryContent=verifyCatalogRegistryFiles({root,item,files:relFiles});
+  return{status:"installed",files:relFiles.map(relative=>({path:relative,sha256:registryContent.files.find(row=>row.path===relative)?.sha256||null})),itemId:item.id,itemVersion:item.version,registryContent,payloadSummary:{id:payload.id||payload.name||item.id}};
 }
 
 export function renderGenericCatalogFixture({root=process.cwd(),projectDir,outputFile,renderWrapper}={}) {
   const render=renderWrapper||renderHyperFramesGpu;
   if(typeof render!=="function")throw new Error("catalog-fixture-failed: an isolated GPU render wrapper is required");
-  return render({root,projectDir,outputFile});
+  const index=path.join(projectDir,"index.html");
+  const html=fs.readFileSync(index,"utf8");
+  if(!/Content-Security-Policy/i.test(html)||!/connect-src\s+'none'/i.test(html)||!/font-src\s+'self'\s+file:\s+data:/i.test(html))throw new Error("catalog-fixture-failed: offline CSP must block network egress and allow only cached local fonts");
+  return render({root,projectDir,outputFile,networkIsolation:"csp-enforced"});
 }
 
 function escapeHtml(value) { return String(value).replace(/[&<>\"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;"}[char])); }
@@ -247,8 +351,9 @@ export async function verifyGenericCatalogFixture({root=process.cwd(),item,slots
   return{status:"passed",cacheKey:fixtureCacheKey,fixtureProject:path.relative(root,projectDir).replaceAll("\\","/"),renderPath:path.relative(root,outputFile).replaceAll("\\","/"),renderBytes:stat.size,renderSha256,gpu:result.gpu===true};
 }
 
-function cacheProofIsCurrent(fixture,{root,item,cacheKey,brandTokensHash}) {
-  if(fixture?.status!=="passed"||fixture.cacheKey!==cacheKey||fixture.itemId!==item.id||fixture.itemVersion!==item.version||fixture.brandTokensHash!==brandTokensHash||!Array.isArray(fixture.installedFiles)||!fixture.installedFiles.length) return false;
+function cacheProofIsCurrent(fixture,{root,item,cacheKey,brandTokensHash,slotBindingsHash}) {
+  if(fixture?.status!=="passed"||fixture.cacheKey!==cacheKey||fixture.itemId!==item.id||fixture.itemVersion!==item.version||fixture.brandTokensHash!==brandTokensHash||fixture.slotBindingsHash!==slotBindingsHash||!Array.isArray(fixture.installedFiles)||!fixture.installedFiles.length) return false;
+  try { verifyCatalogRegistryFiles({root,item,files:fixture.installedFiles}); } catch { return false; }
   const filesCurrent=fixture.installedFiles.every(row=>{
     const relative=typeof row==="string"?row:row.path, expected=typeof row==="string"?null:row.sha256;
     if(!relative||path.isAbsolute(relative)||relative.split(/[\\/]/).includes(".."))return false;
@@ -261,30 +366,31 @@ function cacheProofIsCurrent(fixture,{root,item,cacheKey,brandTokensHash}) {
   return fs.existsSync(renderPath)&&fs.statSync(renderPath).isFile()&&sha(fs.readFileSync(renderPath))===fixture.renderSha256;
 }
 
-export async function bindGenericCatalogItem({root=process.cwd(),item,slots,brandTokens,install=installHyperFramesCatalogItem,verifyFixture=verifyGenericCatalogFixture,renderWrapper,cacheDirectory="build/runtime/catalog-fixtures"}={}) {
+export async function bindGenericCatalogItem({root=process.cwd(),item,slots,evidenceBinding=null,brandTokens,install=installHyperFramesCatalogItem,verifyFixture=verifyGenericCatalogFixture,renderWrapper,cacheDirectory="build/runtime/catalog-fixtures"}={}) {
   if(!item||item.tier!=="catalog")throw new Error("generic catalog binder requires a catalog-tier item");
-  const checked=validateCatalogSlots(item,slots);if(!checked.valid)throw new Error(`catalog-slot-contract-failed: ${checked.errors.join("; ")}`);
+  const checked=validateCatalogSlots(item,slots,evidenceBinding);if(!checked.valid)throw new Error(`catalog-slot-contract-failed: ${checked.errors.join("; ")}`);
   if(!brandTokens||typeof brandTokens!=="object"||Array.isArray(brandTokens))throw new Error("catalog-brand-contract-failed: brand token object is required");
   if(typeof install!=="function"||typeof verifyFixture!=="function")throw new Error("generic catalog binder requires on-demand installer and isolated fixture verifier");
-  const cacheKey=genericFixtureCacheKey(item,brandTokens),cacheRoot=path.resolve(root,cacheDirectory),cacheFile=path.join(cacheRoot,`${cacheKey}.json`),brandTokensHash=sha(JSON.stringify(brandTokens));
+  const cacheKey=genericFixtureCacheKey(item,brandTokens,slots),cacheRoot=path.resolve(root,cacheDirectory),cacheFile=path.join(cacheRoot,`${cacheKey}.json`),brandTokensHash=sha(JSON.stringify(brandTokens)),slotBindingsHash=sha(JSON.stringify(slots));
   if(!cacheRoot.startsWith(`${path.resolve(root)}${path.sep}`))throw new Error("catalog-cache-path-failed: fixture cache must remain inside project root");
   let fixture=fs.existsSync(cacheFile)?readJson(cacheFile):null;
-  if(!cacheProofIsCurrent(fixture,{root,item,cacheKey,brandTokensHash})){
+  if(!cacheProofIsCurrent(fixture,{root,item,cacheKey,brandTokensHash,slotBindingsHash})){
     const installed=await install({root,item});
     if(installed?.status!=="installed"||!Array.isArray(installed.files)||!installed.files.length)throw new Error("catalog-install-failed: CLI did not confirm installed registry files");
+    const registryContent=verifyCatalogRegistryFiles({root,item,files:installed.files});
     fixture=await verifyFixture({root,item,slots,brandTokens,installed,fixtureCacheKey:cacheKey,renderWrapper});
     if(!fixture||fixture.status!=="passed")throw new Error(`catalog-fixture-failed: ${fixture?.reason||"isolated GPU render did not pass"}`);
-    const installedFiles=installed.files.map(row=>typeof row==="string"?{path:row,sha256:fs.existsSync(path.join(root,row))?sha(fs.readFileSync(path.join(root,row))):null}:row);
+    const installedFiles=registryContent.files;
     const rootPath=path.resolve(root),installedFilesValid=installedFiles.every(row=>{
       if(!row?.path||!row.sha256||path.isAbsolute(row.path)||row.path.split(/[\\/]/).includes(".."))return false;
       const file=path.resolve(rootPath,row.path);
       return file.startsWith(`${rootPath}${path.sep}`)&&fs.existsSync(file)&&fs.statSync(file).isFile()&&sha(fs.readFileSync(file))===row.sha256;
     });
     if(!installedFilesValid)throw new Error("catalog-install-failed: installed files must be present and hash-bound inside the composition library");
-    fixture={...fixture,status:"passed",cacheKey,itemId:item.id,itemVersion:item.version,brandTokensHash,verifiedAt:new Date().toISOString(),installedFiles};
+    fixture={...fixture,status:"passed",cacheKey,itemId:item.id,itemVersion:item.version,brandTokensHash,slotBindingsHash,verifiedAt:new Date().toISOString(),installedFiles};
     atomicJson(cacheFile,fixture);
   }
-  return{itemId:item.id,tier:"catalog",version:item.version,slotContract:{schemaVersion:1,slots},fixtureCacheKey:cacheKey,fixtureStatus:"passed",installedFiles:fixture.installedFiles||[],brandTokens};
+  return{itemId:item.id,tier:"catalog",version:item.version,slotContract:{schemaVersion:1,slots},fixtureCacheKey:cacheKey,fixtureStatus:"passed",installedFiles:fixture.installedFiles||[],brandTokens,slotBindingsHash};
 }
 
 export function createIntegratedFallback({selectedItemId,reason,media,integratedItems=[]}={}) {
@@ -305,7 +411,7 @@ export async function bindOrFallbackCatalogItem(options={}) {
 export function createCatalogFixtureProject({root=process.cwd(),item,slots,brandTokens,installedFiles,targetDirectory="build/runtime/catalog-fixtures/projects"}={}) {
   if(!item||!Array.isArray(installedFiles)||!installedFiles.length)throw new Error("catalog-fixture-project: item and installed registry files are required");
   if(!/^[a-z0-9][a-z0-9-]*$/i.test(item.id))throw new Error("catalog-fixture-project: invalid registry item id");
-  const fixtureBase=path.resolve(root,targetDirectory), projectRoot=path.join(fixtureBase,`${item.id}-${genericFixtureCacheKey(item,brandTokens).slice(0,16)}`);
+  const fixtureBase=path.resolve(root,targetDirectory), projectRoot=path.join(fixtureBase,`${item.id}-${genericFixtureCacheKey(item,brandTokens,slots).slice(0,16)}`);
   if(!projectRoot.startsWith(`${fixtureBase}${path.sep}`))throw new Error("catalog-fixture-project: unsafe project directory");
   const repoRoot=path.resolve(root);
   if(fs.existsSync(projectRoot))fs.rmSync(projectRoot,{recursive:true,force:true});
@@ -327,7 +433,7 @@ export function createCatalogFixtureProject({root=process.cwd(),item,slots,brand
   const fixtureHtml=item.type==="block"
     ? `<main class="brand-fixture" style="${css}"><div data-composition-id="${escaped(item.id)}" data-composition-src="${escaped(path.relative(projectRoot,fixtureHtmlPath).replaceAll("\\","/"))}" data-start="0" data-duration="${Math.max(1,Number(slots.timing?.durationSec)||Number(slots.durationSec)||5)}" data-width="${item.integratedTreatment?.dimensions?.width||1920}" data-height="${item.integratedTreatment?.dimensions?.height||1080}" data-track-index="1"></div></main>`
     : `<main class="brand-fixture" style="${css}"><div class="registry-component">${html}</div></main>`;
-  fs.writeFileSync(path.join(projectRoot,"index.html"),`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:${escaped(tokens.background||"#111318")};color:${escaped(tokens.foreground||"#f4f4f1")};font-family:${escaped(tokens.fontFamily||"Inter, sans-serif")}}.brand-fixture{position:relative;width:1920px;height:1080px;overflow:hidden;background:${escaped(tokens.background||"#111318")};color:${escaped(tokens.foreground||"#f4f4f1")};font-family:${escaped(tokens.fontFamily||"Inter, sans-serif")};--accent:${escaped(tokens.accent||"#dca64b")};--brand-accent:${escaped(tokens.accent||"#dca64b")};${css}}</style></head><body>${fixtureHtml}</body></html>`);
+  fs.writeFileSync(path.join(projectRoot,"index.html"),`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data:; connect-src 'none'; img-src 'self' file: data:; media-src 'self' file: data:; frame-src 'self'; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:"><style>html,body{margin:0;background:${escaped(tokens.background||"#111318")};color:${escaped(tokens.foreground||"#f4f4f1")};font-family:${escaped(tokens.fontFamily||"Inter, sans-serif")}}.brand-fixture{position:relative;width:1920px;height:1080px;overflow:hidden;background:${escaped(tokens.background||"#111318")};color:${escaped(tokens.foreground||"#f4f4f1")};font-family:${escaped(tokens.fontFamily||"Inter, sans-serif")};--accent:${escaped(tokens.accent||"#dca64b")};--brand-accent:${escaped(tokens.accent||"#dca64b")};${css}}</style></head><body>${fixtureHtml}</body></html>`);
   fs.writeFileSync(path.join(projectRoot,"hyperframes.json"),JSON.stringify({width:1920,height:1080,fps:30,duration:Number(slots.timing?.durationSec)||Number(slots.durationSec)||8},null,2));
   fs.writeFileSync(path.join(projectRoot,"catalog-binding.json"),JSON.stringify({schemaVersion:1,itemId:item.id,itemVersion:item.version,slots,brandTokens,boundSlots:bound.boundSlots},null,2));
   return projectRoot;
@@ -348,7 +454,7 @@ export function bindStoryboardCatalogSelections({storyboard,index,profile,standa
     if(selected.tier==="catalog"){
       const binding=bindings[`${beat.id}:${selected.id}`]||bindings[selected.id];
       if(!binding||binding.fixtureStatus!=="passed"||binding.tier!=="catalog"||binding.version!==selected.version)throw new Error(`catalog-storyboard: generic item ${selected.id} has not been bound and fixture-verified`);
-      beat.media={...beat.media,catalogItem:{id:selected.id,version:selected.version,tier:"catalog",slots:binding.slotContract.slots,fixtureCacheKey:binding.fixtureCacheKey,fixtureStatus:binding.fixtureStatus},catalogReason:reason};
+      beat.media={...beat.media,catalogItem:{id:selected.id,version:selected.version,tier:"catalog",slots:binding.slotContract.slots,fixtureCacheKey:binding.fixtureCacheKey,fixtureStatus:binding.fixtureStatus,installedFiles:binding.installedFiles,brandTokens:binding.brandTokens},catalogReason:reason};
     }else{
       beat.media={...beat.media,catalogItem:{id:selected.id,version:selected.version,tier:"integrated"},catalogReason:reason};
     }

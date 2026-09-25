@@ -16,7 +16,7 @@ import path from "node:path";
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
 import { GATE_FILES_HARDCODED, hashGateFiles, pinGateManifest, resolveGateAuthority, verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
 import {computeEngineTreeHash, isEngineOwnedPath} from "./lib/engine_tree.mjs";
-import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
+import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, verifyProtectedCriticalSuite} from "./protected_validation_evidence.mjs";
 
 const ROOT = process.cwd();
 const finishInvocation=autoLogInvocation("production_mode.mjs", process.argv.slice(2));
@@ -59,6 +59,7 @@ if (argv.includes("--adopt-release")) {
     const engineTreeHash = computeEngineTreeHash(ROOT, "HEAD").hash;
     const evidence = readReleaseEvidence(ROOT, engineTreeHash);
     verifyAnnotatedReleaseEvidence(ROOT, evidence, {targetRef: "HEAD", requireAncestor: true});
+    const criticalSuite = verifyProtectedCriticalSuite(ROOT, evidence);
     const gateHashes = hashGateFiles(ROOT);
     const protectedFiles = Object.fromEntries(GATE_FILES_HARDCODED.filter(relative => isEngineOwnedPath(relative, ROOT)).map(relative => [relative, gateHashes[relative]]));
     validateProtectedValidationEvidence(evidence, {engineTreeHash, protectedFiles, requireReleaseRecord: true});
@@ -67,13 +68,13 @@ if (argv.includes("--adopt-release")) {
     const driftedProtected = GATE_FILES_HARDCODED.filter(relative => (prior?.files || {})[relative] !== gateHashes[relative]);
     if (!driftedProtected.length) {
       finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
-        outputSummary: `released engine ${engineTreeHash} validated; no protected gate drift required a re-pin`, metadata: {episode, engineTreeHash, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: gateAuthority.delegation.delegationId}});
+        outputSummary: `released engine ${engineTreeHash} validated; protected critical suite independently passed; no protected gate drift required a re-pin`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: gateAuthority.delegation.delegationId}});
       console.log(`release ${engineTreeHash} verified for ${episode}; protected gate baseline already matches, no re-pin needed`);
       process.exit(0);
     }
     const doc = pinGateManifest({reason: `Adopt released engine ${engineTreeHash.slice(0, 16)} after content-addressed validation.`, reapprove: true, validationEvidence: evidence, episode});
     finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
-      outputSummary: `released engine ${engineTreeHash} re-pinned ${driftedProtected.length} protected gate files`, metadata: {episode, engineTreeHash, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: doc.delegationId, affectedProtectedFiles: driftedProtected}});
+      outputSummary: `released engine ${engineTreeHash} re-pinned ${driftedProtected.length} protected gate files after protected critical suite replay`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: doc.delegationId, affectedProtectedFiles: driftedProtected}});
     console.log(`release ${engineTreeHash} adopted; ${driftedProtected.length} protected file(s) re-pinned with active delegated attribution`);
     process.exit(0);
   } catch (error) {

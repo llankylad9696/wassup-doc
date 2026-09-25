@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schemaVersion", "pinnedHyperFramesVersion", "items"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "pinnedHyperFramesVersion": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+    "items": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["itemVersion", "hyperframesVersion", "files"],
+        "properties": {
+          "itemVersion": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "hyperframesVersion": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+          "files": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

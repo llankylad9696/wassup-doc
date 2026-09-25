@@ -217,21 +217,24 @@
       "inputs": [
         "S05 transcript",
         "script.md",
-        "research queries/evidence",
-        "channel profile"
+        "channel profile",
+        "channel configured verified claims and sources",
+        "channel script standards"
       ],
       "outputs": [
-        "scripts/EP###/script.md",
         "scripts/EP###/narration.txt",
         "scripts/EP###/beats.json",
         "scripts/EP###/sources.json",
-        "scripts/EP###/pronunciations.json"
+        "scripts/EP###/pronunciations.json",
+        "scripts/EP###/authoring_manifest.json",
+        "metadata/EP###/youtube.md"
       ],
       "dependencies": [
         "S05"
       ],
       "orderingConstraints": [
-        "authored evidence precedes validation",
+        "evidence queries precede query planning; authored evidence precedes identity binding and validation",
+        "spoken paragraphs and visual intent stay separate",
         "no source fabrication"
       ],
       "parallelizableWith": [],

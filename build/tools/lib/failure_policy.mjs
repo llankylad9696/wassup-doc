@@ -31,7 +31,7 @@ export function validateFailurePolicy(policy) {
     }
   }
   const transient = policy.classes.transient;
-  if (transient?.action !== "backoff" || !(transient.baseMs > 0) || transient.maxMs < transient.baseMs || !(transient.maxAttempts > 0) || !(transient.circuitProbeMs > 0) || transient.jitterRatio < 0 || transient.jitterRatio > 1) {
+  if (transient?.action !== "backoff" || !(transient.baseMs > 0) || transient.maxMs < transient.baseMs || !(transient.maxAttempts > 0) || !Number.isInteger(transient.maxCircuitProbes) || transient.maxCircuitProbes < 1 || transient.maxCircuitProbes > 5 || !(transient.circuitProbeMs > 0) || transient.jitterRatio < 0 || transient.jitterRatio > 1) {
     throw new Error("failure taxonomy transient policy is malformed");
   }
   if (policy.classes.infrastructure?.action !== "wait-for-environment-change" || !Array.isArray(policy.classes.infrastructure.environmentPaths) || !Array.isArray(policy.classes.infrastructure.environmentVariables)) throw new Error("failure taxonomy infrastructure policy is malformed");
@@ -40,6 +40,7 @@ export function validateFailurePolicy(policy) {
   const creative = policy.classes["creative-quality"];
   if (creative?.route !== "W62" || !Number.isInteger(creative.maxRounds) || creative.maxRounds < 1 || creative.maxRounds > 3 || !creative.taskByStage || typeof creative.taskByStage !== "object" || Array.isArray(creative.taskByStage) || Object.entries(creative.taskByStage).some(([stage, task]) => !/^S\d{2}$/.test(stage) || typeof task !== "string" || !task.trim())) throw new Error("failure taxonomy creative-quality policy is malformed");
   if (policy.classes["policy-rights"]?.humanRequired !== true) throw new Error("failure taxonomy policy/rights failures must require human review");
+  if (policy.classes["control-flow"]?.action !== "preserve-stage-route" || !Number.isInteger(policy.classes["control-flow"].maxRetriesPerStageEpisode) || policy.classes["control-flow"].maxRetriesPerStageEpisode < 0 || policy.classes["control-flow"].maxRetriesPerStageEpisode > 1) throw new Error("failure taxonomy control-flow retry ceiling is malformed");
   return policy;
 }
 
@@ -127,5 +128,42 @@ export function environmentFingerprint({root = process.cwd(), inputFingerprint =
     return {name, present: typeof value === "string" && value.length > 0, sha256: typeof value === "string" && value.length ? crypto.createHash("sha256").update(value).digest("hex") : null};
   });
   const value = {schemaVersion: 1, inputFingerprint: inputFingerprint || null, inputs, environmentVariables};
+  return {sha256: crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex"), inputs, environmentVariables};
+}
+
+function withoutObservationTimes(value) {
+  if (Array.isArray(value)) return value.map(withoutObservationTimes);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !/^(?:generatedAt|updatedAt|checkedAt|observedAt|lastCheckedAt|timestamp|recordedAt|createdAt)$/i.test(key))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, child]) => [key, withoutObservationTimes(child)]));
+}
+
+export function dependencyFingerprint({root = process.cwd(), policy = loadFailurePolicy(root)} = {}) {
+  const paths = [...new Set([
+    ...policy.classes.infrastructure.environmentPaths,
+    "build/config/review_gateway_policy.json",
+    "build/config/provider_rate_limits.json",
+    "build/runtime/provider_rate_limit_state.json",
+    "build/runtime/maintenance/daily_report.json",
+  ])].sort();
+  const inputs = paths.map(relative => {
+    const file = path.join(root, relative);
+    try {
+      const bytes = fs.readFileSync(file);
+      let content;
+      try { content = withoutObservationTimes(JSON.parse(bytes.toString("utf8"))); }
+      catch { content = bytes.toString("base64"); }
+      return {path: relative.replaceAll("\\", "/"), present: true, sha256: crypto.createHash("sha256").update(typeof content === "string" ? content : JSON.stringify(content)).digest("hex")};
+    } catch (error) {
+      return {path: relative.replaceAll("\\", "/"), present: false, error: error?.code || "unreadable"};
+    }
+  });
+  const environmentVariables = policy.classes.infrastructure.environmentVariables.map(name => {
+    const value = process.env[name];
+    return {name, present: typeof value === "string" && value.length > 0, sha256: typeof value === "string" && value.length ? crypto.createHash("sha256").update(value).digest("hex") : null};
+  });
+  const value = {schemaVersion: 1, inputs, environmentVariables};
   return {sha256: crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex"), inputs, environmentVariables};
 }

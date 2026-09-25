@@ -138363,5 +138363,15 @@
     "outputSummary": "",
     "prevHash": "c57e05190859cd6df69eaf4d922047d18133b2b84a29408206aaa763efd6f702",
     "entryHash": "ac43affc3aff32fdf1b43a70d92018b6a360a8c3f1cd113bb7baf782421b5273"
+  },
+  {
+    "tool": "build_delegation.mjs --revoke",
+    "args_summary": "--revoke --reason EP002 and Grocery Verdict retired by the user (2026-09-25); the engine repo holds no episode delegation — channel projects hold their own",
+    "startedAt": "2026-09-25T20:27:25.880Z",
+    "finishedAt": "2026-09-25T20:27:25.976Z",
+    "exitCode": 0,
+    "outputSummary": "build delegation build-aced74c0-1859-4a38-b555-62a0733f16ba revoked",
+    "prevHash": "ac43affc3aff32fdf1b43a70d92018b6a360a8c3f1cd113bb7baf782421b5273",
+    "entryHash": "91459cff973361f483fba06f87c94ce806842f7f33cd1e5c14a17a7816d4cb3f"
   }
 ]

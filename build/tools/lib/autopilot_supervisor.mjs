@@ -10,7 +10,7 @@ import { consumeThenEvict, ensureDiskBudget, loadDiskBudgetConfig, recipeAwareHa
 import { spawnSync } from "node:child_process";
 import { inspectGateIntegrity, GATE_FILES, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import {changedFingerprintPaths, committedInputChangesAfterFailure, computeStageInputFingerprint, lastCommittedChangeAt} from "./stage_input_fingerprint.mjs";
-import {environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError} from "./failure_policy.mjs";
+import {dependencyFingerprint, environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError} from "./failure_policy.mjs";
 import {adoptedEngineRelease, markRepairRetry, readRepairQueue, writeAutomaticRepairOrder} from "./automatic_repair.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
@@ -22,6 +22,7 @@ import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
 import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, reconcileWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
+import {scriptAuthoringIdentityStatus} from "../validate_script_package.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { loadEnv } from "./env.mjs";
 import { geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_client.mjs";
@@ -159,11 +160,12 @@ export function classifyStaleStage(stage, config) {
     if (explicit && (candidate.id === explicit || candidate.cause === explicit)) return true;
     const matches = Array.isArray(candidate.match) ? candidate.match : [];
     return matches.some(token => reason.includes(staleText(token)));
-  }) || config.default;
+  }) || (stage.id === "S06" ? causes.find(candidate => candidate?.workflow === "declared-stage-workflow") : null) || config.default;
   return {
     id: String(selected.id || (selected === config.default ? "unclassified-stale" : "stale")),
     class: String(selected.class || "c").toLowerCase(),
     rebuildSafe: selected.rebuildSafe === true,
+    workflow: selected.workflow || null,
     action: String(selected.action || config.default.action || "Inspect the current stale evidence and provide the required action."),
     steps: Array.isArray(selected.steps) ? selected.steps.map(step => ({...step})) : [],
     reason: stage.reason || "completed stage evidence is stale",
@@ -1078,6 +1080,28 @@ export function completeQualityGapRecovery(qualityRecovery, completedStageIds = 
 }
 const INPUT_ENVELOPE_MAX_BYTES=512*1024;
 const textInput=/\.(?:json|md|txt|srt|vtt|csv|ya?ml|mjs|js|ts|tsx|jsx|css|html)$/i;
+export function resolveWorkflowInputs(root,inputs,episode) {
+  const profileFile=path.join(root,"build/intelligence/channel_profile.json");
+  let profile={};
+  try { profile=json(profileFile); } catch {}
+  const fields={
+    "{channelProfile.research.claimsFile}":profile?.research?.claimsFile,
+    "{channelProfile.research.sourcesFile}":profile?.research?.sourcesFile,
+    "{channelProfile.channel_standards_file}":profile?.channel_standards_file || profile?.channelStandardsFile,
+  };
+  return (inputs||[]).flatMap(value=>{
+    const raw=String(value);
+    if(Object.hasOwn(fields,raw)) {
+      const candidate=String(fields[raw]||"").trim().replaceAll("\\","/");
+      if(!candidate)return [];
+      if(path.isAbsolute(candidate)||candidate.includes(":")||candidate.split("/").some(part=>!part||part==="."||part==="..")) throw new Error(`unsafe S06 research input path ${candidate}`);
+      const target=path.resolve(root,candidate),base=path.resolve(root);
+      if(target!==base&&!target.startsWith(`${base}${path.sep}`)) throw new Error(`S06 research input escapes channel project: ${candidate}`);
+      return [candidate];
+    }
+    return [raw.replaceAll("EP###",String(episode||""))];
+  });
+}
 export function inputEvidenceEnvelope(root,inputs,episode,{maxBytes=INPUT_ENVELOPE_MAX_BYTES}={}) {
   const seen=new Map(), evidence=[]; let used=0,requiresFileAccess=false;
   for(const relative of inputs || []) {
@@ -1873,7 +1897,7 @@ export function validateReasoningSidecars({root = process.cwd(), task, result, c
   } catch { return {ok: false, paths: []}; }
   return {ok: true, paths: paths.filter(p => changedSet.has(p))};
 }
-export function taskFor(step, stage, job, jobDir, model) {
+export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
   const artifacts = [...new Set([
     ...(step.artifacts || []),
     ...(step.artifact ? [step.artifact] : []),
@@ -1894,9 +1918,7 @@ export function taskFor(step, stage, job, jobDir, model) {
       schemaRequired: true,
       paths: artifacts,
       instruction: typeof step.instruction === "string" ? step.instruction : null,
-      authoritativeInputs: (step.inputs || []).map((x) =>
-        String(x).replaceAll("EP###", job.episode),
-      ),
+      authoritativeInputs: resolveWorkflowInputs(root, step.inputs || [], job.episode),
       constraints: Array.isArray(step.constraints) ? step.constraints : [],
       role: reviewer ? "independent reviewer" : "producer",
       noFabrication:
@@ -2038,12 +2060,16 @@ export function classifyPackageFailure(result, step) {
   if (result?.status === 75 && step?.packageScript === "media:review:llm") return "provider-retryable";
   if (step?.kind === "startup-mode") return "engine-not-ready";
   if (step?.kind === "provider-preflight") return "provider-retryable";
-  if (
-    /(validator|verifier|deterministic-review-verifier)/i.test(
-      String(step?.kind || ""),
-    )
-  )
-    return "episode-repairable";
+  let typedClassification = result?.failureClassification || String(result?.stdout || result?.stderr || "").match(/(?:^|\r?\n)FAILURE_CLASSIFICATION=([a-z0-9_-]+)(?:\r?\n|$)/i)?.[1];
+  if (!typedClassification && step?.kind === "deterministic-review-verifier" && typeof result?.classification === "string") {
+    try {
+      const typed = resolveFailureClassification(result.classification);
+      if (["policy-rights", "creative-quality"].includes(typed.class)) typedClassification = result.classification;
+    } catch { /* an unlisted process claim is not canonical verifier evidence */ }
+  }
+  if (typeof typedClassification === "string" && /^[a-z0-9_-]+$/i.test(typedClassification)) return typedClassification;
+  if (step?.kind === "deterministic-validator") return "episode-repairable";
+  if (/(validator|verifier|deterministic-review-verifier)/i.test(String(step?.kind || ""))) return "nonretryable";
   return "nonretryable";
 }
 
@@ -4825,11 +4851,12 @@ export class AutopilotSupervisor {
           const providerEligibleAt = Date.parse(statePatch.deferredWorker?.nextEligibleAt || "") || 0;
           const circuitOpen = attempt >= resolved.policy.maxAttempts;
           const repeatedHalfOpenFailure = circuitOpen && sameFailure && priorDisposition.halfOpenProbe === true;
+          const circuitProbeCount = Math.max(0, Number(priorDisposition.circuitProbeCount) || 0);
           const nextEligibleAt = circuitOpen
             ? repeatedHalfOpenFailure ? null : new Date(this.now() + resolved.policy.circuitProbeMs).toISOString()
             : new Date(Math.max(policyEligibleAt, providerEligibleAt)).toISOString();
           statePatch.status = circuitOpen ? "blocked-transient-circuit" : "claimed";
-          statePatch.failureDisposition = {...statePatch.failureDisposition, failureIdentity, attempt, nextEligibleAt, halfOpenProbe: repeatedHalfOpenFailure, ...(circuitOpen ? {circuitFingerprint: environmentFingerprint({root: this.root, policy: failurePolicy}).sha256} : {}), unblockCondition: circuitOpen ? (repeatedHalfOpenFailure ? "provider-health or environment fingerprint changes; identical retries remain stopped" : "one bounded circuit probe becomes eligible after cooldown") : "bounded exponential backoff elapses"};
+          statePatch.failureDisposition = {...statePatch.failureDisposition, failureIdentity, attempt, nextEligibleAt, halfOpenProbe: repeatedHalfOpenFailure, circuitProbeCount, ...(circuitOpen ? {circuitFingerprint: dependencyFingerprint({root: this.root, policy: failurePolicy}).sha256} : {}), unblockCondition: circuitOpen ? "bounded provider circuit probe requires cooldown or a changed dependency fingerprint" : "bounded exponential backoff elapses"};
           if (!circuitOpen) statePatch.deferredWorker = {...(statePatch.deferredWorker || {}), status: "deferred-rate-limit", nextEligibleAt, deferClass: statePatch.deferredWorker?.deferClass || resolved.classification, reason: statePatch.failure.message || "transient dependency failure", recordedAt: this.timestamp()};
           else statePatch.deferredWorker = null;
         } else if (resolved.class === "infrastructure") {
@@ -5093,7 +5120,7 @@ export class AutopilotSupervisor {
         const nextEligibleAt = Date.parse(request.nextEligibleAt || "");
         if (Number.isFinite(nextEligibleAt) && nextEligibleAt > this.now()) return {status: "blocked-creative-author-decision", nextEligibleAt: request.nextEligibleAt, reason: "W62 route cooldown has not elapsed"};
         if (request.circuitOpen) {
-          const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
+          const currentHealth = dependencyFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
           if (currentHealth === request.circuitFingerprint) return {status: "blocked-creative-author-decision", nextEligibleAt: null, reason: "W62 provider health is unchanged after the bounded route circuit"};
         }
         const routed = this.executeW62FailureDecision({dir, job, queue: request});
@@ -5117,10 +5144,13 @@ export class AutopilotSupervisor {
     if (resolved.class === "transient" && state.status === "blocked-transient-circuit") {
       const nextEligibleAt = state.failureDisposition?.nextEligibleAt;
       const policy = loadFailurePolicy(this.root);
-      const currentHealthFingerprint = environmentFingerprint({root: this.root, policy}).sha256;
+      const maxCircuitProbes = policy.classes.transient.maxCircuitProbes;
+      const currentHealthFingerprint = dependencyFingerprint({root: this.root, policy}).sha256;
       if (nextEligibleAt && Date.parse(nextEligibleAt) > this.now()) return {status: "blocked-transient-circuit", nextEligibleAt, reason: "bounded provider circuit probe cooldown has not elapsed"};
       if (!nextEligibleAt && currentHealthFingerprint === state.failureDisposition?.circuitFingerprint) return {status: "blocked-transient-circuit", nextEligibleAt: null, reason: "provider health and environment fingerprint are unchanged after the one circuit probe"};
-      this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, failureDisposition: {...(state.failureDisposition || {}), halfOpenProbe: true}, lastProgressStage: failure.stage});
+      const probeCount = Number(state.failureDisposition?.circuitProbeCount) || 0;
+      if (probeCount >= maxCircuitProbes) return {status: "blocked-transient-circuit", nextEligibleAt: null, reason: `provider circuit probe ceiling exhausted (${probeCount}/${maxCircuitProbes})`};
+      this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, failureDisposition: {...(state.failureDisposition || {}), circuitProbeCount: probeCount + 1, halfOpenProbe: true}, lastProgressStage: failure.stage});
       return null;
     }
     if (resolved.class === "transient" && !state.failureDisposition?.failureIdentity) {
@@ -5177,6 +5207,7 @@ export class AutopilotSupervisor {
     }
 
     const retryLimit = failureDisposition.policy.maxRetriesPerStageEpisode;
+    if (!Number.isInteger(retryLimit) || retryLimit < 0) return null;
     const storedCounter = state.counters?.[stageId] || {};
     const retryIdentity = stage.retryIdentity || null;
     const counters = retryIdentity && storedCounter.retryIdentity !== retryIdentity
@@ -5408,12 +5439,15 @@ export class AutopilotSupervisor {
       return stop("stale-reconciliation-provider-budget", cause.action, `${before.id} stale cause ${cause.id} requires paid/provider work but no existing budget or authorization covers it`);
     if (cause.class === "a" && cause.rebuildSafe !== true)
       return stop("stale-reconciliation-unsafe-rebuild", "Approve a deterministic rebuild-safe producer in the staleness class table before retrying.", `${before.id} cause ${cause.id} is class a but rebuildSafe is disabled`);
+    const declaredWorkflow = cause.workflow === "declared-stage-workflow";
     const steps = cause.steps || [];
-    if (!steps.length)
+    if (!steps.length && !declaredWorkflow)
       return stop("stale-reconciliation-no-producer", cause.action, `${before.id} cause ${cause.id} declares no producer steps`);
     if (cause.class === "a" && steps.some(step => !DETERMINISTIC_STALENESS_KINDS.has(String(step?.kind || ""))))
       return stop("stale-reconciliation-unsafe-step", "Correct the class table so class-a reconciliation contains deterministic/provider-free steps only.", `${before.id} cause ${cause.id} contains a non-deterministic step`);
-    if (typeof this.executor.runPackage !== "function")
+    if (declaredWorkflow && (!(before.persistentSupervisor?.workflow || before.outerSupervisor?.workflow)?.length || before.id !== "S06"))
+      return stop("stale-reconciliation-no-producer", cause.action, `${before.id} has no declared workflow for stale reconciliation`);
+    if (!declaredWorkflow && typeof this.executor.runPackage !== "function")
       return stop("stale-reconciliation-executor-unavailable", "Use an executor that exposes the declared stage producer package route.", `${before.id} stale producer executor is unavailable`);
 
     // Seal the one-shot attempt before invoking any producer. If a child exits after consuming
@@ -5430,6 +5464,29 @@ export class AutopilotSupervisor {
       },
     });
     const beforeHashes = hashBoundEvidence(this.root, before, job.episode), executed = [];
+    if (declaredWorkflow) {
+      const identity = scriptAuthoringIdentityStatus({root: this.root, episode: job.episode});
+      if (identity.current) {
+        const step = {id: "script-validate", kind: "deterministic-validator", packageScript: "script:validate", args: [job.episode]},
+          validation = this.executor.runPackage({root: this.root, episode: job.episode, stage: before, step, script: step.packageScript, args: step.args, env: {}});
+        if (!validation?.ok) return {handled: true, result: {...validation, ok: false, stage: before.id, staleReconciliation: {stage: before.id, cause: cause.id, costClass: cause.class, validationOnly: true}}};
+        executed.push({id: step.id, kind: step.kind, packageScript: step.packageScript, ok: true});
+      } else {
+      const basis = {stage: before.id, cause: cause.id, errors: identity.errors};
+      const workflowRetry = {kind: "s06-authoring-input-drift", reason: "S06 authoring evidence is missing or stale", details: basis, id: sha256Object({stage: "S06", kind: "s06-authoring-input-drift", basis})};
+      const result = this.executeWorkflow(before, job, dir, policy, {workflowRetry});
+      if (!result?.ok) return {handled: true, result: {...result, staleReconciliation: {stage: before.id, cause: cause.id, costClass: cause.class, workflow: true}}};
+      executed.push(...(result.runs || result.reasoningRuns || []).map(run => ({id: run.step || run.stepId || run.packageScript || run.kind, kind: run.kind || null, packageScript: run.packageScript || null, ok: true})));
+      }
+      const afterHashes = hashBoundEvidence(this.root, before, job.episode);
+      try {
+        recordAutoReconciled(this.root, {episode: job.episode, reconciledStage: before.id, cause: cause.id, costClass: cause.class, reason: before.reason, beforeHashes, afterHashes, steps: executed, supervisorRunId: this.instanceId, details: {rebuildSafe: true, workflow: "declared-stage-workflow", policy: STALENESS_CONFIG_RELATIVE}});
+      } catch (error) {
+        return stop("stale-reconciliation-journal-failed", "Repair the stage journal before retrying; producer output is not trusted without a reconciliation record.", `auto-reconciled journal event could not be recorded: ${error.message}`);
+      }
+      this.persist(dir, job, {staleReconciliation: {status: "completed", stage: before.id, cause: cause.id, costClass: cause.class, reason: before.reason, beforeHashes, afterHashes, completedAt: this.timestamp()}});
+      return {handled: true, result: {ok: true, progressed: true, autoReconciled: true, staleReconciliation: {stage: before.id, cause: cause.id, costClass: cause.class, workflow: true, beforeHashes, afterHashes, steps: executed}}};
+    }
     for (const declaredStep of steps) {
       const step = {...declaredStep};
       if (!step.packageScript) return stop("stale-reconciliation-no-producer", cause.action, `${before.id} stale step ${step.id || "unknown"} has no packageScript`);
@@ -5799,7 +5856,7 @@ export class AutopilotSupervisor {
       }
     }
   }
-  executeWorkflow(stage, job, dir, policy) {
+  executeWorkflow(stage, job, dir, policy, {workflowRetry: workflowRetryOverride = null} = {}) {
     const model = resolveReasoningModel(this.root, policy),
       runs = [],
       contract = stage.persistentSupervisor || stage.outerSupervisor,
@@ -5825,10 +5882,25 @@ export class AutopilotSupervisor {
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
       : null);
     const workflowStage = stage.id || stage.stageRunnerName || "workflow";
-    let retryCause = workflowRetryCauseForStage(job, stage);
+    let retryCause = workflowRetryOverride || workflowRetryCauseForStage(job, stage);
     const priorWorkflowStore = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}),
-      liveWorkflowOrders = Object.values(priorWorkflowStore.orders).filter(order =>
-        order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage && [WorkOrderState.PENDING, WorkOrderState.READY, WorkOrderState.CLAIMED, WorkOrderState.DEFERRED].includes(order.status)),
+      priorStageOrders = Object.values(priorWorkflowStore.orders).filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage),
+      activeStageOrders = priorStageOrders.filter(order => [WorkOrderState.PENDING, WorkOrderState.READY, WorkOrderState.CLAIMED, WorkOrderState.DEFERRED].includes(order.status));
+    if (stage.id === "S06" && !activeStageOrders.length && scriptAuthoringIdentityStatus({root: this.root, episode: job.episode}).current) {
+      const step = {id: "validate-script-evidence", kind: "deterministic-validator", packageScript: "script:validate", args: [job.episode]},
+        validation = this.executor.runPackage?.({root: this.root, episode: job.episode, stage, step, script: step.packageScript, args: step.args, env: {}});
+      if (!validation?.ok) return {ok: false, classification: validation?.classification || "episode-repairable", error: validation?.error || "current S06 authoring identity failed script:validate", validationOnly: true};
+      return {ok: true, validationOnly: true, reasoningRuns: [{kind: "workflow-package", step: step.id, packageScript: step.packageScript, validationOnly: true}]};
+    }
+    if (stage.id === "S06" && !retryCause && priorStageOrders.length && !activeStageOrders.length) {
+      const identity = scriptAuthoringIdentityStatus({root: this.root, episode: job.episode});
+      if (!identity.current) {
+        const basis = {stage: "S06", errors: identity.errors};
+        retryCause = {kind: "s06-authoring-input-drift", reason: "S06 authoring outputs are missing or stale", details: basis, id: sha256Object({stage: "S06", kind: "s06-authoring-input-drift", basis})};
+      }
+    }
+    const supersedingS06Retry = stage.id === "S06" && retryCause && ["input-change", "s06-authoring-input-drift"].includes(retryCause.kind),
+      liveWorkflowOrders = supersedingS06Retry ? [] : activeStageOrders,
       liveGenerations = new Set(liveWorkflowOrders.map(order => JSON.stringify({retry: order.inputs?.workflowRetry || null, recoveryToken: order.inputs?.recoveryToken || null})));
     if (liveGenerations.size > 1) return {ok: false, classification: "workflow-order-not-ready", error: `multiple live workflow generations exist for ${workflowStage}`};
     if (liveWorkflowOrders.length) {
@@ -5994,8 +6066,9 @@ export class AutopilotSupervisor {
         if (!route || route.adapter !== taskModel?.adapter || route.model !== taskModel?.model || route.adapter !== "codex-router" || route.model !== "gpt-5.6-luna")
           return {ok: false, classification: "routing-policy-violation", error: `implementation-lane step ${step.id} must match the configured local Codex Router/Luna route`};
       }
-      const task = taskFor(step, stage, job, dir, taskModel);
-      const inputEnvelope=inputEvidenceEnvelope(this.root,step.inputs || [],job.episode);
+      const resolvedInputs = resolveWorkflowInputs(this.root, step.inputs || [], job.episode);
+      const task = taskFor({...step, inputs: resolvedInputs}, stage, job, dir, taskModel, this.root);
+      const inputEnvelope=inputEvidenceEnvelope(this.root,resolvedInputs,job.episode);
       task.inputEvidence=inputEnvelope.evidence;
       task.requiresFileAccess=inputEnvelope.requiresFileAccess;
       task.embeddedInputBytes=inputEnvelope.embeddedBytes;
@@ -8037,7 +8110,8 @@ export class AutopilotSupervisor {
       const staleReconciliation = this.reconcileStaleBoundary({dir, job, before, policy});
       if (staleReconciliation?.stop) return staleReconciliation.stop;
       const staleRecovery = before.state === "COMPLETED_STALE" ? before.staleRecovery : null,
-        staleEvidenceReady = staleRecovery?.requiresExistingEvidence === true && (before.evidence || []).every(relative =>
+        staleEvidenceReady = staleRecovery?.requiresExistingEvidence === true &&
+          (staleRecovery.requiresCurrentInputs !== true || scriptAuthoringIdentityStatus({root: this.root, episode: job.episode}).current) && (before.evidence || []).every(relative =>
           fs.existsSync(path.join(this.root,String(relative).replaceAll("EP###",job.episode))));
       if (staleReconciliation?.result) {
         result = staleReconciliation.result;

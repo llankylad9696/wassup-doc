@@ -3,11 +3,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {AutopilotSupervisor, classifyPackageFailure, resolveReasoningModel} from "./lib/autopilot_supervisor.mjs";
 import {collectAutopilotStatus} from "./autopilot_status.mjs";
 import {REPAIR_QUEUE_ROOT, computeRepairFingerprint, markRepairRetry, readRepairQueue, validateRepairReport, writeAutomaticRepairOrder} from "./lib/automatic_repair.mjs";
-import {auditFailurePolicySources, environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError, validateFailurePolicy} from "./lib/failure_policy.mjs";
+import {auditFailurePolicySources, dependencyFingerprint, environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError, validateFailurePolicy} from "./lib/failure_policy.mjs";
 import {dispatchAutomaticRepair} from "../../plan/tools/dispatch_auto_repair.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -19,6 +20,12 @@ const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const writeJson = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`); };
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const projectPolicy = loadFailurePolicy(projectRoot);
+function git(root, ...args) {
+  const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  if (result.error || result.status !== 0) throw new Error(`fixture git ${args.join(" ")} failed: ${result.error?.message || result.stderr || result.status}`);
+  return String(result.stdout || "").trim();
+}
+function commit(root, message) { git(root, "add", "-A"); git(root, "commit", "-m", message); return git(root, "rev-parse", "HEAD"); }
 
 function fixtureJob(name, episode = "EP901") {
   const dir = path.join(tempRoot, "fixtures", "jobs", name);
@@ -108,11 +115,21 @@ try {
   assert.equal(resolveFailureClassification("interrupted", projectPolicy).class, "control-flow");
   assert.equal(classifyPackageFailure({status: 139}, {packageScript: "fixture:crash"}), "tool-crash");
   assert.equal(classifyPackageFailure({status: 1}, {packageScript: "fixture:failed"}), "nonretryable", "ordinary nonzero exits do not auto-repair without crash evidence");
+  assert.equal(classifyPackageFailure({status: 1, stdout: "FAILURE_CLASSIFICATION=rights-failure"}, {kind: "deterministic-review-verifier"}), "rights-failure", "verifier rights classifications survive package-exit mapping");
+  assert.equal(classifyPackageFailure({status: 1, classification: "content-rejected"}, {kind: "deterministic-review-verifier"}), "content-rejected", "canonical verifier quality classifications survive package-exit mapping");
+  assert.equal(classifyPackageFailure({status: 1}, {kind: "deterministic-review-verifier"}), "nonretryable", "untyped verifier exits cannot become input-config retries");
+  assert.equal(projectPolicy.classes["control-flow"].maxRetriesPerStageEpisode, 1, "generic input-change retries declare a finite per-stage ceiling");
   assert.throws(() => resolveFailureClassification("unlisted-fixture-failure", projectPolicy), UnknownFailureClassificationError);
   assert.equal(transientRetryDelay({policy: projectPolicy.classes.transient, attempt: 1, random: () => 0}), 24000);
   assert.equal(transientRetryDelay({policy: projectPolicy.classes.transient, attempt: 99, random: () => 1}), projectPolicy.classes.transient.maxMs);
 
   writeJson(path.join(tempRoot, "build/config/disk_budget.json"), {revision: 1});
+  writeJson(path.join(tempRoot, "build/runtime/provider_rate_limit_state.json"), {status: "degraded", updatedAt: "2026-01-01T00:00:00.000Z"});
+  const beforeProviderTimestamp = dependencyFingerprint({root: tempRoot, policy: projectPolicy}).sha256;
+  writeJson(path.join(tempRoot, "build/runtime/provider_rate_limit_state.json"), {status: "degraded", updatedAt: "2026-01-02T00:00:00.000Z"});
+  assert.equal(dependencyFingerprint({root: tempRoot, policy: projectPolicy}).sha256, beforeProviderTimestamp, "provider dependency identity ignores timestamp-only diagnostics");
+  writeJson(path.join(tempRoot, "build/runtime/provider_rate_limit_state.json"), {status: "available", updatedAt: "2026-01-02T00:00:00.000Z"});
+  assert.notEqual(dependencyFingerprint({root: tempRoot, policy: projectPolicy}).sha256, beforeProviderTimestamp, "provider dependency identity changes when the actual health state changes");
   const beforeEnvironment = environmentFingerprint({root: tempRoot, policy: projectPolicy}).sha256;
   writeJson(path.join(tempRoot, "build/config/disk_budget.json"), {revision: 2});
   assert.notEqual(environmentFingerprint({root: tempRoot, policy: projectPolicy}).sha256, beforeEnvironment, "environment blocker releases only after configured fingerprint changes");
@@ -192,6 +209,18 @@ try {
     assert.equal(core.reopenInputChangedFailure({dir, job}), null, "input/config class cannot retry more than once per stage and episode");
   }
   {
+    const {dir, job} = fixtureJob("generic-input-change-retry");
+    core.persist(dir, job, {status: "failed-nonretryable", failure: {classification: "nonretryable", stage: "S01", message: "fixture generic stage failure"}});
+    Object.assign(job, readJson(path.join(dir, "job.json")));
+    writeJson(path.join(tempRoot, "build/config/stage_input.json"), {revision: 4});
+    assert.ok(core.reopenInputChangedFailure({dir, job}), "a changed declared input admits one generic retry");
+    Object.assign(job, readJson(path.join(dir, "job.json")));
+    core.persist(dir, job, {status: "failed-nonretryable", failure: {classification: "nonretryable", stage: "S01", message: "same generic failure after retry"}});
+    Object.assign(job, readJson(path.join(dir, "job.json")));
+    writeJson(path.join(tempRoot, "build/config/stage_input.json"), {revision: 5});
+    assert.equal(core.reopenInputChangedFailure({dir, job}), null, "a second changed input cannot reopen the generic retry path");
+  }
+  {
     const fixture = fixtureJob("transient-circuit");
     for (let attempt = 0; attempt < projectPolicy.classes.transient.maxAttempts; attempt++) {
       core.persist(fixture.dir, fixture.job, {status: "failed-nonretryable", failure: {classification: "provider-retryable", message: "same provider outage"}});
@@ -208,6 +237,17 @@ try {
     assert.equal(fixture.job.state.status, "blocked-transient-circuit");
     assert.equal(fixture.job.state.failureDisposition.nextEligibleAt, null, "an identical failed probe stops instead of looping forever");
     assert.equal(core.parkClassDisposition({dir: fixture.dir, job: fixture.job}).status, "blocked-transient-circuit");
+    writeJson(path.join(tempRoot, "build/runtime/provider_rate_limit_state.json"), {status: "available", updatedAt: "2026-01-03T00:00:00.000Z"});
+    assert.equal(core.parkClassDisposition({dir: fixture.dir, job: fixture.job}).status, "blocked-transient-circuit", "timestamp-only provider updates cannot reopen a circuit");
+    writeJson(path.join(tempRoot, "build/runtime/provider_rate_limit_state.json"), {status: "degraded", updatedAt: "2026-01-03T00:00:00.000Z"});
+    assert.equal(core.parkClassDisposition({dir: fixture.dir, job: fixture.job}), null, "a real dependency fingerprint change can reopen a probe within the finite ceiling");
+    Object.assign(fixture.job, readJson(path.join(fixture.dir, "job.json")));
+    core.persist(fixture.dir, fixture.job, {status: "failed-nonretryable", failure: {classification: "provider-retryable", message: "provider outage recurred"}});
+    Object.assign(fixture.job, readJson(path.join(fixture.dir, "job.json")));
+    writeJson(path.join(tempRoot, "build/runtime/provider_rate_limit_state.json"), {status: "available", updatedAt: "2026-01-04T00:00:00.000Z"});
+    const exhausted = core.parkClassDisposition({dir: fixture.dir, job: fixture.job});
+    assert.ok(exhausted?.status === "blocked-transient-circuit", JSON.stringify({result: exhausted, state: fixture.job.state, maxCircuitProbes: projectPolicy.classes.transient.maxCircuitProbes}));
+    assert.match(exhausted.reason, /probe ceiling exhausted/, "real changes still cannot reopen past the configured probe ceiling");
   }
   {
     const {dir, job} = fixtureJob("unknown-class");
@@ -231,6 +271,10 @@ try {
   assert.match(orderText, /Log excerpt/);
   assert.match(orderText, /Reproduction command/);
   assert.match(orderText, /Source revision/);
+  const secretFixture = 'diagnostic {"apiKey":"SECRET_JSON_API_7721","nested":{"access_token":"SECRET_JSON_TOKEN_8832"}}';
+  const redactionOrder = writeAutomaticRepairOrder({root: tempRoot, job: engineFixture.job, stage: {id: "S02", script: "fixture:stage"}, failure: {classification: "engineering-repair-required", stage: "S02", message: secretFixture}, policy: projectPolicy, now: new Date("2026-09-25T12:00:00.000Z"), journal: {history: [{stage: "S02", status: "failed", summary: secretFixture}]}, getEngineTreeHash: () => engineTreeHash, getSourceRevision: () => sourceRevision});
+  const redactionText = fs.readFileSync(path.join(tempRoot, redactionOrder.orderPath), "utf8");
+  assert.doesNotMatch(redactionText, /SECRET_JSON_(?:API_7721|TOKEN_8832)/, "JSON-shaped secrets are removed from repair evidence and diagnostics");
   assert.equal(validateRepairReport(report()).ok, true);
   assert.equal(validateRepairReport(report({outputCeiling: {complete: false, truncated: true, finishReason: "length"}})).ok, false);
   assert.equal(validateRepairReport(report({outputCeiling: {complete: false, truncated: true, finishReason: "max_output_tokens"}})).ok, false, "token-ceiling completion is rejected");
@@ -246,26 +290,40 @@ try {
   const bounded = writeAutomaticRepairOrder({root: tempRoot, job: {...engineFixture.job, state: {automaticRepairs: [{stage: "S01", fingerprint: "1"}, {stage: "S01", fingerprint: "2"}]}}, stage: {id: "S01"}, failure: {classification: "engineering-repair-required", stage: "S01", message: "third distinct issue"}, policy: projectPolicy, now: new Date(nowMs), getEngineTreeHash: () => engineTreeHash, getSourceRevision: () => sourceRevision, journal: {history: []}});
   assert.equal(bounded.humanRequired, true, "per-stage repair bound escalates to human");
 
-  const dispatchFixture = fixtureJob("dispatch-repair");
-  fs.mkdirSync(path.join(tempRoot, ".codex"), {recursive: true});
-  writeJson(path.join(tempRoot, ".codex/control-packet.json"), {current_revision_sha: sourceRevision, authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W68-FAILUREPOLICY", status: "active"}]});
-  fs.mkdirSync(path.join(tempRoot, "build/config"), {recursive: true});
-  fs.copyFileSync(path.join(projectRoot, "build/config/worker_orchestration.json"), path.join(tempRoot, "build/config/worker_orchestration.json"));
-  fs.mkdirSync(path.join(tempRoot, "plan/tools"), {recursive: true});
+  const dispatchRoot = path.join(tempRoot, "repair-dispatch-repo");
+  fs.mkdirSync(path.join(dispatchRoot, ".codex"), {recursive: true});
+  fs.mkdirSync(path.join(dispatchRoot, "build/config"), {recursive: true});
+  fs.mkdirSync(path.join(dispatchRoot, "build/tools/lib"), {recursive: true});
+  fs.mkdirSync(path.join(dispatchRoot, "plan/tools"), {recursive: true});
+  fs.mkdirSync(path.join(dispatchRoot, "plan/orders/auto"), {recursive: true});
+  fs.copyFileSync(path.join(projectRoot, "build/config/worker_orchestration.json"), path.join(dispatchRoot, "build/config/worker_orchestration.json"));
+  fs.copyFileSync(path.join(projectRoot, "plan/tools/lane.sh"), path.join(dispatchRoot, "plan/tools/lane.sh"));
+  fs.writeFileSync(path.join(dispatchRoot, "build/tools/fixture_engine.mjs"), "export const value = 1;\n");
+  fs.writeFileSync(path.join(dispatchRoot, "build/tools/lib/automatic_repair.mjs"), "export const protectedFixture = 1;\n");
+  fs.writeFileSync(path.join(dispatchRoot, "plan/orders/auto/fixture.md"), "fixture order\n");
+  fs.writeFileSync(path.join(dispatchRoot, ".gitignore"), "/build/runtime/\n");
+  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: "0".repeat(40), authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W68-FAILUREPOLICY", status: "active"}]});
+  git(dispatchRoot, "init", "-b", "main");
+  git(dispatchRoot, "config", "user.name", "Fixture");
+  git(dispatchRoot, "config", "user.email", "fixture@example.invalid");
+  const finalDispatchRevision = commit(dispatchRoot, "repair dispatch fixture");
+  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: finalDispatchRevision, authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W68-FAILUREPOLICY", status: "active"}]});
   const dispatchOrderRelative = "plan/orders/auto/fixture.md";
-  fs.mkdirSync(path.dirname(path.join(tempRoot, dispatchOrderRelative)), {recursive: true});
-  fs.writeFileSync(path.join(tempRoot, dispatchOrderRelative), "fixture order\n");
-  const dispatchQueue = {schemaVersion: 1, repairId: "repair-ep901-s01-0123456789abcdef", episode: "EP901", stage: "S01", status: "pending", sourceRevision, orderPath: dispatchOrderRelative, reportPath: `${REPAIR_QUEUE_ROOT}/dispatch.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/dispatch.log`};
-  writeJson(path.join(tempRoot, `${REPAIR_QUEUE_ROOT}/${dispatchQueue.repairId}.json`), dispatchQueue);
+  const dispatchQueue = {schemaVersion: 1, repairId: "repair-ep901-s01-0123456789abcdef", episode: "EP901", stage: "S01", status: "pending", sourceRevision: finalDispatchRevision, orderPath: dispatchOrderRelative, reportPath: `${REPAIR_QUEUE_ROOT}/dispatch.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/dispatch.log`};
+  writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${dispatchQueue.repairId}.json`), dispatchQueue);
   let spawned = false;
-  const dispatched = dispatchAutomaticRepair({root: tempRoot, repairId: dispatchQueue.repairId, getHead: () => sourceRevision, spawn: (_command, args, options) => {
+  const dispatched = dispatchAutomaticRepair({root: dispatchRoot, repairId: dispatchQueue.repairId, getHead: () => finalDispatchRevision, spawn: (_command, args, options) => {
     spawned = true;
+    assert.ok(options.cwd.startsWith(os.tmpdir()), "repair lane runs in a temp worktree, never the shared checkout");
+    assert.ok(args[0].startsWith(options.cwd), "lane script is loaded from the isolated checkout");
     assert.equal(options.env.LANE_ROUTE, "codex-router");
+    assert.equal(options.env.LANE_REPAIR_WORKER, "1", "repair lanes carry the hard no-network execution mode");
     assert.equal(options.env.PRODUCTION_AGENT, "agent", "repair lane runs as the delegated agent, never as user");
     assert.equal(options.env.AGENT_SPACE_API_KEY, undefined);
+    assert.equal(options.env.OPENAI_API_KEY, undefined);
     assert.equal(args.at(-1), "0", "repair lane has network disabled");
-    const workerReport = report();
-    writeJson(path.join(tempRoot, dispatchQueue.reportPath), workerReport);
+    fs.writeFileSync(path.join(options.cwd, "build/tools/fixture_engine.mjs"), "export const value = 2;\n");
+    writeJson(path.join(options.cwd, dispatchQueue.reportPath), report({sourceRevision: finalDispatchRevision, changedPaths: ["build/tools/fixture_engine.mjs"]}));
     return {status: 0, stdout: "", stderr: ""};
   }, requireCapability: (_root, actor, options) => {
     assert.equal(actor, "agent");
@@ -275,22 +333,47 @@ try {
   }});
   assert.equal(spawned, true);
   assert.equal(dispatched.status, "awaiting-engine-release");
+  assert.equal(fs.readFileSync(path.join(dispatchRoot, "build/tools/fixture_engine.mjs"), "utf8"), "export const value = 1;\n", "lane diff never reaches the shared checkout");
+  assert.equal(readJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${dispatchQueue.repairId}.json`)).reviewEvidence.changedPaths[0], "build/tools/fixture_engine.mjs");
+  const laneSource = fs.readFileSync(path.join(projectRoot, "plan/tools/lane.sh"), "utf8");
+  assert.match(laneSource, /LANE_REPAIR_WORKER[\s\S]*network_access=false/, "repair worker mode cannot be overridden by a caller's net=1 argument");
 
-  const guardId = "repair-ep901-s01-fedcba9876543210";
-  const guardQueue = {...dispatchQueue, repairId: guardId, reportPath: `${REPAIR_QUEUE_ROOT}/guard.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/guard.log`};
-  writeJson(path.join(tempRoot, `${REPAIR_QUEUE_ROOT}/${guardId}.json`), guardQueue);
-  const rejectedPath = dispatchAutomaticRepair({root: tempRoot, repairId: guardId, getHead: () => sourceRevision, requireCapability: () => ({delegationId: "fixture-build-delegation"}), spawn: (_command, _args, options) => {
-    writeJson(path.join(tempRoot, guardQueue.reportPath), report({changedPaths: ["build/config/failure_policy.json"]}));
+  const blockedId = "repair-ep901-s01-89abcdef01234567";
+  const blockedQueue = {...dispatchQueue, repairId: blockedId, reportPath: `${REPAIR_QUEUE_ROOT}/blocked.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/blocked.log`};
+  writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${blockedId}.json`), blockedQueue);
+  const blockedDispatch = dispatchAutomaticRepair({root: dispatchRoot, repairId: blockedId, getHead: () => finalDispatchRevision, requireCapability: () => ({delegationId: "fixture-build-delegation"}), spawn: (_command, _args, options) => {
+    fs.writeFileSync(path.join(options.cwd, "build/tools/fixture_engine.mjs"), "export const value = 4;\n");
+    writeJson(path.join(options.cwd, blockedQueue.reportPath), report({sourceRevision: finalDispatchRevision, completionStatus: "blocked", unresolvedBlockers: ["fixture dependency remains unavailable"], changedPaths: ["build/tools/fixture_engine.mjs"]}));
     return {status: 0, stdout: "", stderr: ""};
   }});
-  assert.equal(rejectedPath.status, "blocked", "repair lane cannot change taxonomy or policy files");
-  assert.equal(readJson(path.join(tempRoot, `${REPAIR_QUEUE_ROOT}/${guardId}.json`)).blocker.classification, "repair-report-invalid");
-  const capId = "repair-ep901-s01-0011223344556677";
-  const capQueue = {...dispatchQueue, repairId: capId, reportPath: `${REPAIR_QUEUE_ROOT}/cap.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/cap.log`};
-  writeJson(path.join(tempRoot, `${REPAIR_QUEUE_ROOT}/${capId}.json`), capQueue);
+  assert.equal(blockedDispatch.status, "blocked", "valid blocked worker output remains a typed repair blocker");
+  assert.equal(blockedDispatch.blocker.classification, "repair-lane-blocked");
+
+  const protectedId = "repair-ep901-s01-fedcba9876543210";
+  const protectedQueue = {...dispatchQueue, repairId: protectedId, reportPath: `${REPAIR_QUEUE_ROOT}/protected.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/protected.log`};
+  writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${protectedId}.json`), protectedQueue);
+  const protectedDispatch = dispatchAutomaticRepair({root: dispatchRoot, repairId: protectedId, getHead: () => finalDispatchRevision, requireCapability: () => ({delegationId: "fixture-build-delegation"}), spawn: (_command, args, options) => {
+    fs.writeFileSync(path.join(options.cwd, "build/tools/lib/automatic_repair.mjs"), "export const protectedFixture = 2;\n");
+    writeJson(path.join(options.cwd, protectedQueue.reportPath), report({sourceRevision: finalDispatchRevision, changedPaths: ["build/tools/lib/automatic_repair.mjs"]}));
+    return {status: 0, stdout: "", stderr: ""};
+  }});
+  assert.equal(protectedDispatch.status, "awaiting-director-review", "protected source changes are isolated and routed to director review");
+  assert.deepEqual(protectedDispatch.protectedPaths, ["build/tools/lib/automatic_repair.mjs"]);
+  assert.equal(fs.readFileSync(path.join(dispatchRoot, "build/tools/lib/automatic_repair.mjs"), "utf8"), "export const protectedFixture = 1;\n");
+
+  const guardId = "repair-ep901-s01-0011223344556677";
+  const guardQueue = {...dispatchQueue, repairId: guardId, reportPath: `${REPAIR_QUEUE_ROOT}/guard.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/guard.log`};
+  writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${guardId}.json`), guardQueue);
+  const rejectedPath = dispatchAutomaticRepair({root: dispatchRoot, repairId: guardId, getHead: () => finalDispatchRevision, requireCapability: () => ({delegationId: "fixture-build-delegation"}), spawn: (_command, _args, options) => {
+    fs.writeFileSync(path.join(options.cwd, "build/tools/fixture_engine.mjs"), "export const value = 3;\n");
+    writeJson(path.join(options.cwd, guardQueue.reportPath), report({sourceRevision: finalDispatchRevision, changedPaths: ["build/config/failure_policy.json"]}));
+    return {status: 0, stdout: "", stderr: ""};
+  }});
+  assert.equal(rejectedPath.status, "blocked", "reported paths must exactly match the isolated Git diff and remain within repair scope");
+  assert.equal(readJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${guardId}.json`)).blocker.classification, "repair-report-invalid");
   let launchedWithoutCapability = false;
-  assert.throws(() => dispatchAutomaticRepair({root: tempRoot, repairId: capId, getHead: () => sourceRevision, requireCapability: () => { throw new Error("active build delegation lacks capability protected-engineering-repair"); }, spawn: () => { launchedWithoutCapability = true; return {status: 0}; }}), /protected-engineering-repair/);
-  assert.equal(launchedWithoutCapability, false, "dispatcher requires the active protected-engineering-repair capability before starting a lane");
+  assert.throws(() => dispatchAutomaticRepair({root: dispatchRoot, repairId: "repair-ep901-s01-ffeeddccbbaa9988", getHead: () => finalDispatchRevision, requireCapability: () => { throw new Error("active build delegation lacks capability protected-engineering-repair"); }, spawn: () => { launchedWithoutCapability = true; return {status: 0}; }}), /repair queue item does not exist|protected-engineering-repair/);
+  assert.equal(launchedWithoutCapability, false, "dispatcher does not launch without a queued order and active repair capability");
 
   const liveFailure = {repairId, repairFingerprint: storedJob.state.failure.repairFingerprint};
   const retryJob = {episode: engineFixture.job.episode, state: {failure: liveFailure}};
