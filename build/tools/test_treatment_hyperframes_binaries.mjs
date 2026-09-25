@@ -42,8 +42,11 @@ const override = resolveHyperframesBinaries({
 assert.deepEqual(override, resolved, "preconfigured absolute binary paths must be respected");
 
 const chapter = fs.readFileSync(path.join(ROOT, "build", "tools", "render_chapter.mjs"), "utf8");
-assert.match(chapter, /\["hyperframes",\s*"render"[\s\S]*?"--gpu"[\s\S]*?withHyperframesSpawnOptions\(/);
-assert.match(chapter, /\["hyperframes",\s*"check"[\s\S]*?withHyperframesSpawnOptions\(/);
+// W77 routes every chapter HyperFrames call through runHyperFrames (catalog chapters use a
+// network-isolated CLI); render must still pass --gpu and both calls carry the spawn options.
+assert.match(chapter, /runHyperFrames\(chDir,\s*\["render"[\s\S]*?"--gpu"[\s\S]*?withHyperframesSpawnOptions\(/, "chapter render keeps --gpu through the shared spawn options");
+assert.match(chapter, /runHyperFrames\(d,\s*\["check"[\s\S]*?withHyperframesSpawnOptions\(/, "chapter check carries the shared spawn options");
+assert.match(chapter, /function runHyperFrames[\s\S]*?sh\("npx", \["hyperframes", \.\.\.commandArgs\]/, "non-catalog chapters still use the audited npx hyperframes shim");
 const fixture = fs.readFileSync(path.join(ROOT, "build", "tools", "render_treatment_fixture.mjs"), "utf8");
 assert.match(fixture, /"render",\s*COMPOSITION_DIR[\s\S]*?"--gpu"[\s\S]*?withHyperframesSpawnOptions\(/);
 assert.match(fixture, /"doctor",\s*"--json"[\s\S]*?withHyperframesSpawnOptions\(/);

@@ -8,9 +8,9 @@ import {spawnSync} from "node:child_process";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {validateScriptPackage, writeScriptAuthoringManifest, scriptAuthoringIdentityStatus} from "./validate_script_package.mjs";
 
-  const sourceChannel=path.resolve(process.cwd(),"..","channels","titanic-works"),
-  sourceResearch=path.join(sourceChannel,"research","channels","engineering-megaprojects"),
-  sourceVideo1=path.join(sourceResearch,"video1"),
+  // Committed Video 1 fixture (build/fixtures/video1_s06): the test never reads a live channel.
+  const fixtureDir=path.resolve(process.cwd(),"build","fixtures","video1_s06"),
+
   tempRoot=fs.mkdtempSync(path.join(os.tmpdir(),"s06-video1-authoring-")),
   episode=`EP${"7".repeat(3)}`, sourceEpisode=["EP","001"].join(""), researchRel="research/channels/engineering-megaprojects/video1",
   put=(relative,value)=>{const file=path.join(tempRoot,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));return file;},
@@ -56,14 +56,14 @@ function nearestTimes(rows,transcript){
 }
 
 try{
-  assert(fs.existsSync(sourceChannel),`Video 1 source channel missing at ${sourceChannel}`);
-  const scriptFile=copy(path.join(sourceChannel,"scripts",sourceEpisode,"script.md"),`scripts/${episode}/script.md`);
-  copy(path.join(sourceVideo1,"script","final_v7_engine.md"),`${researchRel}/script/final_v7_engine.md`);
-  const transcriptFile=copy(path.join(sourceChannel,"videos",sourceEpisode,"build","transcript","audio.json"),`videos/${episode}/build/transcript/audio.json`);
-  copy(path.join(sourceVideo1,"claims.json"),`${researchRel}/claims.json`);
-  copy(path.join(sourceVideo1,"sources.json"),`${researchRel}/sources.json`);
-  const standardsFile=copy(path.join(sourceResearch,"channel_standards.json"),"research/channels/engineering-megaprojects/channel_standards.json");
-  const sourceProfile=JSON.parse(fs.readFileSync(path.join(sourceChannel,"build","intelligence","channel_profile.json"),"utf8"));
+  assert(fs.existsSync(fixtureDir),`Video 1 S06 fixture missing at ${fixtureDir}`);
+  const scriptFile=copy(path.join(fixtureDir,"script.md"),`scripts/${episode}/script.md`);
+  copy(path.join(fixtureDir,"final_v7_engine.md"),`${researchRel}/script/final_v7_engine.md`);
+  const transcriptFile=copy(path.join(fixtureDir,"audio.json"),`videos/${episode}/build/transcript/audio.json`);
+  copy(path.join(fixtureDir,"claims.json"),`${researchRel}/claims.json`);
+  copy(path.join(fixtureDir,"sources.json"),`${researchRel}/sources.json`);
+  const standardsFile=copy(path.join(fixtureDir,"channel_standards.json"),"research/channels/engineering-megaprojects/channel_standards.json");
+  const sourceProfile=JSON.parse(fs.readFileSync(path.join(fixtureDir,"channel_profile.json"),"utf8"));
   sourceProfile.channel_id="s06-video1-fixture";
   sourceProfile.channel_name="S06 Video 1 fixture";
   sourceProfile.channel_standards_file=path.relative(tempRoot,standardsFile).replaceAll("\\","/");
