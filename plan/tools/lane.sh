@@ -55,7 +55,11 @@ agent_space_unavailable() {
 # Codex subscription quota exhausted (user 2026-09-25: "if my codex cli runs out of quota obviously
 # route everything through agent space for all things sol Luna Astra").
 codex_quota_exhausted() {
-  grep -qiE "usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit" "$log"
+  grep -qiE "usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit|401 Unauthorized|Incorrect API key" "$log"
+}
+# Agent.Space transport drop (websocket closed / reconnect exhausted) is usually transient (2026-09-26).
+agent_space_transient() {
+  grep -qE "Reconnecting... 5/5|stream disconnected before completion|websocket closed by server" "$log"
 }
 run_codex_or_agent_space() {
   run_codex_subscription; local rc=$?
@@ -83,6 +87,10 @@ fi
 route=agent-space
 if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
   run_agent_space; status=$?
+  if [ $status -ne 0 ] && agent_space_transient && ! grep -qE "^exec$|succeeded in|apply patch" "$log"; then
+    echo "[lane] agent-space transport dropped before any work; retrying Agent.Space in 90s" >> "$log"
+    sleep 90; run_agent_space; status=$?
+  fi
   if [ $status -ne 0 ] && agent_space_unavailable; then
     echo "[lane] agent-space unavailable before any work; falling back to the Codex subscription" >> "$log"
     route=codex-subscription; run_codex_subscription; status=$?
