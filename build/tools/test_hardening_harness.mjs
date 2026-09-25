@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 
 const root = process.cwd();
 const workflowFile = path.join(root, ".github", "workflows", "full-project-hardening.yml");
@@ -46,7 +47,11 @@ assert.match(workflow, /verify_project_hardening\.mjs --critical/);
 assert.match(workflow, /git status --porcelain=v1 --untracked-files=all/, "every regression lane must prove source cleanliness");
 
 assert.match(verifier, /process\.exit\(1\)/, "discovered failures must fail the workflow");
-assert.match(verifier, /\^test_\.\*\\\.mjs\$/i, "full offline verification must discover test entrypoints rather than keep a stale hand list");
+// Discovery moved into lib/hardening_test_catalog.mjs (W75): the verifier must delegate to it and
+// the catalog must still discover test_*.mjs entrypoints rather than keep a stale hand list.
+const hardeningCatalog = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "lib", "hardening_test_catalog.mjs"), "utf8");
+assert.match(verifier, /discoverHardeningTests\(ROOT\)/, "full offline verification must use the shared test discovery");
+assert.match(hardeningCatalog, /\^test_\.\*\\\.mjs\$/i, "full offline verification must discover test entrypoints rather than keep a stale hand list");
 assert.match(verifier, /test_execution_blueprint\.mjs/);
 assert.match(verifier, /--temp-map-projection/);
 assert.match(verifier, /test_worker_scheduler_failure\.mjs/, "the worker failure boundary must remain in explicit critical/stress coverage");
