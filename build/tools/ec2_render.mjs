@@ -21,6 +21,7 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {loadEnv} from "./lib/env.mjs";
 import {chapterFingerprint,sha256File} from "./lib/render_fingerprint.mjs";
 import {resolveEpisodeMode,sliceBasename} from "./lib/episode_mode.mjs";
 verifyGateIntegrity("ec2_render.mjs");
@@ -67,10 +68,8 @@ if (!Number.isFinite(timeoutMin) || timeoutMin <= 0) {
 }
 if (!chaptersDir) { console.error("usage: ec2_render.mjs <chaptersDir> [--all] [--chapter <id>] [--timeout-min N]"); process.exit(2); }
 
-const AWS_PROFILE = (() => {
-  const env = fs.readFileSync(path.join(ROOT, ".env"), "utf8");
-  return env.match(/^AWS_PROFILE=(.+)$/m)?.[1]?.trim();
-})();
+const resolvedEnv = {...loadEnv(ROOT), ...process.env};
+const AWS_PROFILE = resolvedEnv.AWS_PROFILE;
 const awsEnv = { ...process.env, AWS_PROFILE, AWS_REGION: REGION };
 
 function aws(args) {

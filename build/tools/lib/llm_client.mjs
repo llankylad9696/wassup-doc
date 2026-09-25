@@ -208,10 +208,10 @@ export function freeFirstRouteForTask(root, task = {}, availableLanes = [], opti
   return selectFreeFirstRoute({root, task, availableLanes, ...options});
 }
 
-function readCache(file) {
+export function readCache(file, {persistent = false, nowMs = Date.now()} = {}) {
   try {
     const stat = fs.statSync(file);
-    if (Date.now() - stat.mtimeMs > CACHE_TTL_MS) return null;
+    if (!persistent && nowMs - stat.mtimeMs > CACHE_TTL_MS) return null;
     const doc = JSON.parse(fs.readFileSync(file, "utf8"));
     return doc?.schemaVersion === CACHE_SCHEMA_VERSION ? doc.result : null;
   } catch {
@@ -457,6 +457,26 @@ export function appendSpendLedger(root, entry) {
   withSpendLedgerLock(root, () => {
     fs.appendFileSync(journal, `${JSON.stringify(entry)}\n`, "utf8");
     spendLedgerCache.delete(root);
+  });
+}
+
+export function reserveCreativeCall(root, {episode, taskName, maxCalls} = {}) {
+  const key = String(episode || "").trim().toUpperCase();
+  const task = String(taskName || "").trim();
+  const ceiling = Number(maxCalls);
+  if (!/^EP\d{3}$/.test(key) || !task || !Number.isInteger(ceiling) || ceiling < 1) {
+    return {ok: false, errorClass: "creative-call-budget-invalid", reason: "creative call budget needs EP###, taskName, and a positive integer ceiling"};
+  }
+  return withSpendLedgerLock(root, () => {
+    const entries = readSpendEntriesLocked(root);
+    const used = entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task).length;
+    if (used >= ceiling) return {ok: false, errorClass: "creative-call-ceiling", reason: `${task} used ${used}/${ceiling} authorized Opus calls for ${key}`};
+    const reservationId = crypto.randomUUID();
+    const {dir, journal} = spendLedgerFiles(root);
+    fs.mkdirSync(dir, {recursive: true});
+    fs.appendFileSync(journal, `${JSON.stringify({at: new Date().toISOString(), task, episode: key, provider: "claude-local", model: "claude-opus-5-5", creativeCallReservation: true, reservationId, maxCalls: ceiling, outcome: "reserved"})}\n`, "utf8");
+    spendLedgerCache.delete(root);
+    return {ok: true, reservationId, used: used + 1, maxCalls: ceiling};
   });
 }
 
@@ -1630,6 +1650,9 @@ export async function runLlmTask(root, taskName, input = {}) {
     if (preflightReason) return typedFailure({errorClass: "preflight-rejected", reason: preflightReason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, outputBudget: outputBudget.budget, routeProvenance: resolvedRoute});
   }
 
+  const creativeBudget = input.creativeCallBudget;
+  if (creativeBudget && (String(creativeBudget.taskName || taskName) !== taskName || resolvedRoute.requestedProvider !== "claude-local" || resolvedRoute.requestedModel !== "claude-opus-5-5")) return typedFailure({errorClass: "creative-call-budget-invalid", reason: "creative call budget must match the policy-pinned Claude Opus task route", completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
+
   const episode = input.episode || "";
   const ceilingUsd = Number(routing.ceilings?.perEpisodeUsd || 0);
   if (episode && ceilingUsd > 0) {
@@ -1662,7 +1685,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   // typed evidence contract (notably action-required video windows).  This is deliberately
   // per-call: the shared cache remains useful for ordinary contextual/image work, while a
   // stale 0/0 temporal answer can never suppress the provider request that must replace it.
-  const cached = input.disableCache ? null : readCache(file);
+  const cached = input.disableCache ? null : readCache(file, {persistent: Boolean(input.creativeCallBudget)});
   if (cached) {
     const cachedAuthored = cached.authoredBy || {};
     const exactCacheUsable = dispatch.explicit && resolvedRoute.dispatchSeal
@@ -1711,6 +1734,13 @@ export async function runLlmTask(root, taskName, input = {}) {
       authorizationRequired: true,
       routeProvenance: {...resolvedRoute, actualResolvedProvider: null, actualResolvedModel: null, providerProjectKeyBucket: null},
     });
+  }
+
+  // Reserve only after the exact input-hash cache and dispatch-authority checks. A resume or
+  // rejected dispatch spends no slot; a crash after transport cannot erase a sent attempt.
+  if (creativeBudget) {
+    const reservation = reserveCreativeCall(root, {episode, taskName, maxCalls: creativeBudget.maxCalls});
+    if (!reservation.ok) return typedFailure({errorClass: reservation.errorClass, reason: reservation.reason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
   }
 
   let result;

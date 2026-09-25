@@ -347,6 +347,7 @@
       "requires": [
         "S08"
       ],
+      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-media-plan-intent"], "implementation": "deterministic media-plan generator and census/source validators"},
       "evidence": [
         "build/media_plan.json"
       ],
@@ -356,6 +357,21 @@
         "classification": "persistent-supervisor-owned-stage",
         "reason": "A media plan is authored and then canonically validated.",
         "workflow": [
+          {
+            "id": "author-media-plan-intent",
+            "kind": "author",
+            "owner": "creative-author",
+            "creativeAuthorTask": "creative-media-plan-intent-draft",
+            "artifact": "build/media_plan_creative_intent.json",
+            "inputs": [
+              "scripts/EP###/script.md",
+              "scripts/EP###/beats.json",
+              "videos/EP###/build/transcript/audio.json",
+              "build/config/domain_strategies.json",
+              "build/intelligence/channel_profile.json"
+            ],
+            "instruction": "Author a complete media-plan intent for every canonical script beat: visualIntent, mustShow, mustAvoid, evidenceIntent, and rationale. Do not choose providers, tiers, timing, citations, or fabricate evidence. Return strict JSON with schemaVersion, episode, and beats[]."
+          },
           {
             "id": "author-media-plan",
             "kind": "deterministic-producer",
@@ -367,6 +383,19 @@
             "inputs": [
               "scripts/EP###/script.md",
               "videos/EP###/build/transcript/audio.json"
+            ]
+          },
+          {
+            "id": "bind-media-plan-intent",
+            "kind": "deterministic-validator",
+            "packageScript": "media:plan:bind-intent",
+            "args": [
+              "EP###"
+            ],
+            "inputs": [
+              "build/media_plan_creative_intent.json",
+              "build/media_plan.json",
+              "scripts/EP###/beats.json"
             ]
           },
           {
@@ -821,6 +850,7 @@
       ],
       "next": "S20",
       "independentReview": true,
+      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-music-plan"], "implementation": "Codex/deterministic plan validation, generation routing, and attested application"},
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
@@ -829,7 +859,8 @@
           {
             "id": "author-music-plan",
             "kind": "author",
-            "owner": "outer-supervisor",
+            "owner": "creative-author",
+            "creativeAuthorTask": "creative-music-plan-draft",
             "artifact": "build/music_plan.json",
             "inputs": [
               "scripts/EP###/script.md",
@@ -909,6 +940,7 @@
       ],
       "next": "S21",
       "independentReview": true,
+      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-generated-sfx-plan-if-needed"], "implementation": "Codex/deterministic plan validation and conditional generation"},
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
@@ -917,7 +949,8 @@
           {
             "id": "author-generated-sfx-plan-if-needed",
             "kind": "author",
-            "owner": "outer-supervisor",
+            "owner": "creative-author",
+            "creativeAuthorTask": "creative-sfx-plan-draft",
             "artifact": "build/sfx_generation_plan.json",
             "inputs": [
               "scripts/EP###/beats.json",
@@ -1000,6 +1033,7 @@
         "hyperframes-creative"
       ],
       "requiredSkillsNote": "Enforced (not advisory) via build/config/storyboard_intelligence.json workflow.requiredRevisionSkills/requiredReviewSkills -- storyboard_cycle.mjs hard-refuses a revision/review whose skillsInvoked[] omits either. 2026-07-19 hardening: this was previously an empty-array no-op.",
+      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-storyboard-revision"], "implementation": "Luna/deterministic census binder, revision envelope, cycle submission, and lock", "independentReviewer": "fresh claude-local storyboard-review-draft run; storyboard_cycle enforces authorRunId != reviewerRunId"},
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
@@ -1018,8 +1052,17 @@
           {
             "id": "author-storyboard-revision",
             "kind": "author",
-            "owner": "outer-supervisor",
+            "owner": "creative-author",
+            "creativeAuthorTask": "creative-storyboard-intent-draft",
             "artifact": "build/storyboard/outer_supervisor_revision.json",
+            "optionalInputs": [
+              "build/storyboard/outer_supervisor_revision.json",
+              "build/storyboard/outer_supervisor_review.json"
+            ],
+            "artifacts": [
+              "build/storyboard/outer_supervisor_creative_intent.json",
+              "build/storyboard/outer_supervisor_revision.json"
+            ],
             "inputs": [
               "build/storyboard/outer_supervisor_scaffold.json",
               "build/storyboard/outer_supervisor_editorial_scaffold.json",
@@ -1039,11 +1082,11 @@
               "production/FORMAT_DNA.json",
               "build/config/storyboard_intelligence.json"
             ],
-            "instruction": "Write the exact storyboard_cycle revision-input envelope: revisionSummary, resolvesFindingIds, required skillsInvoked, and storyboard. Start from the deterministic scaffold. On repair, change only decisions required by every finding in the prior review; preserve all census media/timing bindings and never invent sources. Complete the editorial scaffold with channel-appropriate sourced copy. If the prior review is clean, do not rewrite the artifact because the cycle must lock."
+            "instruction": "First author a creative storyboard intent document with one entry per scaffold beat: intent, treatment, mediaPreference using current census allocation/candidate ids, timingNote, rationale, and heroMoment. Then bind only those decisions into the exact revision envelope. Preserve every census media/file/type/timing binding, keep all beat ids, and never invent sources. Any preference that cannot bind exactly is a typed conflict; request a bounded Opus decision and never silently substitute. Include revisionSummary, resolvesFindingIds, and required skillsInvoked. If prior review is clean, do not write another revision."
           },
           {
             "id": "submit-storyboard-revision",
-            "kind": "producer",
+            "kind": "deterministic-validator",
             "packageScript": "storyboard:cycle",
             "args": [
               "--submit-revision",
@@ -1258,6 +1301,7 @@
       ],
       "evidence": [
         "build/semantic_qa_pass.json",
+        "build/creative_qa_pass.json",
         "build/semantic_qa/EP###/review_sheet.json",
         "videos/EP###/standards_audit.json"
       ],
@@ -1265,6 +1309,7 @@
       "nextMeaning": "rerun guarded assembly; slice/render reuse valid fingerprints, visual QA verifies semantic evidence, then concat and ytmeta continue",
       "independentReview": true,
       "owner": "independent-outer-supervisor-reviewer",
+      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-final-creative-qa-verdict"], "implementation": "Gemini independently judges frames; deterministic verifier hash-binds accept/reject before S25"},
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
@@ -1291,6 +1336,28 @@
             "args": [
               "EP###",
               "--verify"
+            ]
+          },
+          {
+            "id": "author-final-creative-qa-verdict",
+            "kind": "author",
+            "owner": "creative-author",
+            "creativeAuthorTask": "creative-final-qa-verdict",
+            "artifact": "build/creative_qa_verdict_draft.json",
+            "inputs": [
+              "build/semantic_qa_pass.json",
+              "build/semantic_qa/EP###/review_sheet.json",
+              "build/storyboard/final.json",
+              "videos/EP###/standards_audit.json"
+            ],
+            "instruction": "Independently decide accept or reject for current creative intent after Gemini frame QA has passed. Bind the verdict to exact current input hashes and identify specific residual creative issues. Return strict JSON {schemaVersion,episode,verdict,summary,issues[]} only. Never convert failed/missing Gemini evidence into acceptance."
+          },
+          {
+            "id": "verify-final-creative-qa-verdict",
+            "kind": "deterministic-validator",
+            "packageScript": "creative-qa:verify",
+            "args": [
+              "EP###"
             ]
           },
           {

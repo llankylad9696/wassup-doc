@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolveProjectIdentity } from "../../engine/runtime/engine_pipeline.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
-import { loadEnv } from "./lib/env.mjs";
+import { credentialStatuses, loadEnv, resolveEngineRoot, resolveEnvFile, resolveSkillsRoot } from "./lib/env.mjs";
 import { runDaily } from "./maintenance_daily.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -52,7 +52,12 @@ function fixtureRepo() {
 }
 
 const fixture = fixtureRepo();
+const previousEngineEnvFile = process.env.ENGINE_ENV_FILE;
+delete process.env.ENGINE_ENV_FILE;
 try {
+  const providerRegistry = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "provider_registry.json"), "utf8"));
+  const credentialKeys = [...new Set([...providerRegistry.providers.filter(provider => provider.required).flatMap(provider => provider.keys), "ASSEMBLYAI_API_KEY"])];
+  write(path.join(fixture.root, ".env"), ["TEST_CHANNEL_KEY=fixture-placeholder", ...credentialKeys.map(key => `${key}=fixture-placeholder`), ""].join("\n"));
   const channelDir = path.join(fixture.parent, "channels", "space-explainer");
   const init = JSON.parse(run(ROOT, process.execPath, [INIT, "--engine-root", fixture.root, "--channel", "space-explainer", "--name", "Space Explainer", "--domain", "space-explainer", "--dir", channelDir, "--from-branch", "codex/astra"]));
   assert.equal(init.status, "created");
@@ -85,8 +90,19 @@ try {
   }
   assert.deepEqual(fs.readdirSync(path.join(channelDir, "production", "jobs")), []);
   assert.equal(fs.readdirSync(path.join(channelDir, "scripts")).some(name => /^EP\d+$/i.test(name)), false, "episode script directories must start empty");
-  assert.equal(loadEnv(channelDir).TEST_CHANNEL_KEY, "secret-fixture");
+  assert.equal(loadEnv(channelDir).TEST_CHANNEL_KEY, "fixture-placeholder");
   assert.equal(fs.existsSync(path.join(channelDir, ".env")), false, "env resolver must read through the parent pointer");
+  assert.equal(resolveEnvFile(channelDir), path.join(fixture.root, ".env"), "pointer-only channels must resolve the engine environment path");
+  const env = loadEnv(channelDir);
+  const credentialChecks = credentialStatuses(env, credentialKeys);
+  assert(credentialChecks.every(item => item.ok), `pointer-only channel must resolve all registered credential names: ${credentialChecks.filter(item => !item.ok).map(item => item.name).join(", ")}`);
+  assert.equal(resolveEngineRoot(channelDir), path.resolve(fixture.root), "channel skill checks must resolve the engine root pointer");
+  const skillNames = ["hyperframes", "hyperframes-core", "hyperframes-animation", "hyperframes-keyframes", "hyperframes-creative", "media-use", "hyperframes-cli", "hyperframes-registry"];
+  for (const skill of [...skillNames, "animate-text"]) write(path.join(fixture.root, ".agents", "skills", skill, "SKILL.md"), `# ${skill} fixture\n`);
+  const skillsRoot = resolveSkillsRoot(channelDir);
+  assert(skillNames.every(skill => fs.existsSync(path.join(skillsRoot, skill, "SKILL.md"))), "channel must resolve the engine installed HyperFrames skills");
+  assert(fs.existsSync(path.join(skillsRoot, "animate-text", "SKILL.md")), "channel must resolve the engine installed animate-text skill");
+  assert.equal(fs.existsSync(path.join(channelDir, ".agents", "skills")), false, "channel must not copy the engine skill tree");
   const diskReport = JSON.parse(run(channelDir, process.execPath, [path.join(ROOT, "build", "tools", "disk_evict.mjs"), "--dry-run", "--json"]));
   assert.equal(path.resolve(diskReport.root), path.resolve(channelDir), "disk budget must scope to the channel cwd");
   writeJson(path.join(channelDir, "build", "config", "llm_routing.json"), { schemaVersion: 1, tasks: {} });
@@ -124,7 +140,9 @@ try {
   assert.equal(finalStatus.channels[0].clean, true);
   assert.equal(finalStatus.channels[0].episode.status, "idle");
 
-  console.log("test_channel_projects: PASS (bootstrap isolation, env pointer, registry, merge sync, and status)");
+  console.log("test_channel_projects: PASS (bootstrap isolation, pointer-backed credentials and skills, registry, merge sync, and status)");
 } finally {
+  if (previousEngineEnvFile === undefined) delete process.env.ENGINE_ENV_FILE;
+  else process.env.ENGINE_ENV_FILE = previousEngineEnvFile;
   fs.rmSync(fixture.parent, { recursive: true, force: true });
 }

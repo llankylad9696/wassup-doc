@@ -22,8 +22,12 @@ const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >=
 const TYPE = arg("--type");
 
 const callDraft = async (taskName, promptText, episode) => {
-  const result = await runLlmTask(ROOT, taskName, { userText: promptText, episode, providerMaxOutputTokens: 9000 });
-  if (result.fallback) { console.error(`llm_draft_text: ${result.reason} -- falling back to Claude drafting this directly`); process.exit(3); }
+  const creativeBudget = ["script-draft", "youtube-metadata-draft"].includes(taskName)
+    ? {taskName, maxCalls: Number(JSON.parse(fs.readFileSync(path.join(ROOT, "production", "SUPERVISOR_POLICY.json"), "utf8")).creativeAuthor?.maxCallsPerEpisode?.[taskName] || 0)}
+    : undefined;
+  if (creativeBudget && (!Number.isInteger(creativeBudget.maxCalls) || creativeBudget.maxCalls < 1)) throw new Error(`${taskName} has no policy-pinned Opus call ceiling`);
+  const result = await runLlmTask(ROOT, taskName, { userText: promptText, episode, providerMaxOutputTokens: 9000, ...(creativeBudget ? {creativeCallBudget: creativeBudget} : {}) });
+  if (result.fallback) { console.error(`llm_draft_text: required ${taskName} Opus author is unavailable: ${result.reason} -- no creative fallback is permitted`); process.exit(3); }
   return result;
 };
 
@@ -67,7 +71,7 @@ Reply with ONLY a JSON object:
   try { parsed = JSON.parse(cleanedText); }
   catch (error) { console.error(`llm_draft_text: metadata draft returned invalid JSON: ${error.message}\n${result.text.slice(0, 400)}`); process.exit(1); }
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
-  fs.writeFileSync(outFile, `${JSON.stringify({ ...parsed, authoredBy: result.authoredBy }, null, 2)}\n`);
+  fs.writeFileSync(outFile, `${JSON.stringify({ ...parsed, authoredBy: result.authoredBy, authoringRoute: result.routeProvenance }, null, 2)}\n`);
   console.log(`llm_draft_text: wrote DRAFT ${path.relative(ROOT, outFile)} (cost $${result.costUsd.toFixed(6)}). Claude owns the final metadata file per CLAUDE.md -- pick, revise, and author for real.`);
 };
 

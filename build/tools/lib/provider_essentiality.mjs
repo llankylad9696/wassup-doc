@@ -33,6 +33,16 @@ function readJsonSafe(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
 }
 
+const NON_SEARCH_TIERS = new Set(["authoring", "generated-last", "deprecated"]);
+
+export function isMediaSearchProvider(provider) {
+  return !NON_SEARCH_TIERS.has(String(provider?.tier || "").toLowerCase());
+}
+
+export function mediaSearchRegistry(registry) {
+  return {...registry, providers: registry.providers.filter(isMediaSearchProvider)};
+}
+
 /**
  * @param {object} args
  * @param {object} args.registry - parsed provider_registry.json

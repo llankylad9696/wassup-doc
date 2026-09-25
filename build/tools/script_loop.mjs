@@ -49,7 +49,12 @@ export async function runScriptLoop({
   const normalizedEpisode = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode)) throw new Error("script loop requires episode EP###");
   if (!String(script).trim()) throw new Error("script loop requires an initial script draft/input");
-  const claude = callClaude || (async ({task, prompt}) => runLlmTask(root, task, {userText: prompt, jsonMode: true, episode: normalizedEpisode, providerMaxOutputTokens: 12000}));
+  const claude = callClaude || (async ({task, prompt}) => {
+    const policy = JSON.parse(fs.readFileSync(path.join(root, "production", "SUPERVISOR_POLICY.json"), "utf8"));
+    const maxCalls = Number(policy.creativeAuthor?.maxCallsPerEpisode?.[task] || 0);
+    if (!Number.isInteger(maxCalls) || maxCalls < 1) throw new Error(`${task} has no policy-pinned Opus call ceiling`);
+    return runLlmTask(root, task, {userText: prompt, jsonMode: true, episode: normalizedEpisode, providerMaxOutputTokens: 12000, creativeCallBudget: {taskName: task, maxCalls}});
+  });
   const astra = callAstra || (async ({prompt}) => runLlmTask(root, "script-critique", {userText: prompt, jsonMode: true, episode: normalizedEpisode, providerMaxOutputTokens: 12000}));
   let current = String(script).trim();
   const rounds = [];

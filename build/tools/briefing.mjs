@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { credential, loadEnv } from "./lib/env.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {writeCreativeContract} from "./lib/creative_director.mjs";
 verifyGateIntegrity("briefing.mjs");
@@ -83,10 +84,9 @@ console.log("Use this inventory when authoring the media plan and later storyboa
 console.log("evidence first; any suitable listed capability left unused should be a deliberate choice.");
 
 H("API SOURCES (credential presence only; connectivity is proven separately)");
-const env = fs.existsSync(path.join(ROOT, ".env")) ? fs.readFileSync(path.join(ROOT, ".env"), "utf8") : "";
-const escapeRe = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const env = { ...loadEnv(ROOT), ...process.env };
 for (const provider of JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_registry.json"), "utf8")).providers) {
-  const missing = provider.keys.filter(key => !new RegExp(`^${escapeRe(key)}=.+$`, "m").test(env) || new RegExp(`^${escapeRe(key)}=PENDING\\s*$`, "m").test(env));
+  const missing = provider.keys.filter(key => !credential(env, key));
   const state = missing.length ? (provider.required ? "MISSING/REQUIRED" : "PENDING/OPTIONAL") : "READY";
   console.log(`  ${state}  ${provider.name} - ${provider.capabilities.join(", ")} (${provider.route})${missing.length ? `; missing ${missing.join(", ")}` : ""}`);
 }

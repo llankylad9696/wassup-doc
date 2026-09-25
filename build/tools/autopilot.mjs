@@ -68,6 +68,21 @@ const isAstraModel = model => /(?:^|[-./])gpt-6-astra(?:$|[-./])/i.test(String(m
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
   const modelName=task.model?.model;
   const localLuna=isLunaModel(modelName);
+  if (task.creativeAuthorTask && (task.model?.adapter !== "llm-client" || task.model?.provider !== "claude-local" || modelName !== "claude-opus-5-5")) return {ok:false,classification:"routing-policy-violation",error:"creative authorship must use the policy-pinned claude-local/claude-opus-5-5 route"};
+  if (task.model?.adapter === "llm-client") {
+    if (!task.creativeAuthorTask || task.model?.provider !== "claude-local" || modelName !== "claude-opus-5-5") return {ok:false,classification:"routing-policy-violation",error:"llm-client adapter is reserved for explicit policy-pinned creative authoring"};
+    const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});
+    const spendPath=path.join(root,"build","analytics","llm_spend.jsonl"),spendBefore=fileHash(spendPath);
+    const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);
+    fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
+    const child=spawn(process.execPath,[path.join(root,"build/tools/creative_author_bridge.mjs"),"--task",taskFile,"--output",resultFile],{cwd:root,encoding:"utf8",env,windowsHide:true,shell:false});
+    const launchError=child.status===null&&child.error;let bridge={};try{bridge=JSON.parse(fs.readFileSync(resultFile,"utf8"));}catch{}
+    if(!Object.keys(bridge).length){bridge={ok:false,classification:launchError?"engine-not-ready":"nonretryable",error:launchError?`Claude creative bridge failed [${child.error.code||"unknown"}]: ${child.error.message}`:`Claude creative bridge exited ${child.status} without a result sidecar`};fs.writeFileSync(resultFile,`${JSON.stringify(bridge,null,2)}\n`);}
+    const spendAfter=fileHash(spendPath),infrastructureWrites=spendAfter!==spendBefore?[{path:"build/analytics/llm_spend.jsonl",beforeSha256:spendBefore,afterSha256:spendAfter}]:[];
+    const result={...bridge,ok:child.status===0&&bridge.ok===true,classification:launchError?"engine-not-ready":child.status===0&&bridge.ok===true?null:bridge.classification||"nonretryable",runId:task.runId,exitCode:child.status,launcher:"llm-client-claude-local",infrastructureWrites,stdout:child.stdout||"",stderr:child.stderr||"",taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
+    fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);
+    return result;
+  }
   if (isAstraModel(modelName)) return {ok:false,classification:"routing-policy-violation",error:"Astra authority calls must use Agent.Space; the local Codex worker cannot dispatch gpt-6-astra"};
   if (localLuna && task.model?.adapter && task.model.adapter !== "codex-router") return {ok:false,classification:"routing-policy-violation",error:"gpt-5.6-luna is local-only and must use the codex-router adapter"};
   if (task.model?.adapter === "opencode-go" && task.webSearch !== "live" && task.requiresFileAccess !== true) {

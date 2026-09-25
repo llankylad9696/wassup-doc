@@ -6,21 +6,32 @@ import path from "node:path";
 const isQuoted = (value) =>
   value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")));
 
+function readChannelProject(root) {
+  const pointerFile = path.join(root, "build", "channel_project.json");
+  if (!fs.existsSync(pointerFile)) return null;
+  try { return JSON.parse(fs.readFileSync(pointerFile, "utf8")); }
+  catch { return null; }
+}
+
+export function resolveEngineRoot(root = process.cwd()) {
+  const projectRoot = path.resolve(root);
+  const pointer = readChannelProject(projectRoot);
+  return pointer?.schemaVersion === 1 && typeof pointer.engineRoot === "string" && pointer.engineRoot.trim()
+    ? path.resolve(projectRoot, pointer.engineRoot)
+    : projectRoot;
+}
+
+export function resolveSkillsRoot(root = process.cwd()) {
+  return path.join(resolveEngineRoot(root), ".agents", "skills");
+}
+
 export function resolveEnvFile(root = process.cwd()) {
   const local = path.join(root, ".env");
   if (fs.existsSync(local)) return local;
   const configured = String(process.env.ENGINE_ENV_FILE || "").trim();
   if (configured) return path.resolve(configured);
-  const pointerFile = path.join(root, "build", "channel_project.json");
-  if (fs.existsSync(pointerFile)) {
-    try {
-      const pointer = JSON.parse(fs.readFileSync(pointerFile, "utf8"));
-      if (pointer?.schemaVersion === 1 && typeof pointer.envFile === "string" && pointer.envFile.trim()) return path.resolve(pointer.envFile);
-    } catch {
-      // A malformed optional pointer is treated as no inherited environment; callers still get a
-      // deterministic empty object rather than accidentally reading a guessed secret file.
-    }
-  }
+  const pointer = readChannelProject(root);
+  if (pointer?.schemaVersion === 1 && typeof pointer.envFile === "string" && pointer.envFile.trim()) return path.resolve(pointer.envFile);
   return null;
 }
 
@@ -104,6 +115,10 @@ export function credential(env, name) {
     if (value && !/^PENDING$/i.test(value)) return value;
   }
   return "";
+}
+
+export function credentialStatuses(env, names) {
+  return names.map(name => ({name, ok: Boolean(credential(env, name))}));
 }
 
 export function requireCredential(env, name) {

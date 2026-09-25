@@ -228,6 +228,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/validate_media_plan.mjs",
   "build/tools/validate_music_plan.mjs",
   "build/tools/validate_sfx_plan.mjs",
+  "build/tools/bind_media_plan_intent.mjs",
+  "build/tools/creative_author_bridge.mjs",
+  "build/tools/creative_qa_verdict.mjs",
+  "build/tools/test_creative_routing.mjs",
+  "build/schemas/creative_author_policy.schema.json",
   "build/tools/validate_script_package.mjs",
   // W53 channel standards: the evidence-derived standards generator, schema, evaluator,
   // adaptive-contract consumer, episode validators and regression fixtures define hard gates.

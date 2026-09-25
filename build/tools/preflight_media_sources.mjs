@@ -6,7 +6,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {asUrl, requestJson, withRequestPolicy, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
-import {assessProviderCoverage,computeEssentialProviders,coverageStampBinding} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,computeEssentialProviders,coverageStampBinding,mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
@@ -40,7 +40,10 @@ const registry=JSON.parse(fs.readFileSync(REGISTRY,"utf8"));
 const contracts=JSON.parse(fs.readFileSync(CONTRACTS,"utf8"));
 if(registry.schemaVersion!==2||!Array.isArray(registry.providers))throw new Error("provider_registry.json must be schemaVersion 2 with providers[]");
 if(contracts.schemaVersion!==1||!contracts.providers)throw new Error("provider_contracts.json must be schemaVersion 1 with providers{}");
-const providerScope=selectProviderScope({argv:rawArgs,registry});
+// This suite covers acquisition search routes. Authoring, generation, and deprecated tiers use
+// their own contracts and are not media-search providers.
+const mediaRegistry=mediaSearchRegistry(registry);
+const providerScope=selectProviderScope({argv:rawArgs,registry:mediaRegistry});
 const scoped=Boolean(providerScope);
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 // DYNAMIC ESSENTIALITY (2026-07-28, see lib/provider_essentiality.mjs header for the full rationale):
@@ -58,7 +61,7 @@ const planFileSha256=plan&&fs.existsSync(PLAN)?sha(PLAN):null;
 const coveragePriorCandidates=acquisitionRefresh?null:priorCandidates;
 const {essential:essentialIds,blockedBy}=scoped
   ? {essential:new Set([providerScope.providerId]),blockedBy:new Map()}
-  : computeEssentialProviders({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256});
+  : computeEssentialProviders({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256});
 const planSha256=planFileSha256, priorCandidatesSha256=priorCandidates&&fs.existsSync(PRIOR_CANDIDATES)?sha(PRIOR_CANDIDATES):null;
 if(!keysOnly&&!scoped){
   // P5 EFFICIENCY FIX (2026-07-27): this used to unconditionally delete the stamp and re-probe
@@ -76,9 +79,9 @@ if(!keysOnly&&!scoped){
       const essentialIdsNow=[...essentialIds].sort();
       const stampedEssentialIds=(existing.essentialIds||[]).slice().sort();
       const stampedLiveProviderIds=new Set((existing.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id));
-      const stampedCoverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:stampedLiveProviderIds});
+      const stampedCoverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:stampedLiveProviderIds});
       const stampedBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCoverage,liveProviderIds:stampedLiveProviderIds});
-      const stampedCurrentCoverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:new Set()});
+      const stampedCurrentCoverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:new Set()});
       const stampedCurrentBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCurrentCoverage,liveProviderIds:new Set()});
       const currentBatchReuse=!acquisitionRefresh&&existing.coverageMode==="current-batch"&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planFileSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&priorCandidatesSha256===existing.priorCandidatesSha256&&stampedCurrentCoverage.ok&&JSON.stringify(existing.coverage)===JSON.stringify(stampedCurrentBinding)&&(existing.providers||[]).every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true);
       reuse = !acquisitionRefresh && existing.schemaVersion===4 && existing.status==="PASS" && existing.episode===EPISODE
@@ -171,8 +174,8 @@ const watchDegraded=new Set(Array.isArray(providerWatch?.degraded)?providerWatch
 const configuredEnabled=scoped
   ? [providerScope.provider]
   : fixtureRun
-  ? registry.providers.filter(p=>p.id===FIXTURE_PROVIDER_ID)
-  : registry.providers.filter(p=>p.enabled===true&&p.required===true);
+  ? mediaRegistry.providers.filter(p=>p.id===FIXTURE_PROVIDER_ID)
+  : mediaRegistry.providers.filter(p=>p.enabled===true&&p.required===true);
 const enabled=configuredEnabled.filter(provider=>!watchDegraded.has(String(provider.id)));
 for(const provider of configuredEnabled.filter(provider=>watchDegraded.has(String(provider.id)))) console.log(`DEGRADED ${provider.name||provider.id} provider-contract-watch; excluded from preflight until a fresh passing watch`);
 if(fixtureRun&&!scoped){
@@ -186,7 +189,7 @@ for(const provider of registry.providers.filter(p=>p.enabled===false&&p.status))
 // mode is deliberately narrow: exact file hash, exact plan binding, schema-valid coverage, and
 // zero live-provider claims.  Stale or under-floor candidates fall through to ordinary probes.
 const currentBatchCoverage=coveragePriorCandidates&&coveragePriorCandidates.schemaVersion===2&&priorCandidatesSha256===sha(PRIOR_CANDIDATES)&&coveragePriorCandidates.planSha256===planSha256
-  ? assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds:new Set()}) : null;
+  ? assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds:new Set()}) : null;
 const exactCurrentBatch=Boolean(!acquisitionRefresh&&!keysOnly&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&currentBatchCoverage?.ok&&priorCandidatesSha256===sha(PRIOR_CANDIDATES));
 if(exactCurrentBatch){
   const skipped=enabled.map(provider=>({id:provider.id,name:provider.name,required:true,credentialsReady:(provider.keys||[]).every(present),liveProbe:false,validatedShape:"covered-by-current-batch",error:null,route:provider.route,status:"skipped",coveredByCurrentBatch:true}));
@@ -269,7 +272,7 @@ for(const {provider,missing,probe} of probed){
   }
 }
 const liveProviderIds=new Set(probed.filter(({probe})=>probe.ok).map(({provider})=>provider.id));
-const coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds});
+const coverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds});
 if(failures||!coverage.ok){
   const uncovered=coverage.uncovered.slice(0,5).map(item=>`${item.name} (needs ${item.floor}; prior ${item.priorCount}; routes ${item.providers.join(",")})`).join("; ");
   writeResult({schemaVersion:1,status:"FAIL",episode:EPISODE,at:new Date().toISOString(),failures,uncovered:coverage.uncovered.length,providers:[...results,...degraded].map(provider=>({id:provider.id,name:provider.name,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),error:provider.error}))});

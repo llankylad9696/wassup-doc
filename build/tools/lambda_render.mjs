@@ -21,6 +21,7 @@ import path from "node:path";
 import { spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {loadEnv} from "./lib/env.mjs";
 import {chapterFingerprint,sha256File} from "./lib/render_fingerprint.mjs";
 import {assertInside} from "./lib/files.mjs";
 verifyGateIntegrity("lambda_render.mjs");
@@ -33,8 +34,8 @@ if (!chapterDir || !fs.existsSync(path.join(chapterDir, "index.html"))) {
   process.exit(2);
 }
 if(argv.some(a=>a.startsWith("--"))){console.error("HARD FAIL: Lambda render accepts no override flags and never retains S3 output");process.exit(2);}
-const envTxt = fs.existsSync(path.join(ROOT, ".env")) ? fs.readFileSync(path.join(ROOT, ".env"), "utf8") : "";
-const envGet = (k) => process.env[k] || (envTxt.match(new RegExp(`^${k}=(.+)$`, "m")) || [])[1]?.trim() || "";
+const resolvedEnv = {...loadEnv(ROOT), ...process.env};
+const envGet = (k) => resolvedEnv[k] || "";
 const PROFILE = envGet("AWS_PROFILE") || "lambda";
 const REGION = envGet("AWS_REGION") || "eu-north-1";
 const env = { ...process.env, AWS_PROFILE: PROFILE, AWS_REGION: REGION };

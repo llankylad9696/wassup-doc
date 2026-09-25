@@ -17,6 +17,8 @@ import {ensureYtDlp} from "./lib/media_toolchain.mjs";
 import {assertNoActiveBuildDelegation} from "./lib/build_delegation.mjs";
 import {probeHostCapabilities} from "./lib/host_capabilities.mjs";
 import {diskBudgetPreflight, formatDiskBudgetReport, parseBytes} from "./lib/disk_budget.mjs";
+import {credentialStatuses, loadEnv, resolveEngineRoot, resolveEnvFile, resolveSkillsRoot} from "./lib/env.mjs";
+import {mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
 
 const ROOT = process.cwd();
 const results = [];
@@ -58,7 +60,7 @@ try {
   diskBudget = {ok: false, classification: "disk_budget_insufficient", bytesNeeded: null, bytesAvailable: null, bytesEvictable: null, error: error.message};
   check("disk budget", false, `disk_budget_insufficient ${error.message}`);
 }
-const run = (cmd, args) => {
+const run = (cmd, args, cwd = ROOT) => {
   // Windows cannot spawn the npx.cmd shim with shell:false (EINVAL). Invoke
   // npm's JavaScript entrypoint directly so this probe remains shell-free.
   if (cmd === "npx" && process.platform === "win32") {
@@ -73,11 +75,11 @@ const run = (cmd, args) => {
     ];
     const npxCli = candidates.find(file => fs.existsSync(file));
     if (!npxCli) return { status: 1, stdout: "", stderr: `npx-cli.js not found near ${process.execPath}; searched: ${candidates.join(", ")}` };
-    return spawnSync(process.execPath, [npxCli, ...args], { shell: false, encoding: "utf8", timeout: 120000 });
+    return spawnSync(process.execPath, [npxCli, ...args], { cwd, shell: false, encoding: "utf8", timeout: 120000 });
   }
-  return spawnSync(cmd, args, { shell: false, encoding: "utf8", timeout: 120000 });
+  return spawnSync(cmd, args, { cwd, shell: false, encoding: "utf8", timeout: 120000 });
 };
-const runDirect = (cmd, args) => spawnSync(cmd, args, { shell: false, encoding: "utf8", timeout: 80000 });
+const runDirect = (cmd, args, cwd = ROOT) => spawnSync(cmd, args, { cwd, shell: false, encoding: "utf8", timeout: 80000 });
 // Platform-aware bundled-binary paths (2026-08-06). These were hardcoded to ffmpeg.exe and
 // bin/win32/x64/ffprobe.exe, so on macOS/Linux existsSync() was always false and the bundled
 // fallback could never satisfy the check even though ffmpeg-static/ffprobe-static ship a valid
@@ -157,6 +159,10 @@ const REQUIRED_SKILLS = ["hyperframes", "hyperframes-core", "hyperframes-animati
 const skillRoots = [path.join(os.homedir(), ".agents", "skills"), path.join(os.homedir(), ".codex", "skills"), path.join(os.homedir(), ".claude", "skills")];
 const missing = REQUIRED_SKILLS.flatMap(skill => skillRoots.filter(root => !fs.existsSync(path.join(root, skill, "SKILL.md"))).map(root => `${skill}@${path.basename(path.dirname(root))}`));
 check("all 8 HyperFrames skills installed for shared, Codex, and Claude runtimes", missing.length === 0, missing.length ? `missing: ${missing.join(",")}` : "");
+const projectSkillsRoot = resolveSkillsRoot(ROOT);
+const missingProjectSkills = REQUIRED_SKILLS.filter(skill => !fs.existsSync(path.join(projectSkillsRoot, skill, "SKILL.md")));
+check("all 8 HyperFrames skills available from the project engine", missingProjectSkills.length === 0,
+  missingProjectSkills.length ? `missing: ${missingProjectSkills.join(",")}` : "");
 const driftedSkills = REQUIRED_SKILLS.filter(skill => {
   const files = skillRoots.map(root => path.join(root, skill, "SKILL.md"));
   if (files.some(file => !fs.existsSync(file))) return false;
@@ -164,7 +170,7 @@ const driftedSkills = REQUIRED_SKILLS.filter(skill => {
   return new Set(hashes).size !== 1;
 });
 check("Claude/Codex production skill instructions are byte-identical", driftedSkills.length === 0, driftedSkills.length ? `drifted: ${driftedSkills.join(",")}` : "");
-const sk = run("npx", ["hyperframes", "skills", "check", "--json"]);
+const sk = run("npx", ["hyperframes", "skills", "check", "--json"], resolveEngineRoot(ROOT));
 check("skills current (GitHub)", sk.status === 0, sk.status === 0 ? "" : "stale/missing — run: npx hyperframes skills update");
 // D9-adjacent (2026-07-27, user-directed): `npx hyperframes skills check` above is the real,
 // live currency check (against GitHub) -- but it only tells you about THIS run. Stamp a weekly
@@ -179,12 +185,12 @@ check("skill currency checked within the last 7 days", skillsFreshness.status !=
   skillsFreshness.status === "missing" ? "never stamped — this preflight run will stamp it on next PASS"
     : skillsFreshness.status === "fail" ? `${Math.round(skillsFreshness.ageDays)}d since last successful skills check` : "");
 // animate-text (Pixel Point) — named text-effect catalog, installed per project or globally
-const hasAnimateText = fs.existsSync(path.join(ROOT, ".agents", "skills", "animate-text")) ||
+const hasAnimateText = fs.existsSync(path.join(projectSkillsRoot, "animate-text")) ||
   skillRoots.some(root => fs.existsSync(path.join(root, "animate-text")));
 check("animate-text skill installed", hasAnimateText, hasAnimateText ? "" : "run: npx skills add pixel-point/animate-text");
 
 // 5. mandatory project files
-for (const f of ["hyperframes.json", ".env", "CLAUDE.md", "AGENTS.md", "PIPELINE_STATE.md",
+for (const f of ["hyperframes.json", "CLAUDE.md", "AGENTS.md", "PIPELINE_STATE.md",
   "build/spell_config.json", "build/tools/audit_all.mjs", "build/tools/audit_layout.mjs",
   "build/tools/audit_text.mjs", "build/tools/cutout.mjs", "build/tools/youtube_meta.mjs",
   "build/config/provider_registry.json", "build/config/provider_contracts.json", "build/config/provider_docs_audit.json", "build/config/image_treatment_policy.json", "build/config/generated_image_profile.json", "build/config/documentary_sourcing_policy.json", "build/config/media_library_roots.json",
@@ -209,24 +215,25 @@ check("build/audit_contrast.json (per-card fg/bg for the contrast gates)", contr
   contrastTypes > 0 ? `${contrastTypes} card types mapped` : "missing or empty types{} — GATE 2D and visual contrast cannot evaluate anything without it");
 
 // 6. ALL sourcing keys resolvable (env or .env) — the full hierarchy is mandatory (§7)
-let envTxt = "";
-try { envTxt = fs.readFileSync(path.join(ROOT, ".env"), "utf8"); } catch {}
+const envFile = resolveEnvFile(ROOT);
+let resolvedEnv = {...process.env}, envReadFailed = false;
+try { resolvedEnv = {...loadEnv(ROOT), ...process.env}; } catch { envReadFailed = true; }
+check("environment credential source available", Boolean(envFile && fs.existsSync(envFile) && !envReadFailed),
+  envReadFailed ? "resolved environment source could not be read" : envFile ? "" : "no .env or channel environment pointer configured");
 const providerRegistry = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/provider_registry.json"), "utf8"));
+const mediaRegistry = mediaSearchRegistry(providerRegistry);
 try { const providerContracts=testProviderContracts(ROOT);check("provider registry/contracts/adapters coherent",true,`${providerContracts.contracts} contracts / ${providerContracts.adapters} adapters`); }
 catch(error){ check("provider registry/contracts/adapters coherent",false,error.message); }
 const providerKeys = [...new Set(providerRegistry.providers.filter(p => p.required).flatMap(p => p.keys))];
-// Key names are interpolated into a RegExp, so escape them (2026-08-06): an unescaped "." in a
-// registry key name is a wildcard, and a DIFFERENT line in .env could satisfy the match, reporting
-// a missing credential as resolvable.
-const escapeRe = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Resolve credential presence through lib/env.mjs; live probes below validate provider usability.
 for (const k of [...providerKeys, "ASSEMBLYAI_API_KEY"]) {
-  const v = process.env[k] || (envTxt.match(new RegExp(`^${escapeRe(k)}=(.+)$`, "m")) || [])[1] || "";
+  const resolvable = credentialStatuses(resolvedEnv, [k])[0].ok;
   // Europeana issued keys may be exactly 10 characters (the live probe confirms this value is
   // accepted); require non-empty credentials rather than an arbitrary length that rejects a valid
   // provider key. The code said >= 10 while this comment said non-empty -- the comment was the
   // intent, and >= 10 would reject a legitimately shorter token (2026-08-06). Whether a key
   // actually WORKS is proven by the live probe in preflight_media_sources.mjs, not by its length.
-  check(`${k} resolvable`, v.trim().length > 0);
+  check(`${k} resolvable`, resolvable);
 }
 const mediaPreflightResultFile=path.join(ROOT,"build","media_preflight_result.json");
 try{fs.rmSync(mediaPreflightResultFile,{force:true});}catch{}
@@ -241,7 +248,7 @@ try{
   }
 }catch{}
 check("full media provider suite reachable", mediaPreflight.status === 0,
-  mediaPreflight.status === 0 ? `${providerRegistry.providers.filter(p => p.required).length} routes ready`
+  mediaPreflight.status === 0 ? `${mediaRegistry.providers.filter(p => p.enabled === true && p.required === true).length} configured media search routes`
     : (mediaFailureDetail || (mediaPreflight.stderr || mediaPreflight.stdout || "provider probe failed").trim().split(/\r?\n/).filter(line=>!/\bPENDING\b/i.test(line)).slice(-1)[0] || "provider probe failed"));
 
 // 6c'. Provider-docs audit freshness (2026-07-27, user-directed): the live probe above proves
@@ -274,7 +281,7 @@ check("full media provider suite reachable", mediaPreflight.status === 0,
 // 6b. lambda cloud rendering — OPTIONAL availability-gated first choice for >130s/4K (§2.9).
 // INFO only, never a FAIL: local render remains the accepted path when unconfigured.
 {
-  const awsProfile = process.env.AWS_PROFILE || (envTxt.match(/^AWS_PROFILE=(.+)$/m) || [])[1] || "";
+  const awsProfile = process.env.AWS_PROFILE || resolvedEnv.AWS_PROFILE || "";
   const hfDir = path.join(ROOT, ".hyperframes");
   const stack = fs.existsSync(hfDir) && fs.readdirSync(hfDir).some(f => /^lambda-stack-.+\.json$/.test(f));
   console.log(awsProfile.trim() && stack

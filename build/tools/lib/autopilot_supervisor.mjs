@@ -1223,6 +1223,24 @@ function safeRuntimeDocument(file,kind) {
   } catch { return false; }
 }
 export function removeVerifiedWorkerInfrastructure({root=process.cwd(),result,before,after,changed=[]}={}) {
+  if(result?.launcher==="llm-client-claude-local") {
+    const allowedPath="build/analytics/llm_spend.jsonl",writes=result.infrastructureWrites;
+    if(!Array.isArray(writes)) return {ok:false,error:"Claude creative bridge spend-ledger provenance is missing",changed:[...changed]};
+    const declared=new Map();
+    for(const row of writes) {
+      const rel=norm(row?.path);
+      if(rel!==allowedPath||declared.has(rel)||row.beforeSha256!==null&&!/^[a-f0-9]{64}$/i.test(String(row.beforeSha256))||row.afterSha256!==after.get(rel)||!row.afterSha256)
+        return {ok:false,error:`Claude creative bridge infrastructure-write provenance is invalid: ${rel||"missing path"}`,changed:[...changed]};
+      let lines=[];
+      try { const text=fs.readFileSync(path.join(root,rel),"utf8");if(!text.endsWith("\n"))throw new Error("partial journal tail");lines=text.split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line)); }
+      catch { return {ok:false,error:"Claude creative bridge spend journal is malformed",changed:[...changed]}; }
+      if(lines.some(entry=>typeof entry?.task!=="string"||typeof entry?.provider!=="string"||typeof entry?.model!=="string")) return {ok:false,error:"Claude creative bridge spend journal has an invalid row",changed:[...changed]};
+      declared.set(rel,true);
+    }
+    const actual=[...changed].filter(rel=>rel===allowedPath).sort();
+    if(JSON.stringify(actual)!==JSON.stringify([...declared.keys()].sort())) return {ok:false,error:"Claude creative bridge spend manifest does not match the observed runtime change",changed:[...changed]};
+    return {ok:true,changed:[...changed].filter(rel=>!declared.has(rel))};
+  }
   if(result?.launcher!=="opencode-go-direct") return {ok:true,changed:[...changed]};
   const policy=workerInfrastructurePolicy(root), writes=result.infrastructureWrites;
   if(!policy||!Array.isArray(writes)) return {ok:false,error:"OpenCode bridge infrastructure-write provenance is missing",changed:[...changed]};
@@ -1617,7 +1635,28 @@ export function readPolicy(root) {
     )
   )
     throw new Error("SUPERVISOR_POLICY.json has no configured productionMode");
+  validateCreativeAuthorPolicy(policy, root);
   return policy;
+}
+
+export function validateCreativeAuthorPolicy(policy = {}, root = process.cwd()) {
+  const route = policy.creativeAuthor;
+  const schema = json(path.join(root, "build", "schemas", "creative_author_policy.schema.json"));
+  const properties = schema?.properties || {};
+  const allowed = new Set(Object.keys(properties));
+  const required = schema?.required || [];
+  if (schema?.additionalProperties !== false || schema?.title !== "Supervisor creative-author routing policy" || required.some(key => !allowed.has(key))) throw new Error("creative-author policy schema is missing or malformed");
+  const unknown = Object.keys(route || {}).filter(key => !allowed.has(key));
+  if (!route || route.schemaVersion !== 1 || route.provider !== "claude-local" || route.model !== "claude-opus-5-5" || route.adapter !== "llm-client" || route.implementationAdapter !== "codex-router" || route.failClosed !== true || route.cacheByInputHash !== true || !route.maxCallsPerEpisode || typeof route.maxCallsPerEpisode !== "object" || Array.isArray(route.maxCallsPerEpisode) || !Object.keys(route.maxCallsPerEpisode).length) {
+    throw new Error("SUPERVISOR_POLICY.json creativeAuthor must pin claude-local/claude-opus-5-5, codex-router implementation, caching, and fail-closed behavior");
+  }
+  if (unknown.length || required.some(key => route[key] === undefined)) throw new Error(`creativeAuthor violates build/schemas/creative_author_policy.schema.json${unknown.length ? ` (unknown keys: ${unknown.join(", ")})` : " (required property missing)"}`);
+  const llmRouting = json(path.join(root, policy.costPolicy || "build/config/llm_routing.json"));
+  for (const [task, ceiling] of Object.entries(route.maxCallsPerEpisode)) {
+    if (!/^[a-z0-9-]+$/.test(task) || !Number.isInteger(ceiling) || ceiling < 1 || ceiling > 100) throw new Error(`SUPERVISOR_POLICY.json creativeAuthor has an invalid call ceiling for ${task}`);
+    if (llmRouting.tasks?.[task]?.provider !== route.provider || llmRouting.tasks?.[task]?.model !== route.model) throw new Error(`creativeAuthor task ${task} must resolve to the policy-pinned Claude Opus route`);
+  }
+  return true;
 }
 export function validateManifest(root, jobDir) {
   const file = path.join(jobDir, "job.json");
@@ -1832,10 +1871,10 @@ export function validateReasoningSidecars({root = process.cwd(), task, result, c
   return {ok: true, paths: paths.filter(p => changedSet.has(p))};
 }
 export function taskFor(step, stage, job, jobDir, model) {
-  const artifacts = [
+  const artifacts = [...new Set([
     ...(step.artifacts || []),
     ...(step.artifact ? [step.artifact] : []),
-  ].map((x) => String(x).replaceAll("EP###", job.episode));
+  ].map((x) => String(x).replaceAll("EP###", job.episode)))];
   const reviewer = /independent-review/.test(step.kind || "");
   const independentReview = reviewer || /triage|research|candidate|qa|semantic/i.test(`${step.id} ${step.kind || ""}`);
   return {
@@ -1855,6 +1894,7 @@ export function taskFor(step, stage, job, jobDir, model) {
       authoritativeInputs: (step.inputs || []).map((x) =>
         String(x).replaceAll("EP###", job.episode),
       ),
+      constraints: Array.isArray(step.constraints) ? step.constraints : [],
       role: reviewer ? "independent reviewer" : "producer",
       noFabrication:
         "Do not invent sources, URLs, authors, dates, citations, media observations, or provenance. Refuse when authoritative evidence is absent.",
@@ -1872,6 +1912,9 @@ export function taskFor(step, stage, job, jobDir, model) {
       : null,
     jobDir,
     model,
+    creativeAuthorTask: step.creativeAuthorTask || null,
+    optionalInputs: (step.optionalInputs || []).map(x => String(x).replaceAll("EP###", job.episode)),
+    creativeCallBudget: model?.creativeTask ? { taskName: model.taskName, maxCalls: model.maxCalls } : null,
     workerOrchestration: {
       deterministicFirst: true,
       reviewWorkspace: reviewer ? "isolated-packet" : "declared-artifacts-only",
@@ -1919,6 +1962,32 @@ export function resolveReasoningModel(root, policy) {
     model: reasoning.codexModel,
     tier: "cheap",
     ceiling,
+    escalated: false,
+  };
+}
+
+export function resolveCreativeAuthorModel(root, policy, step) {
+  validateCreativeAuthorPolicy(policy, root);
+  const taskName = String(step?.creativeAuthorTask || "").trim();
+  if (!taskName) throw new Error("creative author route requires an explicit creativeAuthorTask");
+  const ceiling = policy.creativeAuthor.maxCallsPerEpisode[taskName];
+  if (!Number.isInteger(ceiling) || ceiling < 1) throw new Error(`creative author task ${taskName} has no configured call ceiling`);
+  const routing = json(path.join(root, policy.costPolicy || "build/config/llm_routing.json"));
+  const taskRoute = routing.tasks?.[taskName];
+  if (taskRoute?.provider !== policy.creativeAuthor.provider || taskRoute?.model !== policy.creativeAuthor.model) {
+    throw new Error(`creative author route ${taskName} is missing or differs from the policy-pinned Claude Opus route`);
+  }
+  if (!Number.isInteger(Number(taskRoute.maxTokens)) || Number(taskRoute.maxTokens) < 1) throw new Error(`creative author task ${taskName} has no valid output-token ceiling`);
+  return {
+    adapter: policy.creativeAuthor.adapter,
+    provider: policy.creativeAuthor.provider,
+    model: policy.creativeAuthor.model,
+    tier: "creative",
+    creativeTask: true,
+    taskName,
+    maxCalls: ceiling,
+    budgetTasks: [taskName],
+    maxOutputTokens: Number(taskRoute.maxTokens),
     escalated: false,
   };
 }
@@ -5344,7 +5413,11 @@ export class AutopilotSupervisor {
          stepOutcome = {ok: true, result: {kind: "workflow-package", step: stepId, packageScript: step.packageScript}};
          continue;
       }
-      const task = taskFor(step, stage, job, dir, model);
+      if (step.owner === "creative-author" && !step.creativeAuthorTask) return {ok: false, classification: "routing-policy-violation", error: `creative-author step ${step.id} has no explicit creativeAuthorTask`};
+      const taskModel = step.creativeAuthorTask
+        ? resolveCreativeAuthorModel(this.root, policy, step)
+        : model;
+      const task = taskFor(step, stage, job, dir, taskModel);
       const inputEnvelope=inputEvidenceEnvelope(this.root,step.inputs || [],job.episode);
       task.inputEvidence=inputEnvelope.evidence;
       task.requiresFileAccess=inputEnvelope.requiresFileAccess;
@@ -5357,7 +5430,6 @@ export class AutopilotSupervisor {
         before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved,
         result = this.reasoningAdapter.run(task);
       const deferredResult = result?.status === "deferred-rate-limit";
-      if (!result?.ok && !deferredResult) return { ok: false, ...result };
       const proposalCheck = deferredResult ? {ok:true} : (result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true});
       if (!proposalCheck.ok) return {ok:false,classification:"episode-repairable",error:proposalCheck.error,changedFiles:[]};
       let controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
@@ -5386,6 +5458,7 @@ export class AutopilotSupervisor {
           unauthorized: forbidden,
         };
       }
+      if (!result?.ok && !deferredResult) return {ok:false,...result,changedFiles:changed};
        if (deferredResult) {
          stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || "workflow reasoning deferred"};
          return result;

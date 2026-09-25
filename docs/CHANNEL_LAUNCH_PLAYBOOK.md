@@ -10,6 +10,7 @@ this file is the engine's memory of how to launch, not a one-off plan.
 - **Luna 6 (Codex, Fast tier)** — research, analysis, building, fixes (via `plan/tools/lane.sh`).
 - **Sol 6 (Codex, standard tier)** — heavy writing: script drafts, self-critique, rewrites.
 - **User** — owns the channel name, the narration voice (gives the AI33 voice id), paid spend, uploads.
+- **Creative routing** — Claude Opus 5.5 owns storyboard, media/audio-plan, final creative verdict, and title/thumbnail concepts; Luna/Codex binds those decisions to schemas, census ids, and implementation, with no silent creative fallback.
 - Sol + Opus together exist to get the best product: Sol drafts and critiques, Opus sets the bar and signs off.
 
 ## Phase 1 — Niche and competitors (before anything is built)

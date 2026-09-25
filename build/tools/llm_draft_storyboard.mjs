@@ -22,6 +22,9 @@ import { runLlmTask } from "./lib/llm_client.mjs";
 import { chunkWithOverlap, runWithConcurrency } from "./lib/llm_limits.mjs";
 
 const ROOT = process.cwd();
+const creativePolicy = JSON.parse(fs.readFileSync(path.join(ROOT, "production", "SUPERVISOR_POLICY.json"), "utf8")).creativeAuthor;
+const reviewBudget = {taskName: "storyboard-review-draft", maxCalls: Number(creativePolicy?.maxCallsPerEpisode?.["storyboard-review-draft"] || 0)};
+if (!Number.isInteger(reviewBudget.maxCalls) || reviewBudget.maxCalls < 1) throw new Error("storyboard review has no policy-pinned Opus call ceiling");
 const argv = process.argv.slice(2);
 const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : fallback; };
 const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
@@ -132,7 +135,7 @@ const run = async () => {
   // chunks, while the synthesis still waits for complete, gap-free beat coverage.
   const chunkResults=await runWithConcurrency(chunks,async (chunk,i)=>{
     const prompt = chunkPrompt(chunks[i], i, chunks.length);
-    const result = await runLlmTask(ROOT, "storyboard-review-draft", { userText: prompt, jsonMode: true, episode: rev.episode, providerMaxOutputTokens: 9000, disableCache: true });
+    const result = await runLlmTask(ROOT, "storyboard-review-draft", { userText: prompt, jsonMode: true, episode: rev.episode, providerMaxOutputTokens: 9000, disableCache: true, creativeCallBudget: reviewBudget });
     if(result.fallback){const error=new Error(`chunk ${i+1}/${chunks.length}: ${result.reason} -- independent Claude review unavailable`);error.exitCode=3;throw error;}
     if(result.authoredBy?.provider !== "claude-local") { const error=new Error(`chunk ${i+1}/${chunks.length}: review provider must be claude-local`); error.exitCode=3; throw error; }
     let parsed;
@@ -158,7 +161,7 @@ const run = async () => {
   const synthPrompt = synthesisPrompt({ chunkCount: chunks.length, totalBeats: beatSummaries.length, passCount, failCount, findingCount: allFindings.length });
   const synthResult = await runLlmTask(ROOT, "storyboard-review-draft", {
     userText: synthPrompt,
-    jsonMode: true, episode: rev.episode, providerMaxOutputTokens: 9000, disableCache: true,
+    jsonMode: true, episode: rev.episode, providerMaxOutputTokens: 9000, disableCache: true, creativeCallBudget: reviewBudget,
   });
   if (synthResult.fallback) { console.error(`llm_draft_storyboard: synthesis: ${synthResult.reason} -- independent Claude review unavailable`); process.exit(3); }
   if (synthResult.authoredBy?.provider !== "claude-local") { console.error("llm_draft_storyboard: synthesis provider must be claude-local"); process.exit(3); }

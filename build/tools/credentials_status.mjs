@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import path from "node:path";
-import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
+import {loadEnv, credential, resolveEnvFile, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {readJson} from "./lib/files.mjs";
 
 const ROOT=process.cwd();
@@ -27,4 +27,4 @@ if (!wikiToken.ok && credential(env, "WIKIMEDIA_ACCESS_TOKEN")) {
   console.error(`\nWikimedia token check failed: ${wikiToken.errors.join("; ")}. Run npm run credentials:wikimedia to replace it.`);
   process.exitCode = 1;
 }
-console.log(`\nCredential values live only in ${path.join(ROOT, ".env")}. This status command never prints them.`);
+console.log(`\nCredential values are read from the resolved environment source (${resolveEnvFile(ROOT) || "not configured"}). This status command never prints them.`);

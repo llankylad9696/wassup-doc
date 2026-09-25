@@ -6,7 +6,7 @@ import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
 import {requestJson, withRequestPolicy} from "./lib/http.mjs";
 import {pixabayRequestQuery,supportedProviderIds} from "./lib/provider_clients.mjs";
-import {assessProviderCoverage,coverageStampBinding} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,coverageStampBinding,isMediaSearchProvider,mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
 
 function assert(condition, message) { if (!condition) throw new Error(message); }
@@ -147,8 +147,25 @@ export function testProviderContracts(root = process.cwd()) {
 
   if (errors.length) throw new Error(`PROVIDER CONTRACT TEST FAIL:\n- ${errors.join("\n- ")}`);
   const coverage=testProviderCoverageRegression();
+  const mediaScope=testMediaSearchScopeRegression(root);
   const scoped=testScopedProviderPreflightRegression();
-  return {contracts:registry.providers.length,adapters:adapters.size,coverageCases:coverage.cases,scopedCases:scoped.cases};
+  return {contracts:Object.keys(contracts.providers||{}).length,adapters:adapters.size,coverageCases:coverage.cases,scopedCases:scoped.cases,mediaScopeCases:mediaScope.cases};
+}
+
+export function testMediaSearchScopeRegression(root = process.cwd()) {
+  const registry=readJson(path.join(root,"build","config","provider_registry.json"));
+  const mediaRegistry=mediaSearchRegistry(registry);
+  const included=new Set(mediaRegistry.providers.map(provider=>provider.id));
+  for(const id of ["claude-local","agent-space"]){
+    const provider=registry.providers.find(candidate=>candidate.id===id);
+    assert(provider?.tier==="authoring", `${id} must remain classified as an authoring route`);
+    assert(!included.has(id), `${id} must not enter the media-search suite`);
+  }
+  assert(!mediaRegistry.providers.some(provider=>provider.tier==="generated-last"||provider.tier==="deprecated"),
+    "generation and deprecated routes must stay outside media-search probes");
+  assert(mediaRegistry.providers.some(provider=>provider.tier==="historical-api")&&isMediaSearchProvider({tier:"stock-api"}),
+    "active acquisition routes must remain in the media-search suite");
+  return {cases:5};
 }
 
 export async function testJsonBodyDeadlineRegression() {
@@ -185,7 +202,7 @@ export async function testProviderProbeDeadlineRegression(root = process.cwd()) 
     "media provider preflight lost its bounded per-probe deadline policy or LOC exception");
   assert(preflightSource.includes("coverageMode:\"current-batch\"") && preflightSource.includes("coveredByCurrentBatch:true") && preflightSource.includes("computeBatchHash") && preflightSource.includes("priorCandidates.batchHash===computeBatchHash(priorCandidates)"),
     "exact current-batch preflight must validate the immutable candidate batch before skipping probes");
-  assert(/registry\.providers\.filter\(p=>p\.enabled===true&&p\.required===true\)/.test(preflightSource) && /registry\.providers\.filter\(p=>p\.enabled===false&&p\.status\)/.test(preflightSource),
+  assert(/mediaRegistry\.providers\.filter\(p=>p\.enabled===true&&p\.required===true\)/.test(preflightSource) && /registry\.providers\.filter\(p=>p\.enabled===false&&p\.status\)/.test(preflightSource),
     "disabled providers, including informational AI33, must remain excluded from required probes");
   assert(preflightSource.includes("const acquisitionRefresh=process.argv.includes(\"--acquisition-refresh\")") && preflightSource.includes("coverageBasis:acquisitionRefresh?\"live-providers-only\""),
     "S12 widening must force live-only coverage instead of reusing the semantically exhausted batch");
@@ -235,5 +252,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const probeDeadline=await testProviderProbeDeadlineRegression();
   const censusModes=testMediaCensusEvidenceModesRegression();
   const mediaReport=testMediaPreflightFailureReportRegression();
-  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} contracts, ${result.adapters} executable search adapters, ${result.coverageCases} coverage regressions, ${result.scopedCases} scoped-preflight regressions, and ${transport.cases + probeDeadline.cases + censusModes.cases + mediaReport.cases} transport/deadline/census-mode regressions verified.`);
+  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} media contracts, ${result.adapters} executable search adapters, ${result.coverageCases} coverage regressions, ${result.scopedCases} scoped-preflight regressions, ${result.mediaScopeCases} media-suite classification checks, and ${transport.cases + probeDeadline.cases + censusModes.cases + mediaReport.cases} transport/deadline/census-mode regressions verified.`);
 }

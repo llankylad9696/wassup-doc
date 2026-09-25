@@ -6,6 +6,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $EnvFile = Join-Path $Root '.env'
+$Resolver = "import path from 'node:path'; import {pathToFileURL} from 'node:url'; const root=process.argv[1]; const env=await import(pathToFileURL(path.join(root,'build','tools','lib','env.mjs'))); process.stdout.write(env.resolveEnvFile(root) || '');"
+$ResolvedEnvFile = & node --input-type=module -e $Resolver $Root
+if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the configured environment source through build/tools/lib/env.mjs' }
+if (-not [string]::IsNullOrWhiteSpace([string]$ResolvedEnvFile)) { $EnvFile = [string]$ResolvedEnvFile }
 if (-not (Test-Path $EnvFile)) { Copy-Item (Join-Path $Root '.env.example') $EnvFile }
 $Text = Get-Content $EnvFile -Raw
 
@@ -69,4 +73,4 @@ Ensure-Secret 'DPLA_API_KEY' 'DPLA API key'
 Ensure-Secret 'NARA_API_KEY' 'NARA Catalog API key from the NARA Catalog team' $true
 Ensure-Secret 'TROVE_API_KEY' 'Trove API v3 key' $true
 Set-Content -LiteralPath $EnvFile -Value $Text -NoNewline
-Write-Host 'Credentials saved to Wassup Doc\.env. Values were not printed and the file remains git-ignored.'
+Write-Host 'Credentials saved to the resolved environment source. Values were not printed; channel projects read through their engine pointer.'

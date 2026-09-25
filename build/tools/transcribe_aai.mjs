@@ -12,18 +12,16 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {normalizeAssemblyAiLanguage} from "./lib/assemblyai_language.mjs";
 import {probeDurationMs} from "./lib/media_duration.mjs";
+import {loadEnv as loadResolvedEnv, credential} from "./lib/env.mjs";
 verifyGateIntegrity("transcribe_aai.mjs");
 
 const ROOT = process.cwd();
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
 autoLogInvocation("transcribe_aai.mjs", process.argv.slice(2));
+const resolvedEnv = loadResolvedEnv(ROOT);
 function loadEnv(name, required = false) {
-  if (process.env[name]) return process.env[name];
-  const envFile = path.join(ROOT, ".env");
-  if (fs.existsSync(envFile)) {
-    const m = fs.readFileSync(envFile, "utf8").match(new RegExp(`^${name}=(.+)$`, "m"));
-    if (m) return m[1].trim();
-  }
+  const value = process.env[name] || credential(resolvedEnv, name);
+  if (value) return value;
   if (required) {
     console.error(`\n${"#".repeat(70)}\n# ✘ MISSING KEY: ${name} not found in environment or .env\n# Add it to .env and run npm run preflight to verify.\n${"#".repeat(70)}\n`);
     process.exit(2);

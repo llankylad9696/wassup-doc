@@ -9,6 +9,7 @@ import { refreshProviderLimits, providerLimitsStatus } from "../refresh_provider
 import { run as refreshProviderDocs } from "../refresh_provider_docs.mjs";
 import { run as refreshLlmCapabilities } from "../refresh_capabilities.mjs";
 import { sweepExpiredProviderSearchCache } from "./provider_clients.mjs";
+import { resolveEngineRoot } from "./env.mjs";
 
 const readJson=(file,fallback=null)=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return fallback;}};
 const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`);fs.renameSync(temp,file);};
@@ -32,7 +33,8 @@ function hyperframesInstall(root){
 
 function hyperframes(root,args){
   const cli=hyperframesInstall(root);
-  return spawnSync(process.execPath,[cli.bin,...args],{cwd:root,shell:false,encoding:"utf8",timeout:180000,maxBuffer:32*1024*1024});
+  const cwd=args[0]==="skills"?resolveEngineRoot(root):root;
+  return spawnSync(process.execPath,[cli.bin,...args],{cwd,shell:false,encoding:"utf8",timeout:180000,maxBuffer:32*1024*1024});
 }
 
 function firstEmbeddedJson(raw){

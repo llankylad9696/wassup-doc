@@ -19,6 +19,26 @@
     "dynamicPool": true,
     "specialistBoundary": "isolated-worktree-only"
   },
+  "creativeAuthor": {
+    "schemaVersion": 1,
+    "provider": "claude-local",
+    "model": "claude-opus-5-5",
+    "adapter": "llm-client",
+    "implementationAdapter": "codex-router",
+    "maxCallsPerEpisode": {
+      "creative-storyboard-intent-draft": 18,
+      "storyboard-review-draft": 18,
+      "script-draft": 2,
+      "script-revise": 1,
+      "creative-media-plan-intent-draft": 3,
+      "creative-music-plan-draft": 2,
+      "creative-sfx-plan-draft": 2,
+      "creative-final-qa-verdict": 3,
+      "youtube-metadata-draft": 1
+    },
+    "failClosed": true,
+    "cacheByInputHash": true
+  },
   "costPolicy": "build/config/llm_routing.json",
   "workerOrchestration": {
     "policy": "build/config/worker_orchestration.json",

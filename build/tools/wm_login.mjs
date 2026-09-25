@@ -6,11 +6,12 @@
 // Access tokens last 24h; refresh with:  node build/tools/wm_login.mjs --refresh
 import fs from "node:fs";
 import path from "node:path";
+import { loadEnv, resolveEnvFile } from "./lib/env.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("wm_login.mjs");
 
 const ROOT = process.cwd();
-const envPath = path.join(ROOT, ".env");
+const envPath = resolveEnvFile(ROOT) || path.join(ROOT, ".env");
 const arg = (flag) => { const i = process.argv.indexOf(flag); return i !== -1 ? process.argv[i + 1] : null; };
 const setEnv = (kv) => {
   let env = fs.existsSync(envPath) ? fs.readFileSync(envPath, "utf8") : "";
@@ -25,9 +26,9 @@ const setEnv = (kv) => {
 
 if (process.argv.includes("--refresh")) {
   if (!fs.existsSync(envPath)) { console.error("no .env found — run a full login first: node build/tools/wm_login.mjs --user ... --pass ..."); process.exit(1); }
-  const env = fs.readFileSync(envPath, "utf8");
-  const rt = (env.match(/^WIKIMEDIA_REFRESH_TOKEN=(.+)$/m) || [])[1];
-  const un = (env.match(/^WIKIMEDIA_USERNAME=(.+)$/m) || [])[1];
+  const env = loadEnv(ROOT);
+  const rt = env.WIKIMEDIA_REFRESH_TOKEN;
+  const un = env.WIKIMEDIA_USERNAME;
   if (!rt) { console.error("no refresh token in .env — run without --refresh first"); process.exit(1); }
   if (!un) { console.error("no WIKIMEDIA_USERNAME in .env — re-run full login (node build/tools/wm_login.mjs --user ... --pass ...)"); process.exit(1); }
   const res = await fetch("https://auth.enterprise.wikimedia.com/v1/token-refresh", {
@@ -67,7 +68,7 @@ setEnv({
 });
 console.log("OK — WIKIMEDIA_ACCESS_TOKEN + WIKIMEDIA_REFRESH_TOKEN written to .env");
 console.log("Access token lives ~24h; refresh later with: node build/tools/wm_login.mjs --refresh");
-console.log("Now run: node build/tools/sync_suite.mjs   (propagates .env to all projects)");
+console.log("Channel projects read this engine-owned environment through their pointer; do not copy .env into a channel.");
 // Was a note about one operator's own past password exposure -- printed to every user of this
 // synced tool as if it were their incident. Keep the generic hygiene reminder, drop the claim.
 console.log("SECURITY: .env now holds live Wikimedia tokens — never commit it, and rotate the password at wikimedia.org if it has ever been pasted into a chat or shared tool.");
