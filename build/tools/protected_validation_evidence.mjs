@@ -37,7 +37,10 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync} =
   }
   const result = run(process.execPath, [path.join(root, "build/tools/verify_project_hardening.mjs"), ...args], {
     cwd: root,
-    env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
+    // Replay in the same neutral context engine:release used: the adopt command itself runs inside a
+    // stage-runner wrapper, whose run/ownership variables would otherwise leak into the tests.
+    env: Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"})
+      .filter(([key]) => !["STAGE_RUN_ID", "PARENT_STAGE_RUN_ID", "PIPELINE_INTERNAL_TOKEN", "PIPELINE_STAGE_OWNER_PID", "EPISODE_ID"].includes(key))),
     stdio: "pipe", windowsHide: true, shell: false, timeout: 900_000, maxBuffer: 64 * 1024 * 1024,
   });
   const output = `${Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")}\n${Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "")}`;
