@@ -2101,22 +2101,32 @@ export function packageFailure(result, packageScript, step) {
       : null,
   };
 }
+const INFRASTRUCTURE_FAILURE_CLASSIFICATIONS = new Set([
+  "engine-not-ready",
+  "credential-blocked",
+  "quota-blocked",
+  "transmission-authorization-required",
+  "budget-blocked",
+  "disk_budget_insufficient",
+  "blocked-recovery-evidence",
+  "maintenance-required",
+]);
+
 export function statusForFailure(classification) {
   if (classification === "interrupted") return "claimed";
-  if (
-    [
-      "engine-not-ready",
-      "credential-blocked",
-      "quota-blocked",
-      "transmission-authorization-required",
-      "budget-blocked",
-      "disk_budget_insufficient",
-      "blocked-recovery-evidence",
-    ].includes(classification)
-  )
-    return "blocked-infrastructure";
+  if (INFRASTRUCTURE_FAILURE_CLASSIFICATIONS.has(classification)) return "blocked-infrastructure";
   if (classification === "episode-repairable") return "repair-required";
   return "failed-nonretryable";
+}
+
+function isLegacyStartupInfrastructureFailure(job) {
+  const state = job?.state || {};
+  const failure = state.failure || job?.failure || {};
+  return state.status === "failed-nonretryable" &&
+    state.startupComplete !== true &&
+    !!state.startupFailure &&
+    !failure.stage &&
+    INFRASTRUCTURE_FAILURE_CLASSIFICATIONS.has(failure.classification);
 }
 
 // Resolve the terminal-recovery authority without confusing an AUTO-tier self-repin with a new
@@ -5573,6 +5583,17 @@ export class AutopilotSupervisor {
     let exactSuccessorProjection = null;
     try {
       job = json(path.join(dir, "job.json"));
+      if (isLegacyStartupInfrastructureFailure(job)) {
+        this.persist(dir, job, {
+          status: "blocked-infrastructure",
+          startupFailureRecovery: {
+            from: "failed-nonretryable",
+            to: "blocked-infrastructure",
+            at: this.timestamp(),
+          },
+        });
+        job = json(path.join(dir, "job.json"));
+      }
       if (job.state?.status === "failed-nonretryable") {
         const cursorProjection = this.refreshCursorBeforeTerminalEligibility({dir, job});
         if (!cursorProjection.ok) {
@@ -5737,12 +5758,16 @@ export class AutopilotSupervisor {
             job,
             policy,
           }) || null;
+        const previousStartupFailure = job.state?.startupFailure;
         if (
-          job.state?.startupFailure?.fingerprint &&
-          startupEvidence?.fingerprint === job.state.startupFailure.fingerprint
+          previousStartupFailure &&
+          (!previousStartupFailure.fingerprint || !startupEvidence?.fingerprint ||
+            startupEvidence.fingerprint === previousStartupFailure.fingerprint)
         )
           return {
-            status: statusForFailure(job.state.startupFailure.classification),
+            status: statusForFailure(
+              job.state?.failure?.classification || job.failure?.classification || previousStartupFailure.classification,
+            ),
             reason: "unchanged-startup-failure",
           };
         const start = this.executor.startup?.({

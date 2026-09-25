@@ -1,0 +1,7 @@
+`maintenance-required` was being stored as `failed-nonretryable`, so startup failures reached stage-terminal reconciliation before the existing fingerprint retry guard. The supervisor now blocks that classification, migrates only matching stage-less startup failures with a recovery record, and retries only when saved and current fingerprints differ. Stage-scoped terminal failures keep their existing behavior.
+
+The focused supervisor fixtures passed in the engine and TW-val4. Each `--critical` and `--all` run launched **0 tests**: the hardening runner requires a clean checkout, and both worktrees were dirty. TW-val4’s copied files were restored from HEAD; its pre-existing evidence change was hash-verified and preserved because `.git` denied `index.lock` creation.
+
+Protected files changed: [autopilot_supervisor.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/build/tools/lib/autopilot_supervisor.mjs:2104>) and [test_autopilot_supervisor.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/build/tools/test_autopilot_supervisor.mjs:1639>). The test module was already registered in `gate_integrity`.
+
+[W64 work-order report](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/plan/orders/W64/W64-STARTUPRETRY.report.md>)

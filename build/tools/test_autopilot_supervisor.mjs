@@ -1636,6 +1636,115 @@ assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identitie
   {const r=proofRoot();addAt(r,"startup-launch","EP801");const supervisor=new AutopilotSupervisor({root:r,executor:{startup:()=>({ok:false,classification:"engine-not-ready",error:"prepare:episode launch failed [EINVAL]"})},reasoningAdapter:{}});assert.equal(supervisor.run().status,"blocked-infrastructure","47 startup launch failure blocks infrastructure");assert.equal(jobAt(r,"startup-launch").state.failure.classification,"engine-not-ready","48 startup launch classification remains truthful");fs.rmSync(r,{recursive:true,force:true});}
   {const r=proofRoot();addAt(r,"startup-episode","EP802");const supervisor=new AutopilotSupervisor({root:r,executor:{startup:()=>({ok:false,classification:"episode-repairable",error:"prepare:episode exit 1"})},reasoningAdapter:{}});assert.equal(supervisor.run().status,"repair-required","49 genuine startup package failure needs repair");assert.equal(jobAt(r,"startup-episode").state.failure.classification,"episode-repairable","50 genuine package failure retains episode classification");fs.rmSync(r,{recursive:true,force:true});}
 
+  // Startup infrastructure failures stay blocked until their hash-bound cause changes.
+  {
+    const r = proofRoot();
+    addAt(r, "startup-maintenance", "EP803");
+    let fingerprint = "startup-fingerprint-before", startupCalls = 0;
+    const supervisor = new AutopilotSupervisor({
+      root: r,
+      executor: {
+        startupFingerprint: () => ({fingerprint}),
+        startup: () => {
+          startupCalls++;
+          return startupCalls === 1
+            ? {ok: false, classification: "maintenance-required", error: "stale skill check", fingerprint}
+            : {ok: true};
+        },
+        resolve: () => stage("S01"),
+        refreshCursor: () => ({ok: true}),
+      },
+      reasoningAdapter: {},
+    });
+    assert.equal(statusForFailure("maintenance-required"), "blocked-infrastructure", "maintenance-required is a startup infrastructure blocker");
+    for (const classification of ["engine-not-ready", "credential-blocked", "disk_budget_insufficient"])
+      assert.equal(statusForFailure(classification), "blocked-infrastructure", `${classification} remains startup infrastructure`);
+    assert.equal(statusForFailure("episode-repairable"), "repair-required", "repairable startup validation remains distinct from infrastructure");
+    assert.equal(supervisor.run().status, "blocked-infrastructure", "maintenance-required startup failure stays infrastructure-blocked");
+    assert.equal(jobAt(r, "startup-maintenance").state.startupFailure.fingerprint, fingerprint, "startup failure retains its fingerprint");
+    const unchanged = supervisor.run();
+    assert.equal(unchanged.status, "blocked-infrastructure", "unchanged startup evidence remains blocked");
+    assert.equal(unchanged.reason, "unchanged-startup-failure", "unchanged startup evidence reports the retry guard");
+    assert.equal(startupCalls, 1, "unchanged startup evidence does not retry the executor");
+    fingerprint = "startup-fingerprint-after-change";
+    const retried = supervisor.run({stopBefore: "S01"});
+    assert.equal(retried.status, "stopped", "changed startup evidence reaches the next stage boundary");
+    assert.equal(startupCalls, 2, "changed startup evidence reruns startup");
+    assert.equal(jobAt(r, "startup-maintenance").state.startupComplete, true, "successful retry completes startup");
+    fs.rmSync(r, {recursive: true, force: true});
+  }
+
+  // Legacy startup-shaped terminal jobs migrate before stage-terminal reconciliation, then use
+  // the same fingerprint guard. A real stage-scoped terminal failure is left untouched.
+  {
+    const r = proofRoot();
+    addAt(r, "legacy-startup-maintenance", "EP804");
+    const inbox = path.join(r, "production/inbox/legacy-startup-maintenance");
+    const dir = path.join(r, "production/jobs/legacy-startup-maintenance");
+    fs.mkdirSync(path.dirname(dir), {recursive: true});
+    fs.renameSync(inbox, dir);
+    const legacy = jobAt(r, "legacy-startup-maintenance");
+    legacy.state = {
+      status: "failed-nonretryable",
+      startupComplete: false,
+      failure: {classification: "maintenance-required", message: "stale skill check"},
+      startupFailure: {fingerprint: "legacy-startup-fingerprint", classification: "maintenance-required"},
+    };
+    fs.writeFileSync(path.join(dir, "job.json"), JSON.stringify(legacy, null, 2));
+    let fingerprint = "legacy-startup-fingerprint", startupCalls = 0;
+    const supervisor = new AutopilotSupervisor({
+      root: r,
+      executor: {
+        startupFingerprint: () => ({fingerprint}),
+        startup: () => { startupCalls++; return {ok: true}; },
+        resolve: () => stage("S01"),
+        refreshCursor: () => ({ok: true}),
+      },
+      reasoningAdapter: {},
+    });
+    const unchanged = supervisor.run();
+    assert.equal(unchanged.status, "blocked-infrastructure", "legacy startup failure migrates to infrastructure-blocked");
+    assert.equal(unchanged.reason, "unchanged-startup-failure", "legacy migration keeps the fingerprint retry guard");
+    const migrated = jobAt(r, "legacy-startup-maintenance");
+    assert.equal(migrated.state.startupFailureRecovery.from, "failed-nonretryable", "legacy migration records its prior status");
+    assert.equal(migrated.state.startupFailureRecovery.to, "blocked-infrastructure", "legacy migration records its new status");
+    assert.ok(migrated.state.startupFailureRecovery.at, "legacy migration records when it occurred");
+    assert.equal(startupCalls, 0, "unchanged legacy startup evidence is not retried");
+    fingerprint = "legacy-startup-fingerprint-after-change";
+    assert.equal(supervisor.run({stopBefore: "S01"}).status, "stopped", "changed legacy startup evidence resumes past startup");
+    assert.equal(startupCalls, 1, "changed legacy startup evidence reruns startup once");
+
+    const stageRoot = proofRoot();
+    addAt(stageRoot, "stage-terminal-unchanged", "EP805");
+    const stageInbox = path.join(stageRoot, "production/inbox/stage-terminal-unchanged");
+    const stageDir = path.join(stageRoot, "production/jobs/stage-terminal-unchanged");
+    fs.mkdirSync(path.dirname(stageDir), {recursive: true});
+    fs.renameSync(stageInbox, stageDir);
+    const stageJob = jobAt(stageRoot, "stage-terminal-unchanged");
+    stageJob.state = {
+      status: "failed-nonretryable",
+      startupComplete: false,
+      lastProgressStage: "S03",
+      failure: {classification: "maintenance-required", stage: "S03", message: "stage-scoped terminal failure"},
+      startupFailure: {fingerprint: "stage-fingerprint", classification: "maintenance-required"},
+    };
+    fs.writeFileSync(path.join(stageDir, "job.json"), JSON.stringify(stageJob, null, 2));
+    const beforeFailure = {...stageJob.state.failure};
+    let stageStartupCalls = 0;
+    const stageSupervisor = new AutopilotSupervisor({
+      root: stageRoot,
+      executor: {startupFingerprint: () => ({fingerprint: "changed"}), startup: () => { stageStartupCalls++; return {ok: true}; }},
+      reasoningAdapter: {},
+    });
+    assert.equal(stageSupervisor.run().status, "failed-nonretryable", "stage-scoped terminal status remains unchanged");
+    const stageAfter = jobAt(stageRoot, "stage-terminal-unchanged");
+    assert.deepEqual(stageAfter.state.failure, beforeFailure, "stage-scoped terminal failure evidence remains unchanged");
+    assert.equal(stageAfter.state.startupFailureRecovery, undefined, "stage-scoped failure does not migrate as startup-shaped");
+    assert.equal(stageStartupCalls, 0, "stage-scoped terminal failure never re-enters startup");
+    fs.rmSync(stageRoot, {recursive: true, force: true});
+    fs.rmSync(r, {recursive: true, force: true});
+  }
+
   // Phase 3.5 intake: every case runs against a temp root with fake adapters.
   // A Windows UTF-8 BOM is valid control JSON, while claimed unreadable jobs
   // must become durable terminal evidence rather than disappearing into idle.
