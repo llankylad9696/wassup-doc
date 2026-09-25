@@ -228,7 +228,10 @@ export function loadChannelStandards(root,profile,{required=false}={}) {
   if(!fs.existsSync(file)){if(required)throw new Error("channel standards missing for "+profile.channel_id+"; generate channel-owned standards before production");return null;}
   const bytes=fs.readFileSync(file),doc=JSON.parse(bytes.toString("utf8"));
   validateChannelStandards(doc);
-  if(slug(doc.channel.slug)!==slug(profile.channel_id||doc.channel.slug))throw new Error("channel standards belong to a different channel");
+  // A channel's research folder may be named for its niche (research/channels/<niche>/) while its
+  // profile carries the channel id; either identity binds the standards to this channel.
+  const owners=new Set([doc.channel.slug,doc.channel.channelId].filter(Boolean).map(slug));
+  if(profile.channel_id&&!owners.has(slug(profile.channel_id)))throw new Error("channel standards belong to a different channel");
   return Object.assign({},doc,{__file:path.relative(root,file).replaceAll("\\","/"),__sha256:hash(bytes)});
 }
 
