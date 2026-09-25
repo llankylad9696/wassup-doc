@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "active",
+  "status": "revoked",
   "authority": "delegated-by-user",
   "authorizedBy": "user",
   "delegationId": "build-aced74c0-1859-4a38-b555-62a0733f16ba",
@@ -2529,7 +2529,8 @@
       "sourceHash": "463d5d29b63a096178121ec8af0f01d1fd7f5823ba9922d6b7ee74a006e015a3"
     }
   ],
-  "revokedAt": null,
-  "revokedBy": null,
-  "revokeReason": null
+  "revokedAt": "2026-09-25T20:27:25.882Z",
+  "revokedBy": "agent",
+  "revokeReason": "EP002 and Grocery Verdict retired by the user (2026-09-25); the engine repo holds no episode delegation — channel projects hold their own",
+  "revokeEvidence": null
 }
