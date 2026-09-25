@@ -5,6 +5,9 @@ Director: Claude Opus 5.5. Worker: Codex gpt-6-luna xhigh. Repo: C:\Users\munya\
 ## Authorization
 Continuity satisfied — proceed; HEAD may advance while you work (bound to the work_orders entry, not a commit). Authorized (work_orders id "W78-S06AUTHOR" in .codex/control-packet.json; next_action Video 1 production; standing user amendment + Video 1 amendment; user 2026-09-25 "just improve everything as we go along"). Local-only: no network, no paid calls, no git commits (the director commits), do not edit the control packet, do not touch the real channel job — use a copy of the channel's Video 1 inputs in os.tmpdir() as a fixture. Concurrent: W74 (fixture E2E), W77 (security; edits autopilot_supervisor, catalog, release, repair files) — keep your diff focused; if you must touch autopilot_supervisor.mjs keep the change minimal and clearly scoped.
 
+## Relaunch note (2026-09-25 22:30)
+This is ENGINE CODE work authorized by this work order and the packet next_action; it needs no episode build delegation and must not operate on any real episode. Do NOT run `npm run resume`/autopilot in the engine repo (it previously resolved retired EP002 and wrote journal entries — the stale EP002 delegation is now revoked and the journal restored). Work only in engine source + tests + fixtures in os.tmpdir().
+
 ## Evidence (Titanic Works Video 1, 2026-09-25 22:17)
 S05 completed (videos/EP001/build/transcript/audio.json). The supervisor then ran S06 as `script:validate` only and failed: `SCRIPT PACKAGE FAIL: missing scripts/EP001/beats.json, sources.json, pronunciations.json`. production/EXECUTION_MAP.json S06 declares a workflow (author-evidence-queries → research:evidence → author-script-evidence → script:validate; W72 routed the author steps to the Luna implementation lane), but the path that ran (cursor "COMPLETED_STALE → next S06", recovery/resume) executed only the stage script. The job is terminal `episode-repairable` at S06.
 
