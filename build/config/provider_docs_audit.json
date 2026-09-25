@@ -2166,6 +2166,97 @@
         }
       ],
       "status": "healthy"
+    },
+    "nasa-svs": {
+      "status": "healthy",
+      "docs": [
+        "https://svs.gsfc.nasa.gov/help/"
+      ],
+      "docsUrls": [
+        "https://svs.gsfc.nasa.gov/help/"
+      ],
+      "auth": "none",
+      "rules": [
+        "search the official SVS API, then retrieve each item detail",
+        "retain per-item credit, dates, resolution, and frame-sequence metadata",
+        "review item-specific and third-party rights before use"
+      ],
+      "specUrl": null,
+      "specSha256": null,
+      "changelogUrl": null,
+      "statusUrl": null,
+      "verifiedBy": "W70-TOOLGAPS",
+      "knownBlocks": [],
+      "canary": {
+        "request": {
+          "method": "GET",
+          "url": "https://svs.gsfc.nasa.gov/api/search/?search=Sea%20Surface%20Temperature&limit=1&offset=0"
+        },
+        "assertions": [
+          {
+            "path": "results",
+            "type": "array"
+          },
+          {
+            "path": "count",
+            "type": "number"
+          }
+        ]
+      },
+      "verifiedAt": "2026-09-25T14:11:39.287Z",
+      "sourceHashes": [
+        {
+          "url": "https://svs.gsfc.nasa.gov/help/",
+          "kind": "documentation",
+          "sha256": "b1ae0f1e0b3d9e491382107209d2abbf86dabcfd9029c4e5b9c25af421e0513e",
+          "status": "fetched"
+        }
+      ]
+    },
+    "usgs-3dep": {
+      "status": "healthy",
+      "docs": [
+        "https://api.water.usgs.gov/docs/nldi-pygeoapi/xsatendpts/",
+        "https://www.usgs.gov/the-national-map-data-delivery/gis-data-download"
+      ],
+      "docsUrls": [
+        "https://api.water.usgs.gov/docs/nldi-pygeoapi/xsatendpts/",
+        "https://www.usgs.gov/the-national-map-data-delivery/gis-data-download"
+      ],
+      "auth": "none",
+      "rules": [
+        "request profile data for each adjacent path leg and preserve sample order",
+        "keep requested and reported DEM resolution separate",
+        "report vertical datum as not-reported unless the returned product states it",
+        "elevation arrays are geodata artifacts, not media candidates"
+      ],
+      "specUrl": null,
+      "specSha256": null,
+      "changelogUrl": null,
+      "statusUrl": null,
+      "verifiedBy": "W70-TOOLGAPS",
+      "knownBlocks": [],
+      "canary": {
+        "request": {
+          "method": "GET",
+          "url": "https://tnmaccess.nationalmap.gov/api/v1/products?datasets=Digital%20Elevation%20Model%20%28DEM%29%201%2F3%20arc-second&bbox=-103.82%2C40.25%2C-103.78%2C40.29&prodFormats=GeoTIFF&max=1&outputFormat=JSON"
+        },
+        "assertions": [
+          {
+            "path": "items",
+            "type": "array"
+          }
+        ]
+      },
+      "verifiedAt": "2026-09-25T14:11:39.287Z",
+      "sourceHashes": [
+        {
+          "url": "https://api.water.usgs.gov/docs/nldi-pygeoapi/xsatendpts/",
+          "kind": "documentation",
+          "sha256": "60bcb5695ae169ac2ca1d27ed6b88e5e68fa244c453795d8c604dbfb7bb02cfb",
+          "status": "fetched"
+        }
+      ]
     }
   },
   "productionServices": {

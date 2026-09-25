@@ -49,7 +49,7 @@
       ]
     },
     "manim": {
-        "_doc": "Opt-in per channel via the style profile's `manimEnabled` flag -- never a suite default. Best-in-class for mathematical/scientific construction, but drags in Python + LaTeX and renders out of band. Channels enable it only when their approved format benefits from mathematical or scientific construction.",
+      "_doc": "Opt-in per channel via the style profile's `manimEnabled` flag -- never a suite default. Best-in-class for mathematical/scientific construction, but drags in Python + LaTeX and renders out of band. Channels enable it only when their approved format benefits from mathematical or scientific construction.",
       "available": false,
       "blockedBy": "python + manim + LaTeX toolchain not installed; enable per channel in build/style_profiles/<profile>.json",
       "capabilities": [
@@ -608,6 +608,6681 @@
       "skills": [
         "animate-text"
       ]
+    },
+    {
+      "id": "hw-arrow",
+      "class": "catalog-annotation",
+      "renderer": "hyperframes",
+      "treatmentId": "hw-arrow",
+      "family": "annotation",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.hw-arrow",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 8,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "hw-box-label",
+      "class": "catalog-annotation",
+      "renderer": "hyperframes",
+      "treatmentId": "hw-box-label",
+      "family": "annotation",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.hw-box-label",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 8,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "hw-callout-circle",
+      "class": "catalog-annotation",
+      "renderer": "hyperframes",
+      "treatmentId": "hw-callout-circle",
+      "family": "annotation",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.hw-callout-circle",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 8,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "outline-draw",
+      "class": "catalog-annotation",
+      "renderer": "hyperframes",
+      "treatmentId": "outline-draw",
+      "family": "annotation",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.outline-draw",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 8,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h",
+              "points"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "points": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 24,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "vox-annotate",
+      "class": "catalog-annotation",
+      "renderer": "hyperframes",
+      "treatmentId": "vox-annotate",
+      "family": "annotation",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.vox-annotate",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 8,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "hw-path-text",
+      "class": "catalog-annotation",
+      "renderer": "hyperframes",
+      "treatmentId": "hw-path-text",
+      "family": "annotation",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.hw-path-text",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 8,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          },
+          "pathPoints": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 24,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "required": [
+          "target",
+          "source",
+          "pathPoints"
+        ]
+      }
+    },
+    {
+      "id": "yt-circle-pointer",
+      "class": "catalog-annotation",
+      "renderer": "hyperframes",
+      "treatmentId": "yt-circle-pointer",
+      "family": "annotation",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.yt-circle-pointer",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 8,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "freeze-frame-dressing",
+      "class": "catalog-annotation",
+      "renderer": "hyperframes",
+      "treatmentId": "freeze-frame-dressing",
+      "family": "annotation",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.freeze-frame-dressing",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 8,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "camera-rig-depth-stack",
+      "class": "catalog-still-camera",
+      "renderer": "hyperframes",
+      "treatmentId": "camera-rig-depth-stack",
+      "family": "still-camera",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "imageFile": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.camera-rig-depth-stack",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        3,
+        12
+      ],
+      "informational": false,
+      "maxPerEpisode": 5,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256"
+        ]
+      }
+    },
+    {
+      "id": "parallax-zoom",
+      "class": "catalog-still-camera",
+      "renderer": "hyperframes",
+      "treatmentId": "parallax-zoom",
+      "family": "still-camera",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "imageFile": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.parallax-zoom",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        3,
+        12
+      ],
+      "informational": false,
+      "maxPerEpisode": 5,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256"
+        ]
+      }
+    },
+    {
+      "id": "parallax-unzoom",
+      "class": "catalog-still-camera",
+      "renderer": "hyperframes",
+      "treatmentId": "parallax-unzoom",
+      "family": "still-camera",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "imageFile": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.parallax-unzoom",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        3,
+        12
+      ],
+      "informational": false,
+      "maxPerEpisode": 5,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256"
+        ]
+      }
+    },
+    {
+      "id": "push-in",
+      "class": "catalog-still-camera",
+      "renderer": "hyperframes",
+      "treatmentId": "push-in",
+      "family": "still-camera",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "imageFile": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.push-in",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        3,
+        12
+      ],
+      "informational": false,
+      "maxPerEpisode": 5,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "required": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "pull-back-reveal",
+      "class": "catalog-still-camera",
+      "renderer": "hyperframes",
+      "treatmentId": "pull-back-reveal",
+      "family": "still-camera",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "imageFile": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.pull-back-reveal",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        3,
+        12
+      ],
+      "informational": false,
+      "maxPerEpisode": 5,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "required": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "rack-focus",
+      "class": "catalog-still-camera",
+      "renderer": "hyperframes",
+      "treatmentId": "rack-focus",
+      "family": "still-camera",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "imageFile": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.rack-focus",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        3,
+        12
+      ],
+      "informational": false,
+      "maxPerEpisode": 5,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "focusPlanes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                }
+              }
+            }
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "focusPlanes",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256"
+        ]
+      }
+    },
+    {
+      "id": "camera-dolly-zoom",
+      "class": "catalog-still-camera",
+      "renderer": "hyperframes",
+      "treatmentId": "camera-dolly-zoom",
+      "family": "still-camera",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "imageFile": "string",
+        "heroMoment": true
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.camera-dolly-zoom",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ],
+      "durationSec": [
+        3,
+        12
+      ],
+      "informational": false,
+      "maxPerEpisode": 5,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "heroMoment": {
+            "type": "boolean",
+            "const": true
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256",
+          "heroMoment"
+        ]
+      }
+    },
+    {
+      "id": "decline-chart",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "decline-chart",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.decline-chart",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "points"
+        ]
+      }
+    },
+    {
+      "id": "count-up",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "count-up",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 0,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.count-up",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "value",
+          "unit"
+        ]
+      }
+    },
+    {
+      "id": "number-wheel",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "number-wheel",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 0,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.number-wheel",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "value",
+          "unit"
+        ]
+      }
+    },
+    {
+      "id": "split-flap-board",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "split-flap-board",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.split-flap-board",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "rows"
+        ]
+      }
+    },
+    {
+      "id": "mk-line-graph",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "mk-line-graph",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.mk-line-graph",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "points"
+        ]
+      }
+    },
+    {
+      "id": "animated-bar-chart",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "animated-bar-chart",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.animated-bar-chart",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "rows"
+        ]
+      }
+    },
+    {
+      "id": "nyt-graph",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "nyt-graph",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.nyt-graph",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "points"
+        ]
+      }
+    },
+    {
+      "id": "bar-chart-race",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "bar-chart-race",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.bar-chart-race",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          },
+          "frames": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "dateSourceId",
+                "rows"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dateSourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "rows": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 6,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "value",
+                      "unit",
+                      "sourceId"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "value": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sourceId": {
+                        "type": "string",
+                        "minLength": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "source",
+          "frames"
+        ]
+      }
+    },
+    {
+      "id": "comparison-split",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "comparison-split",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.comparison-split",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "rows"
+        ]
+      }
+    },
+    {
+      "id": "before-after-wipe",
+      "class": "catalog-data-viz",
+      "renderer": "hyperframes",
+      "treatmentId": "before-after-wipe",
+      "family": "data-viz",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        },
+        "points": {
+          "type": "array",
+          "minLength": 2,
+          "maxLength": 12,
+          "of": {
+            "label": "string",
+            "value": "number",
+            "unit": "string",
+            "sourceId": "string"
+          }
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.before-after-wipe",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ],
+      "durationSec": [
+        3,
+        14
+      ],
+      "informational": true,
+      "maxPerEpisode": 6,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          },
+          "states": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "sha256",
+                "label",
+                "date",
+                "dateSourceId",
+                "sourceId",
+                "citation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "date": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dateSourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "citation": {
+                  "type": "string",
+                  "minLength": 8
+                }
+              }
+            }
+          },
+          "samePlaceAndAngle": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "source",
+          "states",
+          "samePlaceAndAngle"
+        ]
+      }
+    },
+    {
+      "id": "us-map-flow",
+      "class": "catalog-map",
+      "renderer": "hyperframes",
+      "treatmentId": "us-map-flow",
+      "family": "map",
+      "requires": {
+        "geometry": {
+          "coordinates": {
+            "type": "array",
+            "minLength": 2
+          },
+          "sourceId": "string",
+          "sha256": "string"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.us-map-flow",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "geography",
+        "route",
+        "movement",
+        "evidence"
+      ],
+      "durationSec": [
+        3,
+        12
+      ],
+      "informational": true,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "geometry": {
+            "type": "object",
+            "required": [
+              "outline",
+              "coordinates",
+              "sourceId",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "outline": {
+                "type": "array",
+                "minItems": 3,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "coordinates": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 30,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          },
+          "origin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source",
+          "geometry",
+          "origin",
+          "destination"
+        ]
+      }
+    },
+    {
+      "id": "us-map",
+      "class": "catalog-map",
+      "renderer": "hyperframes",
+      "treatmentId": "us-map",
+      "family": "map",
+      "requires": {
+        "geometry": {
+          "coordinates": {
+            "type": "array",
+            "minLength": 2
+          },
+          "sourceId": "string",
+          "sha256": "string"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.us-map",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "geography",
+        "route",
+        "movement",
+        "evidence"
+      ],
+      "durationSec": [
+        3,
+        12
+      ],
+      "informational": true,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "geometry": {
+            "type": "object",
+            "required": [
+              "outline",
+              "coordinates",
+              "sourceId",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "outline": {
+                "type": "array",
+                "minItems": 3,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "coordinates": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 30,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        },
+        "required": [
+          "source",
+          "geometry"
+        ]
+      }
+    },
+    {
+      "id": "marker-highlight",
+      "class": "catalog-document",
+      "renderer": "hyperframes",
+      "treatmentId": "marker-highlight",
+      "family": "document",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.marker-highlight",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "source-document",
+        "contract"
+      ],
+      "durationSec": [
+        3,
+        10
+      ],
+      "informational": true,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "strikethrough-replace",
+      "class": "catalog-document",
+      "renderer": "hyperframes",
+      "treatmentId": "strikethrough-replace",
+      "family": "document",
+      "requires": {
+        "target": {
+          "x": "number",
+          "y": "number",
+          "w": "number",
+          "h": "number"
+        },
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.strikethrough-replace",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "evidence",
+        "source-document",
+        "contract"
+      ],
+      "durationSec": [
+        3,
+        10
+      ],
+      "informational": true,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "replacement": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target",
+          "source",
+          "replacement"
+        ]
+      }
+    },
+    {
+      "id": "grain-overlay",
+      "class": "catalog-archival-texture",
+      "renderer": "hyperframes",
+      "treatmentId": "grain-overlay",
+      "family": "archival-texture",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sourceType": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.grain-overlay",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "archival-context",
+        "evidence"
+      ],
+      "durationSec": [
+        3,
+        16
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "warm-grain",
+      "class": "catalog-archival-texture",
+      "renderer": "hyperframes",
+      "treatmentId": "warm-grain",
+      "family": "archival-texture",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sourceType": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.warm-grain",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "archival-context",
+        "evidence"
+      ],
+      "durationSec": [
+        3,
+        16
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "vignette",
+      "class": "catalog-archival-texture",
+      "renderer": "hyperframes",
+      "treatmentId": "vignette",
+      "family": "archival-texture",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sourceType": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.vignette",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "archival-context",
+        "evidence"
+      ],
+      "durationSec": [
+        3,
+        16
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "grade-split-reveal",
+      "class": "catalog-archival-texture",
+      "renderer": "hyperframes",
+      "treatmentId": "grade-split-reveal",
+      "family": "archival-texture",
+      "requires": {
+        "source": {
+          "sourceId": "string",
+          "citation": "string",
+          "sourceType": "string",
+          "sha256": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.grade-split-reveal",
+        "source": "sources.citation"
+      },
+      "narrativeRoles": [
+        "archival-context",
+        "evidence"
+      ],
+      "durationSec": [
+        3,
+        16
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "states": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "sha256",
+                "label",
+                "sourceId",
+                "citation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "citation": {
+                  "type": "string",
+                  "minLength": 8
+                }
+              }
+            }
+          },
+          "sameSourceId": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "required": [
+          "source",
+          "states",
+          "sameSourceId"
+        ]
+      }
+    },
+    {
+      "id": "pan-stations",
+      "class": "catalog-structure",
+      "renderer": "hyperframes",
+      "treatmentId": "pan-stations",
+      "family": "structure",
+      "requires": {
+        "title": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.pan-stations",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "stations": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": [
+                "x",
+                "y",
+                "label",
+                "sourceId",
+                "citation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "citation": {
+                  "type": "string",
+                  "minLength": 8
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "title",
+          "stations"
+        ]
+      }
+    },
+    {
+      "id": "scroll-camera-story",
+      "class": "catalog-structure",
+      "renderer": "hyperframes",
+      "treatmentId": "scroll-camera-story",
+      "family": "structure",
+      "requires": {
+        "title": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.scroll-camera-story",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "chapters": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": [
+                "title",
+                "file",
+                "sha256",
+                "sourceId",
+                "citation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "citation": {
+                  "type": "string",
+                  "minLength": 8
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "title",
+          "chapters"
+        ]
+      }
+    },
+    {
+      "id": "titlecard-calm",
+      "class": "catalog-structure",
+      "renderer": "hyperframes",
+      "treatmentId": "titlecard-calm",
+      "family": "structure",
+      "requires": {
+        "title": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.titlecard-calm",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "id": "vignelli",
+      "class": "catalog-structure",
+      "renderer": "hyperframes",
+      "treatmentId": "vignelli",
+      "family": "structure",
+      "requires": {
+        "title": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.vignelli",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "id": "swiss-grid",
+      "class": "catalog-structure",
+      "renderer": "hyperframes",
+      "treatmentId": "swiss-grid",
+      "family": "structure",
+      "requires": {
+        "title": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.swiss-grid",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "id": "lt-side-rule",
+      "class": "catalog-structure",
+      "renderer": "hyperframes",
+      "treatmentId": "lt-side-rule",
+      "family": "structure",
+      "requires": {
+        "title": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.lt-side-rule",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "id": "lt-accent-underline",
+      "class": "catalog-structure",
+      "renderer": "hyperframes",
+      "treatmentId": "lt-accent-underline",
+      "family": "structure",
+      "requires": {
+        "title": "string"
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.lt-accent-underline",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ],
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "id": "cut-the-curve",
+      "class": "catalog-seam-transition",
+      "renderer": "hyperframes",
+      "treatmentId": "cut-the-curve",
+      "family": "seam-transition",
+      "requires": {
+        "seam": {
+          "incomingBeatId": "string",
+          "outgoingBeatId": "string",
+          "matchAxis": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.cut-the-curve",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "transition"
+      ],
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "motionAligned",
+              "speedRatio",
+              "cutAtMotionFraction"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      }
+    },
+    {
+      "id": "match-cut",
+      "class": "catalog-seam-transition",
+      "renderer": "hyperframes",
+      "treatmentId": "match-cut",
+      "family": "seam-transition",
+      "requires": {
+        "seam": {
+          "incomingBeatId": "string",
+          "outgoingBeatId": "string",
+          "matchAxis": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.match-cut",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "transition"
+      ],
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "matchEvidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      }
+    },
+    {
+      "id": "text-match-cut",
+      "class": "catalog-seam-transition",
+      "renderer": "hyperframes",
+      "treatmentId": "text-match-cut",
+      "family": "seam-transition",
+      "requires": {
+        "seam": {
+          "incomingBeatId": "string",
+          "outgoingBeatId": "string",
+          "matchAxis": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.text-match-cut",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "transition"
+      ],
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "matchEvidence",
+              "textMatch",
+              "exactText"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      }
+    },
+    {
+      "id": "directional-wipe",
+      "class": "catalog-seam-transition",
+      "renderer": "hyperframes",
+      "treatmentId": "directional-wipe",
+      "family": "seam-transition",
+      "requires": {
+        "seam": {
+          "incomingBeatId": "string",
+          "outgoingBeatId": "string",
+          "matchAxis": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.directional-wipe",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "transition"
+      ],
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "motionAligned",
+              "speedRatio"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      }
+    },
+    {
+      "id": "fade-through",
+      "class": "catalog-seam-transition",
+      "renderer": "hyperframes",
+      "treatmentId": "fade-through",
+      "family": "seam-transition",
+      "requires": {
+        "seam": {
+          "incomingBeatId": "string",
+          "outgoingBeatId": "string",
+          "matchAxis": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.fade-through",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "transition"
+      ],
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "resetReason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      }
+    },
+    {
+      "id": "light-sweep-pass",
+      "class": "catalog-seam-transition",
+      "renderer": "hyperframes",
+      "treatmentId": "light-sweep-pass",
+      "family": "seam-transition",
+      "requires": {
+        "seam": {
+          "incomingBeatId": "string",
+          "outgoingBeatId": "string",
+          "matchAxis": "string"
+        }
+      },
+      "bind": {
+        "params": "media.catalogTreatmentParamsById.light-sweep-pass",
+        "source": "beat.scriptBinding"
+      },
+      "narrativeRoles": [
+        "transition"
+      ],
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "informational": false,
+      "maxPerEpisode": 4,
+      "skills": [
+        "hyperframes-core",
+        "hyperframes-registry"
+      ],
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          },
+          "sparingApproval": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "seam",
+          "sparingApproval"
+        ]
+      }
     }
   ],
   "profileWeights": {

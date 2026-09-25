@@ -277,6 +277,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_music_plan.mjs", // pure temporary-directory fixture; validates an authored plan without providers
   "build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
   "build/tools/test_autopilot_supervisor.mjs", // pure temporary-directory supervisor fixture; uses explicit readable synthetic episode IDs only
+  "build/tools/test_stage_input_fingerprint.mjs", // temp-root failure-retry fixture; EP742 is synthetic and never a production default
   "build/tools/test_work_orders.mjs", // pure temporary-directory durable work-order fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_review_provider_pool.mjs", // isolated provider-bound S15 fixture; EP900 appears only in a recovery-token boundary assertion
   "build/tools/test_s15_solver_continuation_identity.mjs", // isolated mkdtemp S15 recovery fixture; EP900 is a schema-valid synthetic identity, never a production default
@@ -299,6 +300,10 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_geodata.mjs", // isolated synthetic geodata bundle in a temporary root; authored fixtures, no network
   "build/tools/test_llm_cost.mjs", // pure in-memory transmission-decision fixture ("/fixture" root); no episode state
   "build/tools/test_source_query_propagation_offline.mjs", // isolated offline source-query fixture
+  "build/tools/test_catalog_adopted_treatments.mjs", // EP999 is a synthetic isolated storyboard identity, never a production default
+  "build/tools/test_channel_doctor.mjs", // EP991 is a synthetic doctor fixture in a temporary project root
+  "build/tools/test_failure_policy.mjs", // EP901 is a synthetic retry-policy fixture, never a live episode
+  "build/tools/test_hyperframes_catalog.mjs", // EP900 is used only by the temporary catalog ranking/binding fixture
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements
   // that motivated their guards. The measurements are worth keeping; naming the episode is not. They

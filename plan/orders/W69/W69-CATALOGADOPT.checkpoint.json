@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "workOrderId": "W69-CATALOGADOPT",
+  "packetPath": ".codex/control-packet.json",
+  "packetEntryStatus": "dispatched",
+  "repo": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc",
+  "branch": "codex/astra",
+  "headAtCheckpoint": "8833e91f1243032284c43095f311c69b122d8815",
+  "binding": "authorized work_orders entry; HEAD may advance during execution",
+  "worker": {
+    "requestedModel": "gpt-6-luna",
+    "requestedEffort": "xhigh",
+    "returnedModelTelemetry": "unavailable at Codex host boundary",
+    "authorityOrder": "Claude Opus 5.5; declared by W69 work order",
+    "authorityResponseTelemetry": "unavailable at Codex host boundary",
+    "protocol": "Codex tool execution",
+    "requestIds": "unavailable",
+    "usage": "unavailable"
+  },
+  "completionStatus": "implementation-and-tests-passed-with-gate-merge-pending",
+  "changedPaths": [
+    "build/config/hyperframes_catalog_adopted.json",
+    "build/config/designed_scene_kinds.json",
+    "build/config/domain_strategies.json",
+    "build/config/maintenance_policy.json",
+    "build/config/treatment_registry.json",
+    "build/gen.mjs",
+    "build/tools/creative_author_bridge.mjs",
+    "build/tools/lib/adaptive_contract.mjs",
+    "build/tools/lib/hyperframes_render_wrapper.mjs",
+    "build/tools/lib/hyperframes_registry_watch.mjs",
+    "build/tools/lib/maintenance.mjs",
+    "build/tools/lib/treatment_registry.mjs",
+    "build/tools/render_catalog_adopted_fixture.mjs",
+    "build/tools/test_catalog_adopted_treatments.mjs",
+    "build/tools/test_hyperframes_registry_watch.mjs",
+    "build/tools/test_maintenance.mjs",
+    "build/tools/test_treatment_fixture_render.mjs",
+    "build/treatments/catalog_adopted.mjs",
+    "compositions/components/ (46 installed registry items)",
+    "docs/CHANNEL_LAUNCH_PLAYBOOK.md",
+    "fonts/ (four cached Google font families, CSS and digest/license manifest)",
+    "hyperframes.json",
+    "hyperframes.lock.json",
+    "research/channels/engineering-megaprojects/channel_standards.json",
+    "research/channels/engineering-megaprojects/identity/visual_identity.md",
+    "plan/orders/W69/proto/"
+  ],
+  "evidence": {
+    "catalogSummary": "plan/orders/W69/proto/catalog-adopted-fixture-summary.json",
+    "catalogSummarySha256": "fec59faea7053699b8c3a2aaca7aa5c9582a23c7c4cf765c3de55f4bd2891a28",
+    "renderVideoSha256": "259210c59e5465358f6f46dbb96913cf5acc09d60cbed5a27dde4b3bd9537170",
+    "hyperframesVersion": "0.8.67",
+    "gpu": true,
+    "fixtureItems": 46,
+    "contactSheets": 46,
+    "fontManifest": "fonts/catalog-adopted-fonts.json",
+    "fontManifestSha256": "f8c51ba12aaaee0a20306daf5cbae8b8fe93d1f74d3e3a8f136f3c0d47f54d0a"
+  },
+  "tests": [
+    { "command": "node build/tools/test_catalog_adopted_treatments.mjs", "status": "passed" },
+    { "command": "node build/tools/test_hyperframes_registry_watch.mjs", "status": "passed" },
+    { "command": "node build/tools/test_maintenance.mjs", "status": "passed" },
+    { "command": "node build/tools/test_adaptive_contract.mjs", "status": "passed" },
+    { "command": "node build/tools/test_treatment_fixture_render.mjs --fast --pixel-only", "status": "passed; 18 legacy beats + 46 approved items; GPU; S27 not run" },
+    { "command": "node --check on W69 JavaScript files", "status": "passed" }
+  ],
+  "protectedFilesAlreadyClassifiedHardcoded": [
+    "build/config/designed_scene_kinds.json",
+    "build/config/maintenance_policy.json",
+    "build/tools/lib/maintenance.mjs",
+    "build/tools/test_maintenance.mjs",
+    "build/tools/lib/adaptive_contract.mjs",
+    "build/tools/creative_author_bridge.mjs"
+  ],
+  "gateRegistration": {
+    "status": "prepared-not-applied",
+    "handoffPath": "plan/orders/W69/proto/gate-integrity-w69-registration.json",
+    "reason": "W69 forbids editing concurrent W66/W67 files; the live gate-integrity file contains concurrent release/channel-doctor changes."
+  },
+  "unresolvedBlockers": [
+    "Director must merge the proposed gate registrations after W66/W67 integration."
+  ],
+  "nextPermittedAction": "Merge the handoff registrations into the post-W66/W67 gate file, validate the combined protected list, and let the Director commit. No production run or control-packet edit is part of W69."
+}

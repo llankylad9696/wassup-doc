@@ -26,6 +26,19 @@ Keep white/paper text on ink and ink text on paper. Amber and red are accents, n
 - **Numbers, dates and source identifiers:** IBM Plex Mono.
 - **Fallback pairing:** IBM Plex Sans + IBM Plex Mono across all roles; this preserves the technical voice when the other fonts are unavailable.
 
+### Cached web-font files
+
+Google Fonts are approved and encouraged for this channel when they improve the finished visual. The catalog-adoption set is cached locally under `fonts/` and is loaded from those files at render time, with no font-network dependency:
+
+| Family | Build | Local file | Use |
+|---|---|---|---|
+| Barlow Condensed | v13, 600 | `fonts/BarlowCondensed-SemiBold-v13-latin.woff2` | Titles and section heads |
+| Inter | v20, 400–600 | `fonts/Inter-Variable-400-600-v20-latin.woff2` | Body copy and labels |
+| IBM Plex Sans | v23, 400–600 | `fonts/IBMPlexSans-Variable-400-600-v23-latin.woff2` | Sans fallback |
+| IBM Plex Mono | v20, 400 and 600 | `fonts/IBMPlexMono-Regular-v20-latin.woff2`, `fonts/IBMPlexMono-SemiBold-v20-latin.woff2` | Numbers, dates and source IDs |
+
+The cached files are distributed under the SIL Open Font License 1.1. Exact download URLs, byte sizes and SHA-256 hashes are recorded in `fonts/catalog-adopted-fonts.json`; reusable local `@font-face` rules are in `fonts/catalog-adopted.css`.
+
 The domain strategy already names IBM Plex Sans, Inter, IBM Plex Mono and Barlow Condensed. IBM says IBM Plex is open source, distributed through Google Fonts, and includes Sans and Mono subfamilies. [IBM Plex typeface and license notes](https://www.ibm.com/design/language/typography/typeface/) · [Google Fonts: Inter](https://fonts.google.com/specimen/Inter) · [Google Fonts: Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed)
 
 ## Avatar concept

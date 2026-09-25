@@ -108,6 +108,21 @@ build/config/look_luts/*.cube
 build/tools/lib/__pycache__/
 
 # Autopilot runtime state (per machine; never source)
+/build/stage_journal.json
+/build/STAGE_STATUS.md
+/PIPELINE_STATE.md
+/build/episode_cursor.json
+/build/production_mode.json
+/build/tool_invocation_log.json
+/build/intake/
+/production/jobs/
+/production/reservations/
+/production/completed/
+/build/preflight_result.json
+/build/preflight_pass.json
+/build/media_preflight_result.json
+/build/media_preflight_pass.json
+/build/runtime/
 /build/runtime/*.log
 /build/runtime/omniroute_lease.json
 /build/runtime/maintenance/*_catalog.json

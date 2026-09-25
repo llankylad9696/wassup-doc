@@ -12,7 +12,7 @@ import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
 import {dispatchSourceQuery, sourceQueryDescriptor} from "./source_query_contract.mjs";
 import {resolveDomainStrategy} from "./domain_strategy.mjs";
 import {searchNASA3D, searchPolyHaven, mapSmithsonianModel3d} from "./model3d_adapters.mjs";
-import {archivalProviderAdapters} from "./providers/archival_sources.mjs";
+import {archivalProviderAdapters, fetchUsgs3depProfile, searchUsgs3depDemTiles} from "./providers/archival_sources.mjs";
 import {buildSotSearchQuery} from "./transcript_match.mjs";
 import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
 
@@ -21,7 +21,7 @@ const first = value => Array.isArray(value) ? value[0] : value;
 const PROVIDER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // v4 invalidates normalized results produced before the subject-anchor and LoC visual-resource
 // fixes. Reusing v2 would preserve bad relevance scores and ALTO pseudo-image URLs indefinitely.
-const PROVIDER_CACHE_VERSION = 5;
+const PROVIDER_CACHE_VERSION = 6;
 
 // CACHE CONTRACT FINGERPRINT (2026-08-17): a static cache version is easy to forget when a
 // provider contract, registry policy, or adapter changes. Bind every discovery result to the
@@ -129,6 +129,7 @@ function providerCacheFile(providerId, query, options = {}) {
     // brand-domain adapters consume the typed normalized hostname, not a keyword cache entry.
     youtubeMaxDurationSec: Number(options.item?.youtubeMaxDurationSec || 0),
     domain: String(options.item?.domain || ""),
+    queryOptions: JSON.stringify(Object.fromEntries(["startDate","endDate","dates","series","typeOfMaterials","fieldFilters","facets","acousticFilters","similarTo","similaritySpace","terrainOperation","path","bbox","resolutionM","pointsPerSegment","demResolution"].filter(key => options[key] !== undefined).map(key => [key, options[key]]))),
   });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   return path.join(process.cwd(), "build", "task_cache", "provider_search", `${providerId}-${hash}.json`);
@@ -150,6 +151,10 @@ function writeProviderCache(file, result) {
   const temporary = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(temporary, `${JSON.stringify({schemaVersion:1,cachedAt:new Date().toISOString(),result})}\n`);
   fs.renameSync(temporary, file);
+}
+
+export function providerSearchIsCacheable(providerId, options = {}) {
+  return providerId !== "nara" && typeof options.requestJson !== "function";
 }
 
 // BOUNDED CACHE MAINTENANCE (2026-08-17): provider discovery entries are disposable and expire
@@ -295,6 +300,7 @@ function candidate(provider, query, data) {
     sizeBytes: Number(data.sizeBytes || 0) || null,
     polygonCount: Number(data.polygonCount || 0) || null,
     hints: data.hints && typeof data.hints === "object" ? data.hints : null,
+    ...(data.providerMetadata && typeof data.providerMetadata === "object" ? {providerMetadata: data.providerMetadata} : {}),
     previewUrl: data.previewUrl || data.downloadUrl,
     downloadUrl: data.downloadUrl || "",
     recordUrl,
@@ -323,8 +329,8 @@ function candidate(provider, query, data) {
   };
 }
 
-function providerResult(candidates, {totalAvailable = candidates.length, next = null, responseShape = "unknown"} = {}) {
-  return {candidates, totalAvailable:Number(totalAvailable ?? candidates.length) || candidates.length, next, responseShape};
+function providerResult(candidates, {totalAvailable = candidates.length, next = null, responseShape = "unknown", geodataArtifacts = null} = {}) {
+  return {candidates, totalAvailable:Number(totalAvailable ?? candidates.length) || candidates.length, next, responseShape, ...(geodataArtifacts ? {geodataArtifacts} : {})};
 }
 
 async function wikimedia(query, {limit, mediaType, env}) {
@@ -674,15 +680,41 @@ async function unsplash(query,{limit,mediaType,env,item}){
   return providerResult(candidates,{totalAvailable:data.total??candidates.length,next:data.total_pages>1?2:null,responseShape:"results[] + total + total_pages"});
 }
 
-async function freesound(query, {limit, mediaType, env}) {
+function freesoundRange(name, value) {
+  if (value == null) return "";
+  const pair = Array.isArray(value) ? value : [value.min, value.max];
+  if (pair.length !== 2) throw new Error(`Freesound ${name} filter must be a [min,max] pair`);
+  const low = pair[0] == null ? "*" : Number(pair[0]), high = pair[1] == null ? "*" : Number(pair[1]);
+  if ((low !== "*" && !Number.isFinite(low)) || (high !== "*" && !Number.isFinite(high)) || (low !== "*" && high !== "*" && low > high) || (low === "*" && high === "*")) throw new Error(`Freesound ${name} range is invalid`);
+  return `${name}:[${low} TO ${high}]`;
+}
+
+export function buildFreesoundSearchParams({query = "", limit = 10, acousticFilters = {}, similarTo = null, similaritySpace = ""} = {}) {
+  const filters = [
+    freesoundRange("duration", acousticFilters.duration),
+    freesoundRange("brightness", acousticFilters.brightness),
+    freesoundRange("pitch", acousticFilters.pitch),
+    freesoundRange("bpm", acousticFilters.bpm),
+  ].filter(Boolean);
+  const fields = "id,name,description,url,license,username,duration,previews,images,tags,bpm,brightness,pitch";
+  const params = {page_size: Math.min(limit, 150), fields};
+  if (filters.length) params.filter = filters.join(" ");
+  if (similarTo != null && similarTo !== "") {
+    const id = String(similarTo);
+    if (!/^\d+$/.test(id)) throw new Error("Freesound similar-sound target must be a numeric sound ID");
+    if (similaritySpace) params.similarity_space = String(similaritySpace);
+    return {url: asUrl(`https://freesound.org/apiv2/sounds/${id}/similar/`, params), fields, filters};
+  }
+  params.query = query;
+  return {url: asUrl("https://freesound.org/apiv2/search/", params), fields, filters};
+}
+
+async function freesound(query, {limit, mediaType, env, requestJson = requestJsonDefault, acousticFilters = {}, similarTo = null, similaritySpace = ""}) {
   if (!["audio","sfx","ambience","foley"].includes(mediaType)) return providerResult([],{totalAvailable:0,responseShape:"provider route is audio-only"});
   const key = credential(env, "FREESOUND_API_KEY");
   if (!key) throw new Error("FREESOUND_API_KEY missing");
-  const data = await requestJson(asUrl("https://freesound.org/apiv2/search/", {
-    query,
-    page_size:Math.min(limit, 150),
-    fields:"id,name,description,url,license,username,duration,previews,images,tags"
-  }), {headers:{authorization:`Token ${key}`,accept:"application/json"}});
+  const search = buildFreesoundSearchParams({query, limit, acousticFilters, similarTo, similaritySpace});
+  const data = await requestJson(search.url, {headers:{authorization:`Token ${key}`,accept:"application/json"}});
   const candidates = (data.results || []).flatMap(item => {
     const preview = item.previews?.["preview-hq-mp3"] || item.previews?.["preview-hq-ogg"] || item.previews?.["preview-lq-mp3"] || item.previews?.["preview-lq-ogg"];
     if (!preview) return [];
@@ -697,10 +729,100 @@ async function freesound(query, {limit, mediaType, env}) {
       creator:item.username,
       duration:item.duration,
       rawRights:item.license,
-      attribution:item.username ? `${item.name} by ${item.username}` : item.name
+      attribution:item.username ? `${item.name} by ${item.username}` : item.name,
+      providerMetadata:{license:item.license, acousticDescriptors:{duration:item.duration,bpm:item.bpm ?? null,brightness:item.brightness ?? null,pitch:item.pitch ?? null},similarityTarget:similarTo ? String(similarTo) : null}
     })];
   });
-  return providerResult(candidates,{totalAvailable:data.count ?? candidates.length,next:data.next || null,responseShape:"count + next/previous + results[]"});
+  return providerResult(candidates,{totalAvailable:data.count ?? candidates.length,next:data.next || null,responseShape:`count + next/previous + results[]; ${similarTo ? "similar-sounds" : "query/filter search"}; per-file license; duration/brightness/pitch/bpm descriptors`});
+}
+
+const requestJsonDefault = requestJson;
+
+function collectNasaSvsAssets(value, output = []) {
+  if (typeof value === "string") { if (/^https?:\/\//i.test(value)) output.push(value); return output; }
+  if (Array.isArray(value)) { for (const item of value) collectNasaSvsAssets(item, output); return output; }
+  if (value && typeof value === "object") for (const item of Object.values(value)) collectNasaSvsAssets(item, output);
+  return output;
+}
+
+function collectNasaSvsMedia(value, output = []) {
+  if (Array.isArray(value)) { for (const item of value) collectNasaSvsMedia(item, output); return output; }
+  if (!value || typeof value !== "object") return output;
+  const url = value.url || value.href;
+  if (typeof url === "string" && /^https?:\/\//i.test(url) && /\.(?:jpe?g|png|tiff?|exr|mp4|mov|webm)(?:[?#]|$)/i.test(url)) {
+    output.push({url, filename:value.filename || url.split("/").at(-1), width:Number(value.width)||null, height:Number(value.height)||null, mediaType:value.media_type || value.mediaType || null, title:value.title || null});
+  }
+  for (const item of Object.values(value)) collectNasaSvsMedia(item, output);
+  return output;
+}
+
+function nasaSvsCredits(value) {
+  const parts = [];
+  const visit = (item, role = "") => {
+    if (typeof item === "string") { if (item.trim()) parts.push(role ? `${role}: ${item.trim()}` : item.trim()); return; }
+    if (Array.isArray(item)) { for (const row of item) visit(row, role); return; }
+    if (!item || typeof item !== "object") return;
+    const currentRole = item.role || role;
+    if (item.name) parts.push(`${currentRole ? `${currentRole}: ` : ""}${item.name}${item.employer ? ` (${item.employer})` : ""}`);
+    else for (const [key, nested] of Object.entries(item)) if (key !== "role" && key !== "employer") visit(nested, currentRole || key);
+  };
+  visit(value);
+  return [...new Set(parts)].join("; ");
+}
+
+function nasaSvsFrameSequences(detail, explicit) {
+  if (Array.isArray(explicit) && explicit.length) return explicit.slice(0, 30);
+  const root = detail.metadata || detail;
+  const sequences = [];
+  for (const group of root.media_groups || detail.media_groups || []) {
+    const descriptor = [group.title, group.widget, group.caption, group.description].filter(Boolean).join(" ");
+    const media = collectNasaSvsMedia(group.items || group.media || []);
+    const frames = media.filter(item => /\/frames\//i.test(item.url));
+    if (!frames.length && !/frame|sequence/i.test(descriptor)) continue;
+    sequences.push({title:group.title || descriptor || "NASA SVS frame sequence", widget:group.widget || null, count:frames.length, frameExamples:frames.slice(0, 12).map(({url,filename,width,height})=>({url,filename,width,height}))});
+  }
+  return sequences.slice(0, 30);
+}
+
+function nasaSvsResolution(detail, assets) {
+  const text = JSON.stringify(detail).match(/(?:\b(?:uhd|4k|1080p|720p|high[- ]?res|resolution)[^\"]{0,80})/i)?.[0] || "";
+  const file = assets.find(url => /(?:uhd|4k|1080p|720p|hires|high[-_]?res)/i.test(url));
+  return text || file?.match(/(?:uhd|4k|1080p|720p|hires|high[-_]?res)/i)?.[0] || "metadata-only";
+}
+
+async function nasaSvs(query, {limit, mediaType, requestJson = requestJsonDefault}) {
+  if (!["image", "video"].includes(mediaType)) return providerResult([],{totalAvailable:0,responseShape:"NASA SVS route supports image/video evidence only"});
+  const searchUrl = asUrl("https://svs.gsfc.nasa.gov/api/search/", {search:query,limit:Math.min(Number(limit)||10,50),offset:0});
+  const listing = await requestJson(searchUrl,{headers:{accept:"application/json"}});
+  const items = Array.isArray(listing.results) ? listing.results.slice(0,Math.min(Number(limit)||10,50)) : [];
+  const details = await Promise.all(items.map(async item => {
+    const id = String(item.id || item.url || "").replace(/\/$/, "").split("/").at(-1);
+    const detailUrl = /^https:\/\//i.test(item.url || "") && /\/api\//.test(item.url) ? item.url : `https://svs.gsfc.nasa.gov/api/${encodeURIComponent(id)}/`;
+    return {item, detail:await requestJson(detailUrl,{headers:{accept:"application/json"}}), detailUrl};
+  }));
+  const candidates = details.flatMap(({item,detail,detailUrl}) => {
+    const assets = collectNasaSvsAssets(detail);
+    const mediaAssets = collectNasaSvsMedia(detail);
+    const mediaMatches = mediaAssets.filter(asset => mediaType === "video" ? /\.(?:mp4|mov|webm)(?:[?#]|$)/i.test(asset.url) : /\.(?:jpe?g|png|tiff?)(?:[?#]|$)/i.test(asset.url));
+    const selectedAsset = mediaMatches.find(asset => /(?:4k|uhd|1080p|hires|high[-_ ]?res)/i.test(`${asset.url} ${asset.filename}`)) || mediaMatches[0];
+    const downloadUrl = selectedAsset?.url || assets.find(url => mediaType === "video" ? /\.(?:mp4|mov|webm)(?:[?#]|$)/i.test(url) : /\.(?:jpe?g|png|tiff?)(?:[?#]|$)/i.test(url));
+    if (!downloadUrl) return [];
+    const metadata = detail.metadata || detail;
+    const id = String(metadata.id || item.id || item.url || "");
+    const credits = nasaSvsCredits(metadata.credit || metadata.credits || metadata.credit_line || metadata.creator) || "NASA SVS; item credit not reported";
+    const frameSequences = nasaSvsFrameSequences(detail, metadata.frame_sets || metadata.frame_sequences || metadata.frameSequences || metadata.frames || detail.frame_sets || detail.frame_sequences || detail.frames || []);
+    const availableResolutions = [...new Set(assets.map(url => url.match(/(?:uhd|4k|1080p|720p|480p|hires)/i)?.[0]).filter(Boolean))];
+    const assetResolutions = mediaMatches.filter(asset=>asset.width||asset.height).map(({url,width,height,filename})=>({url,width,height,filename})).slice(0,30);
+    return [candidate("nasa-svs",query,{providerId:id,title:metadata.title||item.title,description:metadata.description||item.description||"",mediaType,previewUrl:assets.find(url=>/thumb|preview|still/i.test(url))||downloadUrl,downloadUrl,recordUrl:`https://svs.gsfc.nasa.gov/${encodeURIComponent(id)}/`,creator:credits,date:metadata.release_date||item.release_date||metadata.date||"",duration:metadata.duration,width:selectedAsset?.width||metadata.width,height:selectedAsset?.height||metadata.height,rawRights:`NASA SVS public-domain policy; item credit: ${credits}; third-party rights require review`,rightsStatus:"review-required",attribution:credits,providerMetadata:{releaseDate:metadata.release_date||item.release_date||null,publicationDate:metadata.publication_date||metadata.date||null,credit:credits,resolution:nasaSvsResolution(detail,assets),availableResolutions,assetResolutions,frameSequences,assetCount:assets.length,apiDetailUrl:detailUrl}})];
+  });
+  return providerResult(candidates,{totalAvailable:Number(listing.count||listing.total||items.length),next:listing.next||null,responseShape:"NASA SVS search results[] followed by per-item API detail; credits, release dates, media resolutions and frame-sequence metadata"});
+}
+
+async function usgs3dep(query,{terrainOperation="profile",path=[],bbox=null,resolutionM=10,pointsPerSegment=100,demResolution="1/3 arc-second",requestJson=requestJsonDefault}={}) {
+  const result=terrainOperation==="dem-tiles"
+    ? await searchUsgs3depDemTiles({bbox,resolution:demResolution,limit:25,requestJson})
+    : await fetchUsgs3depProfile(path,{resolutionM,pointsPerSegment,requestJson});
+  return providerResult([], {totalAvailable:result.samples?.length??result.products?.length??0,responseShape:result.responseShape,geodataArtifacts:[result]});
 }
 
 async function nasa(query,{limit,mediaType}){
@@ -1043,7 +1165,7 @@ function fixtureLicenceToken(asset) {
   });
 }
 
-const clients = {wikimedia, "commons-agency":archivalProviderAdapters["commons-agency"], loc:archivalProviderAdapters.loc, europeana, smithsonian, "internet-archive":archivalProviderAdapters["internet-archive"], openverse, nara:archivalProviderAdapters.nara, dpla:archivalProviderAdapters.dpla, "noaa-photo":archivalProviderAdapters["noaa-photo"], usgs:archivalProviderAdapters.usgs, trove, pexels, pixabay, unsplash, freesound, nasa, "nasa-3d":nasa3d, polyhaven, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
+const clients = {wikimedia, "commons-agency":archivalProviderAdapters["commons-agency"], loc:archivalProviderAdapters.loc, europeana, smithsonian, "internet-archive":archivalProviderAdapters["internet-archive"], openverse, nara:archivalProviderAdapters.nara, dpla:archivalProviderAdapters.dpla, "noaa-photo":archivalProviderAdapters["noaa-photo"], usgs:archivalProviderAdapters.usgs, "usgs-3dep":usgs3dep, "nasa-svs":nasaSvs, trove, pexels, pixabay, unsplash, freesound, nasa, "nasa-3d":nasa3d, polyhaven, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
 
 // CORPUS FINGERPRINT (2026-08-07). Candidate reuse is keyed on the PLAN, so a cached batch survives
 // any change to what the providers can actually return. That was fine while every provider was a
@@ -1097,8 +1219,10 @@ export async function searchProvider(providerId, query, options) {
     endpoint: descriptor.endpoint,
     item: options?.item ? {...options.item, ...(descriptor.queryKind === "domain" ? {domain: descriptor.normalizedQuery} : {})} : options?.item,
   };
-  const cacheFile = providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions);
-  const cached = readProviderCache(cacheFile);
+  // NARA terms explicitly prohibit caching returned catalog content. Injected request functions
+  // are fixture seams and must never read or write a live-provider cache entry.
+  const cacheFile = providerSearchIsCacheable(providerId, normalizedOptions) ? providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions) : null;
+  const cached = cacheFile ? readProviderCache(cacheFile) : null;
   if (cached) {
     if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object") normalizedOptions.telemetry.cacheHits = Number(normalizedOptions.telemetry.cacheHits || 0) + 1;
     if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object" && Array.isArray(normalizedOptions.telemetry.dispatchTrace) && normalizedOptions.sourceQueryTrace) {
@@ -1116,6 +1240,6 @@ export async function searchProvider(providerId, query, options) {
     options: normalizedOptions,
     adapter: (normalizedQuery, adapterOptions) => client(normalizedQuery, adapterOptions),
   }));
-  writeProviderCache(cacheFile, result);
+  if (cacheFile) writeProviderCache(cacheFile, result);
   return result;
 }

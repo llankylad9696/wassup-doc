@@ -2,12 +2,26 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 import {activateBuildDelegation,appendDelegatedApproval,assertNoActiveBuildDelegation,authorizeMediaReviewTransmission,autoRevokeOnBuildCompletion,mediaReviewTransmissionAuthority,readBuildDelegation,revokeMediaReviewTransmission} from "./lib/build_delegation.mjs";
 import {resolveGateAuthority} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
+import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
+import {sha256} from "./protected_validation_evidence.mjs";
+
+const git = (cwd, ...args) => {
+  const result = spawnSync("git", args, {cwd, encoding: "utf8", windowsHide: true, shell: false});
+  if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(" ")} failed`);
+  return String(result.stdout || "").trim();
+};
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-"));
 fs.mkdirSync(path.join(root,"build"),{recursive:true});
+fs.mkdirSync(path.join(root,"build/config"),{recursive:true});
+fs.writeFileSync(path.join(root,"build/config/engine_tree_policy.json"),JSON.stringify({schemaVersion:1,channelOwnedPaths:[],runtimeStatePaths:["build/runtime/**"],releaseArtifactPaths:["build/releases/**"]},null,2));
+fs.writeFileSync(path.join(root,"engine.mjs"),"export const value = 1;\n");
+git(root,"init","-b","fixture"); git(root,"config","user.name","Fixture"); git(root,"config","user.email","fixture@example.invalid"); git(root,"add","build/config/engine_tree_policy.json","engine.mjs"); git(root,"commit","-m","fixture engine tree");
+const targetCommit=git(root,"rev-parse","HEAD"),engineTreeHash=computeEngineTreeHash(root,"HEAD").hash;
 fs.writeFileSync(path.join(root,"build","production_mode.json"),JSON.stringify({episode:["EP",String(2).padStart(3,"0")].join("")}));
 const episode=episodeFrom(root);
 const otherEpisode=["EP",String(Number(episode.slice(2))+1).padStart(3,"0")].join("");
@@ -53,12 +67,13 @@ try {
   const authority=resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false,episode});
   assert.equal(authority.kind,"delegated"); assert.equal(authority.actor,"agent"); assert.equal(authority.delegation.delegationId,state.delegationId);
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false,episode:otherEpisode}),/scoped to EP\d{3}, not EP\d{3}/,"delegated gate authority cannot cross its episode scope");
-  const validationEvidence={schemaVersion:1,status:"passed",commit:"0123456789abcdef0123456789abcdef01234567",generatedAt:"2026-08-21T00:00:00.000Z",suites:[{mode:"critical",status:"passed",failed:0},{mode:"all",status:"passed",failed:0},{mode:"stress",status:"passed",failed:0}],protectedFiles:{"build/tools/lib/gate_integrity.mjs":"new"}};
-  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,reason:"A protected baseline without validation evidence must fail closed.",affectedProtectedState:[{file:"build/tools/lib/gate_integrity.mjs",before:"old",after:"new"}]}),/protected validation evidence/,"delegated approval cannot use an implicit validation placeholder");
-  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,episode:otherEpisode,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence}),/scoped to EP\d{3}, not EP\d{3}/,"delegated approval cannot cross its episode scope");
-  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence:{...validationEvidence,status:"failed"}}),/not marked passed/,"failed validation cannot authorize a delegated re-pin");
-  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence:{...validationEvidence,commit:"fedcba9876543210fedcba9876543210fedcba98"}}),/does not match/,"validation for another commit cannot authorize a delegated re-pin");
-  const approval=appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,episode,commit:validationEvidence.commit,reason:"A real protected baseline change was committed and validated.",affectedProtectedState:[{file:"build/tools/lib/gate_integrity.mjs",before:"old",after:"new"}],validationEvidence});
+  const suiteResults=[{mode:"critical",status:"passed",failed:0},{mode:"all",status:"passed",failed:0},{mode:"stress",status:"not-required",failed:0,reason:"no declared supervisor/concurrency/lease/journal path changed since the previous release",changedPaths:[]}];
+  const validationEvidence={schemaVersion:2,status:"passed",commit:targetCommit,sourceCommit:targetCommit,generatedAt:"2026-08-21T00:00:00.000Z",engineTreeHash,engineTreeAlgorithm:"sha256(git-tree-content-v1)",stressRequired:false,changedPaths:[],suites:suiteResults,suiteResultsHash:sha256(suiteResults),protectedFiles:{"build/tools/lib/gate_integrity.mjs":"new"}};
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:targetCommit,reason:"A protected baseline without validation evidence must fail closed.",affectedProtectedState:[{file:"build/tools/lib/gate_integrity.mjs",before:"old",after:"new"}]}),/protected validation evidence/,"delegated approval cannot use an implicit validation placeholder");
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:targetCommit,episode:otherEpisode,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence}),/scoped to EP\d{3}, not EP\d{3}/,"delegated approval cannot cross its episode scope");
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:targetCommit,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence:{...validationEvidence,status:"failed"}}),/not marked passed/,"failed validation cannot authorize a delegated re-pin");
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:targetCommit,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence:{...validationEvidence,engineTreeHash:"fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"}}),/engine tree hash does not match/,"evidence from a different engine tree cannot authorize a delegated re-pin");
+  const approval=appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:targetCommit,reason:"A real protected baseline change was committed and validated.",affectedProtectedState:[{file:"build/tools/lib/gate_integrity.mjs",before:"old",after:"new"}],validationEvidence});
   assert.equal(approval.actor,"agent"); assert.equal(approval.authority,"delegated-by-user"); assert.equal(approval.delegationId,state.delegationId);
   assert.deepEqual(approval.recoveryCapabilities,[],"gate-repin approval records no production-recovery capability unless it was explicitly delegated");
   assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,episode,commit:approval.commit,affectedProtectedState:[{file:"x",before:null,after:"y"}],validationEvidence}),/already recorded/,"same commit cannot be approved twice");

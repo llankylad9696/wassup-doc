@@ -83,6 +83,9 @@ assert.equal(adapterInvocations, 1, "provider/queryKind mismatch fails before ad
 assert.equal(sourceQueryDescriptor({providerId: "brandfetch", queryKind: "domain", query: "x.co"}).normalizedQuery, "x.co", "short valid domains are accepted as domains");
 assert.equal(sourceQueryDescriptor({providerId: "pexels", queryKind: "keyword", query: "historic spacecraft"}).queryKind, "keyword");
 assert.equal(sourceQueryDescriptor({providerId: "pixabay", queryKind: "keyword", query: "historic spacecraft"}).queryKind, "keyword");
+assert.equal(contract("nasa-svs").operation,"svs-search-and-item-detail");
+assert.equal(contract("usgs-3dep").operation,"terrain-profile-and-dem-tiles");
+assert.equal(sourceQueryDescriptor({providerId:"usgs-3dep",query:"river transect"}).endpoint,contract("usgs-3dep").endpoint);
 assert.equal(validateSearchPasses({name: "fixture-item", mustShow: ["historic spacecraft"], visualIntent: "historic spacecraft visual evidence", searchPasses: keywordPasses}, "fixture-item").length, 0, "keyword paths retain existing search validation");
 assert.ok(validateSearchPasses({name: "fixture-item", mustShow: ["historic spacecraft"], visualIntent: "historic spacecraft visual evidence", searchPasses: keywordPasses.map((pass, index) => index === 0 ? {...pass, queries: ["x", "y"]} : pass)}, "fixture-item").length > 0, "keyword length/term validation remains active");
 

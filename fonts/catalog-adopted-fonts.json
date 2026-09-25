@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "retrievedAt": "2026-09-25",
+  "fonts": [
+    {
+      "family": "Barlow Condensed",
+      "weight": "600",
+      "file": "fonts/BarlowCondensed-SemiBold-v13-latin.woff2",
+      "bytes": 22308,
+      "sha256": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66",
+      "cssUrl": "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&display=swap",
+      "fontUrl": "https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B4873z3bWuQ.woff2",
+      "license": "SIL Open Font License 1.1"
+    },
+    {
+      "family": "Inter",
+      "weight": "400 600",
+      "file": "fonts/Inter-Variable-400-600-v20-latin.woff2",
+      "bytes": 48256,
+      "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+      "cssUrl": "https://fonts.googleapis.com/css2?family=Inter:wght@400..600&display=swap",
+      "fontUrl": "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2",
+      "license": "SIL Open Font License 1.1"
+    },
+    {
+      "family": "IBM Plex Mono",
+      "weight": "400",
+      "file": "fonts/IBMPlexMono-Regular-v20-latin.woff2",
+      "bytes": 14708,
+      "sha256": "08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7",
+      "cssUrl": "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap",
+      "fontUrl": "https://fonts.gstatic.com/s/ibmplexmono/v20/-F63fjptAgt5VM-kVkqdyU8n1i8q1w.woff2",
+      "license": "SIL Open Font License 1.1"
+    },
+    {
+      "family": "IBM Plex Mono",
+      "weight": "600",
+      "file": "fonts/IBMPlexMono-SemiBold-v20-latin.woff2",
+      "bytes": 15620,
+      "sha256": "0d1f0b8d0722224e32e9f28261bdc86c79115be73444ae5eceb73976a1bcdf83",
+      "cssUrl": "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap",
+      "fontUrl": "https://fonts.gstatic.com/s/ibmplexmono/v20/-F6qfjptAgt5VM-kVkqdyU8n3vAOwlBFgg.woff2",
+      "license": "SIL Open Font License 1.1"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "weight": "400 600",
+      "file": "fonts/IBMPlexSans-Variable-400-600-v23-latin.woff2",
+      "bytes": 45712,
+      "sha256": "e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470",
+      "cssUrl": "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400..600&display=swap",
+      "fontUrl": "https://fonts.gstatic.com/s/ibmplexsans/v23/zYXzKVElMYYaJe8bpLHnCwDKr932-G7dytD-Dmu1syxeKYY.woff2",
+      "license": "SIL Open Font License 1.1"
+    }
+  ]
+}

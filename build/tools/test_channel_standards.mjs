@@ -7,8 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import {
   applyStandardsUpdate, auditEpisodeStandards, auditScriptSimilarity,
-  buildChannelStandards, evaluateScriptStandards, learningProposal,
-  validateChannelStandards, verifyLearningProposalEvidence,
+  buildChannelStandards, competitorSnapshotLearningProposal, evaluateScriptStandards, learningProposal,
+  validateChannelStandards, validateCompetitorSnapshot, verifyLearningProposalEvidence,
 } from "./lib/channel_standards.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"channel-standards-"));
@@ -113,6 +113,21 @@ try{
   assert.throws(()=>applyStandardsUpdate(source,insufficient),/sample gate/);
   const commentProposal=learningProposal({channel,source:"comments-learn",sampleCounts:{videos:5,comments:100},changes:[{metricPath:"antiTemplate.maxNgramJaccard",proposedTarget:.4,sampleCounts:{videos:5,comments:100},rationale:"synthetic repetition feedback",provenance:evidence}],evidence});
   assert.equal(applyStandardsUpdate(source,commentProposal).after.antiTemplate.maxNgramJaccard,.4);
+  const competitorSnapshot={schemaVersion:1,kind:"competitor-snapshot",channel,providers:["vidIQ","NexLev"],snapshotDate:"2026-09-25",capturedAt:"2026-09-25T10:00:00.000Z",sampleCount:5,samples:Array.from({length:5},(_,index)=>({videoId:"competitor-video-"+index,provider:index%2?"vidIQ":"NexLev",observedAt:"2026-09-25T09:00:00.000Z",metrics:{"script.firstMechanismPayoffSec":90+index*10}}))};
+  write("research/channels/"+channel+"/competitor_snapshot_2026-09-25.json",competitorSnapshot);
+  const snapshotPath="research/channels/"+channel+"/competitor_snapshot_2026-09-25.json";
+  const competitorProposal=competitorSnapshotLearningProposal({root,channel,snapshotPath,standards:source});
+  assert.equal(validateCompetitorSnapshot(competitorSnapshot,{channel}).sampleCount,5);
+  assert.equal(competitorProposal.source,"competitor-snapshot");assert.equal(competitorProposal.status,"proposal-only");assert.equal(competitorProposal.changes[0].proposedTarget,110);
+  assert.equal(verifyLearningProposalEvidence(root,competitorProposal),true);
+  assert.equal(source.version,1,"building a competitor proposal must leave current standards unchanged");
+  assert.throws(()=>applyStandardsUpdate(source,competitorProposal,{proposalSha256:digest(JSON.stringify(competitorProposal))}),/proposal-only until exact-hash/);
+  const competitorBytes=JSON.stringify(competitorProposal,null,2)+"\n",competitorHash=digest(competitorBytes);
+  const approvedCompetitor=applyStandardsUpdate(source,competitorProposal,{proposalSha256:competitorHash,directorApproval:{channel,fromVersion:source.version,proposalSha256:competitorHash,decisionId:"synthetic-director-approval",authorityMode:"astra"}});
+  assert.equal(approvedCompetitor.after.metrics["script.firstMechanismPayoffSec"].target,110);
+  write("research/channels/"+channel+"/competitor_snapshot_small.json",{...competitorSnapshot,sampleCount:4,samples:competitorSnapshot.samples.slice(0,4)});
+  assert.throws(()=>competitorSnapshotLearningProposal({root,channel,snapshotPath:"research/channels/"+channel+"/competitor_snapshot_small.json",standards:source}),/at least five/);
+  assert.throws(()=>validateCompetitorSnapshot({...competitorSnapshot,samples:[...competitorSnapshot.samples.slice(0,4),{...competitorSnapshot.samples[0]}]}),/unique/);
   console.log("CHANNEL STANDARDS TEST PASS: synthetic generation, hard fail, soft warning, similarity, drift, and evidence update");
 }finally{
   const resolvedRoot=path.resolve(root),resolvedTmp=path.resolve(os.tmpdir());

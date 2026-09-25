@@ -19,7 +19,7 @@
 //     npm run mode -- --reapprove-gates --reason "<substantive reason citing the gate change>"
 // or the explicit user-delegated development-build state in build/runtime/build_delegation.json.
 // The delegated path records agent/delegation provenance, requires the explicit
-// protected-gate-repin capability plus a commit-bound validation attestation, and is revoked
+// protected-gate-repin capability plus content-addressed validation evidence, and is revoked
 // automatically at the defined build completion. It does not make the agent a user.
 // AUTO-tier drift instead self-repins immediately and logs.
 // Git is the second layer for HARDCODED changes: every such edit must be a commit citing the
@@ -35,6 +35,7 @@ import {spawnSync} from "node:child_process";
 import {requireStageContext} from "./stage_context.mjs";
 import {logInvocation} from "./invocation_log.mjs";
 import {appendDelegatedApproval,GATE_REPIN_CAPABILITY,PRODUCTION_RECOVERY_CAPABILITY,requireActiveBuildDelegation,validateDelegatedValidationEvidence} from "./build_delegation.mjs";
+import {computeEngineTreeHash} from "./engine_tree.mjs";
 
 // HARDCODED: the mechanisms that make it possible to ever find out something went wrong. Edits
 // require the existing approval flow. Direct user approval remains interactive; the only agent
@@ -70,6 +71,15 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/gate_integrity.mjs",
   "build/tools/lib/build_delegation.mjs",
   "build/tools/test_build_delegation.mjs",
+  "build/config/engine_tree_policy.json",
+  "build/config/engine_release_policy.json",
+  "build/config/affected_tests.json",
+  "build/tools/lib/engine_tree.mjs",
+  "build/tools/lib/channel_runtime_state.mjs",
+  "build/tools/protected_validation_evidence.mjs",
+  "build/tools/engine_release.mjs",
+  "build/tools/affected_tests.mjs",
+  "build/tools/test_engine_release_train.mjs",
   // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
   // trust-bearing control-plane rules. Runtime catalogs and metrics remain outside this tier.
   "build/config/worker_orchestration.json",
@@ -112,7 +122,9 @@ export const GATE_FILES_HARDCODED = [
   // episode reservation, and outer-agent dispatch. It must fail closed on any change.
   "build/tools/autopilot.mjs",
   "build/tools/lib/autopilot_supervisor.mjs",
+  "build/tools/lib/stage_input_fingerprint.mjs",
   "build/tools/test_autopilot_supervisor.mjs",
+  "build/tools/test_stage_input_fingerprint.mjs",
   "build/tools/test_explicit_episode_reservation.mjs",
   // Autonomous recovery is executable production authority. Its policy, controller and
   // regression proof must be reviewed together; runtime recovery state stays untracked.
@@ -645,12 +657,24 @@ export const GATE_FILES = [...GATE_FILES_HARDCODED, ...GATE_FILES_AUTO];
 const MANIFEST = () => path.join(process.cwd(), "build", "gate_manifest.json");
 const MODE_FILE = () => path.join(process.cwd(), "build", "production_mode.json");
 
+function canonicalGateBytes(bytes) {
+  try {
+    // Git may check the same committed text file out with LF or CRLF in separate worktrees.
+    // Gate identity follows Git's text-content semantics while preserving byte-exact hashing
+    // for any binary or invalid-UTF-8 file that enters the list.
+    const text = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
+    return Buffer.from(text.replaceAll("\r\n", "\n"), "utf8");
+  } catch {
+    return bytes;
+  }
+}
+
 function hashFiles(list, root = process.cwd()) {
   const files = {};
   for (const rel of list) {
     const p = path.join(root, rel);
     files[rel] = fs.existsSync(p)
-      ? crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex")
+      ? crypto.createHash("sha256").update(canonicalGateBytes(fs.readFileSync(p))).digest("hex")
       : null; // absent files pin as null — appearing later is drift, disappearing is drift
   }
   return files;
@@ -764,10 +788,14 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   const commit=assertCommittedFiles(GATE_FILES_HARDCODED,reapprove?"gate reapproval":"initial gate baseline");
   const prior=fs.existsSync(MANIFEST())?JSON.parse(fs.readFileSync(MANIFEST(),"utf8")):null;
   const live=hashGateFiles(),affected=Object.keys(live).filter(file=>(prior?.files||{})[file]!==live[file]);
-  if(authority.kind==="delegated" && (!reapprove || prior?.commit===commit || !affected.length))
+  const hardcodedSet=new Set(GATE_FILES_HARDCODED);
+  const affectedProtected=affected.filter(file=>hardcodedSet.has(file));
+  const affectedAuto=affected.filter(file=>!hardcodedSet.has(file));
+  const autoCommit=authority.kind==="delegated"&&affectedAuto.length?assertCommittedFiles(affectedAuto,"delegated AUTO-tier repin"):null;
+  if(authority.kind==="delegated" && (!reapprove || prior?.commit===commit || !affectedProtected.length))
     throw new Error("delegated gate approval requires a new committed protected baseline with actual drift");
   if(authority.kind==="delegated") {
-    validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles:Object.fromEntries(affected.map(file=>[file,live[file]]))});
+    validateDelegatedValidationEvidence(validationEvidence,commit,{engineTreeHash:computeEngineTreeHash(process.cwd(),"HEAD").hash,protectedFiles:Object.fromEntries(affectedProtected.map(file=>[file,live[file]]))});
   }
   const delegatedRecord=authority.kind==="delegated"?{
     actor:"agent",
@@ -777,7 +805,7 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
     commit,
     reason:String(reason||"").trim(),
     timestamp:new Date().toISOString(),
-    affectedProtectedState:affected.map(file=>({file,before:prior?.files?.[file]??null,after:live[file]})),
+    affectedProtectedState:affectedProtected.map(file=>({file,before:prior?.files?.[file]??null,after:live[file]})),
     validationEvidence,
     grantedCapabilities:[...(authority.delegation.capabilities || [])],
     recoveryCapabilities:(authority.delegation.capabilities || []).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY),
@@ -794,7 +822,10 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
     // Re-pinning a protected baseline must not erase earlier AUTO-tier attestations;
     // terminal recovery may rely on the exact newer AUTO commit and its timestamp,
     // and the audit trail must remain append-only across delegated/user approvals.
-    autoApprovals: Array.isArray(prior?.autoApprovals) ? prior.autoApprovals : [],
+    autoApprovals: [
+      ...(Array.isArray(prior?.autoApprovals) ? prior.autoApprovals : []),
+      ...(autoCommit ? [{at:new Date().toISOString(),tool:"gate_integrity(delegated-repin)",agent:"agent",commit:autoCommit,files:affectedAuto.map(file=>({file,before:prior?.files?.[file]??null,after:live[file]}))}] : []),
+    ],
     delegatedApprovals: [...(prior?.delegatedApprovals||[]),...(delegatedRecord?[delegatedRecord]:[])],
     ...(delegatedRecord ? {
       grantedCapabilities: delegatedRecord.grantedCapabilities,

@@ -4,6 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {runLlmTask} from "./lib/llm_client.mjs";
+import {validateCatalogAdoptedParams} from "../treatments/catalog_adopted.mjs";
+import {
+  bindOrFallbackCatalogItem, createGenericCatalogBindingRecord, rankCatalogForBeat,
+  catalogItemPolicyStatus, validateAuthoredCatalogTransition,
+} from "./lib/hyperframes_catalog.mjs";
+import {loadChannelStandards} from "./lib/channel_standards.mjs";
 
 const ROOT = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -28,6 +34,113 @@ function readBoundInputs(root, task) {
     const content = evidence.content ?? bytes.toString("utf8");
     return {path: relative, sha256: evidence.sha256, content};
   }).filter(Boolean);
+}
+
+function approvedCatalog(root, scaffold = {}) {
+  const catalog = readJson(inside(root, "build/config/hyperframes_catalog_adopted.json"));
+  const domain = readJson(inside(root, "build/config/domain_strategies.json"));
+  const profileFile = inside(root, "build/intelligence/channel_profile.json");
+  const profile = fs.existsSync(profileFile) ? readJson(profileFile) : {};
+  const strategyId = String(scaffold.domainStrategy || scaffold.domain_strategy || profile.domain_strategy || "engineering-megaprojects").toLowerCase();
+  const strategy = domain.strategies?.[strategyId] || (domain.id === strategyId ? domain : null);
+  const enabled = new Set(strategy?.treatments?.enabledTreatments || []);
+  return catalog.items.filter(item => enabled.has(item.id));
+}
+
+function storyboardCatalog(root, scaffold = {}) {
+  const indexPath = inside(root, "build/runtime/maintenance/hyperframes_catalog_index.json");
+  if (!fs.existsSync(indexPath)) throw new Error("storyboard catalog index missing; run the daily pinned HyperFrames registry refresh before storyboarding");
+  const index = readJson(indexPath);
+  if (index?.kind !== "hyperframes-catalog-index" || !Array.isArray(index.items) || index.counts?.total !== index.items.length) throw new Error("storyboard catalog index is malformed or incomplete");
+  const profile = readJson(inside(root, "build/intelligence/channel_profile.json"));
+  const policy = profile.catalogPolicy;
+  if (!policy || !Array.isArray(policy.allowCategories) || !Array.isArray(policy.avoidCategories) || !Array.isArray(policy.avoidItems) || !Array.isArray(policy.preferItems) || typeof policy.notes !== "string") throw new Error("channel catalogPolicy is missing or incomplete");
+  const standards = loadChannelStandards(root, profile) || {};
+  const historyPath = inside(root, "build/runtime/catalog_selection_history.json");
+  const history = fs.existsSync(historyPath) ? readJson(historyPath) : {};
+  const rankedByBeat = (Array.isArray(scaffold.beats) ? scaffold.beats : []).map(beat => ({
+    beatId: beat.id,
+    items: rankCatalogForBeat(index, {profile, beat, standards, history}),
+  }));
+  return {index, policy, rankedByBeat};
+}
+
+export function formatStoryboardCatalog(root, scaffold) {
+  const full = storyboardCatalog(root, scaffold);
+  const lines = [];
+  const compactItems = new Map();
+  const maxRank = new Map();
+  for (const beat of scaffold.beats || []) {
+    const ranked = full.rankedByBeat.find(row => row.beatId === beat.id)?.items || [];
+    lines.push(`\nRANKED FOR BEAT ${beat.id}:`);
+    const topIntegrated = ranked.filter(item => item.tier === "integrated").slice(0, 5);
+    const topCatalog = ranked.filter(item => item.tier === "catalog" && item.allowed).slice(0, 8);
+    for (const item of [...topIntegrated, ...topCatalog]) lines.push(`- ${item.id} [${item.tier}; ${item.allowed ? `score ${item.rankScore}` : `excluded: ${item.excludedBy}`}]; ${item.selectionHint}`);
+    for (const item of ranked) {
+      compactItems.set(item.id.toLowerCase(), item);
+      maxRank.set(item.id.toLowerCase(), Math.max(maxRank.get(item.id.toLowerCase()) ?? -Infinity, item.rankScore));
+    }
+  }
+  const fullIndex = [...compactItems.values()].sort((a, b) => (a.tier === "integrated" ? 0 : 1) - (b.tier === "integrated" ? 0 : 1)
+    || Number(b.allowed) - Number(a.allowed) || (maxRank.get(b.id.toLowerCase()) || 0) - (maxRank.get(a.id.toLowerCase()) || 0) || a.id.localeCompare(b.id))
+    .map(item => ({id:item.id,title:item.title,tier:item.tier,category:item.category,description:String(item.description || "").slice(0,360),tags:item.tags,slots:item.slots,tone:item.tone,energy:item.energy,nicheSuitabilityHints:item.nicheSuitabilityHints,factualSafetyNotes:item.factualSafetyNotes,compatibility:item.compatibility,license:item.license,licenseEvidence:item.licenseEvidence,allowed:item.allowed,excludedBy:item.excludedBy,rankScore:maxRank.get(item.id.toLowerCase()),selectionHint:item.selectionHint,integratedFit:item.integratedTreatment?.whenToUse || null}));
+  return `\nFULL PINNED HYPERFRAMES CATALOG INDEX (${full.index.counts.total} items; ${full.index.counts.integratedRegistryItems + full.index.counts.integratedExamplePorts} integrated ports first, ${full.index.counts.genericCatalogItems} generic registry items), ranked per this video below:\nChannel policy: ${JSON.stringify(full.policy)}\nItems appear once in the ranked full index; integrated ports always precede generic entries. Per-beat shortlists reflect this channel's loaded standards, exact beat intent, policy, and available variation history. Excluded entries remain visible for transparency and must not be selected. Integrated treatments have source-aware typed contracts. Generic catalog items require a per-beat reason, typed slots, on-demand install, and a brand-token/version-keyed fixture render before use. If binding or verification fails, fail closed and use/report an already-bound integrated fallback. Treatments never provide factual evidence. Authored transitions must cite an editorial reason for the exact adjacent seam; renderer-scheduled or automatic transitions are forbidden.\nPER-BEAT SHORTLISTS:${lines.join("\n")}\n\nCOMPLETE VIDEO-RANKED INDEX (all ${fullIndex.length} items):\n${JSON.stringify(fullIndex)}`;
+}
+
+export async function bindAuthoredCatalogSelections({intent, scaffold, root = ROOT, install, verifyFixture} = {}) {
+  const nextIntent = structuredClone(intent), nextScaffold = structuredClone(scaffold);
+  const catalog = storyboardCatalog(root, nextScaffold), profile = readJson(inside(root, "build/intelligence/channel_profile.json"));
+  const integratedItems = approvedCatalog(root, nextScaffold).map(item => ({...item, tier: "integrated"}));
+  const beats = new Map(nextScaffold.beats.map(beat => [beat.id, beat]));
+  const brandPalette = profile.lookProfile?.palette || {}, typography = profile.lookProfile?.typography || {};
+  const brandTokens = {
+    accent: brandPalette.signal || brandPalette.accent || "#dca64b",
+    background: brandPalette.ink || brandPalette.background || "#111318",
+    foreground: brandPalette.paper || brandPalette.foreground || "#f4f4f1",
+    fontFamily: `${typography.body || typography.display || "Inter"}, sans-serif`,
+  };
+  const bound = [];
+  for (const row of nextIntent.beats || []) {
+    const itemId = row.treatment?.catalogItemId;
+    if (!itemId) continue;
+    const beat = beats.get(row.beatId);
+    if (!beat) throw new Error(`catalog-storyboard: generic item ${itemId} names unknown beat ${row.beatId}`);
+    const item = catalog.index.items.find(candidate => candidate.id.toLowerCase() === String(itemId).toLowerCase());
+    if (!item || item.tier !== "catalog") throw new Error(`catalog-storyboard: generic item ${itemId} is not in the current non-integrated catalog`);
+    const status = catalogItemPolicyStatus(item, catalog.policy);
+    if (!status.allowed) throw new Error(`catalog-storyboard: item ${itemId} excluded by channel policy (${status.excludedBy})`);
+    const reason = String(row.treatment.catalogReason || "").trim();
+    if (reason.length < 24) throw new Error(`catalog-storyboard: generic item ${itemId} needs an item-specific beat reason`);
+
+    const availableFallbacks = integratedItems.filter(candidate => beat.media?.catalogTreatmentParamsById?.[candidate.id]);
+    const currentFallbackId = String(beat.media?.catalogTreatmentId || beat.media?.treatmentId || "").toLowerCase();
+    const fallback = availableFallbacks.find(candidate => candidate.id.toLowerCase() === currentFallbackId) || availableFallbacks[0] || null;
+    const fallbackMedia = fallback ? {...beat.media, catalogTreatmentId: fallback.id} : beat.media;
+    const options = {
+      root, item, slots: row.treatment.catalogSlots || {}, brandTokens,
+      fallbackMedia, integratedItems,
+      ...(install ? {install} : {}), ...(verifyFixture ? {verifyFixture} : {}),
+    };
+    const result = await bindOrFallbackCatalogItem(options);
+    if (result.status === "bound") {
+      beat.media.catalogBinding = createGenericCatalogBindingRecord(result.binding);
+      bound.push({beatId: beat.id, itemId: item.id, status: "bound", fixtureCacheKey: result.binding.fixtureCacheKey});
+      continue;
+    }
+
+    const fallbackItem = integratedItems.find(candidate => candidate.id.toLowerCase() === String(result.fallback?.fallbackItemId || "").toLowerCase());
+    const fallbackParams = fallbackItem && beat.media?.catalogTreatmentParamsById?.[fallbackItem.id];
+    if (!fallbackItem || !fallbackParams) throw new Error(`catalog-fallback-unavailable: ${item.id} failed binding and no prebound integrated fallback parameters are available for beat ${beat.id}`);
+    const {catalogItemId: _discardId, catalogSlots: _discardSlots, ...treatment} = row.treatment;
+    row.treatment = {
+      ...treatment,
+      catalogTreatmentId: fallbackItem.id,
+      catalogFallback: {selectedItemId: item.id, fallbackItemId: fallbackItem.id, reason: result.error?.message || result.fallback.reason},
+    };
+    beat.media.catalogFallback = structuredClone(row.treatment.catalogFallback);
+    bound.push({beatId: beat.id, itemId: item.id, status: "fallback-to-integrated", fallbackItemId: fallbackItem.id, errorClass: result.errorClass});
+  }
+  return {intent: nextIntent, scaffold: nextScaffold, bindings: bound};
 }
 
 function chunkInputs(inputs, {beatChunk, allBeats, census, includeEditorial = false} = {}) {
@@ -77,6 +190,14 @@ function storyboardConflict(intent, scaffold, census, root, priorReview) {
   for (const beat of beats) if (!byId.has(beat.id)) conflicts.push({type: "intent-beat-missing", beatId: beat.id});
   for (const row of intended) if (!beats.some(beat => beat.id === row.beatId)) conflicts.push({type: "intent-beat-unknown", beatId: row.beatId});
   const allocations = new Map((census?.allocations || []).map(row => [row.allocationId, row]));
+  const catalogIndexPath = inside(root, "build/runtime/maintenance/hyperframes_catalog_index.json");
+  const catalogIndex = fs.existsSync(catalogIndexPath) ? readJson(catalogIndexPath) : null;
+  const approvedById = new Map(approvedCatalog(root, scaffold).map(item => [item.id.toLowerCase(), {...item, tier: "integrated"}]));
+  if (catalogIndex?.kind === "hyperframes-catalog-index" && Array.isArray(catalogIndex.items)) {
+    for (const item of catalogIndex.items) if (item.tier === "catalog") approvedById.set(item.id.toLowerCase(), item);
+  }
+  const channelProfile = readJson(inside(root, "build/intelligence/channel_profile.json"));
+  const channelPolicy = channelProfile.catalogPolicy;
   for (const beat of beats) {
     const row = byId.get(beat.id);
     if (!row) continue;
@@ -94,7 +215,52 @@ function storyboardConflict(intent, scaffold, census, root, priorReview) {
       if (!allocation) conflicts.push({type: "census-candidate-unknown", beatId: beat.id, candidateId: allocationId});
       else if (allocation.beatId !== beat.id || allocation.allocationId !== media.allocationId) conflicts.push({type: "census-candidate-conflict", beatId: beat.id, candidateId: allocationId, boundAllocationId: media.allocationId, boundBeatId: allocation.beatId});
     }
-    if (media.mediaType === "image" && !row.treatment?.motionTreatment) conflicts.push({type: "image-treatment-missing", beatId: beat.id});
+    const catalogId = row.treatment?.catalogTreatmentId || null;
+    const transitionId = row.transitionTreatmentId || row.treatment?.transitionTreatmentId || null;
+    if (catalogId && transitionId) conflicts.push({type: "catalog-scene-and-transition-conflict", beatId: beat.id});
+    if (catalogId) {
+      const descriptor = approvedById.get(catalogId.toLowerCase());
+        if (!descriptor || descriptor.tier !== "integrated" || descriptor.family === "seam-transition") conflicts.push({type: "catalog-treatment-not-enabled-or-not-a-scene", beatId: beat.id, treatmentId: catalogId});
+      else {
+        const boundParams = media.catalogTreatmentParamsById?.[catalogId];
+        if (!boundParams || typeof boundParams !== "object") conflicts.push({type: "catalog-treatment-binding-missing", beatId: beat.id, treatmentId: catalogId, requiredBinding: `media.catalogTreatmentParamsById.${catalogId}`});
+        else {
+          const checked = validateCatalogAdoptedParams(catalogId, boundParams, {media, beat: {...beat, heroMoment: row.heroMoment === true || beat.heroMoment === true}});
+          if (!checked.valid) conflicts.push({type: "catalog-treatment-input-invalid", beatId: beat.id, treatmentId: catalogId, errors: checked.errors});
+        }
+      }
+    }
+    const genericId = row.treatment?.catalogItemId || null;
+    if (genericId) {
+      const descriptor = approvedById.get(genericId.toLowerCase());
+      if (!descriptor || descriptor.tier !== "catalog") conflicts.push({type: "generic-catalog-item-unknown", beatId: beat.id, itemId: genericId});
+      else {
+        const status = catalogItemPolicyStatus(descriptor, channelPolicy);
+        if (!status.allowed) conflicts.push({type: "generic-catalog-item-excluded", beatId: beat.id, itemId: genericId, excludedBy: status.excludedBy});
+        const reason = String(row.treatment.catalogReason || row.rationale || "").trim();
+        if (reason.length < 24) conflicts.push({type: "generic-catalog-item-reason-thin", beatId: beat.id, itemId: genericId});
+        if (catalogId || row.transitionTreatmentId || row.treatment?.transitionTreatmentId) conflicts.push({type: "generic-catalog-item-transition-conflict", beatId: beat.id, itemId: genericId});
+        const binding = beat.media.catalogBinding;
+        if (!binding || binding.status !== "bound" || binding.itemId?.toLowerCase() !== descriptor.id.toLowerCase() || binding.itemVersion !== descriptor.version || binding.fixtureStatus !== "passed" || !binding.fixtureCacheKey || !binding.slotContract) conflicts.push({type: "generic-catalog-item-not-bound-and-verified", beatId: beat.id, itemId: genericId});
+      }
+    }
+    if (transitionId) {
+      const descriptor = approvedById.get(transitionId.toLowerCase());
+      const boundParams = media.catalogTransitionParamsById?.[transitionId];
+      if (!descriptor || descriptor.family !== "seam-transition") conflicts.push({type: "catalog-transition-not-enabled", beatId: beat.id, treatmentId: transitionId});
+      else if (!boundParams) conflicts.push({type: "catalog-transition-binding-missing", beatId: beat.id, treatmentId: transitionId});
+      else {
+        const checked = validateCatalogAdoptedParams(transitionId, boundParams, {media, beat: {...beat, heroMoment: row.heroMoment === true || beat.heroMoment === true}});
+        if (!checked.valid) conflicts.push({type: "catalog-transition-input-invalid", beatId: beat.id, treatmentId: transitionId, errors: checked.errors});
+        const position = beats.findIndex(item => item.id === beat.id);
+        const next = beats[position + 1];
+        const seam = boundParams.seam || {};
+        if (!next || seam.incomingBeatId !== beat.id || seam.outgoingBeatId !== next.id || Math.abs(Number(beat.timelineEndSec) - Number(next.timelineStartSec)) > 0.05) conflicts.push({type: "catalog-transition-adjacency-conflict", beatId: beat.id, treatmentId: transitionId, expectedOutgoingBeatId: next?.id || null});
+      }
+      try { validateAuthoredCatalogTransition({item: descriptor, policy: channelPolicy, reason: row.transitionReason || row.rationale, source: "storyboard"}); }
+      catch (error) { conflicts.push({type: "catalog-transition-policy-conflict", beatId: beat.id, treatmentId: transitionId, reason: error.message}); }
+    }
+    if (media.mediaType === "image" && !row.treatment?.motionTreatment && !catalogId) conflicts.push({type: "image-treatment-missing", beatId: beat.id});
     if (row.treatment?.motionTreatment && media.mediaType !== "image") conflicts.push({type: "treatment-media-type-conflict", beatId: beat.id, mediaType: media.mediaType, motionTreatment: row.treatment.motionTreatment});
     if (row.heroMoment !== undefined && typeof row.heroMoment !== "boolean") conflicts.push({type: "hero-moment-invalid", beatId: beat.id});
   }
@@ -119,10 +285,28 @@ export function bindStoryboardIntent({intent, scaffold, census, editorialScaffol
   for (const beat of storyboard.beats) {
     const row = byId.get(beat.id);
     beat.visual_intent = row.intent;
-    beat.creativeIntent = {treatment: row.treatment || null, mediaPreference: row.mediaPreference || [], timingNote: row.timingNote, beatThemTreatment: row.beatThemTreatment, variationNote: row.variationNote, rationale: row.rationale};
+    beat.creativeIntent = {treatment: row.treatment || null, transitionTreatmentId: row.transitionTreatmentId || null, mediaPreference: row.mediaPreference || [], timingNote: row.timingNote, beatThemTreatment: row.beatThemTreatment, variationNote: row.variationNote, rationale: row.rationale};
     if (row.treatment?.motionTreatment) {
       beat.media.motionTreatment = row.treatment.motionTreatment;
       beat.media.motionRationale = `${row.rationale} ${row.timingNote}`.trim();
+    }
+    if (row.treatment?.catalogTreatmentId) {
+      const id = row.treatment.catalogTreatmentId;
+      beat.media.treatmentId = id;
+      beat.media.treatmentParams = structuredClone(beat.media.catalogTreatmentParamsById[id]);
+      beat.media.treatmentRationale = `${row.rationale} ${row.timingNote}`.trim();
+      beat.media.catalogTreatmentId = id;
+    }
+    if (row.treatment?.catalogItemId) {
+      const id = row.treatment.catalogItemId;
+      beat.media.catalogSelection = {id, reason: row.treatment.catalogReason || row.rationale};
+      const binding = beat.media.catalogBinding;
+      beat.media.catalogItem = {id, version: binding.itemVersion, tier: "catalog", slots: binding.slotContract.slots, fixtureCacheKey: binding.fixtureCacheKey, fixtureStatus: binding.fixtureStatus, installedFiles: binding.installedFiles};
+    }
+    if (row.treatment?.catalogFallback) beat.media.catalogFallback = structuredClone(row.treatment.catalogFallback);
+    const transitionId = row.transitionTreatmentId || row.treatment?.transitionTreatmentId;
+    if (transitionId) {
+      beat.transition = {kind: transitionId, treatmentId: transitionId, reason: row.transitionReason || row.rationale, params: structuredClone(beat.media.catalogTransitionParamsById[transitionId])};
     }
     if (row.heroMoment) {
       beat.heroMoment = {type: beat.media?.sourceType === "designed-scene" ? "full-takeover" : "evidence-reveal", rationale: row.rationale};
@@ -141,11 +325,15 @@ export function bindStoryboardIntent({intent, scaffold, census, editorialScaffol
   return {ok: true, revision: {revisionSummary, resolvesFindingIds: intent.resolvesFindingIds || [], skillsInvoked: ["hyperframes-core", "hyperframes-creative"], storyboard}, intent};
 }
 
-function promptFor(task, inputs, repairFeedback = null) {
+export function promptFor(task, inputs, repairFeedback = null, root = ROOT) {
   const documents = inputs.map(row => `--- INPUT ${row.path} sha256=${row.sha256} ---\n${row.content}\n--- END INPUT ---`).join("\n\n");
   const common = `You are Claude Opus 5.5 acting only as the creative author for stage ${task.stage}, episode ${task.episode}. Luna/Codex or deterministic code will implement your decisions. Do not edit source files or invent evidence.\n\nWORK ORDER: ${task.purpose}\n${task.artifactContract?.instruction || ""}\n\nCONSTRAINTS:\n${(task.artifactContract?.constraints || []).join("\n") || "Use only supplied inputs; keep exact source, rights, timing, and media identity bindings."}\n\nBOUND INPUTS:\n${documents}`;
+  const catalog = task.creativeAuthorTask === "creative-storyboard-intent-draft" ? approvedCatalog(root, JSON.parse(inputs.find(row => row.path === "build/storyboard/outer_supervisor_scaffold.json")?.content || "{}")) : [];
+  const catalogText = task.creativeAuthorTask === "creative-storyboard-intent-draft"
+    ? formatStoryboardCatalog(root, JSON.parse(inputs.find(row => row.path === "build/storyboard/outer_supervisor_scaffold.json")?.content || "{}"))
+    : "";
   const tailored = task.creativeAuthorTask === "creative-storyboard-intent-draft"
-    ? `\n\nSTORYBOARD INTENT FORMAT: return only JSON {"schemaVersion":1,"episode":"${task.episode}","summary":"...","resolvesFindingIds":[],"beats":[{"beatId":"exact scaffold beat id","intent":"...","treatment":{"family":"...","motionTreatment":"profile-approved exact value or null"},"mediaPreference":["exact current census allocationId"],"timingNote":"pacing/hold rationale; never propose changed time boundaries","beatThemTreatment":"...","variationNote":"...","rationale":"...","heroMoment":true}],"editorialScenes":[]}. Cover every beat in this chunk exactly once. ${task.editorialAuthoring ? "Complete editorialScenes against every required field in the supplied editorial scaffold; keep its item ids/slot ids exact and support claims only from script/transcript evidence." : "Return editorialScenes as an empty array; the first chunk owns that separate editorial layer."} Select treatments that earn hero moments, beat-them turns, and visible variation while respecting the current channel standards and style profile; do not force identical beats into one treatment. Media preference is restricted to current census allocation IDs and may only name the allocation already bound to that beat. Preserve narration-locked times and every media binding. For prior findings resolve every id with a concrete change; if the clean review already passed, refuse to author another revision.`
+    ? `\n\nSTORYBOARD INTENT FORMAT: return only JSON {"schemaVersion":1,"episode":"${task.episode}","summary":"...","resolvesFindingIds":[],"beats":[{"beatId":"exact scaffold beat id","intent":"...","treatment":{"family":"...","motionTreatment":"profile-approved exact value or null","catalogTreatmentId":"exact approved integrated scene-treatment id or null","catalogItemId":"exact allowed tier=catalog registry item id or null","catalogReason":"specific reason this catalog item serves this beat, or empty when none","catalogSlots":{"text":{},"image":{},"video":{},"data":{},"timing":{}},"transitionTreatmentId":"null; use the separate transitionTreatmentId field"},"transitionTreatmentId":"exact approved seam-transition id or null","transitionReason":"specific reason for this exact adjacent seam or empty when none","mediaPreference":["exact current census allocationId"],"timingNote":"pacing/hold rationale; never propose changed time boundaries","beatThemTreatment":"...","variationNote":"...","rationale":"...","heroMoment":true}],"editorialScenes":[]}. Cover every beat in this chunk exactly once. ${task.editorialAuthoring ? "Complete editorialScenes against every required field in the supplied editorial scaffold; keep its item ids/slot ids exact and support claims only from script/transcript evidence." : "Return editorialScenes as an empty array; the first chunk owns that separate editorial layer."} ${catalogText} Select at most one of catalogTreatmentId and catalogItemId. Generic catalog slots must use exact values from the bound evidence and current beat media; never invent factual data, dates, labels, or source IDs. If exact registry slot keys or evidence-backed values are unavailable, choose no generic item. A generic selection is installed, typed-bound, and fixture-rendered after authorship; it is used only if that verification passes, otherwise the binder may use a prebound integrated fallback and records that result. Transition choices must use a catalog item allowed by this channel policy and include transitionReason for the exact adjacent seam. Select treatments that earn hero moments, beat-them turns, and visible variation while respecting the current channel standards and style profile; do not force identical beats into one treatment. Media preference is restricted to current census allocation IDs and may only name the allocation already bound to that beat. Preserve narration-locked times and every media binding. For prior findings resolve every id with a concrete change; if the clean review already passed, refuse to author another revision.`
     : task.creativeAuthorTask === "creative-media-plan-intent-draft"
       ? `\n\nMEDIA INTENT FORMAT: return only JSON {"schemaVersion":1,"episode":"${task.episode}","beats":[{"scriptBeatId":"exact canonical id","visualIntent":"...","mustShow":["..."],"mustAvoid":["..."],"evidenceIntent":"...","rationale":"..."}]}. Cover each canonical script beat exactly once. Do not invent source records, search results, providers, selection IDs, or timestamps.`
       : task.creativeAuthorTask === "creative-music-plan-draft"
@@ -167,14 +355,14 @@ function writeAtomic(file, content) {
   fs.renameSync(temporary, file);
 }
 
-export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = runLlmTask} = {}) {
+export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = runLlmTask, installCatalogItem, verifyCatalogFixture} = {}) {
   if (task?.model?.adapter !== "llm-client" || task?.model?.provider !== "claude-local" || task?.model?.model !== "claude-opus-5-5" || !task.creativeAuthorTask) {
     return {ok: false, classification: "routing-policy-violation", error: "creative authorship requires policy-pinned claude-local/claude-opus-5-5"};
   }
   const inputs = readBoundInputs(root, task);
   const creativeCallBudget = {taskName: task.creativeAuthorTask, maxCalls: task.creativeCallBudget?.maxCalls || task.model.maxCalls};
   const invoke = async (feedback, callTask = task, callInputs = inputs) => {
-    const prompt = promptFor(callTask, callInputs, feedback);
+    const prompt = promptFor(callTask, callInputs, feedback, root);
     const response = await runLlmTaskImpl(root, callTask.creativeAuthorTask, {
       userText: prompt,
       jsonMode: true,
@@ -224,8 +412,10 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
     };
     authored = combine();
     for (let round = 0; round < 2; round += 1) {
-      const bound = bindStoryboardIntent({intent: authored, scaffold, census, editorialScaffold, priorReview, root});
+      const prepared = await bindAuthoredCatalogSelections({intent: authored, scaffold, root, install: installCatalogItem, verifyFixture: verifyCatalogFixture});
+      const bound = bindStoryboardIntent({intent: prepared.intent, scaffold: prepared.scaffold, census, editorialScaffold, priorReview, root});
       if (bound.ok) {
+        authored = prepared.intent;
         authored.authoredBy = [...chunkCalls.values()].map(row => row.response.authoredBy);
         authored.authoringRoute = [...chunkCalls.values()].map(row => row.response.routeProvenance);
         authored.inputBindings = Object.fromEntries(inputs.map(row => [row.path, row.sha256]));
@@ -236,6 +426,7 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
         return {ok: true, model: "claude-opus-5-5", selectedModels: authored.authoredBy, changedFiles: ["build/storyboard/outer_supervisor_creative_intent.json", "build/storyboard/outer_supervisor_revision.json"]};
       }
       if (round === 1) return {ok: false, classification: "episode-repairable", error: `typed creative binding conflicts remain after 2 bounded repair rounds: ${JSON.stringify(bound.conflicts)}`};
+      authored = prepared.intent;
       const targeted = new Map();
       for (const conflict of bound.conflicts) {
         let index = conflict.beatId ? beatChunks.findIndex(chunk => chunk.some(beat => beat.id === conflict.beatId)) : -1;

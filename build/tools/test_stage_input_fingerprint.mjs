@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
+import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
+
+const write = (root, relative, value) => {
+  const file = path.join(root, relative);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`);
+  return file;
+};
+
+function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:00.000Z", retries = 0, inputRetries = 0} = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-input-retry-"));
+  const jobId = "input-retry-fixture";
+  const episode = "EP742";
+  const creativeAuthor = {schemaVersion: 1, provider: "claude-local", model: "claude-opus-5-5", adapter: "llm-client", implementationAdapter: "codex-router", maxCallsPerEpisode: {"creative-storyboard-intent-draft": 1}, failClosed: true, cacheByInputHash: true};
+  write(root, "production/SUPERVISOR_POLICY.json", {
+    schemaVersion: 1,
+    productionMode: "codex-only",
+    intakeRoot: "production/inbox",
+    activeRoot: "production/jobs",
+    completedRoot: "production/completed",
+    retryLimit,
+    noProgressLimit: 2,
+    leaseTimeoutSeconds: 30,
+    costPolicy: "build/config/llm_routing.json",
+    reasoning: {tier: "cheap", codexModel: "fixture", allowHeavyEscalation: false},
+    creativeAuthor,
+  });
+  write(root, "build/config/llm_routing.json", {ceilings: {productionCeiling: "cheap"}, tasks: {"creative-storyboard-intent-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 4000}}});
+  fs.mkdirSync(path.join(root, "build/schemas"), {recursive: true});
+  fs.copyFileSync(path.join(process.cwd(), "build/schemas/creative_author_policy.schema.json"), path.join(root, "build/schemas/creative_author_policy.schema.json"));
+  write(root, "build/channel_project.json", {schemaVersion: 1, engineRoot: "."});
+  write(root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-US"}});
+  write(root, "build/config/narration_profile.json", {status: "user-supplied"});
+  write(root, "build/config/domain_strategies.json", {strategies: {}});
+  write(root, "research/channels/fixture-channel/channel_standards.json", {fixture: "standards"});
+  write(root, "build/gate_manifest.json", {schemaVersion: 1, commit: "fixture-commit", files: {}});
+  write(root, `build/intake/${episode}.json`, {episode, audio: "audio-source-hash"});
+  write(root, "production/EXECUTION_MAP.json", {
+    schemaVersion: 1,
+    failureInputFingerprint: {
+      defaultChannelConfigGroups: ["channel-project"],
+      channelConfigGroups: {
+        "channel-project": ["build/channel_project.json"],
+        "channel-profile": ["build/intelligence/channel_profile.json"],
+        "narration-profile": ["build/config/narration_profile.json"],
+        "domain-strategies": ["build/config/domain_strategies.json"],
+      },
+      channelConfigGroupsByStage: {S05: ["channel-profile", "narration-profile"]},
+      channelStandardsStages: ["S05"],
+      channelStandardsPathPattern: "research/channels/{channel_id}/channel_standards.json",
+      nonRetryableClassificationPrefixes: ["review-", "semantic-review-", "content-unacceptable", "content-rejected"],
+    },
+    stages: [
+      {id: "S04", evidence: ["build/intake/EP###.json"]},
+      {id: "S05", name: "transcription", script: "transcribe", stageRunnerName: "transcription", requires: ["S04"], evidence: ["videos/EP###/build/transcript/audio.json"], unattended: {safe: true}},
+      {id: "S06", name: "script", script: "script:validate", requires: ["S05"], evidence: ["scripts/EP###/script.md"]},
+    ],
+  });
+
+  const priorFingerprint = computeStageInputFingerprint({root, episode, stage: "S05", gitHead: "fixture-commit"});
+  const jobDir = path.join(root, "production/jobs", jobId);
+  fs.mkdirSync(jobDir, {recursive: true});
+  const priorFailure = {
+    classification: "nonretryable",
+    stage: "S05",
+    message: "transcribe exit: exit 2",
+    recordedAt: failureAt,
+    ...(failure === null ? {inputFingerprint: priorFingerprint} : failure === "legacy" ? {} : {classification: failure}),
+  };
+  write(root, `production/jobs/${jobId}/fixture-audio.mp3`, "fixture-audio");
+  write(root, `production/jobs/${jobId}/fixture-script.md`, "fixture-script");
+  write(root, `production/jobs/${jobId}/job.json`, {
+    jobId,
+    episode,
+    inputs: {audio: "fixture-audio.mp3", script: "fixture-script.md"},
+    state: {
+      status: "failed-nonretryable",
+      lastProgressStage: "S04",
+      failure: priorFailure,
+      counters: {S05: {retries, noProgress: 0}},
+      inputChangeRetryCounts: {S05: inputRetries},
+    },
+  });
+  return {root, jobId, episode, jobDir, priorFingerprint};
+}
+
+function jobAt(fx) {
+  return JSON.parse(fs.readFileSync(path.join(fx.jobDir, "job.json"), "utf8"));
+}
+
+function runFixture(fx, {fails = false, lastCommittedChangeAt = () => null} = {}) {
+  let position = 0;
+  let calls = 0;
+  const stages = [
+    {id: "S05", name: "transcription", stageRunnerName: "transcription", script: "transcribe", unattended: {safe: true}},
+    {id: "S06", name: "script", stageRunnerName: "script", script: "script:validate", unattended: {safe: true}},
+  ];
+  const supervisor = new AutopilotSupervisor({
+    root: fx.root,
+    gitHead: "fixture-commit",
+    getLastCommittedChangeAt: lastCommittedChangeAt,
+    executor: {
+      startup: () => ({ok: true}),
+      resolve: () => stages[Math.min(position, stages.length - 1)],
+      refreshCursor: () => ({ok: true}),
+      runRecoveryStep: () => {
+        calls++;
+        if (fails) return {ok: false, classification: "nonretryable", error: "transcribe exit: exit 2"};
+        position++;
+        return {ok: true, progressed: true};
+      },
+    },
+    reasoningAdapter: {run: () => ({ok: true})},
+  });
+  return {supervisor, calls: () => calls};
+}
+
+function cleanup(fx) {
+  fs.rmSync(fx.root, {recursive: true, force: true});
+}
+
+{
+  const fx = fixture();
+  try {
+    write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+    const runner = runFixture(fx);
+    const result = runner.supervisor.run();
+    assert.equal(result.status, "progressed", "changed channel config reopens and runs the failed stage normally");
+    const after = jobAt(fx);
+    assert.equal(runner.calls(), 1, "one stage execution follows an input-change retry");
+    assert.equal(after.state.inputChangeRetry.from, fx.priorFingerprint.sha256, "retry records the prior fingerprint");
+    assert.equal(after.state.inputChangeRetry.to, computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"}).sha256, "retry records the current fingerprint");
+    assert(after.state.inputChangeRetry.changedPaths.includes("build/intelligence/channel_profile.json"), "retry identifies the changed profile");
+    assert.equal(after.state.inputChangeRetryCounts.S05, 1, "input-change retry remains counted after the stage succeeds");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture();
+  try {
+    const runner = runFixture(fx);
+    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "unchanged fingerprint remains terminal");
+    assert.equal(runner.calls(), 0, "unchanged output is not rerun");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture();
+  try {
+    write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+    const runner = runFixture(fx, {fails: true});
+    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "changed inputs allow one bounded retry");
+    const firstFailure = jobAt(fx).state.failure;
+    assert.equal(firstFailure.inputFingerprint.sha256, computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"}).sha256, "second failure stores the new fingerprint");
+    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "the same new fingerprint remains terminal");
+    assert.equal(runner.calls(), 1, "same-input second failure is not executed again");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture({failure: "legacy", failureAt: "2026-08-01T00:00:00.000Z"});
+  try {
+    const changedAt = Date.parse("2026-08-02T00:00:00.000Z");
+    const runner = runFixture(fx, {lastCommittedChangeAt: (_root, relative) => relative === "build/intelligence/channel_profile.json" ? changedAt : null});
+    assert.equal(runner.supervisor.run().status, "progressed", "legacy failure uses the bounded post-failure committed-input fallback");
+    const after = jobAt(fx);
+    assert.equal(after.state.inputChangeRetrySource, "legacy-last-committed-change", "legacy route is explicit in state");
+    assert(after.state.inputChangeRetry.changedPaths.includes("build/intelligence/channel_profile.json"), "legacy route names the changed committed input");
+    assert.equal(runner.calls(), 1, "legacy failure receives one retry");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture();
+  try {
+    const jobFile = path.join(fx.jobDir, "job.json");
+    const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+    job.state.failure.classification = "review-resourcing-exhausted";
+    job.state.lastProgressStage = "S14";
+    fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
+    write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+    const runner = runFixture(fx);
+    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "review-quality terminal classification stays on its existing path");
+    assert.equal(runner.calls(), 0, "input changes do not reopen review-quality terminal failures");
+    assert.equal(jobAt(fx).state.inputChangeRetry, undefined, "review-quality path does not record an input retry");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture({failure: "invalid-manifest"});
+  try {
+    const runner = runFixture(fx);
+    const job = jobAt(fx);
+    runner.supervisor.persist(fx.jobDir, job, {status: "failed-nonretryable", failure: job.state.failure});
+    const persisted = jobAt(fx);
+    assert.equal(persisted.state.failure.inputFingerprint.sha256, computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"}).sha256, "invalid-manifest failures also retain their input fingerprint");
+    write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: persisted, policy: {retryLimit: 3}}), null, "invalid-manifest failure stays terminal after inputs change");
+    assert.equal(runner.calls(), 0, "invalid-manifest is never reopened by input changes");
+    assert.equal(jobAt(fx).state.inputChangeRetry, undefined, "invalid-manifest path records no input retry");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture();
+  try {
+    const job = jobAt(fx);
+    job.state.failure.inputFingerprint = {schemaVersion: 1, stage: "S05", episode: fx.episode, sha256: "unavailable", files: {}, unavailable: "fixture hashing failure"};
+    fs.writeFileSync(path.join(fx.jobDir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
+    write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+    const runner = runFixture(fx);
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx), policy: {retryLimit: 3}}), null, "unavailable fingerprints do not authorize retries");
+    assert.equal(runner.calls(), 0, "fingerprint calculation errors remain terminal");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture({retryLimit: 1, retries: 1});
+  try {
+    write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+    const runner = runFixture(fx);
+    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "exhausted retryLimit keeps a changed failure terminal");
+    assert.equal(runner.calls(), 0, "retryLimit prevents another input-change attempt");
+  } finally { cleanup(fx); }
+}
+
+console.log("test_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and retry limits)");

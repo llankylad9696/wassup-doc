@@ -1,0 +1,972 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "hyperframesVersion": "0.8.67",
+  "render": {
+    "elapsedSeconds": 55.4259685,
+    "outputFile": "plan/orders/W69/proto/catalog-adopted-fixture.mp4",
+    "bytes": 2310979,
+    "gpu": true,
+    "sha256": "259210c59e5465358f6f46dbb96913cf5acc09d60cbed5a27dde4b3bd9537170",
+    "fps": 2
+  },
+  "itemCount": 46,
+  "contactSheets": 46,
+  "results": [
+    {
+      "id": "hw-arrow",
+      "family": "annotation",
+      "startSec": 0,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic component"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=annotation"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 3,
+      "lumaVariance": 106.16,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/hw-arrow.jpg",
+      "contactSha256": "d98552d721953e4e3d2ea0788936b275adbf9d028dea7a0886f8eef5831cc1b6",
+      "contactBytes": 3593,
+      "rendered": true
+    },
+    {
+      "id": "hw-box-label",
+      "family": "annotation",
+      "startSec": 6,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic component"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=annotation"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 9,
+      "lumaVariance": 106.17,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/hw-box-label.jpg",
+      "contactSha256": "f51739edeebcb666eba7c9a0189c62e6fa4c1c765910570eaea12ae75c5842f5",
+      "contactBytes": 3499,
+      "rendered": true
+    },
+    {
+      "id": "hw-callout-circle",
+      "family": "annotation",
+      "startSec": 12,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic component"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=annotation"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 15,
+      "lumaVariance": 104.31,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/hw-callout-circle.jpg",
+      "contactSha256": "e0a6e4583aab6c732f4f31ac20e1d3d659a644653132bdefe501274212d0093a",
+      "contactBytes": 3632,
+      "rendered": true
+    },
+    {
+      "id": "outline-draw",
+      "family": "annotation",
+      "startSec": 18,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic component"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=annotation"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 21,
+      "lumaVariance": 103.07,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/outline-draw.jpg",
+      "contactSha256": "0945ce973fada0046c8fb4e6d7a7311072450b0095fbc663ce8a89d5b2a62e4f",
+      "contactBytes": 4019,
+      "rendered": true
+    },
+    {
+      "id": "vox-annotate",
+      "family": "annotation",
+      "startSec": 24,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic component"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=annotation"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 27,
+      "lumaVariance": 106.17,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/vox-annotate.jpg",
+      "contactSha256": "f51739edeebcb666eba7c9a0189c62e6fa4c1c765910570eaea12ae75c5842f5",
+      "contactBytes": 3499,
+      "rendered": true
+    },
+    {
+      "id": "hw-path-text",
+      "family": "annotation",
+      "startSec": 30,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic component"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=annotation"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 33,
+      "lumaVariance": 102.13,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/hw-path-text.jpg",
+      "contactSha256": "8d5d101a6e0c3cae63de2b18af304b0fd3d769a126ffac289caa937e9ff6cba2",
+      "contactBytes": 3511,
+      "rendered": true
+    },
+    {
+      "id": "yt-circle-pointer",
+      "family": "annotation",
+      "startSec": 36,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic component"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=annotation"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 39,
+      "lumaVariance": 103.94,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/yt-circle-pointer.jpg",
+      "contactSha256": "6af02638f72d28c4231f65359d7f1a280a0fff2efcaede5bbaab82cd3c7195b7",
+      "contactBytes": 3710,
+      "rendered": true
+    },
+    {
+      "id": "freeze-frame-dressing",
+      "family": "annotation",
+      "startSec": 42,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic component"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=annotation"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 45,
+      "lumaVariance": 106.17,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/freeze-frame-dressing.jpg",
+      "contactSha256": "f51739edeebcb666eba7c9a0189c62e6fa4c1c765910570eaea12ae75c5842f5",
+      "contactBytes": 3499,
+      "rendered": true
+    },
+    {
+      "id": "camera-rig-depth-stack",
+      "family": "still-camera",
+      "startSec": 48,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic source still"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=still-camera"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 51,
+      "lumaVariance": 694.28,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/camera-rig-depth-stack.jpg",
+      "contactSha256": "cb366fdcecd62ff8029156873b1896c17f57f85aa54cbd037517f6c61fa7479e",
+      "contactBytes": 4894,
+      "rendered": true
+    },
+    {
+      "id": "parallax-zoom",
+      "family": "still-camera",
+      "startSec": 54,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic source still"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=still-camera"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 57,
+      "lumaVariance": 692.15,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/parallax-zoom.jpg",
+      "contactSha256": "ccb4046e2de3337ebbf9c50a628aad0bde3154d1b39683df8e1644a4155fc26b",
+      "contactBytes": 4908,
+      "rendered": true
+    },
+    {
+      "id": "parallax-unzoom",
+      "family": "still-camera",
+      "startSec": 60,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic source still"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=still-camera"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 63,
+      "lumaVariance": 689.98,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/parallax-unzoom.jpg",
+      "contactSha256": "b23453513a14eafc238cde9c4eb8bea6c4e6353cc3de966cb3c1c259f2525f8a",
+      "contactBytes": 4929,
+      "rendered": true
+    },
+    {
+      "id": "push-in",
+      "family": "still-camera",
+      "startSec": 66,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic source still"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=still-camera"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 69,
+      "lumaVariance": 453.12,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/push-in.jpg",
+      "contactSha256": "e4ceae7bbf9db0939b1c0a4357ef770259b37178aa19fadb21f5b4417ce0f096",
+      "contactBytes": 4776,
+      "rendered": true
+    },
+    {
+      "id": "pull-back-reveal",
+      "family": "still-camera",
+      "startSec": 72,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic source still"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=still-camera"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 75,
+      "lumaVariance": 449.45,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/pull-back-reveal.jpg",
+      "contactSha256": "5b9c458667890a50f259dc6649e6260e9198d303851005e50505277df363690c",
+      "contactBytes": 4789,
+      "rendered": true
+    },
+    {
+      "id": "rack-focus",
+      "family": "still-camera",
+      "startSec": 78,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic source still"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=still-camera"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 81,
+      "lumaVariance": 623.59,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/rack-focus.jpg",
+      "contactSha256": "572d1c434df313118dd0d60eb1049c9ad80bdb20ce004c706bf40f1061876034",
+      "contactBytes": 5868,
+      "rendered": true
+    },
+    {
+      "id": "camera-dolly-zoom",
+      "family": "still-camera",
+      "startSec": 84,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic source still"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=still-camera"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 87,
+      "lumaVariance": 646.88,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/camera-dolly-zoom.jpg",
+      "contactSha256": "25922674cdb4d964ec616875a8e50426a8661e5c209c0acc094fc328b589e84f",
+      "contactBytes": 4983,
+      "rendered": true
+    },
+    {
+      "id": "decline-chart",
+      "family": "data-viz",
+      "startSec": 90,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic capacity trend"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 93,
+      "lumaVariance": 141.45,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/decline-chart.jpg",
+      "contactSha256": "964f0ecf114e7f1484db8121a0a1ac70aed054f2636a0b94aca9492738f84639",
+      "contactBytes": 5004,
+      "rendered": true
+    },
+    {
+      "id": "count-up",
+      "family": "data-viz",
+      "startSec": 96,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic capacity trend"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 101.9,
+      "lumaVariance": 118.66,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/count-up.jpg",
+      "contactSha256": "63f306445189ede28930afe2c3280d5d42dbe7550930107b847eefe7667b321d",
+      "contactBytes": 2250,
+      "rendered": true
+    },
+    {
+      "id": "number-wheel",
+      "family": "data-viz",
+      "startSec": 102,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic capacity trend"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 107,
+      "lumaVariance": 169.37,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/number-wheel.jpg",
+      "contactSha256": "79ee81fe05065677ffb2fbae167cf66859027557886ec39eb734af0972dcc10e",
+      "contactBytes": 2556,
+      "rendered": true
+    },
+    {
+      "id": "split-flap-board",
+      "family": "data-viz",
+      "startSec": 108,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic capacity trend"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 111,
+      "lumaVariance": 33.61,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/split-flap-board.jpg",
+      "contactSha256": "1af78335fce92c5c81988ede5abf4053a79484e522903675881dcab35d942211",
+      "contactBytes": 3606,
+      "rendered": true
+    },
+    {
+      "id": "mk-line-graph",
+      "family": "data-viz",
+      "startSec": 114,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic capacity trend"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 117,
+      "lumaVariance": 141.25,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/mk-line-graph.jpg",
+      "contactSha256": "33c54479363804b6b1c4833670ba8660bad1356a5951a5c005cef3060efc3a3f",
+      "contactBytes": 5015,
+      "rendered": true
+    },
+    {
+      "id": "animated-bar-chart",
+      "family": "data-viz",
+      "startSec": 120,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic capacity trend"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 123,
+      "lumaVariance": 334.16,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/animated-bar-chart.jpg",
+      "contactSha256": "82667e5de7146a30947dcce40773ae5f1c68415950fa5d617cb46ed1ace12894",
+      "contactBytes": 4844,
+      "rendered": true
+    },
+    {
+      "id": "nyt-graph",
+      "family": "data-viz",
+      "startSec": 126,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic capacity trend"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 129,
+      "lumaVariance": 138.09,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/nyt-graph.jpg",
+      "contactSha256": "9a38c3d7735efee1be46ff49e9e375013e8e3f3a9bd1cf6de3f600afc91b9196",
+      "contactBytes": 4908,
+      "rendered": true
+    },
+    {
+      "id": "bar-chart-race",
+      "family": "data-viz",
+      "startSec": 132,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic capacity trend"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 136.5,
+      "lumaVariance": 377.52,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/bar-chart-race.jpg",
+      "contactSha256": "110115f921bf10c3b0fdca58ca9cec3e9aba65ec5a5e6b7f9997a4b8aa629cb4",
+      "contactBytes": 5170,
+      "rendered": true
+    },
+    {
+      "id": "comparison-split",
+      "family": "data-viz",
+      "startSec": 138,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic capacity trend"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 141,
+      "lumaVariance": 61.6,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/comparison-split.jpg",
+      "contactSha256": "5b9b31ff1290e39efc12f327abd89a722dfce2449ea2e0573324aa0cf37e605d",
+      "contactBytes": 3889,
+      "rendered": true
+    },
+    {
+      "id": "before-after-wipe",
+      "family": "data-viz",
+      "startSec": 144,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic before / after"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=data-viz"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 147,
+      "lumaVariance": 415.38,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/before-after-wipe.jpg",
+      "contactSha256": "0e3694c5032ed91345a9bec3ec1e0f157624e6f77e1b929a863a3c6e6fb6675d",
+      "contactBytes": 4192,
+      "rendered": true
+    },
+    {
+      "id": "us-map-flow",
+      "family": "map",
+      "startSec": 150,
+      "durationSec": 6,
+      "expectedText": [
+        "Illustrative reconstruction"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=map"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 154.5,
+      "lumaVariance": 153.54,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/us-map-flow.jpg",
+      "contactSha256": "4b987756a9a618e4d3e1c444a2535f8016bce55ef475ff850dce853815df4916",
+      "contactBytes": 5114,
+      "rendered": true
+    },
+    {
+      "id": "us-map",
+      "family": "map",
+      "startSec": 156,
+      "durationSec": 6,
+      "expectedText": [
+        "Illustrative reconstruction"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=map"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 159,
+      "lumaVariance": 52.57,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/us-map.jpg",
+      "contactSha256": "a2243e0f909c0e8c301fb7382e395c0d890301ad8012b87508682ce0e0eae1e2",
+      "contactBytes": 3860,
+      "rendered": true
+    },
+    {
+      "id": "marker-highlight",
+      "family": "document",
+      "startSec": 162,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic source text"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=document"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 165,
+      "lumaVariance": 124.03,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/marker-highlight.jpg",
+      "contactSha256": "fc41b65394832e4c0c2819187312b95d208afb5e067e9bcb241b2b2467d9f7d1",
+      "contactBytes": 3444,
+      "rendered": true
+    },
+    {
+      "id": "strikethrough-replace",
+      "family": "document",
+      "startSec": 168,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic source text"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=document"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 171,
+      "lumaVariance": 120.06,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/strikethrough-replace.jpg",
+      "contactSha256": "f4382aaaad8da8658a82bd07b391750d1edac02996c1484eedd14651e68b0214",
+      "contactBytes": 3263,
+      "rendered": true
+    },
+    {
+      "id": "grain-overlay",
+      "family": "archival-texture",
+      "startSec": 174,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic archival frame"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=archival-texture"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 177,
+      "lumaVariance": 122.55,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/grain-overlay.jpg",
+      "contactSha256": "2de5b0fb113658a9cabf5dd08cb889d689c9936d62fca7a7692f155c7d88c764",
+      "contactBytes": 3416,
+      "rendered": true
+    },
+    {
+      "id": "warm-grain",
+      "family": "archival-texture",
+      "startSec": 180,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic archival frame"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=archival-texture"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 183,
+      "lumaVariance": 123.22,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/warm-grain.jpg",
+      "contactSha256": "0103f435533d46e66499d0ad0697d7f2badcaf44f8b3496d02a644dd4932b1c0",
+      "contactBytes": 3547,
+      "rendered": true
+    },
+    {
+      "id": "vignette",
+      "family": "archival-texture",
+      "startSec": 186,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic archival frame"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=archival-texture"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 189,
+      "lumaVariance": 130.8,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/vignette.jpg",
+      "contactSha256": "c16011fb2d3ec31a8ad7b1379ea306914fbf09a0498c11baad6b23f44141461c",
+      "contactBytes": 3438,
+      "rendered": true
+    },
+    {
+      "id": "grade-split-reveal",
+      "family": "archival-texture",
+      "startSec": 192,
+      "durationSec": 6,
+      "expectedText": [
+        "Synthetic archival frame"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=archival-texture"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 195,
+      "lumaVariance": 410.64,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/grade-split-reveal.jpg",
+      "contactSha256": "951d5538ab9ead1895946938e8ef2766abfd435ab7fc5a6b52e4beb949a95882",
+      "contactBytes": 4181,
+      "rendered": true
+    },
+    {
+      "id": "pan-stations",
+      "family": "structure",
+      "startSec": 198,
+      "durationSec": 6,
+      "expectedText": [
+        "SYNTHETIC CHAPTER"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=structure"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 201,
+      "lumaVariance": 168.69,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/pan-stations.jpg",
+      "contactSha256": "bbf40203bfadd74490a69c1178fd16737776a67f3c265fa78542af5833f50e17",
+      "contactBytes": 4345,
+      "rendered": true
+    },
+    {
+      "id": "scroll-camera-story",
+      "family": "structure",
+      "startSec": 204,
+      "durationSec": 6,
+      "expectedText": [
+        "SYNTHETIC CHAPTER"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=structure"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 208.5,
+      "lumaVariance": 417.46,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/scroll-camera-story.jpg",
+      "contactSha256": "d7c3ed0bca6c3913afa0a61268d064b1fe231e87322c2426baf3fd848be1bf5c",
+      "contactBytes": 3542,
+      "rendered": true
+    },
+    {
+      "id": "titlecard-calm",
+      "family": "structure",
+      "startSec": 210,
+      "durationSec": 6,
+      "expectedText": [
+        "SYNTHETIC CHAPTER"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=structure"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 213,
+      "lumaVariance": 23.88,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/titlecard-calm.jpg",
+      "contactSha256": "6ebe67f51c7b0b568fbfdc50b4f9397a87890352ff429b3efa57d65ad7fbec10",
+      "contactBytes": 1976,
+      "rendered": true
+    },
+    {
+      "id": "vignelli",
+      "family": "structure",
+      "startSec": 216,
+      "durationSec": 6,
+      "expectedText": [
+        "SYNTHETIC CHAPTER"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=structure"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 219,
+      "lumaVariance": 26.3,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/vignelli.jpg",
+      "contactSha256": "5ff2f7dea8f3a3abc31434c72961f078fe12d13ed9c2fa901af387810ed6b54c",
+      "contactBytes": 2425,
+      "rendered": true
+    },
+    {
+      "id": "swiss-grid",
+      "family": "structure",
+      "startSec": 222,
+      "durationSec": 6,
+      "expectedText": [
+        "SYNTHETIC CHAPTER"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=structure"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 225,
+      "lumaVariance": 23.12,
+      "nonBlankFloor": 4.5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/swiss-grid.jpg",
+      "contactSha256": "6ac27be43a22c4c14fd4d6c3118d0b9f00c95453112a932487a2e97381cc283f",
+      "contactBytes": 2622,
+      "rendered": true
+    },
+    {
+      "id": "lt-side-rule",
+      "family": "structure",
+      "startSec": 228,
+      "durationSec": 6,
+      "expectedText": [
+        "SYNTHETIC CHAPTER"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=structure"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 231,
+      "lumaVariance": 118.2,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/lt-side-rule.jpg",
+      "contactSha256": "84c633ea522945eae8878d3700c8ac3e61185751067cac47cb1542615022c754",
+      "contactBytes": 4100,
+      "rendered": true
+    },
+    {
+      "id": "lt-accent-underline",
+      "family": "structure",
+      "startSec": 234,
+      "durationSec": 6,
+      "expectedText": [
+        "SYNTHETIC CHAPTER"
+      ],
+      "expectedElements": [
+        "svg",
+        "data-family=structure"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 237,
+      "lumaVariance": 117.28,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/lt-accent-underline.jpg",
+      "contactSha256": "51e15dbab99f5ae71cde82b026555cd76f752b12fac9dab0eb21c4d0c4740345",
+      "contactBytes": 3983,
+      "rendered": true
+    },
+    {
+      "id": "cut-the-curve",
+      "family": "seam-transition",
+      "startSec": 240,
+      "durationSec": 6,
+      "expectedText": [],
+      "expectedElements": [
+        "svg",
+        "data-family=seam-transition"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 243,
+      "lumaVariance": 2273.13,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/cut-the-curve.jpg",
+      "contactSha256": "5b1998fd5ddfd0f097cfb9a5821123569369d947f55031e76708262cc9ab2a81",
+      "contactBytes": 3363,
+      "rendered": true
+    },
+    {
+      "id": "match-cut",
+      "family": "seam-transition",
+      "startSec": 246,
+      "durationSec": 6,
+      "expectedText": [],
+      "expectedElements": [
+        "svg",
+        "data-family=seam-transition"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 249,
+      "lumaVariance": 2269.87,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/match-cut.jpg",
+      "contactSha256": "ffe73b2ba85032210d921a3092b2af6661f89f548ab40b21f5d1948b88974e97",
+      "contactBytes": 3365,
+      "rendered": true
+    },
+    {
+      "id": "text-match-cut",
+      "family": "seam-transition",
+      "startSec": 252,
+      "durationSec": 6,
+      "expectedText": [],
+      "expectedElements": [
+        "svg",
+        "data-family=seam-transition"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 255,
+      "lumaVariance": 2268.2,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/text-match-cut.jpg",
+      "contactSha256": "57c39d1808cf93c3a9bee39eda1e4ff2930c37ff97c99338b4f7ec7714872b31",
+      "contactBytes": 3368,
+      "rendered": true
+    },
+    {
+      "id": "directional-wipe",
+      "family": "seam-transition",
+      "startSec": 258,
+      "durationSec": 6,
+      "expectedText": [],
+      "expectedElements": [
+        "svg",
+        "data-family=seam-transition"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 261,
+      "lumaVariance": 2270.01,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/directional-wipe.jpg",
+      "contactSha256": "fc84bde6cbbe3c30255d72d4224465368da565baffc03c89eb086767382b812b",
+      "contactBytes": 3362,
+      "rendered": true
+    },
+    {
+      "id": "fade-through",
+      "family": "seam-transition",
+      "startSec": 264,
+      "durationSec": 6,
+      "expectedText": [],
+      "expectedElements": [
+        "svg",
+        "data-family=seam-transition"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 267,
+      "lumaVariance": 65.63,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/fade-through.jpg",
+      "contactSha256": "c8adc2478a67daed68d6655bb9be0f6dd58e3b6d22b0762dd1ac19321ffd56d5",
+      "contactBytes": 1773,
+      "rendered": true
+    },
+    {
+      "id": "light-sweep-pass",
+      "family": "seam-transition",
+      "startSec": 270,
+      "durationSec": 6,
+      "expectedText": [],
+      "expectedElements": [
+        "svg",
+        "data-family=seam-transition"
+      ],
+      "syntheticData": true,
+      "sampleTimeSec": 273,
+      "lumaVariance": 2596.74,
+      "nonBlankFloor": 5,
+      "contactSheet": "plan/orders/W69/proto/contact-sheets/light-sweep-pass.jpg",
+      "contactSha256": "0bc3304be907cc3211b2df72d6305757f3c07d5b8b9c5ecb9f5a41c850d4dd7b",
+      "contactBytes": 2550,
+      "rendered": true
+    }
+  ],
+  "createdAt": "2026-09-25T16:26:22.374Z"
+}

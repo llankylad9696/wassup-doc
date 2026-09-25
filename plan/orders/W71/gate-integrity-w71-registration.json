@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "workOrderId": "W71-FULLCATALOG",
+  "continuation": "W71-FINISH",
+  "status": "prepared-not-applied",
+  "sourceHead": "b8c3e32ef693e739ceb16d750a9c20b216027db6",
+  "integrationOwner": "W72",
+  "reasonNotApplied": "W71 is preparing the registration only; W72 must merge the pending W69 registrations and W71 additions into gate_integrity.mjs after director integration.",
+  "changedExistingHardcoded": [
+    "build/tools/audit_all.mjs",
+    "build/tools/audit_layout.mjs",
+    "build/tools/audit_render_signature.mjs",
+    "build/tools/audit_visual.mjs",
+    "build/tools/creative_author_bridge.mjs",
+    "build/tools/test_architecture_regressions.mjs",
+    "build/tools/test_creative_routing.mjs",
+    "build/tools/test_execution_blueprint.mjs",
+    "production/BRAND_SYSTEM.md"
+  ],
+  "proposedHardcodedAdditions": [
+    "build/tools/lib/hyperframes_catalog.mjs",
+    "build/tools/test_hyperframes_catalog.mjs"
+  ],
+  "changedPendingHardcodedFromW69": [
+    "build/tools/lib/hyperframes_registry_watch.mjs",
+    "build/tools/test_hyperframes_registry_watch.mjs"
+  ],
+  "changedExistingAuto": [
+    "build/gen.mjs",
+    "build/tools/channel_init.mjs"
+  ],
+  "proposedAutoAdditions": [],
+  "w69PendingRegistrationFile": "plan/orders/W69/proto/gate-integrity-w69-registration.json",
+  "w69PendingHardcodedAdditionsToMerge": [
+    "build/tools/lib/hyperframes_render_wrapper.mjs",
+    "build/tools/lib/hyperframes_registry_watch.mjs",
+    "build/tools/lib/treatment_registry.mjs",
+    "build/tools/test_catalog_adopted_treatments.mjs",
+    "build/tools/test_hyperframes_registry_watch.mjs",
+    "build/tools/test_treatment_fixture_render.mjs",
+    "build/treatments/catalog_adopted.mjs",
+    "hyperframes.lock.json"
+  ],
+  "w69PendingAutoAdditionsToMerge": [
+    "build/config/domain_strategies.json",
+    "build/config/hyperframes_catalog_adopted.json",
+    "build/config/treatment_registry.json",
+    "build/tools/render_catalog_adopted_fixture.mjs",
+    "fonts/catalog-adopted-fonts.json",
+    "fonts/catalog-adopted.css",
+    "hyperframes.json",
+    "research/channels/engineering-megaprojects/channel_standards.json",
+    "research/channels/engineering-megaprojects/identity/visual_identity.md"
+  ],
+  "gateIntegrityFileEditedForW71": false,
+  "packageJsonEditedForW71": false
+}

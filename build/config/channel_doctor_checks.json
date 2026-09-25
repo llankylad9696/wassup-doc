@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "commonChecks": [
+    "channel-profile",
+    "credential-source",
+    "locales",
+    "narration-profile",
+    "channel-standards",
+    "domain-strategy",
+    "brand-format-docs",
+    "disk-budget"
+  ],
+  "commonJobChecks": [
+    "job-manifest",
+    "spoken-script",
+    "audio-transcript-duration",
+    "sot-manifest",
+    "clips-manifest"
+  ],
+  "providerCredentialNames": {
+    "assemblyai": ["ASSEMBLYAI_API_KEY"],
+    "agent-space": ["AGENT_SPACE_API_KEY"],
+    "ai33": ["AI33_API_KEY"]
+  },
+  "stages": {
+    "S01": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S02": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S03": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S04": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S05": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": ["ASSEMBLYAI_API_KEY"]},
+    "S06": {"llmTasks": ["script-critique"], "providerGroups": [], "providers": [], "credentials": []},
+    "S07": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S08": {"llmTasks": [], "providerGroups": ["required-media"], "providers": [], "credentials": []},
+    "S09": {"llmTasks": ["creative-media-plan-intent-draft"], "providerGroups": [], "providers": [], "credentials": []},
+    "S10": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S11": {"llmTasks": ["owned-library-review"], "providerGroups": [], "providers": [], "credentials": []},
+    "S12": {"llmTasks": [], "providerGroups": ["required-media"], "providers": [], "credentials": []},
+    "S13": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S14": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S15": {"llmTasks": ["media-review"], "providerGroups": [], "providers": [], "credentials": []},
+    "S16": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S17": {"llmTasks": ["generated-image-review"], "providerGroups": [], "providers": [], "credentials": []},
+    "S18": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S19": {"llmTasks": ["music-review"], "providerGroups": [], "providers": [], "credentials": []},
+    "S20": {"llmTasks": ["sfx-review"], "providerGroups": [], "providers": [], "credentials": []},
+    "S21": {"llmTasks": ["storyboard-review-draft"], "providerGroups": [], "providers": [], "credentials": []},
+    "S22": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S23": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S24": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S25": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S26": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S27": {"llmTasks": ["semantic-frame-review", "creative-final-qa-verdict"], "providerGroups": [], "providers": [], "credentials": []},
+    "S28": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S29": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []},
+    "S30": {"llmTasks": [], "providerGroups": [], "providers": [], "credentials": []}
+  }
+}

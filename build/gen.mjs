@@ -690,27 +690,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
    Nothing wider than 540px in the top half */
 
 /* number callout — top-left corner */
-/* chapter stinger — brand wash that wipes out at chapter head and back in at the tail,
-   so ffmpeg concat cuts read as designed transitions (PRODUCTION_MASTER §3.9) */
-.stinger{position:absolute;inset:0;z-index:60;pointer-events:none;
-  background:linear-gradient(135deg,var(--butter) 0%,var(--terra) 100%);
-  clip-path:inset(0 0 0 100%);} /* starts HIDDEN in CSS — if GSAP ever fails to load, the
-  stinger can never cover the frame (Herzschild Ep006 lesson); the timeline fromTo overrides */
-
 /* subtle broadcast grain — "produced not generated" texture, sits above everything */
 .grain{position:fixed;inset:0;z-index:50;pointer-events:none;opacity:0.035;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
-
-/* ===== policy-approved transition-accent palette. Exactly two idioms, each fired sparingly by
-   their JS emitters below (accentRadialBlur/accentLightLeak) -- never as a default. CSS "filter" cannot be a
-   GSAP tween target (hyperframes-core determinism allowlist: opacity/x/y/scale/rotation/color/
-   backgroundColor/borderRadius only) so every accent here is a STATIC pre-blurred/pre-graded
-   layer whose only animated property is opacity or a transform alias. */
-.accent-radialblur{position:absolute;inset:-6%;z-index:58;pointer-events:none;opacity:0;
-  background:radial-gradient(circle at 50% 50%,rgba(255,255,255,0.55) 0%,rgba(255,255,255,0) 62%);
-  filter:blur(18px);} /* filter is set once, statically -- only opacity/scale are ever tweened */
-.accent-lightleak{position:absolute;inset:0;z-index:58;pointer-events:none;opacity:0;mix-blend-mode:screen;
-  background:linear-gradient(115deg,rgba(255,255,255,0) 35%,rgba(255,197,61,0.55) 52%,rgba(255,255,255,0.85) 58%,rgba(255,197,61,0.45) 64%,rgba(255,255,255,0) 80%);}
 
 .numc{position:absolute;left:192px;top:108px;}
 .numc .kick{font-family:'Space Mono';font-weight:700;font-size:24px;letter-spacing:6px;color:var(--white);
@@ -930,20 +912,8 @@ function verifyTreatmentAssets(fragment, { treatmentId, beatId, params, media })
   });
 }
 
-// ADAPTIVE TRANSITION-ACCENT FREQUENCY BUDGET (2026-07-21 fix, see production/BRAND_SYSTEM.md's
-// "Competitor-derived contract": approved accents are used sparingly at structural changes.
-// episode total"). Previously radial-blur fired on EVERY non-intro/non-safe-picks chapter head --
-// 6 firings for EP001's 8 chapters alone, none of them a real scene-type shift beyond the first --
-// Item-count-driven glitch/whip scheduling was removed: FORMAT_DNA explicitly forbids those
-// automatic accents, and an index is not editorial evidence. The remaining schedule is genuinely
-// episode-size-adaptive, not proportional to chapter/item count:
-//   - radial blur fires only at the one genuine scene-type shift this format structurally has:
-//     the first chapter after the intro that actually contains item content (cold-open -> product
-//     review). Same-section item-to-item chapter boundaries no longer fire it.
-const safeChapterPattern = SCENE_GRAMMAR.safePickChapterPattern ? new RegExp(SCENE_GRAMMAR.safePickChapterPattern, "i") : null;
-const FIRST_ITEMS_CHAPTER_ID = SCENE_GRAMMAR.firstRankedItemTransitionAccent
-  ? CHAPTERS.find(c => !/^ch0(_|$)/.test(c.id) && !/_intro$/.test(c.id) && !safeChapterPattern?.test(c.id))?.id
-  : null;
+// Transition accents and authored overlays are exclusively storyboard decisions. This engine
+// never derives them from chapter identity, item count, index position, or random selection.
 
 export function buildChapter(ch){
   const { id, start, end } = ch;
@@ -967,15 +937,13 @@ export function buildChapter(ch){
   };
   let z = 10;
   // Bounded so per-card z-index never climbs into fixed chrome z-bands (.cc-bar=45, .grain=50,
-  // .stinger=60) — an unbounded counter across a long chapter (many cards) previously exceeded
+  // fixed chrome bands) — an unbounded counter across a long chapter (many cards) previously exceeded
   // 45, putting late cards above captions and causing text_occluded failures (ch9 root cause).
   function nextZ(){ const v = 10 + ((z - 10) % 30); z++; return v; }
   const isItemsChapter = end > ITEMS_SPAN.start && start < ITEMS_SPAN.end;
   // Chapter-role detection uses chapter identity and selected grammar, never episode numbering.
   // Chapter indexes can shift with script structure, so infer the current episode's boundaries.
   const isIntroChapter = /^ch0(_|$)/.test(id) || /_intro$/.test(id);
-  const isSafePicksChapter = Boolean(safeChapterPattern?.test(id));
-  const isFirstItemsChapter = id === FIRST_ITEMS_CHAPTER_ID;
 
   for (const decision of STORYBOARD_DOC.clipUseDecisions || []) {
     if (decision.renderPlacement !== "audio-allocation") continue;
@@ -1129,6 +1097,48 @@ export function buildChapter(ch){
     hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" data-storyboard-beat="${esc(beatInput.id)}" ${treatmentAttrs} data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:6;">${fragment.html}</div>`);
     tlines.push(`{const t0=${cursor.toFixed(4)};${fragment.timeline}\n}`);
     return true;
+  }
+
+  function emitCatalogTransitionOverlays() {
+    const overlayIds = new Set(["directional-wipe", "fade-through", "light-sweep-pass"]);
+    const transitionIds = new Set(["cut-the-curve", "match-cut", "text-match-cut", ...overlayIds]);
+    for (const beat of STORYBOARD_BEATS) {
+      const selection = beat.transition || beat.media?.transition || null;
+      const transitionId = String(selection?.treatmentId || selection?.kind || beat.media?.transitionTreatmentId || "").toLowerCase();
+      if (!transitionIds.has(transitionId)) continue;
+      const params = selection?.params || beat.media?.catalogTransitionParamsById?.[transitionId];
+      const seam = params?.seam || {};
+      const incoming = STORYBOARD_BEATS.find(row => row.id === seam.incomingBeatId);
+      const outgoing = STORYBOARD_BEATS.find(row => row.id === seam.outgoingBeatId);
+      if (!incoming || !outgoing || STORYBOARD_BEATS.indexOf(outgoing) !== STORYBOARD_BEATS.indexOf(incoming) + 1) {
+        throw new Error(`gen: ${transitionId} on beat ${beat.id} does not bind the exact adjacent storyboard beats`);
+      }
+      const boundary = Number(incoming.timelineEndSec);
+      if (!Number.isFinite(boundary) || Math.abs(Number(outgoing.timelineStartSec) - boundary) > 0.05) throw new Error(`gen: ${transitionId} seam ${incoming.id} -> ${outgoing.id} is not an adjacent locked boundary`);
+      const windowSec = Number(seam.transitionWindowSec);
+      if (!Number.isFinite(windowSec) || windowSec < 0.25 || windowSec > 0.8) throw new Error(`gen: ${transitionId} has an invalid transition window`);
+      const absStart = boundary - windowSec / 2;
+      const absEnd = boundary + windowSec / 2;
+      if (absStart < ch.start - 0.001 || absEnd > ch.end + 0.001) continue;
+      const marker = `data-storyboard-beat="${esc(outgoing.id)}"`;
+      const hostIndex = hosts.findIndex(html => html.includes(marker));
+      if (hostIndex < 0) throw new Error(`gen: ${transitionId} has no rendered outgoing clip for ${outgoing.id}`);
+      const transitionAttrs = `${marker} data-transition-treatment="${esc(transitionId)}" data-transition-match-axis="${esc(seam.matchAxis)}" data-transition-window-sec="${windowSec.toFixed(3)}"`;
+      hosts[hostIndex] = hosts[hostIndex].replace(marker, transitionAttrs);
+      if (!overlayIds.has(transitionId)) continue; // cuts/match-cuts stay cuts; alignment is audited above.
+      const registered = resolveTreatment(ROOT, transitionId, { channel: beat.channel });
+      const loaded = SUBCOMPOSITION_RENDERERS.get(transitionId);
+      if (!registered || !loaded) throw new Error(`gen: ${transitionId} has no active renderer`);
+      const cursor = rel(absStart), dur = Q(absEnd - absStart);
+      const beatInput = { id: `seam-${incoming.id}-${outgoing.id}`, startSec: cursor, endSec: Q(cursor + dur), durationSec: dur };
+      let fragment = renderTreatmentFragment(loaded, { params, look: LOOK, media: { mediaType: "transition", treatmentId: transitionId }, beat: beatInput, canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, fps: FPS } });
+      fragment.assets = verifyTreatmentAssets(fragment, { treatmentId: transitionId, beatId: beatInput.id, params, media: {} });
+      fragment = stageTreatmentFragmentAssets(ROOT, chDir, transitionId, fragment);
+      const attrs = treatmentMarkupAttributes(registered, LOOK, { treatmentParams: params, treatmentAssets: fragment.assets, treatmentQa: fragment.qa, qaProfileId: registered.qaProfile });
+      if (fragment.css.trim()) treatmentCss.push(fragment.css);
+      hosts.push(`<div id="seam_${esc(incoming.id)}_${esc(outgoing.id)}" class="clip catalog-seam-overlay" data-transition-treatment="${esc(transitionId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="90" ${attrs} style="position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:90;pointer-events:none;">${fragment.html}</div>`);
+      tlines.push(`{const t0=${cursor.toFixed(4)};${fragment.timeline}\n}`);
+    }
   }
 
   // ===== INTRO chapter =====
@@ -1903,13 +1913,9 @@ export function buildChapter(ch){
     tlines.push(`tl.fromTo('${h.csel} [data-el="pno"]',{scale:0.6,opacity:0},{scale:1,opacity:1,duration:0.5,ease:'back.out(1.5)'},${A(h.e+0.1)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="img"]',{y:40,opacity:0},{y:0,opacity:1,duration:0.6,ease:'power2.out'},${A(h.e+0.2)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="name"]',{y:24,opacity:0},{y:0,opacity:1,duration:0.55,ease:'power2.out'},${A(h.e+0.45)});`);
-    // Chapter-opening items land their card entry essentially at chapter-relative t=0, which
-    // puts h.e+0.1 inside the mandatory [0,0.95] stinger keep-out (SFX_CLIPS validation hard-
-    // fails on any non-stinger cue there, by design -- no auto-shift for the keep-out itself,
-    // per that check's own comment: fix belongs at the authoring call site). Skipping the
-    // card-entry whoosh here is correct, not a workaround: the chapter's own stinger already
-    // provides the audio hit at this exact moment, so a second whoosh on top of it would be
-    // both illegal and redundant.
+    // Chapter-opening items land their card entry near chapter-relative t=0, inside the
+    // mandatory [0,0.95] chapter-edge SFX quiet margin. Skipping that whoosh is intentional;
+    // the renderer adds no automatic boundary hit.
     if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, cue("transition"), 2);
     // PHASE-A PACING: all reveals (stat/store + source citation) complete inside the short
     // takeover hold — no long-tail dwell math needed any more, phase B carries the window.
@@ -2153,10 +2159,8 @@ export function buildChapter(ch){
     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
     tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
     animFn(h);
-    // Skip the card-entry whoosh when it would land inside the mandatory chapter-stinger
-    // keep-out (first/last 0.95s) -- the chapter's own stinger (prio 3, "never moves") already
-    // provides the audio hit at this exact moment, so a second whoosh on top would be both
-    // illegal (SFX keep-out gate) and redundant. Same doctrine as the item-takeover entry guard.
+    // Skip the card-entry whoosh when it would land inside the mandatory chapter-edge
+    // quiet margin (first/last 0.95s). No boundary effect is inserted automatically.
     if (h.e + 0.1 >= 0.95) sfx(tlines, h.e+0.1, cue(sfxRole));
   }
 
@@ -2371,46 +2375,25 @@ export function buildChapter(ch){
     tlines.push(`tl.set('#${ccId}',{visibility:'hidden'},${Q(ccE + ccD).toFixed(4)});`);
   }
 
-  // ===== chapter stinger: wash wipes out at head, back in at tail =====
-  tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(0 0 0 100%)',duration:0.45,ease:'power3.inOut'},0);`);
-  tlines.push(`tl.fromTo('#stinger',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.4,ease:'power3.inOut'},${(dur-0.4).toFixed(4)});`);
-  sfx(tlines, 0.02, cue("transition"), 3);   // chapter stinger head — priority 3, never moves
-  // Transition-accent at the chapter head only (never the tail -- keeps frequency low, not
-  // doubled). isIntroChapter/isSafePicksChapter/isFirstItemsChapter declared once near the top
-  // of buildChapter and reused everywhere a chapter's role matters, incl. the INTRO block above.
-  // The intro is the episode's own start, not a scene-type shift, so it gets neither accent.
-  // The safe-picks chapter is the one competitor-confirmed "mood/reveal shift" (avoid-list ->
-  // safe-picks turn) and gets light-leak. Radial blur is reserved for the ONE genuine scene-type
-  // shift this format has -- cold-open into the first item-review chapter -- not every chapter
-  // head (2026-07-21 fix: firing it on every ch1/ch2/ch3... boundary was 6 firings for EP001
-  // alone, none of them a real scene shift beyond the first; see FIRST_ITEMS_CHAPTER_ID above).
-  if (isSafePicksChapter && SCENE_GRAMMAR.safePickTransitionAccent === "light-leak") accentLightLeak(tlines, 0.05);
-  else if (isFirstItemsChapter && SCENE_GRAMMAR.firstRankedItemTransitionAccent === "radial-zoom-blur") accentRadialBlur(tlines, 0.05);
-  // Tail position must account for the REAL sfx file duration, not a fixed 0.45s offset tuned
-  // for the old short "whoosh-short" stinger sound. soft-whoosh.mp3 is 2.0s -- starting it at
-  // dur-0.45 played its full length ~1.58s past every chapter's end (universal OVERRUN failure,
-  // 0/8 chapters, first EP001 run to reach this gate). End it just inside the chapter instead.
-  {
-    const tailSfxDur = sfxDur("soft-whoosh") ?? 0.45;
-    sfx(tlines, Math.max(0.02, dur - tailSfxDur - 0.05), cue("transition"), 3); // chapter stinger tail
-  }
+  // No renderer-owned automatic accent or transition. Authored transitions are emitted by
+  // emitCatalogTransitionOverlays after typed storyboard/policy validation.
 
   // ===== SFX SCHEDULER (overhaul 2026-07-12, replaces the 0.18s nudge) ==================
-  // EP021 shipped audible SFX pileups and stings smearing into the chapter stingers. Rules,
-  // enforced here at emission (audit_layout re-verifies as a FAIL gate):
+  // EP021 shipped audible SFX pileups and stings smearing into chapter cuts. Rules, enforced
+  // here at emission (audit_layout re-verifies as a FAIL gate):
   //   1. MIN_GAP 0.35s between ANY two SFX, regardless of track.
-  //   2. Priority classes resolve collisions: 3 = chapter stingers (fixed, never move),
-  //      2 = card-entry hits (whoosh/chime/impact), 1 = secondary accents (ping/pop/riser…).
+  //   2. Priority classes resolve collisions: 2 = card-entry hits (whoosh/chime/impact),
+  //      1 = secondary accents (ping/pop/riser…).
   //      Lower priority shifts later by up to MAX_SHIFT; if it still collides, generation
   //      fails so the authored cue plan is corrected rather than silently losing an element.
-  //   3. STINGER KEEP-OUT: no non-stinger SFX inside the head [0, 0.95] or tail
-  //      [dur-0.95, dur] wash windows.
+  //   3. CHAPTER-EDGE QUIET MARGIN: no SFX inside [0, 0.95] or [dur-0.95, dur]. The renderer
+  //      uses a hard cut at chapter boundaries; it adds no wash or boundary hit.
   const MIN_GAP = 0.35, MAX_SHIFT = 0.8;
   const byPrio = SFX_CLIPS.slice().sort((a,b)=> (b.prio-a.prio) || (a.t-b.t));
   const accepted = [];
   const clashes = (t)=> accepted.some(x=>Math.abs(x.t-t)<MIN_GAP);
   for(const c of byPrio){
-    if(c.prio < 3 && (c.t < 0.95 || c.t > dur-0.95)) throw new Error(`gen sfx: ${c.name}@${c.t.toFixed(2)} (${id}) is inside the mandatory stinger keep-out`);
+    if(c.t < 0.95 || c.t > dur-0.95) throw new Error(`gen sfx: ${c.name}@${c.t.toFixed(2)} (${id}) is inside the chapter-edge quiet margin`);
     let t = c.t;
     if(clashes(t)){
       // try shifting later in 0.05 steps up to MAX_SHIFT (never into the tail keep-out)
@@ -2445,14 +2428,13 @@ export function buildChapter(ch){
       <video id="bg-video" src="${SLICE_BASENAME}" muted playsinline data-start="0" data-duration="${dur.toFixed(4)}" data-track-index="1"></video>
     </div>`;
 
+  emitCatalogTransitionOverlays();
+
   const html = `<!doctype html><html lang="en"><head>${HEAD}${treatmentHead}${treatmentCss.length ? `<style data-treatment-styles="true">${treatmentCss.join("\n")}</style>` : ""}</head><body>
   <div id="stage" data-composition-id="${id}" data-start="0" data-duration="${dur.toFixed(4)}" data-fps="${FPS}" data-width="${CANVAS_WIDTH}" data-height="${CANVAS_HEIGHT}" data-look-brand="${esc(LOOK.brand)}" data-look-grade="${esc(LOOK.grade)}" data-look-texture="${esc(LOOK.textureOverlay)}">
     ${bgVideo}
     ${treatmentMedia.join("\n    ")}
     ${railHtml}
-    <div class="stinger" id="stinger"></div>
-    <div class="accent-radialblur" id="accent-radialblur"></div>
-    <div class="accent-lightleak" id="accent-lightleak"></div>
     <div class="grain"></div>
     ${hosts.join("\n    ")}
     ${voice}
@@ -2519,8 +2501,7 @@ export function buildChapter(ch){
 
 // SFX collection (module-level, flushed per chapter)
 const SFX_CLIPS=[];
-// prio: 3 = chapter stinger (fixed), 2 = card-entry hit, 1 = secondary accent. Callers may
-// override (stinger call sites pass 3 explicitly); default derives from the sound's role.
+// Priority 2 = card-entry hit, 1 = secondary accent. Default derives from the sound's role.
 const SFX_PRIO = {whoosh:2,chime:2,"impact-bass-1":2,"impact-bass-2":2,"whoosh-short":2,"whoosh-cinematic":2,"soft-whoosh":2,"evidence-tick":1,ping:1,pop:1,sparkle:1,notification:1,riser:1,"click-soft":1,click:1};
 // youtube-transformative source-takeover credit: a small top-left chip ("Source: @Channel").
 // FIX (2026-07-29, user-directed retention concern): this used to stay visible for the ENTIRE
@@ -2562,25 +2543,6 @@ function emitSourceCreditChip(hosts, tlines, id, startSec, durSec, creditText, {
 function sfx(tlines, absRel, name, prio){
   const vol = ({chime:0.5,whoosh:0.45,"whoosh-short":0.4,ping:0.5,pop:0.4,sparkle:0.5,notification:0.5,"impact-bass-1":0.55,riser:0.4,"soft-whoosh":0.4,"evidence-tick":0.45})[name]||0.45;
   SFX_CLIPS.push({ t: Q(absRel), name, vol, prio: prio ?? SFX_PRIO[name] ?? 1 });
-}
-
-// ===== transition-accent emitters (policy-approved structural palette --
-// see production/BRAND_SYSTEM.md "Competitor-derived contract"). Each is a short, fixed-
-// duration, deterministic burst on its own dedicated overlay layer -- no filter tweening, allowlist-
-// compliant only (opacity/x/scale). Callers gate frequency; these emitters never self-limit.
-
-// radial blur: scene-type shift (e.g. a chapter stinger head) -- ~0.35s soft zoom-flash.
-function accentRadialBlur(tlines, absRel){
-  const t = Q(absRel);
-  tlines.push(`tl.fromTo('#accent-radialblur',{opacity:0,scale:0.94},{opacity:0.8,scale:1.1,duration:0.16,ease:'power2.out'},${t.toFixed(4)});`);
-  tlines.push(`tl.to('#accent-radialblur',{opacity:0,scale:1.22,duration:0.19,ease:'power2.in'},${(t+0.16).toFixed(4)});`);
-}
-
-// light leak: mood/reveal shift (e.g. the safe-picks turn) -- ~0.53s (16 frames) warm sweep.
-function accentLightLeak(tlines, absRel){
-  const t = Q(absRel);
-  tlines.push(`tl.fromTo('#accent-lightleak',{opacity:0,x:-260},{opacity:0.9,x:0,duration:0.3,ease:'power1.out'},${t.toFixed(4)});`);
-  tlines.push(`tl.to('#accent-lightleak',{opacity:0,x:260,duration:0.23,ease:'power1.in'},${(t+0.3).toFixed(4)});`);
 }
 
 // ---- run ----

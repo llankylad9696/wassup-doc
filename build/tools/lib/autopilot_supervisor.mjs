@@ -9,6 +9,9 @@ import { validateClose } from "./delivery_integrity.mjs";
 import { consumeThenEvict, ensureDiskBudget, loadDiskBudgetConfig, recipeAwareHashStatus, recordDiskBudgetLedger } from "./disk_budget.mjs";
 import { spawnSync } from "node:child_process";
 import { inspectGateIntegrity, GATE_FILES, GATE_FILES_AUTO } from "./gate_integrity.mjs";
+import {changedFingerprintPaths, committedInputChangesAfterFailure, computeStageInputFingerprint, lastCommittedChangeAt} from "./stage_input_fingerprint.mjs";
+import {environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError} from "./failure_policy.mjs";
+import {adoptedEngineRelease, markRepairRetry, readRepairQueue, writeAutomaticRepairOrder} from "./automatic_repair.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
@@ -2016,6 +2019,8 @@ export function validateArtifactProposal({root,task,result}) {
 function atomicText(file,value) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,value); fs.renameSync(tmp,file); }
 // Generic package exit codes have no canonical provider-retry evidence path. Stage-runner
 // failures record an exit/error but no provider-specific authority, so they fail closed.
+const PROCESS_CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV"]);
+const PROCESS_CRASH_CODES = new Set([132, 134, 135, 136, 139, 3221225477, 3221225501, 3221225725, 3221226505, -1073741819, -1073741795, -1073741571, -1073740791]);
 export function classifyPackageFailure(result, step) {
   if (result?.status === 0 || result?.ok === true) return null;
   if (result?.status === null && result?.error) return "engine-not-ready";
@@ -2026,6 +2031,7 @@ export function classifyPackageFailure(result, step) {
   const interrupted = result?.signal === "SIGINT" || result?.signal === "SIGTERM" ||
     Number(result?.status) === 4294967295 || Number(result?.status) === -1073741510;
   if (interrupted) return "interrupted";
+  if (PROCESS_CRASH_SIGNALS.has(String(result?.signal || "")) || PROCESS_CRASH_CODES.has(Number(result?.status))) return "tool-crash";
   if (result?.status === 74 && step?.packageScript === "media:review:llm") return "quota-blocked";
   if (result?.status === 76 && step?.packageScript === "media:review:llm") return "transmission-authorization-required";
   if (result?.status === 78) return "disk_budget_insufficient";
@@ -4644,21 +4650,29 @@ export class AutopilotSupervisor {
     executor,
     reasoningAdapter,
     now = () => Date.now(),
+    random = Math.random,
     observeChanges,
     instanceId,
     beforeReserveMkdir,
     isProcessAlive,
     processId = process.pid,
     gitHead,
+    getLastCommittedChangeAt = lastCommittedChangeAt,
+    getEngineTreeHash,
+    getSourceRevision,
   }) {
     this.root = root;
     this.executor = executor;
     this.reasoningAdapter = reasoningAdapter;
     this.now = now;
+    this.random = random;
     this.observeChanges = observeChanges;
     this.instanceId = instanceId || crypto.randomUUID();
     this.beforeReserveMkdir = beforeReserveMkdir;
     this.gitHead = gitHead;
+    this.getEngineTreeHash = getEngineTreeHash;
+    this.getSourceRevision = getSourceRevision;
+    this.getLastCommittedChangeAt = getLastCommittedChangeAt;
     this.processId = processId;
     this.isProcessAlive =
       isProcessAlive ||
@@ -4687,13 +4701,422 @@ export class AutopilotSupervisor {
     };
   }
   persist(dir, job, patch) {
+    const statePatch = {...patch};
+    if (statePatch.failure?.stage && !statePatch.failure.inputFingerprint) {
+      try {
+        const fingerprint = computeStageInputFingerprint({root: this.root, episode: job.episode, stage: statePatch.failure.stage, gitHead: this.gitHead});
+        statePatch.failure = {...statePatch.failure, inputFingerprint: {schemaVersion: fingerprint.schemaVersion, stage: fingerprint.stage, episode: fingerprint.episode, sha256: fingerprint.sha256, files: fingerprint.files}};
+      } catch (error) {
+        const value = JSON.stringify({stage: statePatch.failure.stage, episode: job.episode || null, unavailable: String(error?.message || error)});
+        statePatch.failure = {...statePatch.failure, inputFingerprint: {schemaVersion: 1, stage: statePatch.failure.stage, episode: job.episode || null, sha256: crypto.createHash("sha256").update(value).digest("hex"), files: {}, unavailable: String(error?.message || error)}};
+      }
+    }
+    if (statePatch.failure?.classification) {
+      try {
+        const failurePolicy = loadFailurePolicy(this.root);
+        const resolved = resolveFailureClassification(statePatch.failure.classification, failurePolicy);
+        const priorDisposition = statePatch.failureDisposition || job.state?.failureDisposition || {};
+        statePatch.failureDisposition = {
+          ...priorDisposition,
+          classification: resolved.classification,
+          class: resolved.class,
+          action: resolved.policy.action,
+          humanRequired: resolved.policy.humanRequired === true,
+          ...(resolved.class === "infrastructure" ? {
+            environmentFingerprint: environmentFingerprint({root: this.root, policy: failurePolicy}).sha256,
+            unblockCondition: "a configured environment or credential fingerprint changes",
+          } : {}),
+          ...(resolved.class === "creative-quality" ? {route: "W62", maxRounds: resolved.policy.maxRounds} : {}),
+        };
+        if (resolved.class === "transient") {
+          const failureIdentity = crypto.createHash("sha256").update(JSON.stringify({
+            classification: resolved.classification,
+            stage: statePatch.failure.stage || null,
+            inputFingerprint: statePatch.failure.inputFingerprint?.sha256 || null,
+            provider: statePatch.failure.provider || statePatch.deferredWorker?.provider || null,
+            deferClass: statePatch.failure.deferClass || statePatch.deferredWorker?.deferClass || null,
+          })).digest("hex");
+          const sameFailure = priorDisposition.failureIdentity === failureIdentity;
+          const attempt = sameFailure ? (Number(priorDisposition.attempt) || 0) + 1 : 1;
+          const delay = transientRetryDelay({policy: resolved.policy, attempt, random: this.random});
+          const policyEligibleAt = this.now() + delay;
+          const providerEligibleAt = Date.parse(statePatch.deferredWorker?.nextEligibleAt || "") || 0;
+          const circuitOpen = attempt >= resolved.policy.maxAttempts;
+          const repeatedHalfOpenFailure = circuitOpen && sameFailure && priorDisposition.halfOpenProbe === true;
+          const nextEligibleAt = circuitOpen
+            ? repeatedHalfOpenFailure ? null : new Date(this.now() + resolved.policy.circuitProbeMs).toISOString()
+            : new Date(Math.max(policyEligibleAt, providerEligibleAt)).toISOString();
+          statePatch.status = circuitOpen ? "blocked-transient-circuit" : "claimed";
+          statePatch.failureDisposition = {...statePatch.failureDisposition, failureIdentity, attempt, nextEligibleAt, halfOpenProbe: repeatedHalfOpenFailure, ...(circuitOpen ? {circuitFingerprint: environmentFingerprint({root: this.root, policy: failurePolicy}).sha256} : {}), unblockCondition: circuitOpen ? (repeatedHalfOpenFailure ? "provider-health or environment fingerprint changes; identical retries remain stopped" : "one bounded circuit probe becomes eligible after cooldown") : "bounded exponential backoff elapses"};
+          if (!circuitOpen) statePatch.deferredWorker = {...(statePatch.deferredWorker || {}), status: "deferred-rate-limit", nextEligibleAt, deferClass: statePatch.deferredWorker?.deferClass || resolved.classification, reason: statePatch.failure.message || "transient dependency failure", recordedAt: this.timestamp()};
+          else statePatch.deferredWorker = null;
+        } else if (resolved.class === "infrastructure") {
+          if (["failed-nonretryable", "repair-required", "claimed"].includes(statePatch.status)) statePatch.status = "blocked-infrastructure";
+        } else if (resolved.class === "engine-defect") {
+          const stageId = statePatch.failure.stage;
+          try {
+            const stageMap = stageId ? json(path.join(this.root, "production", "EXECUTION_MAP.json")) : null;
+            const stage = stageMap?.stages?.find(candidate => candidate?.id === stageId);
+            if (!stage) throw new Error("failure stage is absent from the current execution map");
+            const repair = writeAutomaticRepairOrder({root: this.root, job, stage, failure: statePatch.failure, policy: failurePolicy, now: new Date(this.now()), journal: readStageJournal(this.root), getEngineTreeHash: this.getEngineTreeHash, getSourceRevision: this.getSourceRevision});
+            if (!repair.ok) {
+              statePatch.status = "blocked-human-review";
+              statePatch.failureDisposition = {...statePatch.failureDisposition, humanRequired: true, unblockCondition: repair.reason, repairFingerprint: repair.fingerprint || null};
+            } else {
+              const priorRepairs = Array.isArray(job.state?.automaticRepairs) ? job.state.automaticRepairs : [];
+              const record = {stage: stageId, repairId: repair.repairId, fingerprint: repair.fingerprint, engineTreeHash: repair.engineTreeHash || null, repairNumber: repair.repairNumber || null, status: repair.status || "pending", createdAt: this.timestamp()};
+              statePatch.status = "blocked-engine-defect-repair-pending";
+              statePatch.failure = {...statePatch.failure, repairId: repair.repairId, repairFingerprint: repair.fingerprint, sourceEngineTreeHash: repair.engineTreeHash || null};
+              statePatch.automaticRepairs = [...priorRepairs, record].slice(-50);
+              statePatch.failureDisposition = {...statePatch.failureDisposition, repairId: repair.repairId, repairFingerprint: repair.fingerprint, unblockCondition: "validated repair report plus adoption of a newer protected engine release/tree hash"};
+            }
+          } catch (error) {
+            statePatch.status = "blocked-human-review";
+            statePatch.failureDisposition = {...statePatch.failureDisposition, humanRequired: true, unblockCondition: `automatic repair order could not be safely emitted: ${error.message}`};
+          }
+        } else if (resolved.class === "creative-quality") {
+          const stageId = statePatch.failure.stage || null;
+          const taskName = resolved.policy.taskByStage?.[stageId] || null;
+          const priorDecision = priorDisposition.creativeAuthorDecision;
+          const inputFingerprint = statePatch.failure.inputFingerprint?.sha256 || null;
+          const sameRequest = priorDecision?.stage === stageId && priorDecision?.classification === resolved.classification && priorDecision?.inputFingerprint === inputFingerprint && priorDecision?.status === "pending";
+          const priorRounds = Number(job.state?.creativeQualityRounds?.[stageId]) || 0;
+          const round = sameRequest ? priorDecision.round : priorRounds + 1;
+          const withinBound = taskName && round <= resolved.policy.maxRounds;
+          const decisionId = crypto.createHash("sha256").update(JSON.stringify({jobId: job.jobId || null, episode: job.episode || null, stage: stageId, classification: resolved.classification, inputFingerprint, round})).digest("hex").slice(0, 32);
+          const queuePath = `build/runtime/creative_author_queue/${decisionId}.json`;
+          const queueFile = path.join(this.root, queuePath);
+          const decision = {decisionId, route: "W62", taskName, status: withinBound ? "pending" : taskName ? "round-bound-exhausted" : "blocked-no-stage-task", round, maxRounds: resolved.policy.maxRounds, stage: stageId, classification: resolved.classification, inputFingerprint, queuePath: withinBound ? queuePath : null};
+          if (withinBound && !fs.existsSync(queueFile)) atomicJson(queueFile, {schemaVersion: 1, decisionId, queuePath, route: "W62", taskName, status: "pending", round, maxRounds: resolved.policy.maxRounds, episode: job.episode, jobId: job.jobId, jobPath: path.relative(this.root, path.join(dir, "job.json")).replaceAll("\\", "/"), stage: stageId, classification: resolved.classification, inputFingerprint, createdAt: this.timestamp(), contract: "Use only the configured W62 creative-author task; preserve the current review verdict until a separately validated decision is applied."});
+          statePatch.status = withinBound ? "blocked-creative-author-decision" : "blocked-human-review";
+          if (withinBound) statePatch.creativeQualityRounds = {...(job.state?.creativeQualityRounds || {}), [stageId]: round};
+          statePatch.failureDisposition = {...statePatch.failureDisposition, humanRequired: !withinBound, creativeAuthorDecision: decision, unblockCondition: withinBound ? `W62 ${taskName} decision required within ${resolved.policy.maxRounds} rounds; current review verdict remains binding` : !taskName ? `no W62 creative-author task is configured for ${stageId || "this failure"}; human review required` : `W62 creative-author round limit ${resolved.policy.maxRounds} exhausted; human review required`};
+        } else if (resolved.class === "policy-rights") {
+          statePatch.status = "blocked-human-review";
+          statePatch.failureDisposition = {...statePatch.failureDisposition, humanRequired: true, unblockCondition: "human resolves the policy or rights finding"};
+        }
+      } catch (error) {
+        statePatch.status = "blocked-unknown-failure-classification";
+        statePatch.failureDisposition = {
+          class: "unknown",
+          action: "fail-closed",
+          unknownClassification: statePatch.failure.classification,
+          reason: error instanceof UnknownFailureClassificationError ? error.message : `failure taxonomy unavailable: ${error.message}`,
+          humanRequired: true,
+        };
+      }
+    }
+    if (statePatch.failure?.stage) {
+      try {
+        const fingerprint = computeStageInputFingerprint({root: this.root, episode: job.episode, stage: statePatch.failure.stage, gitHead: this.gitHead});
+        statePatch.failure = {...statePatch.failure, inputFingerprint: {
+          schemaVersion: fingerprint.schemaVersion,
+          stage: fingerprint.stage,
+          episode: fingerprint.episode,
+          sha256: fingerprint.sha256,
+          files: fingerprint.files,
+        }};
+      } catch (error) {
+        const value = JSON.stringify({stage: statePatch.failure.stage, episode: job.episode || null, unavailable: String(error?.message || error)});
+        statePatch.failure = {...statePatch.failure, inputFingerprint: {
+          schemaVersion: 1,
+          stage: statePatch.failure.stage,
+          episode: job.episode || null,
+          sha256: crypto.createHash("sha256").update(value).digest("hex"),
+          files: {},
+          unavailable: String(error?.message || error),
+        }};
+      }
+    }
     job.state = {
       ...(job.state || {}),
-      ...patch,
+      ...statePatch,
       updatedAt: this.timestamp(),
       heartbeatAt: this.timestamp(),
     };
     atomicJson(path.join(dir, "job.json"), job);
+  }
+  resumeEnvironmentBlockedFailure({dir, job} = {}) {
+    const state = job?.state || {}, failure = state.failure || job?.failure || {};
+    if (state.status !== "blocked-infrastructure" || !failure.stage) return null;
+    let resolved, current;
+    try {
+      const policy = loadFailurePolicy(this.root);
+      resolved = resolveFailureClassification(failure.classification, policy);
+      if (resolved.class !== "infrastructure") return null;
+      current = environmentFingerprint({root: this.root, policy}).sha256;
+    } catch { return null; }
+    if (!state.failureDisposition?.environmentFingerprint || current === state.failureDisposition.environmentFingerprint) return null;
+    this.persist(dir, job, {
+      status: "claimed", failure: null, failureDisposition: null, deferredWorker: null, blockedExternal: null,
+      lastProgressStage: failure.stage,
+      infrastructureChangeRetry: {stage: failure.stage, from: state.failureDisposition.environmentFingerprint, to: current, at: this.timestamp()},
+    });
+    return {stage: failure.stage, environmentFingerprint: current};
+  }
+  resumeAdoptedEngineRepair({dir, job} = {}) {
+    const state = job?.state || {}, failure = state.failure || job?.failure || {};
+    if (state.status !== "blocked-engine-defect-repair-pending" || !failure.repairId) return null;
+    const queue = readRepairQueue(this.root).find(row => row.repairId === failure.repairId);
+    if (!queue) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: "repair queue record is missing"};
+    if (queue.status !== "awaiting-engine-release") return {ok: false, status: "blocked-engine-defect-repair-pending", reason: `repair lane is ${queue.status}; a completed W68 repair report is required`};
+    const release = adoptedEngineRelease(this.root);
+    if (!release || release.engineTreeHash === queue.engineTreeHash) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: "a newer validated engine release/tree hash must be adopted"};
+    const retry = markRepairRetry({root: this.root, job, queue, adoptedRelease: release, now: new Date(this.now())});
+    if (!retry.ok) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: retry.reason};
+    const counters = {...(state.counters || {})};
+    if (counters[queue.stage]) counters[queue.stage] = {...counters[queue.stage], retries: 0, noProgress: 0};
+    this.persist(dir, job, {
+      status: "claimed", failure: null, failureDisposition: null, deferredWorker: null, blockedExternal: null,
+      lastProgressStage: queue.stage,
+      counters,
+      adoptedRepairRetry: {repairId: queue.repairId, stage: queue.stage, previousEngineTreeHash: queue.engineTreeHash, adoptedEngineTreeHash: release.engineTreeHash, at: this.timestamp()},
+    });
+    return {ok: true, status: "claimed", repairId: queue.repairId, stage: queue.stage, engineTreeHash: release.engineTreeHash};
+  }
+  executeW62FailureDecision({dir, job, queue} = {}) {
+    if (!queue || queue.status !== "pending") return {status: "blocked-creative-author-decision", reason: "W62 decision request is not pending"};
+    const failClosed = reason => {
+      const blocked = {...queue, status: "blocked", blocker: {classification: "w62-decision-invalid", reason: String(reason).slice(0, 1200), recordedAt: this.timestamp()}};
+      atomicJson(path.join(this.root, queue.queuePath), blocked);
+      this.persist(dir, job, {status: "blocked-human-review", deferredWorker: null, failureDisposition: {...(job.state?.failureDisposition || {}), humanRequired: true, unblockCondition: blocked.blocker.reason}});
+      return {status: "blocked-human-review", reason: blocked.blocker.reason};
+    };
+    const defer = (reason, explicitAt = null, provider = null) => {
+      const policy = loadFailurePolicy(this.root);
+      const transient = policy.classes.transient;
+      const transportAttempts = (Number(queue.transportAttempts) || 0) + 1;
+      const circuitOpen = transportAttempts >= transient.maxAttempts;
+      const policyAt = this.now() + transientRetryDelay({policy: transient, attempt: transportAttempts, random: this.random});
+      const providerAt = Date.parse(explicitAt || "") || 0;
+      const nextEligibleAt = circuitOpen ? null : new Date(Math.max(policyAt, providerAt)).toISOString();
+      const circuitFingerprint = circuitOpen ? environmentFingerprint({root: this.root, policy}).sha256 : null;
+      const updated = {...queue, status: "pending", transportAttempts, nextEligibleAt, circuitOpen, ...(circuitOpen ? {circuitFingerprint} : {}), lastDefer: {classification: "creative-author-unavailable", reason: String(reason || "W62 route deferred").slice(0, 800), recordedAt: this.timestamp()}};
+      atomicJson(path.join(this.root, queue.queuePath), updated);
+      this.persist(dir, job, {
+        status: "blocked-creative-author-decision",
+        deferredWorker: circuitOpen ? null : {status: "deferred-rate-limit", nextEligibleAt, provider, reason: updated.lastDefer.reason, recordedAt: this.timestamp()},
+        failureDisposition: {...(job.state?.failureDisposition || {}), nextEligibleAt, circuitOpen, creativeAuthorDecision: {...(job.state?.failureDisposition?.creativeAuthorDecision || {}), nextEligibleAt, circuitOpen, transportAttempts}, unblockCondition: circuitOpen ? "one provider-health/environment change permits a half-open W62 probe" : "W62 provider cooldown elapses; creative review verdict remains binding"},
+      });
+      return {status: "blocked-creative-author-decision", nextEligibleAt, reason: updated.lastDefer.reason};
+    };
+    const policy = readPolicy(this.root);
+    const map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
+    const stage = map?.stages?.find(candidate => candidate?.id === queue.stage);
+    const workflow = [...(stage?.persistentSupervisor?.workflow || []), ...(stage?.outerSupervisor?.workflow || [])];
+    const step = workflow.find(candidate => candidate?.owner === "creative-author" && candidate?.creativeAuthorTask === queue.taskName);
+    if (!stage || !step || !this.reasoningAdapter?.run) return failClosed(`W62 task ${queue.taskName || "<missing>"} is not configured for ${queue.stage || "this stage"}`);
+    let model, task;
+    try {
+      model = resolveCreativeAuthorModel(this.root, policy, step);
+      task = taskFor(step, stage, job, dir, model);
+      const evidence = inputEvidenceEnvelope(this.root, step.inputs || [], job.episode);
+      task.inputEvidence = evidence.evidence;
+      task.requiresFileAccess = evidence.requiresFileAccess;
+      task.embeddedInputBytes = evidence.embeddedBytes;
+      task.purpose = `W62 bounded creative revision for ${queue.classification} at ${queue.stage}`;
+      task.repairContext = {
+        validator: "hash-bound supervisor failure classification",
+        error: String(job.state?.failure?.message || queue.classification || "creative-quality review failed").slice(0, 1600),
+        instruction: "Use only the supplied W62 creative-author task and its declared artifacts. Produce a bounded revision for deterministic stage revalidation. Never accept a failed review, override rights, invent evidence, or weaken a validator.",
+      };
+      task.artifactContract.instruction = [task.artifactContract.instruction, task.repairContext.instruction].filter(Boolean).join("\n\n");
+    } catch (error) {
+      return failClosed(`W62 route is not safely configured: ${error.message}`);
+    }
+
+    const stageRunId = process.env.STAGE_RUN_ID;
+    const isolateParentHeartbeat = validStageRunId(stageRunId);
+    const controlBefore = isolateParentHeartbeat ? controlPlaneObservation(this.root, stageRunId) : null;
+    if (isolateParentHeartbeat && !controlBefore) return failClosed("W62 parent stage control-plane provenance is unavailable");
+    const observedBefore = this.observeChanges ? this.observeChanges("before", task) : snapshotFiles(this.root);
+    const before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root, stageRunId, controlBefore, observedBefore) : observedBefore;
+    let result;
+    try { result = this.reasoningAdapter.run(task); }
+    catch (error) { return defer(`W62 creative-author route unavailable: ${error.message}`); }
+    if (result?.status === "deferred-rate-limit" || result?.classification === "provider-retryable" || result?.classification === "creative-author-unavailable") {
+      return defer(result.reason || result.error || "W62 author route deferred", result.nextEligibleAt, result.provider || null);
+    }
+    if (!result?.ok) {
+      const reason = result?.error || "W62 creative-author route returned no decision";
+      return failClosed(`${result?.classification || "creative-author-failed"}: ${reason}`);
+    }
+
+    const proposalCheck = result.proposal ? validateArtifactProposal({root: this.root, task, result}) : {ok: true};
+    if (!proposalCheck.ok) return failClosed(`W62 proposal failed identity validation: ${proposalCheck.error}`);
+    const controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root, stageRunId) : null;
+    if (isolateParentHeartbeat && !controlAfter) return failClosed("W62 parent stage control-plane provenance changed");
+    const observedAfter = this.observeChanges ? this.observeChanges("after", task) : snapshotFiles(this.root);
+    const after = isolateParentHeartbeat ? snapshotReasoningFiles(this.root, stageRunId, controlAfter, observedAfter) : observedAfter;
+    let changed = changedFiles(before, after);
+    const sidecars = validateReasoningSidecars({root: this.root, task, result, changedFiles: changed});
+    if (!sidecars.ok) return failClosed("W62 task/result sidecar provenance failed validation");
+    changed = changed.filter(file => !sidecars.paths.includes(norm(file)));
+    const infrastructure = removeVerifiedWorkerInfrastructure({root: this.root, result, before: observedBefore, after: observedAfter, changed});
+    if (!infrastructure.ok) return failClosed(infrastructure.error);
+    changed = infrastructure.changed;
+    const allowed = new Set(task.allowedArtifacts.map(norm));
+    const forbidden = changed.filter(file => !allowed.has(norm(file)));
+    if (forbidden.length) return failClosed(`W62 changed undeclared creative artifacts: ${forbidden.join(", ")}`);
+    const artifactPaths = changed.filter(file => allowed.has(norm(file)));
+    if (!artifactPaths.length) return failClosed("W62 decision produced no changed declared creative artifact");
+    let artifactHashes;
+    try { artifactHashes = Object.fromEntries(artifactPaths.map(relative => {
+      const absolute = path.resolve(this.root, relative);
+      if (!absolute.startsWith(`${path.resolve(this.root)}${path.sep}`) || !fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) throw new Error(`W62 artifact path is unreadable or escaped the workspace: ${relative}`);
+      return [norm(relative), crypto.createHash("sha256").update(fs.readFileSync(absolute)).digest("hex")];
+    })); } catch (error) { return failClosed(error.message); }
+    const updatedQueue = {...queue, status: "authored-awaiting-stage-validation", completedAt: this.timestamp(), runId: result.runId || task.runId, model: result.model || model.model, changedPaths: artifactPaths.map(norm), artifactHashes};
+    atomicJson(path.join(this.root, queue.queuePath), updatedQueue);
+    this.persist(dir, job, {
+      status: "claimed", failure: null, failureDisposition: null, deferredWorker: null, blockedExternal: null,
+      lastProgressStage: stage.id,
+      creativeAuthorResolution: {decisionId: queue.decisionId, route: "W62", taskName: queue.taskName, stage: stage.id, round: queue.round, runId: updatedQueue.runId, changedPaths: updatedQueue.changedPaths, artifactHashes, status: "authored-awaiting-stage-validation", at: this.timestamp()},
+    });
+    return {ok: true, status: "claimed", decisionId: queue.decisionId, stage: stage.id, round: queue.round};
+  }
+  parkClassDisposition({dir, job} = {}) {
+    const state = job?.state || {}, failure = state.failure || job?.failure || {};
+    if (!failure.classification) return null;
+    let resolved;
+    try { resolved = resolveFailureClassification(failure.classification, loadFailurePolicy(this.root)); }
+    catch (error) {
+      const reason = error instanceof UnknownFailureClassificationError ? error.message : `failure taxonomy unavailable: ${error.message}`;
+      this.persist(dir, job, {status: "blocked-unknown-failure-classification", failureDisposition: {class: "unknown", action: "fail-closed", unknownClassification: failure.classification, reason, humanRequired: true}});
+      return {status: "blocked-unknown-failure-classification", reason};
+    }
+    if (resolved.class === "policy-rights") {
+      const reason = "human review is required for policy/rights failures";
+      if (state.status !== "blocked-human-review") this.persist(dir, job, {status: "blocked-human-review", failureDisposition: {...(state.failureDisposition || {}), class: resolved.class, action: resolved.policy.action, humanRequired: true, unblockCondition: reason}});
+      return {status: "blocked-human-review", reason};
+    }
+    if (resolved.class === "engine-defect" && state.status !== "blocked-engine-defect-repair-pending") {
+      this.persist(dir, job, {status: "repair-required", failure: {...failure}});
+      return {status: "blocked-engine-defect-repair-pending", reason: "engine-defect failure was migrated to the automatic repair queue"};
+    }
+    if (resolved.class === "infrastructure" && (state.status !== "blocked-infrastructure" || !state.failureDisposition?.environmentFingerprint)) {
+      this.persist(dir, job, {status: "blocked-infrastructure", failure: {...failure}});
+      return {status: "blocked-infrastructure", reason: "environment fingerprint recorded; waiting for a change"};
+    }
+    if (resolved.class === "creative-quality") {
+      const disposition = state.failureDisposition || {};
+      const decision = disposition.creativeAuthorDecision || {route: "W62", status: "pending", round: 0, maxRounds: resolved.policy.maxRounds, inputFingerprint: failure.inputFingerprint?.sha256 || null};
+      const reason = `W62 creative-author decision required (round ${decision.round}/${decision.maxRounds}); current review verdict remains binding`;
+      if (state.status === "blocked-creative-author-decision" && decision.queuePath) {
+        let request;
+        try { request = json(path.join(this.root, decision.queuePath)); } catch { return {status: "blocked-human-review", reason: "W62 decision queue record is missing or unreadable"}; }
+        if (request.status !== "pending" || request.decisionId !== decision.decisionId || request.round !== decision.round || request.taskName !== decision.taskName) return {status: "blocked-creative-author-decision", nextEligibleAt: decision.nextEligibleAt || null, reason: request.status === "authored-awaiting-stage-validation" ? "W62 authored proposal is awaiting deterministic stage revalidation" : reason};
+        const nextEligibleAt = Date.parse(request.nextEligibleAt || "");
+        if (Number.isFinite(nextEligibleAt) && nextEligibleAt > this.now()) return {status: "blocked-creative-author-decision", nextEligibleAt: request.nextEligibleAt, reason: "W62 route cooldown has not elapsed"};
+        if (request.circuitOpen) {
+          const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
+          if (currentHealth === request.circuitFingerprint) return {status: "blocked-creative-author-decision", nextEligibleAt: null, reason: "W62 provider health is unchanged after the bounded route circuit"};
+        }
+        const routed = this.executeW62FailureDecision({dir, job, queue: request});
+        return routed?.ok ? null : routed;
+      }
+      if (state.status === "blocked-human-review") return {status: state.status, reason: disposition.unblockCondition || reason};
+      if (state.status !== "blocked-creative-author-decision") {
+        this.persist(dir, job, {status: "failed-nonretryable", failure: {...failure}});
+        return {status: json(path.join(dir, "job.json"))?.state?.status || "blocked-creative-author-decision", reason};
+      }
+      return {status: state.status, nextEligibleAt: decision.nextEligibleAt || null, reason};
+    }
+    if (resolved.class === "engine-defect" && state.status === "blocked-engine-defect-repair-pending") {
+      const retry = this.resumeAdoptedEngineRepair({dir, job});
+      return retry?.ok ? null : retry;
+    }
+    if (resolved.class === "infrastructure" && state.status === "blocked-infrastructure") {
+      const retry = this.resumeEnvironmentBlockedFailure({dir, job});
+      return retry ? null : {status: "blocked-infrastructure", reason: state.failureDisposition?.unblockCondition || "environment fingerprint unchanged"};
+    }
+    if (resolved.class === "transient" && state.status === "blocked-transient-circuit") {
+      const nextEligibleAt = state.failureDisposition?.nextEligibleAt;
+      const policy = loadFailurePolicy(this.root);
+      const currentHealthFingerprint = environmentFingerprint({root: this.root, policy}).sha256;
+      if (nextEligibleAt && Date.parse(nextEligibleAt) > this.now()) return {status: "blocked-transient-circuit", nextEligibleAt, reason: "bounded provider circuit probe cooldown has not elapsed"};
+      if (!nextEligibleAt && currentHealthFingerprint === state.failureDisposition?.circuitFingerprint) return {status: "blocked-transient-circuit", nextEligibleAt: null, reason: "provider health and environment fingerprint are unchanged after the one circuit probe"};
+      this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, failureDisposition: {...(state.failureDisposition || {}), halfOpenProbe: true}, lastProgressStage: failure.stage});
+      return null;
+    }
+    if (resolved.class === "transient" && !state.failureDisposition?.failureIdentity) {
+      this.persist(dir, job, {status: "claimed", failure: {...failure}});
+      return {status: "deferred-rate-limit", nextEligibleAt: json(path.join(dir, "job.json"))?.state?.failureDisposition?.nextEligibleAt || null, reason: "legacy transient failure migrated to bounded taxonomy backoff"};
+    }
+    return null;
+  }
+  reopenInputChangedFailure({dir, job, policy} = {}) {
+    const state = job?.state || {};
+    const failure = state.failure || job?.failure || {};
+    const stageId = failure.stage;
+    if (state.status !== "failed-nonretryable" || !stageId || failure.classification === "invalid-manifest") return null;
+    let failureDisposition;
+    try { failureDisposition = resolveFailureClassification(failure.classification, loadFailurePolicy(this.root)); }
+    catch { return null; }
+    if (failureDisposition.class !== "input-config") return null;
+
+    let map;
+    try { map = json(path.join(this.root, "production", "EXECUTION_MAP.json")); }
+    catch { return null; }
+    const fingerprintPolicy = map?.failureInputFingerprint || {};
+    const stage = (map?.stages || []).find(candidate => candidate?.id === stageId);
+    if (!stage || (!stage.script && !stage.stageRunnerName && !stage.persistentSupervisor?.workflow && !stage.outerSupervisor?.workflow && !stage.unattended?.safe)) return null;
+    const classification = String(failure.classification || "").toLowerCase();
+    if ((fingerprintPolicy.nonRetryableClassificationPrefixes || []).some(prefix => classification.startsWith(String(prefix).toLowerCase()))) return null;
+
+    let current;
+    try { current = computeStageInputFingerprint({root: this.root, episode: job.episode, stage: stageId, gitHead: this.gitHead}); }
+    catch { return null; }
+    let changedPaths = [];
+    let from = null;
+    let legacy = false;
+    if (failure.inputFingerprint !== undefined && failure.inputFingerprint !== null) {
+      if (failure.inputFingerprint.unavailable) return null;
+      if (typeof failure.inputFingerprint.sha256 !== "string" || !failure.inputFingerprint.files || typeof failure.inputFingerprint.files !== "object") return null;
+      if (failure.inputFingerprint.sha256 === current.sha256) return null;
+      changedPaths = changedFingerprintPaths(failure.inputFingerprint, current);
+      if (!changedPaths.length) return null;
+      from = failure.inputFingerprint.sha256;
+    } else {
+      legacy = true;
+      changedPaths = committedInputChangesAfterFailure({
+        root: this.root,
+        inputPaths: current.declaredInputPaths,
+        recordedAt: failure.recordedAt,
+        getLastCommittedChangeAt: this.getLastCommittedChangeAt,
+      });
+      if (!changedPaths.length) return null;
+    }
+
+    const retryLimit = failureDisposition.policy.maxRetriesPerStageEpisode;
+    const storedCounter = state.counters?.[stageId] || {};
+    const retryIdentity = stage.retryIdentity || null;
+    const counters = retryIdentity && storedCounter.retryIdentity !== retryIdentity
+      ? {retries: 0, noProgress: 0, retryIdentity}
+      : {...storedCounter, retries: Number(storedCounter.retries) || 0, noProgress: Number(storedCounter.noProgress) || 0, ...(retryIdentity ? {retryIdentity} : {})};
+    const priorInputRetries = Number(state.inputChangeRetryCounts?.[stageId]) || 0;
+    const usedRetries = Math.max(counters.retries, priorInputRetries);
+    if (usedRetries >= retryLimit) return null;
+
+    const at = this.timestamp();
+    const inputChangeRetry = {from, to: current.sha256, at, changedPaths};
+    const nextRetryCount = usedRetries + 1;
+    const inputChangeRetryHistory = [...(Array.isArray(state.inputChangeRetryHistory) ? state.inputChangeRetryHistory : []), {stage: stageId, ...inputChangeRetry, ...(legacy ? {source: "legacy-last-committed-change"} : {})}].slice(-50);
+    this.persist(dir, job, {
+      status: "claimed",
+      failure: null,
+      failureDisposition: null,
+      deferredWorker: null,
+      blockedExternal: null,
+      lastProgressStage: stageId,
+      counters: {...(state.counters || {}), [stageId]: {...counters, retries: nextRetryCount}},
+      inputChangeRetryCounts: {...(state.inputChangeRetryCounts || {}), [stageId]: nextRetryCount},
+      inputChangeRetry,
+      inputChangeRetryHistory,
+      inputChangeRetrySource: legacy ? "legacy-last-committed-change" : "fingerprint-change",
+      inputChangeRetryPending: {stage: stageId, to: current.sha256, at},
+    });
+    return {stage: stageId, fingerprint: current.sha256, changedPaths};
   }
   refreshCursorAfterTerminalFailure({dir, job, boundary, reason = "terminal failure"} = {}) {
     if (typeof this.executor.refreshCursor !== "function") return {ok: true};
@@ -5016,7 +5439,45 @@ export class AutopilotSupervisor {
         try {
           const dir = path.join(p.active, x.name);
           let job = json(path.join(dir, "job.json"));
-          if (job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
+          const state = job.state || {}, failure = state.failure || job.failure || {};
+          if (["blocked-unknown-failure-classification", "blocked-human-review"].includes(state.status)) return false;
+          if (state.status === "blocked-creative-author-decision") {
+            const decision = state.failureDisposition?.creativeAuthorDecision;
+            if (!decision?.queuePath) return false;
+            let request;
+            try { request = json(path.join(this.root, decision.queuePath)); } catch { return false; }
+            if (request?.status !== "pending") return false;
+            const nextAttempt = Date.parse(request.nextEligibleAt || "");
+            if (Number.isFinite(nextAttempt) && nextAttempt > this.now()) return false;
+            if (request.circuitOpen) {
+              try {
+                const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
+                if (currentHealth === request.circuitFingerprint) return false;
+              } catch { return false; }
+            }
+          }
+          if (state.status === "blocked-engine-defect-repair-pending") {
+            const queue = readRepairQueue(this.root).find(row => row.repairId === failure.repairId);
+            const release = queue?.status === "awaiting-engine-release" ? adoptedEngineRelease(this.root) : null;
+            if (!release || release.engineTreeHash === queue.engineTreeHash) return false;
+          }
+          if (state.status === "blocked-transient-circuit") {
+            const nextProbe = Date.parse(state.failureDisposition?.nextEligibleAt || "");
+            if (Number.isFinite(nextProbe) && nextProbe > this.now()) return false;
+            if (!Number.isFinite(nextProbe)) {
+              try {
+                const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
+                if (currentHealth === state.failureDisposition?.circuitFingerprint) return false;
+              } catch { return false; }
+            }
+          }
+          if (state.status === "blocked-infrastructure") {
+            try {
+              const resolved = resolveFailureClassification(failure.classification, loadFailurePolicy(this.root));
+              if (resolved.class !== "infrastructure" || environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256 === state.failureDisposition?.environmentFingerprint) return false;
+            } catch { return false; }
+          }
+          if (state.status !== "blocked-infrastructure" && job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
           if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
           if (job.state?.status === "failed-nonretryable") {
             const terminalFailure = job.state?.failure || job.failure || {};
@@ -5594,6 +6055,16 @@ export class AutopilotSupervisor {
         });
         job = json(path.join(dir, "job.json"));
       }
+      if (job.state?.status === "failed-nonretryable") {
+        const reopened = this.reopenInputChangedFailure({dir, job, policy});
+        if (reopened) job = json(path.join(dir, "job.json"));
+      }
+      const classDisposition = this.parkClassDisposition({dir, job});
+      if (classDisposition) {
+        this.releaseLease(dir, classDisposition.status || "failure-policy-blocked");
+        return classDisposition;
+      }
+      job = json(path.join(dir, "job.json"));
       if (job.state?.status === "failed-nonretryable") {
         const cursorProjection = this.refreshCursorBeforeTerminalEligibility({dir, job});
         if (!cursorProjection.ok) {
@@ -7240,13 +7711,16 @@ export class AutopilotSupervisor {
       }
       const storedCounters = job.state?.counters?.[before.id] || null,
         retryIdentity = before.retryIdentity || null,
+        inputChangeRetryPending = job.state?.inputChangeRetryPending?.stage === before.id &&
+          job.state?.inputChangeRetryPending?.at === job.state?.inputChangeRetry?.at &&
+          job.state?.inputChangeRetryPending?.to === job.state?.inputChangeRetry?.to,
         priorProviderDefer = job.state?.failure?.classification === "provider-retryable" && job.state?.deferredWorker?.status === "deferred-rate-limit",
         counters = retryIdentity && storedCounters?.retryIdentity !== retryIdentity
           ? { retries: 0, noProgress: 0, retryIdentity }
           : priorProviderDefer
             ? { ...(storedCounters || {}), retries: 0, ...(retryIdentity ? { retryIdentity } : {}) }
             : storedCounters || { retries: 0, noProgress: 0 };
-      if (counters.retries >= policy.retryLimit)
+      if (counters.retries >= policy.retryLimit && !inputChangeRetryPending)
         return { status: "blocked-infrastructure", reason: "retry-limit" };
       // A typed S15 boundary gets one sparse residual-frontier materialization pass before invoking
       // S15 again. Existing verdicts are reused; at most one candidate is activated per assignment
@@ -7453,6 +7927,10 @@ export class AutopilotSupervisor {
           });
           return {status: "deferred-transmission-authorization", stage: "S15", reason: "transmission-authorization-required", workerCalls: 0, authorizedProviders: transmission.authorizedProviders};
         }
+      }
+      if (inputChangeRetryPending) {
+        this.persist(dir, job, {inputChangeRetryPending: null});
+        job = json(path.join(dir, "job.json"));
       }
       const staleReconciliation = this.reconcileStaleBoundary({dir, job, before, policy});
       if (staleReconciliation?.stop) return staleReconciliation.stop;
@@ -8025,16 +8503,23 @@ export class AutopilotSupervisor {
           after?.id !== before.id ||
           after?.state !== before.state;
       if (!result?.ok) {
-        const classification = result.classification || "nonretryable",
-          providerRetry = classification === "provider-retryable",
-          hostBlocker = classification === "quota-blocked" ? (result.blocker || probeHostCapabilities().blocker) : null,
+        const classification = result.classification || "nonretryable";
+        let resolvedFailure;
+        try { resolvedFailure = resolveFailureClassification(classification, loadFailurePolicy(this.root)); }
+        catch (error) {
+          this.persist(dir, job, {status: "blocked-unknown-failure-classification", failure: {classification, stage: before.id, message: result.error || error.message, recordedAt: this.timestamp()}});
+          this.releaseLease(dir, "unknown-failure-classification");
+          return {status: "blocked-unknown-failure-classification", stage: before.id, classification};
+        }
+        const providerRetry = resolvedFailure.class === "transient",
+          hostBlocker = resolvedFailure.class === "infrastructure" && classification === "quota-blocked" ? (result.blocker || probeHostCapabilities().blocker) : null,
           next = {
             retries: providerRetry ? counters.retries + 1 : counters.retries,
             noProgress: counters.noProgress,
             ...(retryIdentity ? { retryIdentity } : {}),
           },
-          status = providerRetry
-            ? "blocked-infrastructure"
+          status = resolvedFailure.class === "infrastructure" ? "blocked-infrastructure"
+            : resolvedFailure.class === "input-config" ? "failed-nonretryable"
             : statusForFailure(classification);
         const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
         const providerlessPreflight = providerRetry && !result.provider &&
@@ -8082,39 +8567,47 @@ export class AutopilotSupervisor {
             classification,
             stage: before.id,
             message: result.error,
+            provider: result.provider || null,
+            deferClass: result.deferClass || null,
             recordedAt: this.timestamp(),
             engineContract: authority.manifest?.commit
               ? {commit: authority.manifest.commit, gatePinnedAt: authority.manifest.pinnedAt || null}
             : null,
           },
         });
-        if (!providerRetry) {
+        job = json(path.join(dir, "job.json"));
+        const scheduledNextEligibleAt = job.state?.failureDisposition?.nextEligibleAt || nextEligibleAt;
+        if (resolvedFailure.class === "input-config" || (resolvedFailure.class === "control-flow" && job.state?.status === "failed-nonretryable")) {
           const cursorAfterFailure = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: "supervisor terminal failure"});
           if (!cursorAfterFailure.ok) return {status: "failed-nonretryable", stage: before.id, reason: cursorAfterFailure.reason, primaryReason: "supervisor terminal failure"};
         }
         if (providerRetry) {
+          const circuitOpen = job.state?.status === "blocked-transient-circuit";
+          if (relinquishOnEngineNotReady && classification === "engine-not-ready") {
+            const release = this.releaseLease(dir, classification);
+            if (release) return {status: "relinquished", reason: classification, release};
+          }
           return {
-            status: "deferred-rate-limit",
+            status: circuitOpen ? "blocked-transient-circuit" : "deferred-rate-limit",
             nextStage: before.id,
-            nextEligibleAt,
+            nextEligibleAt: scheduledNextEligibleAt,
             provider: result.provider || null,
             deferClass: result.deferClass || "rate-limit",
             reason: result.reason || "provider retryable failure",
             stagesProgressed: job.state?.stagesProgressed || [],
           };
         }
-        if (relinquishOnEngineNotReady && classification === "engine-not-ready") {
-          const release = this.releaseLease(dir, classification);
-          if (release) {
-            this.persist(dir, job, {
-              leaseRelease: {
-                ...release,
-                recordedAt: this.timestamp(),
-                handoff: "owner-controlled",
-              },
-            });
-            return { status: "relinquished", reason: classification, release };
+        if (["infrastructure", "engine-defect", "creative-quality", "policy-rights"].includes(resolvedFailure.class)) {
+          const failureDisposition = job.state?.failureDisposition || {};
+          if (relinquishOnEngineNotReady && classification === "engine-not-ready") {
+            const release = this.releaseLease(dir, classification);
+            if (release) {
+              this.persist(dir, job, {leaseRelease: {...release, recordedAt: this.timestamp(), handoff: "owner-controlled"}});
+              return {status: "relinquished", reason: classification, release};
+            }
           }
+          this.releaseLease(dir, failureDisposition.class || resolvedFailure.class);
+          return {status: job.state?.status || status, stage: before.id, reason: failureDisposition.unblockCondition || result.error || classification, repairId: failureDisposition.repairId || null};
         }
         return { status };
       }
@@ -8166,6 +8659,7 @@ export class AutopilotSupervisor {
         unownedBoundary: null,
         counters: { ...(job.state?.counters || {}), [before.id]: next },
         failure: null,
+        failureDisposition: null,
         blockedExternal: null,
         lastProgressStage: advanced ? before.id : job.state?.lastProgressStage,
         reasoningRuns: [

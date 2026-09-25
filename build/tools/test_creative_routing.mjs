@@ -44,6 +44,30 @@ const boundInput = (root, relative) => { const bytes = fs.readFileSync(path.join
 {
   const root = tempRoot("creative-storyboard-handoff-");
   const episode = episodeId(742);
+  const fixtureInputs = [
+    "build/config/hyperframes_catalog_adopted.json",
+    "build/config/domain_strategies.json",
+    "build/runtime/maintenance/hyperframes_catalog_index.json",
+    "research/channels/engineering-megaprojects/summary.json",
+    "research/channels/engineering-megaprojects/edit_dna.json",
+    "research/channels/engineering-megaprojects/visual_measurements.json",
+    "research/channels/engineering-megaprojects/packaging.md",
+    "research/channels/engineering-megaprojects/comments/improvement_rules.md",
+    "research/channels/engineering-megaprojects/video1_brief.md",
+    "production/AUDIENCE_STYLE.md",
+    "plan/orders/W37/W37-ADAPT.report.md",
+    "plan/orders/W48/W48-SPOKEN.report.md",
+  ];
+  for (const relative of fixtureInputs) {
+    const target = path.join(root, relative);
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.copyFileSync(path.join(ROOT, relative), target);
+  }
+  write(root, "build/intelligence/channel_profile.json", {
+    channel_id: "engineering-megaprojects", domain_strategy: "engineering-megaprojects",
+    lookProfile: {palette: {signal: "#dca64b", ink: "#101319", paper: "#f5f2e8"}, typography: {body: "Inter"}},
+    catalogPolicy: {allowCategories: ["*"], avoidCategories: [], avoidItems: [], preferItems: [], notes: "fixture-only channel policy"},
+  });
   const scaffold = {episode, styleProfile: "fixture", durationSec: 8, beats: [{id: "beat-01", scriptBeatId: "script-01", cue: "A clear sourced reveal", sectionName: "body", visual_intent: "Old scaffold description for a sourced reveal", media: {allocationId: "alloc-01", mediaType: "image", file: "assets/reviewed.jpg", timelineStartSec: 0, timelineEndSec: 8, motionTreatment: "layered-blur"}, timelineStartSec: 0, timelineEndSec: 8, heroMoment: false}], pacingPlan: {beatDecisions: [{beatId: "beat-01", rationale: "Old pacing rationale for this exact eight second hold."}]}};
   const census = {episode, durationSec: 8, allocations: [{allocationId: "alloc-01", beatId: "beat-01", selectedFile: "assets/reviewed.jpg", selectedMediaType: "image", timelineStartSec: 0, timelineEndSec: 8}]};
   write(root, "build/storyboard/outer_supervisor_scaffold.json", scaffold);

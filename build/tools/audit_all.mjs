@@ -149,7 +149,7 @@ if (epMatch) {
         const fullFrame = /width:\s*(?:1920px|100%)/.test(style) && /height:\s*(?:1080px|100%)/.test(style);
         if (!fullFrame) continue;
         const fileM = tag.match(/(?:src)="((?:\.\.\/)*assets[\\/][^"]+)"/) || (style.match(/url\(['"]?((?:\.\.\/)*assets[\\/][^'")]+)['"]?\)/) || null);
-        if (!fileM) continue; // asset-less chrome (wash/stinger/rail) is not this gate's business
+        if (!fileM) continue; // asset-less chrome (wash/rail) is not this gate's business
         const base = path.basename(fileM[1]);
         if (dataSrcForTrace && !dataSrcForTrace.includes(base)) {
           provenanceOk = false;

@@ -14,7 +14,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
-import { pinGateManifest, verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
+import { GATE_FILES_HARDCODED, hashGateFiles, pinGateManifest, resolveGateAuthority, verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
+import {computeEngineTreeHash, isEngineOwnedPath} from "./lib/engine_tree.mjs";
+import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
 
 const ROOT = process.cwd();
 const finishInvocation=autoLogInvocation("production_mode.mjs", process.argv.slice(2));
@@ -47,10 +49,44 @@ function resolvedProfile() {
   return entries[0][0];
 }
 
+if (argv.includes("--adopt-release")) {
+  try {
+    if (argv.includes("--reapprove-gates")) throw new Error("use either --adopt-release or --reapprove-gates, not both");
+    if (!/^EP\d{3}$/.test(episode)) throw new Error(`--adopt-release requires an explicit --episode EPxxx scope (got "${episode}")`);
+    const agent = String(process.env.PRODUCTION_AGENT || "").toLowerCase();
+    if (agent !== "agent") throw new Error("--adopt-release is delegated-only and requires PRODUCTION_AGENT=agent");
+    const gateAuthority = resolveGateAuthority({root: ROOT, actor: agent, reapprove: true, interactive: false, episode});
+    const engineTreeHash = computeEngineTreeHash(ROOT, "HEAD").hash;
+    const evidence = readReleaseEvidence(ROOT, engineTreeHash);
+    verifyAnnotatedReleaseEvidence(ROOT, evidence, {targetRef: "HEAD", requireAncestor: true});
+    const gateHashes = hashGateFiles(ROOT);
+    const protectedFiles = Object.fromEntries(GATE_FILES_HARDCODED.filter(relative => isEngineOwnedPath(relative, ROOT)).map(relative => [relative, gateHashes[relative]]));
+    validateProtectedValidationEvidence(evidence, {engineTreeHash, protectedFiles, requireReleaseRecord: true});
+    const manifestPath = path.join(ROOT, "build", "gate_manifest.json");
+    const prior = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
+    const driftedProtected = GATE_FILES_HARDCODED.filter(relative => (prior?.files || {})[relative] !== gateHashes[relative]);
+    if (!driftedProtected.length) {
+      finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
+        outputSummary: `released engine ${engineTreeHash} validated; no protected gate drift required a re-pin`, metadata: {episode, engineTreeHash, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: gateAuthority.delegation.delegationId}});
+      console.log(`release ${engineTreeHash} verified for ${episode}; protected gate baseline already matches, no re-pin needed`);
+      process.exit(0);
+    }
+    const doc = pinGateManifest({reason: `Adopt released engine ${engineTreeHash.slice(0, 16)} after content-addressed validation.`, reapprove: true, validationEvidence: evidence, episode});
+    finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
+      outputSummary: `released engine ${engineTreeHash} re-pinned ${driftedProtected.length} protected gate files`, metadata: {episode, engineTreeHash, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: doc.delegationId, affectedProtectedFiles: driftedProtected}});
+    console.log(`release ${engineTreeHash} adopted; ${driftedProtected.length} protected file(s) re-pinned with active delegated attribution`);
+    process.exit(0);
+  } catch (error) {
+    console.error(`REFUSED: ${error.message}`);
+    finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 1, outputSummary: `REFUSED release adoption: ${error.message}`});
+    process.exit(1);
+  }
+}
+
 // GATE RE-APPROVAL: the only path that re-pins the baseline after a protected gate-code change.
 // User-terminal authority remains valid. During an explicitly delegated development build the
 // gate-integrity module accepts PRODUCTION_AGENT=agent only while the active delegation explicitly
-// grants protected-gate-repin and the caller supplies commit-bound protected validation evidence.
+// grants protected-gate-repin and the caller supplies engine-tree-bound protected validation evidence.
 if (argv.includes("--reapprove-gates")) {
   const reason = String(get("--reason", "")).trim();
   if (reason.length < 20) {

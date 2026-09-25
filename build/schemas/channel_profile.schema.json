@@ -44,6 +44,19 @@
       }
     },
     "confidence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Project evidence confidence; downstream briefing/creative gates enforce their configured minimum." },
+    "catalogPolicy": {
+      "type": "object",
+      "description": "Channel-owned HyperFrames catalog policy. It filters storyboard candidates for this channel only; the shared engine index remains complete.",
+      "required": ["allowCategories", "avoidCategories", "avoidItems", "preferItems", "notes"],
+      "properties": {
+        "allowCategories": {"type":"array","items":{"type":"string","minLength":1}},
+        "avoidCategories": {"type":"array","items":{"type":"string","minLength":1}},
+        "avoidItems": {"type":"array","items":{"type":"string","minLength":1}},
+        "preferItems": {"type":"array","items":{"type":"string","minLength":1}},
+        "notes": {"type":"string","minLength":1}
+      },
+      "additionalProperties": false
+    },
     "evidence": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Real project signals such as script terminology, host framing, reference set, audience metadata or channel performance evidence." }
   }
 }

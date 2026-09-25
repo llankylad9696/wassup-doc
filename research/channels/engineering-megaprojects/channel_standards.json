@@ -2010,6 +2010,58 @@
           "sot": 0.15,
           "designed": 0.35,
           "evidence": 0.75
+        },
+        "variety": {
+          "families": {
+            "annotation": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 35,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.22
+            },
+            "still-camera": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 50,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "data-viz": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 45,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.18
+            },
+            "map": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "document": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "archival-texture": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 55,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.1
+            },
+            "structure": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 60,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "seam-transition": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 30,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.08
+            }
+          }
         }
       },
       "build": {
@@ -2028,6 +2080,58 @@
           "sot": 0.15,
           "designed": 0.35,
           "evidence": 0.75
+        },
+        "variety": {
+          "families": {
+            "annotation": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 35,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.22
+            },
+            "still-camera": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 50,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "data-viz": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 45,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.18
+            },
+            "map": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "document": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "archival-texture": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 55,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.1
+            },
+            "structure": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 60,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "seam-transition": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 30,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.08
+            }
+          }
         }
       },
       "body": {
@@ -2046,6 +2150,58 @@
           "sot": 0.15,
           "designed": 0.35,
           "evidence": 0.75
+        },
+        "variety": {
+          "families": {
+            "annotation": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 35,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.22
+            },
+            "still-camera": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 50,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "data-viz": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 45,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.18
+            },
+            "map": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "document": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "archival-texture": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 55,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.1
+            },
+            "structure": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 60,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "seam-transition": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 30,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.08
+            }
+          }
         }
       },
       "finale": {
@@ -2064,6 +2220,58 @@
           "sot": 0.15,
           "designed": 0.35,
           "evidence": 0.75
+        },
+        "variety": {
+          "families": {
+            "annotation": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 35,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.22
+            },
+            "still-camera": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 50,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "data-viz": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 45,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.18
+            },
+            "map": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "document": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 40,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.14
+            },
+            "archival-texture": {
+              "maxConsecutive": 2,
+              "minSpacingSec": 55,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.1
+            },
+            "structure": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 60,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.12
+            },
+            "seam-transition": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 30,
+              "maxPerSection": 2,
+              "maxEpisodeShare": 0.08
+            }
+          }
         }
       }
     }

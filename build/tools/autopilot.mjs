@@ -12,20 +12,26 @@ import crypto from "node:crypto";
 import { writeRepairBrief } from "./lib/repair_brief.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import {prepareWorkflowResumeCursor, sealCurrentWorkflowResumeCursor} from "./lib/workflow_resume_preflight.mjs";
+import {channelDoctorIdentity} from "./channel_doctor.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
-export function startupFingerprint({root,jobDir,job,policy,gate}) {
-  const episode=job.episode,evidence={route:"prepare:episode",episode,jobId:job.jobId,productionMode:policy.productionMode,sourceAudio:fileHash(path.join(jobDir,job.inputs.audio)),sourceScript:fileHash(path.join(jobDir,job.inputs.script)),sourceSot:job.inputs.sot?fileHash(path.join(jobDir,job.inputs.sot)):null,destinationAudio:fileHash(path.join(root,"assets","TH_Converted.mp3")),destinationScript:fileHash(path.join(root,"scripts",episode,"script.md")),destinationNarration:fileHash(path.join(root,"scripts",episode,"narration.txt")),destinationSot:fileHash(path.join(root,"scripts",episode,"sot.json")),intake:fileHash(path.join(root,"build","intake",`${episode}.json`)),binding:fileHash(path.join(root,"build","intake","current_input_binding.json")),bindingOwner:currentBindingOwnerEvidence(root),reservation:fileHash(path.join(root,"production","reservations",episode,"reservation.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
+export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
+  const episode=job.episode;
+  let doctorFingerprint="unavailable";
+  try { doctorFingerprint=doctorIdentity({root,jobDir,job})?.fingerprint||doctorFingerprint; } catch (error) { doctorFingerprint=`error:${String(error?.message||error)}`; }
+  const evidence={route:"prepare:episode",episode,jobId:job.jobId,productionMode:policy.productionMode,sourceAudio:fileHash(path.join(jobDir,job.inputs.audio)),sourceScript:fileHash(path.join(jobDir,job.inputs.script)),sourceSot:job.inputs.sot?fileHash(path.join(jobDir,job.inputs.sot)):null,channelDoctorFingerprint:doctorFingerprint,destinationAudio:fileHash(path.join(root,"assets","TH_Converted.mp3")),destinationScript:fileHash(path.join(root,"scripts",episode,"script.md")),destinationNarration:fileHash(path.join(root,"scripts",episode,"narration.txt")),destinationSot:fileHash(path.join(root,"scripts",episode,"sot.json")),intake:fileHash(path.join(root,"build","intake",`${episode}.json`)),binding:fileHash(path.join(root,"build","intake","current_input_binding.json")),bindingOwner:currentBindingOwnerEvidence(root),reservation:fileHash(path.join(root,"production","reservations",episode,"reservation.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
   return {fingerprint:crypto.createHash("sha256").update(JSON.stringify(evidence)).digest("hex"),evidence};
 }
-export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal}={}) {
+export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal,doctorIdentity=channelDoctorIdentity}={}) {
 const npmLauncher=createNpmPackageLauncher({root,env,spawn,npmExecPath});
 const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({packageScript:script,argv,env:extraEnv});const failure=packageFailure(result,script,step);return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};};
   return {
-   startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root)}),
+   startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root),doctorIdentity}),
    startup: ({jobDir,job,policy}) => {
-     const gate=inspectGate(root),startup=startupFingerprint({root,jobDir,job,policy,gate});
+     const gate=inspectGate(root),startup=startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity});
      if (!gate.ok) return {ok:false,classification:"engine-not-ready",error:"gate integrity is not ready; autonomous production cannot start",...startup};
+     const doctor=runPackage("channel:doctor",[job.episode,"--job",jobDir],{kind:"deterministic-validator"});
+     if (!doctor.ok) return {ok:false,classification:"engine-not-ready",error:`channel doctor blocked startup; see build/doctor/report.json and build/doctor/summary.txt. ${doctor.error||"doctor route failed"}`,...startup};
      const prepareArgs=[job.episode,"--audio",path.join(jobDir,job.inputs.audio),"--script",path.join(jobDir,job.inputs.script),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",job.inputs.audio,"--supervisor-source-script",job.inputs.script,"--engine-identity",startup.evidence.gateManifest||"unavailable"];
      if(job.inputs.sot)prepareArgs.push("--sot",path.join(jobDir,job.inputs.sot),"--supervisor-source-sot",job.inputs.sot);
      const prepare = runPackage("prepare:episode",prepareArgs,{kind:"deterministic-validator"});

@@ -1,0 +1,7148 @@
+{
+  "schemaVersion": 1,
+  "hyperframesVersion": "0.8.67",
+  "adoption": "director-approved",
+  "items": [
+    {
+      "id": "hw-arrow",
+      "family": "annotation",
+      "kind": "overlay-treatment",
+      "whenToUse": "Point to a single consequential feature on a reviewed real image; use one amber leader and a source-bound target.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 35,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.22,
+        "maxPerEpisode": 8
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/hw-arrow.html",
+        "sourceExample": "compositions/components/hw-arrow.html"
+      },
+      "serves": [
+        "annotation",
+        "hw arrow",
+        "hw-arrow"
+      ],
+      "assetClasses": [
+        "image",
+        "document",
+        "map"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "hw-box-label",
+      "family": "annotation",
+      "kind": "overlay-treatment",
+      "whenToUse": "Frame a legible engineering detail on a reviewed image; label the detail from the source record.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 35,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.22,
+        "maxPerEpisode": 8
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/hw-box-label.html",
+        "sourceExample": "compositions/components/hw-box-label.html"
+      },
+      "serves": [
+        "annotation",
+        "hw box label",
+        "hw-box-label"
+      ],
+      "assetClasses": [
+        "image",
+        "document",
+        "map"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "hw-callout-circle",
+      "family": "annotation",
+      "kind": "overlay-treatment",
+      "whenToUse": "Circle one visible component when the source image is the evidence and one target is enough.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 35,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.22,
+        "maxPerEpisode": 8
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/hw-callout-circle.html",
+        "sourceExample": "compositions/components/hw-callout-circle.html"
+      },
+      "serves": [
+        "annotation",
+        "hw callout circle",
+        "hw-callout-circle"
+      ],
+      "assetClasses": [
+        "image",
+        "document",
+        "map"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "outline-draw",
+      "family": "annotation",
+      "kind": "overlay-treatment",
+      "whenToUse": "Trace a visible structure silhouette in a real image; do not invent unseen geometry.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h",
+              "points"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "points": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 24,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 35,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.22,
+        "maxPerEpisode": 8
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/outline-draw.html",
+        "sourceExample": "compositions/components/outline-draw.html"
+      },
+      "serves": [
+        "annotation",
+        "outline draw",
+        "outline-draw"
+      ],
+      "assetClasses": [
+        "image",
+        "document",
+        "map"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "vox-annotate",
+      "family": "annotation",
+      "kind": "overlay-treatment",
+      "whenToUse": "Add a short explanatory label to a real image when the label is supported by its bound source.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 35,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.22,
+        "maxPerEpisode": 8
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/vox-annotate.html",
+        "sourceExample": "compositions/components/vox-annotate.html"
+      },
+      "serves": [
+        "annotation",
+        "vox annotate",
+        "vox-annotate"
+      ],
+      "assetClasses": [
+        "image",
+        "document",
+        "map"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "hw-path-text",
+      "family": "annotation",
+      "kind": "overlay-treatment",
+      "whenToUse": "Place a short source-bound label along a real route, cable, span, or path.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          },
+          "pathPoints": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 24,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "required": [
+          "target",
+          "source",
+          "pathPoints"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 35,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.22,
+        "maxPerEpisode": 8
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/hw-path-text.html",
+        "sourceExample": "compositions/hw-path-text.html"
+      },
+      "serves": [
+        "annotation",
+        "hw path text",
+        "hw-path-text"
+      ],
+      "assetClasses": [
+        "image",
+        "document",
+        "map"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "yt-circle-pointer",
+      "family": "annotation",
+      "kind": "overlay-treatment",
+      "whenToUse": "Use a single restrained pointer for a small target that would otherwise be missed.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 35,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.22,
+        "maxPerEpisode": 8
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/yt-circle-pointer.html",
+        "sourceExample": "compositions/components/yt-circle-pointer.html"
+      },
+      "serves": [
+        "annotation",
+        "yt circle pointer",
+        "yt-circle-pointer"
+      ],
+      "assetClasses": [
+        "image",
+        "document",
+        "map"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "freeze-frame-dressing",
+      "family": "annotation",
+      "kind": "overlay-treatment",
+      "whenToUse": "Hold a real action frame for analysis and annotate only verified visible features.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 35,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.22,
+        "maxPerEpisode": 8
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/freeze-frame-dressing.html",
+        "sourceExample": "compositions/freeze-frame-dressing.html"
+      },
+      "serves": [
+        "annotation",
+        "freeze frame dressing",
+        "freeze-frame-dressing"
+      ],
+      "assetClasses": [
+        "image",
+        "document",
+        "map"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "mechanism",
+        "detail",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "camera-rig-depth-stack",
+      "family": "still-camera",
+      "kind": "overlay-treatment",
+      "whenToUse": "Use only when an independently reviewed depth map and foreground mask are bound to the still.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 50,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 5
+      },
+      "durationSec": [
+        3,
+        12
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/camera-rig-depth-stack.html",
+        "sourceExample": "compositions/components/camera-rig-depth-stack.html"
+      },
+      "serves": [
+        "still-camera",
+        "camera rig depth stack",
+        "camera-rig-depth-stack"
+      ],
+      "assetClasses": [
+        "image",
+        "photo"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "parallax-zoom",
+      "family": "still-camera",
+      "kind": "overlay-treatment",
+      "whenToUse": "Use a gentle forward move on a still with verified depth layers and a clear hero subject.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 50,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 5
+      },
+      "durationSec": [
+        3,
+        12
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/parallax-zoom.html",
+        "sourceExample": "compositions/components/parallax-zoom.html"
+      },
+      "serves": [
+        "still-camera",
+        "parallax zoom",
+        "parallax-zoom"
+      ],
+      "assetClasses": [
+        "image",
+        "photo"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "parallax-unzoom",
+      "family": "still-camera",
+      "kind": "overlay-treatment",
+      "whenToUse": "Use a gentle reverse move to reveal context from a verified depth-layered still.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 50,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 5
+      },
+      "durationSec": [
+        3,
+        12
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/parallax-unzoom.html",
+        "sourceExample": "compositions/components/parallax-unzoom.html"
+      },
+      "serves": [
+        "still-camera",
+        "parallax unzoom",
+        "parallax-unzoom"
+      ],
+      "assetClasses": [
+        "image",
+        "photo"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "push-in",
+      "family": "still-camera",
+      "kind": "overlay-treatment",
+      "whenToUse": "Use a small, safe push on a reviewed still to emphasize one source-visible detail.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 50,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 5
+      },
+      "durationSec": [
+        3,
+        12
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/push-in.html",
+        "sourceExample": "compositions/components/push-in.html"
+      },
+      "serves": [
+        "still-camera",
+        "push in",
+        "push-in"
+      ],
+      "assetClasses": [
+        "image",
+        "photo"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "pull-back-reveal",
+      "family": "still-camera",
+      "kind": "overlay-treatment",
+      "whenToUse": "Use a restrained pull-back when the wider source frame adds factual context.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 50,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 5
+      },
+      "durationSec": [
+        3,
+        12
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/pull-back-reveal.html",
+        "sourceExample": "compositions/components/pull-back-reveal.html"
+      },
+      "serves": [
+        "still-camera",
+        "pull back reveal",
+        "pull-back-reveal"
+      ],
+      "assetClasses": [
+        "image",
+        "photo"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "rack-focus",
+      "family": "still-camera",
+      "kind": "overlay-treatment",
+      "whenToUse": "Shift attention between two source-visible planes; require both focus targets to be bound.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "focusPlanes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                }
+              }
+            }
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "focusPlanes",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 50,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 5
+      },
+      "durationSec": [
+        3,
+        12
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/rack-focus.html",
+        "sourceExample": "compositions/rack-focus.html"
+      },
+      "serves": [
+        "still-camera",
+        "rack focus",
+        "rack-focus"
+      ],
+      "assetClasses": [
+        "image",
+        "photo"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "camera-dolly-zoom",
+      "family": "still-camera",
+      "kind": "overlay-treatment",
+      "whenToUse": "Reserve for an explicit hero moment with reviewed depth assets and a story reason.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "imageFile": {
+            "type": "string"
+          },
+          "depthMap": {
+            "type": "object",
+            "required": [
+              "file",
+              "sha256",
+              "maskConfidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "maskConfidence": {
+                "type": "number",
+                "minimum": 0.9,
+                "maximum": 1
+              }
+            }
+          },
+          "heroMoment": {
+            "type": "boolean",
+            "const": true
+          },
+          "foregroundFile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "foregroundSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "source",
+          "depthMap",
+          "foregroundFile",
+          "foregroundSha256",
+          "heroMoment"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 50,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 5
+      },
+      "durationSec": [
+        3,
+        12
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/camera-dolly-zoom.html",
+        "sourceExample": "compositions/camera-dolly-zoom.html"
+      },
+      "serves": [
+        "still-camera",
+        "camera dolly zoom",
+        "camera-dolly-zoom"
+      ],
+      "assetClasses": [
+        "image",
+        "photo"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "hero-reveal",
+        "contextual-proof"
+      ]
+    },
+    {
+      "id": "decline-chart",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Show a source-backed decline series with units, labels, and date basis visible.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "points"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/decline-chart.html",
+        "sourceExample": "compositions/components/decline-chart.html"
+      },
+      "serves": [
+        "data-viz",
+        "decline chart",
+        "decline-chart"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "count-up",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Count one source-backed value with its unit and citation visible; never show a naked number.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "value",
+          "unit"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/count-up.html",
+        "sourceExample": "compositions/components/count-up.html"
+      },
+      "serves": [
+        "data-viz",
+        "count up",
+        "count-up"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "number-wheel",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Use for a single verified value when a restrained mechanical reveal aids comprehension.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "value",
+          "unit"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/number-wheel.html",
+        "sourceExample": "compositions/components/number-wheel.html"
+      },
+      "serves": [
+        "data-viz",
+        "number wheel",
+        "number-wheel"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "split-flap-board",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Show a short set of source-backed values or dates as a restrained engineering board.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "rows"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/split-flap-board.html",
+        "sourceExample": "compositions/split-flap-board.html"
+      },
+      "serves": [
+        "data-viz",
+        "split flap board",
+        "split-flap-board"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "mk-line-graph",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Show a source-backed time series when trend direction matters more than one endpoint.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "points"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/mk-line-graph.html",
+        "sourceExample": "compositions/mk-line-graph.html"
+      },
+      "serves": [
+        "data-viz",
+        "mk line graph",
+        "mk-line-graph"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "animated-bar-chart",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Compare labelled source-backed measures with common units and a zero-based scale.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "rows"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/animated-bar-chart.html",
+        "sourceExample": "compositions/components/animated-bar-chart.html"
+      },
+      "serves": [
+        "data-viz",
+        "animated bar chart",
+        "animated-bar-chart"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "nyt-graph",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Use an editorial line/bar chart for a sourced series; retain date range, units, and citation.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "points"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-example-port",
+        "componentFile": "compositions/components/nyt-graph.html",
+        "sourceExample": "%TEMP%/W69-CATALOGADOPT-examples/nyt-graph"
+      },
+      "serves": [
+        "data-viz",
+        "nyt graph",
+        "nyt-graph"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "bar-chart-race",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Use only when source-backed values share comparable time points and stable units.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          },
+          "frames": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "required": [
+                "date",
+                "dateSourceId",
+                "rows"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dateSourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "rows": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 6,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "value",
+                      "unit",
+                      "sourceId"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "value": {
+                        "type": "number"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "sourceId": {
+                        "type": "string",
+                        "minLength": 2
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "source",
+          "frames"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/bar-chart-race.html",
+        "sourceExample": "compositions/bar-chart-race.html"
+      },
+      "serves": [
+        "data-viz",
+        "bar chart race",
+        "bar-chart-race"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "comparison-split",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Compare two or more source-backed entities on a shared measure and unit.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "rows"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/comparison-split.html",
+        "sourceExample": "compositions/components/comparison-split.html"
+      },
+      "serves": [
+        "data-viz",
+        "comparison split",
+        "comparison-split"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "before-after-wipe",
+      "family": "data-viz",
+      "kind": "designed-scene",
+      "whenToUse": "Compare genuine, date-bound before/after source states from the same place and angle.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "value",
+                "unit",
+                "sourceId"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "date": {
+                  "type": "string"
+                },
+                "dateSourceId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "rows": {
+            "type": "object",
+            "required": [
+              "label",
+              "value",
+              "unit",
+              "sourceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "date": {
+                "type": "string"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "value": {
+            "type": "number"
+          },
+          "states": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "sha256",
+                "label",
+                "date",
+                "dateSourceId",
+                "sourceId",
+                "citation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "date": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dateSourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "citation": {
+                  "type": "string",
+                  "minLength": 8
+                }
+              }
+            }
+          },
+          "samePlaceAndAngle": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "source",
+          "states",
+          "samePlaceAndAngle"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 45,
+        "maxPerSection": 3,
+        "maxEpisodeShare": 0.18,
+        "maxPerEpisode": 6
+      },
+      "durationSec": [
+        3,
+        14
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/before-after-wipe.html",
+        "sourceExample": "compositions/components/before-after-wipe.html"
+      },
+      "serves": [
+        "data-viz",
+        "before after wipe",
+        "before-after-wipe"
+      ],
+      "assetClasses": [
+        "data"
+      ],
+      "sceneRoles": [
+        "comparison",
+        "evidence",
+        "trend",
+        "scale"
+      ]
+    },
+    {
+      "id": "us-map-flow",
+      "family": "map",
+      "kind": "designed-scene",
+      "whenToUse": "Map a source-backed US route or flow; show verified origin/destination and dates when relevant.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "geometry": {
+            "type": "object",
+            "required": [
+              "outline",
+              "coordinates",
+              "sourceId",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "outline": {
+                "type": "array",
+                "minItems": 3,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "coordinates": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 30,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          },
+          "origin": {
+            "type": "string",
+            "minLength": 1
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source",
+          "geometry",
+          "origin",
+          "destination"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 40,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.14,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        3,
+        12
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/us-map-flow.html",
+        "sourceExample": "compositions/us-map-flow.html"
+      },
+      "serves": [
+        "map",
+        "us map flow",
+        "us-map-flow"
+      ],
+      "assetClasses": [
+        "geojson",
+        "map-data"
+      ],
+      "sceneRoles": [
+        "geography",
+        "route",
+        "movement",
+        "evidence"
+      ]
+    },
+    {
+      "id": "us-map",
+      "family": "map",
+      "kind": "designed-scene",
+      "whenToUse": "Orient with bound US geography and source-backed places; do not imply unsupported statistics.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "geometry": {
+            "type": "object",
+            "required": [
+              "outline",
+              "coordinates",
+              "sourceId",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "outline": {
+                "type": "array",
+                "minItems": 3,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "coordinates": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 30,
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        },
+        "required": [
+          "source",
+          "geometry"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 40,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.14,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        3,
+        12
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/us-map.html",
+        "sourceExample": "compositions/us-map.html"
+      },
+      "serves": [
+        "map",
+        "us map",
+        "us-map"
+      ],
+      "assetClasses": [
+        "geojson",
+        "map-data"
+      ],
+      "sceneRoles": [
+        "geography",
+        "route",
+        "movement",
+        "evidence"
+      ]
+    },
+    {
+      "id": "marker-highlight",
+      "family": "document",
+      "kind": "overlay-treatment",
+      "whenToUse": "Highlight exact text on a reviewed archival document or contract with the original visible.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target",
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 40,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.14,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        3,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/marker-highlight.html",
+        "sourceExample": "compositions/components/marker-highlight.html"
+      },
+      "serves": [
+        "document",
+        "marker highlight",
+        "marker-highlight"
+      ],
+      "assetClasses": [
+        "document",
+        "image"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "source-document",
+        "contract"
+      ]
+    },
+    {
+      "id": "strikethrough-replace",
+      "family": "document",
+      "kind": "overlay-treatment",
+      "whenToUse": "Explain a documented revision by showing the original and replacement text with dates and source.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "target": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "replacement": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target",
+          "source",
+          "replacement"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 40,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.14,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        3,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/strikethrough-replace.html",
+        "sourceExample": "compositions/components/strikethrough-replace.html"
+      },
+      "serves": [
+        "document",
+        "strikethrough replace",
+        "strikethrough-replace"
+      ],
+      "assetClasses": [
+        "document",
+        "image"
+      ],
+      "sceneRoles": [
+        "evidence",
+        "source-document",
+        "contract"
+      ]
+    },
+    {
+      "id": "grain-overlay",
+      "family": "archival-texture",
+      "kind": "overlay-treatment",
+      "whenToUse": "Apply only restrained archival grain to reviewed archival footage or scans.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 55,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.1,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        3,
+        16
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/grain-overlay.html",
+        "sourceExample": "compositions/components/grain-overlay.html"
+      },
+      "serves": [
+        "archival-texture",
+        "grain overlay",
+        "grain-overlay"
+      ],
+      "assetClasses": [
+        "archival-image",
+        "archival-video"
+      ],
+      "sceneRoles": [
+        "archival-context",
+        "evidence"
+      ]
+    },
+    {
+      "id": "warm-grain",
+      "family": "archival-texture",
+      "kind": "overlay-treatment",
+      "whenToUse": "Warm an archival source subtly while preserving legibility and truthful source appearance.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 55,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.1,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        3,
+        16
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-example-port",
+        "componentFile": "compositions/components/warm-grain.html",
+        "sourceExample": "%TEMP%/W69-CATALOGADOPT-examples/warm-grain"
+      },
+      "serves": [
+        "archival-texture",
+        "warm grain",
+        "warm-grain"
+      ],
+      "assetClasses": [
+        "archival-image",
+        "archival-video"
+      ],
+      "sceneRoles": [
+        "archival-context",
+        "evidence"
+      ]
+    },
+    {
+      "id": "vignette",
+      "family": "archival-texture",
+      "kind": "overlay-treatment",
+      "whenToUse": "Quiet frame edges on archival material when it improves focus without changing perceived evidence.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 55,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.1,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        3,
+        16
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/vignette.html",
+        "sourceExample": "compositions/components/vignette.html"
+      },
+      "serves": [
+        "archival-texture",
+        "vignette",
+        "vignette"
+      ],
+      "assetClasses": [
+        "archival-image",
+        "archival-video"
+      ],
+      "sceneRoles": [
+        "archival-context",
+        "evidence"
+      ]
+    },
+    {
+      "id": "grade-split-reveal",
+      "family": "archival-texture",
+      "kind": "overlay-treatment",
+      "whenToUse": "Reveal a documented grade/state comparison using the same source and explicit labels.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "states": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "object",
+              "required": [
+                "file",
+                "sha256",
+                "label",
+                "sourceId",
+                "citation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "citation": {
+                  "type": "string",
+                  "minLength": 8
+                }
+              }
+            }
+          },
+          "sameSourceId": {
+            "type": "string",
+            "minLength": 2
+          }
+        },
+        "required": [
+          "source",
+          "states",
+          "sameSourceId"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 2,
+        "minSpacingSec": 55,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.1,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        3,
+        16
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": true,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/grade-split-reveal.html",
+        "sourceExample": "compositions/components/grade-split-reveal.html"
+      },
+      "serves": [
+        "archival-texture",
+        "grade split reveal",
+        "grade-split-reveal"
+      ],
+      "assetClasses": [
+        "archival-image",
+        "archival-video"
+      ],
+      "sceneRoles": [
+        "archival-context",
+        "evidence"
+      ]
+    },
+    {
+      "id": "pan-stations",
+      "family": "structure",
+      "kind": "designed-scene",
+      "whenToUse": "Move between source-bound stations on a still/map when each stop adds a distinct fact.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "stations": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": [
+                "x",
+                "y",
+                "label",
+                "sourceId",
+                "citation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "citation": {
+                  "type": "string",
+                  "minLength": 8
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "title",
+          "stations"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 60,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/pan-stations.html",
+        "sourceExample": "compositions/components/pan-stations.html"
+      },
+      "serves": [
+        "structure",
+        "pan stations",
+        "pan-stations"
+      ],
+      "assetClasses": [
+        "designed-scene",
+        "text"
+      ],
+      "sceneRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ]
+    },
+    {
+      "id": "scroll-camera-story",
+      "family": "structure",
+      "kind": "designed-scene",
+      "whenToUse": "Scroll through a source-bound document or engineering sequence with visible section context.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "chapters": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": [
+                "title",
+                "file",
+                "sha256",
+                "sourceId",
+                "citation"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "file": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 2
+                },
+                "citation": {
+                  "type": "string",
+                  "minLength": 8
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "title",
+          "chapters"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 60,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/scroll-camera-story.html",
+        "sourceExample": "compositions/components/scroll-camera-story.html"
+      },
+      "serves": [
+        "structure",
+        "scroll camera story",
+        "scroll-camera-story"
+      ],
+      "assetClasses": [
+        "designed-scene",
+        "text"
+      ],
+      "sceneRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ]
+    },
+    {
+      "id": "titlecard-calm",
+      "family": "structure",
+      "kind": "designed-scene",
+      "whenToUse": "Introduce a chapter or factual pivot with a quiet title and sufficient reading time.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 60,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/titlecard-calm.html",
+        "sourceExample": "compositions/components/titlecard-calm.html"
+      },
+      "serves": [
+        "structure",
+        "titlecard calm",
+        "titlecard-calm"
+      ],
+      "assetClasses": [
+        "designed-scene",
+        "text"
+      ],
+      "sceneRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ]
+    },
+    {
+      "id": "vignelli",
+      "family": "structure",
+      "kind": "designed-scene",
+      "whenToUse": "Use a disciplined grid for a chapter card or a small number of bound labels.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 60,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-example-port",
+        "componentFile": "compositions/components/vignelli.html",
+        "sourceExample": "%TEMP%/W69-CATALOGADOPT-examples/vignelli"
+      },
+      "serves": [
+        "structure",
+        "vignelli",
+        "vignelli"
+      ],
+      "assetClasses": [
+        "designed-scene",
+        "text"
+      ],
+      "sceneRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ]
+    },
+    {
+      "id": "swiss-grid",
+      "family": "structure",
+      "kind": "designed-scene",
+      "whenToUse": "Use for a structured chapter card or source-bound comparison that benefits from a clear grid.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 60,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-example-port",
+        "componentFile": "compositions/components/swiss-grid.html",
+        "sourceExample": "%TEMP%/W69-CATALOGADOPT-examples/swiss-grid"
+      },
+      "serves": [
+        "structure",
+        "swiss grid",
+        "swiss-grid"
+      ],
+      "assetClasses": [
+        "designed-scene",
+        "text"
+      ],
+      "sceneRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ]
+    },
+    {
+      "id": "lt-side-rule",
+      "family": "structure",
+      "kind": "designed-scene",
+      "whenToUse": "Add one unobtrusive place/date label; do not create a second credit system.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 60,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/lt-side-rule.html",
+        "sourceExample": "compositions/lt-side-rule.html"
+      },
+      "serves": [
+        "structure",
+        "lt side rule",
+        "lt-side-rule"
+      ],
+      "assetClasses": [
+        "designed-scene",
+        "text"
+      ],
+      "sceneRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ]
+    },
+    {
+      "id": "lt-accent-underline",
+      "family": "structure",
+      "kind": "designed-scene",
+      "whenToUse": "Emphasize one source-bound place or date label with a single amber rule.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 60,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.12,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        2.8,
+        10
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/lt-accent-underline.html",
+        "sourceExample": "compositions/lt-accent-underline.html"
+      },
+      "serves": [
+        "structure",
+        "lt accent underline",
+        "lt-accent-underline"
+      ],
+      "assetClasses": [
+        "designed-scene",
+        "text"
+      ],
+      "sceneRoles": [
+        "chapter",
+        "section-opener",
+        "place-label",
+        "date-label"
+      ]
+    },
+    {
+      "id": "cut-the-curve",
+      "family": "seam-transition",
+      "kind": "transition",
+      "whenToUse": "Use at a boundary where incoming/outgoing movement shares direction and speed; cut mid-motion.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "motionAligned",
+              "speedRatio",
+              "cutAtMotionFraction"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 30,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.08,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/cut-the-curve.html",
+        "sourceExample": "compositions/components/cut-the-curve.html"
+      },
+      "serves": [
+        "seam-transition",
+        "cut the curve",
+        "cut-the-curve"
+      ],
+      "assetClasses": [
+        "transition"
+      ],
+      "sceneRoles": [
+        "transition"
+      ]
+    },
+    {
+      "id": "match-cut",
+      "family": "seam-transition",
+      "kind": "transition",
+      "whenToUse": "Use when the same shape, angle, or object position genuinely aligns across both shots.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "matchEvidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 30,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.08,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/match-cut.html",
+        "sourceExample": "compositions/components/match-cut.html"
+      },
+      "serves": [
+        "seam-transition",
+        "match cut",
+        "match-cut"
+      ],
+      "assetClasses": [
+        "transition"
+      ],
+      "sceneRoles": [
+        "transition"
+      ]
+    },
+    {
+      "id": "text-match-cut",
+      "family": "seam-transition",
+      "kind": "transition",
+      "whenToUse": "Use when exact on-screen wording or graphic geometry continues across the seam.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "matchEvidence",
+              "textMatch",
+              "exactText"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 30,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.08,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/text-match-cut.html",
+        "sourceExample": "compositions/components/text-match-cut.html"
+      },
+      "serves": [
+        "seam-transition",
+        "text match cut",
+        "text-match-cut"
+      ],
+      "assetClasses": [
+        "transition"
+      ],
+      "sceneRoles": [
+        "transition"
+      ]
+    },
+    {
+      "id": "directional-wipe",
+      "family": "seam-transition",
+      "kind": "transition",
+      "whenToUse": "Use a restrained directional handoff only when both shots share matching motion direction.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "motionAligned",
+              "speedRatio"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 30,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.08,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/directional-wipe.html",
+        "sourceExample": "compositions/components/directional-wipe.html"
+      },
+      "serves": [
+        "seam-transition",
+        "directional wipe",
+        "directional-wipe"
+      ],
+      "assetClasses": [
+        "transition"
+      ],
+      "sceneRoles": [
+        "transition"
+      ]
+    },
+    {
+      "id": "fade-through",
+      "family": "seam-transition",
+      "kind": "transition",
+      "whenToUse": "Use sparingly for a clear time/place reset with a deliberate visual pause.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec",
+              "resetReason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          }
+        },
+        "required": [
+          "seam"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 30,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.08,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/fade-through.html",
+        "sourceExample": "compositions/components/fade-through.html"
+      },
+      "serves": [
+        "seam-transition",
+        "fade through",
+        "fade-through"
+      ],
+      "assetClasses": [
+        "transition"
+      ],
+      "sceneRoles": [
+        "transition"
+      ]
+    },
+    {
+      "id": "light-sweep-pass",
+      "family": "seam-transition",
+      "kind": "transition",
+      "whenToUse": "Use rarely for a supported reveal; require explicit seam pairing and sparing approval.",
+      "inputContract": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "source": {
+            "type": "object",
+            "required": [
+              "sourceId",
+              "citation",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 2
+              },
+              "citation": {
+                "type": "string",
+                "minLength": 8
+              },
+              "sourceType": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "dateSourceId": {
+                "type": "string"
+              }
+            }
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "fontPxAt1080": {
+            "type": "number",
+            "minimum": 42
+          },
+          "safeArea": {
+            "type": "object"
+          },
+          "reconstruction": {
+            "type": "boolean"
+          },
+          "reconstructionLabel": {
+            "type": "string",
+            "const": "Illustrative reconstruction"
+          },
+          "seam": {
+            "type": "object",
+            "required": [
+              "incomingBeatId",
+              "outgoingBeatId",
+              "matchAxis",
+              "transitionWindowSec"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "incomingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outgoingBeatId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "matchAxis": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y",
+                  "scale",
+                  "text",
+                  "direction"
+                ]
+              },
+              "transitionWindowSec": {
+                "type": "number",
+                "minimum": 0.25,
+                "maximum": 0.8
+              },
+              "motionAligned": {
+                "type": "boolean"
+              },
+              "speedRatio": {
+                "type": "number",
+                "minimum": 0.8,
+                "maximum": 1.25
+              },
+              "matchEvidence": {
+                "type": "string",
+                "minLength": 8
+              },
+              "textMatch": {
+                "type": "boolean"
+              },
+              "exactText": {
+                "type": "string",
+                "minLength": 1
+              },
+              "cutAtMotionFraction": {
+                "type": "number",
+                "minimum": 0.35,
+                "maximum": 0.75
+              },
+              "resetReason": {
+                "type": "string",
+                "minLength": 4
+              }
+            }
+          },
+          "sparingApproval": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "seam",
+          "sparingApproval"
+        ]
+      },
+      "variationCaps": {
+        "maxConsecutive": 1,
+        "minSpacingSec": 30,
+        "maxPerSection": 2,
+        "maxEpisodeShare": 0.08,
+        "maxPerEpisode": 4
+      },
+      "durationSec": [
+        0.25,
+        0.8
+      ],
+      "safeArea": {
+        "left": 0.08,
+        "right": 0.08,
+        "top": 0.08,
+        "bottom": 0.08
+      },
+      "minFontPx1080": 42,
+      "minReadingSeconds": 2.8,
+      "requiresSourceBinding": false,
+      "reconstructionLabel": "Illustrative reconstruction",
+      "registry": {
+        "pin": "0.8.67",
+        "installedAs": "registry-component",
+        "componentFile": "compositions/components/light-sweep-pass.html",
+        "sourceExample": "compositions/components/light-sweep-pass.html"
+      },
+      "serves": [
+        "seam-transition",
+        "light sweep pass",
+        "light-sweep-pass"
+      ],
+      "assetClasses": [
+        "transition"
+      ],
+      "sceneRoles": [
+        "transition"
+      ]
+    }
+  ]
+}

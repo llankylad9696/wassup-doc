@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "channelOwnedPaths": [
+    "build/intelligence/channel_profile.json",
+    "build/config/narration_profile.json",
+    "build/channel_project.json",
+    "production/CHANNEL_PROFILE.md",
+    "production/BRAND_SYSTEM.md",
+    "production/AUDIENCE_STYLE.md",
+    "production/DESIGN.md",
+    "production/API_STATUS.md",
+    "production/API_OPTIMIZATION.md",
+    "production/KPI_MONITORING.md",
+    "production/OPERATIONAL_PLAN.md",
+    "production/NEXT_STEP.md",
+    "production/FORMAT_DNA.json",
+    "production/BACKDROP_LIBRARY.json",
+    "production/OWNED_SFX_LIBRARY.json",
+    "research/**",
+    "scripts/EP*/**",
+    "videos/**"
+  ],
+  "runtimeStatePaths": [
+    "build/stage_journal.json",
+    "build/STAGE_STATUS.md",
+    "PIPELINE_STATE.md",
+    "build/episode_cursor.json",
+    "build/production_mode.json",
+    "build/tool_invocation_log.json",
+    "build/intake/**",
+    "build/preflight_result.json",
+    "build/preflight_pass.json",
+    "build/media_preflight_result.json",
+    "build/media_preflight_pass.json",
+    "build/runtime/**",
+    "production/jobs/**",
+    "production/reservations/**",
+    "production/completed/**"
+  ],
+  "releaseArtifactPaths": [
+    "build/releases/**"
+  ]
+}

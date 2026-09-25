@@ -239,6 +239,18 @@
       "priority": 9
     },
     {
+      "id": "usgs-3dep",
+      "name": "USGS 3DEP / The National Map",
+      "host": "api.water.usgs.gov",
+      "keys": [],
+      "enabled": true,
+      "required": false,
+      "route": "terrain profile / DEM tile helper",
+      "capabilities": ["elevation-profile", "dem-tile", "terrain-cross-section"],
+      "tier": "geodata-api",
+      "priority": 16
+    },
+    {
       "id": "trove",
       "name": "Trove Australia",
       "host": "api.trove.nla.gov.au",
@@ -311,6 +323,18 @@
       ],
       "tier": "open-media-api",
       "priority": 22
+    },
+    {
+      "id": "nasa-svs",
+      "name": "NASA Scientific Visualization Studio",
+      "host": "svs.gsfc.nasa.gov",
+      "keys": [],
+      "enabled": true,
+      "required": false,
+      "route": "npm run history",
+      "capabilities": ["image", "video", "earth-science"],
+      "tier": "historical-api",
+      "priority": 17
     },
     {
       "id": "nasa-3d",

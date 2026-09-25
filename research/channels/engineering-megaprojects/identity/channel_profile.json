@@ -14,11 +14,11 @@
     "mode": "faceless"
   },
   "audience": {
-    "age_range": "Primary 25–54; secondary 18–24 and 55–64",
+    "age_range": "Primary 25â€“54; secondary 18â€“24 and 55â€“64",
     "knowledge_level": "Curious non-specialist; no engineering prerequisite. Define technical terms once, then build toward moderate technical detail through diagrams and examples.",
     "region": "Provisional targeting weights, not observed analytics: United States 45%; UK, Canada and Australia 25%; other English-language markets 30%. Prioritize U.S. structure searches; the Lake Mead keyword estimate reports 45% U.S. search share. Revisit after channel Analytics are available.",
     "language": "English; broadly international wording, U.S.-standard units with metric equivalents where they clarify scale.",
-    "reading_speed": "Standard-to-moderate. Keep cards brief, read important numbers aloud, allow 3–5 seconds for dense figures or technical labels. Current engineering-strategy baseline: voice 132–158 wpm; on-screen reading baseline 257 wpm.",
+    "reading_speed": "Standard-to-moderate. Keep cards brief, read important numbers aloud, allow 3â€“5 seconds for dense figures or technical labels. Current engineering-strategy baseline: voice 132â€“158 wpm; on-screen reading baseline 257 wpm.",
     "visual_sensitivity": "Medium-high motion tolerance with no flashes or strobe effects. Keep maps, diagrams and data cards mobile-legible; rotate visual families and leave pauses after dense evidence."
   },
   "editorial": {
@@ -57,6 +57,79 @@
       "title": "Barlow Condensed"
     },
     "image_language": "Accurate site and route maps, source-identified archival photographs/film, clean sectioned 3D cutaways, restrained blueprint-grid annotations, one amber focal cue, no synthetic documentary evidence.",
-    "thumbnail_system": "Three deliberately different variants per video: object hero, contrast/versus, and text-led curiosity; check at 168×94 and keep each factual claim sourceable."
+    "thumbnail_system": "Three deliberately different variants per video: object hero, contrast/versus, and text-led curiosity; check at 168Ã—94 and keep each factual claim sourceable."
+  },
+  "catalogPolicy": {
+    "allowCategories": [
+      "*"
+    ],
+    "avoidCategories": [
+      "product / UI showcase",
+      "video template"
+    ],
+    "avoidItems": [
+      "caption-glitch-rgb",
+      "chromatic-aberration-wipe",
+      "chromatic-radial-split",
+      "code-shader-dissolve",
+      "cosmic-orb",
+      "glitch",
+      "rgb-glitch-text",
+      "scan-band",
+      "vfx-text-cursor",
+      "whip-pan",
+      "whip-pan-cut",
+      "yt-lcd-background",
+      "yt-prism-title"
+    ],
+    "preferItems": [
+      "hw-arrow",
+      "hw-box-label",
+      "hw-callout-circle",
+      "outline-draw",
+      "vox-annotate",
+      "hw-path-text",
+      "yt-circle-pointer",
+      "freeze-frame-dressing",
+      "camera-rig-depth-stack",
+      "parallax-zoom",
+      "parallax-unzoom",
+      "push-in",
+      "pull-back-reveal",
+      "rack-focus",
+      "camera-dolly-zoom",
+      "decline-chart",
+      "count-up",
+      "number-wheel",
+      "split-flap-board",
+      "mk-line-graph",
+      "animated-bar-chart",
+      "nyt-graph",
+      "bar-chart-race",
+      "comparison-split",
+      "before-after-wipe",
+      "us-map-flow",
+      "us-map",
+      "marker-highlight",
+      "strikethrough-replace",
+      "grain-overlay",
+      "warm-grain",
+      "vignette",
+      "grade-split-reveal",
+      "pan-stations",
+      "scroll-camera-story",
+      "titlecard-calm",
+      "vignelli",
+      "swiss-grid",
+      "lt-side-rule",
+      "lt-accent-underline",
+      "cut-the-curve",
+      "match-cut",
+      "text-match-cut",
+      "directional-wipe",
+      "fade-through",
+      "light-sweep-pass"
+    ],
+    "notes": "Titanic Works is a source-led engineering documentary. Keep the full index visible for every video and judge eligible items per beat against this topic, exact evidence, standards, and variation history. Avoid glitch/RGB/chromatic/whip-pan effects and product/UI/social mockups. Prefer the W69 integrated source-aware treatment set."
   }
 }

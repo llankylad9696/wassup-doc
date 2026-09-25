@@ -16,9 +16,33 @@ delegated route when its capability scope includes `protected-gate-repin`:
 
 The delegated route requires `PRODUCTION_AGENT=agent`, active unexpired user provenance, the exact
 episode/capability scope, a clean committed protected baseline, and validation evidence bound to
-that full commit and the changed protected-file hashes. It records `pinnedBy=agent`,
+an engine-tree hash matching the target checkout and protected-file hashes matching the changed
+files. Text-file gate hashes normalize LF and CRLF checkout endings so separate Git worktrees keep
+the same protected identity. The source commit remains provenance; an engine commit that changes only
+channel-owned or runtime files does not invalidate the evidence. It records `pinnedBy=agent`,
 `authority=delegated-by-user`, the delegation ID, reason, timestamp and evidence. It is not a
 general bypass and must be revoked at S30 or when stabilization ends.
+
+## Engine releases and channel adoption
+
+Create a release from a clean committed engine tree with `npm run engine:release`. It runs the
+selected affected tests first, then the protected critical and all suites, and runs five stress
+rounds only when `build/config/engine_release_policy.json` says a supervisor/concurrency/lease/journal
+path changed since the prior annotated release. The content-addressed report is
+`build/releases/<engineTreeHash>.json`; it retains the source commit and suite result hash. Commit the
+report, then use the printed annotated-tag command.
+
+Sync a tagged release with `npm run channel:sync -- --channel <slug> --release <tag-or-engine-tree-hash>`.
+An unreleased engine head is refused unless `--unreleased` is explicitly supplied. Channel runtime
+state is preserved locally and removed from the channel Git index; dirty channel-owned configuration
+still blocks the sync. After a released sync, adopt its evidence with
+`PRODUCTION_AGENT=agent npm run mode -- --adopt-release --episode EPxxx`. Adoption requires an active
+delegation carrying `protected-gate-repin`, a matching engine-tree hash, the annotated release tag,
+and matching protected-file hashes. It reuses release suites without rerunning them. If no protected
+gate file drifted, it records that the release is already covered and does not create a redundant pin.
+
+Lanes can run impacted tests with `npm run test:affected -- --base <ref>`; path-to-test overrides
+live in `build/config/affected_tests.json`, with local import traversal supplying the dependency map.
 
 New file here? Register it in `lib/gate_integrity.mjs` in the correct tier, or
 `test_architecture_regressions.mjs` will fail. Judges and orchestrators (`audit_*`, `verify_*`,

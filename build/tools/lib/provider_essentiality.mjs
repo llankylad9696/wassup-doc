@@ -33,7 +33,7 @@ function readJsonSafe(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
 }
 
-const NON_SEARCH_TIERS = new Set(["authoring", "generated-last", "deprecated"]);
+const NON_SEARCH_TIERS = new Set(["authoring", "generated-last", "deprecated", "geodata-api"]);
 
 export function isMediaSearchProvider(provider) {
   return !NON_SEARCH_TIERS.has(String(provider?.tier || "").toLowerCase());

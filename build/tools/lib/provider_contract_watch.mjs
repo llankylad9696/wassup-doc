@@ -231,6 +231,16 @@ function writeJsonAtomic(file, value) {
   fs.renameSync(tmp, file);
 }
 
+function writeJsonAtomicIfChanged(file, value) {
+  const next = `${JSON.stringify(value, null, 2)}\n`;
+  try { if (fs.readFileSync(file, "utf8") === next) return false; } catch {}
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, next, {flag: "wx"});
+  fs.renameSync(temp, file);
+  return true;
+}
+
 // Operation ids of an OpenAPI document or a Google discovery document, sorted. Used as the structural
 // fingerprint of specs too large to snapshot whole: a removed operation is a real contract break, a
 // re-ordered or re-revisioned document is not.
@@ -371,7 +381,7 @@ async function runCanary({providerId, root = process.cwd(), rateStateDir = path.
   }
 }
 
-export async function runProviderContractWatch({root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, requestJson = httpRequestJson, auditFile = path.join(root, "build/config/provider_docs_audit.json"), contractsFile = path.join(root, "build/config/provider_contracts.json"), snapshotDir = path.join(root, "build/config/provider_specs"), reportDir = path.join(root, "build/runtime/provider_watch"), rateStateDir = path.join(root, "build/runtime/loc-cache/limiter"), providerIds = null, allowNetwork = true, prepareOmniRoute = null} = {}) {
+export async function runProviderContractWatch({root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, requestJson = httpRequestJson, auditFile = path.join(root, "build/config/provider_docs_audit.json"), contractsFile = path.join(root, "build/config/provider_contracts.json"), snapshotDir = path.join(root, "build/config/provider_specs"), runtimeStateDir = path.join(root, "build/runtime/provider_specs"), reportDir = path.join(root, "build/runtime/provider_watch"), rateStateDir = path.join(root, "build/runtime/loc-cache/limiter"), providerIds = null, allowNetwork = true, prepareOmniRoute = null} = {}) {
   const env = {...loadEnv(root), ...process.env};
   const audit = JSON.parse(fs.readFileSync(auditFile, "utf8"));
   const contractsDoc = JSON.parse(fs.readFileSync(contractsFile, "utf8"));
@@ -471,7 +481,16 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
     if (fetchedSources.length) {
       fs.mkdirSync(snapshotDir, {recursive: true});
       const currentSources = fetchedSources.length ? fetchedSources : previousSources(previous);
-      writeJsonAtomic(previousFile, {schemaVersion: 2, provider: providerId, fetchedAt: nowIso(now), sources: currentSources});
+      // Provider page fetch times are volatile runtime observations. Keep content-addressed source
+      // material in provider_specs and put freshness metadata in the runtime sidecar.
+      writeJsonAtomicIfChanged(previousFile, {schemaVersion: 2, provider: providerId, sources: currentSources});
+      writeJsonAtomic(path.join(runtimeStateDir, `${providerId}.json`), {
+        schemaVersion: 1,
+        provider: providerId,
+        fetchedAt: nowIso(now),
+        checkedAt: nowIso(now),
+        sourceHashes: currentSources.map(source => ({url: source.url, kind: source.kind, sha256: source.contentHash || null, status: source.status || "fetched"})),
+      });
       const specSource = currentSources.find(source => source.kind === "spec" && source.contentHash);
       entry.specSha256 = specSource?.contentHash || entry.specSha256 || previous?.specSha256 || null;
       entry.sourceHashes = currentSources.map(source => ({url: source.url, kind: source.kind, sha256: source.contentHash || null, status: source.status || "fetched"}));

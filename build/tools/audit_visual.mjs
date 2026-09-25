@@ -38,7 +38,7 @@ if (fs.existsSync(contrastPath)) CONTRAST = { ...CONTRAST, ...JSON.parse(fs.read
 // DATA file this tool already reads. Absent = the defaults below (this channel unchanged); present
 // but malformed is a hard exit, never a silent fall-back to another channel's conventions.
 const DEFAULT_FRAME = { width: 1920, height: 1080 };
-const DEFAULT_CHROME_IDS = "^(bg-video|stinger|wash|grain|rail|railfill|railknob)$";
+const DEFAULT_CHROME_IDS = "^(bg-video|wash|grain|rail|railfill|railknob)$";
 const DEFAULT_MEDIA_IDS = "^(brvid|tkobr\\d+_\\d+|sbmedia\\d+_\\d+|hookmedia_\\d+|closemedia_\\d+)";
 const bad = (message) => { console.error(`audit_visual: build/audit_contrast.json ${message}`); process.exit(2); };
 const positiveInt = (value, where, fallback) => {

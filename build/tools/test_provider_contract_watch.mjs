@@ -31,7 +31,14 @@ const response = await runProviderContractWatch({
   requestJson: async () => ({results: []}),
 });
 assert.ok(response.providers.length >= 1);
-assert.ok(fs.existsSync(path.join(root, "build/config/provider_specs/fixture.json")));
+const fixtureSpecPath = path.join(root, "build/config/provider_specs/fixture.json");
+const fixtureSpecBytes = fs.readFileSync(fixtureSpecPath, "utf8");
+assert.equal(JSON.parse(fixtureSpecBytes).fetchedAt, undefined, "volatile fetch times stay out of the tracked provider specification");
+const fixtureRuntimeSpecPath = path.join(root, "build/runtime/provider_specs/fixture.json");
+assert.equal(JSON.parse(fs.readFileSync(fixtureRuntimeSpecPath, "utf8")).fetchedAt, "2026-09-24T00:00:00.000Z", "fetch time is retained in the runtime sidecar");
+await runProviderContractWatch({root, now: new Date("2026-09-25T00:00:00Z"), fetchImpl: async () => new Response(JSON.stringify({endpoint: "/v2", optional: true}), {status: 200, headers: {"content-type": "application/json"}}), requestJson: async () => ({results: []})});
+assert.equal(fs.readFileSync(fixtureSpecPath, "utf8"), fixtureSpecBytes, "an unchanged provider spec does not churn when only fetchedAt changes");
+assert.equal(JSON.parse(fs.readFileSync(fixtureRuntimeSpecPath, "utf8")).fetchedAt, "2026-09-25T00:00:00.000Z", "runtime freshness metadata advances independently");
 assert.ok(JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_docs_audit.json"))).providers.fixture.docsUrls);
 
 const writeAt = (caseRoot, file, value) => {

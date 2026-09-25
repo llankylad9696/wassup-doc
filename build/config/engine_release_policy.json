@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "releaseTagPrefix": "engine-release-",
+  "stressPaths": [
+    "build/tools/autopilot.mjs",
+    "build/tools/lib/autopilot_supervisor.mjs",
+    "build/tools/lib/stage_journal.mjs",
+    "build/tools/lib/recovery_resolver.mjs",
+    "build/tools/lib/worker_scheduler.mjs",
+    "build/tools/lib/model_worker_pool.mjs"
+  ],
+  "suites": {
+    "critical": ["--critical"],
+    "all": ["--all"],
+    "stress": ["--stress", "--rounds", "5"]
+  }
+}

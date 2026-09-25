@@ -2,6 +2,41 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { readSotPolicy } from "./sot_plan.mjs";
+import { extractSotSection } from "./sot_extract.mjs";
+
+export function buildAssemblyAiNavigationOptions({sourceType = "source-interview", speakerLabels = false, entityDetection = false, keyPhrases = false} = {}) {
+  if (!["source-interview", "source-audio", "credited-excerpt"].includes(sourceType)) throw new Error("AssemblyAI navigation metadata is limited to source/interview audio; narration is excluded");
+  return {
+    ...(speakerLabels ? {speaker_labels: true} : {}),
+    ...(entityDetection ? {entity_detection: true} : {}),
+    ...(keyPhrases ? {auto_highlights: true} : {}),
+  };
+}
+
+export function buildAssemblyAiNavigationCliArgs({file, outputDir, sourceType = "source-interview", navigationMetadata = {}} = {}) {
+  const options = buildAssemblyAiNavigationOptions({sourceType, ...navigationMetadata});
+  if (!file || !outputDir || !Object.values(options).some(Boolean)) throw new Error("AssemblyAI source navigation requires a file, explicit outputDir, and at least one opt-in feature");
+  const args = [String(file), "--source-interview-navigation", "--output_dir", String(outputDir)];
+  if (options.speaker_labels) args.push("--speaker-labels");
+  if (options.entity_detection) args.push("--entity-detection");
+  if (options.auto_highlights) args.push("--key-phrases");
+  return args;
+}
+
+export async function transcribeSourceInterviewNavigation({file, outputDir, sourceType = "source-interview", navigationMetadata = {}, root = process.cwd(), runner = spawnSync} = {}) {
+  const args = buildAssemblyAiNavigationCliArgs({file, outputDir, sourceType, navigationMetadata});
+  const cli = path.join(root, "build", "tools", "transcribe_aai.mjs");
+  const result = runner(process.execPath, [cli, ...args], {cwd: root, encoding: "utf8", windowsHide: true, shell: false, timeout: 15 * 60 * 1000});
+  if (result.status !== 0) {
+    const error = new Error(`AssemblyAI source navigation adapter failed: ${String(result.stderr || result.error?.message || "unknown error").slice(0, 1200)}`);
+    error.code = "ASSEMBLYAI_SOURCE_NAVIGATION_FAILED";
+    throw error;
+  }
+  const navigationFile = path.join(outputDir, `${path.basename(file, path.extname(file))}.navigation.json`);
+  const navigation = JSON.parse(fs.readFileSync(navigationFile, "utf8"));
+  if (navigation?.kind !== "source-audio-navigation-metadata" || navigation.navigationOnly !== true) throw new Error("AssemblyAI returned a non-navigation transcript for source-audio metadata");
+  return navigation;
+}
 
 export function normalizeTranscriptTokens(text) {
   return String(text || "").toLocaleLowerCase("en").replaceAll("\u2019", "'").match(/[a-z0-9]+(?:'[a-z0-9]+)*/g) || [];
@@ -155,18 +190,25 @@ export function matchQuoteFromCaptions({ quoteText, json3 = null, vtt = null, mi
   return matchTranscriptQuote({ quoteText, words, minimumScore, paddingSeconds });
 }
 
-export async function transcribeArchiveWindow({ file, startSec, endSec, transcriber } = {}) {
+export async function transcribeArchiveWindow({ file, startSec, endSec, transcriber, sourceType = "source-interview", navigationMetadata = {}, outputDir = null, root = process.cwd(), runner = spawnSync } = {}) {
+  if (!file || !(Number(endSec) > Number(startSec))) throw new Error("archive transcription window is invalid");
+  const options = buildAssemblyAiNavigationOptions({sourceType, ...navigationMetadata});
+  const optedIn = Object.values(options).some(Boolean);
+  if (typeof transcriber !== "function" && optedIn && outputDir) {
+    const navigation = await transcribeSourceInterviewNavigation({file, outputDir, sourceType, navigationMetadata, root, runner});
+    return {...navigation, sourceWindow:{startSec:Number(startSec),endSec:Number(endSec)}};
+  }
   if (typeof transcriber !== "function") {
     const error = new Error("archive transcription requires the AssemblyAI adapter seam; no paid call is made by Phase A");
     error.code = "ARCHIVE_TRANSCRIBER_REQUIRED";
     throw error;
   }
-  if (!file || !(Number(endSec) > Number(startSec))) throw new Error("archive transcription window is invalid");
-  return transcriber({ file, startSec: Number(startSec), endSec: Number(endSec), provider: "assemblyai-v2", purpose: "sot-transcript-match" });
+  return transcriber({ file, startSec: Number(startSec), endSec: Number(endSec), provider: "assemblyai-v2", purpose: "sot-transcript-match", metadataUse: "navigation-only", ...options });
 }
 
-export async function fetchYoutubeCaptions({ videoUrl, outputDir, ytDlpPath = process.env.YT_DLP_PATH || path.join(process.cwd(), "build", "runtime", "bin", "yt-dlp.exe"), runner = spawnSync } = {}) {
+export async function fetchYoutubeCaptions({ videoUrl, outputDir, ytDlpPath = process.env.YT_DLP_PATH || path.join(process.cwd(), "build", "runtime", "bin", "yt-dlp.exe"), runner = spawnSync, cooldownRecorder = null } = {}) {
   if (!outputDir) throw new Error("caption fetch outputDir is required");
+  if (typeof cooldownRecorder !== "function") { const error = new Error("YouTube caption lookup requires a persistent cooldown recorder before network dispatch"); error.code = "SOT_COOLDOWN_HANDLER_REQUIRED"; throw error; }
   fs.mkdirSync(outputDir, { recursive: true });
   const outputTemplate = path.join(outputDir, "%(id)s.%(ext)s");
   const args = buildCaptionFetchArgs({ videoUrl, outputTemplate });
@@ -174,7 +216,13 @@ export async function fetchYoutubeCaptions({ videoUrl, outputDir, ytDlpPath = pr
   if (result.status !== 0) {
     const message = String(result.stderr || result.error?.message || "");
     const error = new Error("YouTube caption fetch failed: " + message);
-    error.code = /sign in to confirm|not a bot|429|too many requests/i.test(message) ? "YOUTUBE_COOLDOWN" : "YOUTUBE_CAPTION_FETCH_FAILED";
+    const cooldown = /sign in to confirm|not a bot|429|too many requests/i.test(message);
+    error.code = cooldown ? "YOUTUBE_COOLDOWN" : "YOUTUBE_CAPTION_FETCH_FAILED";
+    if (cooldown) {
+      const reason = /429|too many requests/i.test(message) ? "http-429" : "youtube-challenge";
+      try { await cooldownRecorder({hostClass: "youtube", sourceUrl: videoUrl, reason, text: message.slice(0, 1200), operation: "caption-lookup"}); }
+      catch (cause) { error.code = "SOT_COOLDOWN_PERSIST_FAILED"; error.cause = cause; }
+    }
     throw error;
   }
   const files = fs.readdirSync(outputDir).filter(name => /\.(?:json3|vtt)$/i.test(name)).map(name => path.join(outputDir, name));
@@ -182,4 +230,13 @@ export async function fetchYoutubeCaptions({ videoUrl, outputDir, ytDlpPath = pr
   const vtt = files.find(file => file.endsWith(".vtt"));
   if (!json3 && !vtt) return { status: "no-captions", files: [] };
   return { status: "captions", files, json3: json3 ? fs.readFileSync(json3, "utf8") : null, vtt: vtt ? fs.readFileSync(vtt, "utf8") : null };
+}
+
+export async function locateSotQuoteAndExtract({videoUrl, quoteText, captionDir, cooldownRecorder, captionFetcher = fetchYoutubeCaptions, extractor = extractSotSection, minimumScore = 0.78, paddingSeconds = 0.25, extractOptions = {}} = {}) {
+  const captions = await captionFetcher({videoUrl, outputDir: captionDir, cooldownRecorder});
+  if (captions.status !== "captions") return {status: "no-captions", reason: captions.status || "caption-fetch-empty", captions};
+  const match = matchQuoteFromCaptions({quoteText, json3: captions.json3, vtt: captions.vtt, minimumScore, paddingSeconds});
+  if (match.status !== "matched") return {status: "quote-not-located", match, captions};
+  const section = await extractor({...extractOptions, sourceUrl: videoUrl, startSec: match.startSec, endSec: match.endSec, cooldownRecorder});
+  return {status: "located-and-extracted", match, section, selection: {kind: "caption-aligned-time-window", startSec: match.startSec, endSec: match.endSec, ytDlpOption: "--download-sections"}};
 }

@@ -1,0 +1,299 @@
+/**
+ * Engine port of the director-approved HyperFrames catalog set.  The registry
+ * supplies the exact treatment id to this factory; all visible factual values
+ * remain bound in params and are validated before the fragment is emitted.
+ */
+import fs from "node:fs";
+
+const ROOT = process.cwd();
+const FONT_MANIFEST = JSON.parse(fs.readFileSync(`${ROOT}/fonts/catalog-adopted-fonts.json`, "utf8"));
+const FONT_ASSETS = FONT_MANIFEST.fonts.map(row => ({ role: "font", file: row.file, sha256: row.sha256 }));
+const FAMILY = Object.freeze({
+  annotation: new Set(["hw-arrow", "hw-box-label", "hw-callout-circle", "outline-draw", "vox-annotate", "hw-path-text", "yt-circle-pointer", "freeze-frame-dressing"]),
+  "still-camera": new Set(["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "push-in", "pull-back-reveal", "rack-focus", "camera-dolly-zoom"]),
+  "data-viz": new Set(["decline-chart", "count-up", "number-wheel", "split-flap-board", "mk-line-graph", "animated-bar-chart", "nyt-graph", "bar-chart-race", "comparison-split", "before-after-wipe"]),
+  map: new Set(["us-map-flow", "us-map"]),
+  document: new Set(["marker-highlight", "strikethrough-replace"]),
+  "archival-texture": new Set(["grain-overlay", "warm-grain", "vignette", "grade-split-reveal"]),
+  structure: new Set(["pan-stations", "scroll-camera-story", "titlecard-calm", "vignelli", "swiss-grid", "lt-side-rule", "lt-accent-underline"]),
+  "seam-transition": new Set(["cut-the-curve", "match-cut", "text-match-cut", "directional-wipe", "fade-through", "light-sweep-pass"]),
+});
+export const CATALOG_TREATMENT_IDS = Object.freeze(Object.values(FAMILY).flatMap(set => [...set]));
+const TEXT_TREATMENTS = new Set(["hw-box-label", "vox-annotate", "hw-path-text", "split-flap-board", "number-wheel", "marker-highlight", "strikethrough-replace", "titlecard-calm", "vignelli", "swiss-grid", "lt-side-rule", "lt-accent-underline"]);
+const DATA_TREATMENTS = FAMILY["data-viz"];
+const CAMERA_TREATMENTS = FAMILY["still-camera"];
+const DEPTH_TREATMENTS = new Set(["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "rack-focus", "camera-dolly-zoom"]);
+const ARCHIVAL_TREATMENTS = FAMILY["archival-texture"];
+const TRANSITIONS = FAMILY["seam-transition"];
+const NO_RECONSTRUCTION = "Illustrative reconstruction";
+const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+const number = value => typeof value === "number" && Number.isFinite(value);
+const text = value => typeof value === "string" && value.trim().length > 0;
+const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+const sha256 = /^[a-f0-9]{64}$/i;
+const REF = /^[A-Za-z0-9][A-Za-z0-9._:/-]{1,159}$/;
+
+export const PARAMS_SCHEMA = {
+  type: "object", additionalProperties: true,
+  properties: {
+    title: { type: "string", maxLength: 80 }, label: { type: "string", maxLength: 80 },
+    value: { type: "number" }, unit: { type: "string", maxLength: 24 }, date: { type: "string", maxLength: 40 },
+    target: { type: "object" }, points: { type: "array", minItems: 2, maxItems: 12 }, states: { type: "array", minItems: 2, maxItems: 2 },
+    rows: { type: "array", minItems: 2, maxItems: 12 }, source: { type: "object" }, provenance: { type: "object" },
+    geometry: { type: "object" }, depthMap: { type: "object" }, heroMoment: { type: "boolean" },
+    reconstruction: { type: "boolean" }, reconstructionLabel: { type: "string" },
+  },
+};
+
+function familyFor(id) { return Object.entries(FAMILY).find(([, ids]) => ids.has(id))?.[0] || null; }
+function sourceErrors(params, errors, { factual = true } = {}) {
+  const source = params.source || params.provenance || {};
+  if (!text(source.sourceId) || !REF.test(source.sourceId)) errors.push("source.sourceId must be a bound source record id");
+  if (!text(source.citation) || source.citation.length < 8) errors.push("source.citation must identify the factual source");
+  if (factual && !sha256.test(source.sha256 || "")) errors.push("factual source must carry a SHA-256 digest");
+  if (params.reconstruction === true && params.reconstructionLabel !== NO_RECONSTRUCTION) errors.push(`reconstructions must display the exact label ${JSON.stringify(NO_RECONSTRUCTION)}`);
+  if (params.reconstructionLabel && params.reconstructionLabel !== NO_RECONSTRUCTION) errors.push(`reconstructionLabel must be ${JSON.stringify(NO_RECONSTRUCTION)}`);
+}
+function targetErrors(target, errors) {
+  if (!target || typeof target !== "object" || Array.isArray(target)) { errors.push("target must be a source-bound normalized rectangle"); return; }
+  for (const key of ["x", "y", "w", "h"]) if (!number(target[key])) errors.push(`target.${key} must be finite`);
+  if (["x", "y", "w", "h"].every(key => number(target[key]))) {
+    if (target.x < 0 || target.y < 0 || target.w <= 0 || target.h <= 0 || target.x + target.w > 1 || target.y + target.h > 1) errors.push("target must fit inside normalized source bounds");
+  }
+}
+function validate(params, input = {}, id = "") {
+  const errors = [];
+  if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
+  const family = familyFor(id);
+  if (!family) errors.push(`unknown catalog treatment ${id}`);
+  const visibleCopy = [params.title, params.label, params.reconstructionLabel, ...(params.focusPlanes || []).map(row => row?.label), ...(params.stations || []).map(row => row?.label), ...(params.chapters || []).map(row => row?.title)].filter(text).join(" ");
+  if (TEXT_TREATMENTS.has(id) && !visibleCopy) errors.push("visible text treatment requires a bound title or label");
+  if (visibleCopy) {
+    const words = visibleCopy.split(/\s+/).filter(Boolean).length;
+    const minimumHold = Math.max(2.8, words * 60 / 150);
+    const duration = Number(input?.beat?.durationSec);
+    if (Number.isFinite(duration) && duration < minimumHold) errors.push(`visible copy requires at least ${minimumHold.toFixed(2)}s reading time`);
+    const fontSize = Number(params.fontPxAt1080 ?? 42);
+    if (!Number.isFinite(fontSize) || fontSize < 42) errors.push("visible text must be at least 42px at 1080p");
+    const safe = params.safeArea || { left: 0.08, right: 0.08, top: 0.08, bottom: 0.08 };
+    for (const key of ["left", "right", "top", "bottom"]) if (!number(safe[key]) || safe[key] < 0.06 || safe[key] > 0.18) errors.push(`safeArea.${key} must stay between 0.06 and 0.18 of frame`);
+  }
+  if (family === "annotation") { targetErrors(params.target, errors); sourceErrors(params, errors); }
+  if (id === "marker-highlight" && !(text(params.quote) || text(params.label))) errors.push("marker-highlight requires exact visible source text");
+  if (id === "strikethrough-replace" && (!text(params.quote) || !text(params.replacement))) errors.push("strikethrough-replace requires exact source text and an explicitly approved replacement");
+  if (id === "outline-draw" && (!Array.isArray(params.target?.points) || params.target.points.length < 3 || params.target.points.some(point => !Array.isArray(point) || point.length < 2 || !number(point[0]) || !number(point[1]) || point[0] < 0 || point[0] > 1 || point[1] < 0 || point[1] > 1))) errors.push("outline-draw requires a source-bound normalized target.points path");
+  if (id === "hw-path-text" && (!Array.isArray(params.pathPoints) || params.pathPoints.length < 2 || params.pathPoints.some(point => !Array.isArray(point) || point.length < 2 || !number(point[0]) || !number(point[1]) || point[0] < 0 || point[0] > 1 || point[1] < 0 || point[1] > 1))) errors.push("hw-path-text requires source-bound normalized pathPoints");
+  if (CAMERA_TREATMENTS.has(id)) {
+    const media = input?.media || {};
+    if (!text(media.file || media.sourceFile || media.path || params.imageFile)) errors.push("still-camera treatments require the currently bound image media file");
+    sourceErrors(params, errors);
+    if (DEPTH_TREATMENTS.has(id)) {
+      if (!params.depthMap || !text(params.depthMap.file) || !sha256.test(params.depthMap.sha256 || "")) errors.push("depth treatment requires a hash-bound depth map asset");
+      if (!params.depthMap || !number(params.depthMap.maskConfidence) || params.depthMap.maskConfidence < 0.9) errors.push("depth treatment requires maskConfidence >= 0.9");
+      if (!text(params.foregroundFile) || !sha256.test(params.foregroundSha256 || "")) errors.push("depth treatment requires a hash-bound foreground cutout");
+    }
+    if (id === "rack-focus" && (!Array.isArray(params.focusPlanes) || params.focusPlanes.length !== 2 || params.focusPlanes.some(row => !text(row?.label) || row.sourceId !== params.source?.sourceId))) errors.push("rack-focus requires two focus-plane labels bound to the reviewed image source");
+    if (id === "camera-dolly-zoom" && !(params.heroMoment === true || input?.beat?.heroMoment === true)) errors.push("camera-dolly-zoom is restricted to an explicitly approved hero moment");
+  }
+  if (DATA_TREATMENTS.has(id)) {
+    sourceErrors(params, errors);
+    const values = id === "bar-chart-race" ? params.frames?.at(-1)?.rows || [] : Array.isArray(params.points) ? params.points : Array.isArray(params.rows) ? params.rows : [];
+    if (id === "bar-chart-race") {
+      if (!Array.isArray(params.frames) || params.frames.length < 2 || params.frames.length > 4) errors.push("bar-chart-race requires two to four dated source-bound frames");
+      const labels = params.frames?.[0]?.rows?.map(row => row.label) || [];
+      if (!labels.length || labels.length > 6) errors.push("bar-chart-race frames must contain one to six stable series");
+      for (const [index, frame] of (params.frames || []).entries()) {
+        if (!text(frame?.date) || frame.dateSourceId !== params.source?.dateSourceId || !Array.isArray(frame.rows) || frame.rows.length !== labels.length) errors.push(`bar-chart-race frame ${index + 1} needs a date source id and the stable series set`);
+        else if (frame.rows.some((row, rowIndex) => row.label !== labels[rowIndex] || !number(row.value) || !text(row.unit) || !text(row.sourceId))) errors.push(`bar-chart-race frame ${index + 1} has unbound or inconsistent series rows`);
+      }
+    }
+    if (id === "before-after-wipe") {
+      if (!Array.isArray(params.states) || params.states.length !== 2) errors.push("before-after-wipe requires exactly two dated source image states");
+      for (const [index, state] of (params.states || []).entries()) if (!text(state?.file) || !sha256.test(state?.sha256 || "") || !text(state?.label) || !text(state?.date) || !text(state?.dateSourceId) || !text(state?.sourceId) || !text(state?.citation) || state.citation.length < 8) errors.push(`before-after state ${index + 1} requires a local hash-bound image, label, date, dateSourceId, sourceId and citation`);
+      if (params.samePlaceAndAngle !== true) errors.push("before-after-wipe must prove the same place and camera angle");
+    } else if (!values.length || values.length < 2) errors.push("data treatment requires at least two source-bound rows");
+    if (["mk-line-graph", "nyt-graph", "decline-chart"].includes(id) && values.length > 6) errors.push(`${id} supports at most six readable data points per treatment`);
+    if (["animated-bar-chart", "split-flap-board"].includes(id) && values.length > 8) errors.push(`${id} supports at most eight readable rows per treatment`);
+    if (["count-up", "number-wheel"].includes(id) && (!number(params.value) || !text(params.unit))) errors.push("numeric treatment requires a value and visible unit");
+    for (const [index, row] of values.entries()) {
+      if (!text(row?.label)) errors.push(`data row ${index + 1} requires a visible label`);
+      if (!number(row?.value)) errors.push(`data row ${index + 1} requires a finite numeric value`);
+      if (!text(row?.unit || params.unit)) errors.push(`data row ${index + 1} requires a unit`);
+      if (!text(row?.sourceId)) errors.push(`data row ${index + 1} requires its own bound source id`);
+      if (row?.date !== undefined && !text(row.dateSourceId || params.source?.dateSourceId)) errors.push(`data row ${index + 1} date requires a source id`);
+    }
+  }
+  if (family === "map") {
+    sourceErrors(params, errors);
+    if (!params.geometry || !Array.isArray(params.geometry.outline) || params.geometry.outline.length < 3) errors.push("map requires source-bound geometry.outline; the renderer never invents geographic geometry");
+    if (!text(params.geometry?.sourceId) || !sha256.test(params.geometry?.sha256 || "")) errors.push("map geometry must carry sourceId and SHA-256 provenance");
+    const requiredCoordinates = id === "us-map-flow" ? 2 : 1;
+    if (!Array.isArray(params.geometry?.coordinates) || params.geometry.coordinates.length < requiredCoordinates) errors.push(`${id} requires at least ${requiredCoordinates} source-bound coordinates`);
+    if (Array.isArray(params.geometry?.coordinates) && params.geometry.coordinates.some(point => !Array.isArray(point) || point.length < 2 || !number(point[0]) || !number(point[1]) || point[0] < 0 || point[0] > 1 || point[1] < 0 || point[1] > 1)) errors.push("map coordinates must be normalized source-bound [x,y] points in 0..1");
+    if (id === "us-map-flow" && (!text(params.origin) || !text(params.destination))) errors.push("us-map-flow requires bound origin and destination labels");
+  }
+  if (family === "document") { targetErrors(params.target, errors); sourceErrors(params, errors); if (!text(params.quote || params.label)) errors.push("document treatment requires an exact source-text quote or label"); }
+  if (family === "archival-texture") {
+    sourceErrors(params, errors);
+    const sourceType = String(params.source?.sourceType || input?.media?.sourceType || "").toLowerCase();
+    if (!/archiv|histor|document|photo/.test(sourceType)) errors.push("archival texture treatments require a reviewed archival/document source class");
+    if (id === "grade-split-reveal") {
+      if (!Array.isArray(params.states) || params.states.length !== 2 || params.states.some(row => !text(row?.file) || !sha256.test(row?.sha256 || "") || !text(row?.label) || !text(row?.sourceId) || !text(row?.citation))) errors.push("grade-split-reveal requires two hash-bound, labelled source-derived grade plates");
+      if (params.sameSourceId !== params.source?.sourceId) errors.push("grade-split-reveal states must bind to the same reviewed source id");
+    }
+  }
+  if (family === "structure") {
+    if (!text(params.title || params.label)) errors.push("structure treatment requires a bound title or label");
+    if (id === "pan-stations") {
+      sourceErrors(params, errors);
+      if (!Array.isArray(params.stations) || params.stations.length < 2 || params.stations.length > 5 || params.stations.some(row => !text(row?.label) || row.sourceId !== params.source?.sourceId || !text(row?.citation) || !number(row?.x) || !number(row?.y) || row.x < 0 || row.x > 1 || row.y < 0 || row.y > 1)) errors.push("pan-stations requires two to five source-bound labels and normalized positions");
+    }
+    if (id === "scroll-camera-story") {
+      sourceErrors(params, errors);
+      if (!Array.isArray(params.chapters) || params.chapters.length < 2 || params.chapters.length > 5 || params.chapters.some(row => !text(row?.title) || !text(row?.sourceId) || !text(row?.citation) || !text(row?.file) || !sha256.test(row?.sha256 || ""))) errors.push("scroll-camera-story requires two to five hash-bound, source-cited chapter panels");
+      const hold = (params.chapters || []).length * 2.8;
+      if (Number(input?.beat?.durationSec) > 0 && Number(input.beat.durationSec) < hold) errors.push(`scroll-camera-story needs ${hold.toFixed(1)}s to hold each chapter label`);
+    }
+    if (id === "lt-side-rule" || id === "lt-accent-underline") {
+      if (!text(params.place || params.date)) errors.push("place/date lower third requires a bound place or date");
+      sourceErrors(params, errors);
+    }
+  }
+  if (TRANSITIONS.has(id)) {
+    const seam = params.seam || {};
+    if (!text(seam.incomingBeatId) || !text(seam.outgoingBeatId)) errors.push("transition treatment requires exact incoming/outgoing beat ids");
+    if (!text(seam.matchAxis) || !["x", "y", "scale", "text", "direction"].includes(seam.matchAxis)) errors.push("transition requires an approved matchAxis");
+    if (!number(seam.transitionWindowSec) || seam.transitionWindowSec < 0.25 || seam.transitionWindowSec > 0.8) errors.push("transitionWindowSec must stay between 0.25 and 0.8 seconds");
+    if (["cut-the-curve", "directional-wipe"].includes(id) && (seam.motionAligned !== true || !number(seam.speedRatio) || seam.speedRatio < 0.8 || seam.speedRatio > 1.25)) errors.push("motion seam requires explicit alignment and a matched 0.8–1.25 speed ratio");
+    if (["match-cut", "text-match-cut"].includes(id) && !text(seam.matchEvidence)) errors.push("match cut requires evidence describing the exact shared visual axis");
+    if (id === "text-match-cut" && (seam.textMatch !== true || !text(seam.exactText))) errors.push("text-match-cut requires the exact repeated source-bound text");
+    if (id === "cut-the-curve" && (!number(seam.cutAtMotionFraction) || seam.cutAtMotionFraction < 0.35 || seam.cutAtMotionFraction > 0.75)) errors.push("cut-the-curve must cut mid-motion between 35% and 75% of the source move");
+    if (id === "fade-through" && !text(seam.resetReason)) errors.push("fade-through requires a clear time/place reset reason");
+    if (id === "light-sweep-pass" && params.sparingApproval !== true) errors.push("light-sweep-pass requires explicit sparingApproval from the storyboard contract");
+  }
+  if (params.date && !text(params.source?.dateSourceId || params.provenance?.dateSourceId)) errors.push("visible date requires source.dateSourceId");
+  if (Array.isArray(params.states)) {
+    const words = params.states.flatMap(state => [state?.label, state?.date]).filter(text).join(" ").split(/\s+/).filter(Boolean).length;
+    if (words && Number(input?.beat?.durationSec) > 0 && Number(input.beat.durationSec) < Math.max(2.8, words * 60 / 150)) errors.push("state labels and dates need a minimum 2.8 second read hold");
+  }
+  if (params.reconstruction === true && params.reconstructionLabel !== NO_RECONSTRUCTION) errors.push(`reconstructions must display the exact label ${JSON.stringify(NO_RECONSTRUCTION)}`);
+  return { valid: errors.length === 0, errors: [...new Set(errors)] };
+}
+
+function sourceMedia(input, params) {
+  const raw = input?.media?.file || input?.media?.sourceFile || input?.media?.path || params.imageFile;
+  return text(raw) ? `<img class="catalog-photo" src="${esc(raw)}" alt=""/>` : "";
+}
+function visibleLabel(params) { return String(params.label || params.title || params.quote || ""); }
+function valuesOf(params) { return Array.isArray(params.points) ? params.points : Array.isArray(params.rows) ? params.rows : []; }
+function renderSvg(id, params, palette) {
+  const gold = palette.signal, paper = palette.paper, ink = palette.ink, muted = palette.muted;
+  const label = esc(visibleLabel(params));
+  if (FAMILY.annotation.has(id) || FAMILY.document.has(id)) {
+    const b = params.target || { x: 0.38, y: 0.34, w: 0.22, h: 0.2 };
+    const x = Math.round(b.x * 1920), y = Math.round(b.y * 1080), w = Math.round(b.w * 1920), h = Math.round(b.h * 1080);
+    const points = params.target?.points;
+    const shape = id === "outline-draw" && Array.isArray(points) ? `<polygon class="catalog-draw-path" points="${points.map(point => `${Math.round(point[0] * 1920)},${Math.round(point[1] * 1080)}`).join(" ")}"/>` : /circle|pointer/.test(id) ? `<ellipse class="catalog-draw-path" cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2 + 18}" ry="${h / 2 + 18}"/>` : id === "marker-highlight" ? `<rect class="catalog-draw-path" x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${gold}" fill-opacity=".28"/>` : `<rect class="catalog-draw-path" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>`;
+    const line = `<path d="M ${x + w / 2} ${y} L ${x + w / 2 + 96} ${Math.max(108, y - 90)}"/>`;
+    if (id === "hw-path-text" && Array.isArray(params.pathPoints)) {
+      const d = params.pathPoints.map((point, index) => `${index ? "L" : "M"} ${Math.round(point[0] * 1920)} ${Math.round(point[1] * 1080)}`).join(" ");
+      return `<svg viewBox="0 0 1920 1080"><defs><path id="catalog-path" d="${d}"/></defs><path d="${d}" fill="none" stroke="${gold}" stroke-width="6"/><text><textPath href="#catalog-path" startOffset="20%">${label}</textPath></text></svg>`;
+    }
+    if (id === "strikethrough-replace") return `<svg viewBox="0 0 1920 1080"><text x="${x}" y="${y + 80}">${esc(params.quote)}</text><path d="M${x} ${y + 60} H${x + w}" stroke="${gold}" stroke-width="8"/><text x="${x}" y="${y + 180}">${esc(params.replacement)}</text></svg>`;
+    return `<svg viewBox="0 0 1920 1080" aria-hidden="true"><g fill="none" stroke="${gold}" stroke-width="8">${shape}${id.includes("arrow") || id.includes("pointer") || id.includes("path") ? line : ""}</g><text x="${Math.max(154, Math.min(1510, x + w + 108))}" y="${Math.max(146, y - 44)}">${label}</text></svg>`;
+  }
+  if (DATA_TREATMENTS.has(id)) {
+    if (["count-up", "number-wheel"].includes(id)) return `<svg viewBox="0 0 1920 1080" aria-hidden="true"></svg>`;
+    const values = valuesOf(params); const rows = values.length ? values : [{ label: params.label || "Bound total", value: params.value, unit: params.unit, sourceId: params.source?.sourceId }, { label: "Reference", value: Math.max(1, Number(params.value) * .72), unit: params.unit, sourceId: params.source?.sourceId }];
+    const max = Math.max(...(id === "bar-chart-race" ? params.frames.flatMap(frame => frame.rows) : rows).map(row => Math.abs(Number(row.value) || 0)), 1);
+    if (id === "bar-chart-race") return `<svg viewBox="0 0 1920 1080"><text class="title" x="240" y="172">${label}</text>${params.frames.map((frame, frameIndex) => `<g class="catalog-race-frame catalog-race-frame-${frameIndex}" opacity="${frameIndex === 0 ? 1 : 0}"><text class="row-value" x="240" y="236">${esc(frame.date)}</text>${frame.rows.map((row, i) => { const y=300+i*92, width=clamp(Math.abs(Number(row.value)||0)/max*780,10,780);return `<text class="row-label" x="260" y="${y+27}">${esc(row.label)}</text><rect x="560" y="${y}" width="${width}" height="50" rx="4" fill="${i%2?muted:gold}"/><text class="row-value" x="${Math.min(1390,574+width)}" y="${y+35}">${esc(`${row.value} ${row.unit}`)}</text>`;}).join("")}</g>`).join("")}<text class="source" x="240" y="940">SOURCE | ${esc(params.source?.sourceId || "")}</text></svg>`;
+    if (["mk-line-graph", "nyt-graph", "decline-chart"].includes(id)) {
+      const step = 1300 / Math.max(1, rows.length - 1);
+      const coords = rows.map((row, i) => `${Math.round(270 + i * step)},${760 - (Number(row.value) || 0) / max * 420}`).join(" ");
+      const labels = rows.map((row, i) => `<text class="row-label" text-anchor="middle" x="${Math.round(270 + i * step)}" y="820">${esc(row.label)}</text><circle cx="${Math.round(270 + i * step)}" cy="${760 - (Number(row.value) || 0) / max * 420}" r="10" fill="${gold}"/>`).join("");
+      return `<svg viewBox="0 0 1920 1080"><text class="title" x="240" y="172">${label}</text><path d="M240 770 H1700" stroke="${muted}" stroke-width="3"/><polyline points="${coords}" fill="none" stroke="${gold}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>${labels}<text class="source" x="240" y="940">${esc(params.unit || "")} · SOURCE ${esc(params.source?.sourceId || "")}</text></svg>`;
+    }
+    if (id === "split-flap-board") return `<svg viewBox="0 0 1920 1080"><text class="title" x="240" y="172">${label}</text>${rows.slice(0, 6).map((row, i) => { const y=250+i*112;return `<text class="row-label" x="250" y="${y+48}">${esc(row.label)}</text><rect x="800" y="${y}" width="680" height="76" rx="5" fill="${ink}" stroke="${muted}" stroke-width="3"/><text class="row-value" x="840" y="${y+52}">${esc(`${row.value} ${row.unit||params.unit||""}`.trim())}</text>`; }).join("")}<text class="source" x="240" y="940">SOURCE · ${esc(params.source?.sourceId || "")}</text></svg>`;
+    if (id === "comparison-split") return `<svg viewBox="0 0 1920 1080"><text class="title" x="240" y="172">${label}</text>${rows.slice(0, 2).map((row, i) => {const x=i?1010:250;return `<rect x="${x}" y="280" width="650" height="540" fill="${i?muted:gold}" opacity=".18" stroke="${i?muted:gold}" stroke-width="4"/><text class="row-label" x="${x+40}" y="390">${esc(row.label)}</text><text class="comparison-value" x="${x+40}" y="570">${esc(String(row.value))}</text><text class="row-value" x="${x+40}" y="660">${esc(row.unit||params.unit||"")}</text>`;}).join("")}<text class="source" x="240" y="940">SOURCE · ${esc(params.source?.sourceId || "")}</text></svg>`;
+    const bars = rows.slice(0, 8).map((row, i) => { const y = 270 + i * 92, width = clamp(Math.abs(Number(row.value) || 0) / max * 780, 10, 780); return `<text class="row-label" x="260" y="${y + 27}">${esc(row.label)}</text><rect class="catalog-chart-bar" x="560" y="${y}" width="${width}" height="50" rx="4" fill="${i % 2 ? muted : gold}"/><text class="row-value" x="${Math.min(1390, 574 + width)}" y="${y + 35}">${esc(`${row.value ?? ""} ${row.unit || params.unit || ""}`.trim())}</text>`; }).join("");
+    return `<svg viewBox="0 0 1920 1080"><text class="title" x="240" y="172">${label}</text>${bars}<text class="source" x="240" y="940">SOURCE · ${esc(params.source?.sourceId || params.provenance?.sourceId || "")}</text></svg>`;
+  }
+  if (FAMILY.map.has(id)) {
+    const points = params.geometry.coordinates;
+    const coords = points.map(point => `${Math.round(Number(point[0]) * 1500 + 210)},${Math.round(Number(point[1]) * 700 + 170)}`).join(" ");
+    const outline = (params.geometry?.outline || []).map(point => `${Math.round(Number(point[0]) * 1500 + 210)},${Math.round(Number(point[1]) * 700 + 170)}`).join(" ");
+    const dots = points.map((point, index) => `<circle cx="${Math.round(Number(point[0]) * 1500 + 210)}" cy="${Math.round(Number(point[1]) * 700 + 170)}" r="${index === 0 ? 20 : 14}"/>`).join("");
+    return `<svg viewBox="0 0 1920 1080"><polygon points="${outline}" fill="${paper}" opacity=".08" stroke="${muted}" stroke-width="4"/><polyline points="${coords}" fill="none" stroke="${gold}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>${dots}<text class="title" x="220" y="900">${label}</text><text class="source" x="220" y="960">SOURCE · ${esc(params.geometry?.sourceId || "")}</text></svg>`;
+  }
+  if (FAMILY["still-camera"].has(id)) return `<svg viewBox="0 0 1920 1080" aria-hidden="true"></svg>`;
+  if (FAMILY.structure.has(id)) {
+    const place = esc(params.place || ""), date = esc(params.date || "");
+    if (id === "pan-stations") return `<svg viewBox="0 0 1920 1080"><text class="title" x="220" y="150">${label}</text><path d="M${params.stations.map(row => `${Math.round(row.x * 1500 + 210)},${Math.round(row.y * 700 + 500)}`).join(" L")}" fill="none" stroke="${muted}" stroke-width="5"/>${params.stations.map(row => `<circle cx="${Math.round(row.x * 1500 + 210)}" cy="${Math.round(row.y * 700 + 500)}" r="18" fill="${gold}"/><text x="${Math.round(row.x * 1500 + 210)}" y="${Math.round(row.y * 700 + 440)}" text-anchor="middle">${esc(row.label)}</text>`).join("")}<text class="source" x="220" y="960">SOURCE Â· ${esc(params.source?.sourceId || "")}</text></svg>`;
+    if (id === "scroll-camera-story") return `<svg viewBox="0 0 1920 1080"><defs><clipPath id="story-window"><rect x="220" y="180" width="1480" height="700"/></clipPath></defs><g class="catalog-story-track" clip-path="url(#story-window)">${params.chapters.map((row, index) => `<g class="catalog-story-panel" transform="translate(0 ${index * 720})"><image href="${esc(row.file)}" x="220" y="180" width="1480" height="680" preserveAspectRatio="xMidYMid slice"/><rect x="220" y="730" width="1480" height="130" fill="${ink}" opacity=".88"/><text x="270" y="815">${esc(row.title)}</text><text class="source" x="1400" y="815">${esc(row.sourceId)}</text></g>`).join("")}</g><text class="title" x="220" y="150">${label}</text></svg>`;
+    const band = id === "swiss-grid" ? `<path d="M 220 220 H 1700 M 220 300 H 1700 M 220 820 H 1700" stroke="${muted}" stroke-width="2"/><path d="M220 300 H760" stroke="${gold}" stroke-width="6"/>` : id === "vignelli" || id === "lt-side-rule" ? `<rect x="220" y="200" width="12" height="660" fill="${gold}"/>` : id === "lt-accent-underline" ? `<path d="M250 570 H920" stroke="${gold}" stroke-width="8"/>` : "";
+    return `<svg viewBox="0 0 1920 1080">${band}<text class="title" x="250" y="500">${label}</text><text class="source" x="250" y="620">${place}${date ? ` · ${date}` : ""}</text></svg>`;
+  }
+  if (FAMILY["archival-texture"].has(id)) return `<svg viewBox="0 0 1920 1080"><defs><radialGradient id="edge"><stop offset="58%" stop-color="transparent"/><stop offset="100%" stop-color="${ink}" stop-opacity=".52"/></radialGradient><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="2" stitchTiles="stitch"/></filter></defs><rect width="1920" height="1080" fill="url(#edge)"/>${id === "grain-overlay" || id === "warm-grain" ? `<rect width="1920" height="1080" filter="url(#grain)" opacity="${id === "warm-grain" ? ".075" : ".045"}"/>` : ""}<path d="M0 860 Q480 770 960 840 T1920 780" fill="none" stroke="${id === "warm-grain" ? gold : paper}" opacity="${id === "warm-grain" ? ".12" : ".045"}" stroke-width="180"/></svg>`;
+  if (id === "fade-through") return `<svg viewBox="0 0 1920 1080"><rect width="1920" height="1080" fill="${ink}"/><path d="M0 840 Q480 730 960 820 T1920 760" fill="none" stroke="${muted}" stroke-width="180" opacity=".22"/><path d="M0 420 H1920" stroke="${gold}" stroke-width="3" opacity=".55"/></svg>`;
+  if (TRANSITIONS.has(id)) return `<svg viewBox="0 0 1920 1080"><path class="seam-shape" d="M-240 0 H180 L2160 1080 H1740 Z" fill="${id === "light-sweep-pass" ? paper : gold}" opacity="${id === "light-sweep-pass" ? ".72" : ".9"}"/></svg>`;
+  return `<svg viewBox="0 0 1920 1080"><rect x="210" y="170" width="1500" height="740" fill="${paper}" opacity=".05" stroke="${muted}" stroke-width="3"/><text class="title" x="250" y="470">${label}</text><text class="source" x="250" y="570">${esc(params.unit || "")}</text></svg>`;
+}
+
+function renderFor(id, input = {}) {
+  const params = input.params || {};
+  const look = input.look || {};
+  const palette = look.palette || {};
+  const colors = { ink: palette.ink || "#071A2B", paper: palette.paper || "#E7F2F5", muted: palette.muted || "#6B8794", signal: palette.signal || "#F2A900" };
+  const duration = Math.max(.1, Number(input.beat?.durationSec) || 4);
+  const imageTreatment = FAMILY.annotation.has(id) || CAMERA_TREATMENTS.has(id) || FAMILY.document.has(id) || ARCHIVAL_TREATMENTS.has(id) || id === "lt-side-rule" || id === "lt-accent-underline";
+  const photo = imageTreatment ? sourceMedia(input, params) : "";
+  const foreground = text(params.foregroundFile) ? `<img class="catalog-foreground" src="${esc(params.foregroundFile)}" alt=""/>` : "";
+  const svg = renderSvg(id, params, colors);
+  const label = visibleLabel(params);
+  const focusLayers = id === "rack-focus" ? `<div class="catalog-focus-label catalog-focus-label-0">${esc(params.focusPlanes[0].label)}</div><div class="catalog-focus-label catalog-focus-label-1">${esc(params.focusPlanes[1].label)}</div>` : "";
+  const textSource = [params.source?.sourceId, params.source?.citation].filter(text).join(" · ");
+  const stateLayers = Array.isArray(params.states) ? `<div class="catalog-state-compare">${params.states.map((state, index) => `<div class="catalog-state catalog-state-${index}"><img src="${esc(state.file)}" alt=""/><span>${esc(state.label)} · ${esc(state.date || "")}</span></div>`).join("")}<div class="catalog-wipe-line"></div></div>` : "";
+  const counter = ["count-up", "number-wheel"].includes(id) ? `<div class="catalog-counter"><span class="catalog-value">0</span><span class="catalog-unit">${esc(params.unit || "")}</span><span class="catalog-counter-label">${label}</span></div>` : "";
+  const labelOverlay = CAMERA_TREATMENTS.has(id) || (ARCHIVAL_TREATMENTS.has(id) && id !== "grade-split-reveal");
+  const html = `<div class="catalog-adopted catalog-${esc(familyFor(id))}" data-treatment="${id}" data-family="${familyFor(id)}" data-source-id="${esc(params.source?.sourceId || "")}" data-provenance="${esc(textSource)}">${photo}${foreground}<div class="catalog-art">${svg}</div>${stateLayers}${focusLayers}${counter}${label && labelOverlay ? `<div class="catalog-label">${esc(label)}</div>` : ""}${params.reconstruction === true ? `<div class="catalog-reconstruction">${esc(params.reconstructionLabel)}</div>` : ""}</div>`;
+  const motion = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.02,x:0,y:0" : "scale:1.12,x:0,y:0" : TRANSITIONS.has(id) ? "x:0" : "opacity:1";
+  const from = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.12,x:0,y:0" : "scale:1.02,x:0,y:0" : TRANSITIONS.has(id) ? "x:-1200" : "opacity:0";
+  const cameraTimeline = CAMERA_TREATMENTS.has(id) ? id === "rack-focus"
+    ? `tl.fromTo('#catalog-${id} .catalog-photo',{filter:'blur(0px)'},{filter:'blur(5px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{filter:'blur(5px)'},{filter:'blur(0px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-0',{opacity:1},{opacity:.25,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-1',{opacity:.25},{opacity:1,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+    : id === "parallax-zoom" || id === "parallax-unzoom" || id === "camera-rig-depth-stack" || id === "camera-dolly-zoom"
+      ? `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${id === "parallax-unzoom" ? 1.1 : 1.02}},{scale:${id === "parallax-unzoom" ? 1.02 : 1.1},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${id === "parallax-unzoom" ? 1.18 : 1.02}},{scale:${id === "parallax-unzoom" ? 1.02 : id === "camera-dolly-zoom" ? 1.02 : 1.18},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+      : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${id === "pull-back-reveal" ? 1.12 : 1.02}},{scale:${id === "pull-back-reveal" ? 1.02 : 1.12},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+    : "";
+  const timeline = id === "fade-through"
+    ? `tl.fromTo('#catalog-${id}',{opacity:0},{opacity:.96,duration:${(duration / 2).toFixed(3)},ease:'power1.in'},t0);tl.to('#catalog-${id}',{opacity:0,duration:${(duration / 2).toFixed(3)},ease:'power1.out'},t0+${(duration / 2).toFixed(3)});`
+    : id === "scroll-camera-story" ? `tl.fromTo('#catalog-${id} .catalog-story-track',{y:0},{y:${-720 * ((params.chapters?.length || 1) - 1)},duration:${duration.toFixed(3)},ease:'none'},t0);`
+    : id === "pan-stations" ? `tl.fromTo('#catalog-${id} .catalog-art svg',{x:120},{x:-120,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+    : id === "before-after-wipe" || id === "grade-split-reveal" ? `tl.fromTo('#catalog-${id} .catalog-state-1',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+    : id === "count-up" ? `{const w69count_${id.replaceAll("-", "_")}={v:0};tl.to(w69count_${id.replaceAll("-", "_")},{v:${Number(params.value)},duration:${duration.toFixed(3)},ease:'power1.out',onUpdate:function(){const e=document.querySelector('#catalog-${id} .catalog-value');if(e)e.textContent=Math.round(w69count_${id.replaceAll("-", "_")}.v).toLocaleString();}},t0);}`
+    : id === "number-wheel" ? `{const w69wheel_${id.replaceAll("-", "_")}={v:0};tl.to(w69wheel_${id.replaceAll("-", "_")},{v:${Number(params.value)},duration:${duration.toFixed(3)},ease:'power1.out',onUpdate:function(){const e=document.querySelector('#catalog-${id} .catalog-value');if(e)e.textContent=Math.round(w69wheel_${id.replaceAll("-", "_")}.v).toLocaleString();}},t0);}`
+    : id === "bar-chart-race" ? `${params.frames.slice(1).map((frame, index) => { const previous = index, current = index + 1, at = (duration * current / params.frames.length).toFixed(3); return `tl.to('#catalog-${id} .catalog-race-frame-${previous}',{autoAlpha:0,duration:.18},t0+${at});tl.to('#catalog-${id} .catalog-race-frame-${current}',{autoAlpha:1,duration:.18},t0+${at});`; }).join("")}`
+    : ["animated-bar-chart", "bar-chart-race"].includes(id) ? `tl.fromTo('#catalog-${id} .catalog-chart-bar',{scaleX:0,transformOrigin:'left center'},{scaleX:1,duration:${Math.max(1.5, duration - .7).toFixed(3)},stagger:.18,ease:'power1.out'},t0);`
+    : ["mk-line-graph", "nyt-graph", "decline-chart"].includes(id) ? `tl.fromTo('#catalog-${id} .catalog-line-path',{strokeDasharray:5000,strokeDashoffset:5000},{strokeDashoffset:0,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+    : CAMERA_TREATMENTS.has(id) ? cameraTimeline
+    : `tl.fromTo('#catalog-${id}',{${from}},{${motion},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`;
+  const css = `@font-face{font-family:'Inter WD';src:url(fonts/Inter-Variable-400-600-v20-latin.woff2) format('woff2');font-weight:400 600;font-display:swap}@font-face{font-family:'Barlow Condensed WD';src:url(fonts/BarlowCondensed-SemiBold-v13-latin.woff2) format('woff2');font-weight:600;font-display:swap}@font-face{font-family:'IBM Plex Sans WD';src:url(fonts/IBMPlexSans-Variable-400-600-v23-latin.woff2) format('woff2');font-weight:400 600;font-display:swap}@font-face{font-family:'IBM Plex Mono WD';src:url(fonts/IBMPlexMono-Regular-v20-latin.woff2) format('woff2');font-weight:400;font-display:swap}.catalog-adopted{position:absolute;inset:0;overflow:hidden;background:${colors.ink};color:${colors.paper};font-family:'Inter WD',Inter,'IBM Plex Sans WD',sans-serif}.catalog-photo,.catalog-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.catalog-foreground{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.025)}.catalog-art svg{width:100%;height:100%}.catalog-art text{font-family:'Inter WD',Inter,'IBM Plex Sans WD',sans-serif;fill:${colors.paper};font-size:42px;font-weight:600}.catalog-art text.title{font-family:'Barlow Condensed WD','Barlow Condensed',sans-serif;font-size:80px;letter-spacing:.015em}.catalog-art text.source,.catalog-art text.row-label,.catalog-art text.row-value{font-family:'IBM Plex Mono WD','IBM Plex Mono',monospace;font-size:42px}.catalog-art text.comparison-value{font-family:'IBM Plex Mono WD','IBM Plex Mono',monospace;font-size:92px;fill:${colors.paper}}.catalog-art .row-label{fill:${colors.paper}}.catalog-label{position:absolute;left:8%;right:8%;bottom:10%;font-size:42px;line-height:1.15;font-weight:600;color:${colors.paper};text-shadow:0 2px 12px ${colors.ink}}.catalog-reconstruction{position:absolute;right:8%;top:8%;padding:12px 18px;border:2px solid ${colors.signal};font:26px 'IBM Plex Mono WD',monospace;background:${colors.ink};color:${colors.paper}}.catalog-counter{position:absolute;inset:18% 8%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}.catalog-value{font:600 180px 'Barlow Condensed WD','Barlow Condensed',sans-serif;color:${colors.signal}}.catalog-unit,.catalog-counter-label{font:600 48px 'Inter WD',Inter,sans-serif;color:${colors.paper}}.catalog-state-compare{position:absolute;inset:0;overflow:hidden}.catalog-state{position:absolute;inset:0}.catalog-state img{width:100%;height:100%;object-fit:cover}.catalog-state-1{clip-path:inset(0 50% 0 0)}.catalog-state span{position:absolute;left:8%;bottom:10%;font:600 42px 'IBM Plex Mono WD',monospace;background:${colors.ink};padding:10px 16px}.catalog-state-1 span{left:auto;right:8%}.catalog-wipe-line{position:absolute;left:50%;top:0;bottom:0;width:5px;background:${colors.signal}}.catalog-seam-transition{background:transparent}.catalog-seam-transition .catalog-art{pointer-events:none}`;
+  const assets = [...FONT_ASSETS];
+  const sourceFile = input?.media?.file || input?.media?.sourceFile || input?.media?.path || params.imageFile;
+  if (text(sourceFile) && !/^(https?:|data:)/i.test(sourceFile)) assets.push({ role: "reviewed-source", file: sourceFile, ...(input?.media?.sha256 ? { sha256: input.media.sha256 } : {}) });
+  if (text(params.depthMap?.file)) assets.push({ role: "depth-map", file: params.depthMap.file, sha256: params.depthMap.sha256 });
+  if (text(params.foregroundFile)) assets.push({ role: "foreground-cutout", file: params.foregroundFile, sha256: params.foregroundSha256 });
+  for (const [index, state] of (params.states || []).entries()) if (text(state?.file)) assets.push({ role: `source-state-${index + 1}`, file: state.file, sha256: state.sha256 });
+  for (const [index, chapter] of (params.chapters || []).entries()) if (text(chapter?.file)) assets.push({ role: `story-chapter-${index + 1}`, file: chapter.file, sha256: chapter.sha256 });
+  const treatmentCss = `.catalog-reconstruction{font-size:42px;line-height:1.1}.catalog-grade-split-reveal .catalog-state-0 img{filter:sepia(.22) saturate(.72) contrast(.94)}.catalog-grade-split-reveal .catalog-state-1 img{filter:saturate(1.08) contrast(1.06)}#catalog-number-wheel .catalog-value{font-family:'IBM Plex Mono WD',monospace;padding:.04em .14em;border:3px solid ${colors.muted};background:linear-gradient(180deg,${colors.ink} 0%,${colors.muted} 48%,${colors.ink} 52%,${colors.ink} 100%);letter-spacing:.1em}.catalog-focus-label{position:absolute;top:9%;max-width:40%;padding:10px 16px;background:${colors.ink};border:2px solid ${colors.muted};font:600 42px 'IBM Plex Mono WD',monospace;z-index:4}.catalog-focus-label-0{left:8%}.catalog-focus-label-1{right:8%;text-align:right}.catalog-story-track{will-change:transform}`;
+  return { html: html.replace(`data-treatment="${id}"`, `id="catalog-${id}" data-treatment="${id}"`), css: `${css}\n${treatmentCss}`, timeline, assets, qa: { expectText: [label, ...(params.reconstruction === true ? [NO_RECONSTRUCTION] : [])].filter(Boolean), expectElements: ["svg", `data-family=${familyFor(id)}`] } };
+}
+
+export function createCatalogAdoptedRenderer(treatment) {
+  if (!treatment || !CATALOG_TREATMENT_IDS.includes(treatment.id)) throw new Error(`unknown director-approved catalog item ${treatment?.id}`);
+  const id = treatment.id;
+  return { TREATMENT_ID: id, PARAMS_SCHEMA, validateParams: (params, input) => validate(params, input, id), render: input => renderFor(id, input) };
+}
+
+export function validateCatalogAdoptedParams(id, params, input = {}) { return validate(params, input, id); }
+export function catalogTreatmentFamily(id) { return familyFor(id); }
+export function catalogTreatmentIds() { return [...CATALOG_TREATMENT_IDS]; }

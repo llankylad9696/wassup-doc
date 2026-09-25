@@ -151,6 +151,8 @@
       "pagination": "one bounded c<=100 page; use fa facets and dates rather than deep paging; no paging beyond result 100000",
       "rateLimit": {"officialRequestsPerMinute": 20, "safeRequestsPerMinute": 15, "cooldownSeconds": 3600, "docsUrl": "https://www.loc.gov/apis/json-and-yaml/working-within-limits/"},
       "directMedia": "result image_url resolved to tile.loc.gov image-services/iiif/.../full/pct:100/0/default.jpg or largest storage-services image; item detail only after final selection",
+      "derivativeService": "tile.loc.gov IIIF info.json and region/size/rotation/quality crop URL",
+      "documentTextService": "tile.loc.gov/text-services/word-coordinates-service with full_text=1 and optional q/relevant_snippet=1",
       "rightsPolicy": "preserve rights statement/advisory verbatim; accept only no known restrictions, public domain, or free to use"
     },
     "europeana": {
@@ -242,9 +244,9 @@
         "primary-source-film",
         "primary-source-photograph"
       ],
-      "responseShape": "body.hits.hits[] or hits.hits[] with total",
-      "pagination": "limit 25-50 with page/searchAfter semantics; up to 3 bounded pages; default key allowance is 10,000 calls/month, so query families are batched deliberately and never retried unchanged",
-      "directMedia": "digitalObjects/objects URLs after live schema validation; sourceIncludes requests only required fields",
+      "responseShape": "body.hits.hits[] or hits.hits[] with total plus requested facet buckets when supplied",
+      "pagination": "limit 25-50 with page/searchAfter semantics; up to 3 bounded pages; default key allowance is 10,000 calls/month, so query families are batched deliberately, never retried unchanged, and returned content is not cached",
+      "directMedia": "digitalObjects/objects URLs after live schema validation; sourceIncludes retains ARC id, rights, series/type, bounded OCR and digital-object metadata",
       "rightsPolicy": "U.S. federal provenance is not automatic public-domain proof; review item restrictions, preserve source record, do not imply NARA endorsement, and include the required Catalog API attribution notice"
     },
     "dpla": {
@@ -297,6 +299,21 @@
       "pagination": "max/offset-style bounded catalog search",
       "directMedia": "item previewImage/image/files/onlineResources media URL",
       "rightsPolicy": "USGS/U.S. government works map to public-domain; preserve credits and reject contradictory third-party restrictions"
+    },
+    "usgs-3dep": {
+      "endpoint": "https://api.water.usgs.gov/nldi/pygeoapi/processes/nldi-xsatendpts/execution",
+      "officialDocs": [
+        "https://api.water.usgs.gov/docs/nldi-pygeoapi/xsatendpts/",
+        "https://www.usgs.gov/the-national-map-data-delivery/gis-data-download"
+      ],
+      "relatedEndpoints": ["https://tnmaccess.nationalmap.gov/api/v1/products"],
+      "auth": "public read; no credential",
+      "mediaTypes": ["elevation-profile", "dem-tile", "terrain-cross-section"],
+      "responseShape": "geodataArtifacts[] containing ordered WGS84 path samples or TNM DEM GeoTIFF product records",
+      "resultExtensions": ["geodataArtifacts"],
+      "pagination": "bounded path segments; TNM product list capped at 100; one profile request per adjacent vertex pair",
+      "directMedia": "GeoTIFF product downloadURL from TNM; profiles remain numeric geodata, never a visual-media candidate",
+      "rightsPolicy": "retain USGS product provenance; state requested and reported resolution separately and mark vertical datum not-reported unless metadata states it"
     },
     "trove": {
       "endpoint": "https://api.trove.nla.gov.au/v3/result",
@@ -381,9 +398,9 @@
         "ambience",
         "foley"
       ],
-      "responseShape": "count + next/previous + results[]",
+      "responseShape": "count + next/previous + results[] with per-file license and requested acoustic descriptors",
       "pagination": "page/page_size; page_size maximum 150",
-      "directMedia": "previews are API-key accessible; original download requires OAuth2 and is not silently substituted",
+      "directMedia": "previews are API-key accessible; original download requires OAuth2 and is not silently substituted; supports duration/brightness/pitch/BPM filters and similar-sound route",
       "rightsPolicy": "verify each sound license and attribution; NC/ND fail closed"
     },
     "nasa": {
@@ -402,6 +419,16 @@
       "pagination": "page/page_size over collection.metadata.total_hits",
       "directMedia": "resolve the item asset manifest and select a real media derivative; search thumbnails are review-only",
       "rightsPolicy": "NASA provenance is not blanket proof for every item; item credits and third-party restrictions require human review"
+    },
+    "nasa-svs": {
+      "endpoint": "https://svs.gsfc.nasa.gov/api/search/ and https://svs.gsfc.nasa.gov/api/{id}/",
+      "officialDocs": ["https://svs.gsfc.nasa.gov/help/"],
+      "auth": "none",
+      "mediaTypes": ["image", "video", "earth-science"],
+      "responseShape": "search results[] followed by NASA SVS item detail; selected asset candidate retains credit, dates, resolutions and frame-sequence metadata",
+      "pagination": "offset/next pagination; page size bounded to 50; item details fetched only for returned page",
+      "directMedia": "item detail media groups resolve to direct image/video file; frame sequences are metadata until a frame asset is explicitly selected",
+      "rightsPolicy": "NASA SVS public-domain policy is recorded with the exact item credit; third-party material remains review-required"
     },
     "nasa-3d": {
       "endpoint": "https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/{default_branch}",

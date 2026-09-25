@@ -4,6 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {computeEngineTreeHash} from "./engine_tree.mjs";
+import {validateProtectedValidationEvidence} from "../protected_validation_evidence.mjs";
 
 const STATE_RELATIVE = "build/runtime/build_delegation.json";
 export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
@@ -47,28 +49,10 @@ const sha = value => crypto.createHash("sha256").update(typeof value === "string
 const isoNow = () => new Date().toISOString();
 const normalizeCapabilities = (values = []) => [...new Set(values.map(value => String(value || "").trim().toLowerCase()).filter(Boolean))].sort();
 
-export function validateDelegatedValidationEvidence(evidence, commit, {protectedFiles = null} = {}) {
-  if (!evidence || typeof evidence !== "object") throw new Error("delegated gate re-pin requires protected validation evidence");
-  if (evidence.schemaVersion !== 1) throw new Error("delegated validation evidence has an unsupported schemaVersion");
-  if (evidence.status !== "passed") throw new Error("delegated validation evidence is not marked passed");
-  if (evidence.commit !== commit || !/^[0-9a-f]{40}$/i.test(String(evidence.commit || "")))
-    throw new Error("delegated validation evidence commit does not match the committed protected baseline");
-  if (!evidence.generatedAt || !Number.isFinite(Date.parse(evidence.generatedAt)))
-    throw new Error("delegated validation evidence requires a valid generatedAt timestamp");
-  if (!Array.isArray(evidence.suites) || !["critical", "all", "stress"].every(mode => evidence.suites.some(suite => {
-    const row = typeof suite === "string" ? {mode: suite, status: "passed"} : suite;
-    return row?.mode === mode && row?.status === "passed" && Number(row?.failed || 0) === 0;
-  })))
-    throw new Error("delegated gate re-pin requires passed critical, all, and stress protected validation suites");
-  if (!evidence.protectedFiles || typeof evidence.protectedFiles !== "object")
-    throw new Error("delegated validation evidence must bind protected file hashes");
-  if (protectedFiles) {
-    for (const [file, hash] of Object.entries(protectedFiles)) {
-      if (evidence.protectedFiles[file] !== hash)
-        throw new Error(`delegated validation evidence does not match protected file ${file}`);
-    }
-  }
-  return evidence;
+export function validateDelegatedValidationEvidence(evidence, commit, {protectedFiles = null, engineTreeHash = null} = {}) {
+  if (!/^[0-9a-f]{40}$/i.test(String(commit || ""))) throw new Error("delegated gate target requires a full committed HEAD hash");
+  const expectedTree = engineTreeHash || computeEngineTreeHash(process.cwd(), "HEAD").hash;
+  return validateProtectedValidationEvidence(evidence, {engineTreeHash: expectedTree, protectedFiles});
 }
 
 function atomicWrite(file, value) {
@@ -294,7 +278,8 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
     if (!approval.commit || !/^[0-9a-f]{40}$/i.test(approval.commit)) throw new Error("delegated approval requires a full commit hash");
     if (!Array.isArray(approval.affectedProtectedState) || approval.affectedProtectedState.length === 0)
       throw new Error("delegated approval must name changed protected state");
-    validateDelegatedValidationEvidence(approval.validationEvidence, approval.commit);
+    const engineTreeHash = computeEngineTreeHash(root, "HEAD").hash;
+    validateDelegatedValidationEvidence(approval.validationEvidence, approval.commit, {engineTreeHash});
     if (state.approvals.some(item => item.commit === approval.commit)) throw new Error(`delegated approval already recorded for commit ${approval.commit}`);
     const record = {
       approvalId: `approval-${crypto.randomUUID()}`,
@@ -303,6 +288,7 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
       delegationId: state.delegationId,
       episode: approvalEpisode || scopedEpisode || null,
       commit: approval.commit,
+      engineTreeHash,
       reason: String(approval.reason || state.reason).trim(),
       timestamp: approval.timestamp || isoNow(),
       affectedProtectedState: approval.affectedProtectedState,
@@ -310,7 +296,7 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
       grantedCapabilities: normalizeCapabilities(state.capabilities),
       recoveryCapabilities: normalizeCapabilities(state.capabilities)
         .filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY),
-      sourceHash: sha({ commit: approval.commit, affectedProtectedState: approval.affectedProtectedState, validationEvidence: approval.validationEvidence, grantedCapabilities: normalizeCapabilities(state.capabilities), recoveryCapabilities: normalizeCapabilities(state.capabilities).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY) }),
+      sourceHash: sha({ commit: approval.commit, engineTreeHash, affectedProtectedState: approval.affectedProtectedState, validationEvidence: approval.validationEvidence, grantedCapabilities: normalizeCapabilities(state.capabilities), recoveryCapabilities: normalizeCapabilities(state.capabilities).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY) }),
     };
     state.approvals.push(record);
     atomicWrite(stateFile(root), state);

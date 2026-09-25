@@ -22,6 +22,12 @@ import {
   fetchUsgsEarthquakeData,
   isBotChallengeResponse,
   DPLA_ALLOWED_RIGHTS,
+  buildNaraCatalogQuery,
+  locIiifCropUrl,
+  fetchLocIiifInfo,
+  searchLocDocumentText,
+  fetchUsgs3depProfile,
+  searchUsgs3depDemTiles,
 } from "./lib/providers/archival_sources.mjs";
 import {supportedProviderIds} from "./lib/provider_clients.mjs";
 import {SOURCE_QUERY_CONTRACTS} from "./lib/source_query_contract.mjs";
@@ -84,6 +90,21 @@ assert.equal(nara.candidates[0].sourcePageUrl, nara.candidates[0].recordUrl);
 assert.equal(nara.candidates[0].rightsStatement, nara.candidates[0].rawRights);
 assert.equal(nara.totalAvailable, 2);
 assert.ok(calls.some(url => url.includes("availableOnline=true") && url.includes("limit=25")), "NARA requests a large available-online page");
+assert.match(buildNaraCatalogQuery("Hoover Dam", {startDate:"1930",endDate:"1940",series:"Public Works",typeOfMaterials:"Photographs",fieldFilters:{recordGroupNumber:["50","60"]}}), /recordGroupNumber:\[50 TO 60\].*productionDate:\[1930 TO 1940\].*seriesTitle:.*typeOfMaterials:/);
+let naraFilteredUrl="";
+const naraMetadata=await searchNara("Hoover Dam",{limit:1,env,startDate:"1930",endDate:"1940",series:"Public Works",typeOfMaterials:"Photographs",requestJson:async url=>{
+  naraFilteredUrl=url;
+  return {
+    body:{hits:{total:{value:1},hits:[{_source:{record:{naId:"ARC-123",title:"Hoover Dam construction photograph",seriesTitle:"Public Works",typeOfMaterials:["Photographs"],digitalObjects:[{objectUrl:"https://example.test/arc-123.jpg",objectType:"Still Image",objectFilename:"dam.jpg",objectFileSize:2048}],useRestriction:{status:"Unrestricted"},extractedText:"OCR words from a digitized label"}}}]}},
+    aggregations:{typeOfMaterials:[{key:"Photographs",doc_count:1}]},
+  };
+}});
+assert.match(new URL(naraFilteredUrl).searchParams.get("q"),/productionDate:\[1930 TO 1940\].*seriesTitle:.*typeOfMaterials:/);
+assert.equal(new URL(naraFilteredUrl).searchParams.get("facet"),"true");
+assert.equal(naraMetadata.candidates[0].providerMetadata.arcId,"ARC-123");
+assert.equal(naraMetadata.candidates[0].providerMetadata.digitalObjects[0].filename,"dam.jpg");
+assert.equal(naraMetadata.candidates[0].providerMetadata.ocrText,"OCR words from a digitized label");
+assert.equal(naraMetadata.facets.typeOfMaterials[0].key,"Photographs");
 let naraPages = 0;
 const paginatedNara = await searchNara("Hoover Dam construction", {limit: 2, env, requestJson: async url => {
   naraPages++;
@@ -99,6 +120,15 @@ assert.equal(loc.candidates.length, 1);
 assert.equal(loc.candidates[0].recordUrl, "https://www.loc.gov/item/loc-1/");
 assert.match(loc.candidates[0].downloadUrl, /tile\.loc\.gov\/image-services\/iiif\/service:pnp:abc:abc123\/full\/pct:100\/0\/default\.jpg/);
 assert.equal(loc.candidates[0].rightsStatement, fixture.loc.detail.rights_advisory, "LoC advisory is retained verbatim from the search result");
+assert.equal(locIiifCropUrl("https://tile.loc.gov/image-services/iiif/service:pnp:abc:abc123/full/pct:100/0/default.jpg",{region:"pct:10,20,30,40",size:"1200,",format:"jpg"}),"https://tile.loc.gov/image-services/iiif/service:pnp:abc:abc123/pct:10,20,30,40/1200,/0/default.jpg");
+await assert.rejects(Promise.resolve().then(()=>locIiifCropUrl("https://example.test/image.jpg",{region:"full"})),error=>error.code==="invalid-media-host");
+const locIiifState=fs.mkdtempSync(path.join(os.tmpdir(),"loc-iiif-info-"));
+const locInfo=await fetchLocIiifInfo("https://tile.loc.gov/image-services/iiif/service:pnp:abc:abc123/full/max/0/default.jpg",{stateDir:locIiifState,requestJson:async url=>{assert.match(url,/info\.json$/);return{id:"service:pnp:abc:abc123",width:4000,height:3000,profile:["level2"],tiles:[{width:512,height:512} ]};}});
+assert.equal(locInfo.width,4000);assert.equal(locInfo.height,3000);assert.equal(locInfo.tiles.length,1);
+const locTextState=fs.mkdtempSync(path.join(os.tmpdir(),"loc-text-search-"));
+const locText=await searchLocDocumentText("bridge",{segment:"loc.natlib.ihas.200153681.0",stateDir:locTextState,requestJson:async url=>{const params=new URL(url).searchParams;assert.equal(params.get("full_text"),"1");assert.equal(params.get("q"),"bridge");assert.equal(params.get("relevant_snippet"),"1");return{full_text:"Bridge inspection report",relevant_snippets:["bridge inspection"],words:[{text:"Bridge",x:10,y:20,width:50,height:12}]};}});
+assert.equal(locText.text,"Bridge inspection report");assert.equal(locText.words[0].x,10);assert.equal(locText.matchedSnippets[0],"bridge inspection");
+fs.rmSync(locIiifState,{recursive:true,force:true});fs.rmSync(locTextState,{recursive:true,force:true});
 const locSearchCalls = calls.filter(url => url.includes("www.loc.gov/photos"));
 assert.equal(locSearchCalls.length, 1, "one LOC search serves the requested result set");
 const locParams = new URL(locSearchCalls[0]).searchParams;
@@ -248,6 +278,13 @@ const usgsEvents = await fetchUsgsEarthquakeData({requestJson: async url => {
 }});
 assert.equal(usgsEvents.events.length, 1);
 assert.match(usgsEvents.responseShape, /data-only/);
+const profileCalls=[];
+const profile=await fetchUsgs3depProfile([[37,-122],[38,-121],[39,-120]],{resolutionM:3,pointsPerSegment:2,requestJson:async(url,options)=>{profileCalls.push(JSON.parse(options.body));const segment=profileCalls.length-1,lat=profileCalls[segment].inputs.find(input=>input.id==="lat").value.map(Number),lon=profileCalls[segment].inputs.find(input=>input.id==="lon").value.map(Number);return{actualResolutionM:3,verticalDatum:"NAVD88",type:"FeatureCollection",features:[{geometry:{coordinates:[lon[0],lat[0]]},properties:{elevation_m:20}},{geometry:{coordinates:[lon[1],lat[1]]},properties:{elevation_m:30}}]};}});
+assert.equal(profileCalls.length,2,"3DEP profiles each adjacent path leg in order");
+assert.deepEqual(profile.samples.map(row=>row.elevationM),[20,30,30]);
+assert.equal(profile.requestedResolutionM,3);assert.equal(profile.actualResolutionM,3);assert.equal(profile.verticalDatum,"NAVD88");
+const dem=await searchUsgs3depDemTiles({bbox:[-122,37,-121,38],resolution:"1/3 arc-second",requestJson:async url=>{assert.match(new URL(url).hostname,/tnmaccess\.nationalmap\.gov/);return{total:1,items:[{sourceOriginId:"USGS-DEM-01",title:"DEM tile",downloadURL:"https://example.test/dem.tif",resolution:"10 m",verticalDatum:"NAVD88",extent:{xmin:-122,ymin:37,xmax:-121,ymax:38}}]};}});
+assert.equal(dem.products.length,1);assert.equal(dem.products[0].actualResolution,"10 m");assert.equal(dem.products[0].verticalDatum,"NAVD88");
 const commons = await searchCommonsAgency("deep sea submersible", {limit: 1, agency: "NOAA", env, requestJson: mockRequest});
 assert.equal(commons.candidates.length, 1);
 assert.equal(commons.candidates[0].provider, "commons-agency");

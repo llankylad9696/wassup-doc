@@ -68,7 +68,7 @@ assert(GATE_FILES_HARDCODED.includes("build/config/provider_capabilities.json"),
 for(const intakeControlPlane of ["build/tools/lib/episode_intake.mjs","build/tools/test_episode_intake.mjs","build/tools/test_startup_reconcile.mjs"])assert(GATE_FILES_HARDCODED.includes(intakeControlPlane),`${intakeControlPlane} controls intake safety and must be HARDCODED`);
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_channel_neutral_engine_invariants.mjs"),"channel-neutral generic engine invariants must remain protected");
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/build_delegation.mjs")&&GATE_FILES_HARDCODED.includes("build/tools/test_build_delegation.mjs"),"temporary build delegation authority and its regression proof must be HARDCODED");
-assert(/autoApprovals:\s*Array\.isArray\(prior\?\.autoApprovals\)/.test(gate),"protected/delegated gate re-pins must preserve the append-only AUTO approval history");
+assert(/autoApprovals:[\s\S]{0,160}Array\.isArray\(prior\?\.autoApprovals\)[\s\S]{0,160}\.\.\.\s*\(autoCommit/.test(gate),"protected/delegated gate re-pins must preserve append-only AUTO approval history and append delegated AUTO changes separately");
 assert(/GATE_REPIN_CAPABILITY/.test(gate)&&/validateDelegatedValidationEvidence/.test(gate)&&/capability:GATE_REPIN_CAPABILITY/.test(gate),"delegated gate re-pin must require an explicit capability and commit-bound validation evidence");
 const delegationSource=read("build/tools/lib/build_delegation.mjs"),productionModeSource=read("build/tools/production_mode.mjs");
 assert(/protected-gate-repin/.test(delegationSource)&&/requires explicit capability scope/.test(delegationSource)&&/lacks capability/.test(delegationSource),"build delegation must explicitly scope protected gate re-pins");
@@ -254,7 +254,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","engine:run","test:engine","resume","credentials","credentials:status","skills:check","maintenance:daily","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","engine:run","engine:release","test:engine","test:affected","test:release-train","resume","credentials","credentials:status","skills:check","maintenance:daily","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 // Defect 011 architecture contract: every persistent-supervisor stage in the real
@@ -622,8 +622,16 @@ assert.match(storyboardCycle,/previous review is already clean; lock the cycle i
 assert.match(storyboardCycle,/later revision is forced churn/,"cycle lock must reject a revision appended after a clean review");
 const generator=read("build/gen.mjs"),renderSignatureAudit=read("build/tools/audit_render_signature.mjs"),channelInitializer=read("build/tools/channel_init.mjs");
 assert(!/accentGlitch|accentWhipPan|ACCENT_ITEM_PICKS|accent-glitch/.test(generator),"renderer must not schedule policy-forbidden automatic glitch/whip accents");
-assert.match(renderSignatureAudit,/rendered a forbidden glitch\/whip transition accent/,"render audit must fail if forbidden accents reappear");
-assert.match(channelInitializer,/Glitch and[\s\S]{0,40}random whip-pan remain forbidden/,"channel bootstrap must carry the universal transition ban into its neutral brand template");
+assert(!/accentRadialBlur|accentLightLeak|ACCENT_ITEM_PICKS/.test(generator),"renderer must not schedule any automatic accent family");
+assert(!/id="stinger"|\.stinger|#stinger|accent-radialblur|accent-lightleak/.test(generator),"renderer must not retain automatic chapter transition washes or accent layers");
+assert(!/clipPath:'inset\(0 (?:0 0 0|0 100% 0 0)'/.test(generator),"renderer must not schedule an automatic clip-path transition");
+assert.match(generator,/emitCatalogTransitionOverlays[\s\S]{0,120}storyboard\/policy validation/,"only validated storyboard catalog transitions may enter the renderer");
+assert.match(renderSignatureAudit,/renderer-owned accents\/transitions 0 permitted/,"render audit must enforce zero automatic accents and transitions");
+assert.match(renderSignatureAudit,/validateAuthoredCatalogTransition[\s\S]{0,100}source: "storyboard"/,"render audit must validate authored transitions against the channel policy");
+assert.match(channelInitializer,/renderer never schedules random or automatic transition accents/,"channel bootstrap must state that transitions are storyboard-authored only");
+assert.match(channelInitializer,/catalog policy permits it[\s\S]{0,100}editorial reason/,"channel bootstrap must require a policy-approved authored transition reason");
+const layoutAuditSource=read("build/tools/audit_layout.mjs");
+assert(layoutAuditSource.includes("Chapter-edge clearance:")&&layoutAuditSource.includes("schedules no automatic wash,")&&layoutAuditSource.includes("transition, or boundary hit"),"layout audit must enforce quiet hard-cut margins without requiring automatic stingers");
 const cycleFinalization = workflowStep("S21", "cycle-finalization-lock");
 assert.deepEqual(cycleFinalization, {id:"cycle-finalization-lock",kind:"cycle-finalization-lock",packageScript:"storyboard:cycle",args:["--lock"],artifact:"build/storyboard_cycle_lock.json"}, "S21 cycle-finalization must bind only its reviewed-cycle lock artifact");
 const canonicalS22Outputs = ["build/storyboard_lock.json", "build/storyboard_compiled.json", "build/media_geometry.json", "build/render_input.json", "build/data.mjs", "build/snap_report.json"];

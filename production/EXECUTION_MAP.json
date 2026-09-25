@@ -1440,6 +1440,50 @@
       }
     }
   ],
+  "failureInputFingerprint": {
+    "version": 1,
+    "defaultChannelConfigGroups": ["channel-project"],
+    "channelConfigGroups": {
+      "channel-project": ["build/channel_project.json"],
+      "channel-profile": ["build/intelligence/channel_profile.json"],
+      "narration-profile": ["build/config/narration_profile.json"],
+      "domain-strategies": ["build/config/domain_strategies.json"]
+    },
+    "channelConfigGroupsByStage": {
+      "S02": ["channel-profile", "narration-profile", "domain-strategies"],
+      "S03": ["channel-profile", "narration-profile", "domain-strategies"],
+      "S04": ["channel-profile", "narration-profile"],
+      "S05": ["channel-profile", "narration-profile"],
+      "S06": ["channel-profile", "narration-profile", "domain-strategies"],
+      "S07": ["channel-profile", "domain-strategies"],
+      "S08": ["channel-profile", "domain-strategies"],
+      "S09": ["channel-profile", "domain-strategies"],
+      "S10": ["channel-profile", "domain-strategies"],
+      "S11": ["channel-profile", "domain-strategies"],
+      "S12": ["channel-profile", "domain-strategies"],
+      "S13": ["channel-profile", "domain-strategies"],
+      "S14": ["channel-profile", "domain-strategies"],
+      "S15": ["channel-profile", "domain-strategies"],
+      "S16": ["channel-profile", "domain-strategies"],
+      "S17": ["channel-profile", "domain-strategies"],
+      "S18": ["channel-profile", "domain-strategies"],
+      "S19": ["channel-profile", "narration-profile", "domain-strategies"],
+      "S20": ["channel-profile", "narration-profile", "domain-strategies"],
+      "S21": ["channel-profile", "domain-strategies"],
+      "S22": ["channel-profile", "domain-strategies"],
+      "S23": ["channel-profile", "domain-strategies"],
+      "S24": ["channel-profile", "domain-strategies"],
+      "S25": ["channel-profile"],
+      "S26": ["channel-profile"],
+      "S27": ["channel-profile", "domain-strategies"],
+      "S28": ["channel-profile", "domain-strategies"],
+      "S29": ["channel-profile"],
+      "S30": ["channel-profile"]
+    },
+    "channelStandardsStages": ["S06", "S07", "S09", "S15", "S21", "S24", "S27", "S28"],
+    "channelStandardsPathPattern": "research/channels/{channel_id}/channel_standards.json",
+    "nonRetryableClassificationPrefixes": ["review-", "semantic-review-", "content-unacceptable", "content-rejected"]
+  },
   "recovery": {
     "freshHeartbeat": "monitor-do-not-duplicate",
     "staleHeartbeat": "inspect-pid-command-evidence-and-resume-smallest-idempotent-unit",

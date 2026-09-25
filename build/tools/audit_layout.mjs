@@ -654,22 +654,19 @@ for (const ch of chapters) {
     if (durAnchored && x.start + x.dur > chapterDur + (x.kind === "sfx" ? 0.5 : 0.05))
       fails.push(`OVERRUN ${x.id} ends ${(x.start + x.dur).toFixed(2)}s > chapter ${chapterDur.toFixed(2)}s`);
   }
-  // stinger-window integrity (upgraded WARN→FAIL, overhaul 2026-07-12): chapter head/tail
-  // carry the 0.4-0.5s brand wash (§3.9). EP021 shipped transitions stacked on top of each
-  // other — a non-stinger overlay or a stray SFX inside those windows is now a hard FAIL.
-  const isStinger = (c) => /sting|wash/i.test(c.id) || /sting|wash/i.test(c.type || "");
-  for (const c of overlay.filter(c => !isStinger(c) && !isFullFrame(c))) {
+  // Chapter-edge clearance: the renderer uses a hard cut and schedules no automatic wash,
+  // transition, or boundary hit. Keep the margins clear so authored overlays/SFX do not stack
+  // against the cut or narration edge.
+  for (const c of overlay.filter(c => !isFullFrame(c))) {
     if (c.start > 0 && c.start < 0.4)
-      fails.push(`STINGER KEEP-OUT: ${c.id} starts ${c.start.toFixed(2)}s — inside head brand-wash window (<0.4s)`);
+      fails.push(`CHAPTER-EDGE KEEP-OUT: ${c.id} starts ${c.start.toFixed(2)}s — inside head margin (<0.4s)`);
     if (durAnchored && c.start + c.dur > chapterDur - 0.4 && c.start + c.dur <= chapterDur + 0.05)
-      fails.push(`STINGER KEEP-OUT: ${c.id} runs into tail brand-wash window (last 0.4s of chapter)`);
+      fails.push(`CHAPTER-EDGE KEEP-OUT: ${c.id} runs into the tail margin (last 0.4s of chapter)`);
   }
-  // SFX keep-out around stingers: the only SFX allowed near the wash are the stinger hits
-  // themselves (head @~0.02, tail @~chapterDur-0.45); anything else there smears the transition.
+  // Keep the first/last 0.95s clear of SFX. No boundary hits are injected by the renderer.
   if (durAnchored) for (const s of allSfx) {
-    const isHeadSting = s.start <= 0.1, isTailSting = s.start >= chapterDur - 0.55;
-    if (!isHeadSting && !isTailSting && (s.start < 0.95 || s.start > chapterDur - 0.95))
-      fails.push(`SFX STINGER KEEP-OUT: ${path.basename(s.src)} @${s.start.toFixed(2)}s inside transition window`);
+    if (s.start < 0.95 || s.start > chapterDur - 0.95)
+      fails.push(`SFX CHAPTER-EDGE KEEP-OUT: ${path.basename(s.src)} @${s.start.toFixed(2)}s inside quiet margin`);
   }
   // GATE 2S: TAKEOVER RELEASE (overhaul 2026-07-12, cap tightened 2026-07-20) — no full-frame
   // takeover card may hold longer than 5s; the item window must release to clean b-roll/TH

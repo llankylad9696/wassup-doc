@@ -1,15 +1,11 @@
 #!/usr/bin/env node
 // Render-signature audit — Phase 4 (2026-07-21, TwelveLabs competitor-parity gate). Measures
-// what audit_layout.mjs's per-clip static-hold cap cannot see: episode-wide cut rhythm
-// (median shot length, cut frequency, cold-open pacing) and transition-accent firing volume,
-// against the real, TwelveLabs-measured competitor ceilings in production/BRAND_SYSTEM.md's
-// "Competitor-derived contract" and this session's fixed accent-budget redesign in gen.mjs
-// (see build/analysis/TWELVELABS_COMPETITOR_ANALYSIS.md for the source numbers). These are
-// ceilings, not floors or targets — they check that generated output does not exceed what the
-// 5 reference channels were measured doing, never that it hits some ideal number.
+// episode-wide cut rhythm and pacing, rejects renderer-owned automatic accents/transitions, and
+// binds any rendered catalog transition to its current authored storyboard decision and policy.
 // Usage: node build/tools/audit_render_signature.mjs videos/EPxxx/chapters
 import fs from "node:fs";
 import path from "node:path";
+import {catalogItemPolicyStatus, validateAuthoredCatalogTransition} from "./lib/hyperframes_catalog.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("audit_render_signature.mjs");
 
@@ -34,13 +30,12 @@ const DEFAULT_CUT_PACING = {
   coldOpenFloorSec: 1.2,   // fastest observed reference cold-open median; nothing may cut faster
   staticHoldMaxSec: 8.7,   // "no held static shot exceeds ~8.7s anywhere in any reference video"
 };
-// Fixed default budget: only the two policy-approved structural chapter accents are emitted.
-// Item-index-driven glitch/whip accents are forbidden, not merely given a larger allowance.
-const DEFAULT_ACCENT_BUDGET = { radialblur: 1, lightleak: 1, total: 2 };
-
+// Renderer-owned accents are categorically disabled. Storyboard-authored catalog transitions
+// are checked separately against their exact item, reason, and channel policy.
+const ACCENT_BUDGET = { radialblur: 0, lightleak: 0, glitch: 0, whippan: 0, total: 0 };
 const PROFILE = path.join(ROOT, "build", "config", "render_signature_profile.json");
 function loadProfile() {
-  if (!fs.existsSync(PROFILE)) return { CUT_PACING: DEFAULT_CUT_PACING, ACCENT_BUDGET: DEFAULT_ACCENT_BUDGET };
+  if (!fs.existsSync(PROFILE)) return { CUT_PACING: DEFAULT_CUT_PACING };
   let doc;
   try { doc = JSON.parse(fs.readFileSync(PROFILE, "utf8")); }
   catch (error) { throw new Error(`build/config/render_signature_profile.json exists but is unreadable (${error.message}) -- fix or delete it; a malformed ceiling override must not silently fall back to the built-in defaults it was written to replace`); }
@@ -51,21 +46,16 @@ function loadProfile() {
     if (!Number.isFinite(n) || n <= 0) throw new Error(`build/config/render_signature_profile.json ${where} must be a positive number, got ${JSON.stringify(value)}`);
     return n;
   };
-  const CUT_PACING = {...DEFAULT_CUT_PACING}, ACCENT_BUDGET = {...DEFAULT_ACCENT_BUDGET};
+  const CUT_PACING = {...DEFAULT_CUT_PACING};
   for (const key of Object.keys(DEFAULT_CUT_PACING)) {
     const n = positive(doc.cutPacing?.[key], `cutPacing.${key}`);
     if (n !== null) CUT_PACING[key] = n;
   }
-  for (const key of Object.keys(DEFAULT_ACCENT_BUDGET)) {
-    const n = positive(doc.accentBudget?.[key], `accentBudget.${key}`);
-    if (n !== null) ACCENT_BUDGET[key] = n;
-  }
   // An unknown key is a typo, and a typo in a ceiling file is a silently-unenforced ceiling.
   for (const key of Object.keys(doc.cutPacing || {})) if (!(key in DEFAULT_CUT_PACING)) throw new Error(`build/config/render_signature_profile.json cutPacing.${key} is not a recognised ceiling`);
-  for (const key of Object.keys(doc.accentBudget || {})) if (!(key in DEFAULT_ACCENT_BUDGET)) throw new Error(`build/config/render_signature_profile.json accentBudget.${key} is not a recognised budget`);
-  return { CUT_PACING, ACCENT_BUDGET };
+  return { CUT_PACING };
 }
-const { CUT_PACING, ACCENT_BUDGET } = loadProfile();
+const { CUT_PACING } = loadProfile();
 
 let ok = true;
 const fail = (msg) => { ok = false; console.error(`✘ RENDER SIGNATURE FAIL: ${msg}`); };
@@ -131,30 +121,60 @@ if (!fs.existsSync(compiledPath)) {
   }
 }
 
-// ---- 2. Transition-accent firing volume, from the actual rendered chapter markup. Accents are
-// imperative GSAP timeline pushes in gen.mjs, not declarative .clip elements, so they never
-// appear in build/render_plan.json's data-start/data-duration element scan — this is the one
-// place in the suite where scanning generated HTML directly is the correct source, not a
-// fallback.
+// ---- 2. Reject renderer-owned accent layers and match authored catalog transitions to the
+// actual rendered chapter markup. HTML is the authority for emitted transitions; final.json is
+// the authoring authority for item, reason, and policy.
 if (fs.existsSync(chaptersDir)) {
-  const counts = { radialblur: 0, lightleak: 0 };
+  const counts = { radialblur: 0, lightleak: 0, glitch: 0, whippan: 0 };
+  const renderedTransitionIds = new Set();
   const chapterDirs = fs.readdirSync(chaptersDir).filter((d) => fs.existsSync(path.join(chaptersDir, d, "index.html")));
   if (!chapterDirs.length) fail(`chaptersDir "${chaptersDir}" exists but contains no chapter subdirectory with index.html -- cannot count rendered transition-accent firings`);
   for (const ch of chapterDirs) {
     const html = fs.readFileSync(path.join(chaptersDir, ch, "index.html"), "utf8");
     counts.radialblur += (html.match(/tl\.fromTo\('#accent-radialblur'/g) || []).length;
     counts.lightleak += (html.match(/tl\.fromTo\('#accent-lightleak'/g) || []).length;
-    if(/accent-glitch|tl\.fromTo\('[^']+',\{x:-140\},\{x:0,duration:0\.22,ease:'power4\.out'\}/.test(html))fail(`${ch}: rendered a forbidden glitch/whip transition accent`);
+    if (/accent-glitch|tl\.fromTo\('[^']+',\{x:-140\},\{x:0,duration:0\.22,ease:'power4\.out'\}|data-(?:auto|automatic)-transition/i.test(html)) fail(`${ch}: rendered a forbidden automatic transition accent or transition`);
+    for (const match of html.matchAll(/data-transition-treatment=["']([^"']+)["']/g)) renderedTransitionIds.add(match[1].toLowerCase());
   }
   const total = counts.radialblur + counts.lightleak + counts.glitch + counts.whippan;
   for (const [kind, cap] of Object.entries(ACCENT_BUDGET)) {
     if (kind === "total") continue;
-    if (counts[kind] > cap) fail(`${kind} transition accent fired ${counts[kind]} times across the episode, exceeding the fixed per-episode budget of ${cap} (gen.mjs's ACCENT_ITEM_PICKS / chapter-stinger design)`);
+    if (counts[kind] > cap) fail(`renderer-owned ${kind} transition accent fired ${counts[kind]} times; the permitted automatic budget is ${cap}`);
   }
   if (total > ACCENT_BUDGET.total) {
-    fail(`${total} total transition-accent firings across the episode exceeds the fixed budget of ${ACCENT_BUDGET.total} — production/BRAND_SYSTEM.md's "a handful of times per episode total, never a default/constant cut idiom"`);
+    fail(`${total} total renderer-owned transition accents fired; the permitted automatic budget is ${ACCENT_BUDGET.total}`);
   }
-  console.log(`  transition accents: radial-blur ${counts.radialblur}/${ACCENT_BUDGET.radialblur}, light-leak ${counts.lightleak}/${ACCENT_BUDGET.lightleak}, total ${total}/${ACCENT_BUDGET.total}`);
+  const storyboardPath = path.join(ROOT, "build", "storyboard", "final.json");
+  const authoredTransitionIds = new Set();
+  if (renderedTransitionIds.size && !fs.existsSync(storyboardPath)) fail("rendered transition markers exist but build/storyboard/final.json is missing");
+  if (fs.existsSync(storyboardPath)) {
+    const storyboard = JSON.parse(fs.readFileSync(storyboardPath, "utf8"));
+    const catalogPath = path.join(ROOT, "build", "runtime", "maintenance", "hyperframes_catalog_index.json");
+    const profilePath = path.join(ROOT, "build", "intelligence", "channel_profile.json");
+    const catalog = fs.existsSync(catalogPath) ? JSON.parse(fs.readFileSync(catalogPath, "utf8")) : null;
+    const profile = fs.existsSync(profilePath) ? JSON.parse(fs.readFileSync(profilePath, "utf8")) : null;
+    for (const beat of storyboard.beats || []) {
+      const transition = beat.transition || beat.media?.transition;
+      const id = String(transition?.treatmentId || transition?.kind || beat.media?.transitionTreatmentId || "").toLowerCase();
+      if (!id) continue;
+      const reason = String(transition?.reason || beat.transitionReason || beat.creativeIntent?.transitionReason || beat.creativeIntent?.rationale || "").trim();
+      if (reason.length < 24) fail(`storyboard transition ${id} on ${beat.id || "unknown beat"} lacks its required editorial seam reason`);
+      if (!catalog?.items || !profile?.catalogPolicy) {
+        fail(`storyboard transition ${id} cannot be checked without the current full catalog index and channel policy`);
+        continue;
+      }
+      const item = catalog.items.find(row => String(row.id).toLowerCase() === id);
+      if (!item) { fail(`storyboard transition ${id} is missing from the current full catalog`); continue; }
+      const status = catalogItemPolicyStatus(item, profile.catalogPolicy);
+      if (!status.allowed) { fail(`storyboard transition ${id} is excluded by the current channel catalogPolicy (${status.excludedBy})`); continue; }
+      try { validateAuthoredCatalogTransition({item, policy: profile.catalogPolicy, reason, source: "storyboard"}); }
+      catch (error) { fail(`storyboard transition ${id} is invalid: ${error.message}`); continue; }
+      authoredTransitionIds.add(id);
+    }
+  }
+  for (const id of renderedTransitionIds) if (!authoredTransitionIds.has(id)) fail(`rendered transition ${id} has no permitted authored storyboard decision`);
+  for (const id of authoredTransitionIds) if (!renderedTransitionIds.has(id)) fail(`authored storyboard transition ${id} is absent from rendered chapters`);
+  console.log(`  authored transitions: ${renderedTransitionIds.size} rendered ids matched ${authoredTransitionIds.size} policy-approved storyboard ids; renderer-owned accents/transitions 0 permitted`);
 } else {
   fail(`chaptersDir "${chaptersDir}" does not exist — cannot count rendered transition-accent firings`);
 }

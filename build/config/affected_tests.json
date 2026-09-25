@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mappings": [
+    {"path": ".gitignore", "tests": ["build/tools/test_engine_release_train.mjs"]},
+    {"path": "package.json", "tests": ["build/tools/test_architecture_regressions.mjs", "build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/config/engine_tree_policy.json", "tests": ["build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/config/engine_release_policy.json", "tests": ["build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/config/affected_tests.json", "tests": ["build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/tools/lib/gate_integrity.mjs", "tests": ["build/tools/test_build_delegation.mjs", "build/tools/audit_gate_security.mjs", "build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/tools/lib/build_delegation.mjs", "tests": ["build/tools/test_build_delegation.mjs", "build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/tools/production_mode.mjs", "tests": ["build/tools/test_build_delegation.mjs", "build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/tools/lib/engine_tree.mjs", "tests": ["build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/tools/protected_validation_evidence.mjs", "tests": ["build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/tools/engine_release.mjs", "tests": ["build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/tools/affected_tests.mjs", "tests": ["build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/tools/lib/channel_runtime_state.mjs", "tests": ["build/tools/test_engine_release_train.mjs", "build/tools/test_channel_projects.mjs"]},
+    {"path": "build/tools/channel_init.mjs", "tests": ["build/tools/test_channel_init_portability.mjs", "build/tools/test_channel_projects.mjs"]},
+    {"path": "build/tools/channel_sync.mjs", "tests": ["build/tools/test_channel_projects.mjs", "build/tools/test_engine_release_train.mjs"]},
+    {"path": "build/tools/lib/provider_contract_watch.mjs", "tests": ["build/tools/test_provider_contract_watch.mjs"]},
+    {"path": "build/tools/test_*.mjs", "tests": ["build/tools/test_architecture_regressions.mjs"]},
+    {"path": "engine/**", "tests": ["engine-tests/test_engine_foundation.mjs", "engine-tests/test_l3_ownership_guard.mjs", "engine-tests/run_w06_l4_bound.mjs"]}
+  ]
+}

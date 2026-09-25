@@ -54,9 +54,55 @@ this file is the engine's memory of how to launch, not a one-off plan.
     (palette, type, avatar/banner prompts), 10-video slate.
 12. **Voice**: the user supplies the AI33 voice id; **never pick one**. Calibrate it once (≈300 words,
     `plan/tools/voice_calibrate.mjs`) → measured WPM drives every word-count target.
-13. Create the channel project: `node build/tools/channel_init.mjs --channel <slug> --name "<Name>"
+13. Create the channel project: `npm.cmd run channel:init -- --channel <slug> --name "<Name>"
     --domain <strategy>` (worktree `..\channels\<slug>`, branch `channel/<slug>`); engine updates flow via
-    `channel_sync`.
+    the tagged release train below.
+
+### Channel-owned HyperFrames catalog policy
+
+The shared engine refreshes the complete pinned HyperFrames catalog daily. A channel launch sets
+`catalogPolicy` in its `build/intelligence/channel_profile.json`: `allowCategories` establishes the
+eligible category set (`["*"]` keeps every category in consideration), `avoidCategories` and
+`avoidItems` record channel-specific exclusions, `preferItems` influences ranking, and `notes`
+explains the channel rationale. These fields guide storyboard choice; they do not remove items from
+the shared index. At every video storyboard, the Opus author receives integrated treatments first
+and the remaining catalog items as well, ranked for the current topic, beat, standards, and variation
+history. Every selected item needs a beat-level reason and binder verification before use.
+
+For Titanic Works, the channel-owned source values live in
+`research/channels/engineering-megaprojects/identity/channel_profile.json`; copy the approved
+`catalogPolicy` into the initialized channel's `build/intelligence/channel_profile.json` when
+launching that identity. The policy allows all categories, avoids `product / UI showcase` and
+`video template`, lists glitch/RGB/chromatic/whip-pan item IDs in `avoidItems`, and prefers the W69
+integrated source-aware set. `channel_init` deliberately starts every new channel with an allow-all,
+empty-avoid/empty-preference policy; it does not impose Titanic Works values on other channels.
+Reassess suitability per channel, niche, and video rather than carrying this policy into the engine
+as a universal catalog ban.
+
+## Engine releases and channel continuation
+
+1. In the engine checkout, run `npm.cmd run engine:release` from a clean committed tree. It runs the
+   change-targeted tests first, then the protected critical and all suites. Five stress rounds run
+   only when the declared supervisor/concurrency/lease/journal paths changed since the previous
+   release; the initial release runs the baseline stress set.
+2. Review and commit `build/releases/<engineTreeHash>.json`, then run the annotated-tag command printed
+   by the release tool. The report binds protected-file hashes, the engine-owned tree hash, source
+   commit provenance, and suite results.
+3. Sync the channel with
+   `npm.cmd run channel:sync -- --channel <slug> --release <tag-or-engineTreeHash>`. Unreleased engine
+   heads are refused unless `--unreleased` is used for an explicit diagnostic. Runtime state such as
+   journals, cursors, intake, preflight results, jobs, reservations, completion records, provider
+   catalogs and watch outputs remains local to the channel and is removed from its Git index during
+   sync. Channel-owned profiles and identity files must be committed before syncing.
+4. If the release changed protected engine files, adopt its existing evidence with
+   `PRODUCTION_AGENT=agent npm.cmd run mode -- --adopt-release --episode EPxxx`. This requires the
+   active delegation's `protected-gate-repin` capability, the release tag merged into the channel,
+   the same engine-tree hash, and matching protected hashes. It reuses the release suites. When no
+   protected file drifted, adoption records that the current baseline already covers the release and
+   makes no redundant pin.
+5. Lanes can run impacted tests with `npm.cmd run test:affected -- --base <ref>`. Imports build the
+   dependency map; `build/config/affected_tests.json` declares filesystem reads, tool entrypoints and
+   any other non-import relationships.
 
 ## Phase 3 — Every episode
 14. **Topic**: scored for demand (vidIQ keywords), competition gap (recent small-channel outliers), story

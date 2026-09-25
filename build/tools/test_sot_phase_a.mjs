@@ -5,7 +5,7 @@ import path from "node:path";
 import { assessPresenterRisk } from "./lib/face_check.mjs";
 import { buildSotCaptionTrack } from "./lib/sot_captions.mjs";
 import { buildSotDownloadArgs, classifySotDownloadFailure, extractSotSection } from "./lib/sot_extract.mjs";
-import { buildSotSearchQuery, buildCaptionFetchArgs, fetchYoutubeCaptions, matchTranscriptQuote, normalizeTranscriptTokens, parseJson3Captions, parseVttCaptions, transcribeArchiveWindow } from "./lib/transcript_match.mjs";
+import { buildSotSearchQuery, buildCaptionFetchArgs, buildAssemblyAiNavigationOptions, buildAssemblyAiNavigationCliArgs, fetchYoutubeCaptions, locateSotQuoteAndExtract, matchTranscriptQuote, normalizeTranscriptTokens, parseJson3Captions, parseVttCaptions, transcribeArchiveWindow } from "./lib/transcript_match.mjs";
 import { buildSotEvidenceManifest, evaluateSotSafety, orderSotSourceTiers } from "./lib/sot_safety.mjs";
 import { resolveSotChannelPolicy, resolveYoutubeChannelPolicy, validateSotBeat } from "./lib/sot_plan.mjs";
 import { detectLetterboxCrop, detectPersistentOverlays, chooseOverlayTreatment } from "./lib/media_enhance.mjs";
@@ -56,13 +56,32 @@ assert.equal(archiveTranscriptionCall.provider, "assemblyai-v2");
 assert.equal(archiveTranscriptionCall.purpose, "sot-transcript-match");
 assert.equal(archiveTranscriptionCall.endSec, 7);
 assert.equal(archiveTranscription.providerTranscriptId, "mock");
+const navOptions=buildAssemblyAiNavigationOptions({sourceType:"source-interview",speakerLabels:true,entityDetection:true,keyPhrases:true});
+assert.deepEqual(navOptions,{speaker_labels:true,entity_detection:true,auto_highlights:true});
+const navArgs=buildAssemblyAiNavigationCliArgs({file:"interview.wav",outputDir:"navigation-output",sourceType:"source-interview",navigationMetadata:{speakerLabels:true,keyPhrases:true}});
+assert.deepEqual(navArgs,["interview.wav","--source-interview-navigation","--output_dir","navigation-output","--speaker-labels","--key-phrases"]);
+assert.throws(()=>buildAssemblyAiNavigationCliArgs({file:"narration.wav",outputDir:"transcript-output",sourceType:"narration",navigationMetadata:{speakerLabels:true}}),/narration is excluded/);
+let navigationTranscriptionCall=null;
+await transcribeArchiveWindow({file:"interview-window.wav",startSec:3,endSec:9,sourceType:"source-interview",navigationMetadata:{speakerLabels:true,entityDetection:true,keyPhrases:true},transcriber:async value=>{navigationTranscriptionCall=value;return{text:"navigation fixture"};}});
+assert.equal(navigationTranscriptionCall.metadataUse,"navigation-only");assert.equal(navigationTranscriptionCall.speaker_labels,true);assert.equal(navigationTranscriptionCall.entity_detection,true);assert.equal(navigationTranscriptionCall.auto_highlights,true);
+const navTemp=fs.mkdtempSync(path.join(os.tmpdir(),"aai-navigation-mock-"));
+try{
+  const directNavigation=await transcribeArchiveWindow({file:"interview-window.wav",startSec:3,endSec:9,sourceType:"source-interview",navigationMetadata:{speakerLabels:true},outputDir:navTemp,runner:(_exe,args)=>{assert(args.includes("--source-interview-navigation"));fs.writeFileSync(path.join(navTemp,"interview-window.navigation.json"),JSON.stringify({kind:"source-audio-navigation-metadata",navigationOnly:true,utterances:[]}));return{status:0};}});
+  assert.deepEqual(directNavigation.sourceWindow,{startSec:3,endSec:9});assert.equal(directNavigation.navigationOnly,true);
+}finally{fs.rmSync(navTemp,{recursive:true,force:true});}
+assert.throws(()=>buildAssemblyAiNavigationOptions({sourceType:"narration",speakerLabels:true}),/narration is excluded/);
 await assert.rejects(transcribeArchiveWindow({ file: "archive-window.wav", startSec: 2, endSec: 7 }), error => error.code === "ARCHIVE_TRANSCRIBER_REQUIRED");
 const captionTemp = fs.mkdtempSync(path.join(os.tmpdir(), "sot-caption-fetch-test-"));
 try {
-  await assert.rejects(fetchYoutubeCaptions({ videoUrl: "https://www.youtube.com/watch?v=challenge", outputDir: captionTemp, runner: () => ({ status: 1, stderr: "Sign in to confirm you're not a bot" }) }), error => error.code === "YOUTUBE_COOLDOWN");
+  let captionCooldown=null;
+  await assert.rejects(fetchYoutubeCaptions({ videoUrl: "https://www.youtube.com/watch?v=challenge", outputDir: captionTemp, cooldownRecorder:async value=>{captionCooldown=value;}, runner: () => ({ status: 1, stderr: "Sign in to confirm you're not a bot" }) }), error => error.code === "YOUTUBE_COOLDOWN");
+  assert.equal(captionCooldown.hostClass,"youtube");assert.equal(captionCooldown.reason,"youtube-challenge");
 } finally { fs.rmSync(captionTemp, { recursive: true, force: true }); }
 
 const vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:05.000\nWe shall fight on the beaches\n";
+let extractedWindow=null;
+const located=await locateSotQuoteAndExtract({videoUrl:"https://www.youtube.com/watch?v=source",quoteText:"We shall fight on the beaches",captionDir:"fixture-caption-dir",cooldownRecorder:async()=>{},captionFetcher:async()=>({status:"captions",json3:null,vtt}),extractor:async options=>{extractedWindow=options;return{file:"fixture-section.mp4",startSec:options.startSec,endSec:options.endSec};}});
+assert.equal(located.status,"located-and-extracted");assert.equal(located.selection.ytDlpOption,"--download-sections");assert.equal(extractedWindow.startSec,located.match.startSec);assert.equal(extractedWindow.endSec,located.match.endSec);
 const vttWords = parseVttCaptions(vtt);
 assert.equal(vttWords.length, 6);
 assert.equal(vttWords[0].start, 1);

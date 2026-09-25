@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+import {spawnSync} from "node:child_process";
+import {globPathMatches} from "./lib/engine_tree.mjs";
+
+const DEFAULT_TIMEOUT_MS = 180_000;
+
+function git(root, args) {
+  const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 32 * 1024 * 1024});
+  if (result.error || result.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${result.error?.message || String(result.stderr || result.stdout || result.status).trim()}`);
+  return result.stdout;
+}
+
+function normalize(relative) { return String(relative).replaceAll("\\", "/").replace(/^\.\//, ""); }
+
+export function repositoryStatus(root = process.cwd()) {
+  return String(git(root, ["status", "--porcelain=v1", "--untracked-files=all"])).replaceAll("\r\n", "\n").trim();
+}
+
+function walkTests(root) {
+  const found = [];
+  const visit = relative => {
+    const directory = path.join(root, relative);
+    if (!fs.existsSync(directory)) return;
+    for (const entry of fs.readdirSync(directory, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
+      const child = normalize(path.join(relative, entry.name));
+      if (entry.isDirectory()) {
+        if (["node_modules", ".git", ".worktrees", "runtime", "releases"].includes(entry.name)) continue;
+        visit(child);
+      } else if (child.startsWith("build/tools/test_") && child.endsWith(".mjs") || child.startsWith("engine/tests/") && child.endsWith(".mjs") || child.startsWith("engine-tests/") && child.endsWith(".mjs")) {
+        found.push(child);
+      }
+    }
+  };
+  for (const base of ["build/tools", "engine/tests", "engine-tests"]) visit(base);
+  return found.sort((a, b) => a.localeCompare(b));
+}
+
+function localImports(source) {
+  const results = [];
+  const expressions = [
+    /\b(?:import|export)\s+(?:[^'";]*?\s+from\s+)?["']([^"']+)["']/g,
+    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+  ];
+  for (const expression of expressions) {
+    for (const match of source.matchAll(expression)) if (match[1].startsWith(".")) results.push(match[1]);
+  }
+  return results;
+}
+
+function resolveImport(root, from, specifier) {
+  const base = path.resolve(root, path.dirname(from), specifier);
+  const candidates = [base, `${base}.mjs`, `${base}.js`, `${base}.json`, path.join(base, "index.mjs")];
+  return candidates.map(candidate => path.relative(root, candidate)).find(relative => {
+    const absolute = path.resolve(root, relative);
+    return absolute.startsWith(`${path.resolve(root)}${path.sep}`) && fs.existsSync(absolute) && fs.statSync(absolute).isFile();
+  }) || null;
+}
+
+function dependencyClosure(root, entry, cache = new Map()) {
+  if (cache.has(entry)) return cache.get(entry);
+  const visited = new Set();
+  const pending = [entry];
+  while (pending.length) {
+    const current = normalize(pending.pop());
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const file = path.join(root, current);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
+    const source = fs.readFileSync(file, "utf8");
+    for (const specifier of localImports(source)) {
+      const resolved = resolveImport(root, current, specifier);
+      if (resolved && !visited.has(resolved)) pending.push(resolved);
+    }
+  }
+  cache.set(entry, visited);
+  return visited;
+}
+
+export function loadAffectedTestMap(root = process.cwd()) {
+  const file = path.join(root, "build/config/affected_tests.json");
+  const map = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (map.schemaVersion !== 1 || !Array.isArray(map.mappings)) throw new Error("affected-test override map is malformed");
+  for (const row of map.mappings) {
+    if (!row || typeof row.path !== "string" || !Array.isArray(row.tests) || row.tests.some(test => typeof test !== "string")) throw new Error("affected-test override row is malformed");
+    for (const test of row.tests) if (!fs.existsSync(path.join(root, test))) throw new Error(`affected-test override points to missing test ${test}`);
+  }
+  return map;
+}
+
+export function selectAffectedTests(root, changedFiles, {testFiles = walkTests(root), map = loadAffectedTestMap(root)} = {}) {
+  const changed = [...new Set(changedFiles.map(normalize))].sort((a, b) => a.localeCompare(b));
+  const closureCache = new Map();
+  const selected = new Set();
+  for (const test of testFiles) {
+    const closure = dependencyClosure(root, test, closureCache);
+    if (changed.some(file => closure.has(file))) selected.add(test);
+  }
+  for (const file of changed) {
+    for (const row of map.mappings) if (globPathMatches(row.path, file)) for (const test of row.tests) selected.add(normalize(test));
+  }
+  const ordered = [...selected].sort((a, b) => a.localeCompare(b));
+  return {changedFiles: changed, tests: ordered, unmappedFiles: changed.filter(file => !ordered.some(test => dependencyClosure(root, test, closureCache).has(file)) && !map.mappings.some(row => globPathMatches(row.path, file)))};
+}
+
+function changedFilesFromGit(root, base) {
+  const names = new Set();
+  const diffArgs = base ? ["diff", "--name-only", "-z", `${base}`] : ["diff", "--name-only", "-z", "HEAD"];
+  for (const relative of String(git(root, diffArgs)).split("\0")) if (relative) names.add(normalize(relative));
+  for (const relative of String(git(root, ["ls-files", "--others", "--exclude-standard", "-z"])).split("\0")) if (relative) names.add(normalize(relative));
+  return [...names];
+}
+
+export function runAffectedTests(root, tests, {timeoutMs = DEFAULT_TIMEOUT_MS, run = spawnSync, status = repositoryStatus} = {}) {
+  const results = [];
+  for (const test of tests) {
+    const before = status(root);
+    const result = run(process.execPath, [path.join(root, test)], {
+      cwd: root,
+      env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
+      stdio: "inherit",
+      windowsHide: true,
+      shell: false,
+      timeout: timeoutMs,
+    });
+    const after = status(root);
+    if (before !== after) throw new Error(`affected test mutated repository state: ${test}`);
+    if (result.error || result.status !== 0) throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})`);
+    results.push({test, status: "passed", exitCode: 0});
+  }
+  return results;
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : null; };
+  const root = path.resolve(value("--root") || process.cwd());
+  const explicit = [];
+  for (let index = 0; index < args.length; index += 1) if (args[index] === "--file" && args[index + 1]) explicit.push(args[++index]);
+  const base = value("--base");
+  let changed = explicit.length ? explicit : changedFilesFromGit(root, base);
+  if (args.includes("--all")) changed = walkTests(root);
+  const plan = selectAffectedTests(root, changed);
+  if (args.includes("--dry-run")) {
+    console.log(JSON.stringify({status: "planned", ...plan}, null, 2));
+    return;
+  }
+  const results = runAffectedTests(root, plan.tests);
+  console.log(JSON.stringify({status: "passed", ...plan, results}, null, 2));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try { main(); }
+  catch (error) { console.error(`test:affected: ${error.message}`); process.exitCode = 1; }
+}

@@ -38,7 +38,13 @@ for (let i = 0; i < argv.length; i++) {
   break;
 }
 const flag = (name, dflt = null) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
-if (!audioPath) { console.error("usage: npm run transcribe -- <audio.mp3> [--language de] [--output_dir dir]"); process.exit(2); }
+const sourceInterviewNavigation = argv.includes("--source-interview-navigation");
+const navigationFlags = {speaker_labels: argv.includes("--speaker-labels"), entity_detection: argv.includes("--entity-detection"), auto_highlights: argv.includes("--key-phrases")};
+const requestedNavigationFlags = Object.values(navigationFlags).some(Boolean);
+if (!audioPath) { console.error("usage: npm run transcribe -- <audio.mp3> [--language de] [--output_dir dir] [--source-interview-navigation --speaker-labels --entity-detection --key-phrases]"); process.exit(2); }
+if (requestedNavigationFlags && !sourceInterviewNavigation) { console.error("navigation metadata flags require --source-interview-navigation; narration transcription never enables them"); process.exit(2); }
+if (sourceInterviewNavigation && !requestedNavigationFlags) { console.error("source interview navigation requires at least one opt-in metadata flag"); process.exit(2); }
+if (sourceInterviewNavigation && !flag("output_dir", null)) { console.error("source interview navigation requires an explicit --output_dir and never writes the narration audio.json path"); process.exit(2); }
 if (!fs.existsSync(audioPath)) { console.error(`✘ audio file not found: ${audioPath}`); process.exit(2); }
 let audioDurationMs;
 try { audioDurationMs = probeDurationMs(audioPath); }
@@ -131,6 +137,7 @@ async function upload(filePath) {
 
 async function submit(audio_url) {
   const payload = { audio_url, speech_models: ["universal-3-5-pro", "universal-2"], punctuate: true, format_text: true };
+  if (sourceInterviewNavigation) Object.assign(payload, navigationFlags);
   payload.language_code = providerLanguage;
   const { status, body } = await httpsPost("api.assemblyai.com", "/v2/transcript",
     { authorization: KEY, "content-type": "application/json" },
@@ -187,6 +194,29 @@ const result = await poll(id);
 if (!Array.isArray(result.words) || result.words.length === 0) {
   console.error(`\n${"#".repeat(70)}\n# ✘ ASSEMBLYAI RETURNED ZERO WORDS for a "completed" job (id ${id})\n# This is not a valid transcription -- do not write audio.json and continue.\n# Check the source audio (silence? wrong --language?) and re-run.\n${"#".repeat(70)}\n`);
   process.exit(1);
+}
+if (sourceInterviewNavigation) {
+  const name = path.basename(audioPath, path.extname(audioPath));
+  const navigation = {
+    schemaVersion: 1,
+    kind: "source-audio-navigation-metadata",
+    navigationOnly: true,
+    sourceKind: "interview-or-credited-excerpt",
+    provider: "assemblyai-v2",
+    providerTranscriptId: result.id || id,
+    audioDurationMs,
+    requestedFeatures: navigationFlags,
+    utterances: Array.isArray(result.utterances) ? result.utterances.map(row => ({start: Number(row.start || 0) / 1000, end: Number(row.end || 0) / 1000, speaker: row.speaker || null, text: String(row.text || "")})) : [],
+    entities: Array.isArray(result.entities) ? result.entities.map(row => ({entityType: row.entity_type || row.entityType || null, text: String(row.text || ""), start: Number(row.start || 0) / 1000, end: Number(row.end || 0) / 1000})) : [],
+    keyPhrases: Array.isArray(result.auto_highlights_result?.results) ? result.auto_highlights_result.results.map(row => ({text: String(row.text || ""), count: Number(row.count || 0), rank: Number(row.rank || 0), timestamps: Array.isArray(row.timestamps) ? row.timestamps.map(time => ({start: Number(time.start || 0) / 1000, end: Number(time.end || 0) / 1000})) : []})) : [],
+    transcribedAt: new Date().toISOString(),
+  };
+  const outputPath = path.join(outputDir, `${name}.navigation.json`);
+  const temporary = `${outputPath}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(navigation, null, 2), {flag: "wx"});
+  fs.renameSync(temporary, outputPath);
+  console.log(`✔ transcribe_aai: source navigation metadata only → ${outputPath}`);
+  process.exit(0);
 }
 const segments = toSegments(result.words || []);
 

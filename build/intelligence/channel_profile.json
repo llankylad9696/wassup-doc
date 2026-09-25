@@ -30,5 +30,12 @@
     "visual_density": null
   },
   "confidence": null,
-  "evidence": []
+  "evidence": [],
+  "catalogPolicy": {
+    "allowCategories": ["*"],
+    "avoidCategories": [],
+    "avoidItems": [],
+    "preferItems": [],
+    "notes": "The full HyperFrames catalog is considered per video; evaluate each choice against channel standards and the exact storyboard beat."
+  }
 }

@@ -1,0 +1,7 @@
+Implemented the S01–S30 doctor checks and supervisor startup hook. It validates channel settings, routed providers and skills, job inputs, and disk estimates before production startup. Doctor failures stop before prepare, mode, preflight, or a production stage; the input fingerprint allows a later claim to retry after readiness changes.
+
+Fixture tests and syntax checks passed. The suite covers the requested invalid configurations, credential-name redaction, and supervisor blocking.
+
+**Shared integration is pending:** `package.json` and `gate_integrity.mjs` are owned by W66, so I did not edit them. The npm routes and hardcoded gate entries are not live yet; the supervisor hook therefore cannot run until those registrations are merged. Exact snippets are in the [W67 report](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/plan/orders/W67/W67-DOCTOR.report.md).
+
+Protected files changed: [channel_doctor_checks.json](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/config/channel_doctor_checks.json), [channel_doctor.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/channel_doctor.mjs), [test_channel_doctor.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/test_channel_doctor.mjs), and [autopilot.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/build/tools/autopilot.mjs).

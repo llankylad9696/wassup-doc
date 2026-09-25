@@ -1,0 +1,16 @@
+Implemented all seven provider gaps plus competitor snapshots.
+
+- **NARA:** Added date, series, and type filters, facets, digital-object metadata, OCR text, ARC IDs, and item rights fields. [Official API docs](https://www.archives.gov/research/catalog/help/api)
+- **Library of Congress:** Added IIIF crop URLs and info, OCR text and word coordinates, using the existing host limiter. The host is currently cooling down, so live IIIF/OCR probes were skipped. [Endpoint docs](https://www.loc.gov/apis/json-and-yaml/requests/endpoints/) · [rate limits](https://www.loc.gov/apis/json-and-yaml/working-within-limits/)
+- **NASA SVS:** Registered search/detail adapter with credits, dates, resolutions, and frame-sequence metadata. [SVS docs](https://svs.gsfc.nasa.gov/help/)
+- **USGS 3DEP/TNM:** Added elevation profiles and DEM product search as geodata artifacts, retaining requested resolution and reported datum. [NLDI process docs](https://api.water.usgs.gov/docs/nldi-pygeoapi/xsatendpts/) · [TNM](https://www.usgs.gov/the-national-map-data-delivery/gis-data-download)
+- **Freesound:** Added duration, brightness, pitch, BPM, and similar-sound filters with per-file licensing. [API docs](https://freesound.org/docs/api/resources_apiv2.html)
+- **AssemblyAI:** Added opt-in speaker, entity, and key-phrase navigation metadata for source audio only; narration stays unchanged. [Docs](https://www.assemblyai.com/docs/pre-recorded-audio/label-speakers)
+- **yt-dlp:** Added caption-based SOT quote locating and `--download-sections` extraction with required persistent cooldown handling. [yt-dlp docs](https://github.com/yt-dlp/yt-dlp/blob/master/README.md)
+- **vidIQ/NexLev:** Added dated, sample-counted snapshots that produce hash-bound standards proposals only; applying one requires director approval.
+
+**Verification:** Focused provider, archival, source-query, SOT, and standards tests passed; syntax, JSON, and diff checks passed. Hardening runners refused the dirty shared worktree, so per-test fallbacks ran: critical 33/37, all 165/173. The eight failures were in unrelated shared-lane or fixture tests: architecture regressions, autopilot supervisor, creative routing, engine release train, execution blueprint, startup reconcile, treatment fixture render, and wassupdoc autonomous.
+
+**Live probes:** NARA, Freesound, NASA SVS, USGS profile, and TNM API passed. LoC returned cooldown. AssemblyAI and vidIQ/NexLev used fixtures only; yt-dlp had no live source calls. TNM documentation returned 403; no retry or bypass was attempted. NASA SVS and USGS specs were generated; their provider-watch canaries passed.
+
+**Protected tier-registered files changed:** `provider_contracts.json`, `provider_docs_audit.json`, `provider_registry.json`, `channel_standards.mjs`, `lib/channel_standards.mjs`, `lib/provider_essentiality.mjs`, `lib/source_query_contract.mjs`, `test_channel_standards.mjs`, `test_provider_contracts.mjs`, `test_source_query_contract.mjs`, `lib/provider_clients.mjs`, `lib/providers/archival_sources.mjs`, `lib/transcript_match.mjs`, `transcribe_aai.mjs`, `test_archival_sources.mjs`, and `test_sot_phase_a.mjs`. `gate_integrity.mjs` was unchanged; these paths were already assigned tiers.

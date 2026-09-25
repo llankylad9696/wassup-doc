@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { buildAndRenderTreatmentFixture, FIXTURE_ROOT, PROJECT_FPS } from "./render_treatment_fixture.mjs";
+import { buildAndRenderCatalogAdoptedFixture, PROTO_ROOT } from "./render_catalog_adopted_fixture.mjs";
 
 const summaryFile = path.join(FIXTURE_ROOT, "summary.json");
 const pixelOnly = process.argv.includes("--pixel-only");
@@ -94,4 +95,16 @@ if (pixelOnly) {
   assert.ok(summary.s27.rows.length >= Object.keys(summary.contactSheets).length, "every contact sheet must receive an S27 verdict");
   assert.ok(summary.s27.rows.every(row => row.passed && row.verdict === "PASS"));
 }
-console.log(`test_treatment_fixture_render: PASS (${summary.beatCount} beats, two GPU renders, pixel/DOM checks${pixelOnly ? ", S27 provider route not run" : `, ${summary.s27.rows.length} S27 verdicts`})`);
+const catalogSummary = await buildAndRenderCatalogAdoptedFixture();
+assert.equal(catalogSummary.status, "passed");
+assert.equal(catalogSummary.hyperframesVersion, "0.8.67");
+assert.equal(catalogSummary.itemCount, 46);
+assert.equal(catalogSummary.contactSheets, 46);
+assert.equal(catalogSummary.render.gpu, true, "catalog fixture must use the GPU-only render wrapper");
+assert.ok(fs.existsSync(path.join(PROTO_ROOT, "catalog-adopted-fixture.mp4")));
+for (const row of catalogSummary.results) {
+  assert.equal(row.rendered, true, `${row.id} must have a non-blank GPU frame`);
+  assert.ok(row.contactBytes < 180_000, `${row.id} JPG is a small contact sheet`);
+  assert.ok(fs.existsSync(path.resolve(process.cwd(), row.contactSheet)), `${row.id} contact sheet is missing`);
+}
+console.log(`test_treatment_fixture_render: PASS (${summary.beatCount} legacy beats, two GPU renders; ${catalogSummary.itemCount} approved catalog treatments, one GPU render, 46 small JPGs${pixelOnly ? ", S27 provider route not run" : `, ${summary.s27.rows.length} legacy S27 verdicts`})`);

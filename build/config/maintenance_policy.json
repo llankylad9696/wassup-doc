@@ -26,6 +26,16 @@
       "maxAgeSeconds": 86400,
       "catalogFile": "build/runtime/provider_limits_catalog.json"
     },
+    "hyperframesRegistry": {
+      "maxAgeSeconds": 86400,
+      "baselineInventoryFile": "plan/orders/W63/catalog_inventory.json",
+      "adoptedTreatmentsFile": "build/config/hyperframes_catalog_adopted.json",
+      "inventoryFile": "build/runtime/maintenance/hyperframes_registry_inventory.json",
+      "indexFile": "build/runtime/maintenance/hyperframes_catalog_index.json",
+      "reviewFile": "build/runtime/maintenance/hyperframes_registry_review.json",
+      "pinnedVersion": "0.8.67",
+      "autoAdopt": false
+    },
     "providerSearchCache": {
       "ttlSeconds": 86400,
       "maxDeletesPerStartup": 100,

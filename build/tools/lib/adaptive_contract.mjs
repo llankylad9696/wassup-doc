@@ -25,7 +25,7 @@ export function spokenDurationSeconds(contract, sectionName, wordCount) {
   return count * 60 / spokenWordsPerMinute(contract, sectionName);
 }
 
-const FAMILY_IDS = Object.freeze(["map", "3d", "chart", "stat-callout", "callout-annotation", "tracked-annotation", "archival-still", "stock-video", "sot", "generated-designed-scene", "text-card"]);
+const FAMILY_IDS = Object.freeze(["map", "3d", "chart", "stat-callout", "callout-annotation", "tracked-annotation", "archival-still", "stock-video", "sot", "generated-designed-scene", "text-card", "annotation", "still-camera", "data-viz", "document", "archival-texture", "structure", "seam-transition"]);
 const TRANSITION_RANK = Object.freeze({ cut: 0, dissolve: 1, push: 2, whip: 3, glitch: 4, flash: 5 });
 
 const SECTION_FACTORS = Object.freeze({ coldOpen: 0.88, hook: 1.12, build: 0.95, body: 0.9, climax: 1.12, finale: 0.78 });
@@ -638,8 +638,9 @@ function sourceClassFor(media = {}) {
 
 function normalizeTransition(value) {
   const name = String(value || "").toLowerCase().replace(/_/g, "-");
-  if (name === "hard-cut" || name === "matched-cut" || name === "cut") return "cut";
-  if (name === "soft-dissolve" || name === "crossfade" || name === "dissolve") return "dissolve";
+  if (["hard-cut", "matched-cut", "match-cut", "text-match-cut", "cut-the-curve", "cut"].includes(name)) return "cut";
+  if (["soft-dissolve", "crossfade", "dissolve", "fade-through", "light-sweep-pass"].includes(name)) return "dissolve";
+  if (name === "directional-wipe") return "push";
   if (name.includes("zoom") || name.includes("push")) return "push";
   if (name.includes("whip")) return "whip";
   if (name.includes("flash")) return "flash";
@@ -664,6 +665,13 @@ function defaultBoundaries(durationSec) {
 
 export function treatmentFamily(id, source = "") {
   const value = String(id || source).toLowerCase().replace(/_/g, "-");
+  if (["hw-arrow", "hw-box-label", "hw-callout-circle", "outline-draw", "vox-annotate", "hw-path-text", "yt-circle-pointer", "freeze-frame-dressing"].includes(value)) return "annotation";
+  if (["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "push-in", "pull-back-reveal", "rack-focus", "camera-dolly-zoom"].includes(value)) return "still-camera";
+  if (["decline-chart", "count-up", "number-wheel", "split-flap-board", "mk-line-graph", "animated-bar-chart", "nyt-graph", "bar-chart-race", "comparison-split", "before-after-wipe"].includes(value)) return "data-viz";
+  if (["marker-highlight", "strikethrough-replace"].includes(value)) return "document";
+  if (["grain-overlay", "warm-grain", "vignette", "grade-split-reveal"].includes(value)) return "archival-texture";
+  if (["pan-stations", "scroll-camera-story", "titlecard-calm", "vignelli", "swiss-grid", "lt-side-rule", "lt-accent-underline"].includes(value)) return "structure";
+  if (["cut-the-curve", "match-cut", "text-match-cut", "directional-wipe", "fade-through", "light-sweep-pass"].includes(value)) return "seam-transition";
   if (/map|globe|choropleth|route|locator/.test(value)) return "map";
   if (/3d|3-d|globe-corridor/.test(value)) return "3d";
   if (/chart|graph|plot|data-viz/.test(value)) return "chart";

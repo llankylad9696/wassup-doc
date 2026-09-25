@@ -297,8 +297,8 @@ function throwRights(provider, recordId, rights) {
   throw new ProviderAdapterError(provider, "rights-not-usable", `record ${recordId} has no explicit usable rights evidence`, {recordId, rightsClass: rights.normalizedClass, rawRights: rights.rawRights});
 }
 
-function providerResult(candidates, {totalAvailable = candidates.length, next = null, responseShape = "unknown", diagnostics = null} = {}) {
-  return {candidates, totalAvailable: Number(totalAvailable ?? candidates.length) || candidates.length, next, responseShape, ...(diagnostics ? {diagnostics} : {})};
+function providerResult(candidates, {totalAvailable = candidates.length, next = null, responseShape = "unknown", diagnostics = null, facets = null, textSearch = null} = {}) {
+  return {candidates, totalAvailable: Number(totalAvailable ?? candidates.length) || candidates.length, next, responseShape, ...(diagnostics ? {diagnostics} : {}), ...(facets ? {facets} : {}), ...(textSearch ? {textSearch} : {})};
 }
 
 function relevance(query, values) {
@@ -362,6 +362,7 @@ export function normalizeArchivalCandidate(provider, query, data) {
     commonsFilePageUrl: absoluteUrl(data.commonsFilePageUrl),
     licenseTemplate: text(data.licenseTemplate),
     rights,
+    ...(data.providerMetadata ? {providerMetadata: boundedProviderMetadata(data.providerMetadata)} : {}),
     sourcePackage: text(data.sourcePackage) || null,
     downloadLocation: data.downloadLocation || "",
     fetchedAt: new Date().toISOString(),
@@ -402,6 +403,38 @@ async function json(provider, url, options = {}, timeoutMs = 40000) {
 }
 
 function limitOf(value, ceiling = 25) { return Math.max(1, Math.min(Number(value) || 10, ceiling)); }
+
+function boundedProviderMetadata(value, depth = 0) {
+  if (depth > 5 || value == null) return value == null ? null : undefined;
+  if (typeof value === "string") return value.slice(0, 20_000);
+  if (typeof value === "number" || typeof value === "boolean") return value;
+  if (Array.isArray(value)) return value.slice(0, 100).map(item => boundedProviderMetadata(item, depth + 1)).filter(item => item !== undefined);
+  if (typeof value !== "object") return undefined;
+  return Object.fromEntries(Object.entries(value).slice(0, 100).map(([key, item]) => [key, boundedProviderMetadata(item, depth + 1)]).filter(([, item]) => item !== undefined));
+}
+
+function naraFieldExpression(field, value) {
+  const key = String(field || "").trim();
+  if (!/^[A-Za-z][A-Za-z0-9_.]*$/.test(key)) throw new ProviderAdapterError("nara", "invalid-field-filter", `NARA field filter name is invalid: ${key}`);
+  if (Array.isArray(value) && value.length === 2) {
+    const [start, end] = value.map(String);
+    const safeRange = item => item === "*" || /^(?:\d{1,10}|\d{4}-\d{2}-\d{2})$/.test(item);
+    if (!safeRange(start) || !safeRange(end)) throw new ProviderAdapterError("nara", "invalid-range-filter", `NARA range for ${key} is invalid`);
+    return `${key}:[${start} TO ${end}]`;
+  }
+  const normalized = String(value ?? "").trim();
+  if (!normalized || /[\u0000-\u001f]/.test(normalized)) throw new ProviderAdapterError("nara", "invalid-field-filter", `NARA field filter ${key} is empty or contains control characters`);
+  return `${key}:"${normalized.replace(/[\\\"]/g, "\\$&")}"`;
+}
+
+export function buildNaraCatalogQuery(query, {fieldFilters = {}, startDate = "", endDate = "", series = "", typeOfMaterials = ""} = {}) {
+  const parts = [String(query || "").trim()].filter(Boolean);
+  for (const [field, value] of Object.entries(fieldFilters || {}).sort(([a], [b]) => a.localeCompare(b))) parts.push(naraFieldExpression(field, value));
+  if (startDate || endDate) parts.push(naraFieldExpression("productionDate", [startDate || "*", endDate || "*"]));
+  if (series) parts.push(naraFieldExpression("seriesTitle", series));
+  if (typeOfMaterials) parts.push(naraFieldExpression("typeOfMaterials", typeOfMaterials));
+  return parts.join(" AND ");
+}
 function addCandidate(output, provider, query, data, diagnostics = null) {
   try { output.push(normalizeArchivalCandidate(provider, query, data)); }
   catch (error) {
@@ -425,20 +458,24 @@ function naraRestrictionIsUsable(record) {
   return status.trim().toLowerCase() === "unrestricted";
 }
 
-export async function searchNara(query, {limit = 10, mediaType = "image", env = {}, requestJson: request = null} = {}) {
+export async function searchNara(query, {limit = 10, mediaType = "image", env = {}, requestJson: request = null, startDate = "", endDate = "", series = "", typeOfMaterials = "", fieldFilters = {}, facets = true} = {}) {
   const key = credential(env, "NARA_API_KEY");
   if (!key) throw new ProviderAdapterError("nara", "missing-credential", "NARA_API_KEY is missing", {credential: "NARA_API_KEY"});
   const wanted = limitOf(limit, 50);
   const pageSize = Math.max(25, Math.min(50, Math.max(wanted * 2, 25)));
-  const sourceIncludes = "naId,title,useRestriction.status,digitalObjects.objectUrl,digitalObjects.objectType,digitalObjects.objectFilename,digitalObjects.objectFileSize";
+  const sourceIncludes = "naId,title,useRestriction.status,digitalObjects.objectUrl,digitalObjects.objectType,digitalObjects.objectFilename,digitalObjects.objectFileSize,digitalObjects.objectTitle,digitalObjects.objectFormat,scopeAndContentNote,description,seriesTitle,typeOfMaterials,productionDates,extractedText";
+  const catalogQuery = buildNaraCatalogQuery(query, {startDate, endDate, series, typeOfMaterials, fieldFilters});
   const headers = {"x-api-key": key, "content-type": "application/json", accept: "application/json"};
   const output = [];
   const seen = new Set();
-  let total = 0, next = null;
+  let total = 0, next = null, responseFacets = null;
   for (let page = 0; page < 3 && output.length < wanted; page++) {
-    const url = asUrl("https://catalog.archives.gov/api/v2/records/search", {q: query, availableOnline: "true", page: page + 1, limit: pageSize, sourceIncludes});
+    const params = {q: catalogQuery || query, availableOnline: "true", page: page + 1, limit: pageSize, sourceIncludes};
+    if (facets) { params.facet = "true"; params.facetFields = "typeOfMaterials,recordGroup,seriesTitle"; }
+    const url = asUrl("https://catalog.archives.gov/api/v2/records/search", params);
     const data = await json("nara", url, {requestJson: request, requestOptions: {headers}});
     const hits = data.body?.hits?.hits || data.hits?.hits || [];
+    responseFacets ||= data.body?.aggregations || data.body?.facets || data.aggregations || data.facets || null;
     total = data.body?.hits?.total?.value ?? data.body?.hits?.total ?? data.hits?.total?.value ?? data.hits?.total ?? total;
     const ordered = [...hits].sort((a, b) => Number(naraRestrictionIsUsable(naraRecord(b))) - Number(naraRestrictionIsUsable(naraRecord(a))));
     for (const hit of ordered) {
@@ -454,13 +491,18 @@ export async function searchNara(query, {limit = 10, mediaType = "image", env = 
         previewUrl: direct, downloadUrl: direct, recordUrl, creator: record.creatingOrganizationName || record.dataControlGroup?.groupName,
         date: record.productionDates?.[0]?.logicalDate || record.productionDates?.[0]?.year || record.productionDateArray?.proposableQualifiableDate,
         rawRights, attribution: "This product uses the National Archives Catalog API; it is not endorsed or certified by NARA.",
+        providerMetadata: {
+          arcId: String(id), series: record.seriesTitle || record.series || null, typeOfMaterials: record.typeOfMaterials || null,
+          digitalObjects: asArray(record.digitalObjects || record.objects).slice(0, 30).map(object => ({url: object.objectUrl || object.url || null, type: object.objectType || object.type || null, filename: object.objectFilename || object.filename || null, format: object.objectFormat || object.format || null, sizeBytes: object.objectFileSize || object.fileSize || null})),
+          ocrText: firstText(record.extractedText, record.ocrText, record.transcribedText).slice(0, 20_000),
+        },
       });
       if (output.length >= wanted) break;
     }
     if (output.length >= wanted || hits.length < pageSize) break;
     next = page + 2;
   }
-  return providerResult(output, {totalAvailable: total || output.length, next, responseShape: "body.hits.hits[]|hits.hits[] + hits.total; availableOnline=true; sourceIncludes; up to 3 pages; client-side Unrestricted filter"});
+  return providerResult(output, {totalAvailable: total || output.length, next, responseShape: "body.hits.hits[]|hits.hits[] + hits.total; field/range query; availableOnline=true; sourceIncludes; up to 3 pages; client-side Unrestricted filter", facets: responseFacets});
 }
 
 function locSegment(mediaType) { return mediaType === "video" ? "film-and-videos" : mediaType === "map" ? "maps" : mediaType === "audio" ? "audio" : mediaType === "document" ? "newspapers" : "photos"; }
@@ -618,6 +660,83 @@ export function locFullResolutionUrl(value) {
   } catch { return source; }
 }
 
+function locIiifServiceUrl(value) {
+  const source = absoluteUrl(value);
+  if (!source) throw new ProviderAdapterError("loc", "iiif-service-invalid", "IIIF source URL is missing");
+  const url = new URL(source);
+  if (url.hostname !== "tile.loc.gov") throw new ProviderAdapterError("loc", "invalid-media-host", "LoC IIIF service must resolve to tile.loc.gov", {url: source});
+  const iiifMarker = "/image-services/iiif/";
+  if (url.pathname.includes(iiifMarker)) {
+    const tail = url.pathname.slice(url.pathname.indexOf(iiifMarker) + iiifMarker.length);
+    const identifier = tail.replace(/\/(?:info\.json|full(?:\/.*)?|pct:[^/]+(?:\/.*)?)$/i, "");
+    if (!identifier) throw new ProviderAdapterError("loc", "iiif-service-invalid", "IIIF identifier is empty", {url: source});
+    return `${url.origin}${iiifMarker}${identifier}`;
+  }
+  const storageMarker = "/storage-services/";
+  if (url.pathname.includes(storageMarker)) {
+    const identifier = url.pathname.slice(url.pathname.indexOf(storageMarker) + storageMarker.length).replace(/\.(?:jpe?g|jp2|tif|tiff|gif|png)$/i, "").replaceAll("/", ":");
+    if (identifier) return `${url.origin}${iiifMarker}${identifier}`;
+  }
+  throw new ProviderAdapterError("loc", "iiif-service-invalid", "URL does not identify a LoC IIIF service", {url: source});
+}
+
+export function locIiifInfoUrl(value) { return `${locIiifServiceUrl(value)}/info.json`; }
+
+function validIiifRegion(region) {
+  if (region === "full") return true;
+  const pct = String(region).match(/^pct:(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)$/);
+  const pixel = String(region).match(/^(\d+),(\d+),(\d+),([1-9]\d*)$/);
+  if (pct) { const [x,y,w,h]=pct.slice(1).map(Number);return x<=100&&y<=100&&w>0&&h>0&&x+w<=100.000001&&y+h<=100.000001; }
+  if (pixel) { const [x,y,w,h]=pixel.slice(1).map(Number);return w>0&&h>0&&x+w<=100_000_000&&y+h<=100_000_000; }
+  return false;
+}
+
+function validIiifSize(size) {
+  if (size === "max") return true;
+  if (String(size).startsWith("!")) return /^!\d+,[1-9]\d*$/.test(String(size));
+  const value = String(size).replace(/^!/, "");
+  if (!/^(?:\d+|,\d+|\d+,|\d+,\d+)$/.test(value)) return false;
+  const dims=value.split(",");
+  return dims.every(item=>!item||Number(item)>0);
+}
+
+export function locIiifCropUrl(value, {region = "full", size = "max", rotation = 0, quality = "default", format = "jpg"} = {}) {
+  const degrees=Number(rotation);
+  if (!validIiifRegion(String(region)) || !validIiifSize(String(size)) || !Number.isInteger(degrees) || degrees < 0 || degrees > 360 || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(quality) || !/^(?:jpg|png|tif|webp)$/i.test(format)) {
+    throw new ProviderAdapterError("loc", "iiif-parameters-invalid", "IIIF region, size, rotation, quality, or format is invalid");
+  }
+  return `${locIiifServiceUrl(value)}/${region}/${size}/${degrees}/${quality}.${format}`;
+}
+
+async function locTileJson(url, request, stateDir, headers = {accept: "application/json"}) {
+  try {
+    const payload = await requestWithHostRateLimit({hostClass: "loc-media", url, stateDir, request: () => (request || requestJson)(url, {headers}, 75000, 1)});
+    if (isBotChallengeResponse(payload)) throw new ProviderAdapterError("loc", "provider-blocked-bot-challenge", "LoC text/image service returned a challenge", {url});
+    if (payload && typeof payload === "object" && payload.error) throw new ProviderAdapterError("loc", "provider-request-failed", `LoC tile service error: ${text(payload.error)}`, {url});
+    return payload;
+  } catch (error) {
+    if (error instanceof ProviderAdapterError) throw error;
+    if (error instanceof HostRateLimiterError) throw new ProviderAdapterError("loc", error.code, error.message, {cooldown: error.cooldown || null, nextEligibleAt: error.nextEligibleAt || null, hostClass: error.hostClass, cause: error});
+    throw new ProviderAdapterError("loc", "provider-request-failed", String(error?.message || error), {url, status: Number(error?.status || 0), retryAfterMs: Number(error?.retryAfterMs || 0), cause: error});
+  }
+}
+
+export async function fetchLocIiifInfo(value, {requestJson: request = null, stateDir} = {}) {
+  const url = locIiifInfoUrl(value);
+  const info = await locTileJson(url, request, stateDir);
+  return {id: info.id || locIiifServiceUrl(value), width: Number(info.width || 0) || null, height: Number(info.height || 0) || null, profile: info.profile || null, tiles: asArray(info.tiles), preferredFormats: asArray(info.extraFormats), info};
+}
+
+export async function searchLocDocumentText(query, {segment, requestJson: request = null, stateDir, relevantSnippet = true} = {}) {
+  const value = String(segment || "").trim();
+  if (!value || /[\u0000-\u001f]/.test(value)) throw new ProviderAdapterError("loc", "text-segment-invalid", "LoC OCR lookup requires a non-empty segment identifier");
+  const url = asUrl("https://tile.loc.gov/text-services/word-coordinates-service/", {segment: value, format: "json", full_text: "1", ...(query ? {q: query} : {}), ...(query && relevantSnippet ? {relevant_snippet: "1"} : {})});
+  const data = await locTileJson(url, request, stateDir);
+  const textValue = firstText(data.full_text, data.fullText, data.text, data.ocr, data.transcription).slice(0, 100_000);
+  const words = asArray(data.words || data.word_coordinates || data.wordCoordinates || data.results).slice(0, 20_000).map(word => ({text: firstText(word.text, word.word, word.content), x: Number(word.x ?? word.left ?? word.x0 ?? 0), y: Number(word.y ?? word.top ?? word.y0 ?? 0), width: Number(word.width ?? (Number(word.x1) - Number(word.x0)) ?? 0), height: Number(word.height ?? (Number(word.y1) - Number(word.y0)) ?? 0)})).filter(word => word.text);
+  return {segment: value, query: String(query || ""), text: textValue, words, matchedSnippets: asArray(data.relevant_snippets || data.snippets).slice(0, 100), sourceUrl: url, responseShape: "LoC word-coordinates-service full OCR text, relevant snippets and word coordinates"};
+}
+
 export async function fetchLocMedia(url, {fetchImpl = globalThis.fetch, stateDir, now = Date.now(), headers = {accept: "image/*"}} = {}) {
   if (typeof fetchImpl !== "function") throw new TypeError("LoC media fetch requires a fetch implementation");
   const fullUrl = locFullResolutionUrl(url);
@@ -733,7 +852,8 @@ function locSearchUrl(query, count, {dates = "", accessRestricted = true} = {}, 
   url.searchParams.set("fo", "json");
   url.searchParams.set("at", "results,pagination");
   url.searchParams.set("c", String(Math.min(count, 100)));
-  url.searchParams.append("fa", "online-format:image");
+  const format = mediaType === "document" ? "pdf" : mediaType === "video" ? "video" : mediaType === "audio" ? "audio" : "image";
+  url.searchParams.append("fa", `online-format:${format}`);
   if (accessRestricted) url.searchParams.append("fa", "access-restricted:false");
   if (dates) url.searchParams.set("dates", String(dates));
   return url.toString();
@@ -757,7 +877,7 @@ async function locApiJson(url, request, stateDir) {
   }
 }
 
-export async function searchLoc(query, {limit = 10, mediaType = "image", requestJson: request = null, dates = "", accessRestricted = true, includeLabs = null, labsOptions = {}, stateDir = undefined} = {}) {
+export async function searchLoc(query, {limit = 10, mediaType = "image", requestJson: request = null, dates = "", accessRestricted = true, includeLabs = null, labsOptions = {}, stateDir = undefined, textSegment = ""} = {}) {
   const count = limitOf(limit, 100);
   const labsEnabled = includeLabs == null ? request == null : includeLabs === true;
   const labsPromise = labsEnabled ? searchLocLabs(query, {...labsOptions, limit: count, mediaType}) : Promise.resolve(null);
@@ -807,11 +927,17 @@ export async function searchLoc(query, {limit = 10, mediaType = "image", request
     seen.add(key); unique.push(candidate);
     if (unique.length >= count) break;
   }
+  let textSearch = null, textSearchStatus = "not-requested";
+  if (mediaType === "document" && textSegment) {
+    try { textSearch = await searchLocDocumentText(query, {segment: textSegment, requestJson: request, stateDir}); textSearchStatus = "available"; }
+    catch (error) { textSearchStatus = error.code || "unavailable"; }
+  }
   return providerResult(unique, {
     totalAvailable: Number(apiResult?.totalAvailable || 0) + Number(labsResult?.totalAvailable || 0),
     next: apiResult?.next || labsResult?.next || null,
     responseShape: apiResult?.responseShape || "LoC Labs local package index (LoC API in typed cooldown)",
-    diagnostics: {apiStatus: apiResult ? "healthy" : apiError?.code || "skipped", cooldown: apiError?.cooldown || null, nextEligibleAt: apiError?.nextEligibleAt || null, labs: labsResult?.diagnostics || null},
+    diagnostics: {apiStatus: apiResult ? "healthy" : apiError?.code || "skipped", cooldown: apiError?.cooldown || null, nextEligibleAt: apiError?.nextEligibleAt || null, labs: labsResult?.diagnostics || null, textSearchStatus},
+    textSearch,
   });
 }
 
@@ -1036,6 +1162,79 @@ export async function fetchUsgsEarthquakeData({starttime = "1906-04-18", endtime
     format: "geojson", starttime, endtime, latitude, longitude, maxradiuskm, limit: limitOf(limit, 50), orderby: "time",
   }), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
   return {events: Array.isArray(data.features) ? data.features : [], totalAvailable: Number(data.metadata?.count || data.features?.length || 0), responseShape: "FDSN GeoJSON feature[]; data-only, no media candidate"};
+}
+
+function normalizeTerrainPoint(value) {
+  const lat = Number(Array.isArray(value) ? value[0] : value?.lat ?? value?.latitude);
+  const lon = Number(Array.isArray(value) ? value[1] : value?.lon ?? value?.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    throw new ProviderAdapterError("usgs-3dep", "path-point-invalid", "3DEP path points must be finite WGS84 latitude/longitude pairs");
+  }
+  return {lat, lon};
+}
+
+function flattenTerrainSamples(value) {
+  if (Array.isArray(value)) {
+    if (value.length >= 3 && value.slice(0, 3).every(item => Number.isFinite(Number(item)))) return [{lon: Number(value[0]), lat: Number(value[1]), elevationM: Number(value[2])}];
+    return value.flatMap(flattenTerrainSamples);
+  }
+  if (!value || typeof value !== "object") return [];
+  if (Array.isArray(value.features)) return value.features.flatMap(feature => {
+    const coordinates = feature?.geometry?.coordinates;
+    const properties = feature?.properties || {};
+    const elevationM = Number(properties.elevation_m ?? properties.elevation ?? properties.elevationM ?? properties.value);
+    if (Array.isArray(coordinates) && coordinates.length >= 2 && Number.isFinite(Number(coordinates[0])) && Number.isFinite(Number(coordinates[1])) && Number.isFinite(elevationM)) {
+      return [{lon:Number(coordinates[0]),lat:Number(coordinates[1]),elevationM,distanceM:Number(properties.distance_m ?? properties.distanceM)||null,resolutionM:Number(properties.resolution_m ?? properties.resolutionM)||null}];
+    }
+    return flattenTerrainSamples(coordinates || properties || feature);
+  });
+  if (Array.isArray(value.coordinates) && value.coordinates.length >= 3 && value.coordinates.slice(0, 3).every(item => Number.isFinite(Number(item)))) return [{lon: Number(value.coordinates[0]), lat: Number(value.coordinates[1]), elevationM: Number(value.coordinates[2])}];
+  const lat = Number(value.lat ?? value.latitude ?? value.y), lon = Number(value.lon ?? value.longitude ?? value.x), elevationM = Number(value.elevation ?? value.elevation_m ?? value.elevationM ?? value.z ?? value.value);
+  if (Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(elevationM)) return [{lat, lon, elevationM}];
+  return Object.values(value).flatMap(flattenTerrainSamples);
+}
+
+export async function fetchUsgs3depProfile(points, {resolutionM = 10, pointsPerSegment = 100, requestJson: request = null} = {}) {
+  if (!Array.isArray(points) || points.length < 2 || points.length > 101) throw new ProviderAdapterError("usgs-3dep", "path-invalid", "3DEP path requires 2 to 101 ordered points");
+  const requestedResolutionM = Number(resolutionM);
+  if (![1, 3, 5, 10, 30].includes(requestedResolutionM)) throw new ProviderAdapterError("usgs-3dep", "resolution-invalid", "3DEP resolution must be one of 1, 3, 5, 10, or 30 metres");
+  const count = Number(pointsPerSegment);
+  if (!Number.isInteger(count) || count < 2 || count > 2000) throw new ProviderAdapterError("usgs-3dep", "sample-count-invalid", "3DEP sample count per path segment must be from 2 to 2000");
+  const path = points.map(normalizeTerrainPoint);
+  const samples = [];
+  const requestSummaries = [];
+  for (let index = 0; index < path.length - 1; index++) {
+    const segment = [path[index], path[index + 1]];
+    const url = "https://api.water.usgs.gov/nldi/pygeoapi/processes/nldi-xsatendpts/execution?f=json";
+    // The live process accepts OGC API - Processes' typed inputs[] envelope. Its process
+    // description exposes lat/lon as text/plain arrays and numpts/3dep_res as scalar strings.
+    const body = {inputs: [
+      {id:"lat",type:"text/plain",value:segment.map(point=>String(point.lat))},
+      {id:"lon",type:"text/plain",value:segment.map(point=>String(point.lon))},
+      {id:"numpts",type:"text/plain",value:String(count)},
+      {id:"3dep_res",type:"text/plain",value:String(requestedResolutionM)},
+    ]};
+    const response = await json("usgs-3dep", url, {requestJson: request, requestOptions: {method: "POST", headers: {accept: "application/json", "content-type": "application/json"}, body: JSON.stringify(body)}});
+    const data = response.outputs?.profile?.data || response.outputs?.result?.data || response.outputs?.data || response.profile || response.result || response.data || response;
+    const rows = flattenTerrainSamples(data);
+    const startIndex = index ? 1 : 0;
+    samples.push(...rows.slice(startIndex));
+    requestSummaries.push({segmentIndex: index, returnedSamples: rows.length, requestedSamples: count, requestedResolutionM, actualResolutionM: Number(response.actualResolutionM || response.resolutionM || response.metadata?.resolutionM || 0) || null, verticalDatum: text(response.verticalDatum || response.vertical_datum || response.metadata?.verticalDatum || response.crs?.verticalDatum) || null});
+  }
+  const verticalDatum = requestSummaries.map(row => row.verticalDatum).find(Boolean) || "not-reported";
+  const actualResolutionM = requestSummaries.map(row => row.actualResolutionM).find(value => value > 0) || samples.map(row => Number(row.resolutionM || row.resolution || 0)).find(value => value > 0) || null;
+  return {provider: "usgs-3dep", path, samples, requestedResolutionM, actualResolutionM, verticalDatum, verticalDatumStatus: verticalDatum === "not-reported" ? "not-reported-by-service" : "reported-by-service", segments: requestSummaries, responseShape: "NLDI nldi-xsatendpts GeoJSON/profile samples; one POST per adjacent path pair"};
+}
+
+export async function searchUsgs3depDemTiles({bbox, resolution = "1/3 arc-second", limit = 25, requestJson: request = null} = {}) {
+  const extent = Array.isArray(bbox) ? bbox.map(Number) : String(bbox || "").split(",").map(Number);
+  if (extent.length !== 4 || extent.some(value => !Number.isFinite(value)) || extent[0] >= extent[2] || extent[1] >= extent[3] || extent[0] < -180 || extent[2] > 180 || extent[1] < -90 || extent[3] > 90) throw new ProviderAdapterError("usgs-3dep", "bbox-invalid", "TNM DEM search requires [minLon,minLat,maxLon,maxLat] WGS84 bounds");
+  if (!["1 meter", "1/3 arc-second", "1 arc-second", "1 arc-second (historical)", "2 arc-second", "5 meter", "10 meter", "30 meter"].includes(resolution)) throw new ProviderAdapterError("usgs-3dep", "resolution-invalid", "requested TNM DEM resolution is not a supported product label");
+  const dataset = resolution.includes("meter") ? `Digital Elevation Model (DEM) ${resolution}` : `Digital Elevation Model (DEM) ${resolution}`;
+  const url = asUrl("https://tnmaccess.nationalmap.gov/api/v1/products", {datasets: dataset, bbox: extent.join(","), prodFormats: "GeoTIFF", max: limitOf(limit, 100), outputFormat: "JSON"});
+  const data = await json("usgs-3dep", url, {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+  const rows = asArray(data.items || data.products || data.results).slice(0, limitOf(limit, 100)).map(row => ({id: String(row.sourceOriginId || row.id || row.title || ""), title: text(row.title), downloadUrl: absoluteUrl(row.downloadURL || row.downloadUrl || row.urls?.download), format: text(row.format || row.prodFormat || "GeoTIFF"), requestedResolution: resolution, actualResolution: text(row.resolution || row.cellSize || row.pixelSize) || "not-reported", verticalDatum: text(row.verticalDatum || row.vertDatum || row.spatialReference?.verticalDatum) || "not-reported", bbox: row.extent || row.boundingBox || row.bbox || null, source: text(row.sourceOrigin || row.source) || "USGS The National Map"}));
+  return {provider: "usgs-3dep", products: rows.filter(row => row.downloadUrl), totalAvailable: Number(data.total || data.totalResults || data.itemsTotal || rows.length), requestedResolution: resolution, responseShape: "TNM Access API products[] with GeoTIFF download URLs, extent, resolution and vertical datum where published"};
 }
 
 export const archivalProviderAdapters = Object.freeze({

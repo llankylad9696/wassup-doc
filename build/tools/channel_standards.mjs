@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {buildChannelStandards, applyStandardsUpdate, validateChannelStandards, verifyLearningProposalEvidence} from "./lib/channel_standards.mjs";
+import {buildChannelStandards, applyStandardsUpdate, competitorSnapshotLearningProposal, validateChannelStandards, verifyLearningProposalEvidence} from "./lib/channel_standards.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {requireStageContext} from "./lib/stage_context.mjs";
 
@@ -24,6 +24,22 @@ const verifySourceEvidence=standard=>{
     if(crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")!==row.sha256)throw new Error("channel research changed since standards version "+standard.version+": "+row.path);
   }
 };
+if(value("--competitor-snapshot")){
+  if(!fs.existsSync(output))throw new Error("channel standards must exist before creating a competitor learning proposal");
+  const current=JSON.parse(fs.readFileSync(output,"utf8"));validateChannelStandards(current);verifySourceEvidence(current);
+  const snapshotFile=path.resolve(root,value("--competitor-snapshot"));
+  if(!snapshotFile.startsWith(path.resolve(root)+path.sep)||!fs.existsSync(snapshotFile))throw new Error("competitor snapshot path must resolve to a file inside the project");
+  const snapshotRelative=path.relative(root,snapshotFile).replaceAll("\\","/");
+  const proposal=competitorSnapshotLearningProposal({root,channel,snapshotPath:snapshotRelative,standards:current});
+  verifyLearningProposalEvidence(root,proposal);
+  const proposalBytes=JSON.stringify(proposal,null,2)+"\n";
+  const proposalHash=crypto.createHash("sha256").update(proposalBytes).digest("hex");
+  const proposalPath=path.resolve(root,"research","channels",channel,"standards_proposals",`competitor-${proposal.generatedAt.slice(0,10)}-${proposalHash.slice(0,12)}.json`);
+  if(!proposalPath.startsWith(path.resolve(root)+path.sep))throw new Error("competitor proposal path escapes project root");
+  fs.mkdirSync(path.dirname(proposalPath),{recursive:true});fs.writeFileSync(proposalPath,proposalBytes,{flag:"wx"});
+  console.log("COMPETITOR SNAPSHOT PROPOSAL WRITTEN "+path.relative(root,proposalPath).replaceAll("\\","/")+"; standards unchanged");
+  process.exit(0);
+}
 if(value("--proposal")){
   if(!fs.existsSync(output))throw new Error("channel standards must be generated before applying evidence updates");
   const current=JSON.parse(fs.readFileSync(output,"utf8"));

@@ -10,6 +10,7 @@ import { run as refreshProviderDocs } from "../refresh_provider_docs.mjs";
 import { run as refreshLlmCapabilities } from "../refresh_capabilities.mjs";
 import { sweepExpiredProviderSearchCache } from "./provider_clients.mjs";
 import { resolveEngineRoot } from "./env.mjs";
+import { checkHyperFramesRegistry, inspectHyperFramesRegistryWatch } from "./hyperframes_registry_watch.mjs";
 
 const readJson=(file,fallback=null)=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return fallback;}};
 const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`);fs.renameSync(temp,file);};
@@ -18,7 +19,7 @@ const ageSeconds=(value,now)=>{const parsed=Date.parse(value||0);return Number.i
 
 export function loadMaintenancePolicy(root=process.cwd()){
   const file=path.join(root,"build/config/maintenance_policy.json"), policy=readJson(file);
-  if(!policy||policy.schemaVersion!==1||!policy.domains)throw new Error("maintenance_policy.json is missing or invalid");
+  if(!policy||policy.schemaVersion!==1||!policy.domains||!policy.domains.hyperframesRegistry)throw new Error("maintenance_policy.json is missing or invalid; daily HyperFrames registry watch is required");
   return policy;
 }
 
@@ -206,10 +207,11 @@ export function inspectMaintenance({root=process.cwd(),now=new Date(),policy=loa
   const llm=freshRuntime(path.join(root,d.llmCapabilities.statusFile),{dateField:"checkedAt",maxAgeSeconds:d.llmCapabilities.maxAgeSeconds,sourceHash:shaFile(llmSource),now});
   const workerAge=ageSeconds(worker.refreshedAt,now), openCode={fresh:worker.authoritative===true&&worker.stale!==true&&workerAge<=d.openCodeGo.maxAgeSeconds,ageSeconds:workerAge,authoritative:worker.authoritative===true,stale:worker.stale===true,models:(worker.models||[]).length};
   const providerLimits={fresh:limits.stale===false,stale:limits.stale!==false,refreshedAt:limits.refreshedAt||null};
-  return{skills,providerDocs:docs,llmCapabilities:llm,openCodeGo:openCode,providerLimits};
+  const hyperframesRegistry=inspectHyperFramesRegistryWatch({root,now,policy});
+  return{skills,providerDocs:docs,llmCapabilities:llm,openCodeGo:openCode,providerLimits,hyperframesRegistry};
 }
 
-export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,sweepProviderSearchCache=sweepExpiredProviderSearchCache,sweepMediaReviewCache=sweepExpiredMediaReviewCache,inspectGate=inspectGateIntegrity}={}){
+export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,sweepProviderSearchCache=sweepExpiredProviderSearchCache,sweepMediaReviewCache=sweepExpiredMediaReviewCache,checkRegistry=checkHyperFramesRegistry,inspectGate=inspectGateIntegrity}={}){
   if(process.env.PRODUCTION_AGENT==="user")throw new Error("maintenance refuses inherited PRODUCTION_AGENT=user authority");
   const gateBefore=inspectGate(root);if(!gateBefore.ok)throw new Error(`maintenance requires a clean gate baseline: ${gateBefore.reason||"gate not ready"}`);
   const initial=inspectMaintenance({root,now,policy,runHyperframes}), actions=[], d=policy.domains;
@@ -231,6 +233,7 @@ export async function ensureMaintenance({root=process.cwd(),now=new Date(),polic
   }
   if(!initial.openCodeGo.fresh){const catalog=await refreshWorkers({root});if(catalog.authoritative!==true||catalog.stale===true)throw new Error(`OpenCode Go catalog refresh failed: ${catalog.refreshError||"not authoritative"}`);actions.push({domain:"openCodeGo",action:"refreshed",models:(catalog.models||[]).length});}
   if(!initial.providerLimits.fresh){const catalog=await refreshLimits({root,now});if(catalog.stale===true)throw new Error(`provider-limit catalog refresh failed: ${catalog.refreshError||"stale"}`);actions.push({domain:"providerLimits",action:"refreshed"});}
+  if(!initial.hyperframesRegistry.fresh){const result=checkRegistry({root,now,policy,runHyperFrames:runHyperframes});actions.push({domain:"hyperframesRegistry",action:result.status==="deferred"?"deferred":"checked",discovered:result.discovered||0,removed:result.removed||0,indexCount:result.indexCount||0,nextEligibleAt:result.nextEligibleAt||null});}
   const cachePolicy=d.providerSearchCache||{};
   const cacheSweep=sweepProviderSearchCache({
     root,

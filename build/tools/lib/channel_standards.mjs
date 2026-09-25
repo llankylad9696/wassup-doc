@@ -423,10 +423,45 @@ export function auditEpisodeStandards({root=process.cwd(),episode,standards,scri
 }
 
 export function learningProposal({channel,source,sampleCounts,changes,evidence=[],generatedAt=new Date().toISOString()}={}) {
-  const id=slug(channel);if(!id||!["retention-learn","comments-learn"].includes(source)||!changes?.length||!sampleCounts||!Array.isArray(evidence)||!evidence.length)throw new Error("learning proposal requires a channel, supported source, sample counts, evidence, and changes");
+  const id=slug(channel);if(!id||!["retention-learn","comments-learn","competitor-snapshot"].includes(source)||!changes?.length||!sampleCounts||!Array.isArray(evidence)||!evidence.length)throw new Error("learning proposal requires a channel, supported source, sample counts, evidence, and changes");
   for(const row of changes)if(!row.metricPath||!Number.isFinite(Number(row.proposedTarget))||!row.rationale||!Array.isArray(row.provenance)||!row.provenance.length)throw new Error("learning proposal changes require a target, rationale, and hash-bound provenance");
   for(const row of evidence)if(!row.path||!/^[a-f0-9]{64}$/i.test(row.sha256||"")||!row.claim)throw new Error("learning proposal evidence is not hash-bound");
   return{schemaVersion:1,kind:"channel-standards-update-proposal",channel:id,source,sampleCounts,changes,evidence,generatedAt,status:"proposal-only"};
+}
+
+export function validateCompetitorSnapshot(snapshot,{channel=null}={}) {
+  if(snapshot?.schemaVersion!==1||snapshot?.kind!=="competitor-snapshot")throw new Error("competitor snapshot schema/kind is invalid");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(snapshot.snapshotDate||""))||!Number.isFinite(Date.parse(snapshot.capturedAt||"")))throw new Error("competitor snapshot must include a dated capture");
+  if(channel&&slug(snapshot.channel)!==slug(channel))throw new Error("competitor snapshot belongs to another channel");
+  const providers=Array.isArray(snapshot.providers)?snapshot.providers:[];
+  if(!providers.length||providers.some(value=>!["vidIQ","NexLev"].includes(value)))throw new Error("competitor snapshot providers must be vidIQ and/or NexLev");
+  if(!Array.isArray(snapshot.samples)||Number(snapshot.sampleCount)!==snapshot.samples.length)throw new Error("competitor snapshot sampleCount must match samples[]");
+  const ids=new Set();
+  for(const row of snapshot.samples){
+    const id=String(row.videoId||"").trim();if(!id||ids.has(id))throw new Error("competitor snapshot video IDs must be present and unique");ids.add(id);
+    if(!row.metrics||typeof row.metrics!=="object"||Array.isArray(row.metrics))throw new Error("competitor snapshot sample metrics must be an object");
+    for(const [metric,value]of Object.entries(row.metrics))if(!metric||!Number.isFinite(Number(value)))throw new Error("competitor snapshot metric observation is invalid");
+  }
+  return{...snapshot,sampleCount:ids.size,providers:[...new Set(providers)].sort()};
+}
+
+function median(values){const sorted=values.map(Number).sort((a,b)=>a-b);const middle=Math.floor(sorted.length/2);return sorted.length%2?sorted[middle]:(sorted[middle-1]+sorted[middle])/2;}
+
+export function competitorSnapshotLearningProposal({root=process.cwd(),channel,snapshotPath,standards}={}) {
+  if(!snapshotPath||path.isAbsolute(snapshotPath)||snapshotPath.split(/[\\/]/).includes(".."))throw new Error("competitor snapshot path must be a safe project-relative path");
+  const file=path.resolve(root,snapshotPath);if(!file.startsWith(path.resolve(root)+path.sep)||!fs.existsSync(file))throw new Error("competitor snapshot file is missing or outside project");
+  const snapshot=validateCompetitorSnapshot(JSON.parse(fs.readFileSync(file,"utf8")),{channel});
+  if(snapshot.sampleCount<5)throw new Error("competitor snapshot proposal requires at least five distinct videos");
+  validateChannelStandards(standards);
+  const metricValues=new Map();
+  for(const sample of snapshot.samples)for(const [metricPath,value]of Object.entries(sample.metrics)){
+    if(!(Object.hasOwn(standards.metrics,metricPath)||metricPath==="antiTemplate.maxNgramJaccard"))throw new Error("competitor snapshot names a metric outside current channel standards: "+metricPath);
+    const rows=metricValues.get(metricPath)||[];rows.push(Number(value));metricValues.set(metricPath,rows);
+  }
+  const evidence=[{path:snapshotPath,sha256:hash(fs.readFileSync(file)),claim:`${snapshot.sampleCount} distinct competitor videos captured ${snapshot.snapshotDate} from ${snapshot.providers.join(" and ")}`}];
+  const changes=[...metricValues.entries()].map(([metricPath,values])=>({metricPath,proposedTarget:median(values),sampleCounts:{videos:snapshot.sampleCount,competitorObservations:values.length},rationale:`Dated competitor snapshot ${snapshot.snapshotDate}; median of ${values.length} observations across distinct videos. Proposal only; requires director review.`,provenance:evidence}));
+  if(!changes.length)throw new Error("competitor snapshot has no standards metric observations");
+  return learningProposal({channel,source:"competitor-snapshot",sampleCounts:{videos:snapshot.sampleCount,competitorObservations:[...metricValues.values()].reduce((sum,rows)=>sum+rows.length,0)},changes,evidence});
 }
 
 export function verifyLearningProposalEvidence(root,proposal) {
@@ -445,7 +480,7 @@ export function applyStandardsUpdate(standards,proposal,{directorApproval=null,p
   validateChannelStandards(standards);
   if(proposal?.kind!=="channel-standards-update-proposal"||proposal.channel!==standards.channel.slug)throw new Error("update proposal is invalid or belongs to another channel");
   const gates=standards.evolution.minimumSamples,eligible=proposal.changes.every(change=>{const sample=change.sampleCounts||proposal.sampleCounts||{};return proposal.source==="retention-learn"?Number(sample.videos||0)>=gates.retentionVideos&&Number(sample.events||0)>=gates.retentionEvents:Number(sample.videos||0)>=gates.commentVideos&&Number(sample.comments||0)>=gates.comments;});
-  if(!eligible&&(!directorApproval||directorApproval.channel!==proposal.channel||directorApproval.fromVersion!==standards.version||directorApproval.proposalSha256!==proposalSha256||!directorApproval.decisionId||!["astra","opus-fallback"].includes(directorApproval.authorityMode)))throw new Error("sample gate not met; exact-hash Astra/Opus director approval is required");
+  if((!eligible||proposal.source==="competitor-snapshot")&&(!directorApproval||directorApproval.channel!==proposal.channel||directorApproval.fromVersion!==standards.version||directorApproval.proposalSha256!==proposalSha256||!directorApproval.decisionId||!["astra","opus-fallback"].includes(directorApproval.authorityMode)))throw new Error(proposal.source==="competitor-snapshot"?"competitor snapshot is proposal-only until exact-hash Astra/Opus director approval": "sample gate not met; exact-hash Astra/Opus director approval is required");
   const before=structuredClone(standards),after=structuredClone(standards),changes=[];
   for(const row of proposal.changes){
     const value=Number(row.proposedTarget),metricRow=after.metrics[row.metricPath];

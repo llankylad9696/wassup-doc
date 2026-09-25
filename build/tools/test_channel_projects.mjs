@@ -34,9 +34,12 @@ function fixtureRepo() {
   run(root, "git", ["init", "--initial-branch", "codex/astra"]);
   run(root, "git", ["config", "user.email", "channel-test@example.invalid"]);
   run(root, "git", ["config", "user.name", "Channel test"]);
+  write(path.join(root, ".gitignore"), "/build/runtime/\n/build/stage_journal.json\n/build/episode_cursor.json\n/build/STAGE_STATUS.md\n/PIPELINE_STATE.md\n/production/jobs/\n/production/reservations/\n/production/completed/\n");
   copy(path.join(ROOT, "build", "config", "domain_strategies.json"), path.join(root, "build", "config", "domain_strategies.json"));
   copy(path.join(ROOT, "build", "config", "style_profile_registry.json"), path.join(root, "build", "config", "style_profile_registry.json"));
   copy(path.join(ROOT, "build", "config", "disk_budget.json"), path.join(root, "build", "config", "disk_budget.json"));
+  copy(path.join(ROOT, "build", "config", "engine_tree_policy.json"), path.join(root, "build", "config", "engine_tree_policy.json"));
+  copy(path.join(ROOT, "build", "config", "engine_release_policy.json"), path.join(root, "build", "config", "engine_release_policy.json"));
   copy(path.join(ROOT, "production", "FORMAT_DNA.template.json"), path.join(root, "production", "FORMAT_DNA.template.json"));
   for (const file of fs.readdirSync(path.join(ROOT, "build", "style_profiles"))) copy(path.join(ROOT, "build", "style_profiles", file), path.join(root, "build", "style_profiles", file));
   write(path.join(root, ".env"), "TEST_CHANNEL_KEY=secret-fixture\n");
@@ -47,6 +50,7 @@ function fixtureRepo() {
   write(path.join(root, "research", "COMPETITOR_AUDIT.md"), "Prototype Archive prior competitor notes\n");
   write(path.join(root, "research", "VIDIQ_SNAPSHOT.md"), "Prototype Archive prior snapshot\n");
   git(root, ["add", "."]);
+  git(root, ["add", "-f", "build/runtime/build_delegation.json"]);
   git(root, ["commit", "-m", "fixture engine baseline"]);
   return { parent, root };
 }
@@ -64,7 +68,9 @@ try {
   assert.equal(init.branch, "channel/space-explainer");
   assert.equal(init.domainStrategy, "space-explainer");
   assert.equal(fs.existsSync(path.join(channelDir, ".env")), false, "channel must not copy .env");
-  assert.equal(fs.existsSync(path.join(channelDir, "build", "runtime", "build_delegation.json")), true, "tracked engine control evidence must survive bootstrap");
+  assert.equal(fs.existsSync(path.join(channelDir, "build", "runtime", "build_delegation.json")), false, "a channel must not inherit engine build-delegation runtime state");
+  assert.ok(init.runtimePathsUntracked > 0, "channel bootstrap untracks copied runtime state before the channel commit");
+  assert.equal(git(channelDir, ["ls-files", "build/runtime/build_delegation.json"]), "", "delegation runtime evidence must not remain in the channel index");
 
   assert.equal(resolveProjectIdentity(channelDir), "space-explainer");
   const domain = resolveDomainStrategy(channelDir);
@@ -131,7 +137,7 @@ try {
   write(path.join(fixture.root, "engine-shared-change.txt"), "engine update\n");
   git(fixture.root, ["add", "engine-shared-change.txt"]);
   git(fixture.root, ["commit", "-m", "engine update"]);
-  const sync = JSON.parse(run(ROOT, process.execPath, [SYNC, "--engine-root", fixture.root, "--channel", "space-explainer", "--from-branch", "codex/astra", "--json"]));
+  const sync = JSON.parse(run(ROOT, process.execPath, [SYNC, "--engine-root", fixture.root, "--channel", "space-explainer", "--from-branch", "codex/astra", "--unreleased", "--json"]));
   assert.equal(sync.status, "synced-merge");
   assert.equal(fs.readFileSync(path.join(channelDir, "engine-shared-change.txt"), "utf8").replaceAll("\r\n", "\n"), "engine update\n");
   assert.equal(git(channelDir, ["log", "-1", "--pretty=%P"]).split(/\s+/).length, 2, "sync should create a merge commit for a divergent channel branch");

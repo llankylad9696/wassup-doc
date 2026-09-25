@@ -13,6 +13,7 @@ import {
   writeJsonAtomic,
   writeRegistry,
 } from "./lib/channel_projects.mjs";
+import {ensureRuntimeIgnored, untrackRuntimeState} from "./lib/channel_runtime_state.mjs";
 
 const args = process.argv.slice(2);
 const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : null; };
@@ -56,30 +57,6 @@ function clearDirectory(root, relative, { keep = [] } = {}) {
     if (keepSet.has(entry.name)) continue;
     fs.rmSync(path.join(directory, entry.name), { recursive: true, force: true });
   }
-}
-
-function clearDirectoryExceptTracked(root, relative) {
-  const directory = inside(root, path.join(root, relative));
-  if (!fs.existsSync(directory)) return;
-  const tracked = new Set(
-    git(root, ["ls-files", "-z", "--", relative], { allowFailure: true }).stdout
-      .split("\0")
-      .map(item => item.replaceAll("\\", "/").trim())
-      .filter(Boolean),
-  );
-  const hasTrackedPath = candidate => [...tracked].some(item => item === candidate || item.startsWith(`${candidate}/`));
-  const visit = current => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      const child = path.join(current, entry.name);
-      const relativeChild = path.relative(root, child).replaceAll("\\", "/");
-      if (!hasTrackedPath(relativeChild)) {
-        fs.rmSync(child, { recursive: true, force: true });
-      } else if (entry.isDirectory()) {
-        visit(child);
-      }
-    }
-  };
-  visit(directory);
 }
 
 function clearEpisodeDirectories(root, parent, keep = []) {
@@ -129,6 +106,7 @@ function channelProfile({ slug, name, domainId, strategy, formatOverlayId = null
     format_overlay: formatOverlayId,
     profile_mix: styleMix(domainId),
     lookProfile: { ...look, brand: name },
+    catalogPolicy: { allowCategories: ["*"], avoidCategories: [], avoidItems: [], preferItems: [], notes: "The full HyperFrames catalog remains visible for every video. Prefer, avoid, and category choices are channel guidance; reassess each beat against topic, evidence, channel standards, and variation history." },
     audience: { age_range: "to be selected", knowledge_level: "to be selected", region: "to be selected", language: "en-US", reading_speed: "medium", visual_sensitivity: "to be selected" },
     editorial: { authority_level: "to be selected", evidence_burden: "source-transparent", sensationalism: "to be selected", visual_density: "to be selected" },
     confidence: 0,
@@ -159,7 +137,7 @@ export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, f
     envFile: path.join(path.resolve(engineRoot), ".env"), envPolicy: "read-through-no-copy",
   });
   writeText(path.join(root, "production", "CHANNEL_PROFILE.md"), `# ${name}\n\n- Name: ${name}\n- Primary audience: to be selected\n- Domain strategy: ${domainId}\n- Bootstrap status: evidence and voice selection required\n`);
-  writeText(path.join(root, "production", "BRAND_SYSTEM.md"), `# ${name} brand system\n\nThis channel was bootstrapped from the ${domainId} strategy. Replace this channel-owned brief with approved brand guidance before production.\n\n## Transitions (engine doctrine)\n\nGlitch and random whip-pan remain forbidden: the renderer never schedules automatic glitch or whip accents, and the render-signature audit fails if one appears. Per-section transition kinds and ceilings come from the adaptive contract.\n\n- Brand: ${name}\n- Look source: build/intelligence/channel_profile.json\n- Palette: ${JSON.stringify(profile.lookProfile.palette)}\n- Typography: ${JSON.stringify(profile.lookProfile.typography)}\n`);
+  writeText(path.join(root, "production", "BRAND_SYSTEM.md"), `# ${name} brand system\n\nThis channel was bootstrapped from the ${domainId} strategy. Replace this channel-owned brief with approved brand guidance before production.\n\n## Catalog policy (channel-owned)\n\nThe entire HyperFrames catalog remains available for every video. Set catalogPolicy in build/intelligence/channel_profile.json to rank eligible choices and record per-channel exclusions. Storyboards select per beat, explain why an item serves the visual intent, and follow current standards and variation history.\n\n## Transition doctrine\n\nThe renderer never schedules random or automatic transition accents or transitions. A storyboard may author a transition when this channel's catalog policy permits it and the exact adjacent seam carries a concrete editorial reason.\n\n- Brand: ${name}\n- Look source: build/intelligence/channel_profile.json\n- Palette: ${JSON.stringify(profile.lookProfile.palette)}\n- Typography: ${JSON.stringify(profile.lookProfile.typography)}\n`);
   writeText(path.join(root, "production", "AUDIENCE_STYLE.md"), `# ${name} audience and style\n\nAudience, voice and editorial choices are intentionally unlocked by channel_init.\n`);
   writeText(path.join(root, "production", "DESIGN.md"), `# ${name} design brief\n\n- Look: ${profile.lookProfile.brand}\n- Grade: ${profile.lookProfile.grade}\n- Canvas: ${profile.lookProfile.canvas.width}x${profile.lookProfile.canvas.height} @ ${profile.lookProfile.canvas.fps}fps\n- Caption style: ${profile.lookProfile.captionStyle}\n`);
   writeJsonAtomic(path.join(root, "production", "FORMAT_DNA.json"), formatDna);
@@ -190,10 +168,8 @@ export function clearCopiedState(root) {
     "assets/history", "assets/generated", "assets/openmedia", "assets/audio", "assets/TH_Converted.mp3", "research/competitors", "research/reference_videos", "research/niche_evidence",
     "research/COMPETITOR_AUDIT.md", "research/VIDIQ_SNAPSHOT.md", "research/evidence_queries.example.json",
   ]) removeRelative(root, relative);
-  // Worktrees inherit a small set of tracked engine/control evidence below build/runtime.
-  // Clear disposable runtime products, but never sweep tracked engine state as if it were an
-  // episode artifact. Episode cursor/journal/output files are handled explicitly above.
-  clearDirectoryExceptTracked(root, "build/runtime");
+  // A channel starts without copied engine/provider/delegation runtime state.
+  removeRelative(root, "build/runtime");
   clearDirectory(root, "production/inbox", { keep: ["README.md"] });
   clearDirectory(root, "production/jobs");
   clearDirectory(root, "production/reservations");
@@ -233,15 +209,17 @@ function main() {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   git(engineRoot, ["worktree", "add", "-b", branch, target, sourceBranch]);
   try {
+    ensureRuntimeIgnored(target);
     clearCopiedState(target);
     writeChannelOwnedFiles(target, { slug, name, domainId: domain.id, strategy: domain.strategy, formatOverlayId: format.id, engineRoot });
+    const runtimePathsUntracked = untrackRuntimeState(target);
     const record = {
       slug, name, branch, root: target, engineBranch: sourceBranch, domainStrategy: domain.id, formatOverlay: format.id, engineRoot: path.resolve(engineRoot), sourceHead,
-      channelHead: gitHead(target), registeredAt: new Date().toISOString(), bootstrapStatus: "awaiting-channel-commit", envPolicy: "read-through-no-copy",
+      channelHead: gitHead(target), registeredAt: new Date().toISOString(), bootstrapStatus: "awaiting-channel-commit", envPolicy: "read-through-no-copy", runtimePathsUntracked: runtimePathsUntracked.length,
     };
     const next = { ...registry, engine: { root: path.resolve(engineRoot), branch: gitBranch(engineRoot), head: gitHead(engineRoot) }, channels: { ...registry.channels, [slug]: record } };
     writeRegistry(engineRoot, next);
-    console.log(JSON.stringify({ schemaVersion: 1, status: "created", ...record, registry: registryPathForEngine(engineRoot), next: "review and commit channel-owned bootstrap files before channel_sync" }, null, 2));
+    console.log(JSON.stringify({ schemaVersion: 1, status: "created", ...record, registry: registryPathForEngine(engineRoot), next: "review and commit channel-owned bootstrap files and runtime index removals before syncing a tagged release" }, null, 2));
   } catch (error) {
     git(engineRoot, ["worktree", "remove", "--force", target], { allowFailure: true });
     throw error;

@@ -1,0 +1,9 @@
+**Cause.** Stage-scoped failures could reopen only through terminal-recovery approval, so fixing channel configuration alone could never authorize a retry.
+
+**Fix.** Failures now record fingerprints of map-declared stage inputs and predecessor evidence, stage-mapped channel configuration and standards, plus the engine commit and gate manifest. A changed fingerprint records `inputChangeRetry` with changed paths and schedules a retry within `retryLimit`. Unchanged inputs, review-quality failures, invalid manifests, and unavailable fingerprints stay terminal.
+
+**Legacy.** Without a saved fingerprint, one retry is allowed only when Git history shows a declared input changed after `recordedAt`.
+
+**Tests.** The W65 fixture passed in the root, isolated engine, and TW-val4; the supervisor test passed in both isolated trees. Individual critical suites: root 35/37, isolated engine 36/37, TW-val4 36/37. Full suites: root stopped after the mutation guard detected concurrent tree changes; isolated engine 163/169; TW-val4 168/169. Remaining failures were unrelated fixture or snapshot dependencies. TW-val4 is restored; its pre-existing evidence file hash is unchanged.
+
+Protected files changed: [autopilot supervisor](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/build/tools/lib/autopilot_supervisor.mjs>), [fingerprint helper](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/build/tools/lib/stage_input_fingerprint.mjs>), [fingerprint tests](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/build/tools/test_stage_input_fingerprint.mjs>), [gate integrity](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/build/tools/lib/gate_integrity.mjs>), [blueprint test](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/build/tools/test_execution_blueprint.mjs>), and [execution map](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/production/EXECUTION_MAP.json>). No commit made; I did not edit the control packet.

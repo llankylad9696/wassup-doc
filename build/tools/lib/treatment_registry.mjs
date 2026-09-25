@@ -216,6 +216,11 @@ export function validateTreatmentRegistry(registry) {
     for (const key of ["serves", "assetClasses"]) if (!list(treatment[key]).length || list(treatment[key]).some(value => !text(value))) errors.push(`${label}.${key} must contain non-empty strings`);
     validateParamsSchema(treatment.paramsSchema, `${label}.paramsSchema`, errors);
     if (!text(treatment.rightsPolicy) || !text(treatment.qaProfile) || !text(treatment.costClass) || !text(treatment.hardwareClass)) errors.push(`${label} requires rightsPolicy, qaProfile, costClass and hardwareClass`);
+    if (treatment.family !== undefined && !/^[a-z][a-z0-9-]*$/.test(treatment.family)) errors.push(`${label}.family must be a normalized family id`);
+    if (treatment.variationCaps !== undefined) {
+      const caps = treatment.variationCaps;
+      if (!object(caps) || !Number.isInteger(caps.maxConsecutive) || caps.maxConsecutive < 1 || !Number.isFinite(caps.minSpacingSec) || caps.minSpacingSec < 0 || !Number.isInteger(caps.maxPerSection) || caps.maxPerSection < 1 || !Number.isFinite(caps.maxEpisodeShare) || caps.maxEpisodeShare <= 0 || caps.maxEpisodeShare > 1) errors.push(`${label}.variationCaps must declare positive frequency caps`);
+    }
     if (!object(treatment.renderer) || !["inline", "subcomposition"].includes(treatment.renderer.kind) || !text(treatment.renderer.module)) errors.push(`${label}.renderer must declare kind inline|subcomposition and module`);
     else if (!MODULE_SPECIFIER.test(treatment.renderer.module)) errors.push(`${label}.renderer.module must be a project-relative .mjs path with an optional #export`);
     else {
@@ -360,10 +365,12 @@ export async function loadTreatmentRenderer(root = process.cwd(), treatment, { a
   if (file === base || !file.startsWith(`${base}${path.sep}`)) throw new Error(`treatment ${treatment.id}: renderer module escapes the project root`);
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`treatment ${treatment.id}: renderer module is missing: ${parsed.file}`);
   const namespace = await import(pathToFileURL(file).href);
-  const renderer = parsed.exportName
-    ? await adaptLegacy?.({ treatment, namespace, exportName: parsed.exportName, file: parsed.file })
-    : namespace;
-  if (parsed.exportName && !renderer) throw new Error(`treatment ${treatment.id}: legacy renderer ${treatment.renderer.module} has no adapter`);
+  let renderer;
+  if (parsed.exportName && adaptLegacy) renderer = await adaptLegacy({ treatment, namespace, exportName: parsed.exportName, file: parsed.file });
+  else if (parsed.exportName && typeof namespace[parsed.exportName] === "function") renderer = await namespace[parsed.exportName](treatment);
+  else if (parsed.exportName) renderer = namespace[parsed.exportName];
+  else renderer = namespace;
+  if (!renderer) throw new Error(`treatment ${treatment.id}: renderer export ${parsed.exportName || "default"} is missing`);
   assertRendererContract(treatment, renderer);
   return { treatment, renderer, moduleFile: parsed.file, exportName: parsed.exportName };
 }
@@ -379,7 +386,7 @@ export function renderTreatmentFragment(loaded, input = {}) {
   const renderer = loaded?.renderer;
   assertRendererContract(treatment, renderer);
   const beatId = text(input?.beat?.id) || "unknown";
-  const checked = renderer.validateParams(input.params);
+  const checked = renderer.validateParams(input.params, input);
   if (!object(checked) || typeof checked.valid !== "boolean" || !Array.isArray(checked.errors)) {
     throw new Error(`treatment ${treatment.id} beat ${beatId}: validateParams returned an invalid result`);
   }

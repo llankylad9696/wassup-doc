@@ -1,0 +1,203 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {GATE_FILES} from "./gate_integrity.mjs";
+
+const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const slash = value => String(value || "").replaceAll("\\", "/");
+
+function readJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch { return null; }
+}
+
+function hashFile(file) {
+  const descriptor = fs.openSync(file, "r");
+  const hash = crypto.createHash("sha256");
+  const buffer = Buffer.allocUnsafe(1024 * 1024);
+  try {
+    let count;
+    while ((count = fs.readSync(descriptor, buffer, 0, buffer.length, null)) > 0)
+      hash.update(buffer.subarray(0, count));
+  } finally {
+    fs.closeSync(descriptor);
+  }
+  return hash.digest("hex");
+}
+
+function treeDigest(directory) {
+  const rows = [];
+  const visit = (current, relative = "") => {
+    for (const entry of fs.readdirSync(current, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
+      const absolute = path.join(current, entry.name);
+      const child = relative ? `${relative}/${entry.name}` : entry.name;
+      const stat = fs.lstatSync(absolute);
+      if (stat.isSymbolicLink()) rows.push([child, `link:${fs.readlinkSync(absolute)}`]);
+      else if (stat.isDirectory()) visit(absolute, child);
+      else if (stat.isFile()) rows.push([child, hashFile(absolute)]);
+      else rows.push([child, `other:${stat.mode}:${stat.size}`]);
+    }
+  };
+  visit(directory);
+  return sha256(JSON.stringify(rows));
+}
+
+function containedPath(root, relative) {
+  const absolute = path.resolve(root, relative);
+  const rootPath = path.resolve(root);
+  return absolute === rootPath || absolute.startsWith(`${rootPath}${path.sep}`) ? absolute : null;
+}
+
+function pathDigest(root, relative) {
+  const absolute = containedPath(root, relative);
+  if (!absolute) return "unsafe-path";
+  if (!fs.existsSync(absolute)) return null;
+  const stat = fs.lstatSync(absolute);
+  if (stat.isSymbolicLink()) return sha256(`link:${fs.readlinkSync(absolute)}`);
+  if (stat.isFile()) return hashFile(absolute);
+  if (stat.isDirectory()) return treeDigest(absolute);
+  return sha256(`other:${stat.mode}:${stat.size}`);
+}
+
+function slug(value) {
+  return String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function projectPath(root, value, episode) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const resolved = value.trim().replaceAll("EP###", episode || "");
+  const absolute = path.isAbsolute(resolved) ? path.resolve(resolved) : path.resolve(root, resolved);
+  const relative = path.relative(path.resolve(root), absolute);
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return null;
+  return slash(relative);
+}
+
+function collectStagePaths(map, stageId, episode, projectRoot) {
+  const stages = Array.isArray(map?.stages) ? map.stages : [];
+  const byId = new Map(stages.filter(row => typeof row?.id === "string").map(row => [row.id, row]));
+  const paths = new Set();
+  const add = value => {
+    const relative = projectPath(projectRoot, typeof value === "object" ? value?.path : value, episode);
+    if (relative) paths.add(relative);
+  };
+  const addStageInputs = stage => {
+    for (const value of stage?.inputs || []) add(value);
+    for (const value of stage?.evidenceDependencies || []) add(value);
+    for (const workflow of [stage?.persistentSupervisor?.workflow, stage?.outerSupervisor?.workflow])
+      for (const step of workflow || []) {
+        for (const value of step?.inputs || []) add(value);
+        for (const value of step?.optionalInputs || []) add(value);
+      }
+  };
+  const visited = new Set();
+  const visitDependency = id => {
+    const dependencyId = String(id || "").match(/^S\d{2}/)?.[0];
+    if (!dependencyId || visited.has(dependencyId)) return;
+    visited.add(dependencyId);
+    const dependency = byId.get(dependencyId);
+    if (!dependency) return;
+    for (const evidence of dependency.evidence || []) add(evidence);
+    addStageInputs(dependency);
+    for (const required of dependency.requires || []) visitDependency(required);
+  };
+
+  const stage = byId.get(stageId);
+  if (stage) {
+    addStageInputs(stage);
+    for (const required of stage.requires || []) visitDependency(required);
+  }
+
+  const fingerprintSpec = map?.failureInputFingerprint || {};
+  const groups = fingerprintSpec.channelConfigGroups || {};
+  const groupNames = new Set([
+    ...(fingerprintSpec.defaultChannelConfigGroups || []),
+    ...(fingerprintSpec.channelConfigGroupsByStage?.[stageId] || []),
+  ]);
+  for (const name of groupNames)
+    for (const value of groups[name] || []) add(value);
+  for (const value of fingerprintSpec.channelConfigPathsByStage?.[stageId] || []) add(value);
+
+  if ((fingerprintSpec.channelStandardsStages || []).includes(stageId)) {
+    const profile = readJson(path.join(projectRoot, "build", "intelligence", "channel_profile.json")) || {};
+    const configured = profile.channel_standards_file || profile.channelStandardsFile;
+    const channelId = slug(profile.channel_id || profile.channel_slug || profile.slug);
+    const pattern = fingerprintSpec.channelStandardsPathPattern || "research/channels/{channel_id}/channel_standards.json";
+    const standardsPath = configured || (channelId ? pattern.replaceAll("{channel_id}", channelId) : null);
+    add(standardsPath);
+  }
+
+  return [...paths].sort((a, b) => a.localeCompare(b));
+}
+
+function gitHead(root) {
+  const result = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  return result.status === 0 ? String(result.stdout || "").trim() || null : null;
+}
+
+function engineRootFor(projectRoot) {
+  const pointer = readJson(path.join(projectRoot, "build", "channel_project.json"));
+  return pointer?.schemaVersion === 1 && typeof pointer.engineRoot === "string" && pointer.engineRoot.trim()
+    ? path.resolve(projectRoot, pointer.engineRoot)
+    : projectRoot;
+}
+
+export function computeStageInputFingerprint({root, episode, stage, gitHead: fallbackGitHead = null} = {}) {
+  const projectRoot = path.resolve(root || process.cwd());
+  const engineRoot = engineRootFor(projectRoot);
+  const mapPath = path.join(engineRoot, "production", "EXECUTION_MAP.json");
+  const map = readJson(mapPath) || {};
+  const stageId = typeof stage === "string" ? stage : stage?.id;
+  const declaredInputPaths = collectStagePaths(map, stageId, episode, projectRoot);
+  const files = {};
+  for (const relative of declaredInputPaths) files[relative] = pathDigest(projectRoot, relative);
+
+  const commit = gitHead(engineRoot) || fallbackGitHead || null;
+  files["@engine/commit"] = commit;
+  files["@engine/production/EXECUTION_MAP.json"] = pathDigest(engineRoot, "production/EXECUTION_MAP.json");
+  files["@engine/build/gate_manifest.json"] = pathDigest(engineRoot, "build/gate_manifest.json");
+  for (const relative of GATE_FILES)
+    files[`@engine/${slash(relative)}`] = pathDigest(engineRoot, relative);
+
+  const normalizedFiles = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
+  return {
+    schemaVersion: 1,
+    stage: stageId || null,
+    episode: episode || null,
+    sha256: sha256(JSON.stringify({stage: stageId || null, episode: episode || null, files: normalizedFiles})),
+    files: normalizedFiles,
+    declaredInputPaths,
+  };
+}
+
+export function changedFingerprintPaths(previous, current) {
+  if (!previous?.files || typeof previous.files !== "object" || !current?.files || typeof current.files !== "object") return [];
+  const paths = new Set([...Object.keys(previous.files), ...Object.keys(current.files)]);
+  return [...paths].filter(relative => previous.files[relative] !== current.files[relative]).sort((a, b) => a.localeCompare(b));
+}
+
+export function lastCommittedChangeAt(root, relative) {
+  const result = spawnSync("git", ["log", "-1", "--format=%cI", "--", relative], {
+    cwd: root,
+    encoding: "utf8",
+    windowsHide: true,
+    shell: false,
+  });
+  if (result.status !== 0) return null;
+  const value = Date.parse(String(result.stdout || "").trim());
+  return Number.isFinite(value) ? value : null;
+}
+
+// Full historical reconstruction is unavailable when required episode evidence is generated
+// outside Git. Legacy failures therefore use the contract's one-retry fallback: a declared
+// input/config path must have a committed change later than the failure timestamp.
+export function committedInputChangesAfterFailure({root, inputPaths = [], recordedAt, getLastCommittedChangeAt = lastCommittedChangeAt} = {}) {
+  const failureAt = Date.parse(recordedAt || "");
+  if (!Number.isFinite(failureAt)) return [];
+  return [...new Set(inputPaths)].filter(relative => {
+    const changedAt = getLastCommittedChangeAt(root, relative);
+    const timestamp = changedAt instanceof Date ? changedAt.getTime() : typeof changedAt === "number" ? changedAt : Date.parse(changedAt || "");
+    return Number.isFinite(timestamp) && timestamp > failureAt;
+  }).sort((a, b) => a.localeCompare(b));
+}

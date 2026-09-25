@@ -1,0 +1,6 @@
+/* Offline, pinned Google Fonts build for catalog-adopted treatments. */
+@font-face { font-family: "Inter WD"; src: url("./Inter-Variable-400-600-v20-latin.woff2") format("woff2"); font-style: normal; font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "Barlow Condensed WD"; src: url("./BarlowCondensed-SemiBold-v13-latin.woff2") format("woff2"); font-style: normal; font-weight: 600; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans WD"; src: url("./IBMPlexSans-Variable-400-600-v23-latin.woff2") format("woff2"); font-style: normal; font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono WD"; src: url("./IBMPlexMono-Regular-v20-latin.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono WD"; src: url("./IBMPlexMono-SemiBold-v20-latin.woff2") format("woff2"); font-style: normal; font-weight: 600; font-display: swap; }
