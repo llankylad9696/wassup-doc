@@ -106,3 +106,12 @@ research/channels/engineering-megaprojects/comments/comments_raw.jsonl
 # Deterministic per-look 3D LUTs, regenerated on demand by build/tools/lib/look_grade.mjs.
 build/config/look_luts/*.cube
 build/tools/lib/__pycache__/
+
+# Autopilot runtime state (per machine; never source)
+/build/runtime/*.log
+/build/runtime/omniroute_lease.json
+/build/runtime/maintenance/*_catalog.json
+/build/runtime/maintenance/catalogs.json
+/production/jobs/
+/production/reservations/
+/production/completed/
