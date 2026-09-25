@@ -456,6 +456,37 @@ export const GATE_FILES_HARDCODED = [
   "build/config/music_scoring_policy.json",
   "build/config/narration_profile.json",
   "build/config/skill_routing.json",
+  // Provider source specifications and channel schemas define evidence and
+  // runtime contracts; hardening enforcement and its local instructions stay pinned.
+  "build/config/provider_specs/nasa-svs.json",
+  "build/config/provider_specs/usgs-3dep.json",
+  "build/schemas/channel_profile.schema.json",
+  "build/tools/CLAUDE.md",
+  "build/tools/verify_project_hardening.mjs",
+  // Typed failure handling, local implementation routing, channel readiness, and
+  // catalog adoption checks are execution boundaries; source and validators stay pinned.
+  "build/config/failure_policy.json",
+  "build/schemas/failure_policy.schema.json",
+  "build/tools/lib/failure_policy.mjs",
+  "build/tools/lib/automatic_repair.mjs",
+  "build/tools/autopilot_status.mjs",
+  "build/tools/test_failure_policy.mjs",
+  "plan/tools/dispatch_auto_repair.mjs",
+  "plan/tools/lane.sh",
+  "build/config/channel_doctor_checks.json",
+  "build/tools/channel_doctor.mjs",
+  "build/tools/test_channel_doctor.mjs",
+  "build/tools/lib/hyperframes_catalog.mjs",
+  "build/tools/lib/hyperframes_render_wrapper.mjs",
+  "build/tools/lib/hyperframes_registry_watch.mjs",
+  "build/tools/lib/treatment_registry.mjs",
+  "build/tools/test_catalog_adopted_treatments.mjs",
+  "build/tools/test_hyperframes_catalog.mjs",
+  "build/tools/test_hyperframes_registry_watch.mjs",
+  "build/tools/test_treatment_fixture_render.mjs",
+  "build/tools/test_treatment_registry.mjs",
+  "build/treatments/catalog_adopted.mjs",
+  "hyperframes.lock.json",
 ];
 
 // AUTO: everything else that is still gate-class (judges output, enforces sequencing, or is
@@ -649,6 +680,17 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/llm_limits.mjs",
   "build/tools/lib/freshness.mjs",
   "build/tools/refresh_provider_docs.mjs",
+  // Catalog selection and authored channel context may evolve through the registered
+  // strategy/adoption workflow while their validators and renderers remain pinned above.
+  "build/config/domain_strategies.json",
+  "build/config/hyperframes_catalog_adopted.json",
+  "build/config/treatment_registry.json",
+  "build/tools/render_catalog_adopted_fixture.mjs",
+  "fonts/catalog-adopted-fonts.json",
+  "fonts/catalog-adopted.css",
+  "hyperframes.json",
+  "research/channels/engineering-megaprojects/channel_standards.json",
+  "research/channels/engineering-megaprojects/identity/visual_identity.md",
 ];
 
 // Kept for any caller that wants "every gate-tracked file" (e.g. sync_suite parity checks).

@@ -82,7 +82,7 @@ try {
     schemaVersion: 2,
     generatedAt: "2027-01-01T00:00:00.000Z",
     episode: fixtureEpisode,
-    executionMapSha256: "0".repeat(64),
+    executionMapSha256: mapSha,
     planSha256: "a".repeat(64),
     stage: { id: "S05", name: "transcription", status: "COMPLETED", exactCommand: "npm run transcribe", nextStageId: "S06" },
     recovery: { lastValidCompleted: { id: "S04", name: "intake" }, firstRequired: { id: "S05", name: "transcription" }, episodeEvidenceValid: true, engineGateReady: true },

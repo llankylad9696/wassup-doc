@@ -10,6 +10,7 @@ import {bindStoryboardIntent, executeCreativeTask} from "./creative_author_bridg
 import {verifyCreativeQaVerdict} from "./creative_qa_verdict.mjs";
 import {cacheFile, readCache, reserveCreativeCall} from "./lib/llm_client.mjs";
 import {resolveCreativeAuthorModel, validateCreativeAuthorPolicy} from "./lib/autopilot_supervisor.mjs";
+import {buildHyperFramesCatalogIndex} from "./lib/hyperframes_catalog.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -47,7 +48,6 @@ const boundInput = (root, relative) => { const bytes = fs.readFileSync(path.join
   const fixtureInputs = [
     "build/config/hyperframes_catalog_adopted.json",
     "build/config/domain_strategies.json",
-    "build/runtime/maintenance/hyperframes_catalog_index.json",
     "research/channels/engineering-megaprojects/summary.json",
     "research/channels/engineering-megaprojects/edit_dna.json",
     "research/channels/engineering-megaprojects/visual_measurements.json",
@@ -63,6 +63,8 @@ const boundInput = (root, relative) => { const bytes = fs.readFileSync(path.join
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.copyFileSync(path.join(ROOT, relative), target);
   }
+  const adoptedCatalog = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/hyperframes_catalog_adopted.json"), "utf8"));
+  write(root, "build/runtime/maintenance/hyperframes_catalog_index.json", buildHyperFramesCatalogIndex({registryItems: [], inventoryRecords: [], adopted: adoptedCatalog, pinnedVersion: "0.8.67", now: new Date("2026-09-25T00:00:00.000Z")}));
   write(root, "build/intelligence/channel_profile.json", {
     channel_id: "engineering-megaprojects", domain_strategy: "engineering-megaprojects",
     lookProfile: {palette: {signal: "#dca64b", ink: "#101319", paper: "#f5f2e8"}, typography: {body: "Inter"}},

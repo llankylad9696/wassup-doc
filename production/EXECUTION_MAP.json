@@ -226,7 +226,8 @@
           {
             "id": "author-evidence-queries",
             "kind": "author",
-            "owner": "persistent-supervisor",
+            "owner": "implementation-lane",
+            "implementationRoute": {"adapter": "codex-router", "model": "gpt-5.6-luna"},
             "artifact": "research/EP###/evidence_queries.json",
             "artifacts": [
               "research/EP###/evidence_queries.json"
@@ -250,7 +251,8 @@
           {
             "id": "author-script-evidence",
             "kind": "author",
-            "owner": "persistent-supervisor",
+            "owner": "implementation-lane",
+            "implementationRoute": {"adapter": "codex-router", "model": "gpt-5.6-luna"},
             "artifacts": [
               "scripts/EP###/beats.json",
               "scripts/EP###/sources.json",

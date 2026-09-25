@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {AutopilotSupervisor, classifyPackageFailure} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor, classifyPackageFailure, resolveReasoningModel} from "./lib/autopilot_supervisor.mjs";
 import {collectAutopilotStatus} from "./autopilot_status.mjs";
 import {REPAIR_QUEUE_ROOT, computeRepairFingerprint, markRepairRetry, readRepairQueue, validateRepairReport, writeAutomaticRepairOrder} from "./lib/automatic_repair.mjs";
 import {auditFailurePolicySources, environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError, validateFailurePolicy} from "./lib/failure_policy.mjs";
@@ -77,6 +77,16 @@ try {
       .filter(step => step.owner === "creative-author" && step.creativeAuthorTask)
       .map(step => [stage.id, step.creativeAuthorTask])));
   assert.deepEqual(projectPolicy.classes["creative-quality"].taskByStage, configuredCreativeTasks, "W62 mapping names only execution-map-declared creative-author tasks");
+  const s06 = executionMap.stages.find(stage => stage.id === "S06");
+  const s06AuthorSteps = s06.persistentSupervisor.workflow.filter(step => step.kind === "author");
+  const reasoningPolicy = JSON.parse(fs.readFileSync(path.join(projectRoot, "production/SUPERVISOR_POLICY.json"), "utf8"));
+  const implementationModel = resolveReasoningModel(projectRoot, reasoningPolicy);
+  assert.equal(s06AuthorSteps.length, 2, "S06 Video-1 evidence authoring declares both research/structure writers");
+  for (const step of s06AuthorSteps) {
+    assert.equal(step.owner, "implementation-lane", `${step.id} is implementation work, not a W62 creative decision`);
+    assert.equal(step.creativeAuthorTask, undefined, `${step.id} cannot route to Opus creative authoring`);
+    assert.deepEqual(step.implementationRoute, {adapter: implementationModel.adapter, model: implementationModel.model}, `${step.id} binds to configured Codex Router/Luna`);
+  }
 
   const auditPolicy = {...projectPolicy, auditSources: ["fixtures/emitter.mjs"]};
   const emitterPath = path.join(tempRoot, "fixtures/emitter.mjs");
@@ -147,11 +157,25 @@ try {
     assert.equal(job.state.failureDisposition.humanRequired, true);
   }
   {
-    const {dir, job} = fixtureJob("creative-route-not-registered");
+    const {dir, job} = fixtureJob("video1-s06-implementation", "EP001");
+    for (const [relative, value] of Object.entries({
+      "scripts/EP001/script.md": "Video 1 fixture: Hoover Dam engineering history.",
+      "scripts/EP001/narration.txt": "A fixture narration for S06 routing only.",
+      "scripts/EP001/beats.json": {beats: [{id: "video1-beat-01"}]},
+      "scripts/EP001/sources.json": {sources: [{id: "fixture-source-01"}]},
+      "scripts/EP001/pronunciations.json": {items: []},
+      "research/EP001/evidence_queries.json": {queries: [{id: "fixture-query-01"}]},
+      "research/EP001/evidence_research.json": {results: [{queryId: "fixture-query-01", sourceId: "fixture-source-01"}]},
+    })) {
+      const file = path.join(tempRoot, relative);
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value)}\n`);
+    }
     core.persist(dir, job, {status: "failed-nonretryable", failure: {classification: "channel-standards-hard-fail", stage: "S06", message: "fixture standards hard fail"}});
     Object.assign(job, readJson(path.join(dir, "job.json")));
-    assert.equal(job.state.status, "blocked-human-review", "creative-quality does not invent a W62 step absent from the execution map");
-    assert.match(job.state.failureDisposition.unblockCondition, /no W62 creative-author task is configured for S06/);
+    assert.equal(job.state.status, "failed-nonretryable", "S06 standards failure stays on the bounded input-change path, not human-only W62");
+    assert.equal(job.state.failureDisposition.class, "input-config", "S06 authored evidence/package failures use the input fingerprint contract");
+    assert.equal(job.state.failureDisposition.humanRequired, false, "Video-1-shaped S06 evidence authoring is not human-blocked");
   }
   {
     const {dir, job} = fixtureJob("input-change-retry");

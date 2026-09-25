@@ -107,12 +107,14 @@ function standardsPath(channelRoot, profile) {
 
 function jobInputIdentity(jobDir, job) {
   if (!jobDir) return null;
-  const files = [path.join(jobDir, "job.json")];
+  const inputs = {};
+  const files = [];
   for (const key of ["audio", "script", "transcript", "sot", "clips"]) {
     const relative = job?.inputs?.[key];
+    if (relative !== undefined) inputs[key] = relative;
     if (safeRelative(relative)) files.push(path.resolve(jobDir, relative));
   }
-  return fileIdentity(jobDir, files);
+  return {jobId: job?.jobId || null, episode: job?.episode || null, inputs, files: fileIdentity(jobDir, files)};
 }
 
 /** Safe, value-opaque identity used by startup retry suppression and doctor reports. */

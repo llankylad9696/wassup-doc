@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -10,7 +11,7 @@ import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { resolveHyperframesBinaries } from "./lib/hyperframes_binaries.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-export const PROTO_ROOT = path.join(ROOT, "plan", "orders", "W69", "proto");
+export const PROTO_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "w69-catalog-fixture-"));
 const PROJECT = path.join(PROTO_ROOT, "catalog_fixture_project");
 const FRAME_DIR = path.join(PROJECT, "frames");
 const CONTACT_DIR = path.join(PROTO_ROOT, "contact-sheets");
@@ -22,6 +23,19 @@ const { ffmpegPath } = resolveHyperframesBinaries(ROOT);
 
 function write(file, content) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); }
 
+function stageFixtureAssetSources(fragment) {
+  for (const asset of fragment.assets || []) {
+    const relative = String(asset.file || "").replaceAll("\\", "/");
+    if (!relative || path.isAbsolute(relative) || relative.split("/").includes("..")) throw new Error("fixture asset path must remain relative to its isolated input root");
+    const source = path.resolve(ROOT, relative), target = path.resolve(PROTO_ROOT, relative);
+    if (!target.startsWith(`${PROTO_ROOT}${path.sep}`)) throw new Error("fixture asset target escaped its os.tmpdir root");
+    if (!fs.existsSync(target) && fs.existsSync(source) && fs.statSync(source).isFile()) {
+      fs.mkdirSync(path.dirname(target), {recursive: true});
+      fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
+    }
+  }
+}
+
 function fixturePayload(id, family, sourceSha) {
   const source = { sourceId: `SYNTH-W69-${id}`, sourceType: family === "archival-texture" ? "archival-image" : family === "document" ? "archival-document" : "synthetic-fixture", citation: `Synthetic visual fixture only; not factual evidence for ${id}.`, sha256: sourceSha, dateSourceId: `SYNTH-W69-${id}` };
   const target = { x: .38, y: .34, w: .22, h: .2 };
@@ -30,9 +44,9 @@ function fixturePayload(id, family, sourceSha) {
   if (id === "hw-path-text") return { source, target, pathPoints: [[.18, .76], [.44, .69], [.7, .76]], label: "Synthetic component", fontPxAt1080: 42 };
   if (family === "annotation") return { source, target, label: "Synthetic component", fontPxAt1080: 42 };
   if (family === "still-camera") {
-    const depthAsset = { file: "plan/orders/W69/proto/synthetic-depth.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-depth.svg"))), maskConfidence: .96 };
+    const depthAsset = { file: "synthetic-depth.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-depth.svg"))), maskConfidence: .96 };
     const depthTreatment = ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "rack-focus", "camera-dolly-zoom"].includes(id);
-    const params = { source, target, label: "Synthetic source still", fontPxAt1080: 42, ...(depthTreatment ? { depthMap: depthAsset, foregroundFile: "plan/orders/W69/proto/synthetic-foreground.svg", foregroundSha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-foreground.svg"))) } : {}) };
+    const params = { source, target, label: "Synthetic source still", fontPxAt1080: 42, ...(depthTreatment ? { depthMap: depthAsset, foregroundFile: "synthetic-foreground.svg", foregroundSha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-foreground.svg"))) } : {}) };
     if (id === "rack-focus") params.focusPlanes = [{ label: "Foreground test plane", sourceId: source.sourceId }, { label: "Background test plane", sourceId: source.sourceId }];
     if (id === "camera-dolly-zoom") params.heroMoment = true;
     return params;
@@ -44,8 +58,8 @@ function fixturePayload(id, family, sourceSha) {
       { date: "2024", dateSourceId: source.dateSourceId, rows: [{ ...rows[0], value: 35 }, { ...rows[1], value: 48 }] },
     ];
     if (id === "before-after-wipe") base.states = [
-      { file: "plan/orders/W69/proto/synthetic-source.svg", sha256: sourceSha, label: "Before state", date: "2020", dateSourceId: source.dateSourceId, sourceId: source.sourceId, citation: source.citation },
-      { file: "plan/orders/W69/proto/synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), label: "After state", date: "2024", dateSourceId: source.dateSourceId, sourceId: source.sourceId, citation: source.citation },
+      { file: "synthetic-source.svg", sha256: sourceSha, label: "Before state", date: "2020", dateSourceId: source.dateSourceId, sourceId: source.sourceId, citation: source.citation },
+      { file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), label: "After state", date: "2024", dateSourceId: source.dateSourceId, sourceId: source.sourceId, citation: source.citation },
     ];
     if (id === "before-after-wipe") base.samePlaceAndAngle = true;
     return base;
@@ -55,8 +69,8 @@ function fixturePayload(id, family, sourceSha) {
   if (family === "archival-texture") {
     const params = { source, label: "Synthetic archival frame", fontPxAt1080: 42 };
     if (id === "grade-split-reveal") params.states = [
-      { file: "plan/orders/W69/proto/synthetic-source.svg", sha256: sourceSha, label: "Original grade", sourceId: source.sourceId, citation: source.citation },
-      { file: "plan/orders/W69/proto/synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), label: "Adjusted grade", sourceId: source.sourceId, citation: source.citation },
+      { file: "synthetic-source.svg", sha256: sourceSha, label: "Original grade", sourceId: source.sourceId, citation: source.citation },
+      { file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), label: "Adjusted grade", sourceId: source.sourceId, citation: source.citation },
     ];
     if (id === "grade-split-reveal") params.sameSourceId = source.sourceId;
     return params;
@@ -69,8 +83,8 @@ function fixturePayload(id, family, sourceSha) {
       { x: .82, y: .38, label: "South station", sourceId: source.sourceId, citation: source.citation },
     ];
     if (id === "scroll-camera-story") base.chapters = [
-      { title: "First synthetic stage", file: "plan/orders/W69/proto/synthetic-source.svg", sha256: sourceSha, sourceId: source.sourceId, citation: source.citation },
-      { title: "Second synthetic stage", file: "plan/orders/W69/proto/synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), sourceId: source.sourceId, citation: source.citation },
+      { title: "First synthetic stage", file: "synthetic-source.svg", sha256: sourceSha, sourceId: source.sourceId, citation: source.citation },
+      { title: "Second synthetic stage", file: "synthetic-source-after.svg", sha256: sha(fs.readFileSync(path.join(PROTO_ROOT, "synthetic-source-after.svg"))), sourceId: source.sourceId, citation: source.citation },
     ];
     return base;
   }
@@ -88,14 +102,14 @@ async function buildComposition() {
   fs.mkdirSync(path.join(PROJECT, "assets", "vendor"), { recursive: true });
   fs.mkdirSync(FRAME_DIR, { recursive: true });
   fs.mkdirSync(CONTACT_DIR, { recursive: true });
-  const sourceRel = "plan/orders/W69/proto/synthetic-source.svg";
-  const depthRel = "plan/orders/W69/proto/synthetic-depth.svg";
-  const foregroundRel = "plan/orders/W69/proto/synthetic-foreground.svg";
-  write(path.join(ROOT, sourceRel), mimeSvg());
-  write(path.join(ROOT, "plan/orders/W69/proto/synthetic-source-after.svg"), mimeSvg().replace("#26384a", "#33495a").replace("#b8cbd1", "#f2a900").replace("x=\"1010\"", "x=\"840\""));
-  write(path.join(ROOT, depthRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="d"><stop stop-color="black"/><stop offset=".5" stop-color="gray"/><stop offset="1" stop-color="white"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#d)"/></svg>`);
-  write(path.join(ROOT, foregroundRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><circle cx="970" cy="480" r="128" fill="#f2a900" stroke="#e7f2f5" stroke-width="10"/><rect x="1040" y="365" width="330" height="250" rx="42" fill="#496b7d" stroke="#e7f2f5" stroke-width="8"/></svg>`);
-  const sourceSha = sha(fs.readFileSync(path.join(ROOT, sourceRel)));
+  const sourceRel = "synthetic-source.svg";
+  const depthRel = "synthetic-depth.svg";
+  const foregroundRel = "synthetic-foreground.svg";
+  write(path.join(PROTO_ROOT, sourceRel), mimeSvg());
+  write(path.join(PROTO_ROOT, "synthetic-source-after.svg"), mimeSvg().replace("#26384a", "#33495a").replace("#b8cbd1", "#f2a900").replace("x=\"1010\"", "x=\"840\""));
+  write(path.join(PROTO_ROOT, depthRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="d"><stop stop-color="black"/><stop offset=".5" stop-color="gray"/><stop offset="1" stop-color="white"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#d)"/></svg>`);
+  write(path.join(PROTO_ROOT, foregroundRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><circle cx="970" cy="480" r="128" fill="#f2a900" stroke="#e7f2f5" stroke-width="10"/><rect x="1040" y="365" width="330" height="250" rx="42" fill="#496b7d" stroke="#e7f2f5" stroke-width="8"/></svg>`);
+  const sourceSha = sha(fs.readFileSync(path.join(PROTO_ROOT, sourceRel)));
   const registry = loadTreatmentRegistry(ROOT);
   const approved = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/hyperframes_catalog_adopted.json"), "utf8"));
   const rows = [], css = [], timelines = [], clips = [];
@@ -110,7 +124,8 @@ async function buildComposition() {
     const checked = loaded.renderer.validateParams(params, { media, beat });
     if (!checked.valid) throw new Error(`fixture input invalid for ${item.id}: ${checked.errors.join("; ")}`);
     let fragment = renderTreatmentFragment(loaded, { params, look: { palette: { ink: "#071A2B", paper: "#E7F2F5", signal: "#F2A900", muted: "#6B8794" }, typography: { body: "Inter WD", display: "Barlow Condensed WD", mono: "IBM Plex Mono WD" } }, media, beat, canvas: { width: 1920, height: 1080, fps: 30 } });
-    fragment = stageTreatmentFragmentAssets(ROOT, PROJECT, item.id, fragment);
+    stageFixtureAssetSources(fragment);
+    fragment = stageTreatmentFragmentAssets(PROTO_ROOT, PROJECT, item.id, fragment);
     const start = index * DURATION;
     clips.push(`<section id="fixture-${item.id}" class="clip" data-catalog-fixture="${item.id}" data-start="${start.toFixed(3)}" data-duration="${DURATION.toFixed(3)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:#071A2B">${fragment.html}</section>`);
     if (fragment.css.trim()) css.push(fragment.css);
@@ -141,7 +156,7 @@ async function frameVariance(file) {
 export async function buildAndRenderCatalogAdoptedFixture() {
   const built = await buildComposition();
   const video = path.join(PROTO_ROOT, "catalog-adopted-fixture.mp4");
-  const render = renderHyperFramesGpu({ root: ROOT, projectDir: PROJECT, outputFile: video, fps: FPS, timeoutMs: 30 * 60 * 1000, quality: "draft" });
+  const render = renderHyperFramesGpu({ root: ROOT, projectDir: PROJECT, outputFile: video, fixtureTempRoot: PROTO_ROOT, fps: FPS, timeoutMs: 30 * 60 * 1000, quality: "draft" });
   const results = [];
   for (const row of built.rows) {
     const raw = path.join(FRAME_DIR, `${row.id}.png`);

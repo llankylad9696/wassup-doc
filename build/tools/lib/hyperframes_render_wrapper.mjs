@@ -1,14 +1,33 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { withHyperframesSpawnOptions } from "./hyperframes_binaries.mjs";
 
 /** Canonical GPU-only HyperFrames render wrapper used by W69 visual fixtures. */
-export function renderHyperFramesGpu({ root, projectDir, outputFile, fps = 30, timeoutMs = 30 * 60 * 1000, quality = "draft" } = {}) {
+export function renderHyperFramesGpu({ root, projectDir, outputFile, fixtureTempRoot, fps = 30, timeoutMs = 30 * 60 * 1000, quality = "draft" } = {}) {
   const projectRoot = path.resolve(root || process.cwd());
   const composition = path.resolve(projectDir || "");
   const output = path.resolve(outputFile || "");
-  if (!composition.startsWith(`${projectRoot}${path.sep}`) || !output.startsWith(`${projectRoot}${path.sep}`)) throw new Error("hyperframes-render-wrapper: project and output must remain under the repository root");
+  const isWithin = (parent, child) => {
+    const relative = path.relative(parent, child);
+    return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  };
+  const isWithinOrEqual = (parent, child) => parent === child || isWithin(parent, child);
+  let outputBase = projectRoot;
+  let pathsAllowed = isWithin(projectRoot, composition) && isWithin(projectRoot, output);
+  if (!pathsAllowed && fixtureTempRoot) {
+    const tempRoot = path.resolve(fixtureTempRoot);
+    const osTemp = path.resolve(os.tmpdir());
+    const realTempRoot = fs.realpathSync(tempRoot);
+    const realOsTemp = fs.realpathSync(osTemp);
+    const realComposition = fs.realpathSync(composition);
+    const outputParent = fs.realpathSync(path.dirname(output));
+    const realOutputAllowed = !fs.existsSync(output) || isWithin(realTempRoot, fs.realpathSync(output));
+    pathsAllowed = isWithin(realOsTemp, realTempRoot) && isWithin(realTempRoot, realComposition) && isWithinOrEqual(realTempRoot, outputParent) && isWithin(tempRoot, output) && realOutputAllowed;
+    if (pathsAllowed) outputBase = tempRoot;
+  }
+  if (!pathsAllowed) throw new Error("hyperframes-render-wrapper: project and output must remain under the repository root or the explicitly bounded os.tmpdir fixture root");
   if (!Number.isFinite(Number(fps)) || Number(fps) < 1 || Number(fps) > 60) throw new Error("hyperframes-render-wrapper: fps must be between 1 and 60");
   const cli = path.join(projectRoot, "node_modules", "hyperframes", "bin", "hyperframes.mjs");
   if (!fs.existsSync(cli)) throw new Error("hyperframes-render-wrapper: pinned HyperFrames CLI is missing");
@@ -31,5 +50,5 @@ export function renderHyperFramesGpu({ root, projectDir, outputFile, fps = 30, t
     error.classification = result.error?.code === "ETIMEDOUT" ? "timeout" : "render-failed";
     throw error;
   }
-  return { elapsedSeconds, outputFile: path.relative(projectRoot, output).replaceAll("\\", "/"), bytes: fs.statSync(output).size, gpu: args.includes("--gpu") };
+  return { elapsedSeconds, outputFile: path.relative(outputBase, output).replaceAll("\\", "/"), bytes: fs.statSync(output).size, gpu: args.includes("--gpu") };
 }

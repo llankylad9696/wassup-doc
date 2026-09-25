@@ -15,6 +15,13 @@ function git(root, args) {
 
 function normalize(relative) { return String(relative).replaceAll("\\", "/").replace(/^\.\//, ""); }
 
+export function affectedTestArguments(test) {
+  const name = path.posix.basename(normalize(test));
+  if (name === "test_execution_blueprint.mjs") return ["--temp-map-projection"];
+  if (name === "test_treatment_fixture_render.mjs") return ["--pixel-only", "--fast"];
+  return [];
+}
+
 export function repositoryStatus(root = process.cwd()) {
   return String(git(root, ["status", "--porcelain=v1", "--untracked-files=all"])).replaceAll("\r\n", "\n").trim();
 }
@@ -117,7 +124,7 @@ export function runAffectedTests(root, tests, {timeoutMs = DEFAULT_TIMEOUT_MS, r
   const results = [];
   for (const test of tests) {
     const before = status(root);
-    const result = run(process.execPath, [path.join(root, test)], {
+    const result = run(process.execPath, [path.join(root, test), ...affectedTestArguments(test)], {
       cwd: root,
       env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
       stdio: "inherit",

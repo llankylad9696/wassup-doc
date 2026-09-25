@@ -132,6 +132,14 @@ const childPath=[...new Set([...binaryDirectories,...inheritedPathDirectories])]
 const childEnv={...process.env,FFMPEG_PATH:ffmpegPath||process.env.FFMPEG_PATH,FFPROBE_PATH:ffprobePath||process.env.FFPROBE_PATH,YT_DLP_PATH:ytDlpPath||process.env.YT_DLP_PATH,STAGE_RUN_ID:"",PIPELINE_INTERNAL_TOKEN:"",PIPELINE_STAGE_OWNER_PID:String(process.pid)};
 for(const key of Object.keys(childEnv))if(key.toLowerCase()==="path")delete childEnv[key];
 childEnv[process.platform==="win32"?"Path":"PATH"]=childPath;
+// An engine-only checkout can legitimately have no active episode. Resume then reports idle
+// without opening the stage journal or rewriting the cursor/status projections.
+if(approvedScript==="resume"&&!episodeFrom(process.cwd(),explicitEpisode||"")){
+  const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
+  const result=spawnSync(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:"inherit",shell:false,env:childEnv});
+  if(result.error)throw result.error;
+  process.exit(result.status??1);
+}
 // 2026-07-17 user directive: no OS-level popups for routine stage events (msg.exe toast removed).
 // Progress is tracked via build/stage_journal.json / build/STAGE_STATUS.md and reported by the
 // agent's own periodic check-ins (~12-15 min on long jobs), never a per-stage system notification.

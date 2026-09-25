@@ -7,7 +7,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {runEngineRelease} from "./engine_release.mjs";
-import {selectAffectedTests} from "./affected_tests.mjs";
+import {affectedTestArguments, selectAffectedTests} from "./affected_tests.mjs";
 import {computeEngineTreeHash, isEngineOwnedPath, isRuntimeStatePath} from "./lib/engine_tree.mjs";
 import {ensureRuntimeIgnored, quiesceRuntimeState, statusEntries} from "./lib/channel_runtime_state.mjs";
 import {GATE_FILES, GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
@@ -252,6 +252,9 @@ try {
 
   const selection = selectAffectedTests(engineRoot, ["src/core.mjs"]);
   assert.deepEqual(selection.tests, ["build/tools/test_fixture.mjs"], "affected test selection combines path overrides with import discovery");
+  assert.deepEqual(affectedTestArguments("build/tools/test_execution_blueprint.mjs"), ["--temp-map-projection"], "targeted blueprint tests use an isolated map projection");
+  assert.deepEqual(affectedTestArguments("build/tools/test_treatment_fixture_render.mjs"), ["--pixel-only", "--fast"], "targeted render fixtures stay bounded and never open provider review");
+  assert.deepEqual(affectedTestArguments("build/tools/test_provider_contracts.mjs"), [], "unconfigured test entrypoints retain their ordinary invocation");
   testRuntimeStateUntracking();
   console.log("test_engine_release_train: PASS (content-addressed reuse, stress gating, release tag sync, runtime isolation, affected tests)");
 } finally {

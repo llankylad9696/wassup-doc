@@ -4838,7 +4838,8 @@ export class AutopilotSupervisor {
   }
   resumeEnvironmentBlockedFailure({dir, job} = {}) {
     const state = job?.state || {}, failure = state.failure || job?.failure || {};
-    if (state.status !== "blocked-infrastructure" || !failure.stage) return null;
+    const startupFailure = state.startupFailure && !state.startupComplete;
+    if (state.status !== "blocked-infrastructure" || (!failure.stage && !startupFailure)) return null;
     let resolved, current;
     try {
       const policy = loadFailurePolicy(this.root);
@@ -4847,12 +4848,13 @@ export class AutopilotSupervisor {
       current = environmentFingerprint({root: this.root, policy}).sha256;
     } catch { return null; }
     if (!state.failureDisposition?.environmentFingerprint || current === state.failureDisposition.environmentFingerprint) return null;
+    const retryStage = failure.stage || state.lastProgressStage || "startup";
     this.persist(dir, job, {
       status: "claimed", failure: null, failureDisposition: null, deferredWorker: null, blockedExternal: null,
-      lastProgressStage: failure.stage,
-      infrastructureChangeRetry: {stage: failure.stage, from: state.failureDisposition.environmentFingerprint, to: current, at: this.timestamp()},
+      lastProgressStage: failure.stage || state.lastProgressStage,
+      infrastructureChangeRetry: {stage: retryStage, from: state.failureDisposition.environmentFingerprint, to: current, at: this.timestamp()},
     });
-    return {stage: failure.stage, environmentFingerprint: current};
+    return {stage: retryStage, environmentFingerprint: current};
   }
   resumeAdoptedEngineRepair({dir, job} = {}) {
     const state = job?.state || {}, failure = state.failure || job?.failure || {};
@@ -5888,6 +5890,11 @@ export class AutopilotSupervisor {
       const taskModel = step.creativeAuthorTask
         ? resolveCreativeAuthorModel(this.root, policy, step)
         : model;
+      if (step.owner === "implementation-lane") {
+        const route = step.implementationRoute;
+        if (!route || route.adapter !== taskModel?.adapter || route.model !== taskModel?.model || route.adapter !== "codex-router" || route.model !== "gpt-5.6-luna")
+          return {ok: false, classification: "routing-policy-violation", error: `implementation-lane step ${step.id} must match the configured local Codex Router/Luna route`};
+      }
       const task = taskFor(step, stage, job, dir, taskModel);
       const inputEnvelope=inputEvidenceEnvelope(this.root,step.inputs || [],job.episode);
       task.inputEvidence=inputEnvelope.evidence;

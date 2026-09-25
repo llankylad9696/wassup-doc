@@ -34,6 +34,8 @@ function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:
   write(root, "build/config/llm_routing.json", {ceilings: {productionCeiling: "cheap"}, tasks: {"creative-storyboard-intent-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 4000}}});
   fs.mkdirSync(path.join(root, "build/schemas"), {recursive: true});
   fs.copyFileSync(path.join(process.cwd(), "build/schemas/creative_author_policy.schema.json"), path.join(root, "build/schemas/creative_author_policy.schema.json"));
+  fs.copyFileSync(path.join(process.cwd(), "build/config/failure_policy.json"), path.join(root, "build/config/failure_policy.json"));
+  fs.copyFileSync(path.join(process.cwd(), "build/schemas/failure_policy.schema.json"), path.join(root, "build/schemas/failure_policy.schema.json"));
   write(root, "build/channel_project.json", {schemaVersion: 1, engineRoot: "."});
   write(root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-US"}});
   write(root, "build/config/narration_profile.json", {status: "user-supplied"});
@@ -67,7 +69,7 @@ function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:
   const jobDir = path.join(root, "production/jobs", jobId);
   fs.mkdirSync(jobDir, {recursive: true});
   const priorFailure = {
-    classification: "nonretryable",
+    classification: "episode-repairable",
     stage: "S05",
     message: "transcribe exit: exit 2",
     recordedAt: failureAt,
@@ -111,7 +113,7 @@ function runFixture(fx, {fails = false, lastCommittedChangeAt = () => null} = {}
       refreshCursor: () => ({ok: true}),
       runRecoveryStep: () => {
         calls++;
-        if (fails) return {ok: false, classification: "nonretryable", error: "transcribe exit: exit 2"};
+        if (fails) return {ok: false, classification: "episode-repairable", error: "transcribe exit: exit 2"};
         position++;
         return {ok: true, progressed: true};
       },

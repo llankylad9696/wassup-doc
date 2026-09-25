@@ -5,7 +5,8 @@ import {spawnSync} from "node:child_process";
 import {readStageJournal,episodeFrom} from "./lib/stage_journal.mjs";
 import {inspectGateIntegrity} from "./lib/gate_integrity.mjs";
 import {commandFor,resolveRecovery,runRecoveryController,writeRecoveryFailureBundle} from "./lib/recovery_resolver.mjs";
-const root=process.cwd(),episode=episodeFrom(root,process.argv.find(x=>/^EP\d{3}$/i.test(x))||""); if(!episode)throw new Error("resume requires declared production mode or EP### argument");
+const root=process.cwd(),episode=episodeFrom(root,process.argv.find(x=>/^EP\d{3}$/i.test(x))||"");
+if(!episode){console.log(JSON.stringify({status:"idle",episode:null,reason:"no production episode is declared"}));process.exit(0);}
 const map=JSON.parse(fs.readFileSync(path.join(root,"production/EXECUTION_MAP.json"),"utf8")); let gateState=inspectGateIntegrity(root), recovery=resolveRecovery({root,episode,map,journal:readStageJournal(root),gateState});
 const report=()=>console.log(JSON.stringify({episode,lastValidCompleted:recovery.lastValidCompleted,firstRequired:recovery.firstRequired,episodeEvidenceValid:recovery.episodeEvidenceValid,engineGateReady:recovery.engineGateReady,gateState,command:commandFor(map.stages.find(x=>x.id===recovery.firstRequired?.id),episode)},null,2));
 if(process.argv.includes("--dry-run")){report();process.exit(0);}

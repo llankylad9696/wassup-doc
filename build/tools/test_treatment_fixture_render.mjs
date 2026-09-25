@@ -2,10 +2,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { renderHyperFramesGpu } from "./lib/hyperframes_render_wrapper.mjs";
 import { buildAndRenderTreatmentFixture, FIXTURE_ROOT, PROJECT_FPS } from "./render_treatment_fixture.mjs";
 import { buildAndRenderCatalogAdoptedFixture, PROTO_ROOT } from "./render_catalog_adopted_fixture.mjs";
 
 const summaryFile = path.join(FIXTURE_ROOT, "summary.json");
+assert.throws(() => renderHyperFramesGpu({ root: process.cwd(), projectDir: PROTO_ROOT, outputFile: path.join(PROTO_ROOT, "inside.mp4") }), /must remain under the repository root or the explicitly bounded os\.tmpdir fixture root/);
+assert.throws(() => renderHyperFramesGpu({ root: process.cwd(), projectDir: PROTO_ROOT, outputFile: path.join(process.cwd(), "build", "outside.mp4"), fixtureTempRoot: PROTO_ROOT }), /must remain under the repository root or the explicitly bounded os\.tmpdir fixture root/);
 const pixelOnly = process.argv.includes("--pixel-only");
 const fast = process.argv.includes("--fast");
 const cachedSummary = fs.existsSync(summaryFile) ? JSON.parse(fs.readFileSync(summaryFile, "utf8")) : null;
@@ -108,3 +111,4 @@ for (const row of catalogSummary.results) {
   assert.ok(fs.existsSync(path.resolve(process.cwd(), row.contactSheet)), `${row.id} contact sheet is missing`);
 }
 console.log(`test_treatment_fixture_render: PASS (${summary.beatCount} legacy beats, two GPU renders; ${catalogSummary.itemCount} approved catalog treatments, one GPU render, 46 small JPGs${pixelOnly ? ", S27 provider route not run" : `, ${summary.s27.rows.length} legacy S27 verdicts`})`);
+fs.rmSync(PROTO_ROOT, {recursive: true, force: true});

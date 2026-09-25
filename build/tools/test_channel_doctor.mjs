@@ -200,6 +200,12 @@ try {
   const lowDiskIdentity = channelDoctorIdentity({root: f.channel, jobDir: f.jobDir, job: JSON.parse(fs.readFileSync(path.join(f.jobDir, "job.json"), "utf8")), probes: {...fixtureProbe, probeDisk: () => ({bavail: 100, bsize: 1})}}).fingerprint;
   const readyDiskIdentity = channelDoctorIdentity({root: f.channel, jobDir: f.jobDir, job: JSON.parse(fs.readFileSync(path.join(f.jobDir, "job.json"), "utf8")), probes: fixtureProbe}).fingerprint;
   assert.notEqual(lowDiskIdentity, readyDiskIdentity, "disk recovery changes startup identity so a blocked job is rechecked on a later claim");
+  const stableManifest = JSON.parse(fs.readFileSync(path.join(f.jobDir, "job.json"), "utf8"));
+  const stableIdentity = channelDoctorIdentity({root: f.channel, jobDir: f.jobDir, job: stableManifest, probes: fixtureProbe}).fingerprint;
+  write(f.jobDir, "job.json", {...stableManifest, state: {status: "failed-nonretryable", failure: {classification: "episode-repairable", message: "runtime state is not an input"}}});
+  const runtimeOnlyIdentity = channelDoctorIdentity({root: f.channel, jobDir: f.jobDir, job: JSON.parse(fs.readFileSync(path.join(f.jobDir, "job.json"), "utf8")), probes: fixtureProbe}).fingerprint;
+  assert.equal(runtimeOnlyIdentity, stableIdentity, "runtime status and failure projections do not masquerade as changed startup inputs");
+  write(f.jobDir, "job.json", stableManifest);
   const unavailableProbeIdentity = channelDoctorIdentity({root: f.channel, jobDir: f.jobDir, job: JSON.parse(fs.readFileSync(path.join(f.jobDir, "job.json"), "utf8")), probes: {...fixtureProbe, probeDurationMs: () => { throw new Error("fixture probe unavailable"); }}}).fingerprint;
   assert.notEqual(unavailableProbeIdentity, readyDiskIdentity, "local probe recovery changes startup identity so infrastructure fixes are retried");
   assert.equal(check(report, "S04", "sot-manifest").status, "PASS", "SOT clips schema validates before startup");
