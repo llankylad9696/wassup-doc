@@ -26,7 +26,9 @@ if [ "$reuse" = 1 ] && [ -f "$root/build/releases/$hash.json" ]; then
 else
   say "engine:release at ${head:0:7}"
   (cd "$rel" && npm.cmd run engine:release > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
-  [ "$(git -C "$root" rev-parse HEAD)" = "$head" ] || { say "HEAD moved during the release build; rerun"; exit 3; }
+  # HEAD may advance with channel-owned/director-only commits (research, plan); only engine content matters.
+  moved="$(cd "$root" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd(),"HEAD").hash))')"
+  [ "$moved" = "$hash" ] || { say "engine content changed during the release build ($moved); rerun"; exit 3; }
   cp "$rel/build/releases/$hash.json" "$root/build/releases/"
   git -C "$root" add "build/releases/$hash.json"
   git -C "$root" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "build/releases/$hash.json"
