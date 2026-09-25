@@ -61,6 +61,12 @@ this file is the engine's memory of how to launch, not a one-off plan.
     - awe/stakes first, people and texture, no meta-caveats (precision lives in the wording);
     - **numbers as words — HARD RULE**: no digits or symbols in spoken text (on-screen text may use numerals);
     - only verified claims, tagged; word count = target minutes × the voice's measured WPM.
+15b. **Availability pass BEFORE the voice read** (user 2026-09-25): the script draft marks candidate original-audio
+    (SOT) moments and visual needs; a sourcing lane searches public-domain SOT (newsreels, federal/agency
+    video, hearings) and key visuals and clears rights; the script is revised to what is actually available
+    (real lead-ins to real clips); only then is the voice read. Length is judged on the WHOLE projected
+    timeline — narration + SOT + deliberate holds (reveals, chapter turns, after big numbers) — never on
+    narration alone.
 16. **Voice workflow**: one full read with `with_transcript=true` (word timings) → cut at sentence boundaries
     around media and SOT gaps; re-read only edited paragraphs. Pronunciation dictionary for hard names.
     Length: close to target (slightly under/over) is fine and never disqualifies a read; only a read that is
