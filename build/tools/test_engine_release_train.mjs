@@ -7,12 +7,14 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {runEngineRelease} from "./engine_release.mjs";
+import {discoverHardeningTests} from "./lib/hardening_test_catalog.mjs";
 import {affectedTestArguments, selectAffectedTests} from "./affected_tests.mjs";
 import {computeEngineTreeHash, isEngineOwnedPath, isRuntimeStatePath} from "./lib/engine_tree.mjs";
 import {ensureRuntimeIgnored, quiesceRuntimeState, statusEntries} from "./lib/channel_runtime_state.mjs";
 import {GATE_FILES, GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {activateBuildDelegation, readBuildDelegation} from "./lib/build_delegation.mjs";
 import {sha256, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
+import {resolveExactHead} from "../../engine/tests/support/exact_head.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "engine-release-train-"));
@@ -44,42 +46,49 @@ function tagRelease(root, release) {
   git(root, "tag", "-a", release.tagName, "-m", `engineTreeHash=${release.engineTreeHash}`);
 }
 
-function fakeRun(executable, args) {
-  testsRun.push({executable, args});
-  return {status: 0, error: null};
+function recordRun(executable, args, options) {
+  assert.ok(String(options?.cwd || "").startsWith(tempRoot), `release validation escaped its temporary fixture root: ${options?.cwd}`);
+  const result = spawnSync(executable, args, options);
+  testsRun.push({executable, args, cwd: options?.cwd || null, exitCode: result.status, error: result.error?.message || null});
+  return result;
 }
 
-function runRelease() {
-  return runEngineRelease(engineRoot, {run: fakeRun, now: () => new Date("2026-09-25T12:00:00.000Z")});
+function runRelease({root = engineRoot, run = recordRun, runTest = recordRun} = {}) {
+  return runEngineRelease(root, {run, runTest, now: () => new Date("2026-09-25T12:00:00.000Z")});
 }
 
-function seedEngineRepo() {
-  fs.mkdirSync(engineRoot, {recursive: true});
-  fs.mkdirSync(path.join(engineRoot, "build/config"), {recursive: true});
-  fs.copyFileSync(path.join(repoRoot, "build/config/engine_tree_policy.json"), path.join(engineRoot, "build/config/engine_tree_policy.json"));
-  fs.copyFileSync(path.join(repoRoot, "build/config/engine_release_policy.json"), path.join(engineRoot, "build/config/engine_release_policy.json"));
-  write(engineRoot, ".gitignore", "/build/runtime/\n/build/tool_invocation_log.json\n/build/gate_manifest.json\n/build/stage_journal.json\n/build/episode_cursor.json\n/build/STAGE_STATUS.md\n/PIPELINE_STATE.md\n/build/intake/\n/build/preflight_result.json\n/build/preflight_pass.json\n/build/media_preflight_result.json\n/build/media_preflight_pass.json\n/production/jobs/\n/production/reservations/\n/production/completed/\n");
-  write(engineRoot, "build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: [
-    {path: "src/**", tests: ["build/tools/test_fixture.mjs"]},
-    {path: "build/config/**", tests: ["build/tools/test_fixture.mjs"]},
+function seedEngineRepo(root = engineRoot, {testPath = "build/tools/test_fixture.mjs", testSource = "process.exit(0);\n"} = {}) {
+  fs.mkdirSync(root, {recursive: true});
+  fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
+  fs.copyFileSync(path.join(repoRoot, "build/config/engine_tree_policy.json"), path.join(root, "build/config/engine_tree_policy.json"));
+  fs.copyFileSync(path.join(repoRoot, "build/config/engine_release_policy.json"), path.join(root, "build/config/engine_release_policy.json"));
+  write(root, ".gitignore", "/build/runtime/\n/build/tool_invocation_log.json\n/build/gate_manifest.json\n/build/stage_journal.json\n/build/episode_cursor.json\n/build/STAGE_STATUS.md\n/PIPELINE_STATE.md\n/build/intake/\n/build/preflight_result.json\n/build/preflight_pass.json\n/build/media_preflight_result.json\n/build/media_preflight_pass.json\n/production/jobs/\n/production/reservations/\n/production/completed/\n");
+  write(root, "build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: [
+    {path: "src/**", tests: [testPath]},
+    {path: "build/config/**", tests: [testPath]},
   ]}, null, 2));
-  write(engineRoot, "build/tools/test_fixture.mjs", "process.exit(0);\n");
-  write(engineRoot, "build/tools/verify_project_hardening.mjs", "// injected suite runner in this fixture\n");
-  write(engineRoot, "build/tools/autopilot.mjs", "export const supervisorEntrypoint = true;\n");
-  write(engineRoot, "build/tools/lib/autopilot_supervisor.mjs", "export const leaseState = 1;\n");
-  write(engineRoot, "build/tools/lib/gate_integrity.mjs", "export const protectedFixture = 1;\n");
-  write(engineRoot, "src/core.mjs", "export const engine = 1;\n");
-  write(engineRoot, "production/CHANNEL_PROFILE.md", "# Fixture channel\n");
-  write(engineRoot, `build/intake/${fixtureEpisode}.json`, "{\"topic\":\"fixture\"}\n");
-  write(engineRoot, "build/stage_journal.json", "{\"history\":[]}\n");
-  git(engineRoot, "init", "-b", "engine");
-  git(engineRoot, "config", "user.name", "Fixture");
-  git(engineRoot, "config", "user.email", "fixture@example.invalid");
-  for (const relative of GATE_FILES_HARDCODED) if (!fs.existsSync(path.join(engineRoot, relative))) write(engineRoot, relative, "# fixture protected file\n");
-  const hashes = hashGateFiles(engineRoot);
-  write(engineRoot, "build/gate_manifest.json", JSON.stringify({pinnedBy: "user", files: Object.fromEntries(GATE_FILES.map(relative => [relative, hashes[relative]]))}, null, 2));
-  git(engineRoot, "add", "-f", "build/stage_journal.json");
-  commit(engineRoot, "fixture engine baseline");
+  write(root, testPath, testSource);
+  write(root, "build/tools/verify_project_hardening.mjs", "// injected suite runner in this fixture\n");
+  write(root, "build/tools/autopilot.mjs", "export const supervisorEntrypoint = true;\n");
+  write(root, "build/tools/lib/autopilot_supervisor.mjs", "export const leaseState = 1;\n");
+  write(root, "build/tools/lib/gate_integrity.mjs", "export const protectedFixture = 1;\n");
+  write(root, "src/core.mjs", "export const engine = 1;\n");
+  write(root, "production/CHANNEL_PROFILE.md", "# Fixture channel\n");
+  write(root, `build/intake/${fixtureEpisode}.json`, "{\"topic\":\"fixture\"}\n");
+  write(root, "build/stage_journal.json", "{\"history\":[]}\n");
+  git(root, "init", "-b", "main");
+  git(root, "config", "user.name", "Fixture");
+  git(root, "config", "user.email", "fixture@example.invalid");
+  for (const relative of GATE_FILES_HARDCODED) {
+    if (fs.existsSync(path.join(root, relative))) continue;
+    const fixture = /(^|\/)test_[^/]+\.mjs$/i.test(relative) ? "// fixture test stub\n" : "# fixture protected file\n";
+    write(root, relative, fixture);
+  }
+  const hashes = hashGateFiles(root);
+  write(root, "build/gate_manifest.json", JSON.stringify({pinnedBy: "user", files: Object.fromEntries(GATE_FILES.map(relative => [relative, hashes[relative]]))}, null, 2));
+  git(root, "add", "-f", "build/stage_journal.json");
+  commit(root, "fixture engine baseline");
+  git(root, "checkout", "-b", "engine");
 }
 
 function testRuntimeStateUntracking() {
@@ -112,7 +121,129 @@ function testRuntimeStateUntracking() {
   assert.throws(() => quiesceRuntimeState(root), /dirty channel-owned or engine files/, "dirty channel-owned config still blocks channel sync");
 }
 
+function testHardeningTestCatalog() {
+  const root = path.join(tempRoot, "hardening-catalog");
+  for (const relative of [
+    "build/tools/test_tool.mjs",
+    "engine/tests/test_engine.mjs",
+    "engine/tests/support/helper.mjs",
+    "engine-tests/test_foundation.mjs",
+    "engine-tests-archive/w06/test_historical.mjs",
+  ]) write(root, relative, "// catalog fixture\n");
+  assert.deepEqual(discoverHardeningTests(root), [
+    "engine-tests/test_foundation.mjs",
+    "engine/tests/test_engine.mjs",
+    "test_tool.mjs",
+  ], "protected --all includes engine suites and leaves the historical archive out");
+}
+
+function testAffectedTestDiscovery() {
+  const root = path.join(tempRoot, "affected-test-discovery");
+  write(root, "build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: []}));
+  write(root, "engine/tests/support/helper.mjs", "export const fixture = true;\n");
+  write(root, "engine/tests/test_engine.mjs", 'import "./support/helper.mjs";\n');
+  write(root, "engine-tests/support/helper.mjs", "export const fixture = true;\n");
+  write(root, "engine-tests/test_foundation.mjs", 'import "./support/helper.mjs";\n');
+  const selection = selectAffectedTests(root, ["engine/tests/support/helper.mjs", "engine-tests/support/helper.mjs"]);
+  assert.deepEqual(selection.tests, ["engine-tests/test_foundation.mjs", "engine/tests/test_engine.mjs"]);
+  assert.deepEqual(selection.unmappedFiles, [], "support modules select importing tests without becoming test entrypoints");
+}
+
+function testExactHeadInWorktree() {
+  const root = path.join(tempRoot, "exact-head-repo");
+  const checkout = path.join(tempRoot, "exact-head-worktree");
+  fs.mkdirSync(root, {recursive: true});
+  write(root, "fixture.txt", "worktree HEAD fixture\n");
+  git(root, "init", "-b", "main");
+  git(root, "config", "user.name", "Fixture");
+  git(root, "config", "user.email", "fixture@example.invalid");
+  const expectedHead = commit(root, "exact head fixture");
+  git(root, "worktree", "add", "--detach", checkout, expectedHead);
+  try {
+    assert.equal(fs.statSync(path.join(checkout, ".git")).isFile(), true, "a linked checkout stores .git as a pointer file");
+    assert.deepEqual(resolveExactHead(checkout), {exactHead: expectedHead, exactHeadSource: "git-rev-parse"});
+  } finally {
+    git(root, "worktree", "remove", "--force", checkout);
+    git(root, "worktree", "prune");
+  }
+}
+
+function testFailureClassification() {
+  const preExistingRoot = path.join(tempRoot, "pre-existing-engine");
+  seedEngineRepo(preExistingRoot, {testPath: "src/test_fixture.mjs", testSource: "process.exit(1);\n"});
+  write(preExistingRoot, "src/core.mjs", "export const engine = 2;\n");
+  commit(preExistingRoot, "engine change with pre-existing test failure");
+  const preExistingRelease = runRelease({root: preExistingRoot, runTest: spawnSync});
+  const preExistingReportPath = path.join(preExistingRoot, "build/runtime/engine_release_reports", `${preExistingRelease.engineTreeHash}.json`);
+  const preExistingReport = JSON.parse(fs.readFileSync(preExistingReportPath, "utf8"));
+  assert.equal(preExistingReport.status, "passed", "pre-existing failure outside protected suites does not block release");
+  assert.equal(preExistingReport.comparison.kind, "merge-base", "unreleased branch uses its configured merge-base");
+  assert.equal(preExistingReport.comparison.ref, "main");
+  assert.equal(preExistingReport.testFailures.preExisting[0].test, "src/test_fixture.mjs");
+  assert.equal(preExistingReport.testFailures.preExisting[0].blocking, false);
+  assert.ok(fs.existsSync(path.join(preExistingRoot, preExistingReport.queuedRepairOrders[0].path)), "pre-existing failures get a local automatic repair order");
+
+  const protectedRoot = path.join(tempRoot, "protected-pre-existing-engine");
+  seedEngineRepo(protectedRoot, {testPath: "build/tools/test_fixture.mjs", testSource: "process.exit(1);\n"});
+  write(protectedRoot, "src/core.mjs", "export const engine = 2;\n");
+  commit(protectedRoot, "engine change with protected pre-existing test failure");
+  assert.throws(() => runRelease({root: protectedRoot, runTest: spawnSync}), /PRE-EXISTING build\/tools\/test_fixture\.mjs \(protected all suite\)/);
+  const protectedHash = computeEngineTreeHash(protectedRoot, "HEAD").hash;
+  const protectedReport = JSON.parse(fs.readFileSync(path.join(protectedRoot, "build/runtime/engine_release_reports", `${protectedHash}.json`), "utf8"));
+  assert.equal(protectedReport.testFailures.preExisting[0].blocking, true, "protected all-suite failures block even when pre-existing");
+  assert.deepEqual(protectedReport.testFailures.preExisting[0].protectedSuites, ["all"]);
+  assert.equal(protectedReport.queuedRepairOrders[0].blocking, true);
+
+  const newRoot = path.join(tempRoot, "new-failure-engine");
+  seedEngineRepo(newRoot, {testPath: "src/test_fixture.mjs", testSource: "process.exit(0);\n"});
+  const baselineRelease = runRelease({root: newRoot, runTest: spawnSync});
+  commit(newRoot, "record passing fixture release evidence");
+  tagRelease(newRoot, baselineRelease);
+  write(newRoot, "src/test_fixture.mjs", "process.exit(1);\n");
+  write(newRoot, "src/core.mjs", "export const engine = 2;\n");
+  commit(newRoot, "introduce test regression after annotated release");
+  assert.throws(() => runRelease({root: newRoot, runTest: spawnSync}), /NEW src\/test_fixture\.mjs/);
+  const currentHash = computeEngineTreeHash(newRoot, "HEAD").hash;
+  const newReport = JSON.parse(fs.readFileSync(path.join(newRoot, "build/runtime/engine_release_reports", `${currentHash}.json`), "utf8"));
+  assert.equal(newReport.status, "blocked");
+  assert.equal(newReport.comparison.kind, "previous-annotated-release");
+  assert.equal(newReport.comparison.ref, baselineRelease.tagName);
+  assert.equal(newReport.testFailures.new[0].test, "src/test_fixture.mjs");
+  assert.equal(newReport.testFailures.new[0].blocking, true);
+  assert.deepEqual(newReport.queuedRepairOrders, [], "new failures do not get mislabeled as pre-existing repair debt");
+
+  for (const mode of ["critical", "stress"]) {
+    const protectedSuiteRoot = path.join(tempRoot, `protected-pre-existing-${mode}-engine`);
+    const testPath = "src/test_fixture.mjs";
+    seedEngineRepo(protectedSuiteRoot, {testPath, testSource: "process.exit(1);\n"});
+    write(protectedSuiteRoot, "src/core.mjs", "export const engine = 2;\n");
+    commit(protectedSuiteRoot, `engine change with pre-existing ${mode} failure`);
+    const failingSuiteRun = (executable, args, options) => {
+      assert.ok(String(options?.cwd || "").startsWith(tempRoot), `release suite escaped its temporary fixture root: ${options?.cwd}`);
+      const failed = args.includes(`--${mode}`);
+      return {
+        status: failed ? 1 : 0,
+        stdout: Buffer.from(failed ? `FAILED_TESTS=${testPath}\n` : ""),
+        stderr: Buffer.alloc(0),
+        error: null,
+      };
+    };
+    assert.throws(
+      () => runRelease({root: protectedSuiteRoot, run: failingSuiteRun, runTest: spawnSync}),
+      new RegExp(`PRE-EXISTING ${testPath.replaceAll("/", "\\/")} \\(protected ${mode} suite\\)`),
+    );
+    const protectedSuiteHash = computeEngineTreeHash(protectedSuiteRoot, "HEAD").hash;
+    const protectedSuiteReport = JSON.parse(fs.readFileSync(path.join(protectedSuiteRoot, "build/runtime/engine_release_reports", `${protectedSuiteHash}.json`), "utf8"));
+    const failure = protectedSuiteReport.testFailures.preExisting.find(row => row.test === testPath);
+    assert.ok(failure, `${mode} suite failures remain classified as pre-existing when they fail on the comparison base`);
+    assert.equal(failure.blocking, true, `pre-existing failures in ${mode} always block release`);
+    assert.ok(failure.protectedSuites.includes(mode));
+    assert.equal(protectedSuiteReport.queuedRepairOrders.find(row => row.test === testPath)?.blocking, true);
+  }
+}
+
 try {
+  testHardeningTestCatalog();
   seedEngineRepo();
   const first = runRelease();
   assert.equal(first.status, "created");
@@ -189,11 +320,11 @@ try {
   write(channelRoot, "build/runtime/media-cache/unrelated.bin", "unrelated cache remains in place\n");
   write(engineRoot, "build/tools/lib/autopilot_supervisor.mjs", "export const leaseState = 2;\n");
   commit(engineRoot, "supervisor path change without release");
-  const untagged = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/channel_sync.mjs"), "--channel", "fixture", "--engine-root", engineRoot, "--json"], {cwd: repoRoot, encoding: "utf8", windowsHide: true, shell: false});
+  const untagged = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/channel_sync.mjs"), "--channel", "fixture", "--engine-root", engineRoot, "--json"], {cwd: tempRoot, encoding: "utf8", windowsHide: true, shell: false});
   assert.notEqual(untagged.status, 0, "channel_sync refuses an unreleased engine head by default");
   assert.match(`${untagged.stdout}\n${untagged.stderr}`, /unreleased engine tree/);
 
-  const sync = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/channel_sync.mjs"), "--channel", "fixture", "--engine-root", engineRoot, "--release", second.tagName, "--json"], {cwd: repoRoot, encoding: "utf8", windowsHide: true, shell: false});
+  const sync = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/channel_sync.mjs"), "--channel", "fixture", "--engine-root", engineRoot, "--release", second.tagName, "--json"], {cwd: tempRoot, encoding: "utf8", windowsHide: true, shell: false});
   assert.equal(sync.status, 0, `${sync.stdout}\n${sync.stderr}`);
   const report = JSON.parse(sync.stdout);
   assert.equal(report.status, "synced-merge");
@@ -226,7 +357,7 @@ try {
   commit(engineRoot, "record protected gate release evidence");
   tagRelease(engineRoot, fourth);
 
-  const finalSync = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/channel_sync.mjs"), "--channel", "fixture", "--engine-root", engineRoot, "--release", fourth.tagName, "--json"], {cwd: repoRoot, encoding: "utf8", windowsHide: true, shell: false});
+  const finalSync = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/channel_sync.mjs"), "--channel", "fixture", "--engine-root", engineRoot, "--release", fourth.tagName, "--json"], {cwd: tempRoot, encoding: "utf8", windowsHide: true, shell: false});
   assert.equal(finalSync.status, 0, `${finalSync.stdout}\n${finalSync.stderr}`);
   assert.equal(JSON.parse(finalSync.stdout).status, "synced-merge");
   assert.notEqual(git(channelRoot, "rev-parse", "HEAD"), fourth.evidence.sourceCommit, "channel adoption targets a merge commit with a different SHA");
@@ -256,6 +387,9 @@ try {
   assert.deepEqual(affectedTestArguments("build/tools/test_treatment_fixture_render.mjs"), ["--pixel-only", "--fast"], "targeted render fixtures stay bounded and never open provider review");
   assert.deepEqual(affectedTestArguments("build/tools/test_provider_contracts.mjs"), [], "unconfigured test entrypoints retain their ordinary invocation");
   testRuntimeStateUntracking();
+  testAffectedTestDiscovery();
+  testExactHeadInWorktree();
+  testFailureClassification();
   console.log("test_engine_release_train: PASS (content-addressed reuse, stress gating, release tag sync, runtime isolation, affected tests)");
 } finally {
   try { if (fs.existsSync(channelRoot)) git(engineRoot, "worktree", "remove", "--force", channelRoot); } catch {}

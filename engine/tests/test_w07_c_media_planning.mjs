@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveExactHead } from "./support/exact_head.mjs";
 
 import { runMediaProviderPreflight } from "../stages/S08/media-provider-preflight/media_preflight_stage.mjs";
 import { runMediaPlan } from "../stages/S09/media-plan/media_plan_stage.mjs";
@@ -18,19 +18,6 @@ import { runGeneratedResiduals } from "../stages/S17/generated-residuals/generat
 import { runMediaCensus } from "../stages/S18/media-census/media_census_stage.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-function resolveExactHead(repoRoot) {
-  try {
-    const headFile = fs.readFileSync(path.join(repoRoot, ".git", "HEAD"), "utf8").trim();
-    const ref = headFile.match(/^ref:\s*(.+)$/)?.[1];
-    const candidate = ref
-      ? fs.readFileSync(path.join(repoRoot, ".git", ref), "utf8").trim()
-      : headFile;
-    if (/^[0-9a-f]{40}$/.test(candidate)) return { exactHead: candidate, exactHeadSource: "git-head-file" };
-  } catch {}
-  const envHead = process.env.TQP_EXACT_HEAD?.trim();
-  if (/^[0-9a-f]{40}$/.test(envHead ?? "")) return { exactHead: envHead, exactHeadSource: "env" };
-  return { exactHead: null, exactHeadSource: "unresolved" };
-}
 const { exactHead, exactHeadSource } = resolveExactHead(root);
 const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: "w07-c-run", projectIdentity: "demo-project", episodeIdentity: "EP900" };
 const hash = (value) => createHash("sha256").update(value).digest("hex");

@@ -5,9 +5,9 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const HISTORICAL_HEAD = "a01d1801e12a9681d388d124cdacc1d9901a5525";
-const TEST_PATH = "engine-tests/test_w06_l4_conformance.mjs";
+const TEST_PATH = "engine-tests-archive/w06/historical_l4_conformance.mjs";
 
 function sha256(value) {
   return crypto.createHash("sha256").update(value).digest("hex");

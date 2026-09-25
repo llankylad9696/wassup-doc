@@ -10,21 +10,9 @@ import { establishProductionMode } from "../stages/S02/production-mode/productio
 import { runPreflight } from "../stages/S03/preflight/preflight_stage.mjs";
 import { bindIntake } from "../stages/S04/intake/intake_stage.mjs";
 import { validateIntakeBinding } from "../stages/S04/intake/intake_contract.mjs";
+import { resolveExactHead } from "./support/exact_head.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-function resolveExactHead(repoRoot) {
-  try {
-    const headFile = fs.readFileSync(path.join(repoRoot, ".git", "HEAD"), "utf8").trim();
-    const ref = headFile.match(/^ref:\s*(.+)$/)?.[1];
-    const candidate = ref
-      ? fs.readFileSync(path.join(repoRoot, ".git", ref), "utf8").trim()
-      : headFile;
-    if (/^[0-9a-f]{40}$/.test(candidate)) return { exactHead: candidate, exactHeadSource: "git-head-file" };
-  } catch {}
-  const envHead = process.env.TQP_EXACT_HEAD?.trim();
-  if (/^[0-9a-f]{40}$/.test(envHead ?? "")) return { exactHead: envHead, exactHeadSource: "env" };
-  return { exactHead: null, exactHeadSource: "unresolved" };
-}
 const { exactHead, exactHeadSource } = resolveExactHead(root);
 const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: "w07-a-run", projectIdentity: "demo-project", episodeIdentity: "EP900", channel: "youtube", profile: "documentary" };
 

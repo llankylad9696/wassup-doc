@@ -36,7 +36,11 @@ function walkTests(root) {
       if (entry.isDirectory()) {
         if (["node_modules", ".git", ".worktrees", "runtime", "releases"].includes(entry.name)) continue;
         visit(child);
-      } else if (child.startsWith("build/tools/test_") && child.endsWith(".mjs") || child.startsWith("engine/tests/") && child.endsWith(".mjs") || child.startsWith("engine-tests/") && child.endsWith(".mjs")) {
+      } else if (/^test_.*\.mjs$/i.test(entry.name) && (
+        child.startsWith("build/tools/")
+        || child.startsWith("engine/tests/")
+        || child.startsWith("engine-tests/")
+      )) {
         found.push(child);
       }
     }
@@ -124,22 +128,32 @@ function changedFilesFromGit(root, base) {
   return [...names];
 }
 
-export function runAffectedTests(root, tests, {timeoutMs = DEFAULT_TIMEOUT_MS, run = spawnSync, status = repositoryStatus} = {}) {
+export function runAffectedTests(root, tests, {timeoutMs = DEFAULT_TIMEOUT_MS, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit"} = {}) {
   const results = [];
   for (const test of tests) {
     const before = status(root);
     const result = run(process.execPath, [path.join(root, test), ...affectedTestArguments(test)], {
       cwd: root,
       env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
-      stdio: "inherit",
+      stdio,
       windowsHide: true,
       shell: false,
       timeout: timeoutMs,
     });
     const after = status(root);
     if (before !== after) throw new Error(`affected test mutated repository state: ${test}`);
-    if (result.error || result.status !== 0) throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})`);
-    results.push({test, status: "passed", exitCode: 0});
+    const passed = !result.error && result.status === 0;
+    const stdout = Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "");
+    const stderr = Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "");
+    const row = {
+      test,
+      status: passed ? "passed" : "failed",
+      exitCode: Number.isInteger(result.status) ? result.status : null,
+      error: result.error?.message || null,
+      output: `${stdout}${stderr}`.slice(-6000),
+    };
+    if (!passed && !continueOnFailure) throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})`);
+    results.push(row);
   }
   return results;
 }

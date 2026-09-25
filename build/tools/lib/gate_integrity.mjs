@@ -93,6 +93,8 @@ export const GATE_FILES_HARDCODED = [
   // check, atomic application and rollback boundary are protected production controls.
   "build/tools/lib/ox_engineering_writer.mjs",
   "build/tools/test_ox_engineering_writer.mjs",
+  // Stage retry causes, terminal-order supersession, and its end-to-end proofs are protected
+  // control-plane behavior. These suites must ship with any workflow retry lifecycle change.
   "build/tools/lib/work_orders.mjs",
   "build/tools/test_work_orders.mjs",
   "build/tools/episode_diagnosis_bridge.mjs",

@@ -181,7 +181,7 @@
     "engine:release": "node build/tools/engine_release.mjs",
     "test:affected": "node build/tools/affected_tests.mjs",
     "test:release-train": "node build/tools/test_engine_release_train.mjs",
-    "test:engine": "node --test engine/tests/*.mjs engine-tests/test_engine_foundation.mjs engine-tests/test_l3_ownership_guard.mjs engine-tests/run_w06_l4_bound.mjs",
+    "test:engine": "node --test engine/tests/*.mjs engine-tests/test_engine_foundation.mjs engine-tests/test_l3_ownership_guard.mjs",
     "test:corpus": "node build/tools/test_corpus_identity.mjs",
     "test:frontier": "node build/tools/test_review_frontier.mjs",
     "test:lexical": "node build/tools/test_lexical_relevance.mjs",

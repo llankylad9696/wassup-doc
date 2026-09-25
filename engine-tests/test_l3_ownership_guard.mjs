@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   BINDING_CODE,
   OWNERSHIP_CODE,
@@ -11,9 +12,6 @@ import {
   validateExactHeadBinding
 } from "../engine/guards/index.mjs";
 import { STAGE_REGISTRY } from "../engine/registry/stage_registry.mjs";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const head = "a01d1801e12a9681d388d124cdacc1d9901a5525";
 
 const index = detectOwnershipOverlaps();
 assert.equal(index.valid, true);
@@ -46,21 +44,37 @@ const overlap = detectOwnershipOverlaps(overlapRegistry);
 assert.equal(overlap.valid, false);
 assert.equal(overlap.code, OWNERSHIP_CODE.OVERLAP_DETECTED);
 
-const l1Report = path.join(root, ".codex", "overhaul-prep", "W06_L1_CONTRACTS_REPORT_20260922.json");
-const artifact = validateArtifactBinding({
-  artifactPath: ".codex/overhaul-prep/W06_L1_CONTRACTS_REPORT_20260922.json",
-  expectedSha256: "3b3d20d780b791b9baca00b3fdaadcae93c09c5db1e21177b2c6346bb94b0f0b",
-  expectedHead: head,
-  actualHead: head,
-  rootDir: root
-});
-assert.equal(fs.existsSync(l1Report), true);
-assert.equal(artifact.valid, true);
-assert.equal(artifact.code, BINDING_CODE.VALID);
+const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "engine-l3-ownership-"));
+try {
+  const artifactPath = "evidence/report.json";
+  const artifactBytes = Buffer.from('{"status":"complete"}\n', "utf8");
+  fs.mkdirSync(path.dirname(path.join(fixtureRoot, artifactPath)), { recursive: true });
+  fs.writeFileSync(path.join(fixtureRoot, artifactPath), artifactBytes);
+  const fixtureHead = "a".repeat(40);
+  const artifact = validateArtifactBinding({
+    artifactPath,
+    expectedSha256: crypto.createHash("sha256").update(artifactBytes).digest("hex"),
+    expectedHead: fixtureHead,
+    actualHead: fixtureHead,
+    rootDir: fixtureRoot
+  });
+  assert.equal(artifact.valid, true);
+  assert.equal(artifact.code, BINDING_CODE.VALID);
 
-const mismatch = validateExactHeadBinding({ expectedHead: head, actualHead: "0".repeat(40) });
-assert.equal(mismatch.valid, false);
-assert.equal(mismatch.code, BINDING_CODE.HEAD_MISMATCH);
+  const missing = validateArtifactBinding({
+    artifactPath: "evidence/missing.json",
+    expectedSha256: "0".repeat(64),
+    expectedHead: fixtureHead,
+    actualHead: fixtureHead,
+    rootDir: fixtureRoot
+  });
+  assert.equal(missing.valid, false);
 
-console.log(JSON.stringify({ status: "passed", ownership: "fail-closed", artifactBinding: "exact-head-and-sha256" }));
+  const mismatch = validateExactHeadBinding({ expectedHead: fixtureHead, actualHead: "0".repeat(40) });
+  assert.equal(mismatch.valid, false);
+  assert.equal(mismatch.code, BINDING_CODE.HEAD_MISMATCH);
+} finally {
+  fs.rmSync(fixtureRoot, { recursive: true, force: true });
+}
 
+console.log(JSON.stringify({ status: "passed", ownership: "fail-closed", artifactBinding: "temp-fixture-exact-head-and-sha256" }));

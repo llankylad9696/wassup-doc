@@ -493,6 +493,53 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   fs.rmSync(root, {recursive:true, force:true});
 }
 
+// A stage retry gets a distinct immutable DAG generation. Completed steps are copied as
+// completed checkpoints, terminal rows stay terminal, and each failed/blocked predecessor is
+// linked to exactly one successor in the durable work-order ledger.
+{
+  const retryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "work-orders-workflow-retry-"));
+  const retryJob = "workflow-retry-job";
+  const workflow = [
+    {id:"prepare",kind:"deterministic-producer",packageScript:"fixture:prepare"},
+    {id:"run",kind:"stage-worker",packageScript:"fixture:run"},
+    {id:"verify",kind:"deterministic-validator",packageScript:"fixture:verify"},
+  ];
+  const firstGeneration = syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow});
+  const oldRows = Object.values(firstGeneration.orders).filter(order=>order.stage==="S05" && order.type==="RUN_STAGE_WORKFLOW");
+  const oldByStep = new Map(oldRows.map(order=>[order.inputs.stepId,order]));
+  claimWorkOrder({root:retryRoot,episode,jobId:retryJob,id:oldByStep.get("prepare").id,owner:"workflow-prepare"});
+  completeWorkOrder({root:retryRoot,episode,jobId:retryJob,id:oldByStep.get("prepare").id,owner:"workflow-prepare",result:{ok:true}});
+  claimWorkOrder({root:retryRoot,episode,jobId:retryJob,id:oldByStep.get("run").id,owner:"workflow-run"});
+  failWorkOrder({root:retryRoot,episode,jobId:retryJob,id:oldByStep.get("run").id,owner:"workflow-run",classification:"workflow-step-failed",message:"fixture stage failure"});
+
+  const retryCause = {id:"a".repeat(64),kind:"input-change",reason:"S05 input fingerprint changed to fixture revision 2",details:{inputFingerprint:"e".repeat(64),attempt:1}};
+  let retried = syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause});
+  const newRows = Object.values(retried.orders).filter(order=>order.stage==="S05" && order.type==="RUN_STAGE_WORKFLOW" && order.inputs.workflowRetry?.id===retryCause.id);
+  const newByStep = new Map(newRows.map(order=>[order.inputs.stepId,order]));
+  assert.equal(newRows.length,3,"retry publishes one cause-bound order per workflow step");
+  assert.notEqual(newByStep.get("run").id,oldByStep.get("run").id,"retry identity changes the failed stage order id");
+  assert.equal(retried.orders[oldByStep.get("run").id].status,WorkOrderState.FAILED,"supersession never mutates a terminal predecessor back to open");
+  assert.equal(newByStep.get("prepare").status,WorkOrderState.COMPLETED,"completed workflow work is reused as a new-generation checkpoint");
+  assert.equal(newByStep.get("prepare").reusedFromOrderId,oldByStep.get("prepare").id,"reused order records its source checkpoint");
+  assert.equal(newByStep.get("run").status,WorkOrderState.READY,"the replacement failed step is runnable after its reused dependency");
+  assert.equal(newByStep.get("verify").status,WorkOrderState.PENDING,"later work waits on the replacement predecessor");
+  const supersessions = retried.history.filter(event=>event.event==="workflow-order-superseded" && event.causeId===retryCause.id);
+  assert.deepEqual(supersessions.map(event=>event.predecessorId).sort(),[oldByStep.get("run").id,oldByStep.get("verify").id].sort(),"ledger records failed and dependency-blocked predecessor IDs");
+  assert(supersessions.every(event=>event.successorId && event.reason===retryCause.reason),"ledger binds each predecessor to its successor and retry reason");
+  assert.equal(Object.values(retried.workflowRetryCauses).filter(row=>row.causeId===retryCause.id).length,1,"the retry cause is durably consumed once");
+  assert.equal(Object.values(retried.workflowRetryCauses).find(row=>row.causeId===retryCause.id).causeDetails.inputFingerprint,retryCause.details.inputFingerprint,"retry ledger retains the exact fingerprint-bound cause");
+
+  const repeated = syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause});
+  assert.equal(Object.values(repeated.orders).filter(order=>order.inputs.workflowRetry?.id===retryCause.id).length,3,"same-cause restart resumes the already-published generation");
+  assert.equal(repeated.history.filter(event=>event.event==="workflow-order-superseded" && event.causeId===retryCause.id).length,2,"same-cause restart does not duplicate supersession events");
+  assert.throws(()=>syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause:{id:"b".repeat(64),kind:"transient-backoff",reason:"second retry while the first generation is live"}}),/live workflow order prevents/ ,"a new retry cannot open a second live stage generation");
+
+  claimWorkOrder({root:retryRoot,episode,jobId:retryJob,id:newByStep.get("run").id,owner:"workflow-retry-run"});
+  failWorkOrder({root:retryRoot,episode,jobId:retryJob,id:newByStep.get("run").id,owner:"workflow-retry-run",classification:"workflow-step-failed",message:"same retry cause failed again"});
+  assert.throws(()=>syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause}),/already produced a terminal order/ ,"the same cause cannot supersede its failed successor twice");
+  fs.rmSync(retryRoot,{recursive:true,force:true});
+}
+
 fs.rmSync(workflowRoot,{recursive:true,force:true});
 fs.rmSync(s15Root,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});

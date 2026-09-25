@@ -54,7 +54,7 @@ function workOrderFile(root, jobId) {
   return path.join(root, "production", "jobs", jobId, "work_orders.json");
 }
 function emptyStore(episode, jobId) {
-  return {schemaVersion: WORK_ORDER_SCHEMA_VERSION, episode: assertEpisode(episode), jobId, updatedAt: now(), orders: {}, history: [], sourceStrategyRequeues: {}};
+  return {schemaVersion: WORK_ORDER_SCHEMA_VERSION, episode: assertEpisode(episode), jobId, updatedAt: now(), orders: {}, history: [], sourceStrategyRequeues: {}, workflowRetryCauses: {}};
 }
 function validateStore(store, episode, jobId) {
   if (!store || store.schemaVersion !== WORK_ORDER_SCHEMA_VERSION || store.episode !== assertEpisode(episode) || store.jobId !== jobId || !store.orders || typeof store.orders !== "object" || Array.isArray(store.orders) || !Array.isArray(store.history))
@@ -68,6 +68,14 @@ function validateStore(store, episode, jobId) {
   for (const [key, count] of Object.entries(store.sourceStrategyRequeues)) {
     if (!/^[a-f0-9]{64}$/i.test(String(key)) || !Number.isInteger(count) || count < 0)
       throw new Error("work-order source strategy retry ledger is malformed");
+  }
+  if (store.workflowRetryCauses === undefined) store.workflowRetryCauses = {};
+  if (!store.workflowRetryCauses || typeof store.workflowRetryCauses !== "object" || Array.isArray(store.workflowRetryCauses))
+    throw new Error("work-order workflow retry ledger is malformed");
+  for (const [key, record] of Object.entries(store.workflowRetryCauses)) {
+    if (!/^[a-f0-9]{64}$/i.test(key) || !record || typeof record !== "object" ||
+        !/^[a-f0-9]{64}$/i.test(String(record.causeId || "")) || !Array.isArray(record.successorOrderIds))
+      throw new Error("work-order workflow retry ledger is malformed");
   }
   // Migrate visible retry events before any successful store write can compact the diagnostic
   // history. This keeps a legacy store's exhausted strategy circuit durable even if the first
@@ -642,6 +650,53 @@ export function workOrderPath(root, jobId) { return workOrderFile(root, jobId); 
 export function loadWorkOrderStore({root = process.cwd(), episode, jobId} = {}) { return loadUnlocked(root, episode, jobId); }
 export function workOrderId(order) { return `WO-${assertEpisode(order.episode)}-${safe(order.stage)}-${safe(order.type)}-${digest(orderCore({...order, episode: assertEpisode(order.episode)})).slice(0, 16)}`; }
 export function makeWorkOrder({root = process.cwd(), ...order} = {}) { return normalizeOrder(root, {...order, id: order.id || workOrderId(order)}); }
+const liveWorkflowStates = new Set([WorkOrderState.PENDING, WorkOrderState.READY, WorkOrderState.CLAIMED, WorkOrderState.DEFERRED]);
+const workflowTerminalStates = new Set([WorkOrderState.FAILED, WorkOrderState.BLOCKED]);
+
+function workflowRetryKey(stage, causeId) { return digest({stage, causeId}); }
+
+function prepareWorkflowSupersession(store, normalizedOrders) {
+  const workflowOrders = normalizedOrders.filter(order => order.type === "RUN_STAGE_WORKFLOW");
+  if (!workflowOrders.length) return {previousByStep: new Map(), cause: null, ledgerKey: null};
+
+  const stage = workflowOrders[0].stage;
+  if (workflowOrders.some(order => order.stage !== stage)) throw new Error("workflow retry batch must contain one stage");
+  const cause = workflowOrders[0].inputs?.workflowRetry || null;
+  if (workflowOrders.some(order => JSON.stringify(order.inputs?.workflowRetry || null) !== JSON.stringify(cause)))
+    throw new Error("workflow retry cause drift within stage DAG");
+
+  const incomingIds = new Set(workflowOrders.map(order => order.id));
+  const priorRows = Object.values(store.orders).filter(order =>
+    order.type === "RUN_STAGE_WORKFLOW" && order.stage === stage && !incomingIds.has(order.id));
+  if (!cause) return {previousByStep: new Map(), cause: null, ledgerKey: null};
+  const livePrior = priorRows.filter(order => liveWorkflowStates.has(order.status));
+  if (livePrior.length) {
+    const details = livePrior.map(order => `${order.id}:${order.status}`).join(", ");
+    throw new Error(`live workflow order prevents stage ${stage} retry/supersession: ${details}`);
+  }
+  const ledgerKey = workflowRetryKey(stage, cause.id);
+  const priorUse = store.workflowRetryCauses[ledgerKey];
+  if (priorUse) {
+    const currentGeneration = workflowOrders.every(order => store.orders[order.id]);
+    if (!currentGeneration || priorUse.successorOrderIds.some(id => !store.orders[id]))
+      throw new Error(`workflow retry cause already consumed for ${stage}: ${cause.id}`);
+    const failed = priorUse.successorOrderIds.some(id => workflowTerminalStates.has(store.orders[id].status));
+    if (failed) throw new Error(`workflow retry cause already produced a terminal order for ${stage}: ${cause.id}`);
+    // A repeated supervisor pass for the same retry is a resume of the already-published DAG,
+    // not permission to supersede its orders again.
+    return {previousByStep: new Map(), cause, ledgerKey, existingGeneration: true};
+  }
+
+  const previousByStep = new Map();
+  for (const order of priorRows) {
+    const stepId = String(order.inputs?.stepId || "");
+    if (!stepId) continue;
+    const previous = previousByStep.get(stepId);
+    if (!previous || Date.parse(order.createdAt || "") >= Date.parse(previous.createdAt || "")) previousByStep.set(stepId, order);
+  }
+  return {previousByStep, cause, ledgerKey};
+}
+
 export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders = [], activeBatchHash = null, recoveryToken = null, at = Date.now()} = {}) {
   return withStoreLock(root, episode, jobId, store => {
     const sealed = activeBatchHash && Array.isArray(store.frontierSeals)
@@ -655,6 +710,7 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
     if (recoveryToken && !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recoveryToken))) throw new Error("S15 recovery token is malformed");
     if (sealed && recoveryToken && String(recoveryToken) === sealed.token) throw new Error("S15 reactivation requires a new recovery token");
     const normalizedOrders = orders.map(raw => normalizeOrder(root, raw));
+    const workflowRetry = prepareWorkflowSupersession(store, normalizedOrders);
     // Synchronizing a replacement exact continuation is the sole operation allowed to reopen a
     // sealed batch. Before adding it, retire only prior orders with the same exact identity and
     // a different token; generic S15 orders and completed historical evidence remain untouched.
@@ -681,8 +737,35 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
         if (prior.immutableHash !== next.immutableHash) throw new Error(`work order identity drift: ${next.id}`);
         continue;
       }
+      if (next.type === "RUN_STAGE_WORKFLOW" && workflowRetry.cause && !workflowRetry.existingGeneration) {
+        const previous = workflowRetry.previousByStep.get(String(next.inputs?.stepId || ""));
+        if (previous?.status === WorkOrderState.COMPLETED) {
+          next.status = WorkOrderState.COMPLETED;
+          next.result = previous.result || null;
+          next.attempts = previous.attempts || 0;
+          next.reusedFromOrderId = previous.id;
+          next.completedAt = previous.completedAt || previous.updatedAt || previous.createdAt;
+          store.history.push({at: now(), event: "workflow-order-reused-after-retry", stage: next.stage, orderId: next.id, sourceOrderId: previous.id, retryCauseId: workflowRetry.cause.id});
+        } else if (previous && workflowTerminalStates.has(previous.status)) {
+          next.supersedes = {predecessorId: previous.id, causeId: workflowRetry.cause.id, reason: workflowRetry.cause.reason};
+          store.history.push({at: now(), event: "workflow-order-superseded", stage: next.stage, predecessorId: previous.id, successorId: next.id, causeId: workflowRetry.cause.id, causeKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
+        }
+      }
       store.orders[next.id] = next;
       store.history.push({at: now(), event: "created", orderId: next.id, type: next.type, stage: next.stage});
+    }
+    if (workflowRetry.cause && !workflowRetry.existingGeneration) {
+      const predecessors = normalizedOrders.map(order => workflowRetry.previousByStep.get(String(order.inputs?.stepId || ""))).filter(order => order && workflowTerminalStates.has(order.status));
+      store.workflowRetryCauses[workflowRetry.ledgerKey] = {
+        stage: normalizedOrders[0].stage,
+        causeId: workflowRetry.cause.id,
+        causeKind: workflowRetry.cause.kind,
+        reason: workflowRetry.cause.reason,
+        ...(workflowRetry.cause.details ? {causeDetails: workflowRetry.cause.details} : {}),
+        predecessorOrderIds: predecessors.map(order => order.id),
+        successorOrderIds: normalizedOrders.map(order => order.id),
+        recordedAt: now(),
+      };
     }
     assertDag(store.orders);
     reconcileRows(root, store, at, {activeBatchHash, recoveryToken});
@@ -1187,8 +1270,16 @@ export function sealS15Frontier({root = process.cwd(), episode, jobId, batchHash
     return store;
   });
 }
-export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], recoveryToken = null, recoveryIdentity = null} = {}) {
+export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], recoveryToken = null, recoveryIdentity = null, retryCause = null} = {}) {
   const orders = [];
+  const normalizedRetryCause = retryCause == null ? null : {
+    id: String(retryCause.id || ""),
+    kind: String(retryCause.kind || ""),
+    reason: String(retryCause.reason || "").slice(0, 500),
+    ...(retryCause.details && typeof retryCause.details === "object" && !Array.isArray(retryCause.details) ? {details: canonical(redact(retryCause.details))} : {}),
+  };
+  if (normalizedRetryCause && (!/^[a-f0-9]{64}$/i.test(normalizedRetryCause.id) || !normalizedRetryCause.kind || !normalizedRetryCause.reason))
+    throw new Error("workflow retry cause requires a sha256 id, kind, and reason");
   for (const [index, step] of workflow.entries()) {
     const prior = orders.at(-1)?.id;
     const identity = recoveryIdentity && typeof recoveryIdentity === "object"
@@ -1208,6 +1299,7 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], rec
         jobId,
         ...(recoveryToken ? {recoveryToken} : {}),
         ...(identity ? identity : {}),
+        ...(normalizedRetryCause ? {workflowRetry: normalizedRetryCause} : {}),
         stepId: step.id || `step-${index + 1}`,
         packageScript: step.packageScript || null,
         args: step.args || [],
@@ -1220,8 +1312,8 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], rec
   }
   return orders;
 }
-export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, recoveryIdentity = null, at = Date.now()} = {}) {
-  return ensureWorkOrders({root, episode, jobId, at, recoveryToken, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken, recoveryIdentity})});
+export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, recoveryIdentity = null, retryCause = null, at = Date.now()} = {}) {
+  return ensureWorkOrders({root, episode, jobId, at, recoveryToken, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken, recoveryIdentity, retryCause})});
 }
 export async function runReadyWorkOrders({root = process.cwd(), episode, jobId, policy, resourceClass = "cheap-llm-text", owner = `worker-${process.pid}`, worker, availableLanes = [], laneResolver, routeNow = Date.now, activeBatchHash = null} = {}) {
   if (typeof worker !== "function") throw new Error("runReadyWorkOrders requires a worker callback");

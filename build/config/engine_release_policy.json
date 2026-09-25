@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "releaseTagPrefix": "engine-release-",
+  "comparisonBaseRef": "main",
+  "protectedAllTestPaths": [
+    "build/tools/test_*.mjs",
+    "engine/tests/**",
+    "engine-tests/**"
+  ],
   "stressPaths": [
     "build/tools/autopilot.mjs",
     "build/tools/lib/autopilot_supervisor.mjs",

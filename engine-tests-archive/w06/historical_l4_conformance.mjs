@@ -9,8 +9,8 @@ import {
   createStageContract,
   serializeDeterministic,
   validateStageContract
-} from "../engine/contracts/stage_contract.mjs";
-import { STAGE_REGISTRY, validateStageRegistry } from "../engine/registry/stage_registry.mjs";
+} from "../../engine/contracts/stage_contract.mjs";
+import { STAGE_REGISTRY, validateStageRegistry } from "../../engine/registry/stage_registry.mjs";
 import {
   DagRunner,
   buildDependencyGraph,
@@ -42,7 +42,7 @@ const workerReports = [
   [".codex/overhaul-prep/W06_L3_OWNERSHIP_GUARD_REPORT_20260922.json", "L3-ownership-guard"]
 ];
 const ownWriteTargets = [
-  "engine-tests/test_w06_l4_conformance.mjs",
+  "engine-tests-archive/w06/historical_l4_conformance.mjs",
   ".codex/overhaul-prep/W06_L4_TESTS_REPORT_20260922.json",
   ".codex/overhaul-prep/W06_L4_TESTS_CHECKPOINT_20260922.json"
 ];

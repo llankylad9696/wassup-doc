@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { resolveExactHead } from "./support/exact_head.mjs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -10,19 +10,6 @@ import { runStoryboard } from "../stages/S21/storyboard-cycles/storyboard_stage.
 import { runBridge } from "../stages/S22/storyboard-lock-compile-render-input-bridge/bridge_stage.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-function resolveExactHead(repoRoot) {
-  try {
-    const headFile = readFileSync(path.join(repoRoot, ".git", "HEAD"), "utf8").trim();
-    const ref = headFile.match(/^ref:\s*(.+)$/)?.[1];
-    const candidate = ref
-      ? readFileSync(path.join(repoRoot, ".git", ref), "utf8").trim()
-      : headFile;
-    if (/^[0-9a-f]{40}$/.test(candidate)) return { exactHead: candidate, exactHeadSource: "git-head-file" };
-  } catch {}
-  const envHead = process.env.TQP_EXACT_HEAD?.trim();
-  if (/^[0-9a-f]{40}$/.test(envHead ?? "")) return { exactHead: envHead, exactHeadSource: "env" };
-  return { exactHead: null, exactHeadSource: "unresolved" };
-}
 const { exactHead, exactHeadSource } = resolveExactHead(root);
 const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: "w07-d-run", projectIdentity: "demo-project", episodeIdentity: "EP900" };
 const sha = (char) => char.repeat(64);

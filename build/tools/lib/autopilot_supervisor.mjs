@@ -2477,6 +2477,88 @@ function sha256Object(value) {
   return crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
+export function workflowRetryCauseForStage(job, stage) {
+  const state = job?.state || {},
+    stageId = String(stage?.id || stage?.stageRunnerName || "");
+  if (!stageId) return null;
+  const failure = state.failure || job?.failure || {},
+    disposition = state.failureDisposition || {},
+    counters = state.counters?.[stageId] || {},
+    candidates = [];
+  const add = (kind, reason, basis, at) => candidates.push({
+    kind,
+    reason,
+    details: basis,
+    at: Date.parse(at || "") || 0,
+    id: sha256Object({stage: stageId, kind, basis}),
+  });
+  const matchesStage = value => String(value || "") === stageId || (stageId === "S01" && String(value || "") === "startup");
+
+  const inputRetry = state.inputChangeRetryPending?.stage === stageId ? state.inputChangeRetry : null;
+  if (inputRetry?.to) add("input-change", `stage inputs changed before retry ${Number(state.inputChangeRetryCounts?.[stageId] || 1)}`, {
+    from: inputRetry.from || null,
+    to: inputRetry.to,
+    retryCount: Number(state.inputChangeRetryCounts?.[stageId] || 1),
+  }, inputRetry.at);
+
+  const infrastructureRetry = state.infrastructureChangeRetry;
+  if (infrastructureRetry && matchesStage(infrastructureRetry.stage)) add("infrastructure-change", "configured startup or runtime environment changed", {
+    retryStage: infrastructureRetry.stage,
+    from: infrastructureRetry.from || null,
+    to: infrastructureRetry.to || infrastructureRetry.environmentFingerprint || null,
+  }, infrastructureRetry.at);
+
+  const adoptedRetry = state.adoptedRepairRetry;
+  if (adoptedRetry && matchesStage(adoptedRetry.stage)) add("adopted-engine-repair", "validated engine repair release was adopted", {
+    repairId: adoptedRetry.repairId || null,
+    previousEngineTreeHash: adoptedRetry.previousEngineTreeHash || null,
+    adoptedEngineTreeHash: adoptedRetry.adoptedEngineTreeHash || null,
+  }, adoptedRetry.at);
+
+  const terminalRecovery = state.terminalRecovery,
+    terminalProgress = state.terminalRecoveryProgress || {},
+    recoveryMatches = terminalRecovery && (
+      matchesStage(terminalRecovery.stage) ||
+      (Array.isArray(terminalRecovery.stageIds) && terminalRecovery.stageIds.some(matchesStage)) ||
+      matchesStage(terminalProgress.failedStage) ||
+      (!terminalProgress.completedAt && matchesStage(state.lastProgressStage))
+    );
+  if (recoveryMatches) add("terminal-recovery", terminalRecovery.reason || "authorized terminal recovery", {
+    reason: terminalRecovery.reason || null,
+    failureFingerprint: terminalRecovery.failureFingerprint || null,
+    authorityCommit: terminalRecovery.authorityCommit || null,
+    recoveryId: terminalRecovery.recoveryId || null,
+    recoveryToken: terminalRecovery.recoveryToken || null,
+    retryStage: stageId,
+  }, terminalRecovery.attemptedAt);
+
+  const failureMatches = matchesStage(failure.stage);
+  if (disposition.class === "transient" && (failureMatches || disposition.halfOpenProbe === true)) add("transient-backoff", `transient retry attempt ${Number(disposition.attempt) || 1}${disposition.halfOpenProbe ? " half-open probe" : ""}`, {
+    failureIdentity: disposition.failureIdentity || null,
+    attempt: Number(disposition.attempt) || 1,
+    halfOpenProbe: disposition.halfOpenProbe === true,
+    circuitFingerprint: disposition.circuitFingerprint || null,
+    stageRetryCount: Number(counters.retries) || 0,
+  }, failure.recordedAt || state.updatedAt);
+
+  if ((Number(counters.retries) || 0) > 0 && failureMatches) add("bounded-stage-retry", `bounded stage retry ${Number(counters.retries)}`, {
+    retryCount: Number(counters.retries),
+    retryIdentity: counters.retryIdentity || null,
+    failureClassification: failure.classification || disposition.classification || null,
+    failureFingerprint: failure.inputFingerprint?.sha256 || null,
+  }, failure.recordedAt || state.updatedAt);
+
+  if (!candidates.length && failureMatches && state.status === "claimed" && failure.recordedAt) add("stage-resume", "stage resumed after its recorded failure", {
+    failureClassification: failure.classification || null,
+    failureFingerprint: failure.inputFingerprint?.sha256 || null,
+    recordedAt: failure.recordedAt,
+    stageRetryCount: Number(counters.retries) || 0,
+  }, failure.recordedAt);
+
+  candidates.sort((a, b) => b.at - a.at);
+  return candidates[0] ? {id: candidates[0].id, kind: candidates[0].kind, reason: candidates[0].reason, details: candidates[0].details} : null;
+}
+
 // A typed frontier compiler creates a fresh continuation identity.  Keep the prior
 // terminal receipt as immutable history, but make the fresh receipt the active recovery
 // boundary before the next supervisor lease claim.  Leaving the old token active makes
@@ -5739,9 +5821,22 @@ export class AutopilotSupervisor {
     // Persist the declared execution units before any child work starts.  The stage state machine
     // remains authoritative for advancement, while this job-scoped DAG makes individual workflow
     // units restart-reconstructible and auditable instead of leaving them in a transient queue.
-    const recoveryToken = (stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
+    let recoveryToken = (stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
       : null);
+    const workflowStage = stage.id || stage.stageRunnerName || "workflow";
+    let retryCause = workflowRetryCauseForStage(job, stage);
+    const priorWorkflowStore = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}),
+      liveWorkflowOrders = Object.values(priorWorkflowStore.orders).filter(order =>
+        order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage && [WorkOrderState.PENDING, WorkOrderState.READY, WorkOrderState.CLAIMED, WorkOrderState.DEFERRED].includes(order.status)),
+      liveGenerations = new Set(liveWorkflowOrders.map(order => JSON.stringify({retry: order.inputs?.workflowRetry || null, recoveryToken: order.inputs?.recoveryToken || null})));
+    if (liveGenerations.size > 1) return {ok: false, classification: "workflow-order-not-ready", error: `multiple live workflow generations exist for ${workflowStage}`};
+    if (liveWorkflowOrders.length) {
+      // A deferred or interrupted order is still the active generation. Reconcile and resume
+      // that immutable DAG, even if the outer job now carries retry telemetry from the defer.
+      retryCause = liveWorkflowOrders[0].inputs?.workflowRetry || null;
+      recoveryToken = liveWorkflowOrders[0].inputs?.recoveryToken || null;
+    }
     const workflowStore = syncWorkflowWorkOrders({
       root: this.root,
       episode: job.episode,
@@ -5749,9 +5844,9 @@ export class AutopilotSupervisor {
       stage: stage.id || stage.stageRunnerName || "workflow",
       workflow: contract.workflow,
       recoveryToken,
+      retryCause,
       at: this.now(),
     });
-    const workflowStage = stage.id || stage.stageRunnerName || "workflow";
     const workflowOrders = new Map(Object.values(workflowStore.orders)
       .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage)
       .map(order => [String(order.inputs?.stepId || ""), order]));
@@ -7939,10 +8034,6 @@ export class AutopilotSupervisor {
           return {status: "deferred-transmission-authorization", stage: "S15", reason: "transmission-authorization-required", workerCalls: 0, authorizedProviders: transmission.authorizedProviders};
         }
       }
-      if (inputChangeRetryPending) {
-        this.persist(dir, job, {inputChangeRetryPending: null});
-        job = json(path.join(dir, "job.json"));
-      }
       const staleReconciliation = this.reconcileStaleBoundary({dir, job, before, policy});
       if (staleReconciliation?.stop) return staleReconciliation.stop;
       const staleRecovery = before.state === "COMPLETED_STALE" ? before.staleRecovery : null,
@@ -8021,6 +8112,10 @@ export class AutopilotSupervisor {
               ? "unchanged-unowned-boundary"
               : "unowned-boundary",
         };
+      }
+      if (inputChangeRetryPending) {
+        this.persist(dir, job, {inputChangeRetryPending: null});
+        job = json(path.join(dir, "job.json"));
       }
       // Exact typed continuation results are already durably reconciled by the exact DAG branch
       // above. Return before generic quality-gap/failure handling so a typed solver residual or

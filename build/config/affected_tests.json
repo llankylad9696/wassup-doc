@@ -173,6 +173,15 @@
       ]
     },
     {
+      "path": "build/tools/lib/work_orders.mjs",
+      "tests": [
+        "build/tools/test_work_orders.mjs",
+        "build/tools/test_autopilot_supervisor.mjs",
+        "build/tools/test_stage_input_fingerprint.mjs",
+        "build/tools/test_failure_policy.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/stage_input_fingerprint.mjs",
       "tests": [
         "build/tools/test_stage_input_fingerprint.mjs"
@@ -182,6 +191,8 @@
       "path": "build/tools/lib/autopilot_supervisor.mjs",
       "tests": [
         "build/tools/test_autopilot_supervisor.mjs",
+        "build/tools/test_work_orders.mjs",
+        "build/tools/test_stage_input_fingerprint.mjs",
         "build/tools/test_failure_policy.mjs"
       ]
     },
@@ -224,6 +235,12 @@
       "tests": [
         "build/tools/test_hyperframes_catalog.mjs",
         "build/tools/test_creative_routing.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/hardening_test_catalog.mjs",
+      "tests": [
+        "build/tools/test_engine_release_train.mjs"
       ]
     },
     {
@@ -324,6 +341,12 @@
       ]
     },
     {
+      "path": "build/tools/test_work_orders.mjs",
+      "tests": [
+        "build/tools/test_work_orders.mjs"
+      ]
+    },
+    {
       "path": "build/tools/test_maintenance.mjs",
       "tests": [
         "build/tools/test_maintenance.mjs"
@@ -359,44 +382,20 @@
         "engine-tests/test_engine_foundation.mjs",
         "build/tools/test_execution_blueprint.mjs"
       ]
+    },
+    {
+      "path": "engine-tests/**",
+      "tests": [
+        "engine-tests/test_engine_foundation.mjs",
+        "build/tools/test_engine_release_train.mjs"
+      ]
+    },
+    {
+      "path": "engine-tests-archive/**",
+      "tests": [
+        "build/tools/test_engine_release_train.mjs"
+      ]
     }
   ],
-  "excludedTests": [
-    {
-      "test": "engine-tests/run_w06_l4_bound.mjs",
-      "reason": "Historical W06-L4 conformance proof bound to head a01d1801 in a temp worktree; not a gate for current code (repair tracked separately)."
-    },
-    {
-      "test": "engine-tests/test_l3_ownership_guard.mjs",
-      "reason": "Reads an untracked .codex/overhaul-prep W06 report that clean release checkouts do not contain; not a gate until made self-contained."
-    },
-    {
-      "test": "engine-tests/test_w06_l4_conformance.mjs",
-      "reason": "Asserts the checkout HEAD equals historical W06 head a01d1801; only meaningful inside run_w06_l4_bound.mjs historical worktree, never on a release tree."
-    },
-    {
-      "test": "engine/tests/test_w07_a_resume_intake.mjs",
-      "reason": "Pre-existing failure: already fails at aa32de0 (2026-09-25 morning, before W55-W72); never a hardening gate. Repair order W75-ENGINETESTS."
-    },
-    {
-      "test": "engine/tests/test_w07_b_narrative_evidence.mjs",
-      "reason": "Pre-existing failure: already fails at aa32de0 (2026-09-25 morning, before W55-W72); never a hardening gate. Repair order W75-ENGINETESTS."
-    },
-    {
-      "test": "engine/tests/test_w07_c_media_planning.mjs",
-      "reason": "Pre-existing failure: already fails at aa32de0 (2026-09-25 morning, before W55-W72); never a hardening gate. Repair order W75-ENGINETESTS."
-    },
-    {
-      "test": "engine/tests/test_w07_d_storyboard_audio_bridge.mjs",
-      "reason": "Pre-existing failure: already fails at aa32de0 (2026-09-25 morning, before W55-W72); never a hardening gate. Repair order W75-ENGINETESTS."
-    },
-    {
-      "test": "engine/tests/test_w07_e_s23_s26.mjs",
-      "reason": "Pre-existing failure: already fails at aa32de0 (2026-09-25 morning, before W55-W72); never a hardening gate. Repair order W75-ENGINETESTS."
-    },
-    {
-      "test": "engine/tests/test_w07_e_s27_s30.mjs",
-      "reason": "Pre-existing failure: already fails at aa32de0 (2026-09-25 morning, before W55-W72); never a hardening gate. Repair order W75-ENGINETESTS."
-    }
-  ]
+  "excludedTests": []
 }

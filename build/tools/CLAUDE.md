@@ -28,9 +28,13 @@ general bypass and must be revoked at S30 or when stabilization ends.
 Create a release from a clean committed engine tree with `npm run engine:release`. It runs the
 selected affected tests first, then the protected critical and all suites, and runs five stress
 rounds only when `build/config/engine_release_policy.json` says a supervisor/concurrency/lease/journal
-path changed since the prior annotated release. The content-addressed report is
-`build/releases/<engineTreeHash>.json`; it retains the source commit and suite result hash. Commit the
-report, then use the printed annotated-tag command.
+path changed since the prior annotated release. A failed test is compared with the previous
+annotated release, or the configured comparison-base merge-base when no release exists. A new
+failure blocks; a pre-existing failure is reported and queued under `plan/orders/auto/` unless a
+protected critical/all/stress suite also fails. The attempt report is written under
+`build/runtime/engine_release_reports/`; successful content-addressed evidence is
+`build/releases/<engineTreeHash>.json`. Commit the release evidence and any queued repair orders,
+then use the printed annotated-tag command.
 
 Sync a tagged release with `npm run channel:sync -- --channel <slug> --release <tag-or-engine-tree-hash>`.
 An unreleased engine head is refused unless `--unreleased` is explicitly supplied. Channel runtime

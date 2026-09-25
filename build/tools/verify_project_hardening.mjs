@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {performance} from "node:perf_hooks";
+import {discoverHardeningTests} from "./lib/hardening_test_catalog.mjs";
 
 const ROOT = process.cwd();
 const TOOLS = path.join(ROOT, "build", "tools");
@@ -83,8 +84,9 @@ const LIVE_TEST_PATTERNS = [
 ];
 
 function testArgs(name) {
-  if (name === "test_execution_blueprint.mjs") return ["--temp-map-projection"];
-  if (name === "test_treatment_fixture_render.mjs") return ["--pixel-only", "--fast"];
+  const basename = path.posix.basename(name.replaceAll("\\", "/"));
+  if (basename === "test_execution_blueprint.mjs") return ["--temp-map-projection"];
+  if (basename === "test_treatment_fixture_render.mjs") return ["--pixel-only", "--fast"];
   return [];
 }
 
@@ -93,9 +95,7 @@ function timeoutFor(name) {
 }
 
 function discoverAll() {
-  return fs.readdirSync(TOOLS)
-    .filter(name => /^test_.*\.mjs$/i.test(name))
-    .sort((a, b) => a.localeCompare(b));
+  return discoverHardeningTests(ROOT);
 }
 
 function isLiveTest(name) {
@@ -104,7 +104,8 @@ function isLiveTest(name) {
 
 function assertPresent(names) {
   for (const name of names) {
-    if (!fs.existsSync(path.join(TOOLS, name))) throw new Error(`hardening test is missing: ${name}`);
+    const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);
+    if (!fs.existsSync(file)) throw new Error(`hardening test is missing: ${name}`);
   }
 }
 
@@ -126,7 +127,7 @@ const initialRepositoryStatus = repositoryStatus();
 if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
 
 function runOne(name, round = null) {
-  const file = path.join(TOOLS, name);
+  const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);
   const beforeStatus = repositoryStatus();
   const started = performance.now();
   const result = spawnSync(process.execPath, [file, ...testArgs(name)], {

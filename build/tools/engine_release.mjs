@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
@@ -23,6 +24,13 @@ function writeJsonAtomic(file, value) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, {flag: "wx"});
+  fs.renameSync(temp, file);
+}
+
+function writeTextAtomic(file, value) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, value, {encoding: "utf8", flag: "wx"});
   fs.renameSync(temp, file);
 }
 
@@ -81,6 +89,164 @@ export function findPreviousRelease(root, head = "HEAD", policy = readJson(root,
   return candidates[0] || null;
 }
 
+function findComparisonBase(root, head, previous, policy) {
+  if (previous) return {kind: "previous-annotated-release", ref: previous.tag, commit: previous.commit};
+  const ref = String(policy.comparisonBaseRef || "");
+  if (!ref || ref.startsWith("-") || /[\r\n]/.test(ref)) throw new Error("engine release policy must name a comparisonBaseRef for unreleased branches");
+  const mergeBase = git(root, ["merge-base", head, ref], {allowFailure: true});
+  if (mergeBase.status !== 0 || !/^[0-9a-f]{40}$/i.test(mergeBase.stdout)) {
+    throw new Error(`engine release could not find the merge-base of ${head} and ${ref}`);
+  }
+  return {kind: "merge-base", ref, commit: mergeBase.stdout};
+}
+
+function createComparisonCheckout(root, commit) {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "engine-release-baseline-"));
+  const checkout = path.join(tempRoot, "checkout");
+  const add = git(root, ["worktree", "add", "--detach", checkout, commit], {allowFailure: true});
+  if (add.status !== 0) {
+    fs.rmSync(tempRoot, {recursive: true, force: true});
+    throw new Error(`could not create comparison worktree at ${commit}: ${add.stderr || add.stdout}`);
+  }
+  const modulesSource = path.join(root, "node_modules");
+  const modulesLink = path.join(checkout, "node_modules");
+  let linkedModules = false;
+  try {
+    if (fs.existsSync(modulesSource)) {
+      fs.symlinkSync(modulesSource, modulesLink, "junction");
+      linkedModules = true;
+    }
+  } catch (error) {
+    git(root, ["worktree", "remove", "--force", checkout], {allowFailure: true});
+    git(root, ["worktree", "prune"], {allowFailure: true});
+    fs.rmSync(tempRoot, {recursive: true, force: true});
+    throw new Error(`could not expose the installed test dependencies in comparison worktree: ${error.message}`);
+  }
+  return {
+    root: checkout,
+    cleanup() {
+      if (linkedModules && fs.existsSync(modulesLink)) fs.unlinkSync(modulesLink);
+      const remove = git(root, ["worktree", "remove", "--force", checkout], {allowFailure: true});
+      git(root, ["worktree", "prune"], {allowFailure: true});
+      fs.rmSync(tempRoot, {recursive: true, force: true});
+      if (remove.status !== 0) throw new Error(`comparison worktree cleanup failed: ${remove.stderr || remove.stdout}`);
+    },
+  };
+}
+
+function normalizeSuiteTest(root, value) {
+  const clean = String(value || "").replace(/#\d+/g, "").replace(/:(?:TIMEOUT|SOURCE_MUTATION)$/, "").replaceAll("\\", "/");
+  if (clean.startsWith("build/tools/") || clean.startsWith("engine/tests/") || clean.startsWith("engine-tests/")) return clean;
+  if (fs.existsSync(path.join(root, clean))) return clean;
+  for (const candidate of [`engine/tests/${clean}`, `engine-tests/${clean}`, `build/tools/${clean}`]) {
+    if (fs.existsSync(path.join(root, candidate))) return candidate;
+  }
+  return `build/tools/${clean}`;
+}
+
+function classifyTestFailures(root, comparison, failures, {run = spawnSync} = {}) {
+  if (!failures.length) return {newFailures: [], preExistingFailures: []};
+  let worktree;
+  try {
+    worktree = createComparisonCheckout(root, comparison.commit);
+  } catch (error) {
+    return {
+      newFailures: failures.map(failure => ({
+        test: normalizeSuiteTest(root, failure.test),
+        releaseBucket: "NEW",
+        sourceCommit: git(root, ["rev-parse", "HEAD"]).stdout,
+        comparison,
+        current: {exitCode: failure.exitCode ?? null, error: failure.error || null, output: failure.output || ""},
+        baseline: {status: "unavailable", reason: error.message},
+        protectedSuites: [],
+        blocking: true,
+      })),
+      preExistingFailures: [],
+    };
+  }
+  const classified = [];
+  try {
+    for (const failure of failures) {
+      const test = normalizeSuiteTest(root, failure.test);
+      const baselinePath = path.join(worktree.root, test);
+      let baseline = {status: "unavailable", reason: null};
+      if (!fs.existsSync(baselinePath)) baseline = {status: "missing", reason: "test did not exist at comparison revision"};
+      else {
+        try {
+          const before = repositoryStatus(worktree.root);
+          const [result] = runAffectedTests(worktree.root, [test], {
+            run,
+            status: repositoryStatus,
+            continueOnFailure: true,
+            stdio: "pipe",
+          });
+          const after = repositoryStatus(worktree.root);
+          if (before !== after) throw new Error("comparison test changed its checkout");
+          baseline = result.error || result.exitCode == null
+            ? {status: "unavailable", reason: result.error || "comparison test did not return an exit code", output: result.output}
+            : {status: result.status, exitCode: result.exitCode, error: null, output: result.output};
+        } catch (error) {
+          baseline = {status: "unavailable", reason: error.message};
+        }
+      }
+      const releaseBucket = baseline.status === "failed" ? "PRE-EXISTING" : "NEW";
+      classified.push({
+        test,
+        releaseBucket,
+        sourceCommit: git(root, ["rev-parse", "HEAD"]).stdout,
+        comparison,
+        current: {exitCode: failure.exitCode ?? null, error: failure.error || null, output: failure.output || ""},
+        baseline,
+        protectedSuites: [],
+        blocking: releaseBucket === "NEW",
+      });
+    }
+  } finally {
+    worktree.cleanup();
+  }
+  return {
+    newFailures: classified.filter(row => row.releaseBucket === "NEW"),
+    preExistingFailures: classified.filter(row => row.releaseBucket === "PRE-EXISTING"),
+  };
+}
+
+function belongsToProtectedAll(policy, test) {
+  return (policy.protectedAllTestPaths || []).some(pattern => globPathMatches(pattern, test));
+}
+
+function queueRepairOrder(root, failure, now) {
+  const date = now().toISOString().slice(0, 10);
+  const slug = path.posix.basename(failure.test).replace(/\.mjs$/i, "").replace(/[^a-z0-9_-]+/gi, "-");
+  const id = crypto.createHash("sha256").update(`${failure.test}\n${failure.comparison.commit}\n${failure.current.output}`).digest("hex").slice(0, 12);
+  const relative = `plan/orders/auto/${date}-${slug}-${id}.md`;
+  const file = path.join(root, relative);
+  if (!fs.existsSync(file)) {
+    const body = [
+      `# Repair pre-existing engine test failure: ${failure.test}`,
+      "",
+      `- Detected at source commit: ${failure.sourceCommit}`,
+      `- Comparison baseline: ${failure.comparison.kind} ${failure.comparison.ref} (${failure.comparison.commit})`,
+      `- Test result: PRE-EXISTING (failed on both candidate and comparison baseline)`,
+      "- Release behavior: reported without blocking unless a protected critical/all/stress suite also fails.",
+      "",
+      "## Current failure evidence",
+      "",
+      "```text",
+      String(failure.current.output || failure.current.error || "No captured diagnostic output.").trim().slice(-6000),
+      "```",
+      "",
+    ].join("\n");
+    writeTextAtomic(file, body);
+  }
+  return relative;
+}
+
+function writeReleaseReport(root, report) {
+  const file = path.join(root, "build/runtime/engine_release_reports", `${report.engineTreeHash}.json`);
+  writeJsonAtomic(file, report);
+  return path.relative(root, file).replaceAll("\\", "/");
+}
+
 function validateReusableRelease(root, file, expectedTreeHash) {
   let evidence;
   try { evidence = JSON.parse(fs.readFileSync(file, "utf8")); }
@@ -99,18 +265,26 @@ function runReleaseSuite(root, mode, args, run) {
   const result = run(process.execPath, [path.join(root, "build/tools/verify_project_hardening.mjs"), ...args], {
     cwd: root,
     env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
-    stdio: "inherit",
+    stdio: "pipe",
     windowsHide: true,
     shell: false,
     timeout: 3_600_000,
+    maxBuffer: 64 * 1024 * 1024,
   });
-  const row = {mode, status: !result.error && result.status === 0 ? "passed" : "failed", failed: !result.error && result.status === 0 ? 0 : 1, exitCode: result.status ?? null, error: result.error?.message || null, startedAt, durationMs: Date.now() - started};
+  const stdout = Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "");
+  const stderr = Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "");
+  if (stdout) process.stdout.write(stdout);
+  if (stderr) process.stderr.write(stderr);
+  const combined = `${stdout}\n${stderr}`;
+  const failedMatch = combined.match(/FAILED_TESTS=([^\r\n]*)/);
+  const failedTests = failedMatch?.[1].split(",").map(value => value.trim()).filter(Boolean) || [];
+  const passed = !result.error && result.status === 0;
+  const row = {mode, status: passed ? "passed" : "failed", failed: passed ? 0 : Math.max(1, failedTests.length), failedTests, exitCode: result.status ?? null, error: result.error?.message || null, output: combined.slice(-12000), startedAt, durationMs: Date.now() - started};
   appendReleaseLedger(root, {step: `suite:${mode}`, ...row});
-  if (row.status !== "passed") throw new Error(`${mode} protected validation suite failed${row.error ? `: ${row.error}` : ` (exit ${row.exitCode})`}`);
   return row;
 }
 
-export function runEngineRelease(root = process.cwd(), {run = spawnSync, now = () => new Date()} = {}) {
+export function runEngineRelease(root = process.cwd(), {run = spawnSync, runTest = spawnSync, now = () => new Date()} = {}) {
   const startStatus = repositoryStatus(root);
   if (startStatus) throw new Error(`engine:release requires a clean committed tree before validation:\n${startStatus}`);
   const head = git(root, ["rev-parse", "HEAD"]).stdout;
@@ -119,7 +293,7 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, now = (
   const tree = computeEngineTreeHash(root, head);
   const releaseFile = path.join(root, "build/releases", `${tree.hash}.json`);
   const policy = readJson(root, "build/config/engine_release_policy.json");
-  if (policy.schemaVersion !== 1 || !Array.isArray(policy.stressPaths) || !policy.suites?.critical || !policy.suites?.all || !policy.suites?.stress) throw new Error("engine release policy is malformed");
+  if (policy.schemaVersion !== 1 || !Array.isArray(policy.stressPaths) || !Array.isArray(policy.protectedAllTestPaths) || !policy.comparisonBaseRef || !policy.suites?.critical || !policy.suites?.all || !policy.suites?.stress) throw new Error("engine release policy is malformed");
   appendReleaseLedger(root, {step: "release:start", sourceCommit: head, branch, engineTreeHash: tree.hash});
 
   if (fs.existsSync(releaseFile)) {
@@ -129,6 +303,7 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, now = (
   }
 
   const previous = findPreviousRelease(root, head, policy);
+  const comparison = findComparisonBase(root, head, previous, policy);
   const changedPaths = previous
     ? changedEnginePaths(root, previous.tag, head)
     : engineTreeEntries(root, head).map(entry => entry.path);
@@ -138,23 +313,75 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, now = (
 
   const affected = selectAffectedTests(root, changedPaths);
   appendReleaseLedger(root, {step: "validation:affected-tests", status: "started", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles});
-  const targetedResults = runAffectedTests(root, affected.tests, {run});
-  appendReleaseLedger(root, {step: "validation:affected-tests", status: "passed", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles, results: targetedResults});
+  const targetedResults = runAffectedTests(root, affected.tests, {run: runTest, continueOnFailure: true, stdio: "pipe"});
+  const targetedFailures = targetedResults.filter(row => row.status === "failed");
+  const initialClassification = classifyTestFailures(root, comparison, targetedFailures, {run: runTest});
+  appendReleaseLedger(root, {step: "validation:affected-tests", status: targetedFailures.length ? "completed-with-failures" : "passed", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles, results: targetedResults, comparison, newFailures: initialClassification.newFailures.map(row => row.test), preExistingFailures: initialClassification.preExistingFailures.map(row => row.test)});
   if (repositoryStatus(root)) throw new Error("change-targeted validation left the engine tree dirty; release evidence was not written");
 
-  const suites = [
-    runReleaseSuite(root, "critical", policy.suites.critical, run),
-    runReleaseSuite(root, "all", policy.suites.all, run),
-  ];
+  const suites = [runReleaseSuite(root, "critical", policy.suites.critical, run), runReleaseSuite(root, "all", policy.suites.all, run)];
   if (stressRequired) suites.push(runReleaseSuite(root, "stress", policy.suites.stress, run));
   else suites.push({mode: "stress", status: "not-required", failed: 0, reason: "no declared supervisor/concurrency/lease/journal path changed since the previous release", changedPaths: stressChangedPaths});
   if (repositoryStatus(root)) throw new Error("protected validation changed repository state; release evidence was not written");
+
+  const suiteFailures = [];
+  for (const suite of suites.filter(row => row.status === "failed")) {
+    if (!suite.failedTests?.length) {
+      suiteFailures.push({mode: suite.mode, error: suite.error || `protected ${suite.mode} suite failed without test-level diagnostics`});
+      continue;
+    }
+    for (const failedTest of suite.failedTests) suiteFailures.push({mode: suite.mode, test: normalizeSuiteTest(root, failedTest), error: suite.error || null, output: suite.output || ""});
+  }
+  const knownFailedTests = new Set(targetedFailures.map(row => normalizeSuiteTest(root, row.test)));
+  const additionalSuiteFailures = suiteFailures.filter(row => row.test && !knownFailedTests.has(row.test));
+  const additionalClassification = classifyTestFailures(root, comparison, additionalSuiteFailures, {run: runTest});
+  const failureByTest = new Map();
+  for (const row of [...initialClassification.newFailures, ...initialClassification.preExistingFailures, ...additionalClassification.newFailures, ...additionalClassification.preExistingFailures]) {
+    if (!failureByTest.has(row.test)) failureByTest.set(row.test, {...row, protectedSuites: []});
+  }
+  for (const suite of suites.filter(row => row.status === "failed")) {
+    for (const failedTest of suite.failedTests || []) {
+      const test = normalizeSuiteTest(root, failedTest);
+      const entry = failureByTest.get(test);
+      if (entry && !entry.protectedSuites.includes(suite.mode)) entry.protectedSuites.push(suite.mode);
+    }
+  }
+  const classifiedFailures = [...failureByTest.values()];
+  for (const failure of classifiedFailures) {
+    if (belongsToProtectedAll(policy, failure.test) && !failure.protectedSuites.includes("all")) failure.protectedSuites.push("all");
+    failure.blocking = failure.releaseBucket === "NEW" || failure.protectedSuites.length > 0;
+  }
+  const newFailures = classifiedFailures.filter(row => row.releaseBucket === "NEW");
+  const preExistingFailures = classifiedFailures.filter(row => row.releaseBucket === "PRE-EXISTING");
+  const queuedRepairOrders = preExistingFailures.map(row => ({test: row.test, path: queueRepairOrder(root, row, now), blocking: row.blocking}));
+  const blockingReasons = [
+    ...classifiedFailures.filter(row => row.blocking).map(row => `${row.releaseBucket} ${row.test}${row.protectedSuites.length ? ` (protected ${row.protectedSuites.join(", ")} suite)` : ""}`),
+    ...suiteFailures.filter(row => !row.test).map(row => `protected ${row.mode} suite failed: ${row.error}`),
+  ];
+  const releaseReport = {
+    schemaVersion: 1,
+    status: blockingReasons.length ? "blocked" : "ready",
+    branch,
+    sourceCommit: head,
+    engineTreeHash: tree.hash,
+    comparison,
+    testFailures: {new: newFailures, preExisting: preExistingFailures},
+    protectedSuiteFailures: suiteFailures,
+    queuedRepairOrders,
+    suites,
+    blockingReasons,
+  };
+  if (blockingReasons.length) {
+    const reportPath = writeReleaseReport(root, releaseReport);
+    appendReleaseLedger(root, {step: "release:blocked", status: "blocked", reportPath, blockingReasons});
+    throw new Error(`engine release blocked: ${blockingReasons.join("; ")} (report ${reportPath})`);
+  }
 
   const tagName = `${policy.releaseTagPrefix}${tree.hash}`;
   const tagCommand = `git tag -a ${tagName} -m "engineTreeHash=${tree.hash}"`;
   const releaseSteps = [
     {step: "source-identity", status: "passed", sourceCommit: head, branch, engineTreeHash: tree.hash, engineFileCount: tree.fileCount},
-    {step: "change-targeted-validation", status: "passed", tests: targetedResults, unmappedEnginePaths: affected.unmappedFiles},
+    {step: "change-targeted-validation", status: targetedFailures.length ? "passed-with-pre-existing-failures" : "passed", tests: targetedResults, unmappedEnginePaths: affected.unmappedFiles, newFailures, preExistingFailures},
     ...suites.map(row => ({step: `protected-suite:${row.mode}`, ...row})),
   ];
   const evidence = {
@@ -172,6 +399,9 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, now = (
     engineFileCount: tree.fileCount,
     branch,
     changedTargetedTests: affected.tests,
+    testFailures: {new: newFailures, preExisting: preExistingFailures},
+    queuedRepairOrders,
+    comparison,
     unmappedEnginePaths: affected.unmappedFiles,
     stressChangedPaths,
     releaseSteps,
@@ -180,8 +410,12 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, now = (
   };
   validateProtectedValidationEvidence(evidence, {engineTreeHash: tree.hash, protectedFiles: currentProtectedHashes(root), requireReleaseRecord: true});
   writeJsonAtomic(releaseFile, evidence);
-  appendReleaseLedger(root, {step: "release:evidence-written", status: "passed", sourceCommit: head, engineTreeHash: tree.hash, path: path.relative(root, releaseFile).replaceAll("\\", "/"), suiteResultsHash: evidence.suiteResultsHash});
-  return {status: "created", branch, sourceCommit: head, engineTreeHash: tree.hash, releaseFile: path.relative(root, releaseFile).replaceAll("\\", "/"), evidence, tagName, tagCommand};
+  releaseReport.status = "passed";
+  releaseReport.releaseFile = path.relative(root, releaseFile).replaceAll("\\", "/");
+  releaseReport.suiteResultsHash = evidence.suiteResultsHash;
+  const reportPath = writeReleaseReport(root, releaseReport);
+  appendReleaseLedger(root, {step: "release:evidence-written", status: "passed", sourceCommit: head, engineTreeHash: tree.hash, path: path.relative(root, releaseFile).replaceAll("\\", "/"), reportPath, suiteResultsHash: evidence.suiteResultsHash});
+  return {status: "created", branch, sourceCommit: head, engineTreeHash: tree.hash, releaseFile: path.relative(root, releaseFile).replaceAll("\\", "/"), evidence, reportPath, tagName, tagCommand};
 }
 
 function main() {

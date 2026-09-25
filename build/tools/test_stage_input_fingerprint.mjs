@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
+import {claimWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,WorkOrderState} from "./lib/work_orders.mjs";
 
 const write = (root, relative, value) => {
   const file = path.join(root, relative);
@@ -127,6 +128,35 @@ function cleanup(fx) {
   fs.rmSync(fx.root, {recursive: true, force: true});
 }
 
+function seedFailedWorkflow(fx, stageId) {
+  const workflow = [{id:"retry-step",kind:"deterministic-validator",packageScript:"fixture:retry",args:[]}],
+    stage = {id:stageId,stageRunnerName:stageId,persistentSupervisor:{workflow}},
+    store = syncWorkflowWorkOrders({root:fx.root,episode:fx.episode,jobId:fx.jobId,stage:stageId,workflow}),
+    predecessor = Object.values(store.orders).find(order=>order.type==="RUN_STAGE_WORKFLOW" && order.inputs.stepId==="retry-step");
+  claimWorkOrder({root:fx.root,episode:fx.episode,jobId:fx.jobId,id:predecessor.id,owner:`fixture-${stageId}-first`});
+  failWorkOrder({root:fx.root,episode:fx.episode,jobId:fx.jobId,id:predecessor.id,owner:`fixture-${stageId}-first`,classification:"workflow-step-failed",message:"fixture prior workflow failed"});
+  return {workflow,stage,predecessor};
+}
+
+function executeSupersedingWorkflow(fx, stageId, retryPatch, {now = () => Date.now(),prepare = null} = {}) {
+  const {workflow,stage,predecessor} = seedFailedWorkflow(fx,stageId),
+    job = jobAt(fx);
+  let claimedOrderId = null;
+  const core = new AutopilotSupervisor({root:fx.root,gitHead:"fixture-commit",now,executor:{runPackage:()=>{
+    claimedOrderId = Object.values(loadWorkOrderStore({root:fx.root,episode:fx.episode,jobId:fx.jobId}).orders).find(order=>order.stage===stageId && order.type==="RUN_STAGE_WORKFLOW" && order.status===WorkOrderState.CLAIMED)?.id || null;
+    return {ok:true};
+  }}});
+  if (prepare) prepare({core,job,stage,workflow,predecessor});
+  else {
+    job.state = {...job.state,...retryPatch,status:"claimed",lastProgressStage:stageId};
+    fs.writeFileSync(path.join(fx.jobDir,"job.json"),`${JSON.stringify(job,null,2)}\n`);
+  }
+  const result = core.executeWorkflow(stage,jobAt(fx),fx.jobDir,JSON.parse(fs.readFileSync(path.join(fx.root,"production/SUPERVISOR_POLICY.json"),"utf8"))),
+    store = loadWorkOrderStore({root:fx.root,episode:fx.episode,jobId:fx.jobId}),
+    replacement = store.orders[claimedOrderId];
+  return {result,store,predecessor,replacement,claimedOrderId,core,job:jobAt(fx)};
+}
+
 {
   const fx = fixture();
   try {
@@ -140,6 +170,93 @@ function cleanup(fx) {
     assert.equal(after.state.inputChangeRetry.to, computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"}).sha256, "retry records the current fingerprint");
     assert(after.state.inputChangeRetry.changedPaths.includes("build/intelligence/channel_profile.json"), "retry identifies the changed profile");
     assert.equal(after.state.inputChangeRetryCounts.S05, 1, "input-change retry remains counted after the stage succeeds");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture();
+  try {
+    const retried = executeSupersedingWorkflow(fx,"startup",null,{prepare:({core,job})=>{
+      core.persist(fx.jobDir,job,{status:"failed-nonretryable",failure:{classification:"engine-not-ready",stage:"startup",message:"fixture startup readiness failure"}});
+      write(fx.root,"build/config/provider_registry.json",{revision:2});
+      assert(core.resumeEnvironmentBlockedFailure({dir:fx.jobDir,job}),"startup retry opens only after the configured environment fingerprint changes");
+    }});
+    assert.equal(retried.result.ok,true,"startup recovery executes under the replacement durable order");
+    assert.notEqual(retried.claimedOrderId,retried.predecessor.id,"startup recovery never reuses the terminal order");
+    assert.equal(retried.replacement.inputs.workflowRetry.kind,"infrastructure-change","startup/environment retry identity includes the environment-change cause");
+    assert(retried.store.history.some(event=>event.event==="workflow-order-superseded" && event.predecessorId===retried.predecessor.id && event.successorId===retried.replacement.id),"startup retry records predecessor supersession");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture(),
+    failurePolicy = JSON.parse(fs.readFileSync(path.join(fx.root,"build/config/failure_policy.json"),"utf8"));
+  try {
+    failurePolicy.classes.transient.maxAttempts = 1;
+    failurePolicy.classes.transient.circuitProbeMs = 10;
+    write(fx.root,"build/config/failure_policy.json",failurePolicy);
+    const clock = {now:Date.now()},
+      retried = executeSupersedingWorkflow(fx,"S05",null,{now:()=>clock.now,prepare:({core,job})=>{
+        core.persist(fx.jobDir,job,{status:"claimed",failure:{classification:"provider-retryable",stage:"S05",provider:"fixture-provider",message:"fixture transport failure"}});
+        assert.equal(job.state.status,"blocked-transient-circuit","the first transient outcome opens the bounded circuit");
+        clock.now = Date.parse(job.state.failureDisposition.nextEligibleAt) + 1;
+        assert.equal(core.parkClassDisposition({dir:fx.jobDir,job}),null,"the eligible cooldown opens one half-open retry probe");
+        assert.equal(job.state.failureDisposition.halfOpenProbe,true,"the retry retains its typed half-open probe marker");
+      }});
+    assert.equal(retried.result.ok,true,"transient half-open retry executes under the replacement durable order");
+    assert.notEqual(retried.claimedOrderId,retried.predecessor.id,"transient retry never reuses the terminal order");
+    assert.equal(retried.replacement.inputs.workflowRetry.kind,"transient-backoff","retry identity includes the transient attempt and half-open state");
+    assert.match(retried.replacement.inputs.workflowRetry.reason,/half-open probe/,"replacement order explains the probe cause");
+    assert(retried.store.history.some(event=>event.event==="workflow-order-superseded" && event.predecessorId===retried.predecessor.id && event.successorId===retried.replacement.id),"transient retry records predecessor supersession");
+  } finally { cleanup(fx); }
+}
+
+for (const [name,retryPatch,kind] of [
+  ["terminal",{terminalRecovery:{stage:"S05",reason:"bounded fixture terminal recovery",authorityCommit:"a".repeat(40),failureFingerprint:"b".repeat(64),attemptedAt:"2026-09-25T00:00:00.000Z"},terminalRecoveryProgress:{}},"terminal-recovery"],
+  ["adopted-engine",{failure:null,adoptedRepairRetry:{repairId:"repair-fixture",stage:"S05",previousEngineTreeHash:"c".repeat(64),adoptedEngineTreeHash:"d".repeat(64),at:"2026-09-25T00:00:01.000Z"}},"adopted-engine-repair"],
+  ["transient-backoff",{failure:{classification:"provider-retryable",stage:"S05",recordedAt:"2026-09-25T00:00:02.000Z"},failureDisposition:{class:"transient",classification:"provider-retryable",failureIdentity:"e".repeat(64),attempt:2,halfOpenProbe:false}},"transient-backoff"],
+  ["retry-limit",{counters:{S05:{retries:2,noProgress:0,retryIdentity:"fixture-retry-identity"}}},"bounded-stage-retry"],
+]) {
+  const fx = fixture();
+  try {
+    const retried = executeSupersedingWorkflow(fx,"S05",retryPatch);
+    assert.equal(retried.result.ok,true,`${name} retry executes under a replacement order`);
+    assert.notEqual(retried.replacement.id,retried.predecessor.id,`${name} cause changes the workflow order identity`);
+    assert.equal(retried.replacement.inputs.workflowRetry.kind,kind,`${name} retry cause remains typed in the durable order`);
+    assert(retried.store.history.some(event=>event.event==="workflow-order-superseded" && event.predecessorId===retried.predecessor.id && event.successorId===retried.replacement.id),`${name} retry records predecessor supersession`);
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture();
+  try {
+    const workflow = [{id:"transcribe",kind:"deterministic-validator",packageScript:"transcribe",args:[]}],
+      stage = {id:"S05",stageRunnerName:"transcription",persistentSupervisor:{workflow}},
+      initial = syncWorkflowWorkOrders({root:fx.root,episode:fx.episode,jobId:fx.jobId,stage:"S05",workflow}),
+      predecessor = Object.values(initial.orders).find(order=>order.type==="RUN_STAGE_WORKFLOW" && order.inputs.stepId==="transcribe");
+    claimWorkOrder({root:fx.root,episode:fx.episode,jobId:fx.jobId,id:predecessor.id,owner:"fixture-first-transcription"});
+    failWorkOrder({root:fx.root,episode:fx.episode,jobId:fx.jobId,id:predecessor.id,owner:"fixture-first-transcription",classification:"workflow-step-failed",message:"first transcription workflow failed"});
+    write(fx.root,"build/intelligence/channel_profile.json",{channel_id:"fixture-channel",audience:{language:"en-GB"}});
+    const core = new AutopilotSupervisor({root:fx.root,gitHead:"fixture-commit",executor:{runPackage:()=>{
+      const active = Object.values(loadWorkOrderStore({root:fx.root,episode:fx.episode,jobId:fx.jobId}).orders).find(order=>order.stage==="S05" && order.type==="RUN_STAGE_WORKFLOW" && order.status===WorkOrderState.CLAIMED);
+      assert(active,"the retried transcription stage claims its durable workflow order before execution");
+      return {ok:true};
+    }}});
+    const reopened = core.reopenInputChangedFailure({dir:fx.jobDir,job:jobAt(fx),policy:{retryLimit:3}});
+    assert(reopened,"changed fingerprint reopens the fixture stage within its existing retry budget");
+    const result = core.executeWorkflow(stage,jobAt(fx),fx.jobDir,JSON.parse(fs.readFileSync(path.join(fx.root,"production/SUPERVISOR_POLICY.json"),"utf8")));
+    assert.equal(result.ok,true,"reopened stage executes successfully under the replacement workflow order");
+    const store = loadWorkOrderStore({root:fx.root,episode:fx.episode,jobId:fx.jobId}),
+      replacement = Object.values(store.orders).find(order=>order.stage==="S05" && order.type==="RUN_STAGE_WORKFLOW" && order.inputs.workflowRetry?.kind==="input-change");
+    assert(replacement,"input-change retry has a cause-bound replacement order");
+    assert.notEqual(replacement.id,predecessor.id,"input-change retry does not reuse the failed durable order id");
+    assert.equal(store.orders[predecessor.id].status,WorkOrderState.FAILED,"the predecessor remains terminal after reopening");
+    assert.equal(replacement.status,WorkOrderState.COMPLETED,"the replacement order completes the retried stage");
+    assert.equal(replacement.inputs.workflowRetry.details.to,jobAt(fx).state.inputChangeRetry.to,"immutable order inputs retain the exact new stage fingerprint");
+    assert(store.history.some(event=>event.event==="workflow-order-superseded" && event.predecessorId===predecessor.id && event.successorId===replacement.id && event.causeKind==="input-change"),"work-order ledger records the predecessor, replacement, and input-change reason");
+    const retryLedger = Object.values(store.workflowRetryCauses).find(record=>record.causeKind==="input-change");
+    assert.equal(retryLedger.causeDetails.to,jobAt(fx).state.inputChangeRetry.to,"durable retry ledger retains the fingerprint that authorized supersession");
+    assert.equal(jobAt(fx).state.inputChangeRetryCounts.S05,1,"workflow supersession does not reset or inflate the stage retry budget");
   } finally { cleanup(fx); }
 }
 

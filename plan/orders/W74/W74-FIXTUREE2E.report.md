@@ -1,0 +1,5 @@
+W74 stopped before S01. The durable packet lists W74 as dispatched, but its active action is W37/W42, `active_order` is null, and it prohibits production, provider egress, and gate re-pins. The active authority record is limited to C0.
+
+The W32 fixture worktree also lacks the W74 release: its EP900 delegation is present, but release `7e4f0aa` is not an ancestor of the fixture branch. The worktree has existing runtime changes, which I left untouched. W74 specifies Agent.Space for Luna, while the repository requires the local `codex-router` route.
+
+I recorded these blockers and the reconciliation needed in [blockers.md](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/plan/orders/W74/blockers.md). No production commands, tests, provider calls, or runtime mutations were performed. There is no render or S27 review, and channel-specific Video 1 risks remain unassessed. No protected files were changed.
