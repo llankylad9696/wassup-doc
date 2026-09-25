@@ -13,10 +13,15 @@ const write = (root, relative, value) => {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   fs.writeFileSync(file, Buffer.isBuffer(value) || typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`);
 };
+const REAL_POLICY = JSON.parse(fs.readFileSync(path.resolve("production/SUPERVISOR_POLICY.json"), "utf8"));
+const REAL_ROUTING = JSON.parse(fs.readFileSync(path.resolve("build/config/llm_routing.json"), "utf8"));
 const rootFixture = (id, stages) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), `staleness-${id}-`));
   write(root, "build/config/staleness_reconciliation.json", config);
-  write(root, "production/SUPERVISOR_POLICY.json", {schemaVersion: 1, productionMode: "codex-only", intakeRoot: "production/inbox", activeRoot: "production/jobs", completedRoot: "production/completed", retryLimit: 3, noProgressLimit: 2, leaseTimeoutSeconds: 30});
+  write(root, "production/SUPERVISOR_POLICY.json", {schemaVersion: 1, productionMode: "codex-only", intakeRoot: "production/inbox", activeRoot: "production/jobs", completedRoot: "production/completed", retryLimit: 3, noProgressLimit: 2, leaseTimeoutSeconds: 30, creativeAuthor: REAL_POLICY.creativeAuthor});
+  // The supervisor validates the creative-author route (W62) against its schema and routing table.
+  write(root, "build/schemas/creative_author_policy.schema.json", fs.readFileSync(path.resolve("build/schemas/creative_author_policy.schema.json")));
+  write(root, "build/config/llm_routing.json", {tasks: REAL_ROUTING.tasks});
   write(root, "production/EXECUTION_MAP.json", {stages});
   write(root, `production/inbox/${id}/job.json`, {jobId: id, episode: EPISODE, inputs: {audio: "n.mp3", script: "s.md"}});
   write(root, `production/inbox/${id}/n.mp3`, "audio");
