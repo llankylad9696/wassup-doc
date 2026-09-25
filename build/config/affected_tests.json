@@ -55,6 +55,6 @@
     {"path": "build/tools/test_startup_reconcile.mjs", "tests": ["build/tools/test_startup_reconcile.mjs"]},
     {"path": "build/tools/test_treatment_fixture_render.mjs", "tests": ["build/tools/test_treatment_fixture_render.mjs"]},
     {"path": "build/tools/test_*.mjs", "tests": ["build/tools/test_architecture_regressions.mjs"]},
-    {"path": "engine/**", "tests": ["engine-tests/test_engine_foundation.mjs", "engine-tests/test_l3_ownership_guard.mjs", "engine-tests/run_w06_l4_bound.mjs"]}
+    {"path": "engine/**", "tests": ["engine-tests/test_engine_foundation.mjs", "build/tools/test_execution_blueprint.mjs"]}
   ]
 }
