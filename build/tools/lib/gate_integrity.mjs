@@ -82,6 +82,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/engine_release.mjs",
   "build/tools/affected_tests.mjs",
   "build/tools/test_engine_release_train.mjs",
+  "build/tools/test_runtime_sync_liveness.mjs",
   // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
   // trust-bearing control-plane rules. Runtime catalogs and metrics remain outside this tier.
   "build/config/worker_orchestration.json",

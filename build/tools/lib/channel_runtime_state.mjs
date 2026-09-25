@@ -10,6 +10,19 @@ function git(root, args, options = {}) {
   return result;
 }
 
+export function ownerProcessAlive(pid) {
+  const id = Number(pid);
+  if (!Number.isInteger(id) || id <= 0) return true; // unknown owner: stay fail-closed
+  try { process.kill(id, 0); return true; } catch (error) { return error?.code === "EPERM"; }
+}
+
+export function supervisorLeaseLive(ownerFile) {
+  let owner;
+  try { owner = JSON.parse(fs.readFileSync(ownerFile, "utf8")); } catch { return true; } // unreadable lease: fail closed
+  if (owner?.released) return false;
+  return ownerProcessAlive(owner?.pid);
+}
+
 export function runtimeIgnorePatterns(root = process.cwd()) {
   return loadEngineTreePolicy(root).runtimeStatePaths.map(pattern => {
     const value = String(pattern).replaceAll("\\", "/");
@@ -178,6 +191,8 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
         else if (["completed", "failed", "interrupted", "parked", "aborted"].includes(event)) active.delete(key);
       }
     }
+    // Ownership is live only while its process is alive: a killed autopilot must not block sync forever.
+    for (const [key, row] of active) if (!ownerProcessAlive(row?.pid)) active.delete(key);
     if (active.size) throw new Error(`runtime sync refuses active stage ownership: ${[...active.keys()].join(", ")}`);
   }
   const jobsRoot = safeRuntimePath(root, "production/jobs");
@@ -185,7 +200,7 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
     for (const entry of fs.readdirSync(jobsRoot, {withFileTypes: true})) {
       if (!entry.isDirectory()) continue;
       const lease = safeRuntimePath(root, `production/jobs/${entry.name}/.supervisor-lease`);
-      if (fs.existsSync(lease)) throw new Error(`runtime sync refuses active supervisor lease: ${entry.name}`);
+      if (fs.existsSync(lease) && supervisorLeaseLive(path.join(lease, "owner.json"))) throw new Error(`runtime sync refuses active supervisor lease: ${entry.name}`);
     }
   }
   const runtimeRoots = loadEngineTreePolicy(root).runtimeStatePaths.map(pattern => String(pattern).replaceAll("\\", "/").replace(/\/\*\*$/, "").replace(/\/\*$/, ""));
