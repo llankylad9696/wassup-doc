@@ -1,0 +1,22 @@
+# Work order W71-FULLCATALOG — the whole HyperFrames catalog is always selectable; suitability is decided per channel / niche / video at storyboard time
+
+Director: Claude Opus 5.5. Worker: Codex gpt-6-luna xhigh (Fast). Repo: C:\Users\munya\Desktop\TQP hyper\Wassup Doc, branch codex/astra. Runs after W69-CATALOGADOPT (builds on its treatment integration).
+
+## Authorization
+Continuity satisfied — proceed; HEAD may advance while you work (bound to the work_orders entry, not a commit). Authorized (work_orders id "W71-FULLCATALOG" in .codex/control-packet.json; standing user amendment; Google Fonts amendment .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_GOOGLEFONTS_f5692e0.json). Network: HyperFrames registry fetch/installs and Google Fonts only. No paid calls, no uploads, no git commits (the director commits), do not edit the control packet. Every `hyperframes render` passes `--gpu` through the engine render wrapper.
+
+## User direction (2026-09-25, verbatim)
+"well we can skip for this channel or video the other catalog items but they should always be available for selection, they may suit a channel or video better than this particular channel and video so to just simply skip them forever isn't the way to do it it should be video/channel/niche specific each and every single time so that full catalog should be available and then you determine what you want for each video when storyboarding if that makes sense"
+
+## Inputs
+plan/orders/W63/catalog_inventory.json (406 records), W69 outputs (treatment ports, registry entries, brand-token styling, fonts, fixture renders, daily registry diff), W62 creative-author storyboard route, build/tools/lib/adaptive_contract.mjs, channel standards, build/intelligence/channel_profile.json, domain strategies, the engine transition doctrine (production BRAND_SYSTEM template, audit_render_signature.mjs, gen.mjs accent rules).
+
+## Task
+1. **Catalog index (engine-owned, refreshed daily):** every registry item with category, description, slots it needs (text/image/video/data/timing), tone and energy tags, niche suitability hints, factual-safety notes (e.g. "decorative — never as evidence"), compatibility with the pinned HyperFrames version, license. Two tiers: *integrated* (W69 ports: source-aware, typed contracts) and *catalog* (generic).
+2. **Generic catalog adapter:** any catalog item can be installed on demand (registry add into the episode/channel composition library at binding time), bound through a generic typed slot contract, styled through brand tokens, and verified by a cached fixture render keyed by item version + brand tokens. Fail closed if an item cannot be bound or verified; fall back to an integrated treatment and report it.
+3. **Per-channel policy, not engine bans:** channel profile gains `catalogPolicy` {allowCategories, avoidCategories, avoidItems, preferItems, notes}, set per channel (Titanic Works: avoid glitch/RGB/chromatic/whip-pan and product/UI/social mockups; prefer the W69 integrated set). Move the transition doctrine to: engine-wide rule = the renderer never schedules random/automatic accents or transitions; authored transitions are allowed when the channel policy permits and the storyboard states the reason. Update the channel_init brand template, audit_render_signature, gen.mjs accent logic, docs and tests accordingly without weakening the automatic-accent ban.
+4. **Storyboard selection:** the Opus storyboard author (W62) receives the full catalog index ranked for this channel/niche/video (policy + standards + variation history), with integrated items first and catalog items available; it may choose any allowed item with a per-beat reason. The Luna binder installs/binds/verifies; variation caps and channel standards govern frequency across episodes (anti-template).
+5. Tests (fixture-only, mocked registry): index build, policy filtering per channel, on-demand install+bind+verify, fail-closed fallback, authored vs automatic transition rule, storyboard ranking includes non-integrated items. Register files in gate_integrity; run --critical/--all (per-test if the runner refuses the dirty tree). Update docs/CHANNEL_LAUNCH_PLAYBOOK.md (catalog policy is a per-channel launch decision). List protected files changed.
+
+## Final message (<280 words)
+Index size, how selection works per video, channel policy fields + Titanic Works values, doctrine change, tests, protected files changed.
