@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-authority-amendment",
+  "generatedAt": "2026-09-25T21:05:57.616Z",
+  "authorityMode": "opus-fallback",
+  "amends": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_VIDEO1_bcc376c.json",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "99ba175ba020858b998732102125e6bf9f597357"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statement": "Okay just a note as I leave you to work overnight, if my codex cli runs out of quota obviously route everything through agent space for all things sol Luna Astra. Other than that as you are working through this real episode I hope you are fixing all architecture and issues and putting upgrades in place for any time wasters like you did earlier which saved us from that 25 minute constant wait. As you find an issue I want you not only to fix it but to upgrade if necessary. You also have full permission to change a stage as is needed or remove a stage if it is unnecessary to our video agent goals. Because remember this was built off my prototype so you can change anything that needs to be or improve. You have full permission and allowance and architectural permission.",
+    "recordedAt": "2026-09-25T21:05:57.699Z"
+  },
+  "scope": {
+    "grants": [
+      "architectural changes to the engine: change, merge, reorder or remove pipeline stages that are unnecessary to the video-agent goals",
+      "root-cause fixes plus upgrades that remove time-wasters",
+      "routing lanes (gpt-6-sol, gpt-6-luna, gpt-6-astra) through Agent.Space whenever the Codex CLI quota is exhausted"
+    ],
+    "constraints": [
+      "existing hard limits stay: no uploads/publishing, no git push, no secrets printed, paid spend only as previously authorized, no deletes outside the repo",
+      "gates stay fail-closed; changes ship through engine:release with tests"
+    ]
+  },
+  "appliesTo": [
+    "all engine work orders",
+    "all channel projects"
+  ]
+}

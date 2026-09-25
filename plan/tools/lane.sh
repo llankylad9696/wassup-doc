@@ -47,6 +47,20 @@ agent_space_unavailable() {
     grep -qE 'unexpected status (401|402|403|404|429)|Reconnecting\.\.\. 5/5|insufficient_quota|invalid_api_key|allowance is exhausted|usage limit|provider .* not found' "$log"
 }
 
+# Codex subscription quota exhausted (user 2026-09-25: "if my codex cli runs out of quota obviously
+# route everything through agent space for all things sol Luna Astra").
+codex_quota_exhausted() {
+  grep -qiE "usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit" "$log"
+}
+run_codex_or_agent_space() {
+  run_codex_subscription; local rc=$?
+  if [ $rc -ne 0 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ] && codex_quota_exhausted; then
+    echo "[lane] Codex subscription quota exhausted; continuing on Agent.Space" >> "$log"
+    route=agent-space; run_agent_space; rc=$?
+  fi
+  return $rc
+}
+
 : > "$log"
 if [ "${LANE_ROUTE:-}" = "codex-router" ]; then
   route=codex-router
@@ -57,7 +71,7 @@ if [ "${LANE_ROUTE:-}" = "codex-router" ]; then
   exit $status
 fi
 if [ "${LANE_ROUTE:-}" = "codex-subscription" ]; then
-  route=codex-subscription; run_codex_subscription; status=$?
+  route=codex-subscription; run_codex_or_agent_space; status=$?
   echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
   exit $status
 fi
