@@ -160,16 +160,21 @@ function retryableEmptySkillsCheck(result){
   return !result?.error&&(result?.status===0||result?.status===1)&&!result?.signal&&!String(result?.stdout||"").trim()&&!String(result?.stderr||"").trim();
 }
 
+// Skills the pipeline depends on. Upstream may publish new optional skills (e.g. figma,
+// talking-head-recut) that `skills update` does not install; a missing OPTIONAL skill is reported,
+// never treated as a stale toolchain. Missing required/core skills still fail closed.
+const REQUIRED_HYPERFRAMES_SKILLS=["hyperframes","hyperframes-core","hyperframes-animation","hyperframes-keyframes","hyperframes-creative","media-use","hyperframes-cli","hyperframes-registry"];
+
 export function inspectSkills({root=process.cwd(),runHyperframes=hyperframes}={}){
   let result=runHyperframes(root,["skills","check","--json"]);
   if(retryableEmptySkillsCheck(result))result=runHyperframes(root,["skills","check","--json"]);
-  const doc=parseJsonStdout(result,"HyperFrames skills check"), summary=doc.summary||{}, staleCount=Number(summary.outdated||0)+Number(summary.missing||0)+Number(summary.removed||0)+Number(summary.coreMissing||0);
-  return{ok:staleCount===0,stale:staleCount>0,exitCode:result.status,summary,version:doc._meta?.version||null,latestVersion:doc._meta?.latestVersion||null,packageUpdateAvailable:doc._meta?.updateAvailable===true,location:doc.location||null,skills:doc.skills||[]};
+  const doc=parseJsonStdout(result,"HyperFrames skills check"), summary=doc.summary||{}, skills=Array.isArray(doc.skills)?doc.skills:[], missingRequired=skills.filter(skill=>skill.status==="missing"&&REQUIRED_HYPERFRAMES_SKILLS.includes(skill.name)).length, optionalMissing=skills.filter(skill=>skill.status==="missing"&&!REQUIRED_HYPERFRAMES_SKILLS.includes(skill.name)).map(skill=>skill.name), staleCount=Number(summary.outdated||0)+(Array.isArray(doc.skills)?missingRequired:Number(summary.missing||0))+Number(summary.removed||0)+Number(summary.coreMissing||0);
+  return{ok:staleCount===0,stale:staleCount>0,exitCode:result.status,summary,version:doc._meta?.version||null,latestVersion:doc._meta?.latestVersion||null,packageUpdateAvailable:doc._meta?.updateAvailable===true,location:doc.location||null,skills,optionalMissing};
 }
 
 function syncRequiredSkillRoots({sourceLocation}){
   if(!sourceLocation||!fs.existsSync(sourceLocation))return[];
-  const required=["hyperframes","hyperframes-core","hyperframes-animation","hyperframes-keyframes","hyperframes-creative","media-use","hyperframes-cli","hyperframes-registry"], homes=[path.join(os.homedir(),".agents","skills"),path.join(os.homedir(),".codex","skills"),path.join(os.homedir(),".claude","skills")], changed=[];
+  const required=REQUIRED_HYPERFRAMES_SKILLS, homes=[path.join(os.homedir(),".agents","skills"),path.join(os.homedir(),".codex","skills"),path.join(os.homedir(),".claude","skills")], changed=[];
   for(const skill of required){
     const source=path.join(sourceLocation,skill);if(!fs.existsSync(source))continue;
     for(const targetRoot of homes){const target=path.join(targetRoot,skill);if(path.resolve(target)===path.resolve(source))continue;fs.mkdirSync(targetRoot,{recursive:true});fs.cpSync(source,target,{recursive:true,force:true});changed.push(target);}
