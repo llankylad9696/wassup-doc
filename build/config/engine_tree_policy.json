@@ -54,6 +54,11 @@
     "build/releases/**"
   ],
   "_notes": {
-    "gateManifest": "build/gate_manifest.json is each checkout's own approved pin: tracked and audited in the channel, excluded from the engine-tree hash; never runtime state (untracking it lost the channel baseline once, 2026-09-25)."
-  }
+    "gateManifest": "build/gate_manifest.json is each checkout's own approved pin: tracked and audited in the channel, excluded from the engine-tree hash; never runtime state (untracking it lost the channel baseline once, 2026-09-25).",
+    "directorPaths": "Work orders, reports and director tooling (plan/**, .codex/**) are not engine code; committing an order must not invalidate a release (2026-09-26)."
+  },
+  "directorPaths": [
+    "plan/**",
+    ".codex/**"
+  ]
 }

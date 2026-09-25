@@ -58,7 +58,7 @@ export function isRuntimeStatePath(relative, root = process.cwd()) {
 export function isEngineOwnedPath(relative, root = process.cwd()) {
   const value = String(relative).replaceAll("\\", "/");
   const policy = loadEngineTreePolicy(root);
-  return ![...policy.channelOwnedPaths, ...policy.runtimeStatePaths, ...policy.releaseArtifactPaths]
+  return ![...policy.channelOwnedPaths, ...policy.runtimeStatePaths, ...policy.releaseArtifactPaths, ...(policy.directorPaths || [])]
     .some(pattern => globPathMatches(pattern, value));
 }
 
@@ -73,7 +73,7 @@ export function engineTreeEntries(root = process.cwd(), ref = "HEAD") {
     const [mode, kind, objectId] = record.slice(0, tab).split(" ");
     const relative = record.slice(tab + 1).replaceAll("\\", "/");
     if (!(["blob", "commit"].includes(kind) && /^(?:100644|100755|120000|160000)$/.test(mode || "") && /^(?:100644|100755|120000)$/.test(mode || "") === (kind === "blob") && /^(?:160000)$/.test(mode || "") === (kind === "commit") && /^[0-9a-f]{40,64}$/i.test(objectId || ""))) continue;
-    const excluded = [...policy.channelOwnedPaths, ...policy.runtimeStatePaths, ...policy.releaseArtifactPaths]
+    const excluded = [...policy.channelOwnedPaths, ...policy.runtimeStatePaths, ...policy.releaseArtifactPaths, ...(policy.directorPaths || [])]
       .some(pattern => globPathMatches(pattern, relative));
     if (!excluded) rows.push({path: relative, mode, objectId});
   }
