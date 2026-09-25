@@ -618,7 +618,7 @@ assert.match(storyboardCycle,/later revision is forced churn/,"cycle lock must r
 const generator=read("build/gen.mjs"),renderSignatureAudit=read("build/tools/audit_render_signature.mjs"),brandSystem=read("production/BRAND_SYSTEM.md");
 assert(!/accentGlitch|accentWhipPan|ACCENT_ITEM_PICKS|accent-glitch/.test(generator),"renderer must not schedule policy-forbidden automatic glitch/whip accents");
 assert.match(renderSignatureAudit,/rendered a forbidden glitch\/whip transition accent/,"render audit must fail if forbidden accents reappear");
-assert.match(brandSystem,/Glitch and\s+random whip-pan are not automatic transitions/,"neutral brand template must preserve the universal transition ban");
+assert.match(brandSystem,/Glitch and\s+random whip-pan (?:are not automatic transitions|remain forbidden)/,"neutral brand template must preserve the universal transition ban");
 const cycleFinalization = workflowStep("S21", "cycle-finalization-lock");
 assert.deepEqual(cycleFinalization, {id:"cycle-finalization-lock",kind:"cycle-finalization-lock",packageScript:"storyboard:cycle",args:["--lock"],artifact:"build/storyboard_cycle_lock.json"}, "S21 cycle-finalization must bind only its reviewed-cycle lock artifact");
 const canonicalS22Outputs = ["build/storyboard_lock.json", "build/storyboard_compiled.json", "build/media_geometry.json", "build/render_input.json", "build/data.mjs", "build/snap_report.json"];
