@@ -39,6 +39,7 @@ check="$(cd "$root" && node -e 'import("./build/tools/lib/engine_tree.mjs").then
 say "stopping autopilot for $slug"
 powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'production-autopilot|autopilot\\.mjs' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" || true
 sleep 2
+git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$now"
 say "sync $slug to $tag"
 (cd "$rel" && node build/tools/channel_sync.mjs --channel "$slug" --engine-root "$root" --release "$tag") | tail -1
