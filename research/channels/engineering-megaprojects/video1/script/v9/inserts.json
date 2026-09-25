@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "author": "claude-opus-5-5 director (2026-09-26), replacing W80's eighteen formulaic re-hooks",
+  "voice": {"provider": "ai33-v3", "voiceId": "elevenlabs_csPujZH2YrfFvthjB8ed", "language": "en-GB"},
+  "inserts": [
+    {"id": "rehook-rock", "afterParagraphEndsWith": "That detour became the project's first great piece of engineering, and its first promise of control.",
+     "text": "Moving a river sounds simple on paper. In Black Canyon, it meant carving through solid rock while the Colorado kept flowing.",
+     "role": "re-hook (stake)", "claims": []},
+    {"id": "rehook-survive", "afterParagraphEndsWith": "A Black Las Vegas civic association protested that none of the first thousand company hires were African American.",
+     "text": "And for the thousands who did get hired, the hardest part was not getting the job. It was surviving where the job took them.",
+     "role": "re-hook (curiosity + stake)", "claims": []},
+    {"id": "rehook-price", "afterParagraphEndsWith": "Building it required people to move through a dangerous landscape.",
+     "text": "That landscape came with a price no contract listed.",
+     "role": "re-hook (turn)", "claims": []},
+    {"id": "rehook-powerline", "afterParagraphEndsWith": "The same wall stands at the canyon's end, but the lake behind it has changed.",
+     "text": "So how far has it actually fallen, and how close is it to the line where the turbines stop?",
+     "role": "re-hook (question)", "claims": []}
+  ]
+}

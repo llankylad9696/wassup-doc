@@ -1,0 +1,233 @@
+[
+  {
+    "id": "loop-two-open",
+    "afterParagraphEndsWith": "How can a machine this immense depend on something as changeable as a river?",
+    "text": "The wall can hold the river. How did builders move it around the foundation?",
+    "role": "loop-open",
+    "claimIds": [
+      "C04"
+    ],
+    "estimatedWords": 14,
+    "estimatedSeconds": 6.004288777698355,
+    "estimatedStartSec": 16.742711222301644
+  },
+  {
+    "id": "rehook-river-detour",
+    "afterParagraphEndsWith": "How did builders make the river obey long enough to build here?",
+    "text": "The wall is not the mystery yet. First, the river must leave the ground where the wall will stand, and that detour decides whether concrete can follow at all.",
+    "role": "rehook",
+    "claimIds": [
+      "C04"
+    ],
+    "estimatedWords": 29,
+    "estimatedSeconds": 12.437455325232309,
+    "estimatedStartSec": 48.155
+  },
+  {
+    "id": "rehook-dry-center",
+    "afterParagraphEndsWith": "Their job is to cut passages around the future dam, then send the river through those passages while the center becomes a worksite.",
+    "text": "The route is only the first answer. What does the exposed center demand?",
+    "role": "rehook",
+    "claimIds": [
+      "C04"
+    ],
+    "estimatedWords": 13,
+    "estimatedSeconds": 5.575411007862759,
+    "estimatedStartSec": 103.61545532523232
+  },
+  {
+    "id": "loop-two-close",
+    "afterParagraphEndsWith": "Once the river entered the Arizona tunnels in November nineteen thirty two, the main channel could be cleared for construction.",
+    "text": "Those tunnels answer the question: the river could pass around the dam site. The dry center remains.",
+    "role": "rehook-loop-close",
+    "claimIds": [
+      "C04"
+    ],
+    "estimatedWords": 17,
+    "estimatedSeconds": 7.290922087205146,
+    "estimatedStartSec": 132.84186633309508
+  },
+  {
+    "id": "rehook-survival",
+    "afterParagraphEndsWith": "It was a dangerous workplace being made, inch by inch.",
+    "text": "The river has a route. The crews still face the canyon.",
+    "role": "rehook",
+    "claimIds": [
+      "C04",
+      "C42",
+      "C44"
+    ],
+    "estimatedWords": 11,
+    "estimatedSeconds": 4.717655468191565,
+    "estimatedStartSec": 187.36978842030027
+  },
+  {
+    "id": "rehook-labor",
+    "afterParagraphEndsWith": "Black residents faced exclusion from that town, even as the project drew labor from across the region.",
+    "text": "The diversion solves geography. The build still depends on labor and heat.",
+    "role": "rehook",
+    "claimIds": [
+      "C40",
+      "C41",
+      "C42"
+    ],
+    "estimatedWords": 12,
+    "estimatedSeconds": 5.146533238027162,
+    "estimatedStartSec": 244.80544388849185
+  },
+  {
+    "id": "rehook-machine",
+    "afterParagraphEndsWith": "It could not cool a tunnel.",
+    "text": "The river is moved. Now the wall becomes a machine.",
+    "role": "rehook",
+    "claimIds": [
+      "C03",
+      "C05"
+    ],
+    "estimatedWords": 10,
+    "estimatedSeconds": 4.288777698355968,
+    "estimatedStartSec": 313.57197712651896
+  },
+  {
+    "id": "rehook-cooling",
+    "afterParagraphEndsWith": "These small embedded lines helped turn wet concrete into a stable wall.",
+    "text": "Cooling keeps the wall stable. The hidden scale is next.",
+    "role": "rehook",
+    "claimIds": [
+      "C05"
+    ],
+    "estimatedWords": 10,
+    "estimatedSeconds": 4.288777698355968,
+    "estimatedStartSec": 395.8085325232309
+  },
+  {
+    "id": "rehook-blocks",
+    "afterParagraphEndsWith": "Now they had to manage the heat inside the wall.",
+    "text": "The wall rises in blocks. Heat still has to leave.",
+    "role": "rehook",
+    "claimIds": [
+      "C03",
+      "C05"
+    ],
+    "estimatedWords": 10,
+    "estimatedSeconds": 4.288777698355968,
+    "estimatedStartSec": 369.29975482487487
+  },
+  {
+    "id": "rehook-price",
+    "afterParagraphEndsWith": "The difference is visible in the changing crews, shifts, and trades.",
+    "text": "The contract has a price. The workday shows its limits.",
+    "role": "rehook",
+    "claimIds": [
+      "C06",
+      "C11"
+    ],
+    "estimatedWords": 10,
+    "estimatedSeconds": 4.288777698355968,
+    "estimatedStartSec": 451.6313102215868
+  },
+  {
+    "id": "rehook-cost",
+    "afterParagraphEndsWith": "Building it required people to move through a dangerous landscape.",
+    "text": "The wall takes shape. The human cost remains.",
+    "role": "rehook",
+    "claimIds": [
+      "C08"
+    ],
+    "estimatedWords": 8,
+    "estimatedSeconds": 3.4310221586847747,
+    "estimatedStartSec": 512.7680879199427
+  },
+  {
+    "id": "rehook-limit",
+    "afterParagraphEndsWith": "The machine has a physical threshold, but its consequences travel along an electrical network.",
+    "text": "The turbines explain power. The reservoir sets the limit.",
+    "role": "rehook",
+    "claimIds": [
+      "C14",
+      "C19"
+    ],
+    "estimatedWords": 9,
+    "estimatedSeconds": 3.859899928520372,
+    "estimatedStartSec": 683.9516433166544
+  },
+  {
+    "id": "rehook-pool",
+    "afterParagraphEndsWith": "Reclamation places the top of dead storage lower still, at eight hundred ninety five feet.",
+    "text": "The lower pool buys time, but the lake still sets the boundary.",
+    "role": "rehook",
+    "claimIds": [
+      "C19",
+      "C20"
+    ],
+    "estimatedWords": 12,
+    "estimatedSeconds": 5.146533238027162,
+    "estimatedStartSec": 636.0641100786273
+  },
+  {
+    "id": "rehook-legal-history",
+    "afterParagraphEndsWith": "The river's yearly supply could not be guaranteed by the signatures.",
+    "text": "The lake has a legal history. Do those promises fit the river?",
+    "role": "rehook",
+    "claimIds": [
+      "C21",
+      "C53"
+    ],
+    "estimatedWords": 12,
+    "estimatedSeconds": 5.146533238027162,
+    "estimatedStartSec": 799.1155432451748
+  },
+  {
+    "id": "rehook-ruler",
+    "afterParagraphEndsWith": "The same wall stands at the canyon's end, but the lake behind it has changed.",
+    "text": "The ruler shows the fall. Who changes course as it moves?",
+    "role": "rehook",
+    "claimIds": [
+      "C16",
+      "C17",
+      "C18",
+      "C48"
+    ],
+    "estimatedWords": 11,
+    "estimatedSeconds": 4.717655468191565,
+    "estimatedStartSec": 896.769076483202
+  },
+  {
+    "id": "rehook-decision",
+    "afterParagraphEndsWith": "One city was changing how it reached the lake while the dam's turbines faced their own limit.",
+    "text": "The waterline is now a public decision. Next come the rules.",
+    "role": "rehook",
+    "claimIds": [
+      "C25",
+      "C26"
+    ],
+    "estimatedWords": 11,
+    "estimatedSeconds": 4.717655468191565,
+    "estimatedStartSec": 959.8667319513934
+  },
+  {
+    "id": "rehook-bargain",
+    "afterParagraphEndsWith": "Their application depends on an implementing agreement or a federal determination under law.",
+    "text": "A number delays conflict. It cannot settle the bargain.",
+    "role": "rehook",
+    "claimIds": [
+      "C27"
+    ],
+    "estimatedWords": 9,
+    "estimatedSeconds": 3.859899928520372,
+    "estimatedStartSec": 1082.6782873481052
+  },
+  {
+    "id": "rehook-framework",
+    "afterParagraphEndsWith": "Its open terms show how hard this bargain still is.",
+    "text": "The basin has a framework. What remains outside it?",
+    "role": "rehook",
+    "claimIds": [
+      "C25",
+      "C26"
+    ],
+    "estimatedWords": 9,
+    "estimatedSeconds": 3.859899928520372,
+    "estimatedStartSec": 1048.7453874195849
+  }
+]
