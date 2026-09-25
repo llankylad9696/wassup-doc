@@ -1,0 +1,175 @@
+{
+  "work_order_id": "W54-V1AVAIL",
+  "research_date": "2026-09-25",
+  "method": "Public-domain-first; no paid transcription.",
+  "max_each_seconds": 12,
+  "total_sot_seconds": 15.07,
+  "runtime_accounting_seconds": 1200,
+  "cumulative_share": 0.0126,
+  "candidates": [
+    {
+      "id": "SOT-NARA-11722-01",
+      "source": "Boulder Dam – 1937 (ARC 11722)",
+      "url": "https://www.youtube.com/watch?v=PSMDPzd11ek",
+      "transcript_url": "https://www.archives.gov/files/social-media/transcripts/transcript-boulder-dam-11722.pdf",
+      "rights_basis": "Federal-film basis plausible, exact master/soundtrack unconfirmed. Related preservation catalogue identifies Reclamation with Six Companies and Babcock & Wilcox and says copyright not registered; this alone does not prove public domain.",
+      "rights_evidence_url": "https://www.filmpreservation.org/userfiles/image/PDFs/sponsored-2017-10-30.pdf",
+      "rights_status": "HOLD exact master/soundtrack and rights review",
+      "in_seconds": 604.36,
+      "out_seconds": 614.86,
+      "duration_seconds": 10.5,
+      "timecode": "00:10:04.360–00:10:14.860",
+      "timing": "Caption-word estimate, no waveform audit.",
+      "transcript": "The Colorado River, under control for the first time in its history, was flowing around and past the dam site through the huge diversion tubes.",
+      "transcript_word_count": 25,
+      "speaker_role": "Historical government-film announcer/narrator; identity unstated.",
+      "story_value": "Contemporaneous voice names the diversion and adds texture.",
+      "placement": "After P5, before P6.",
+      "lead_in": "The official nineteen thirty seven film described the turn:",
+      "script_edit": "Replace P6’s opening two repetitive sentences; retain downstream-flow and parallel-path sentences.",
+      "safety": {
+        "evaluator": "build/tools/lib/sot_safety.mjs",
+        "result": "SOT_ALLOW_PUBLIC_DOMAIN",
+        "tier": "nara",
+        "role": "announcer",
+        "max_seconds": 12,
+        "runtime_seconds": 1200,
+        "runtime_share": 0.0088,
+        "reasons": [],
+        "risk_flags": []
+      },
+      "clearance": "Hold: no excerpt audio/waveform/music check; exact rights unresolved.",
+      "caption_evidence": [
+        {
+          "file": "PSMDPzd11ek.en.json3",
+          "sha256": "116b35fe1c91415b1e6ec00a5a765df9a2381fe962775b8c128c998d46fd9708",
+          "bytes": 55448,
+          "time_utc": "2026-09-25T00:16:02.550757+00:00"
+        },
+        {
+          "file": "PSMDPzd11ek.en-en.json3",
+          "sha256": "116b35fe1c91415b1e6ec00a5a765df9a2381fe962775b8c128c998d46fd9708",
+          "bytes": 55448,
+          "time_utc": "2026-09-25T00:16:03.242356+00:00"
+        },
+        {
+          "file": "PSMDPzd11ek.en-orig.json3",
+          "sha256": "f93b4b0e6ed51898ddb4ba57ff5aca784b9a62e5d6f061220ff6b5fa334bbb0c",
+          "bytes": 608842,
+          "time_utc": "2026-09-25T00:16:04.154529+00:00"
+        }
+      ]
+    },
+    {
+      "id": "SOT-USBR-WEBINAR-20260821-01",
+      "source": "Reclamation/DOI public webinar, August 21, 2026",
+      "event_url": "https://www.usbr.gov/ColoradoRiverBasin/post2026/",
+      "url": "https://www.youtube.com/watch?v=9upizAyvlaw",
+      "rights_basis": "Federal-work inference for official speech/recording; no item-level reuse label found. Confirm exact production and exclude third-party material.",
+      "rights_status": "HOLD exact recording/audio review",
+      "in_seconds": 208.49,
+      "out_seconds": 213.06,
+      "duration_seconds": 4.57,
+      "timecode": "00:03:28.490–00:03:33.060",
+      "timing": "Estimated in one 20.93-second caption event; no waveform audit.",
+      "transcript": "We’ve seen over the last two weeks Lake Mead and Lake Powell hit record-level lows.",
+      "transcript_word_count": 15,
+      "speaker_role": "DOI official; caption identifies Andrea Travnicek – DOI; exact title unconfirmed.",
+      "story_value": "Date-bound federal voice bridges reservoir conditions and current policy.",
+      "placement": "Before P32’s later September 16, 2026 reading.",
+      "lead_in": "On August twenty first, the Interior Department’s water and science lead said:",
+      "script_edit": "Add before P32; retain its 2022 annual low and later daily reading.",
+      "safety": {
+        "evaluator": "build/tools/lib/sot_safety.mjs",
+        "result": "SOT_ALLOW_PUBLIC_DOMAIN",
+        "tier": "federal-release",
+        "role": "official",
+        "max_seconds": 12,
+        "runtime_seconds": 1200,
+        "runtime_share": 0.0126,
+        "reasons": [],
+        "risk_flags": []
+      },
+      "clearance": "Hold: audio not downloaded. Follow-on caption request got HTTP 429; no further request or workaround.",
+      "caption_evidence": [
+        {
+          "file": "9upizAyvlaw.en-US.json3",
+          "sha256": "154781982dca86d7376bff5b1f45023b3e7e20871b44a0be7dcea105ca3f7dbf",
+          "bytes": 103430,
+          "time_utc": "2026-09-25T00:16:26.423261+00:00"
+        }
+      ]
+    }
+  ],
+  "search_log": [
+    {
+      "source": "NARA 1937 film",
+      "url": "https://www.archives.gov/files/social-media/transcripts/transcript-boulder-dam-11722.pdf",
+      "result": "Period diversion line found; rights/audio hold."
+    },
+    {
+      "source": "Internet Archive Boulder Dam Part I",
+      "url": "https://archive.org/details/BoulderD1931",
+      "result": "Item says Public Domain; private collaborators leave exact master/soundtrack uncertain."
+    },
+    {
+      "source": "Universal Newsreel discovery",
+      "url": "https://catalog.archives.gov/",
+      "result": "No separate timecoded candidate verified."
+    },
+    {
+      "source": "Reclamation historic films/photos",
+      "url": "https://www.usbr.gov/lc/hooverdam/gallery/historicviews.html",
+      "result": "Visual leads found; no other excerpt locally audio-verified."
+    },
+    {
+      "source": "2026 Reclamation webinar",
+      "url": "https://www.usbr.gov/ColoradoRiverBasin/post2026/",
+      "result": "One captioned policy statement found; audio/rights hold."
+    },
+    {
+      "source": "Senate drought hearing June 14 2022",
+      "url": "https://www.energy.senate.gov/hearings/2022/6/full-committee-hearing-to-examine-short-and-long-term-solutions-to-extreme-drought-in-the-western-u-s",
+      "result": "Webcast lead, no exact timecode checked."
+    },
+    {
+      "source": "USGS Lake Mead: Clear and Vital (2013)",
+      "url": "https://www.usgs.gov/media/videos/lake-mead-clear-and-vital",
+      "result": "Public domain but outside 2020s/current-policy scope."
+    }
+  ],
+  "network_stop": "Follow-on YouTube caption-locale request got HTTP 429 at 2026-09-25 00:16:26 UTC; stopped further requests. No cookies, retry, bypass, audio/video download, or paid transcription. No LoC www request.",
+  "local_retention": {
+    "audio_video_downloaded": false,
+    "caption_sidecars_hashed_then_deleted": true,
+    "temp_folder": "C:\\Users\\munya\\AppData\\Local\\Temp\\W54-V1AVAIL-captions",
+    "retained_media_files": 0,
+    "caption_hashes": [
+      {
+        "file": "PSMDPzd11ek.en.json3",
+        "sha256": "116b35fe1c91415b1e6ec00a5a765df9a2381fe962775b8c128c998d46fd9708",
+        "bytes": 55448,
+        "time_utc": "2026-09-25T00:16:02.550757+00:00"
+      },
+      {
+        "file": "PSMDPzd11ek.en-en.json3",
+        "sha256": "116b35fe1c91415b1e6ec00a5a765df9a2381fe962775b8c128c998d46fd9708",
+        "bytes": 55448,
+        "time_utc": "2026-09-25T00:16:03.242356+00:00"
+      },
+      {
+        "file": "PSMDPzd11ek.en-orig.json3",
+        "sha256": "f93b4b0e6ed51898ddb4ba57ff5aca784b9a62e5d6f061220ff6b5fa334bbb0c",
+        "bytes": 608842,
+        "time_utc": "2026-09-25T00:16:04.154529+00:00"
+      },
+      {
+        "file": "9upizAyvlaw.en-US.json3",
+        "sha256": "154781982dca86d7376bff5b1f45023b3e7e20871b44a0be7dcea105ca3f7dbf",
+        "bytes": 103430,
+        "time_utc": "2026-09-25T00:16:26.423261+00:00"
+      }
+    ],
+    "caption_temp_removed_utc": "2026-09-25T00:44:46.431174+00:00"
+  }
+}

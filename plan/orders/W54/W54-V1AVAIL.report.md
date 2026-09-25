@@ -1,0 +1,10 @@
+Completed the five availability artifacts.
+
+- **NARA 1937 film:** 10.50-second diversion passage after P5. Federal-film rights are plausible, but related private collaborators and an unverified soundtrack leave it on hold.
+- **Reclamation/DOI webinar, August 2026:** 4.57-second reservoir statement before P32. Likely federal work, but the event page has no item-level reuse terms; audio and rights remain on hold. Both clips pass `sot_safety.mjs` policy limits, which does not constitute clearance.
+- **Weak visual coverage:** P8, P9, P12, P29–30, P33–34, P42, and P46. The map marks rights holds and fallback treatments, including permission-only Ragtown imagery and an AP photo that should not be reused without a license.
+- **Projected runtime:** about **19:53**, including both proposed edits and 10.4 seconds of holds—close to the prior 20:06 estimate. The script has 3,047 whitespace-counted words versus 3,005 timed transcript events; re-time the exact locked script. Consider trimming about 150 narration words to meet the earlier word band.
+
+Artifacts: [SOT moments](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/video1/availability/sot_moments.md>), [SOT JSON](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/video1/availability/sot_moments.json>), [coverage map](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/video1/availability/coverage_map.md>), [coverage JSON](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/video1/availability/coverage_map.json>), [timeline projection](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/video1/availability/timeline_projection.md>).
+
+Caption sidecars were hashed and deleted; no audio or video was downloaded.
