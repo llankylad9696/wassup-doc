@@ -94,6 +94,9 @@ export function loadAffectedTestMap(root = process.cwd()) {
     if (!row || typeof row.path !== "string" || !Array.isArray(row.tests) || row.tests.some(test => typeof test !== "string")) throw new Error("affected-test override row is malformed");
     for (const test of row.tests) if (!fs.existsSync(path.join(root, test))) throw new Error(`affected-test override points to missing test ${test}`);
   }
+  // Tests that are not release gates (e.g. historical-head conformance proofs that need untracked
+  // artifacts) must be excluded explicitly, each with a reason, never silently.
+  for (const row of map.excludedTests || []) if (!row || typeof row.test !== "string" || typeof row.reason !== "string" || row.reason.trim().length < 20) throw new Error("affected-test exclusion needs a test and a substantive reason");
   return map;
 }
 
@@ -108,6 +111,7 @@ export function selectAffectedTests(root, changedFiles, {testFiles = walkTests(r
   for (const file of changed) {
     for (const row of map.mappings) if (globPathMatches(row.path, file)) for (const test of row.tests) selected.add(normalize(test));
   }
+  for (const row of map.excludedTests || []) selected.delete(normalize(row.test));
   const ordered = [...selected].sort((a, b) => a.localeCompare(b));
   return {changedFiles: changed, tests: ordered, unmappedFiles: changed.filter(file => !ordered.some(test => dependencyClosure(root, test, closureCache).has(file)) && !map.mappings.some(row => globPathMatches(row.path, file)))};
 }
