@@ -18,7 +18,15 @@
     "production/OWNED_SFX_LIBRARY.json",
     "research/**",
     "scripts/EP*/**",
-    "videos/**"
+    "videos/**",
+    "assets/TH_Converted.mp3",
+    "assets/history/**",
+    "assets/generated/**",
+    "assets/openmedia/**",
+    "assets/audio/**",
+    "assets/sfx/**",
+    "assets/bgm/**",
+    "assets/cutouts/**"
   ],
   "runtimeStatePaths": [
     "build/stage_journal.json",
@@ -35,7 +43,12 @@
     "build/runtime/**",
     "production/jobs/**",
     "production/reservations/**",
-    "production/completed/**"
+    "production/completed/**",
+    "build/analysis/**",
+    "build/analytics/**",
+    "build/briefing_ack.json",
+    "build/drafts/**",
+    "build/gate_manifest.json"
   ],
   "releaseArtifactPaths": [
     "build/releases/**"

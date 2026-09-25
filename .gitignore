@@ -134,3 +134,6 @@ build/tools/lib/__pycache__/
 /build/runtime/provider_watch/
 /build/runtime/opencode_go_models.json
 /build/runtime/provider_limits_catalog.json
+/assets/history/
+/build/analysis/
+/build/briefing_ack.json
