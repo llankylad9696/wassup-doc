@@ -369,6 +369,10 @@
     {
       "test": "engine-tests/test_l3_ownership_guard.mjs",
       "reason": "Reads an untracked .codex/overhaul-prep W06 report that clean release checkouts do not contain; not a gate until made self-contained."
+    },
+    {
+      "test": "engine-tests/test_w06_l4_conformance.mjs",
+      "reason": "Asserts the checkout HEAD equals historical W06 head a01d1801; only meaningful inside run_w06_l4_bound.mjs historical worktree, never on a release tree."
     }
   ]
 }
