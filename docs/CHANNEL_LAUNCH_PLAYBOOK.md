@@ -152,3 +152,5 @@ this file is the engine's memory of how to launch, not a one-off plan.
   and list each used clip under “Sources & credits” with its source and our video timestamp.
 - Save the per-clip decision, source evidence, narration quote and fair-use factors where applicable in the
   delivery dispute packet. Attribution identifies a source; it never grants permission or establishes fair use.
+
+- **Fonts (user 2026-09-25):** Google Fonts are fully approved for all videos, thumbnails and branding, and encouraged when they improve the result. Pick families per channel brand, cache the chosen files in the project (`fonts/`) so renders are deterministic, and record family/version/license (OFL/Apache) in the channel brand docs. Authority: .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_GOOGLEFONTS_f5692e0.json.

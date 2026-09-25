@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-authority-amendment",
+  "generatedAt": "2026-09-25T12:29:49.144Z",
+  "authorityMode": "opus-fallback",
+  "amends": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_VIDEO1_bcc376c.json",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "f5692e0add1db3a6121e327345892c1084c47ec2"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statement": "google fonts should be fully approved for use across all our videos and projects infact encouraged if it improves the end result",
+    "recordedAt": "2026-09-25T12:29:49.145Z"
+  },
+  "scope": {
+    "grants": [
+      "read-only network access to fonts.googleapis.com and fonts.gstatic.com (Google Fonts CSS and font files) for design, prototypes, renders and channel brand work across all channels and projects",
+      "use of Google Fonts families (SIL OFL / Apache licensed) in videos, thumbnails and channel branding; encouraged when they improve the result"
+    ],
+    "constraints": [
+      "prefer caching chosen font files locally in the project (fonts/) so renders are deterministic and offline-capable",
+      "record family, version and license per channel in its brand docs",
+      "no other network scope is granted by this record"
+    ]
+  },
+  "appliesTo": [
+    "all engine work orders",
+    "all channel projects under ..channels"
+  ]
+}
