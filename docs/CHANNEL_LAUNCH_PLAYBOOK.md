@@ -200,3 +200,5 @@ as a universal catalog ban.
   delivery dispute packet. Attribution identifies a source; it never grants permission or establishes fair use.
 
 - **Fonts (user 2026-09-25):** Google Fonts are fully approved for all videos, thumbnails and branding, and encouraged when they improve the result. Pick families per channel brand, cache the chosen files in the project (`fonts/`) so renders are deterministic, and record family/version/license (OFL/Apache) in the channel brand docs. Authority: .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_GOOGLEFONTS_f5692e0.json.
+
+- **Final script after edits (user 2026-09-26):** inserts/cuts are fine, but the FINAL script is always re-evaluated as a whole — every channel-standards hard gate and variation band, the niche retention methods (hook anatomy, re-hooks within the gap limit, open loops opened and closed, payoff timing, ending tease), and a full Opus read-through for sense, flow and seams before any voice work.
