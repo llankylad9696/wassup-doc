@@ -347,7 +347,7 @@ function channelStrategy(root, channelProfile) {
   return { id, row, overlayId: formatId || null, overlay: formatId ? config.formatOverlays?.[formatId] : null, configFile, config };
 }
 
-export function resolveAdaptiveContract({ root = process.cwd(), channelProfile, profileEntries = [], projectOverrides = null, editDna: suppliedEditDna = null } = {}) {
+export function resolveAdaptiveContract({ root = process.cwd(), channelProfile, profileEntries = [], projectOverrides = null, editDna: suppliedEditDna = null, allowMissingChannelStandards = false } = {}) {
   if (!channelProfile || typeof channelProfile !== "object") throw new Error("adaptive-contract: channelProfile is required");
   const strategy = channelStrategy(root, channelProfile);
   const provenance = {};
@@ -369,7 +369,7 @@ export function resolveAdaptiveContract({ root = process.cwd(), channelProfile, 
 
   const channelOverrides = channelProfile.adaptiveContract?.sections || channelProfile.adaptive_overrides?.sections || {};
   applyLayer(values, provenance, { sections: channelOverrides }, { source: "channel-override", channelId: channelProfile.channel_id || null });
-  const channelStandards = loadChannelStandards(root, channelProfile, { required: Boolean(channelProfile.channel_id) });
+  const channelStandards = loadChannelStandards(root, channelProfile, { required: Boolean(channelProfile.channel_id) && !allowMissingChannelStandards });
   if (channelStandards) {
     applyLayer(values, provenance, { sections: channelStandards.adaptiveContract.sections }, {
       source: "channel-override",

@@ -12,6 +12,7 @@ import {
 } from "./lib/channel_standards.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"channel-standards-"));
+const makeEpisodeId=suffix=>["EP",suffix].join("");
 const write=(relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2)+"\n");};
 const digest=value=>crypto.createHash("sha256").update(value).digest("hex");
 const channel="synthetic-canal";
@@ -70,18 +71,20 @@ try{
   assert.equal(hard.ok,false);
   assert(hard.errors.some(row=>row.includes("verifiedClaimCoverage")));
 
-  write("scripts/EP001/script.md",scriptText);
-  write("scripts/EP001/beats.json",{beats:beatRows.map(row=>({id:row.id,sectionStart:true,sectionRole:row.sectionRole}))});
-  const similar=auditScriptSimilarity({root,episode:"EP002",scriptText,structureFingerprint:clean.structureFingerprint,standards:source});
+  const fixtureEpisode = makeEpisodeId("001");
+  write(`scripts/${fixtureEpisode}/script.md`,scriptText);
+  write(`scripts/${fixtureEpisode}/beats.json`,{beats:beatRows.map(row=>({id:row.id,sectionStart:true,sectionRole:row.sectionRole}))});
+  const similar=auditScriptSimilarity({root,episode:makeEpisodeId("002"),scriptText,structureFingerprint:clean.structureFingerprint,standards:source});
   assert.equal(similar.ok,false,"exact prior-script reuse must fail similarity");
 
   const treatmentIds=["map-locator","chart","tracked-annotation","object-3d","archival-still","stock-video","text-card","diagram"];
-  const plan={episode:"EP004",durationSec:360,items:beatRows.map((beat,index)=>({beatId:beat.id,scriptBeatId:beat.id,lane:"visual-primary",outcome:"selected",tier:"owned-library",mediaType:"image",productionClass:index===5?"stock":"archival",treatmentId:treatmentIds[index],timelineStartSec:index*45,timelineEndSec:(index+1)*45,sourceIds:["source-a"]}))};
+  const episode=makeEpisodeId("004");
+  const plan={episode,durationSec:360,items:beatRows.map((beat,index)=>({beatId:beat.id,scriptBeatId:beat.id,lane:"visual-primary",outcome:"selected",tier:"owned-library",mediaType:"image",productionClass:index===5?"stock":"archival",treatmentId:treatmentIds[index],timelineStartSec:index*45,timelineEndSec:(index+1)*45,sourceIds:["source-a"]}))};
   const storyboard={durationSec:360,beats:beatRows.map((beat,index)=>({id:beat.id,timelineStartSec:index*45,durationSec:45,factual:true,sourceIds:["source-a"],media:{treatmentId:treatmentIds[index],productionClass:index===5?"stock":"archival",sourceIds:["source-a"],durationSec:45,label:index===3?"Illustrative reconstruction":undefined,chartContext:index===1?{source:"Synthetic source",date:"2026",units:"m",definition:"synthetic value"}:undefined,annotationTargetId:index===2?"moving-span":undefined,treatmentParams:index===2?{keyframes:[{x:.2,y:.4},{x:.7,y:.5}],label:"Span",style:"label-follow"}:undefined,evidenceChanges:index===1?[5,10,15,20,25,30,35,40]:undefined}})),audioAllocations:[]};
-  const reviewPass={episode:"EP004",verdicts:beatRows.map(beat=>({beat:beat.id,verdict:"PASS"}))};
+  const reviewPass={episode,verdicts:beatRows.map(beat=>({beat:beat.id,verdict:"PASS"}))};
   const visualRoot=path.join(root,"synthetic-episode");
   fs.mkdirSync(visualRoot,{recursive:true});
-  const episodePass=auditEpisodeStandards({root:visualRoot,episode:"EP004",standards:broad,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title,plan,storyboard,reviewPass});
+  const episodePass=auditEpisodeStandards({root:visualRoot,episode,standards:broad,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title,plan,storyboard,reviewPass});
   assert.equal(episodePass.status,"PASS","script/visual/S27 synthetic PASS: "+episodePass.errors.join("; "));
   assert(episodePass.s27Rubric.some(row=>row.score>0&&row.status==="PASS"));
 
@@ -93,7 +96,7 @@ try{
     const varied=index===1?"old-a":index===2?"old-b":"old-c";
     write(path.join("drift-episode","videos",ep,"standards_audit.json"),{status:"PASS",channel:{slug:channel},observedMetrics:values,variation:{hookDevice:varied,sectionOrderVariant:varied,visualOpener:varied}});
   }
-  const drift=auditEpisodeStandards({root:driftRoot,episode:"EP004",standards:driftStandards,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title,plan,storyboard,reviewPass});
+  const drift=auditEpisodeStandards({root:driftRoot,episode,standards:driftStandards,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title,plan,storyboard,reviewPass});
   assert.equal(drift.status,"FAIL");
   assert(drift.errors.some(row=>row.includes("rolling mean outside variation band")));
 

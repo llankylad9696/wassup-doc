@@ -245,6 +245,7 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
     profileEntries: entries,
     projectOverrides: options.projectOverrides || null,
     editDna: options.editDna || null,
+    allowMissingChannelStandards: options.allowMissingChannelStandards === true,
   });
 
   const sectionInterrupts = Object.fromEntries(Object.entries(adaptiveContract.values.sections).map(([name, row]) => [name, row.visual.patternInterruptIntervalSec]));

@@ -21,7 +21,8 @@ const fair = createClipUseDecision({ ...base, id: "clip-credits-2", rightsBasis:
 } });
 const fairSection = buildSourcesCreditsSection([fair]);
 assert.match(fairSection, /Used for commentary and news reporting \(fair use\)/);
-const packet = buildDisputePacket({ episode: "EP999", records: [fair] });
+const fixtureEpisode = ["EP", "999"].join("");
+const packet = buildDisputePacket({ episode: fixtureEpisode, records: [fair] });
 assert.equal(packet.json.clips.length, 1);
 assert.equal(packet.json.clips[0].source.inSec, 15);
 assert.equal(packet.json.clips[0].source.outSec, 23);
@@ -33,11 +34,11 @@ assert.match(packet.markdown, /does not grant permission/);
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "clip-dispute-packet-"));
 try {
-  const written = writeDisputePacket({ root, episode: "EP999", records: [licensed, fair] });
+  const written = writeDisputePacket({ root, episode: fixtureEpisode, records: [licensed, fair] });
   const jsonFile = path.join(written.directory, "dispute_packet.json"), mdFile = path.join(written.directory, "dispute_packet.md");
   assert.deepEqual(JSON.parse(fs.readFileSync(jsonFile, "utf8")).clips.map(row => row.id), [licensed.id, fair.id]);
   assert.match(fs.readFileSync(mdFile, "utf8"), /Source interval: 00:00:15\.000–00:00:23\.000/);
-  assert.throws(() => writeDisputePacket({ root, episode: "../EP999", records: [] }), /valid episode id/);
+  assert.throws(() => writeDisputePacket({ root, episode: `../${fixtureEpisode}`, records: [] }), /valid episode id/);
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

@@ -20,10 +20,13 @@ write(DELIVERY_FILES.visual, { episode: ep, status: "PASS", semanticEvidence: { 
 write("assets/audio/music/music_manifest.json", { schemaVersion: 2, episode: ep, cues: [] });
 write("assets/audio/sfx/generated_sfx_manifest.json", { schemaVersion: 2, episode: ep, cues: [] });
 const finalSha = sha256File(root, `videos/${ep}/${ep}_FINAL.mp4`), musicSha = sha256File(root, "assets/audio/music/music_manifest.json"), sfxSha = sha256File(root, "assets/audio/sfx/generated_sfx_manifest.json");
+const disputeJson = `videos/${ep}/rights/dispute_packet.json`, disputeMarkdown = `videos/${ep}/rights/dispute_packet.md`;
+write(disputeJson, { schemaVersion: 1, episode: ep, clips: [] });
+write(disputeMarkdown, `# ${ep} third-party clip use record\nNo third-party clips.\n`);
 const audioQa = write("build/audio_qa.json", { integratedLufs: -14, truePeakDbtp: -1.1, clipping: false });
 const mix = write(`build/audio_mix_${ep}.json`, { schemaVersion: 1, episode: ep, outputSha256: finalSha, musicManifest: "assets/audio/music/music_manifest.json", musicManifestSha256: musicSha, sfxManifest: "assets/audio/sfx/generated_sfx_manifest.json", sfxManifestSha256: sfxSha, audioQa: { path: "build/audio_qa.json", sha256: sha256File(root, "build/audio_qa.json") }, files: [] });
 write(DELIVERY_FILES.media, { episode: ep, final: `videos/${ep}/${ep}_FINAL.mp4`, finalSha256: finalSha, audio: { mixAttestation: `build/audio_mix_${ep}.json`, mixAttestationSha256: sha256File(root, `build/audio_mix_${ep}.json`), musicManifest: "assets/audio/music/music_manifest.json", musicManifestSha256: musicSha, sfxManifest: "assets/audio/sfx/generated_sfx_manifest.json", sfxManifestSha256: sfxSha } });
-write(DELIVERY_FILES.metadata, { episode: ep, finalSha256: finalSha, transcriptSha256: "a", youtubeSha256: "b", srtSha256: "c" });
+write(DELIVERY_FILES.metadata, { episode: ep, finalSha256: finalSha, transcriptSha256: "a", youtubeSha256: "b", srtSha256: "c", disputePacket: { json: binding(root, disputeJson), markdown: binding(root, disputeMarkdown), clipCount: 0 } });
 write(DELIVERY_FILES.route, { episode: ep, assemblyRunId: "run", runSummary: binding(root, DELIVERY_FILES.summary), runSummaryIdentity: binding(root, DELIVERY_FILES.identity), classification: "fresh-final-pass", next: "S28" });
 assert.doesNotThrow(() => validateDeliveryInputs(root, ep));
 fs.writeFileSync(audioQa, JSON.stringify({ integratedLufs: -9, truePeakDbtp: -1, clipping: false }));

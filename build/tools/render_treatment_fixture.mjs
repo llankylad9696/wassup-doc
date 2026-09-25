@@ -158,6 +158,7 @@ function hyperframesRender(outputFile, {fps = PROJECT_FPS} = {}) {
 }
 
 const contract = resolveCreativeContract(ROOT, {
+  allowMissingChannelStandards: true,
   channelProfile: {
     channel_id: "fixture-treatment-channel",
     domain_strategy: "generic",

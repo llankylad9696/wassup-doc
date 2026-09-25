@@ -33,6 +33,10 @@ check("an unimplemented keyword is REFUSED, not ignored", () => {
   assert.match(errors[0], /oneOf/, "the error must name the offending keyword");
 });
 
+check("$id is accepted as schema metadata", () => {
+  assert.deepEqual(validate({}, { $id: "https://example.org/schemas/fixture.json", type: "object" }), []);
+});
+
 check("the refusal happens even when the document would otherwise pass", () => {
   // The dangerous case: everything implemented is satisfied, so ignoring the unknown keyword would
   // produce a confident, wrong PASS.
@@ -79,6 +83,21 @@ check("bounds, length, pattern, minItems and enum all assert", () => {
   assert.ok(validate([], { type: "array", minItems: 1 }).length);
   assert.ok(validate("c", { enum: ["a", "b"] }).length);
   assert.deepEqual(validate("b", { enum: ["a", "b"] }), []);
+});
+
+check("const, date-time, minProperties and uniqueItems assertions are enforced", () => {
+  assert.ok(validate("wrong", { const: "fixed" }).length);
+  assert.deepEqual(validate("2026-09-25T03:03:34.337Z", { type: "string", format: "date-time" }), []);
+  assert.ok(validate("yesterday", { type: "string", format: "date-time" }).length);
+  assert.ok(validate({}, { type: "object", minProperties: 1 }).length);
+  assert.ok(validate(["same", "same"], { type: "array", uniqueItems: true }).length);
+});
+
+check("local references resolve and retain the referenced assertions", () => {
+  const schema = { $defs: { identifier: { type: "string", minLength: 2 } }, properties: { id: { $ref: "#/$defs/identifier" } } };
+  assert.deepEqual(validate({ id: "ok" }, schema), []);
+  assert.ok(validate({ id: "x" }, schema).length);
+  assert.ok(validate({ id: "ok" }, { properties: { id: { $ref: "https://example.org/schema" } } }).length);
 });
 
 check("additionalProperties:false rejects undeclared keys", () => {
@@ -160,20 +179,24 @@ check("a blank episode string is rejected", () => {
     "an empty episode would pass a bare type:string check and match nothing downstream");
 });
 
-check("every other schema in build/schemas/ is also checkable", () => {
-  // Not validating documents here -- asserting that each schema is one this validator can enforce,
-  // so none of them is silently decorative the way render_plan.schema.json was.
+check("every schema keyword in build/schemas/ is checkable", () => {
+  // Inspect schema positions rather than probing a document that may never reach optional fields.
+  // Definitions and nested additionalProperties schemas are still executable contracts.
   const dir = path.join(ROOT, "build", "schemas");
-  const unusable = [];
+  const unusable = new Set();
+  const inspect = (node) => {
+    if (!node || typeof node !== "object" || Array.isArray(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      if (!SUPPORTED_KEYWORDS.has(key)) unusable.add(key);
+      if (key === "properties" || key === "$defs") for (const sub of Object.values(value || {})) inspect(sub);
+      if (key === "items" || key === "additionalProperties") inspect(value);
+    }
+  };
   for (const file of fs.readdirSync(dir)) {
     const schema = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
-    // A trivially-valid document of the declared type exercises the keyword-support check without
-    // asserting anything about real data.
-    const probe = schema.type === "array" ? [] : (schema.type === "string" ? "" : {});
-    const errors = validate(probe, schema);
-    if (errors.some((e) => /does not implement/.test(e))) unusable.push(`${file}: ${errors.find((e) => /does not implement/.test(e))}`);
+    inspect(schema);
   }
-  assert.deepEqual(unusable, [], `these schemas declare constraints nothing can check:\n       ${unusable.join("\n       ")}`);
+  assert.deepEqual([...unusable], [], `these schemas declare constraints nothing can check: ${[...unusable].join(", ")}`);
 });
 
 if (failures) {

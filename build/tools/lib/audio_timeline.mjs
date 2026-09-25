@@ -216,7 +216,7 @@ export function buildAudioMixPlan(timeline,sfx={files:[],cues:[]},ambience={file
   filters.push(`${mixLabels}amix=inputs=${1+(bedLabels?1:0)+sfx.cues.filter((_, index) => !droppedSfx.has(index)).length}:duration=first:normalize=0[mix_pre]`);
   filters.push("[mix_pre]loudnorm=I=-14:TP=-1:LRA=9:print_format=json[mix_pass1]");
   filters.push("[mix_pass1]loudnorm=I=-14:TP=-1:LRA=9:linear=true:print_format=summary[out]");
-  return {passthrough:false,inputs:[...timeline.files,...(ambience.files || []).map(row=>typeof row === "string" ? {path: row} : row),...sfx.files,...voiceClips.map(cue=>({path:cue.path}))].map(row=>row.path),filterComplex:filters.join(";"),outputLabel:"[out]",mastering:{targetI:-14,targetTP:-1,targetLra:9,passes:2},ducking:{method:"ffmpeg-sidechaincompress",key:"[vo_mix]",ratio:10},voiceFirst:{speechBand:[1000,4000],bedUnderVoDb:20,sfxOverlapUnderVoPeakDb:6,maxRemediationIterations:3,measurement:"ffmpeg-bandpass-ebur128"}};
+  return {passthrough:false,inputs:[...timeline.files,...(ambience.files || []).map(row=>typeof row === "string" ? {path: row} : row),...sfx.files,...voiceClips.map(cue=>({path:cue.path}))].map(row=>row.path),filterComplex:filters.join(";"),outputLabel:"[out]",mastering:{targetI:-14,targetTP:-1,targetLra:9,passes:2},ducking:{method:"ffmpeg-sidechaincompress",key:"[vo_mix]",ratio:10},voiceFirst:{speechBand:[1000,4000],bedSpeechBandCarveDb:-6,bedUnderVoDb:20,sfxOverlapUnderVoPeakDb:6,maxRemediationIterations:3,measurement:"ffmpeg-bandpass-ebur128"}};
 }
 
 /** Build the stem graph used by the mixer to measure the rendered VO, each

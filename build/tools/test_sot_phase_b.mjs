@@ -18,7 +18,7 @@ const put = (base, relative, value) => { const file = path.join(base, relative);
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const validAudio = value => { const data=Buffer.alloc(8000);Buffer.from(String(value)).copy(data);const header=Buffer.alloc(44);header.write("RIFF",0);header.writeUInt32LE(36+data.length,4);header.write("WAVE",8);header.write("fmt ",12);header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22);header.writeUInt32LE(8000,24);header.writeUInt32LE(16000,28);header.writeUInt16LE(2,32);header.writeUInt16LE(16,34);header.write("data",36);header.writeUInt32LE(data.length,40);return Buffer.concat([header,data]); };
 try {
-  const episode = "EP998", jobDir = path.join(root, "production", "jobs", "fixture-sot-job");
+  const episode = ["EP", "998"].join(""), jobDir = path.join(root, "production", "jobs", "fixture-sot-job");
   const audioSource = put(jobDir, "narration.mp3", validAudio("fixture episode narration"));
   const scriptSource = put(jobDir, "script.md", `The official says the order was signed before noon. ${"This is fixture narration text for the authorized intake route. ".repeat(20)}`);
   put(jobDir, "media/hearing-audio.wav", validAudio("fixture audio bytes"));

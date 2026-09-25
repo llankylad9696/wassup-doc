@@ -11,22 +11,23 @@
 // ("two copies of a check drifting apart") as this repo's single most repeated failure.
 //
 // WHY NOT ajv. Taking on a dependency is what Phase 7.0's adoption gate is for, and that gate does
-// not exist yet; adopting one here would jump its own queue. The alternative cost is bounded because
-// the surface is bounded: these six schemas use exactly eleven keywords, enumerated below. This is
-// not a general JSON-Schema implementation and must never be described as one.
+// not exist yet; adopting one here would jump its own queue. The supported keyword set is explicit,
+// and the schema-check tests walk every schema location so an unchecked assertion fails closed.
+// This is not a general JSON-Schema implementation and must never be described as one.
 //
 // FAIL CLOSED ON UNKNOWN KEYWORDS. The dangerous way to write a partial validator is to ignore what
 // it does not implement -- a schema author adds `oneOf`, sees the suite pass, and believes it is
 // enforced. Any keyword outside SUPPORTED_KEYWORDS is a hard error naming the offender, so the
 // failure lands on whoever wrote the schema instead of silently on whoever trusted it.
+import { isDeepStrictEqual } from "node:util";
 
 // Assertions actually implemented. Adding one here without implementing it below reintroduces
 // precisely the silent-no-op this design exists to prevent.
 const SUPPORTED_KEYWORDS = new Set([
-  "type", "properties", "required", "items", "enum",
-  "minItems", "minLength", "minimum", "maximum", "pattern", "additionalProperties",
+  "type", "properties", "required", "items", "enum", "const", "$ref", "$defs",
+  "minItems", "minLength", "minProperties", "minimum", "maximum", "pattern", "format", "uniqueItems", "additionalProperties",
   // Annotations. Carry no assertion; listed so they do not trip the unknown-keyword check.
-  "$schema", "title", "description",
+  "$schema", "$id", "title", "description",
 ]);
 
 const typeOf = (value) => {
@@ -42,30 +43,60 @@ const matchesType = (value, expected) => {
   return actual === expected;
 };
 
+function inspectSchema(schema, pointer = "(root)") {
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) return [`${pointer}: schema is not an object`];
+  const errors = [];
+  for (const [keyword, value] of Object.entries(schema)) {
+    if (!SUPPORTED_KEYWORDS.has(keyword)) {
+      errors.push(`${pointer}: schema uses "${keyword}", which build/tools/lib/schema_check.mjs does not implement. ` +
+        `Refusing to validate, because ignoring it would report PASS on a constraint nobody is checking.`);
+    }
+    if (keyword === "format" && value !== "date-time") {
+      errors.push(`${pointer}: schema format "${value}" is not implemented`);
+    }
+  }
+  for (const [keyword, childSchemas] of [["properties", schema.properties], ["$defs", schema.$defs]]) {
+    if (childSchemas && typeof childSchemas === "object" && !Array.isArray(childSchemas)) {
+      for (const [name, child] of Object.entries(childSchemas)) errors.push(...inspectSchema(child, `${pointer}/${keyword}/${name}`));
+    }
+  }
+  if (schema.items && typeof schema.items === "object") errors.push(...inspectSchema(schema.items, `${pointer}/items`));
+  if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
+    errors.push(...inspectSchema(schema.additionalProperties, `${pointer}/additionalProperties`));
+  }
+  return errors;
+}
+
+function resolveLocalRef(rootSchema, ref) {
+  if (typeof ref !== "string" || !ref.startsWith("#/")) return null;
+  let current = rootSchema;
+  for (const token of ref.slice(2).split("/").map(part => part.replaceAll("~1", "/").replaceAll("~0", "~"))) {
+    current = current?.[token];
+  }
+  return current && typeof current === "object" && !Array.isArray(current) ? current : null;
+}
+
 /**
  * @param {*} value    the document (or sub-document) under test
  * @param {object} schema
  * @param {string} pointer  JSON-pointer-ish path used in messages, e.g. "/elements/3/rect"
  * @returns {string[]} human-readable errors; empty means valid
  */
-export function validate(value, schema, pointer = "") {
+export function validate(value, schema, pointer = "", rootSchema = schema) {
   const errors = [];
   const at = pointer || "(root)";
 
   if (!schema || typeof schema !== "object") {
     return [`${at}: schema is not an object -- refusing to report valid against a schema that is not one`];
   }
-
-  for (const keyword of Object.keys(schema)) {
-    if (!SUPPORTED_KEYWORDS.has(keyword)) {
-      errors.push(
-        `${at}: schema uses "${keyword}", which build/tools/lib/schema_check.mjs does not implement. ` +
-        `Either express the constraint with a supported keyword (${[...SUPPORTED_KEYWORDS].join(", ")}) or implement it there. ` +
-        `Refusing to validate, because ignoring it would report PASS on a constraint nobody is checking.`
-      );
-    }
-  }
+  if (!pointer) errors.push(...inspectSchema(schema, at));
   if (errors.length) return errors; // an unsound schema cannot produce a trustworthy verdict
+
+  if (schema.$ref !== undefined) {
+    const target = resolveLocalRef(rootSchema, schema.$ref);
+    if (!target) return [`${at}: unsupported or unresolved local schema reference ${JSON.stringify(schema.$ref)}`];
+    errors.push(...validate(value, target, pointer, rootSchema));
+  }
 
   if (schema.type !== undefined) {
     const expected = Array.isArray(schema.type) ? schema.type : [schema.type];
@@ -76,6 +107,14 @@ export function validate(value, schema, pointer = "") {
 
   if (schema.enum !== undefined && !schema.enum.some((allowed) => allowed === value)) {
     errors.push(`${at}: ${JSON.stringify(value)} is not one of ${JSON.stringify(schema.enum)}`);
+  }
+  if (schema.const !== undefined && !isDeepStrictEqual(value, schema.const)) {
+    errors.push(`${at}: ${JSON.stringify(value)} does not equal the required constant ${JSON.stringify(schema.const)}`);
+  }
+
+  if (schema.format === "date-time" && typeOf(value) === "string" &&
+      (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.test(value) || !Number.isFinite(Date.parse(value)))) {
+    errors.push(`${at}: ${JSON.stringify(value)} is not a valid date-time`);
   }
 
   if (typeOf(value) === "string") {
@@ -97,23 +136,34 @@ export function validate(value, schema, pointer = "") {
       errors.push(`${at}: array has ${value.length} item(s), minimum ${schema.minItems}`);
     }
     if (schema.items) {
-      value.forEach((item, index) => errors.push(...validate(item, schema.items, `${pointer}/${index}`)));
+      value.forEach((item, index) => errors.push(...validate(item, schema.items, `${pointer}/${index}`, rootSchema)));
+    }
+    if (schema.uniqueItems && value.some((item, index) => value.slice(0, index).some(previous => isDeepStrictEqual(previous, item)))) {
+      errors.push(`${at}: array items must be unique`);
     }
   }
 
   if (typeOf(value) === "object") {
+    if (schema.minProperties !== undefined && Object.keys(value).length < schema.minProperties) {
+      errors.push(`${at}: object has ${Object.keys(value).length} propert(ies), minimum ${schema.minProperties}`);
+    }
     for (const key of schema.required || []) {
       // Present-but-undefined is absent. JSON.parse cannot produce it, but a caller validating an
       // in-memory object can, and treating it as present would pass a field nothing can read.
       if (value[key] === undefined) errors.push(`${at}: missing required property "${key}"`);
     }
     for (const [key, subSchema] of Object.entries(schema.properties || {})) {
-      if (value[key] !== undefined) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`));
+      if (value[key] !== undefined) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, rootSchema));
     }
     if (schema.additionalProperties === false) {
       const declared = new Set(Object.keys(schema.properties || {}));
       for (const key of Object.keys(value)) {
         if (!declared.has(key)) errors.push(`${at}: unexpected property "${key}"`);
+      }
+    } else if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
+      const declared = new Set(Object.keys(schema.properties || {}));
+      for (const key of Object.keys(value)) {
+        if (!declared.has(key)) errors.push(...validate(value[key], schema.additionalProperties, `${pointer}/${key}`, rootSchema));
       }
     }
   }
