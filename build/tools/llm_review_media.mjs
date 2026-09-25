@@ -29,7 +29,6 @@ import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./lib/s15_provider_dispatch_boundary.mjs";
-import {buildS15RestoredResidualExecutionBridge, persistAdmittedS15RestoredResidualVerdict, persistS15RestoredResidualExecutionSeal, validateS15RestoredResidualVerdict} from "./lib/s15_restored_residual_execution_bridge.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
@@ -39,9 +38,8 @@ import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictsByContent, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
-// Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
-// lib/channel_framing.mjs for why judging every channel's media as grocery-shopper material is worse
-// than failing. Resolved once at load: it cannot change mid-run, and a missing profile must stop the
+// Tone/audience come from THIS channel's profile, not from strings baked into a shared tool.
+// Resolved once at load: it cannot change mid-run, and a missing profile must stop the
 // run before any candidate is scored, not partway through the pool.
 import { channelFraming } from "./lib/channel_framing.mjs";
 import { loadCreativeContract } from "./lib/creative_director.mjs";
@@ -59,9 +57,6 @@ import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/re
 import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./lib/s15_exact_review_scope.mjs";
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
-import { mergeS15ExactAssignment, s15ExactParentAssignmentProjection, s15ExactParentAssignmentSha256, s15ExactCanonicalSha256 } from "./lib/s15_exact_assignment_merge.mjs";
-import { applyS15RestoredResidualProviderFree } from "./lib/s15_restored_residual_provider_free.mjs";
-import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment} from "./lib/s15_parent_assignment_snapshot.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewResponseJsonSchema,
@@ -124,32 +119,13 @@ function initialReviewBudgetFor(record) {
 const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
 const S15_DISPATCH_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
 const S15_VERIFIER_REPAIR_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_verifier_repair_dispatch_summary.json");
-let restoredResidualExecution = null;
 function readS15DispatchSummary() {
   let summary;
-  const summaryPath = restoredResidualExecution?.seal?.path
-    ? path.resolve(ROOT, restoredResidualExecution.seal.path)
-    : EXACT_SUCCESSOR_BOUNDARY && EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH
-    ? path.resolve(ROOT, EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH)
-    : (VERIFIER_REPAIR_ONLY_ARG ? S15_VERIFIER_REPAIR_SUMMARY_FILE : S15_DISPATCH_SUMMARY_FILE);
+  const summaryPath = VERIFIER_REPAIR_ONLY_ARG ? S15_VERIFIER_REPAIR_SUMMARY_FILE : S15_DISPATCH_SUMMARY_FILE;
   try {
-    if (restoredResidualExecution?.seal?.path && (!/^[a-f0-9]{64}$/.test(restoredResidualExecution.seal.sha256) || !fs.existsSync(summaryPath) || sha256File(summaryPath).toLowerCase() !== restoredResidualExecution.seal.sha256)) return null;
-    if (!restoredResidualExecution && EXACT_SUCCESSOR_BOUNDARY && (!EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH || !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256) || (summaryPath !== ROOT && !summaryPath.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(summaryPath) || sha256File(summaryPath).toLowerCase() !== EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256)) return null;
     summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
   } catch { return null; }
   if (summary?.episode !== EP || summary?.stage !== "S15" || summary?.status !== "read-only-plan") return null;
-  if (restoredResidualExecution && (summary.kind !== "s15-restored-residual-execution-seal-v1" || summary.frontierDigest !== restoredResidualExecution.executionIdentity)) return null;
-  if (!restoredResidualExecution && EXACT_SUCCESSOR_BOUNDARY && (summary.kind !== "s15-successor-dispatch-summary-seal-v1" || summary.recoveryId !== EXACT_SUCCESSOR_RECOVERY_ID || !summary.parentDispatchSummaryPath || !/^[a-f0-9]{64}$/.test(String(summary.parentDispatchSummarySha256 || "").toLowerCase()))) return null;
-  if (EXACT_SUCCESSOR_BOUNDARY) {
-    const parentPath = path.resolve(ROOT, String(summary.parentDispatchSummaryPath).replaceAll("\\", "/"));
-    if ((parentPath !== ROOT && !parentPath.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(parentPath) || sha256File(parentPath).toLowerCase() !== String(summary.parentDispatchSummarySha256).toLowerCase()) return null;
-    if (summary.kind === "s15-successor-dispatch-summary-seal-v1") {
-      const candidateBatchPath = path.resolve(ROOT, String(summary.candidateBatchPath || "assets/history/_review/candidates.json").replaceAll("\\", "/"));
-      if ((candidateBatchPath !== ROOT && !candidateBatchPath.startsWith(`${ROOT}${path.sep}`)) || !/^[a-f0-9]{64}$/.test(String(summary.candidateBatchSha256 || "").toLowerCase()) || !fs.existsSync(candidateBatchPath) || sha256File(candidateBatchPath).toLowerCase() !== String(summary.candidateBatchSha256).toLowerCase()) return null;
-      const currentBatch = (() => { try { return JSON.parse(fs.readFileSync(candidateBatchPath, "utf8")); } catch { return null; } })();
-      if (!currentBatch || String(currentBatch.batchHash || "").toLowerCase() !== String(summary.batchHash || "").toLowerCase() || (summary.units || []).some(unit => !/^[a-f0-9]{64}$/.test(String(unit?.artifactHash || "").toLowerCase()) || !unit?.artifactPath)) return null;
-    }
-  }
   return summary;
 }
 function s15MediaRouteExpectation({nativeMedia = false, freeFirstOnly = false, capabilityOverride = null} = {}) {
@@ -233,37 +209,6 @@ const cleanText = value => String(value || "").trim();
 const lowerText = value => cleanText(value).toLowerCase();
 const NAME = arg("--name");
 const ALL = argv.includes("--all");
-const RESTORED_RESIDUAL_UNIT = arg("--restored-residual-unit");
-const RESTORED_RESIDUAL_MODE = Boolean(RESTORED_RESIDUAL_UNIT);
-// Provider-free exact solver continuation for a partially hydrated restored-residual
-// checkpoint. This is deliberately a separate mode from --restored-residual-unit: the latter
-// performs media review, while this mode may only merge one already-admitted hash-bound verdict
-// into the durable parent assignment.
-const RESTORED_RESIDUAL_SOLVER_MODE = argv.includes("--solve-restored-residual");
-// Provider-free exact assignment continuation. This consumes only a planner-emitted
-// deterministic-assignment action whose current hash-bound ledger verdict is still admissible;
-// it never enters the media/provider dispatch path.
-const RESTORED_RESIDUAL_PROVIDER_FREE_MODE = argv.includes("--apply-restored-residual-provider-free");
-const RESTORED_RESIDUAL_PLAN_PATH = arg("--restored-residual-plan") || "build/runtime/maintenance/s15_restored_residual_dispatch_summary.json";
-const RESTORED_RESIDUAL_PLAN_SHA256 = lowerText(arg("--restored-residual-plan-sha256"));
-const RESTORED_RESIDUAL_PROVIDER_FREE_UNIT = arg("--restored-residual-provider-free-unit") || "best_intro_shot004_stock::pixabay:1729445";
-const RESTORED_RESIDUAL_PROVIDER_FREE_PLAN_SHA256 = lowerText(arg("--restored-residual-provider-free-plan-sha256"));
-const RESTORED_RESIDUAL_PROVIDER_FREE_SELECTIONS_SHA256 = lowerText(arg("--restored-residual-provider-free-selections-sha256"));
-const RESTORED_RESIDUAL_PROVIDER_FREE_RESULT_PATH = arg("--restored-residual-provider-free-result") || "build/runtime/maintenance/s15_restored_residual_provider_free_result.json";
-const RESTORED_RESIDUAL_ROUTE_SUMMARY_PATH = arg("--restored-residual-route-summary");
-const RESTORED_RESIDUAL_ROUTE_SUMMARY_SHA256 = lowerText(arg("--restored-residual-route-summary-sha256"));
-const RESTORED_RESIDUAL_EXECUTION_SEAL_PATH = arg("--restored-residual-execution-seal") || "build/runtime/maintenance/s15_restored_residual_execution_seal.json";
-const RESTORED_RESIDUAL_VERDICT_PATH = arg("--restored-residual-verdict");
-const RESTORED_RESIDUAL_SOLVER_UNIT = arg("--restored-residual-solver-unit") || "best_intro_shot004_stock::pixabay:1729445";
-const RESTORED_RESIDUAL_SOLVER_PLAN_SHA256 = lowerText(arg("--restored-residual-solver-plan-sha256"));
-const RESTORED_RESIDUAL_SOLVER_SEAL_PATH = arg("--restored-residual-solver-seal") || "build/runtime/maintenance/s15_restored_residual_execution_seal.best_intro_shot004_stock.stable-contract.live.json";
-const RESTORED_RESIDUAL_SOLVER_SEAL_SHA256 = lowerText(arg("--restored-residual-solver-seal-sha256"));
-const RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_PATH = arg("--restored-residual-parent-snapshot") || "assets/history/_review/s15_parent_assignment_snapshot.v1.json";
-const RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_SHA256 = lowerText(arg("--restored-residual-parent-snapshot-sha256"));
-const RESTORED_RESIDUAL_SOLVER_RECEIPT_PATH = arg("--restored-residual-receipt") || "build/runtime/maintenance/s15_restored_residual_hydration_receipt.best_intro_shot004_stock.json";
-const RESTORED_RESIDUAL_SOLVER_RECEIPT_SHA256 = lowerText(arg("--restored-residual-receipt-sha256"));
-const RESTORED_RESIDUAL_SOLVER_SELECTIONS_SHA256 = lowerText(arg("--restored-residual-selections-sha256"));
-const RESTORED_RESIDUAL_SOLVER_RESULT_PATH = arg("--restored-residual-solver-result") || "build/runtime/maintenance/s15_restored_residual_solver_result.json";
 const SPARSE_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "typed_frontier_review.json");
 const FRONTIER_ONLY_ARG = argv.includes("--frontier");
 const VERIFIER_REPAIR_ONLY_ARG = argv.includes("--verifier-repair");
@@ -283,35 +228,6 @@ let RECONCILIATION_ONLY = false;
 let TARGETED_SOURCE_REPLENISHMENT_ONLY = false;
 let LEDGER_RECONCILE_ONLY = LEDGER_RECONCILE_ARG;
 let targetedSourceMarker = null;
-const EXACT_SUCCESSOR_FRONTIER_PATH = String(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER || "").replaceAll("\\", "/");
-const EXACT_SUCCESSOR_FRONTIER_SHA256 = String(process.env.S15_EXACT_FRONTIER_SHA256 || process.env.S15_EXACT_NEW_ONLY_FRONTIER_SHA256 || "").toLowerCase();
-const EXACT_SUCCESSOR_SOURCE_WORK_ID = String(process.env.S15_EXACT_SOURCE_WORK_ID || "");
-const EXACT_SUCCESSOR_ALLOCATION_ID = String(process.env.S15_EXACT_ALLOCATION_ID || "");
-const EXACT_SUCCESSOR_CANDIDATE_ID = String(process.env.S15_EXACT_CANDIDATE_ID || "");
-const EXACT_SUCCESSOR_RECOVERY_ID = String(process.env.S15_EXACT_RECOVERY_ID || "");
-const EXACT_SUCCESSOR_REVIEW_CONTRACT = String(process.env.S15_EXACT_REVIEW_CONTRACT || "media-review-v4");
-const EXACT_SUCCESSOR_VERDICT_PATH = String(process.env.S15_EXACT_VERDICT_PATH || "").replaceAll("\\", "/");
-const EXACT_SUCCESSOR_SOLVER_RESULT_PATH = String(process.env.S15_EXACT_SOLVER_RESULT_PATH || "").replaceAll("\\", "/");
-const EXACT_SUCCESSOR_PARENT_SELECTIONS_PATH = String(process.env.S15_EXACT_PARENT_SELECTIONS_PATH || "").replaceAll("\\", "/");
-const EXACT_SUCCESSOR_PARENT_SELECTIONS_SHA256 = String(process.env.S15_EXACT_PARENT_SELECTIONS_SHA256 || "").toLowerCase();
-const EXACT_SUCCESSOR_PARENT_ASSIGNMENT_SHA256 = String(process.env.S15_EXACT_PARENT_ASSIGNMENT_SHA256 || "").toLowerCase();
-const EXACT_SUCCESSOR_RECONCILIATION_MODE = String(process.env.S15_EXACT_PARENT_RECONCILIATION || "").trim() === "1";
-const EXACT_SUCCESSOR_RECONSTRUCTION_RECEIPT_PATH = String(process.env.S15_EXACT_RECONSTRUCTION_RECEIPT_PATH || "").replaceAll("\\", "/");
-const EXACT_SUCCESSOR_INFERENCE_PROVIDER = String(process.env.S15_EXACT_INFERENCE_PROVIDER || "").trim().toLowerCase();
-const EXACT_SUCCESSOR_INFERENCE_MODEL = String(process.env.S15_EXACT_INFERENCE_MODEL || "").trim();
-const EXACT_SUCCESSOR_EXPECTED_ACTUAL_PROVIDER = String(process.env.S15_EXACT_INFERENCE_ACTUAL_RESOLVED_PROVIDER || "").trim().toLowerCase();
-const EXACT_SUCCESSOR_EXPECTED_ACTUAL_MODEL = String(process.env.S15_EXACT_INFERENCE_ACTUAL_RESOLVED_MODEL || "").trim();
-const EXACT_SUCCESSOR_INFERENCE_ROUTE = String(process.env.S15_EXACT_INFERENCE_ROUTE || "").trim();
-const EXACT_SUCCESSOR_INFERENCE_QUALIFICATION_FINGERPRINT = String(process.env.S15_EXACT_INFERENCE_QUALIFICATION_FINGERPRINT || "").trim();
-const EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET = String(process.env.S15_EXACT_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET || "").trim();
-const EXACT_SUCCESSOR_EXPECTED_ACTUAL_FINGERPRINT = String(process.env.S15_EXACT_INFERENCE_ACTUAL_QUALIFICATION_FINGERPRINT || "").trim();
-const EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET = String(process.env.S15_EXACT_INFERENCE_ACTUAL_PROVIDER_PROJECT_KEY_BUCKET || "").trim();
-const EXACT_SUCCESSOR_REVIEW_MODE = Boolean(EXACT_SUCCESSOR_SOURCE_WORK_ID || EXACT_SUCCESSOR_ALLOCATION_ID || EXACT_SUCCESSOR_CANDIDATE_ID);
-const EXACT_SUCCESSOR_SOLVER_MODE = Boolean(EXACT_SUCCESSOR_SOLVER_RESULT_PATH || process.env.S15_EXACT_SOLVER_ORDER_ID);
-const EXACT_SUCCESSOR_MODE = EXACT_SUCCESSOR_REVIEW_MODE;
-const EXACT_SUCCESSOR_BOUNDARY = EXACT_SUCCESSOR_REVIEW_MODE || EXACT_SUCCESSOR_SOLVER_MODE;
-const EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH = String(process.env.S15_EXACT_DISPATCH_SUMMARY_PATH || "").replaceAll("\\", "/");
-const EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256 = String(process.env.S15_EXACT_DISPATCH_SUMMARY_SHA256 || "").toLowerCase();
 
 // `--ledger-reconcile` is the normal-S15 provider-free exit.  It is deliberately a top-level
 // mode, not a recovery marker: an exact continuation, transport retry, verifier repair, or a
@@ -338,7 +254,6 @@ if (LEDGER_RECONCILE_ONLY) {
   // schema-2 ledger lookup and a miss returns before any adapter/route selection.
   LEDGER_RECOVERY_ONLY = true;
 }
-let exactSolverAdmittedRows = [];
 let sparseMarkerNamesForPrecedence = null;
 let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
@@ -355,7 +270,7 @@ const transportRetryClasses = new Map();
 // reuse by episode.
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
-if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG && !RESTORED_RESIDUAL_MODE && !RESTORED_RESIDUAL_SOLVER_MODE && !RESTORED_RESIDUAL_PROVIDER_FREE_MODE) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment | --restored-residual-unit <allocationId::candidateId> | --solve-restored-residual | --apply-restored-residual-provider-free) [--episode EPxxx]"); process.exit(2); }
+if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment) [--episode EPxxx]"); process.exit(2); }
 
 // S15 PARENT ASSIGNMENT RESTORATION (provider-free). This is intentionally before every
 // transmission-authority lookup and provider-pool construction below. The immutable typed parent
@@ -597,7 +512,7 @@ if (!LEDGER_RECONCILE_ONLY && !NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FR
     }
   } catch { /* malformed marker remains inert; the normal reviewer fails closed */ }
 }
-if (!LEDGER_RECONCILE_ONLY && !EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!LEDGER_RECONCILE_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     // The pure decoder preserves the exact legacy scopes that this consumer has always
     // recognized: marker?.reviewScope === "action-only" and
@@ -620,7 +535,7 @@ if (!LEDGER_RECONCILE_ONLY && !EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_
 }
 // Targeted source replenishment is an exact new-candidate frontier. A stale marker must stop
 // before any provider call; it must never degrade to the execution map's ordinary --all route.
-if (!LEDGER_RECONCILE_ONLY && !EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!LEDGER_RECONCILE_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
     if (marker?.schemaVersion === 1 && marker.reviewScope === "targeted-source-replenishment") {
@@ -697,80 +612,6 @@ let exactFrontierMarker = null;
 // inputs so the sealed dispatch scope can account for all 1,068 units (not only the 1,060 image
 // pairs) before any candidate reaches a provider adapter.
 const exactFrontierPairs = [];
-if (RESTORED_RESIDUAL_MODE) {
-  if (!RESTORED_RESIDUAL_PLAN_SHA256 || !RESTORED_RESIDUAL_ROUTE_SUMMARY_PATH || !RESTORED_RESIDUAL_ROUTE_SUMMARY_SHA256 || !RESTORED_RESIDUAL_VERDICT_PATH) {
-    console.error("llm_review_media: restored residual execution requires exact plan SHA, route-summary path/SHA, and verdict path");
-    process.exit(3);
-  }
-  try {
-    const built = buildS15RestoredResidualExecutionBridge({
-      root: ROOT,
-      planPath: RESTORED_RESIDUAL_PLAN_PATH,
-      planSha256: RESTORED_RESIDUAL_PLAN_SHA256,
-      routeSummaryPath: RESTORED_RESIDUAL_ROUTE_SUMMARY_PATH,
-      routeSummarySha256: RESTORED_RESIDUAL_ROUTE_SUMMARY_SHA256,
-      unitSelector: RESTORED_RESIDUAL_UNIT,
-    });
-    const seal = persistS15RestoredResidualExecutionSeal({root: ROOT, summary: built.summary, outputPath: RESTORED_RESIDUAL_EXECUTION_SEAL_PATH});
-    restoredResidualExecution = {...built, seal};
-    const unit = built.summary.units[0];
-    exactFrontierMarker = {kind: built.summary.kind, episode: EP, mode: "restored-residual", frontierDigest: built.executionIdentity, rows: [unit]};
-    exactFrontierPairs.push({name: unit.allocationId, allocationId: unit.allocationId, candidateId: unit.candidateId, sourceWorkId: String(unit.sourceWorkId || ""), reviewContract: unit.reviewContract, reviewAdmissibilityContractSha256: unit.reviewAdmissibilityContractSha256, reviewAdmissibilityManifest: unit.reviewAdmissibilityManifest, reviewExecutionContractSha256: unit.reviewExecutionContractSha256, reviewExecutionManifest: unit.reviewExecutionManifest, selectionProjectionSha256: unit.selectionProjectionSha256, selectionProjectionManifest: unit.selectionProjectionManifest, artifactHash: unit.artifactHash, source: "s15-restored-residual"});
-    sparseFrontierNames.add(unit.allocationId);
-    sparseFrontierIdsByName.set(unit.allocationId, [unit.candidateId]);
-    shortlistByName[unit.allocationId] = [unit.candidateId];
-    FRONTIER_ONLY = true;
-  } catch (error) {
-    console.error(`llm_review_media: restored residual execution refused before egress (${error.message})`);
-    process.exit(3);
-  }
-}
-if (EXACT_SUCCESSOR_BOUNDARY) {
-  const frontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);
-  if (!EXACT_SUCCESSOR_FRONTIER_PATH || !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_FRONTIER_SHA256) || (frontierFile !== ROOT && !frontierFile.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(frontierFile) || sha256File(frontierFile).toLowerCase() !== EXACT_SUCCESSOR_FRONTIER_SHA256) {
-    console.error("llm_review_media: exact successor frontier path/SHA is missing, foreign, or drifted; refusing review");
-    process.exit(3);
-  }
-  const frontier = read(frontierFile);
-  if (frontier.kind !== "s15-deficiency-new-only-review-frontier-v1" || frontier.episode !== EP || !EXACT_SUCCESSOR_RECOVERY_ID || (EXACT_SUCCESSOR_REVIEW_MODE && (!EXACT_SUCCESSOR_SOURCE_WORK_ID || !EXACT_SUCCESSOR_ALLOCATION_ID || !EXACT_SUCCESSOR_CANDIDATE_ID))) {
-    console.error("llm_review_media: exact successor frontier identity is incomplete or foreign; refusing review");
-    process.exit(3);
-  }
-  const matches = EXACT_SUCCESSOR_REVIEW_MODE
-    ? (frontier.rows || []).filter(row => String(row.allocationId) === EXACT_SUCCESSOR_ALLOCATION_ID && String(row.candidateId) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row.sourceWorkId) === EXACT_SUCCESSOR_SOURCE_WORK_ID && String(row.reviewContract || "media-review-v4") === EXACT_SUCCESSOR_REVIEW_CONTRACT)
-    : (frontier.rows || []);
-  if ((EXACT_SUCCESSOR_REVIEW_MODE && matches.length !== 1) || (EXACT_SUCCESSOR_SOLVER_MODE && !matches.length)) {
-    console.error("llm_review_media: exact successor tuple is absent or ambiguous in the sealed frontier; refusing review");
-    process.exit(3);
-  }
-  const candidate = EXACT_SUCCESSOR_REVIEW_MODE ? sheet.items?.[EXACT_SUCCESSOR_ALLOCATION_ID]?.candidates?.find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID) : null;
-  const artifactPath = candidate?.mediaType === "video" ? candidate?.localStrip : candidate?.mediaType === "audio" ? candidate?.localWaveform : candidate?.localPreview;
-  const artifactFile = artifactPath ? path.resolve(ROOT, artifactPath) : null;
-  const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || candidate?.artifactHash || candidate?.contentHash || "").toLowerCase();
-  if (EXACT_SUCCESSOR_REVIEW_MODE && (!candidate || !artifactFile || !fs.existsSync(artifactFile) || !/^[a-f0-9]{64}$/.test(artifactHash) || sha256File(artifactFile).toLowerCase() !== artifactHash || String(matches[0].artifactHash || "").toLowerCase() !== artifactHash)) {
-    console.error("llm_review_media: exact successor candidate/artifact tuple is missing or hash-drifted; refusing review");
-    process.exit(3);
-  }
-  exactFrontierMarker = {...frontier, mode: "exact-successor", reviewScope: "targeted-source-replenishment"};
-  if (EXACT_SUCCESSOR_REVIEW_MODE) {
-    exactFrontierPairs.push({name: EXACT_SUCCESSOR_ALLOCATION_ID, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: String(matches[0].sourceWorkId || EXACT_SUCCESSOR_SOURCE_WORK_ID), reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, reviewAdmissibilityContractSha256: matches[0].reviewAdmissibilityContractSha256, reviewAdmissibilityManifest: matches[0].reviewAdmissibilityManifest, reviewExecutionContractSha256: matches[0].reviewExecutionContractSha256, reviewExecutionManifest: matches[0].reviewExecutionManifest, selectionProjectionSha256: matches[0].selectionProjectionSha256, selectionProjectionManifest: matches[0].selectionProjectionManifest, artifactHash, source: "s15-deficiency-successor"});
-    sparseFrontierNames.add(EXACT_SUCCESSOR_ALLOCATION_ID);
-    sparseFrontierIdsByName.set(EXACT_SUCCESSOR_ALLOCATION_ID, [EXACT_SUCCESSOR_CANDIDATE_ID]);
-    shortlistByName[EXACT_SUCCESSOR_ALLOCATION_ID] = [EXACT_SUCCESSOR_CANDIDATE_ID];
-  } else {
-    for (const row of matches) {
-      const current = sheet.items?.[row.allocationId]?.candidates?.find(item => String(item?.id) === String(row.candidateId));
-      const currentPath = current?.mediaType === "video" ? current?.localStrip : current?.localPreview;
-      const currentFile = currentPath ? path.resolve(ROOT, currentPath) : null;
-      const currentHash = String(current?.reviewEvidence?.artifactSha256 || current?.artifactHash || current?.contentHash || "").toLowerCase();
-      if (!currentFile || !fs.existsSync(currentFile) || !/^[a-f0-9]{64}$/.test(currentHash) || sha256File(currentFile).toLowerCase() !== currentHash || String(row.artifactHash || "").toLowerCase() !== currentHash) {
-        console.error("llm_review_media: exact successor solver frontier contains a foreign or hash-drifted candidate"); process.exit(3);
-      }
-      exactFrontierPairs.push({name: String(row.allocationId), allocationId: String(row.allocationId), candidateId: String(row.candidateId), sourceWorkId: String(row.sourceWorkId || ""), reviewContract: String(row.reviewContract || "media-review-v4"), reviewAdmissibilityContractSha256: row.reviewAdmissibilityContractSha256, reviewAdmissibilityManifest: row.reviewAdmissibilityManifest, reviewExecutionContractSha256: row.reviewExecutionContractSha256, reviewExecutionManifest: row.reviewExecutionManifest, selectionProjectionSha256: row.selectionProjectionSha256, selectionProjectionManifest: row.selectionProjectionManifest, artifactHash: currentHash, source: "s15-deficiency-successor"});
-    }
-  }
-  FRONTIER_ONLY = true;
-}
 if (VERIFIER_REPAIR_ONLY_ARG) {
   // The generated repair order is a self-contained exact frontier. Do not consult
   // frontier_expansion.json or action_window_recovery.json in this mode: those files describe
@@ -793,7 +634,7 @@ if (VERIFIER_REPAIR_ONLY_ARG) {
     if (!current.includes(candidateId)) shortlistByName[name] = [...current, candidateId];
   }
 }
-if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
     exactFrontierMarker = marker;
@@ -802,7 +643,7 @@ if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && f
     }
   } catch { /* malformed marker remains inert */ }
 }
-if (!EXACT_SUCCESSOR_BOUNDARY && TARGETED_SOURCE_REPLENISHMENT_ONLY && targetedSourceMarker) {
+if (TARGETED_SOURCE_REPLENISHMENT_ONLY && targetedSourceMarker) {
   for (const name of sparseFrontierNames) {
     const record = sheet.items?.[name];
     const ids = Array.isArray(targetedSourceMarker.candidateIdsByName?.[name])
@@ -819,7 +660,7 @@ if (!EXACT_SUCCESSOR_BOUNDARY && TARGETED_SOURCE_REPLENISHMENT_ONLY && targetedS
     process.exit(3);
   }
 }
-if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.existsSync(FRONTIER_REQUEST)) {
+if (!VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.existsSync(FRONTIER_REQUEST)) {
   try {
     const frontier = read(FRONTIER_REQUEST);
     if (frontier.schemaVersion === 1 && frontier.batchHash === sheet.batchHash && (!frontier.episode || frontier.episode === EP) && Array.isArray(frontier.pairs)) {
@@ -829,7 +670,7 @@ if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_R
         if ((ASSIGNMENT_ACTION_ONLY || RECONCILIATION_ONLY) && !sparseFrontierNames.has(name)) continue;
         const record = byName.get(name);
         if (!record || !candidateId || !Array.isArray(record.candidates) || !record.candidates.some(candidate => candidate?.id === candidateId)) continue;
-        exactFrontierPairs.push({name, allocationId: name, candidateId, source: "frontier_expansion"});
+        exactFrontierPairs.push({name, allocationId: name, candidateId, sourceWorkId: String(pair?.sourceWorkId || ""), source: "frontier_expansion"});
         sparseFrontierNames.add(name);
         const ids = sparseFrontierIdsByName.get(name) || [];
         if (!ids.includes(candidateId)) ids.push(candidateId);
@@ -840,7 +681,7 @@ if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_R
     }
   } catch { /* malformed/stale requests remain inert; the normal review frontier will regenerate them */ }
 }
-if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(path.join(REVIEW_DIR, "action_window_recovery.json"))) {
+if (!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(path.join(REVIEW_DIR, "action_window_recovery.json"))) {
   try {
     const action = read(path.join(REVIEW_DIR, "action_window_recovery.json"));
     if (action.schemaVersion === 1 && action.batchHash === sheet.batchHash && (!action.episode || action.episode === EP) && Array.isArray(action.rows)) {
@@ -1158,7 +999,7 @@ async function runMediaReviewTask(input) {
   const freeFirstOnly = input.freeFirstOnly === true;
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
-  if ((EXACT_SUCCESSOR_BOUNDARY || RESTORED_RESIDUAL_MODE) && input?.routeProvenance?.dispatchSeal) {
+  if (input?.routeProvenance?.dispatchSeal) {
     const summary = readS15DispatchSummary();
     const units = Array.isArray(input.routeProvenance.reviewUnits) ? input.routeProvenance.reviewUnits : [];
     const valid = Boolean(summary && units.length && units.every(unit => (summary.units || []).some(row => String(row?.allocationId || "") === String(unit?.allocationId || "") && String(row?.candidateId || "") === String(unit?.candidateId || "") && String(row?.sourceWorkId || "") === String(unit?.sourceWorkId || "") && String(row?.reviewContract || "media-review-v4") === String(unit?.reviewContract || "media-review-v4") && String(row?.artifactHash || "").toLowerCase() === String(unit?.artifactHash || "").toLowerCase())));
@@ -1449,42 +1290,6 @@ try {
   console.error(`llm_review_media: refusing malformed/foreign verifier exclusion state (${error.message})`);
   process.exit(3);
 }
-// An exact solver continuation is a merge against the durable parent assignment, never a
-// frontier-only replacement. The supervisor binds this projection in the successor manifest;
-// reload and verify it before any scoring/reducer code can mutate selection state.
-let exactParentSelectionDoc = null;
-if (EXACT_SUCCESSOR_SOLVER_MODE) {
-  const parentRelative = EXACT_SUCCESSOR_PARENT_SELECTIONS_PATH || "assets/history/_review/selections.json";
-  const parentFile = path.resolve(ROOT, parentRelative);
-  const rootPath = path.resolve(ROOT);
-  if ((parentFile !== rootPath && !parentFile.startsWith(`${rootPath}${path.sep}`)) || parentFile !== path.resolve(SELECTIONS) || !fs.existsSync(parentFile)) {
-    console.error("llm_review_media: exact solver parent assignment path is foreign or missing");
-    process.exit(3);
-  }
-  if (!EXACT_SUCCESSOR_RECONCILIATION_MODE && !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_PARENT_ASSIGNMENT_SHA256)) {
-    console.error("llm_review_media: exact solver parent assignment hash is missing or malformed");
-    process.exit(3);
-  }
-  if (EXACT_SUCCESSOR_RECONCILIATION_MODE && !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_PARENT_SELECTIONS_SHA256)) {
-    console.error("llm_review_media: exact parent reconciliation requires the immutable parent selections proof hash");
-    process.exit(3);
-  }
-  try { exactParentSelectionDoc = read(parentFile); } catch (error) {
-    console.error(`llm_review_media: exact solver parent assignment is unreadable (${error.message})`);
-    process.exit(3);
-  }
-  if (String(exactParentSelectionDoc?.batchHash || "").toLowerCase() !== String(sheet.batchHash || "").toLowerCase() ||
-      (!EXACT_SUCCESSOR_RECONCILIATION_MODE && s15ExactParentAssignmentSha256(exactParentSelectionDoc) !== EXACT_SUCCESSOR_PARENT_ASSIGNMENT_SHA256)) {
-    console.error("llm_review_media: exact solver parent assignment hash or batch identity mismatch");
-    process.exit(3);
-  }
-}
-// RESUMABLE FRONTIER CHECKPOINT (2026-08-15). An interrupted --all run must not throw away the
-// beat verdicts it already flushed: doing so re-hashes/re-reads the entire batch and can retransmit
-// uncached media on every restart. The immutable batch hash already binds the producer run, so use
-// that binding directly rather than trusting a duplicated producerRunId field in selections.json.
-// Any changed plan, producer, prompt/rubric, or schema deliberately starts a fresh frontier. The
-// final verifier still checks every row and selection.
 const resumableFrontier = ALL &&
   selectionDoc.batchHash === sheet.batchHash &&
   selectionDoc.candidateVerdicts && typeof selectionDoc.candidateVerdicts === "object";
@@ -1516,36 +1321,20 @@ if (ALL && !resumableFrontier) {
 // broad candidate reservoir) by the scoring path below.
 let exactReviewScope = null;
 if (FRONTIER_ONLY) {
-  const summary = RESTORED_RESIDUAL_MODE
-    ? restoredResidualExecution.summary
-    : EXACT_SUCCESSOR_BOUNDARY
-    ? {status: "read-only-plan", episode: EP, stage: "S15", batchHash: sheet.batchHash, units: exactFrontierPairs.map(pair => ({allocationIds: [pair.allocationId], allocationId: pair.allocationId, candidateId: pair.candidateId, sourceWorkId: pair.sourceWorkId, artifactHash: pair.artifactHash, reviewContract: pair.reviewContract, capability: "image-semantic", modality: "image"}))}
-    : readS15DispatchSummary();
+  const summary = readS15DispatchSummary();
   const marker = exactFrontierMarker;
-  exactReviewScope = RESTORED_RESIDUAL_MODE
-    ? (() => {
-      const pairs = exactFrontierPairs.map(pair => ({...pair, capability: restoredResidualExecution.summary.units[0].capability, modality: restoredResidualExecution.summary.units[0].modality, unitKey: `${pair.allocationId}\0${pair.candidateId}\0${pair.sourceWorkId || ""}\0${pair.reviewContract}\0${pair.artifactHash}`}));
-      return {ok: true, episode: EP, stage: "S15", batchHash: sheet.batchHash, recoveryId: "", frontierDigest: restoredResidualExecution.executionIdentity, activePairs: pairs, evidencePairs: [], excludedPairs: [], skippedPairs: [], idsByName: new Map([[pairs[0].name, [pairs[0].candidateId]]]), hydrationIdsByName: new Map(), missingUnitKeys: new Set(pairs.map(pair => pair.unitKey)), counts: {sealedPairs: 1, activeMissingUnits: 1, evidenceBearingUnits: 0, imageMissingUnits: pairs[0].modality === "video" ? 0 : 1, temporalMissingUnits: pairs[0].modality === "video" ? 1 : 0, excludedUnits: 0}};
-    })()
-    : EXACT_SUCCESSOR_BOUNDARY
-    ? (() => {
-      const pairs = exactFrontierPairs;
-      const idsByName = new Map([...new Set(pairs.map(pair => pair.name))].map(name => [name, pairs.filter(pair => pair.name === name).map(pair => pair.candidateId)]));
-      const activePairs = pairs.map(pair => ({...pair, capability: marker.rows?.find(row => String(row.allocationId) === pair.allocationId && String(row.candidateId) === pair.candidateId && String(row.sourceWorkId || "") === String(pair.sourceWorkId || ""))?.mediaType === "video" ? "temporal-video-review" : "image-semantic", modality: marker.rows?.find(row => String(row.allocationId) === pair.allocationId && String(row.candidateId) === pair.candidateId && String(row.sourceWorkId || "") === String(pair.sourceWorkId || ""))?.mediaType === "video" ? "video" : "image", unitKey: `${pair.allocationId}\0${pair.candidateId}\0${pair.sourceWorkId || ""}\0${pair.reviewContract}\0${pair.artifactHash}` }));
-      return {ok: true, episode: EP, stage: "S15", batchHash: sheet.batchHash, recoveryId: marker.recoveryId, frontierDigest: marker.frontierDigest, activePairs, evidencePairs: [], excludedPairs: [], skippedPairs: [], idsByName, hydrationIdsByName: new Map(), missingUnitKeys: new Set(activePairs.map(pair => pair.unitKey)), counts: {sealedPairs: activePairs.length, activeMissingUnits: activePairs.length, evidenceBearingUnits: 0, imageMissingUnits: activePairs.filter(pair => pair.modality !== "video").length, temporalMissingUnits: activePairs.filter(pair => pair.modality === "video").length, excludedUnits: 0}};
-    })()
-    : sealS15MissingReviewScope({
-      summary,
-      episode: EP,
-      stage: "S15",
-      batchHash: sheet.batchHash,
-      recoveryId: marker?.recoveryId,
-      frontierDigest: marker?.frontierDigest,
-      pairs: exactFrontierPairs,
-      verifierExclusions: selectionDoc.verifierExclusions,
-    });
+  exactReviewScope = sealS15MissingReviewScope({
+    summary,
+    episode: EP,
+    stage: "S15",
+    batchHash: sheet.batchHash,
+    recoveryId: marker?.recoveryId,
+    frontierDigest: marker?.frontierDigest,
+    pairs: exactFrontierPairs,
+    verifierExclusions: selectionDoc.verifierExclusions,
+  });
   if (!exactReviewScope.ok) {
-    console.error(`llm_review_media: refusing unsealed exact S15 frontier (${exactReviewScope.reason || exactReviewScope.errorClass})`);
+    console.error(`llm_review_media: refusing unsealed S15 frontier (${exactReviewScope.reason || exactReviewScope.errorClass})`);
     process.exit(3);
   }
   const missingSummaryUnits = (summary.units || []).filter(unit => !Array.isArray(unit?.evidenceSources) || unit.evidenceSources.length === 0).length;
@@ -1553,21 +1342,15 @@ if (FRONTIER_ONLY) {
     console.error(`llm_review_media: sealed S15 frontier has no pair rows for ${missingSummaryUnits} missing review unit(s); refusing broad fallback`);
     process.exit(3);
   }
-  console.error(`llm_review_media: sealed exact S15 scope ${exactReviewScope.counts.activeMissingUnits} missing unit(s) (${exactReviewScope.counts.imageMissingUnits} image, ${exactReviewScope.counts.temporalMissingUnits} temporal); skipped ${exactReviewScope.counts.evidenceBearingUnits} evidence-bearing and ${exactReviewScope.counts.excludedUnits || 0} canonically rejected unit(s) provider-free`);
+  console.error(`llm_review_media: sealed S15 scope ${exactReviewScope.counts.activeMissingUnits} missing unit(s) (${exactReviewScope.counts.imageMissingUnits} image, ${exactReviewScope.counts.temporalMissingUnits} temporal); skipped ${exactReviewScope.counts.evidenceBearingUnits} evidence-bearing and ${exactReviewScope.counts.excludedUnits || 0} canonically rejected unit(s) provider-free`);
 }
 // A verifier-repair continuation may target a hash-bound row that is already present in the
 // resumable checkpoint but failed the independent winner contract. Do not delete that historical
 // row: the canonical exact-edge exclusion state below removes it from every solver graph while
 // preserving the raw/current evidence for audit and explicit same-unit supersession.
 const exactDispatchSummaryPathForSeal = exactReviewScope
-  ? (VERIFIER_REPAIR_ONLY_ARG
-    ? String(verifierRepairPlan.dispatchSummaryPath || "")
-    : RESTORED_RESIDUAL_MODE
-      ? restoredResidualExecution.seal.path
-    : EXACT_SUCCESSOR_BOUNDARY
-      ? String(exactFrontierMarker?.inferenceRouteSealPath || EXACT_SUCCESSOR_FRONTIER_PATH)
-      : "build/runtime/maintenance/s15_exact_dispatch_summary.json")
-  : "";
+  ? path.relative(ROOT, VERIFIER_REPAIR_ONLY_ARG ? S15_VERIFIER_REPAIR_SUMMARY_FILE : S15_DISPATCH_SUMMARY_FILE)
+  : null;
 const exactDispatchSummaryForSeal = exactDispatchSummaryPathForSeal
   ? (() => { try { return read(path.resolve(ROOT, exactDispatchSummaryPathForSeal)); } catch { return null; } })()
   : null;
@@ -1589,36 +1372,6 @@ const exactDispatchSeal = exactReviewScope ? {
   candidateBatchPath: exactDispatchSummaryForSeal?.candidateBatchPath || null,
   candidateBatchSha256: exactDispatchSummaryForSeal?.candidateBatchSha256 || null,
 } : null;
-function exactSuccessorDispatchUnitValid(name, candidate) {
-  if (!EXACT_SUCCESSOR_BOUNDARY) return true;
-  const summary = readS15DispatchSummary();
-  if (!summary) return false;
-  const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || candidate?.artifactHash || candidate?.contentHash || "").toLowerCase();
-  const contract = String(exactDispatchUnitFor(name, candidate)?.reviewContract || EXACT_SUCCESSOR_REVIEW_CONTRACT);
-  const sourceWorkId = String(exactDispatchUnitFor(name, candidate)?.sourceWorkId || EXACT_SUCCESSOR_SOURCE_WORK_ID || "");
-  const unit = (summary.units || []).find(row => String(row?.allocationId || "") === String(name) && String(row?.candidateId || "") === String(candidate?.id || "") && String(row?.sourceWorkId || "") === sourceWorkId && String(row?.reviewContract || "media-review-v4") === contract && String(row?.artifactHash || "").toLowerCase() === artifactHash);
-  if (!unit) return false;
-  const capability = String(unit.capability || (unit.modality === "video" ? "temporal-video-review" : "image-semantic"));
-  const route = summary.routing?.[capability];
-  const selected = String(route?.selected || "");
-  const adapter = selected.includes("direct") ? route?.directQualifiedAdapter : route?.omniRoute;
-  const provider = String(adapter?.actualResolvedProvider || adapter?.provider || "").trim().toLowerCase();
-  const model = String(adapter?.actualResolvedModel || adapter?.model || "").trim();
-  const fingerprint = String(adapter?.actualQualificationFingerprint || adapter?.qualificationFingerprint || "").trim();
-  const expectedProvider = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_PROVIDER || EXACT_SUCCESSOR_INFERENCE_PROVIDER || "").trim().toLowerCase();
-  const expectedModel = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_MODEL || EXACT_SUCCESSOR_INFERENCE_MODEL || "").trim();
-  const expectedFingerprint = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_FINGERPRINT || EXACT_SUCCESSOR_INFERENCE_QUALIFICATION_FINGERPRINT || "").trim();
-  const adapterContract = String(adapter?.adapterContractVersion || adapter?.contract || route?.contract || "").trim();
-  const expectedAdapterContract = String(unit?.inferenceAdapterContractVersion || unit?.adapterContractVersion || route?.adapterContractVersion || route?.contract || "").trim();
-  const bucket = String(adapter?.actualProviderProjectKeyBucket || adapter?.providerProjectKeyBucket || "").trim();
-  const expectedBucket = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET || EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET || "").trim();
-  const allowedBuckets = Array.isArray(route?.allowedProviderProjectKeyBuckets)
-    ? route.allowedProviderProjectKeyBuckets.map(value => String(value || "").trim()).filter(Boolean)
-    : [];
-  const rotatingBucketRoute = String(route?.rotationOwner || "").trim() === "direct-gemini-adapter";
-  const bucketMatches = rotatingBucketRoute ? allowedBuckets.includes(bucket) : (!expectedBucket || bucket === expectedBucket);
-  return provider && model && provider === expectedProvider && model === expectedModel && (!expectedFingerprint || fingerprint === expectedFingerprint) && bucketMatches && (!expectedAdapterContract || adapterContract === expectedAdapterContract) && String(unit.sourceWorkId || "") === sourceWorkId;
-}
 const exactDispatchUnitFor = (name, candidate) => {
   if (!exactReviewScope) return null;
   const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
@@ -1629,7 +1382,7 @@ const exactDispatchUnitFor = (name, candidate) => {
   // unique allocation/candidate/artifact/contract tuple, and fail closed when that tuple is
   // absent or ambiguous.  A candidate-provided sourceWorkId remains an additional constraint,
   // never a replacement for the sealed row.
-  const requestedSourceWorkId = String(candidate?.sourceWorkId || (EXACT_SUCCESSOR_REVIEW_MODE ? EXACT_SUCCESSOR_SOURCE_WORK_ID : ""));
+  const requestedSourceWorkId = String(candidate?.sourceWorkId || "");
   const matches = exactReviewScope.activePairs.filter(pair =>
     pair.name === name
       && pair.candidateId === candidateId
@@ -2154,7 +1907,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
 // Review exactly ONE candidate and return its scored result -- never picks, just reports.
   async function reviewCandidate(name, record, candidate, precomputed = null, options = {}) {
     const exactDispatchUnit = exactDispatchUnitFor(name, candidate);
-    if (exactReviewScope && !exactDispatchUnit && !EXACT_SUCCESSOR_RECONCILIATION_MODE) {
+    if (exactReviewScope && !exactDispatchUnit) {
       return {ok: false, candidate, fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: `candidate ${candidate.id} is not an active hash-bound unit in the sealed S15 continuation`};
     }
     const priorVerdict = (selectionDoc.candidateVerdicts?.[name] || []).find(row => String(row?.id || "") === String(candidate?.id || "") && String(row?.contentHash || "").toLowerCase() === String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase());
@@ -2191,16 +1944,13 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   const sealedArtifactHash = String(exactDispatchUnit?.artifactHash || candidate?.reviewEvidence?.artifactSha256 || contentSha256).toLowerCase();
   const reviewUnitIdentity = reviewUnitIdentityFor({name, record, candidate, exactUnit: exactDispatchUnit});
   if (!reviewUnitIdentity.ok) return {ok: false, candidate, fallback: true, retryable: false, errorClass: reviewUnitIdentity.errorClass, error: reviewUnitIdentity.error};
-  if (EXACT_SUCCESSOR_REVIEW_MODE && !exactSuccessorDispatchUnitValid(name, candidate)) {
-    return {ok: false, candidate, fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "exact successor dispatch summary is missing or does not contain this hash-bound review unit"};
-  }
-  const reviewContractSha256 = options.reviewContractSha256 || REVIEW_CONTRACT_SHA256;
+    const reviewContractSha256 = options.reviewContractSha256 || REVIEW_CONTRACT_SHA256;
   const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256})).digest("hex");
   // The restored plan already subtracted every admissible hash-bound row. Its remaining units are
   // fresh-inference work, so checkpoint/ledger reuse is both unnecessary and unsafe: it could
   // resurrect the stale provenance that made the unit remain missing. Re-admission happens only
   // after the exact provider response passes the sealed resolved-identity check below.
-  let ledgerHit = RESTORED_RESIDUAL_MODE ? null : lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
+  let ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
   let transportContextRecovery = false;
   let promptRecovery = false;
   if (!ledgerHit && options.transportRecovery === true) {
@@ -2728,14 +2478,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
     recordVerifierSupersession({name, candidate, evidence: {admissible: true, artifactHash: contentSha256, reviewContract: verifierReviewContractFor(name, candidate), evidenceHash: result?.rawResponseHash || null}});
   }
   const { weighted, passesFloor, passesTolerance } = scoreCandidate(parsed.scorecard, candidate.mediaType);
-  if (RESTORED_RESIDUAL_MODE) {
-    validateS15RestoredResidualVerdict({
-      execution: restoredResidualExecution,
-      reviewVerdict: {id:candidate.id,contentHash:sealedArtifactHash,reviewContract:exactDispatchUnit.reviewContract,reviewAdmissibilityContractSha256:reviewUnitIdentity.reviewAdmissibilityContractSha256,reviewExecutionContractSha256:reviewUnitIdentity.reviewExecutionContractSha256,selectionProjectionSha256:reviewUnitIdentity.selectionProjectionSha256,selection},
-      reviewSelection: selection,
-    });
-  }
-  // Persist the verdict for reuse by a future beat with the SAME requirements against this SAME
+    // Persist the verdict for reuse by a future beat with the SAME requirements against this SAME
   // candidate (intentSignature binds provider+id/content-hash to mediaType+mustShow+mustAvoid) --
   // never blocks or fails this review if the write itself has trouble.
   recordLedgerVerdict(ROOT, {
@@ -2891,7 +2634,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
     const checkpointWindowValid = exactReviewScope
       ? reviewWindowValidForCapability(record, candidate.mediaType, storedSelection || stored, candidate.duration, checkpointUnit?.capability === "temporal-video-review")
       : checkpointWindowValidBase;
-    const checkpoint = !RESTORED_RESIDUAL_MODE && !LEDGER_RECONCILE_ONLY && stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
+    const checkpoint = !LEDGER_RECONCILE_ONLY && stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
       Number.isFinite(Number(stored.weighted)) && stored.scorecard && typeof stored.scorecard === "object" &&
       typeof stored.passesFloor === "boolean" && typeof stored.passesTolerance === "boolean" &&
       checkpointPromptMatches &&
@@ -3227,187 +2970,6 @@ const flush = () => {
 // spend the same provider call again.  Persist only the canonical verifier-exclusion projection;
 // preserve the raw ledger verdict and every unrelated selection/assignment field, and use a
 // compare-and-swap on selections.json so a concurrent owner cannot be silently overwritten.
-const persistExactSemanticMiss = ({name, candidate, reviewVerdict, reviewSelection} = {}) => {
-  if (!RESTORED_RESIDUAL_MODE && !EXACT_SUCCESSOR_REVIEW_MODE) return false;
-  const exactUnit = exactDispatchUnitFor(name, candidate);
-  if (!exactUnit) throw new Error("exact semantic miss is missing its sealed review unit");
-  if (reviewVerdict?.passesFloor !== false || reviewVerdict?.passesTolerance !== false) return false;
-  const reviewInputSha256 = lowerText(reviewVerdict?.reviewInputSha256 || reviewSelection?.reviewInputSha256);
-  if (!/^[a-f0-9]{64}$/.test(reviewInputSha256)) throw new Error("exact semantic miss is missing its reviewInputSha256");
-  const identity = {
-    allocationId: String(exactUnit.allocationId || name),
-    candidateId: String(exactUnit.candidateId || candidate?.id || ""),
-    sourceWorkId: String(exactUnit.sourceWorkId || ""),
-    artifactHash: String(exactUnit.artifactHash || candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase(),
-    reviewContract: String(exactUnit.reviewContract || ""),
-  };
-  if (!identity.allocationId || !identity.candidateId || !/^[a-f0-9]{64}$/.test(identity.artifactHash) || !identity.reviewContract) {
-    throw new Error("exact semantic miss has incomplete sealed edge identity");
-  }
-  if (!fs.existsSync(SELECTIONS)) throw new Error("exact semantic miss cannot persist without selections.json");
-  const beforeHash = sha256File(SELECTIONS).toLowerCase();
-  let current;
-  try { current = read(SELECTIONS); } catch (error) { throw new Error(`exact semantic miss selections projection is unreadable (${error.message})`); }
-  if (String(current?.episode || EP) !== String(EP) || String(current?.batchHash || "").toLowerCase() !== String(sheet.batchHash || "").toLowerCase()) {
-    throw new Error("exact semantic miss selections projection is foreign or stale");
-  }
-  const currentExclusions = normalizeS15VerifierExclusionState(current.verifierExclusions, {episode: EP, batchHash: sheet.batchHash});
-  if (isS15VerifierEdgeExcluded(currentExclusions, identity)) {
-    selectionDoc.verifierExclusions = currentExclusions;
-    return false;
-  }
-  const authoredBy = reviewSelection?.authoredBy || reviewSelection?.authoritativeAuthoredBy || null;
-  const reason = String(reviewVerdict?.reason || reviewSelection?.reason || "candidate did not clear the exact semantic review floor").trim();
-  const nextExclusions = recordS15VerifierRejection(currentExclusions, {
-    identity,
-    reason: "semantic-miss",
-    errors: [reason],
-    evidence: {
-      reviewInputSha256,
-      artifactHash: identity.artifactHash,
-      reviewContract: identity.reviewContract,
-      provider: authoredBy?.actualResolvedProvider || authoredBy?.provider,
-      model: authoredBy?.actualResolvedModel || authoredBy?.model,
-      qualificationFingerprint: authoredBy?.actualQualificationFingerprint || authoredBy?.qualificationFingerprint,
-      providerProjectKeyBucket: authoredBy?.actualProviderProjectKeyBucket || authoredBy?.providerProjectKeyBucket,
-      adapterContractVersion: authoredBy?.adapterContractVersion,
-    },
-    recordedAt: new Date().toISOString(),
-    source: "llm_review_media.s15-exact-semantic-miss",
-  });
-  if (sha256File(SELECTIONS).toLowerCase() !== beforeHash) throw new Error("exact semantic miss selections projection changed before CAS");
-  const next = {...current, verifierExclusions: nextExclusions};
-  const temp = `${SELECTIONS}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`);
-  let lastError = null;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    try { fs.renameSync(temp, SELECTIONS); lastError = null; break; }
-    catch (error) {
-      lastError = error;
-      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error?.code) || attempt === 4) break;
-      sleep(25 * (attempt + 1));
-    }
-  }
-  if (lastError) {
-    try { fs.rmSync(temp, {force: true}); } catch {}
-    throw lastError;
-  }
-  selectionDoc.verifierExclusions = nextExclusions;
-  return true;
-};
-
-const edgeKeyForSidecar = row => [String(row?.allocationId || ""), String(row?.candidateId || ""), String(row?.sourceWorkId || ""), String(row?.artifactHash || "").toLowerCase(), String(row?.reviewContract || "media-review-v4")].join("\0");
-
-const writeRestoredResidualVerdict = ({reviewVerdict, reviewSelection}) => {
-  if (!RESTORED_RESIDUAL_MODE) return;
-  const sealedUnit = restoredResidualExecution?.summary?.units?.[0];
-  if (!sealedUnit || String(reviewVerdict?.sourceWorkId || "") !== String(sealedUnit.sourceWorkId || "")
-    || String(reviewSelection?.sourceWorkId || "") !== String(sealedUnit.sourceWorkId || "")
-    || String(reviewVerdict?.reviewAdmissibilityContractSha256 || "").toLowerCase() !== String(sealedUnit.reviewAdmissibilityContractSha256 || "").toLowerCase()
-    || String(reviewVerdict?.reviewExecutionContractSha256 || "").toLowerCase() !== String(sealedUnit.reviewExecutionContractSha256 || "").toLowerCase()
-    || String(reviewVerdict?.selectionProjectionSha256 || "").toLowerCase() !== String(sealedUnit.selectionProjectionSha256 || "").toLowerCase()) {
-    throw new Error("restored residual verdict projection is missing or mismatched sealed unit identity");
-  }
-  const {unit,expected,actualProvider,actualModel,fingerprint,bucket} = validateS15RestoredResidualVerdict({execution:restoredResidualExecution,reviewVerdict,reviewSelection});
-  const target = path.resolve(ROOT, RESTORED_RESIDUAL_VERDICT_PATH);
-  if (target === ROOT || !target.startsWith(`${ROOT}${path.sep}`)) throw new Error("restored residual verdict path escapes project");
-  fs.mkdirSync(path.dirname(target), {recursive: true});
-  const reviewInputSha256 = String(reviewVerdict?.reviewInputSha256 || reviewSelection?.reviewInputSha256 || "").trim().toLowerCase();
-  if (!/^[a-f0-9]{64}$/.test(reviewInputSha256)) throw new Error("restored residual verdict is missing the exact reviewInputSha256 needed for ledger hydration");
-  const value = {schemaVersion:1,kind:"s15-restored-residual-review-verdict-v1",admissible:true,episode:EP,planIdentity:restoredResidualExecution.plan.planIdentity,executionIdentity:restoredResidualExecution.executionIdentity,allocationId:unit.allocationId,candidateId:unit.candidateId,sourceWorkId:String(unit.sourceWorkId || ""),artifactHash:unit.artifactHash,reviewContract:unit.reviewContract,reviewAdmissibilityContractSha256:unit.reviewAdmissibilityContractSha256,reviewExecutionContractSha256:unit.reviewExecutionContractSha256,selectionProjectionSha256:unit.selectionProjectionSha256,reviewInputSha256,requestedCapability:expected.requestedCapability,route:expected.routeId,requestedProvider:expected.requestedProvider,requestedModel:expected.requestedModel,actualResolvedProvider:actualProvider,actualResolvedModel:actualModel,qualificationFingerprint:fingerprint,providerProjectKeyBucket:bucket,selection:reviewSelection,verdict:{...reviewVerdict,reviewInputSha256}};
-  const temp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(temp, target);
-  const parentSnapshotPath = process.env.S15_EXACT_PARENT_SNAPSHOT_PATH || "assets/history/_review/s15_parent_assignment_snapshot.v1.json";
-  const receiptPath = process.env.S15_RESTORED_RESIDUAL_HYDRATION_RECEIPT_PATH
-    || `build/runtime/maintenance/s15_restored_residual_hydration_receipt.${String(unit.allocationId).replace(/[^a-zA-Z0-9_.-]/g, "_")}.json`;
-  const expectedSelectionsSHA = sha256File(SELECTIONS);
-  persistAdmittedS15RestoredResidualVerdict({
-    root: ROOT,
-    execution: restoredResidualExecution,
-    reviewVerdict: {...reviewVerdict, reviewInputSha256},
-    reviewSelection,
-    reviewInputSha256,
-    sourceSidecarPath: path.relative(ROOT, target).replaceAll("\\", "/"),
-    sourceSidecarSha256: sha256File(target),
-    parentSnapshotPath,
-    parentSnapshotSha256: sha256File(path.resolve(ROOT, parentSnapshotPath)),
-    planPath: restoredResidualExecution.summary.parentPlanPath,
-    planSha256: restoredResidualExecution.summary.parentPlanSha256,
-    selectionsPath: path.relative(ROOT, SELECTIONS).replaceAll("\\", "/"),
-    expectedSelectionsSHA,
-    receiptPath,
-  });
-};
-
-// The exact successor supervisor consumes immutable sidecars, not stdout or a broad
-// selections.json projection.  These files are emitted only when the caller supplied
-// the sealed successor tuple/path and retain the resolved reviewer identity.
-const writeExactSuccessorSidecars = ({reviewVerdict = null, reviewSelection = null} = {}) => {
-  if (!EXACT_SUCCESSOR_REVIEW_MODE && !EXACT_SUCCESSOR_SOLVER_MODE) return;
-  const writeAtomic = (relative, value) => {
-    if (!relative) throw new Error("exact successor sidecar path is missing");
-    const target = path.resolve(ROOT, relative);
-    if (target !== ROOT && !target.startsWith(`${ROOT}${path.sep}`)) throw new Error("exact successor sidecar path escapes the project");
-    fs.mkdirSync(path.dirname(target), {recursive: true});
-    const temp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-    fs.renameSync(temp, target);
-  };
-  if (EXACT_SUCCESSOR_REVIEW_MODE) {
-    const candidate = sheet.items?.[EXACT_SUCCESSOR_ALLOCATION_ID]?.candidates?.find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID);
-    // Exact per-unit review has no global assignment yet.  The current semantic verdict is the
-    // authoritative selection evidence for this sidecar; selectionDoc.items remains untouched until
-    // the ordinary whole-episode solver path runs.  A caller may pass the just-scored row explicitly
-    // so a stale legacy checkpoint cannot masquerade as the current provider verdict.
-    const storedVerdict = (selectionDoc.candidateVerdicts?.[EXACT_SUCCESSOR_ALLOCATION_ID] || []).find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row?.contentHash || "").toLowerCase() === String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase());
-    const verdict = reviewVerdict || storedVerdict;
-    const selection = reviewSelection || verdict?.selection || selectionDoc.items?.[EXACT_SUCCESSOR_ALLOCATION_ID] || null;
-    const authoredBy = selection?.authoritativeAuthoredBy || selection?.authoredBy || null;
-    const routeProvenance = authoredBy?.routeProvenance && typeof authoredBy.routeProvenance === "object" ? authoredBy.routeProvenance : {};
-    const exactUnit = exactReviewScope?.activePairs?.find(row => String(row?.allocationId) === EXACT_SUCCESSOR_ALLOCATION_ID && String(row?.candidateId) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row?.sourceWorkId || "") === EXACT_SUCCESSOR_SOURCE_WORK_ID);
-    const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
-    const requestedCapability = String(authoredBy?.requestedCapability || routeProvenance.requestedCapability || exactUnit?.capability || "").trim();
-    const requestedRoute = String(EXACT_SUCCESSOR_INFERENCE_ROUTE || routeProvenance.routeId || authoredBy?.routeId || "").trim();
-    const authoredRoute = String(routeProvenance.routeId || authoredBy?.routeId || "").trim();
-    const requestedProvider = String(authoredBy?.requestedProvider || routeProvenance.requestedProvider || "").trim().toLowerCase();
-    const requestedModel = String(authoredBy?.requestedModel || routeProvenance.requestedModel || "").trim();
-    const actualProvider = String(authoredBy?.actualResolvedProvider || authoredBy?.actualProvider || authoredBy?.provider || "").trim().toLowerCase();
-    const actualModel = String(authoredBy?.actualResolvedModel || authoredBy?.actualModel || authoredBy?.model || "").trim();
-    const actualFingerprint = String(authoredBy?.actualQualificationFingerprint || routeProvenance.actualQualificationFingerprint || authoredBy?.qualificationFingerprint || routeProvenance.qualificationFingerprint || "").trim();
-    const actualBucket = String(authoredBy?.actualProviderProjectKeyBucket || routeProvenance.actualProviderProjectKeyBucket || authoredBy?.providerProjectKeyBucket || routeProvenance.providerProjectKeyBucket || "").trim();
-    const expectedProvider = EXACT_SUCCESSOR_EXPECTED_ACTUAL_PROVIDER || EXACT_SUCCESSOR_INFERENCE_PROVIDER;
-    const expectedModel = EXACT_SUCCESSOR_EXPECTED_ACTUAL_MODEL || EXACT_SUCCESSOR_INFERENCE_MODEL;
-    const expectedFingerprint = EXACT_SUCCESSOR_EXPECTED_ACTUAL_FINGERPRINT || EXACT_SUCCESSOR_INFERENCE_QUALIFICATION_FINGERPRINT;
-    const expectedBucket = EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET || EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET;
-    const allowedBuckets = Array.isArray(routeProvenance.allowedProviderProjectKeyBuckets)
-      ? routeProvenance.allowedProviderProjectKeyBuckets.map(value => String(value || "").trim()).filter(Boolean).sort()
-      : [];
-    const rotatingBucketRoute = String(routeProvenance.rotationOwner || "").trim() === "direct-gemini-adapter";
-    const recoveryToken = String(process.env.S15_EXACT_RECOVERY_TOKEN || exactFrontierMarker?.recoveryToken || "").trim();
-    const frontierDigest = String(process.env.S15_EXACT_FRONTIER_DIGEST || exactFrontierMarker?.frontierDigest || "").trim();
-    const verdictHash = String(verdict?.contentHash || verdict?.artifactHash || "").toLowerCase();
-    if (!candidate || !selection || selection.pick !== EXACT_SUCCESSOR_CANDIDATE_ID || !verdict || verdict.selection !== selection || String(verdict.reviewContract || "") !== EXACT_SUCCESSOR_REVIEW_CONTRACT || !/^[a-f0-9]{64}$/.test(String(exactUnit?.reviewAdmissibilityContractSha256 || "")) || !/^[a-f0-9]{64}$/.test(String(exactUnit?.reviewExecutionContractSha256 || "")) || !/^[a-f0-9]{64}$/.test(String(exactUnit?.selectionProjectionSha256 || "")) || String(verdict.reviewAdmissibilityContractSha256 || selection.reviewAdmissibilityContractSha256 || "") !== String(exactUnit?.reviewAdmissibilityContractSha256 || "") || String(verdict.reviewExecutionContractSha256 || selection.reviewExecutionContractSha256 || "") !== String(exactUnit?.reviewExecutionContractSha256 || "") || String(verdict.selectionProjectionSha256 || selection.selectionProjectionSha256 || "") !== String(exactUnit?.selectionProjectionSha256 || "") || !/^[a-f0-9]{64}$/.test(artifactHash) || verdictHash !== artifactHash || !authoredBy || !requestedCapability || !requestedRoute || !authoredRoute || authoredRoute !== requestedRoute || !requestedProvider || !requestedModel || !actualProvider || !actualModel || !expectedProvider || !expectedModel || !expectedFingerprint || !actualFingerprint || !actualBucket || actualProvider !== expectedProvider || actualModel !== expectedModel || actualFingerprint !== expectedFingerprint || (!rotatingBucketRoute && expectedBucket && actualBucket !== expectedBucket) || (rotatingBucketRoute && (!allowedBuckets.length || !allowedBuckets.includes(actualBucket))) || !recoveryToken || !frontierDigest) throw new Error("exact successor review did not produce an identity/hash-bound selection verdict");
-    writeAtomic(EXACT_SUCCESSOR_VERDICT_PATH, {schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", admissible: true, episode: EP, recoveryId: EXACT_SUCCESSOR_RECOVERY_ID, recoveryToken, frontierDigest, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: EXACT_SUCCESSOR_SOURCE_WORK_ID, artifactHash, reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, reviewAdmissibilityContractSha256: exactUnit?.reviewAdmissibilityContractSha256, reviewExecutionContractSha256: exactUnit?.reviewExecutionContractSha256, selectionProjectionSha256: exactUnit?.selectionProjectionSha256, requestedCapability, route: requestedRoute, requestedProvider, requestedModel, provider: requestedProvider, model: requestedModel, actualResolvedProvider: actualProvider, actualResolvedModel: actualModel, qualificationFingerprint: actualFingerprint, actualQualificationFingerprint: actualFingerprint, providerProjectKeyBucket: actualBucket, actualProviderProjectKeyBucket: actualBucket, allowedProviderProjectKeyBuckets: allowedBuckets, rotationOwner: routeProvenance.rotationOwner || null, selection, verdict});
-  }
-  if (EXACT_SUCCESSOR_SOLVER_MODE) {
-    const frontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);
-    if (!EXACT_SUCCESSOR_FRONTIER_PATH || !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_FRONTIER_SHA256) || !fs.existsSync(frontierFile) || sha256File(frontierFile).toLowerCase() !== EXACT_SUCCESSOR_FRONTIER_SHA256) throw new Error("exact successor solver frontier path/SHA drifted");
-    const frontier = read(frontierFile);
-    const freshRows = Array.isArray(frontier.rows) ? frontier.rows : [];
-    const admitted = exactSolverAdmittedRows.length
-      ? freshRows.filter(row => exactSolverAdmittedRows.some(edge => edgeKeyForSidecar(edge) === edgeKeyForSidecar(row)))
-      : freshRows.filter(row => selectionDoc.items?.[row.allocationId]?.pick === row.candidateId);
-    if (!admitted.length) throw new Error("exact successor solver produced no admitted frontier edge");
-    writeAtomic(EXACT_SUCCESSOR_SOLVER_RESULT_PATH, {schemaVersion: 1, kind: "s15-deficiency-new-only-solver-result-v1", episode: EP, recoveryId: String(process.env.S15_EXACT_RECOVERY_ID || frontier.recoveryId || ""), recoveryToken: String(process.env.S15_EXACT_RECOVERY_TOKEN || frontier.recoveryToken || ""), frontierDigest: String(process.env.S15_EXACT_FRONTIER_DIGEST || frontier.frontierDigest || ""), admittedEdgeCount: admitted.length, admittedEdges: admitted.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, sourceWorkId: row.sourceWorkId, artifactHash: row.artifactHash, reviewContract: row.reviewContract})), reviewedEdgesOnly: true, residualBefore: exactReconstructionReceipt?.value?.solver?.unresolved?.length ?? Number(process.env.S15_EXACT_RESIDUAL_BEFORE || admitted.length), residualAfter: exactReconstructionReceipt?.value?.solver?.unresolved?.length ?? Math.max(0, Number(process.env.S15_EXACT_RESIDUAL_BEFORE || admitted.length) - admitted.length), reconstructed: Boolean(exactReconstructionReceipt), reconstructionReceiptPath: exactReconstructionReceipt?.path || null, reconstructionReceiptSha256: exactReconstructionReceipt?.sha256 || null, providerCalls: exactReconstructionReceipt?.value?.providerCalls ?? 0, networkRequests: exactReconstructionReceipt?.value?.networkRequests ?? 0, transmissionOpened: exactReconstructionReceipt?.value?.transmissionOpened ?? false});
-  }
-};
-
-// Preserve review-quality misses even when the global assignment fails closed.  The old path
-// only wrote shortlist_gaps.json after a feasible assignment, so an honest semantic-pass-graph
-// refusal discarded the very signal fetch_history_media.mjs needs to widen the affected searches.
-// Bind the hint to this exact candidate batch/episode; stale cross-episode hints must never force
-// fresh provider work on a reusable batch.
 const persistResourcingGaps = (failures = [], extraGaps = []) => {
   const semanticGap = (gap) => !["provider_deferred", "transport_deferred", "rate_limit_deferred"].includes(String(gap?.classification || ""));
   const gaps = [
@@ -3596,190 +3158,8 @@ let exactReconstructionReceipt = null;
 // old assignment projection. It is deliberately ledger-only: every candidate goes through the
 // existing artifact/prompt/contract/provenance validator and a ledger miss is typed unresolved,
 // never a provider fallback.
-const runExactParentReconciliation = async (names) => {
-  if (!EXACT_SUCCESSOR_RECONCILIATION_MODE || !EXACT_SUCCESSOR_SOLVER_MODE) throw new Error("exact parent reconciliation requires the typed exact solver mode");
-  const recoveryId = String(process.env.S15_EXACT_RECOVERY_ID || exactFrontierMarker?.recoveryId || "");
-  const recoveryToken = String(process.env.S15_EXACT_RECOVERY_TOKEN || exactFrontierMarker?.recoveryToken || "");
-  const frontierDigest = String(process.env.S15_EXACT_FRONTIER_DIGEST || exactFrontierMarker?.frontierDigest || "");
-  const receiptPath = EXACT_SUCCESSOR_RECONSTRUCTION_RECEIPT_PATH || `assets/history/_review/s15_exact_parent_reconstruction.${recoveryId || "current"}.json`;
-  const receiptFile = path.resolve(ROOT, receiptPath);
-  const currentCandidatesSha256 = sha256File(CANDIDATES).toLowerCase();
-  const currentFrontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);
-  if (fs.existsSync(receiptFile)) {
-    try {
-      const existing = read(receiptFile);
-      const currentSelectionSha256 = sha256File(SELECTIONS).toLowerCase();
-      const existingFrontierSha256 = sha256File(currentFrontierFile).toLowerCase();
-      if (existing?.kind === "s15-exact-parent-reconstruction-v1" && existing.episode === EP && existing.stage === "S15" && existing.batchHash === sheet.batchHash && existing.candidateBatchSha256 === currentCandidatesSha256 && existing.exactFrontierSha256 === existingFrontierSha256 && existing.recoveryId === recoveryId && existing.recoveryToken === recoveryToken && existing.frontierDigest === frontierDigest && existing.reconstructedSelectionsSha256 === currentSelectionSha256 && existing.providerCalls === 0 && existing.networkRequests === 0 && existing.transmissionOpened === false) {
-        exactReconstructionReceipt = {path: receiptPath.replaceAll("\\", "/"), sha256: sha256File(receiptFile).toLowerCase(), value: existing};
-        exactSolverAdmittedRows = Array.isArray(existing.admittedExactFrontierEdges) ? existing.admittedExactFrontierEdges : [];
-        writeExactSuccessorSidecars();
-        console.log(`llm_review_media: reused identity-bound exact parent reconstruction receipt ${receiptPath} provider-free`);
-        return;
-      }
-    } catch { /* drifted receipt is replaced only after a fresh deterministic reconciliation */ }
-  }
-  const checkpointSelectionSha256 = sha256File(SELECTIONS).toLowerCase();
-  const candidatesSha256 = currentCandidatesSha256;
-  const candidateByName = new Map();
-  for (const name of names) {
-    const record = sheet.items?.[name];
-    const byKey = new Map();
-    for (const candidate of Array.isArray(record?.candidates) ? record.candidates : []) {
-      const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || candidate?.artifactHash || candidate?.contentHash || "").toLowerCase();
-      const key = `${String(candidate?.id || "")}\0${artifactHash}`;
-      if (!String(candidate?.id || "") || byKey.has(key)) continue;
-      byKey.set(key, candidate);
-    }
-    candidateByName.set(name, [...byKey.values()]);
-  }
-  const reconstructedVerdicts = {};
-  let ledgerEligibleRows = 0;
-  let ledgerMissRows = 0;
-  await runWithConcurrency([...names].sort(), async (name) => {
-    const record = sheet.items?.[name];
-    const rows = new Map((reconstructedVerdicts[name] || []).map(row => [`${row.id}\0${String(row.contentHash || "").toLowerCase()}`, row]));
-    for (const candidate of candidateByName.get(name) || []) {
-      const result = await reviewCandidate(name, record, candidate, null, {ledgerOnly: true, promptRecovery: true, reviewContractSha256: REVIEW_CONTRACT_SHA256});
-      if (!result?.ok) {
-        if (result?.errorClass === "ledger-miss") ledgerMissRows += 1;
-        continue;
-      }
-      const row = verdictRowFromResult(result, name);
-      rows.set(`${row.id}\0${String(row.contentHash || "").toLowerCase()}`, row);
-      ledgerEligibleRows += 1;
-    }
-    if (rows.size) reconstructedVerdicts[name] = [...rows.values()].sort((a, b) => String(a.id).localeCompare(String(b.id)) || String(a.contentHash || "").localeCompare(String(b.contentHash || "")));
-  }, MEDIA_REVIEW_LANES);
-  selectionDoc.candidateVerdicts = reconstructedVerdicts;
-
-  const graph = semanticPassGraph(reconstructedVerdicts, [...names], {
-    verifierExclusions: selectionDoc.verifierExclusions,
-    defaultReviewContract: selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256,
-  });
-  const schedulable = graph.filter(row => row.eligible.length);
-  const global = assignGlobally(schedulable, {reservedReuseOwners});
-  const partial = global.status === "SEMANTIC_PASS_GRAPH_FEASIBLE" && global.selections.length === schedulable.length
-    ? global
-    : assignPartial(schedulable, {reservedReuseOwners});
-  const chosenByName = new Map();
-  const provisional = {};
-  for (const chosen of partial.selections || []) {
-    const hydrated = hydrateStoredSelectionEvidence({name: chosen.name, pick: chosen.assetId, verdictRows: reconstructedVerdicts[chosen.name] || []});
-    if (!hydrated.ok) throw new Error(`exact parent reconstruction selected ${chosen.name} without admissible ledger evidence: ${hydrated.reason}`);
-    chosenByName.set(chosen.name, chosen);
-    provisional[chosen.name] = {...hydrated.selection, selectionState: "PROVISIONALLY_SELECTED"};
-  }
-  const parentState = exactParentSelectionDoc?.assignmentState || selectionDoc.assignmentState || {};
-  const parentUnresolved = new Set(Array.isArray(parentState.unresolved) ? parentState.unresolved.map(value => String(value || "")).filter(Boolean) : []);
-  const parentProvisional = parentState.provisionalSelections && typeof parentState.provisionalSelections === "object" ? parentState.provisionalSelections : {};
-  for (const [name, prior] of Object.entries(parentProvisional)) {
-    const chosen = chosenByName.get(name);
-    if (chosen && String(prior?.pick || "") !== String(chosen.assetId || "")) throw new Error(`exact parent reconstruction parent provisional selection conflicts for ${name}`);
-    if (!chosen && String(prior?.pick || "")) {
-      const existing = (reconstructedVerdicts[name] || []).find(row => String(row?.id || "") === String(prior.pick));
-      if (existing) {
-        const hydrated = hydrateStoredSelectionEvidence({name, pick: prior.pick, provisionalSelection: prior, verdictRows: reconstructedVerdicts[name] || []});
-        if (!hydrated.ok) throw new Error(`exact parent reconstruction cannot rehydrate existing provisional ${name}: ${hydrated.reason}`);
-        provisional[name] = {...hydrated.selection, selectionState: "PROVISIONALLY_SELECTED"};
-        chosenByName.set(name, {name, assetId: prior.pick, contentHash: existing.contentHash, reviewTier: existing.passesFloor ? "strict" : "tolerant"});
-      }
-    }
-  }
-  const unresolved = [...new Set(names.filter(name => !provisional[name]))].sort();
-  const unresolvedDetails = Object.fromEntries(unresolved.map(name => {
-    const row = graph.find(candidate => candidate.name === name);
-    return [name, row?.reviewed ? {reason: "review_not_completed", detail: "current batch has no admissible schema-2 ledger verdict that clears the review contract"} : {reason: "review_not_completed", detail: "no current schema-2 review_eligible ledger verdict; provider transmission remains closed"}];
-  }));
-  selectionDoc.items = exactParentSelectionDoc?.items && typeof exactParentSelectionDoc.items === "object" ? {...exactParentSelectionDoc.items} : {};
-  selectionDoc.assignmentState = {
-    status: "INCOMPLETE",
-    candidateBatchHash: sheet.batchHash,
-    finalSelections: Object.keys(selectionDoc.items).length,
-    provisionalSelections: provisional,
-    unresolved,
-    unresolvedDetails,
-    coverage: {total: names.length, resolved: Object.keys(selectionDoc.items).length + Object.keys(provisional).length, unresolved: unresolved.length},
-    solverStatus: global.status,
-    exactParentReconciliation: {kind: "s15-exact-parent-reconciliation-v1", providerCalls: 0, transmissionOpened: false, ledgerEligibleRows, ledgerMissRows},
-    updatedAt: parentState.updatedAt || new Date().toISOString(),
-  };
-
-  const exactRows = Array.isArray(exactReviewScope?.activePairs) ? exactReviewScope.activePairs : [];
-  // Exact-edge admission is evidence admission, not winner selection. A sealed edge remains
-  // usable by the successor solver when its reconstructed canonical ledger verdict matches the
-  // exact candidate/artifact/contract tuple and clears the same semantic floors the graph uses,
-  // even when global assignment deliberately selects a different candidate for that allocation.
-  exactSolverAdmittedRows = exactRows.filter(row => {
-    const allocationId = String(row?.allocationId || "");
-    const candidateId = String(row?.candidateId || "");
-    const artifactHash = String(row?.artifactHash || "").toLowerCase();
-    const reviewContract = String(row?.reviewContract || "");
-    const candidate = (candidateByName.get(allocationId) || []).find(item => String(item?.id || "") === candidateId && String(item?.reviewEvidence?.artifactSha256 || item?.artifactHash || item?.contentHash || "").toLowerCase() === artifactHash);
-    const verdict = (reconstructedVerdicts[allocationId] || []).find(item => String(item?.id || "") === candidateId && String(item?.contentHash || item?.artifactHash || "").toLowerCase() === artifactHash);
-    if (!candidate || !verdict || !reviewContract || String(verdict?.reviewContract || "") !== reviewContract || String(verdict?.sourceWorkId || "") !== String(row?.sourceWorkId || "")) return false;
-    if (verdict.passesFloor !== true && verdict.passesTolerance !== true) return false;
-    if (isS15VerifierEdgeExcluded(selectionDoc.verifierExclusions, {allocationId, candidateId, sourceWorkId: String(row?.sourceWorkId || ""), artifactHash, reviewContract})) return false;
-    const admissibility = assessS15StoredVerdict({
-      verdict,
-      candidate,
-      item: sheet.items?.[allocationId],
-      artifactHash,
-      selected: false,
-    });
-    return admissibility.admissible === true;
-  });
-  if (!exactSolverAdmittedRows.length) throw new Error("exact parent reconstruction produced no admissible exact-frontier edge");
-  flush();
-  const reconstructedSelectionsSha256 = sha256File(SELECTIONS).toLowerCase();
-  const frontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);
-  // receiptPath/receiptFile are bound and validated at function entry; do not derive a second
-  // path after any checkpoint writes.
-  if (receiptFile !== ROOT && !receiptFile.startsWith(`${ROOT}${path.sep}`)) throw new Error("exact parent reconstruction receipt path is foreign");
-  const receipt = {
-    schemaVersion: 1,
-    kind: "s15-exact-parent-reconstruction-v1",
-    episode: EP,
-    stage: "S15",
-    batchHash: sheet.batchHash,
-    candidateBatchPath: path.relative(ROOT, CANDIDATES).replaceAll("\\", "/"),
-    candidateBatchSha256: candidatesSha256,
-    checkpointSelectionsPath: path.relative(ROOT, SELECTIONS).replaceAll("\\", "/"),
-    checkpointSelectionsSha256: checkpointSelectionSha256,
-    reconstructedSelectionsSha256,
-    parentProofSelectionsSha256: EXACT_SUCCESSOR_PARENT_SELECTIONS_SHA256 || null,
-    parentAssignmentSha256: /^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_PARENT_ASSIGNMENT_SHA256) ? EXACT_SUCCESSOR_PARENT_ASSIGNMENT_SHA256 : null,
-    exactFrontierPath: EXACT_SUCCESSOR_FRONTIER_PATH,
-    exactFrontierSha256: sha256File(frontierFile).toLowerCase(),
-    recoveryId,
-    recoveryToken,
-    frontierDigest,
-    reviewContract: "media-review-v4",
-    reviewContractSha256: REVIEW_CONTRACT_SHA256,
-    reconstructedCandidateVerdicts: {projectionSha256: s15ExactCanonicalSha256(reconstructedVerdicts), allocationCount: Object.keys(reconstructedVerdicts).length, verdictCount: Object.values(reconstructedVerdicts).reduce((sum, rows) => sum + rows.length, 0), ledgerEligibleRows, ledgerMissRows},
-    solver: {status: global.status, graphAllocations: graph.length, schedulableAllocations: schedulable.length, selectedAllocations: partial.selections?.length || 0, finalSelections: Object.keys(selectionDoc.items).length, provisionalSelections: Object.keys(provisional).length, unresolved, unresolvedDetails, projectionSha256: s15ExactCanonicalSha256({items: selectionDoc.items, assignmentState: selectionDoc.assignmentState})},
-    admittedExactFrontierEdges: exactSolverAdmittedRows.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, reviewContract: row.reviewContract, sourceWorkId: row.sourceWorkId})),
-    providerCalls: 0,
-    networkRequests: 0,
-    transmissionOpened: false,
-    sourceLineage: {kind: "existing-immutable-exact-frontier", sourceWorkIds: [...new Set(exactRows.map(row => row.sourceWorkId).filter(Boolean))].sort()},
-  };
-  const temp = `${receiptFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.mkdirSync(path.dirname(receiptFile), {recursive: true});
-  fs.writeFileSync(temp, `${JSON.stringify(receipt, null, 2)}\n`);
-  fs.renameSync(temp, receiptFile);
-  exactReconstructionReceipt = {path: receiptPath.replaceAll("\\", "/"), sha256: sha256File(receiptFile).toLowerCase(), value: receipt};
-  writeExactSuccessorSidecars();
-  console.log(`llm_review_media: reconstructed ${Object.keys(reconstructedVerdicts).length} allocation verdict projections provider-free; unresolved=${unresolved.length}; receipt=${receiptPath}`);
-};
-
-// NORMAL S15 LEDGER RECONCILIATION. This is intentionally separate from every recovery mode:
-// it rebuilds the current selected/shortlisted graph from the canonical schema-2 ledger, then
-// runs the ordinary global reducer without opening a provider, widening a source frontier, or
-// mutating a recovery/work-order record. A ledger miss is a typed residual, never permission to
-// fall through to an adapter.
 const runLedgerReconcile = async (names) => {
-  if (!LEDGER_RECONCILE_ONLY || !ALL || FRONTIER_ONLY || TRANSPORT_ONLY || VERIFIER_REPAIR_ONLY_ARG || EXACT_SUCCESSOR_BOUNDARY) {
+  if (!LEDGER_RECONCILE_ONLY || !ALL || FRONTIER_ONLY || TRANSPORT_ONLY || VERIFIER_REPAIR_ONLY_ARG ) {
     throw new Error("ledger reconciliation requires --all with no frontier, transport, verifier-repair, or exact successor mode");
   }
   const orderedNames = [...new Set(names.map(String))].sort();
@@ -3901,185 +3281,7 @@ const runLedgerReconcile = async (names) => {
 // generic S15 continuation constants: every input is read and CAS-checked here, then the existing
 // exact-assignment merge is used to add only the one sealed edge. No provider pool, adapter,
 // ledger lookup, or adaptive frontier is entered by this mode.
-const runRestoredResidualSolver = async () => {
-  const rootPath = path.resolve(ROOT);
-  const insideProject = (relative, label) => {
-    const resolved = path.resolve(rootPath, String(relative || "").replaceAll("\\", "/"));
-    if (resolved === rootPath || !resolved.startsWith(`${rootPath}${path.sep}`)) throw new Error(`${label} path escapes project`);
-    return resolved;
-  };
-  const readJsonBound = (relative, label) => {
-    const file = insideProject(relative, label);
-    if (!fs.existsSync(file)) throw new Error(`${label} is missing`);
-    try { return {file, value: JSON.parse(fs.readFileSync(file, "utf8"))}; }
-    catch (error) { throw new Error(`${label} is not valid JSON: ${error.message}`); }
-  };
-  const requireSha = (value, label) => {
-    const digest = lowerText(value);
-    if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error(`${label} is missing or malformed`);
-    return digest;
-  };
-  const planRelative = RESTORED_RESIDUAL_PLAN_PATH.replaceAll("\\", "/");
-  const planBound = readJsonBound(planRelative, "restored residual plan");
-  const planSha = sha256File(planBound.file).toLowerCase();
-  if (planSha !== requireSha(RESTORED_RESIDUAL_SOLVER_PLAN_SHA256, "restored residual plan SHA")) throw new Error("restored residual plan CAS mismatch");
-  const sealBound = readJsonBound(RESTORED_RESIDUAL_SOLVER_SEAL_PATH, "restored residual execution seal");
-  const sealSha = sha256File(sealBound.file).toLowerCase();
-  if (sealSha !== requireSha(RESTORED_RESIDUAL_SOLVER_SEAL_SHA256, "restored residual execution seal SHA")) throw new Error("restored residual execution seal CAS mismatch");
-  const snapshotBound = readJsonBound(RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_PATH, "restored residual parent snapshot");
-  const snapshotSha = sha256File(snapshotBound.file).toLowerCase();
-  if (snapshotSha !== requireSha(RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_SHA256, "restored residual parent snapshot SHA")) throw new Error("restored residual parent snapshot CAS mismatch");
-  const receiptBound = readJsonBound(RESTORED_RESIDUAL_SOLVER_RECEIPT_PATH, "restored residual hydration receipt");
-  const receiptSha = sha256File(receiptBound.file).toLowerCase();
-  if (receiptSha !== requireSha(RESTORED_RESIDUAL_SOLVER_RECEIPT_SHA256, "restored residual hydration receipt SHA")) throw new Error("restored residual hydration receipt CAS mismatch");
-  const selectionsFile = path.resolve(SELECTIONS);
-  const selectionsSha = sha256File(selectionsFile).toLowerCase();
-  if (selectionsSha !== requireSha(RESTORED_RESIDUAL_SOLVER_SELECTIONS_SHA256, "restored residual selections SHA")) throw new Error("restored residual selections CAS mismatch");
-
-  const plan = planBound.value;
-  const seal = sealBound.value;
-  const snapshot = snapshotBound.value;
-  const receipt = receiptBound.value;
-  const expectedBatch = lowerText(plan.batchHash);
-  if (plan.kind !== "s15-restored-residual-dispatch-summary-v1" || plan.status !== "read-only-plan" || plan.stage !== "S15" || plan.episode !== EP || !/^[a-f0-9]{64}$/.test(expectedBatch)) throw new Error("restored residual plan is foreign, malformed, or not the current sealed batch");
-  if (seal.kind !== "s15-restored-residual-execution-seal-v1" || seal.status !== "read-only-plan" || seal.stage !== "S15" || seal.episode !== EP || lowerText(seal.batchHash) !== expectedBatch || cleanText(seal.planIdentity) !== cleanText(plan.planIdentity) || lowerText(seal.parentPlanSha256) !== planSha) throw new Error("restored residual execution seal is foreign or drifted from the current plan");
-  if (snapshot.kind !== "s15-parent-assignment-snapshot-v1" || snapshot.stage !== "S15" || snapshot.episode !== EP || lowerText(snapshot.currentBatchHash) !== expectedBatch || !/^[a-f0-9]{64}$/i.test(String(snapshot.parentAssignmentSha256 || ""))) throw new Error("restored residual parent snapshot is foreign or malformed");
-  if (receipt.kind !== "s15-restored-residual-hydration-receipt-v1" || receipt.status !== "complete" || receipt.episode !== EP || lowerText(receipt.batchHash) !== expectedBatch || cleanText(receipt.planIdentity) !== cleanText(plan.planIdentity) || cleanText(receipt.executionIdentity) !== cleanText(seal.executionIdentity) || lowerText(receipt.parentSnapshotSha256) !== snapshotSha || lowerText(receipt.planSha256) !== planSha || receipt.providerCalls !== 0 || receipt.networkRequests !== 0 || receipt.transmissionOpened !== false) throw new Error("restored residual hydration receipt is foreign, stale, or not zero-egress");
-  if (sheet.episode !== EP || lowerText(sheet.batchHash) !== expectedBatch || selectionDoc.episode !== EP || lowerText(selectionDoc.batchHash) !== expectedBatch) throw new Error("restored residual sealed inputs disagree on episode/batch identity");
-  const [allocationId, candidateId] = String(RESTORED_RESIDUAL_SOLVER_UNIT).split("::");
-  if (!allocationId || !candidateId) throw new Error("restored residual solver unit must be allocationId::candidateId");
-  const units = Array.isArray(plan.units) ? plan.units.filter(row => String(row?.allocationId || "") === allocationId && String(row?.candidateId || "") === candidateId) : [];
-  if (units.length !== 1) throw new Error(units.length ? "restored residual solver unit is ambiguous" : "restored residual solver unit is outside the sealed plan");
-  const unit = units[0];
-  if ((unit.evidenceSources || []).length || unit.evidenceValidation?.admissible === true) throw new Error("restored residual solver unit already has admissible plan evidence");
-  if (String(receipt.allocationId) !== allocationId || String(receipt.candidateId) !== candidateId || lowerText(receipt.artifactHash) !== lowerText(unit.artifactHash) || String(receipt.reviewContract) !== String(unit.reviewContract) || lowerText(receipt.reviewAdmissibilityContractSha256) !== lowerText(unit.reviewAdmissibilityContractSha256) || lowerText(receipt.reviewExecutionContractSha256) !== lowerText(unit.reviewExecutionContractSha256) || lowerText(receipt.selectionProjectionSha256) !== lowerText(unit.selectionProjectionSha256)) throw new Error("restored residual hydration receipt does not bind the exact sealed unit");
-  if (!Array.isArray(snapshot.parentResidual?.allocationIds) || !snapshot.parentResidual.allocationIds.includes(allocationId)) throw new Error("restored residual solver unit is outside the parent residual");
-  const sidecarBound = readJsonBound(receipt.sourceSidecarPath, "restored residual verdict sidecar");
-  if (sha256File(sidecarBound.file).toLowerCase() !== lowerText(receipt.sourceSidecarSha256) || sidecarBound.value.kind !== "s15-restored-residual-review-verdict-v1" || sidecarBound.value.admissible !== true || String(sidecarBound.value.executionIdentity) !== String(seal.executionIdentity)) throw new Error("restored residual verdict sidecar CAS or identity mismatch");
-  if (lowerText(receipt.afterSelectionsSha256) !== selectionsSha) throw new Error("restored residual receipt does not bind the current selections checkpoint");
-  const candidate = sheet.items?.[allocationId]?.candidates?.find(row => String(row?.id || "") === candidateId);
-  if (!candidate || lowerText(candidate.reviewEvidence?.artifactSha256) !== lowerText(unit.artifactHash) || lowerText(candidate.reviewEvidence?.batchHash) !== expectedBatch) throw new Error("restored residual solver candidate/artifact/batch binding is missing or drifted");
-  const verdictRows = Array.isArray(selectionDoc.candidateVerdicts?.[allocationId]) ? selectionDoc.candidateVerdicts[allocationId] : [];
-  const verdict = verdictRows.find(row => String(row?.id || "") === candidateId && lowerText(row?.contentHash || row?.artifactHash) === lowerText(unit.artifactHash));
-  if (!verdict || !verdict.selection || String(verdict.selection.pick || "") !== candidateId || String(verdict.reviewContract || "") !== String(unit.reviewContract) || lowerText(verdict.reviewAdmissibilityContractSha256) !== lowerText(unit.reviewAdmissibilityContractSha256) || lowerText(verdict.reviewExecutionContractSha256) !== lowerText(unit.reviewExecutionContractSha256) || lowerText(verdict.selectionProjectionSha256) !== lowerText(unit.selectionProjectionSha256)) throw new Error("restored residual solver requires the exact hydrated verdict");
-  const assessed = assessS15StoredVerdict({verdict, candidate, item: sheet.items?.[allocationId], artifactHash: lowerText(unit.artifactHash), selected: false});
-  if (assessed.admissible !== true) throw new Error(`restored residual hydrated verdict is not admissible (${assessed.reason || "unknown"})`);
-  const graph = semanticPassGraph({[allocationId]: [verdict]}, [allocationId], {verifierExclusions: selectionDoc.verifierExclusions, defaultReviewContract: selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256});
-  const assignment = assignGlobally(graph.filter(row => row.eligible.length), {});
-  if (!assignment.selections?.some(row => String(row?.name) === allocationId && String(row?.assetId) === candidateId)) throw new Error("restored residual exact hydrated edge was not accepted by the global reducer");
-  const beforeProjection = s15ExactParentAssignmentProjection(selectionDoc);
-  const beforeResidual = Array.isArray(selectionDoc.assignmentState?.unresolved) ? selectionDoc.assignmentState.unresolved.length : 0;
-  const parentAssignmentSha = s15ExactParentAssignmentSha256(selectionDoc);
-  const merged = mergeS15ExactAssignment({parentSelectionDoc: selectionDoc, currentSelectionDoc: selectionDoc, expectedParentAssignmentSha256: parentAssignmentSha, batchHash: sheet.batchHash, selectedEdges: [{allocationId, candidateId, artifactHash: unit.artifactHash, reviewContract: unit.reviewContract, sourceWorkId: unit.sourceWorkId || "", selection: verdict.selection}]});
-  const afterProjection = s15ExactParentAssignmentProjection(merged.selectionDoc);
-  const changedNames = new Set([...Object.keys(beforeProjection.assignmentState?.provisionalSelections || {}), ...Object.keys(afterProjection.assignmentState?.provisionalSelections || {}), ...Object.keys(beforeProjection.assignmentState?.unresolvedDetails || {}), ...Object.keys(afterProjection.assignmentState?.unresolvedDetails || {})]);
-  for (const name of changedNames) if (name !== allocationId && JSON.stringify(beforeProjection.assignmentState?.provisionalSelections?.[name] || null) !== JSON.stringify(afterProjection.assignmentState?.provisionalSelections?.[name] || null)) throw new Error(`restored residual solver changed unrelated allocation ${name}`);
-  const nextSelections = merged.selectionDoc;
-  const serialized = `${JSON.stringify(nextSelections, null, 2)}\n`;
-  const expectedAfterSha = crypto.createHash("sha256").update(serialized).digest("hex");
-  if (sha256File(selectionsFile).toLowerCase() !== selectionsSha) throw new Error("restored residual selections CAS changed before merge");
-  const selectionTemp = `${selectionsFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(selectionTemp, serialized);
-  fs.renameSync(selectionTemp, selectionsFile);
-  const afterSelectionsSha = sha256File(selectionsFile).toLowerCase();
-  if (afterSelectionsSha !== expectedAfterSha) throw new Error("restored residual solver selections postimage hash mismatch");
-  const result = {schemaVersion: 1, kind: "s15-restored-residual-solver-result-v1", episode: EP, stage: "S15", batchHash: sheet.batchHash, planPath: planRelative, planSha256: planSha, executionSealPath: RESTORED_RESIDUAL_SOLVER_SEAL_PATH.replaceAll("\\", "/"), executionSealSha256: sealSha, parentSnapshotPath: RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_PATH.replaceAll("\\", "/"), parentSnapshotSha256: snapshotSha, hydrationReceiptPath: RESTORED_RESIDUAL_SOLVER_RECEIPT_PATH.replaceAll("\\", "/"), hydrationReceiptSha256: receiptSha, selectionsPath: path.relative(ROOT, selectionsFile).replaceAll("\\", "/"), selectionsBeforeSha256: selectionsSha, selectionsSha256: afterSelectionsSha, exactUnit: {allocationId, candidateId, artifactHash: lowerText(unit.artifactHash), reviewContract: unit.reviewContract, sourceWorkId: unit.sourceWorkId || ""}, residualBefore: beforeResidual, residualAfter: nextSelections.assignmentState.unresolved.length, admittedEdgeCount: merged.admittedEdges.length, admittedEdges: merged.admittedEdges.map(edge => ({allocationId: edge.allocationId, candidateId: edge.candidateId, artifactHash: edge.artifactHash, reviewContract: edge.reviewContract, sourceWorkId: edge.sourceWorkId})), providerCalls: 0, networkRequests: 0, transmissionOpened: false, adaptiveWidening: false, broadReplayForbidden: true, idempotent: merged.admittedEdges.every(edge => edge.alreadyPresent)};
-  const resultFile = insideProject(RESTORED_RESIDUAL_SOLVER_RESULT_PATH, "restored residual solver result");
-  const resultTemp = `${resultFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.mkdirSync(path.dirname(resultFile), {recursive: true});
-  fs.writeFileSync(resultTemp, `${JSON.stringify(result, null, 2)}\n`);
-  fs.renameSync(resultTemp, resultFile);
-  console.log(`llm_review_media: restored residual exact solver ${result.idempotent ? "reused" : "admitted"} ${allocationId}/${candidateId} provider-free; residual=${beforeResidual}->${result.residualAfter}; providerCalls=0; networkRequests=0; transmissionOpened=false`);
-};
-
-// RESTORED-RESIDUAL PROVIDER-FREE ACTION (2026-08-26). The residual planner can prove that a
-// current ledger verdict is admissible and choose it in the partial assignment, even while other
-// units still need external review. This mode is the canonical state-owner for that one exact
-// action: it re-reads the sealed summary and current checkpoint, performs no provider/adapter
-// work, and CAS-merges only the planner-emitted allocation/candidate edge.
-const runRestoredResidualProviderFree = async () => {
-  const insideProject = (relative, label) => {
-    const resolved = path.resolve(ROOT, String(relative || "").replaceAll("\\", "/"));
-    if (resolved === path.resolve(ROOT) || !resolved.startsWith(`${path.resolve(ROOT)}${path.sep}`)) throw new Error(`${label} path escapes project`);
-    return resolved;
-  };
-  const readJsonBound = (relative, label) => {
-    const file = insideProject(relative, label);
-    if (!fs.existsSync(file)) throw new Error(`${label} is missing`);
-    try { return {file, value: read(file)}; }
-    catch (error) { throw new Error(`${label} is not valid JSON: ${error.message}`); }
-  };
-  const requireSha = (value, label) => {
-    const digest = lowerText(value);
-    if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error(`${label} is missing or malformed`);
-    return digest;
-  };
-  const planRelative = RESTORED_RESIDUAL_PLAN_PATH.replaceAll("\\", "/");
-  const planBound = readJsonBound(planRelative, "restored residual plan");
-  const planSha = sha256File(planBound.file).toLowerCase();
-  if (planSha !== requireSha(RESTORED_RESIDUAL_PROVIDER_FREE_PLAN_SHA256, "provider-free plan SHA")) throw new Error("provider-free plan CAS mismatch");
-  const selectionsFile = path.resolve(SELECTIONS);
-  const selectionsSha = sha256File(selectionsFile).toLowerCase();
-  if (selectionsSha !== requireSha(RESTORED_RESIDUAL_PROVIDER_FREE_SELECTIONS_SHA256, "provider-free selections SHA")) throw new Error("provider-free selections CAS mismatch");
-  let currentSelections;
-  try { currentSelections = read(selectionsFile); }
-  catch (error) { throw new Error(`provider-free selections are unreadable (${error.message})`); }
-  if (currentSelections?.episode && currentSelections.episode !== EP) throw new Error("provider-free selections episode mismatch");
-  const [allocationId, candidateId] = String(RESTORED_RESIDUAL_PROVIDER_FREE_UNIT).split("::");
-  if (!allocationId || !candidateId || String(RESTORED_RESIDUAL_PROVIDER_FREE_UNIT).split("::").length !== 2) throw new Error("provider-free unit must be allocationId::candidateId");
-  const applied = applyS15RestoredResidualProviderFree({
-    plan: planBound.value,
-    candidates: sheet,
-    selectionDoc: currentSelections,
-    episode: EP,
-    batchHash: sheet.batchHash,
-    action: {kind: "deterministic-assignment", allocationId, candidateId, artifactHash: planBound.value?.providerFreeActions?.find(row => String(row?.allocationId) === allocationId && String(row?.candidateId) === candidateId)?.artifactHash},
-    lookupVerdictsByContent: input => lookupLedgerVerdictsByContent(ROOT, input),
-  });
-  const nextBytes = `${JSON.stringify(applied.selectionDoc, null, 2)}\n`;
-  const nextSha = crypto.createHash("sha256").update(nextBytes).digest("hex").toLowerCase();
-  const changed = nextSha !== selectionsSha;
-  if (sha256File(selectionsFile).toLowerCase() !== selectionsSha) throw new Error("provider-free selections CAS changed before merge");
-  if (changed) {
-    const temp = `${selectionsFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    fs.writeFileSync(temp, nextBytes);
-    try { fs.renameSync(temp, selectionsFile); }
-    catch (error) { try { fs.rmSync(temp, {force: true}); } catch {} throw error; }
-  }
-  const result = {
-    schemaVersion: 1,
-    kind: "s15-restored-residual-provider-free-result-v1",
-    episode: EP,
-    stage: "S15",
-    batchHash: sheet.batchHash,
-    planPath: planRelative,
-    planSha256: planSha,
-    candidatesPath: path.relative(ROOT, CANDIDATES).replaceAll("\\", "/"),
-    candidatesSha256: CURRENT_CANDIDATES_SHA256,
-    selectionsPath: path.relative(ROOT, selectionsFile).replaceAll("\\", "/"),
-    selectionsBeforeSha256: selectionsSha,
-    selectionsSha256: changed ? sha256File(selectionsFile).toLowerCase() : selectionsSha,
-    ...applied,
-    selectionChanged: changed,
-  };
-  const resultFile = insideProject(RESTORED_RESIDUAL_PROVIDER_FREE_RESULT_PATH, "provider-free result");
-  const resultTemp = `${resultFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.mkdirSync(path.dirname(resultFile), {recursive: true});
-  fs.writeFileSync(resultTemp, `${JSON.stringify(result, null, 2)}\n`);
-  try { fs.renameSync(resultTemp, resultFile); }
-  catch (error) { try { fs.rmSync(resultTemp, {force: true}); } catch {} throw error; }
-  console.log(`llm_review_media: restored residual provider-free ${applied.idempotent ? "reused" : "admitted"} ${allocationId}/${candidateId}; residual=${applied.residualBefore}->${applied.residualAfter}; providerCalls=0; networkRequests=0; transmissionOpened=false`);
-};
-
 const run = async () => {
-  if (RESTORED_RESIDUAL_PROVIDER_FREE_MODE) {
-    await runRestoredResidualProviderFree();
-    return;
-  }
-  if (RESTORED_RESIDUAL_SOLVER_MODE) {
-    await runRestoredResidualSolver();
-    return;
-  }
   if (!ALL && !FRONTIER_ONLY) {
     if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY) {
       reviewMetrics.authorizationRequired = true;
@@ -4131,21 +3333,12 @@ const run = async () => {
     await runLedgerReconcile(names);
     return;
   }
-  if (EXACT_SUCCESSOR_RECONCILIATION_MODE) {
-    await runExactParentReconciliation(names);
-    return;
-  }
-  // A source-successor frontier is authoritative even when a newly sourced allocation is not
-  // yet marked selected in the historical candidate batch.  Derive its names from the sealed
-  // exact scope (whose tuple/artifact checks already ran above), while preserving the legacy
-  // selected-only filter for all non-successor frontier modes.
+  // Restrict a sparse review to selected names in its current sealed frontier.
   const reviewNames = TRANSPORT_ONLY
-  ? names.filter(name => transportRetryNames.has(name))
-  : (FRONTIER_ONLY
-    ? (EXACT_SUCCESSOR_BOUNDARY
-      ? [...(exactReviewScope?.idsByName?.keys?.() || [])]
-      : names.filter(name => exactReviewScope ? exactReviewScope.idsByName.has(name) : sparseFrontierNames.has(name)))
-    : names);
+    ? names.filter(name => transportRetryNames.has(name))
+    : (FRONTIER_ONLY
+      ? names.filter(name => exactReviewScope ? exactReviewScope.idsByName.has(name) : sparseFrontierNames.has(name))
+      : names);
   // A sealed exact continuation can be fully satisfied by hash-bound stored verdicts and
   // canonical exclusions.  Keep the active provider list empty, but continue through the
   // provider-free hydration/solver/selection assembly below.  Only the validated exact scope
@@ -4195,7 +3388,6 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // evidence that a downstream global selector needs to tell a scheduling conflict apart from a
   // genuine shortage of media, which is the difference between rescheduling and buying more footage.
   const recordVerdicts = (name, result) => {
-    if (RESTORED_RESIDUAL_MODE) return;
     if (!result.candidateVerdicts?.length) return;
     selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
     if (!FRONTIER_ONLY) {
@@ -4255,85 +3447,15 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       // Exact successor review is a per-unit handoff.  Even a semantic miss must not scrub a
       // legacy/global selection entry while this path is deciding whether to emit its sidecar;
       // the sealed supervisor owns that state transition after an admissible verdict exists.
-      if (!EXACT_SUCCESSOR_REVIEW_MODE && !RESTORED_RESIDUAL_MODE && result.needsResourcing && name in selectionDoc.items) delete selectionDoc.items[name];
-      if (!RESTORED_RESIDUAL_MODE) flush();
+      if (result.needsResourcing && name in selectionDoc.items) delete selectionDoc.items[name];
+      flush();
       return;
     }
     if (TRANSPORT_ONLY) transportRetryNames.delete(name);
     recordVerdicts(name, result);
-    if (!RESTORED_RESIDUAL_MODE) flush();
+    flush();
   }, MEDIA_REVIEW_LANES);
-  if (!RESTORED_RESIDUAL_MODE) flush();
-
-  if (RESTORED_RESIDUAL_MODE) {
-    const unit = restoredResidualExecution.summary.units[0];
-    const exactResult = beatState.get(unit.allocationId);
-    const exactFailure = exactResult || failures.find(row => row?.name === unit.allocationId) || null;
-    const exactVerdict = exactResult?.candidateVerdicts?.find(row => String(row?.id) === unit.candidateId && String(row?.contentHash || row?.artifactHash || "").toLowerCase() === String(unit.artifactHash).toLowerCase());
-    if (!exactResult?.ok || !exactVerdict) {
-      const transportFailure = currentTransportFailure(exactFailure) || isRateLimitFailure(exactFailure) || isNetworkTransportFailure(exactFailure);
-      if (!transportFailure && exactVerdict?.passesFloor === false && exactVerdict?.passesTolerance === false) {
-        try {
-          persistExactSemanticMiss({name: unit.allocationId, candidate: sheet.items?.[unit.allocationId]?.candidates?.find(row => String(row?.id) === String(unit.candidateId)), reviewVerdict: exactVerdict, reviewSelection: exactVerdict.selection});
-        } catch (error) {
-          console.error(`llm_review_media: restored residual semantic miss could not be durably retired: ${error.message}`);
-          process.exitCode = 3;
-          return;
-        }
-      }
-      const reason = String(exactFailure?.error || exactFailure?.fallback || exactFailure?.errorClass || "restored residual review did not produce an admissible verdict");
-      console.error(`llm_review_media: restored residual ${unit.allocationId}/${unit.candidateId} ${transportFailure ? "deferred" : "failed closed"}: ${reason}`);
-      process.exitCode = transportFailure ? 75 : (exactFailure?.fallback ? 3 : 1);
-      return;
-    }
-    writeRestoredResidualVerdict({reviewVerdict: exactVerdict, reviewSelection: exactVerdict.selection});
-    console.log(`llm_review_media: wrote restored residual verdict for ${unit.allocationId}/${unit.candidateId}; returning before broad assignment.`);
-    return;
-  }
-
-  // EXACT SUCCESSOR REVIEW IS A PER-UNIT HANDOFF (2026-08-25). The sealed successor supervisor
-  // asks for one concrete allocation/candidate verdict, not a new whole-episode assignment. Once
-  // that current hash-bound semantic verdict is recorded, emit its immutable sidecar and stop before
-  // the legacy graph can fail, mutate provisional/global assignment state, persist broad gaps, or
-  // enter adaptive widening. A result below both the strict and tolerant floors remains a semantic
-  // miss and therefore cannot produce an admissible sidecar.
-  if (EXACT_SUCCESSOR_REVIEW_MODE) {
-    const exactName = EXACT_SUCCESSOR_ALLOCATION_ID;
-    const exactResult = beatState.get(exactName);
-    const exactFailure = exactResult || failures.find(row => row?.name === exactName) || null;
-    const exactVerdict = exactResult?.candidateVerdicts?.find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row?.contentHash || row?.artifactHash || "").toLowerCase() === String(sheet.items?.[exactName]?.candidates?.find(candidate => String(candidate?.id) === EXACT_SUCCESSOR_CANDIDATE_ID)?.reviewEvidence?.artifactSha256 || "").toLowerCase());
-    if (!exactResult?.ok || !exactVerdict) {
-      // Preserve a provider/rate-limit transport result as the canonical sparse retry contract.
-      // The exact branch returns before the ordinary whole-episode reducer, so it must carry the
-      // same exit-75/defer signal itself; otherwise the supervisor terminalizes a transient call
-      // with no semantic verdict and loses the retry lease.
-      const transportFailure = currentTransportFailure(exactFailure) || isRateLimitFailure(exactFailure) || isNetworkTransportFailure(exactFailure);
-      if (transportFailure) {
-        markTransportRetry(exactName, exactFailure);
-        persistTransportRetry();
-        const reason = String(exactFailure?.error || exactFailure?.fallback || exactFailure?.errorClass || "exact successor provider transport deferred");
-        console.error(`llm_review_media: exact successor ${exactName} deferred provider transport: ${reason}`);
-        process.exitCode = 75;
-        return;
-      }
-      if (exactVerdict?.passesFloor === false && exactVerdict?.passesTolerance === false) {
-        try {
-          persistExactSemanticMiss({name: exactName, candidate: sheet.items?.[exactName]?.candidates?.find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID), reviewVerdict: exactVerdict, reviewSelection: exactVerdict.selection});
-        } catch (error) {
-          console.error(`llm_review_media: exact successor semantic miss could not be durably retired: ${error.message}`);
-          process.exitCode = 3;
-          return;
-        }
-      }
-      const reason = String(exactResult?.error || exactResult?.fallback || "exact successor review did not produce an admissible semantic verdict");
-      console.error(`llm_review_media: exact successor ${exactName} failed closed: ${reason}`);
-      process.exitCode = exactResult?.fallback ? 3 : 1;
-      return;
-    }
-    writeExactSuccessorSidecars({reviewVerdict: exactVerdict, reviewSelection: exactVerdict.selection});
-    console.log(`llm_review_media: wrote exact successor verdict for ${exactName}/${EXACT_SUCCESSOR_CANDIDATE_ID}; returning before whole-episode phases.`);
-    return;
-  }
+  flush();
 
   // PHASE 2 -- ASSIGN. One deterministic pass over the whole video. No model call: it reads the
   // verdicts phase 1 just wrote and nothing else. A beat with no semantically valid candidate is a
@@ -4533,55 +3655,6 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   const assignment = resolved.assignmentOverSchedulable || resolved.assignment;
   console.log(`\nglobal assignment over ${schedulable.length} schedulable beat(s): ${assignment.status} (${assignment.steps} step(s))`);
   if (resolved.rounds) console.log(`adaptive frontier: ${resolved.rounds} round(s), ${resolved.judgments} new judgement(s), ${resolved.beatsExpanded.size} beat(s) expanded, ${names.length - resolved.beatsExpanded.size} left at the initial budget`);
-
-  // EXACT SOLVER CONTINUATION (2026-08-25). The graph above is intentionally rebuilt from the
-  // complete current-batch verdict ledger so an exact edge can be evaluated against the parent
-  // assignment. Its result is *not* a new whole-episode assignment: retain the durable parent
-  // selections/provisional rows and merge only selected rows whose exact tuple belongs to the
-  // sealed frontier. This branch must run before the normal incomplete reducer, whose `items = {}`
-  // projection is correct for a fresh global pass but would erase unrelated parent allocations.
-  if (EXACT_SUCCESSOR_SOLVER_MODE) {
-    const frontierRows = Array.isArray(exactReviewScope?.activePairs) ? exactReviewScope.activePairs : [];
-    const frontierByKey = new Map(frontierRows.map(row => [edgeKeyForSidecar(row), row]));
-    const selectedEdges = [];
-    for (const chosen of assignment.selections || []) {
-      const row = frontierRows.find(candidate => String(candidate?.allocationId || "") === String(chosen?.name || "") && String(candidate?.candidateId || "") === String(chosen?.assetId || "") && String(candidate?.artifactHash || "").toLowerCase() === String(chosen?.contentHash || "").toLowerCase());
-      if (!row || !frontierByKey.has(edgeKeyForSidecar(row))) continue;
-      const scored = scoredBeats.get(chosen.name);
-      let selection;
-      if (partialSelectionNeedsStoredHydration(scored, chosen.assetId)) {
-        const prior = selectionDoc.assignmentState?.provisionalSelections?.[chosen.name];
-        const hydrated = hydrateStoredSelectionEvidence({
-          name: chosen.name,
-          pick: chosen.assetId,
-          provisionalSelection: prior && prior.pick === chosen.assetId ? prior : null,
-          verdictRows: selectionDoc.candidateVerdicts?.[chosen.name] || [],
-        });
-        if (!hydrated.ok) throw new Error(`exact successor selected ${chosen.name} without admissible stored verdict evidence: ${hydrated.reason}`);
-        selection = hydrated.selection;
-      } else {
-        selection = assembleSelection(scored, chosen.assetId, chosen.reviewTier).selection;
-      }
-      selectedEdges.push({...row, selection});
-    }
-    if (!selectedEdges.length) {
-      console.error("llm_review_media: exact solver found no newly admissible sealed-frontier edge to merge");
-      process.exit(1);
-    }
-    const merged = mergeS15ExactAssignment({
-      parentSelectionDoc: exactParentSelectionDoc,
-      currentSelectionDoc: selectionDoc,
-      expectedParentAssignmentSha256: EXACT_SUCCESSOR_PARENT_ASSIGNMENT_SHA256,
-      batchHash: sheet.batchHash,
-      selectedEdges,
-    });
-    selectionDoc = merged.selectionDoc;
-    exactSolverAdmittedRows = merged.admittedEdges.map(edge => ({...edge}));
-    flush();
-    writeExactSuccessorSidecars();
-    console.log(`llm_review_media: merged ${exactSolverAdmittedRows.length} exact frontier edge(s) into the durable parent assignment; unrelated allocations preserved.`);
-    return;
-  }
 
   for (const beat of graph) {
     if (beat.eligible.length) continue;

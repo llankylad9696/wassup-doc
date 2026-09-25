@@ -5,7 +5,7 @@
 // were offered all 14 files in the vendor backdrop collection (abstract grid/HUD/wireframe motion
 // loops), and all 13 image-typed beats were offered nothing at all. A 13/13 split on media kind is
 // the signature of a type filter standing in for retrieval, not of genuine semantic ambiguity. The
-// independent critic was then required to explain 182 times that a sci-fi backdrop is not grocery
+// independent critic was then required to explain 182 times that a sci-fi backdrop is not a subject match
 // evidence.
 //
 // So candidacy now asks two questions. Can this file technically serve the slot (kind), and is it

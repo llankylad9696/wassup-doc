@@ -66,9 +66,7 @@ assert(GATE_FILES_HARDCODED.includes("build/approved_designed_assets.json"),"use
 assert(GATE_FILES_HARDCODED.includes("build/config/media_review_policy.json"),"executable media-review breadth policy must be HARDCODED");
 assert(GATE_FILES_HARDCODED.includes("build/config/provider_capabilities.json"),"provider capability/pricing policy must be HARDCODED");
 for(const intakeControlPlane of ["build/tools/lib/episode_intake.mjs","build/tools/test_episode_intake.mjs","build/tools/test_startup_reconcile.mjs"])assert(GATE_FILES_HARDCODED.includes(intakeControlPlane),`${intakeControlPlane} controls intake safety and must be HARDCODED`);
-assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect004.mjs"),"Defect 004 persistent-supervisor correctness proof must be HARDCODED");
-assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect006.mjs"),"Defect 006 recovery correctness proof must be HARDCODED");
-assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect008.mjs"),"Defect 008 correctness proof must be HARDCODED");
+assert(GATE_FILES_HARDCODED.includes("build/tools/test_channel_neutral_engine_invariants.mjs"),"channel-neutral generic engine invariants must remain protected");
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/build_delegation.mjs")&&GATE_FILES_HARDCODED.includes("build/tools/test_build_delegation.mjs"),"temporary build delegation authority and its regression proof must be HARDCODED");
 assert(/autoApprovals:\s*Array\.isArray\(prior\?\.autoApprovals\)/.test(gate),"protected/delegated gate re-pins must preserve the append-only AUTO approval history");
 assert(/GATE_REPIN_CAPABILITY/.test(gate)&&/validateDelegatedValidationEvidence/.test(gate)&&/capability:GATE_REPIN_CAPABILITY/.test(gate),"delegated gate re-pin must require an explicit capability and commit-bound validation evidence");
@@ -105,11 +103,11 @@ assert(/maintenance refuses inherited PRODUCTION_AGENT=user authority/.test(main
 assert(/runtime.*maintenance.*provider_docs/.test(providerDocsRefresh)&&!/stampFreshness\(DOCS_AUDIT/.test(providerDocsRefresh),"provider-doc refresh must not mutate protected provider_docs_audit.json merely to update freshness");
 assert(!/build["'],\s*["']config["'],\s*["']skill_freshness\.json/.test(preflightSource),"preflight must not write routine skill freshness into config source");
 assert(!GATE_FILES.includes("build/runtime/provider_rate_limit_state.json")&&!GATE_FILES.includes("build/runtime/provider_limits_catalog.json"),"runtime provider limit state/catalog must not be HARDCODED");
-const workerPoolSource=read("build/tools/lib/model_worker_pool.mjs"),workerExecutorSource=read("build/tools/lib/opencode_worker_executor.mjs"),workerBridgeSource=read("build/tools/phase35_worker_bridge.mjs"),workerPolicy=JSON.parse(read("build/config/worker_orchestration.json")),schedulerSource=read("build/tools/lib/worker_scheduler.mjs"),workOrderSource=read("build/tools/lib/work_orders.mjs");
+const workerPoolSource=read("build/tools/lib/model_worker_pool.mjs"),workerExecutorSource=read("build/tools/lib/opencode_worker_executor.mjs"),workerBridgeSource=read("build/tools/episode_diagnosis_bridge.mjs"),workerPolicy=JSON.parse(read("build/config/worker_orchestration.json")),schedulerSource=read("build/tools/lib/worker_scheduler.mjs"),workOrderSource=read("build/tools/lib/work_orders.mjs");
 for(const episodeWorkerControl of ["build/tools/episode_worker_bridge.mjs","build/tools/test_episode_worker_boundary.mjs"])assert(GATE_FILES_HARDCODED.includes(episodeWorkerControl),`${episodeWorkerControl} controls bounded episode artifact authority and must be HARDCODED`);
 assert(GATE_FILES_AUTO.includes("build/tools/lib/opencode_worker_executor.mjs"),"OpenCode Go transport adapter must be gate-tracked AUTO while routing policy remains HARDCODED");
 assert(GATE_FILES_AUTO.includes("build/tools/lib/s15_provider_dispatch_boundary.mjs"),"S15 lower provider dispatch boundary must remain gate-tracked AUTO");
-for(const [name,source] of [["model_worker_pool",workerPoolSource],["opencode_worker_executor",workerExecutorSource],["phase35_worker_bridge",workerBridgeSource]])assert(!/spawnSync\(\s*["']opencode|OPENCODE_EXECUTABLE/.test(source),`${name} restored the accidental local OpenCode CLI dependency`);
+for(const [name,source] of [["model_worker_pool",workerPoolSource],["opencode_worker_executor",workerExecutorSource],["episode_diagnosis_bridge",workerBridgeSource]])assert(!/spawnSync\(\s*["']opencode|OPENCODE_EXECUTABLE/.test(source),`${name} restored the accidental local OpenCode CLI dependency`);
 assert.equal(workerPolicy.discovery?.apiBaseUrl,"https://opencode.ai/zen/go/v1","OpenCode Go worker discovery must use the approved direct API base");
 assert.equal(workerPolicy.discovery?.metadataUrl,"https://models.dev/api.json","OpenCode Go cost/capability metadata must remain refreshable rather than hard-coded per model");
 assert.equal(workerPolicy.director?.adapter,"codex-router","the active Build-1 director must use the Codex Router execution host");
@@ -138,7 +136,7 @@ assert(!JSON.stringify({adapter:workerPolicy.director?.adapter,model:workerPolic
 assert(workerPolicy.routing?.excludedModels?.includes("opencode-go/ox-alpha-free"),"deprecated Ox must be explicitly excluded from optional catalog selection");
 assert(/requireActiveBuildDelegation/.test(read("build/tools/lib/ox_engineering_writer.mjs"))&&/protected-engineering-repair/.test(read("build/tools/lib/ox_engineering_writer.mjs"))&&/runtime state/.test(read("build/tools/lib/ox_engineering_writer.mjs")),"Ox writer must enforce delegated engineering authority and runtime immutability");
 assert(!/runOxCanonicalRepair|OX_PRIMARY_MODEL/.test(autonomousSource),"active autonomous repair path must not import the deprecated Ox writer");
-assert(!/executeOpenCodeWorker|Ox Alpha Free/.test(workerBridgeSource),"active phase35 bridge must not instantiate the deprecated Ox/OpenCode director");
+assert(!/executeOpenCodeWorker|Ox Alpha Free/.test(workerBridgeSource),"active diagnosis bridge must not instantiate the deprecated Ox/OpenCode director");
 assert(/OPENCODE_API_KEY/.test(workerPoolSource)&&/OPENCODE_API_KEY/.test(workerExecutorSource),"OpenCode Go discovery/execution must use the existing project API-key contract");
 assert(!/bulkCheapMaxCost/.test(JSON.stringify(workerPolicy.routing||{}))&&Number(workerPolicy.routing?.bulkCheapMaxCombinedUsdPerMillion)>0,"worker cost threshold must declare its USD-per-million unit explicitly");
 assert(/isLocalOnlyModel/.test(workerPoolSource)&&/localOnlyFamilies/.test(workerPoolSource),"OpenCode Go Luna must remain local-subscription-only and fail closed in the OpenCode worker pool");
@@ -256,7 +254,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","engine:run","test:engine","resume","credentials","credentials:status","skills:check","maintenance:daily","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","engine:run","test:engine","resume","credentials","credentials:status","skills:check","maintenance:daily","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 // Defect 011 architecture contract: every persistent-supervisor stage in the real
@@ -620,7 +618,7 @@ assert.match(storyboardCycle,/later revision is forced churn/,"cycle lock must r
 const generator=read("build/gen.mjs"),renderSignatureAudit=read("build/tools/audit_render_signature.mjs"),brandSystem=read("production/BRAND_SYSTEM.md");
 assert(!/accentGlitch|accentWhipPan|ACCENT_ITEM_PICKS|accent-glitch/.test(generator),"renderer must not schedule policy-forbidden automatic glitch/whip accents");
 assert.match(renderSignatureAudit,/rendered a forbidden glitch\/whip transition accent/,"render audit must fail if forbidden accents reappear");
-assert.match(brandSystem,/Glitch and\s+random whip-pan remain forbidden/,"brand doctrine must agree with FORMAT_DNA's transition ban");
+assert.match(brandSystem,/Glitch and\s+random whip-pan are not automatic transitions/,"neutral brand template must preserve the universal transition ban");
 const cycleFinalization = workflowStep("S21", "cycle-finalization-lock");
 assert.deepEqual(cycleFinalization, {id:"cycle-finalization-lock",kind:"cycle-finalization-lock",packageScript:"storyboard:cycle",args:["--lock"],artifact:"build/storyboard_cycle_lock.json"}, "S21 cycle-finalization must bind only its reviewed-cycle lock artifact");
 const canonicalS22Outputs = ["build/storyboard_lock.json", "build/storyboard_compiled.json", "build/media_geometry.json", "build/render_input.json", "build/data.mjs", "build/snap_report.json"];

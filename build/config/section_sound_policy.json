@@ -1,45 +1,618 @@
 {
   "schemaVersion": 1,
-  "hysteresis": { "scoreMargin": 4, "minimumSectionSpanSec": 4, "noEvidenceFallbackRole": "setup-context", "highArousalThreshold": 7, "openingHookPrior": 12, "openingHookMaxSec": 45 },
+  "hysteresis": {
+    "scoreMargin": 4,
+    "minimumSectionSpanSec": 4,
+    "noEvidenceFallbackRole": "setup-context",
+    "highArousalThreshold": 7,
+    "openingHookPrior": 12,
+    "openingHookMaxSec": 45
+  },
   "controlledVocabulary": {
-    "descriptors": ["warm", "analog", "airy", "synthetic", "filtered", "bright", "clean", "dark", "low", "sparse", "focused", "tense", "driving", "industrial", "deep", "aqueous", "suspended", "somber", "vast", "soft", "restrained", "historical", "archival", "room", "spatial", "orchestral", "piano", "strings", "pads", "pulse", "percussion", "impact", "riser", "resolve"],
-    "instrumentation": ["felt piano", "soft strings", "low strings", "warm strings", "sparse piano", "airy pads", "filtered synth", "soft pulse", "tense pulse", "driving low percussion", "low percussion", "muted bass", "soft mallets", "room tone", "impact texture", "riser texture", "warm analog pad", "orchestral swell"]
+    "descriptors": [
+      "warm",
+      "analog",
+      "airy",
+      "synthetic",
+      "filtered",
+      "bright",
+      "clean",
+      "dark",
+      "low",
+      "sparse",
+      "focused",
+      "tense",
+      "driving",
+      "industrial",
+      "deep",
+      "aqueous",
+      "suspended",
+      "somber",
+      "vast",
+      "soft",
+      "restrained",
+      "historical",
+      "archival",
+      "room",
+      "spatial",
+      "orchestral",
+      "piano",
+      "strings",
+      "pads",
+      "pulse",
+      "percussion",
+      "impact",
+      "riser",
+      "resolve"
+    ],
+    "instrumentation": [
+      "felt piano",
+      "soft strings",
+      "low strings",
+      "warm strings",
+      "sparse piano",
+      "airy pads",
+      "filtered synth",
+      "soft pulse",
+      "tense pulse",
+      "driving low percussion",
+      "low percussion",
+      "muted bass",
+      "soft mallets",
+      "room tone",
+      "impact texture",
+      "riser texture",
+      "warm analog pad",
+      "orchestral swell"
+    ]
   },
   "identities": {
-    "documentary-neutral": { "aliases": ["generic", "documentary", "history", "biography", "news", "video-essay"], "descriptors": ["warm", "analog", "room", "restrained"], "instrumentationModifiers": ["warm analog pad"], "sfxCharacter": "restrained-documentary", "densityMultiplier": 1 },
-    "warm-archival-room": { "aliases": ["history-documentary", "historical", "history", "biography"], "descriptors": ["warm", "analog", "historical", "archival"], "instrumentationModifiers": ["warm strings", "warm analog pad"], "sfxCharacter": "warm-archival", "densityMultiplier": 0.85 },
-    "airy-filtered-synthetic": { "aliases": ["space-explainer", "space", "science-tech", "science_tech", "technology"], "descriptors": ["airy", "synthetic", "filtered", "spatial", "vast"], "instrumentationModifiers": ["airy pads", "filtered synth"], "sfxCharacter": "filtered-spatial", "densityMultiplier": 0.8 },
-    "clean-bright-retail": { "aliases": ["grocery", "consumer", "consumer-investigation", "consumer_investigation", "retail"], "descriptors": ["clean", "bright", "focused", "restrained"], "instrumentationModifiers": ["soft pulse", "soft mallets"], "sfxCharacter": "clean-bright-consumer", "densityMultiplier": 0.9 },
-    "dark-low-mystery": { "aliases": ["true-crime", "true_crime", "mystery", "mystery-unsolved", "mystery_unsolved"], "descriptors": ["dark", "low", "tense", "sparse"], "instrumentationModifiers": ["muted bass", "low strings"], "sfxCharacter": "dark-low", "densityMultiplier": 0.75 },
-    "driving-industrial": { "aliases": ["engineering-megaprojects", "industrial", "megaproject"], "descriptors": ["driving", "focused", "low", "pulse"], "instrumentationModifiers": ["driving low percussion", "muted bass"], "sfxCharacter": "driving-industrial", "densityMultiplier": 1 },
-    "deep-aqueous-spatial": { "aliases": ["earth-ocean-science", "deep-ocean", "earth-science"], "descriptors": ["spatial", "vast", "suspended", "soft"], "instrumentationModifiers": ["airy pads", "low strings"], "sfxCharacter": "deep-aqueous-spatial", "densityMultiplier": 0.75 },
-    "warm-analog-room": { "aliases": ["lost-local-history", "local-history", "warm-analog"], "descriptors": ["warm", "analog", "archival", "historical", "room"], "instrumentationModifiers": ["warm strings", "warm analog pad"], "sfxCharacter": "warm-analog-room", "densityMultiplier": 0.85 },
-    "dark-low-tense": { "aliases": ["military-engineering-history", "military-history", "dark-tense"], "descriptors": ["dark", "low", "tense", "sparse", "focused"], "instrumentationModifiers": ["muted bass", "low strings"], "sfxCharacter": "dark-low-tense", "densityMultiplier": 0.75 }
+    "documentary-neutral": {
+      "aliases": [
+        "generic",
+        "documentary",
+        "history",
+        "biography",
+        "news",
+        "video-essay"
+      ],
+      "descriptors": [
+        "warm",
+        "analog",
+        "room",
+        "restrained"
+      ],
+      "instrumentationModifiers": [
+        "warm analog pad"
+      ],
+      "sfxCharacter": "restrained-documentary",
+      "densityMultiplier": 1
+    },
+    "warm-archival-room": {
+      "aliases": [
+        "history-documentary",
+        "historical",
+        "history",
+        "biography"
+      ],
+      "descriptors": [
+        "warm",
+        "analog",
+        "historical",
+        "archival"
+      ],
+      "instrumentationModifiers": [
+        "warm strings",
+        "warm analog pad"
+      ],
+      "sfxCharacter": "warm-archival",
+      "densityMultiplier": 0.85
+    },
+    "airy-filtered-synthetic": {
+      "aliases": [
+        "space-explainer",
+        "space",
+        "science-tech",
+        "science_tech",
+        "technology"
+      ],
+      "descriptors": [
+        "airy",
+        "synthetic",
+        "filtered",
+        "spatial",
+        "vast"
+      ],
+      "instrumentationModifiers": [
+        "airy pads",
+        "filtered synth"
+      ],
+      "sfxCharacter": "filtered-spatial",
+      "densityMultiplier": 0.8
+    },
+    "dark-low-mystery": {
+      "aliases": [
+        "true-crime",
+        "true_crime",
+        "mystery",
+        "mystery-unsolved",
+        "mystery_unsolved"
+      ],
+      "descriptors": [
+        "dark",
+        "low",
+        "tense",
+        "sparse"
+      ],
+      "instrumentationModifiers": [
+        "muted bass",
+        "low strings"
+      ],
+      "sfxCharacter": "dark-low",
+      "densityMultiplier": 0.75
+    },
+    "driving-industrial": {
+      "aliases": [
+        "engineering-megaprojects",
+        "industrial",
+        "megaproject"
+      ],
+      "descriptors": [
+        "driving",
+        "focused",
+        "low",
+        "pulse"
+      ],
+      "instrumentationModifiers": [
+        "driving low percussion",
+        "muted bass"
+      ],
+      "sfxCharacter": "driving-industrial",
+      "densityMultiplier": 1
+    },
+    "deep-aqueous-spatial": {
+      "aliases": [
+        "earth-ocean-science",
+        "deep-ocean",
+        "earth-science"
+      ],
+      "descriptors": [
+        "spatial",
+        "vast",
+        "suspended",
+        "soft"
+      ],
+      "instrumentationModifiers": [
+        "airy pads",
+        "low strings"
+      ],
+      "sfxCharacter": "deep-aqueous-spatial",
+      "densityMultiplier": 0.75
+    },
+    "warm-analog-room": {
+      "aliases": [
+        "lost-local-history",
+        "local-history",
+        "warm-analog"
+      ],
+      "descriptors": [
+        "warm",
+        "analog",
+        "archival",
+        "historical",
+        "room"
+      ],
+      "instrumentationModifiers": [
+        "warm strings",
+        "warm analog pad"
+      ],
+      "sfxCharacter": "warm-analog-room",
+      "densityMultiplier": 0.85
+    },
+    "dark-low-tense": {
+      "aliases": [
+        "military-engineering-history",
+        "military-history",
+        "dark-tense"
+      ],
+      "descriptors": [
+        "dark",
+        "low",
+        "tense",
+        "sparse",
+        "focused"
+      ],
+      "instrumentationModifiers": [
+        "muted bass",
+        "low strings"
+      ],
+      "sfxCharacter": "dark-low-tense",
+      "densityMultiplier": 0.75
+    }
   },
   "roleProfiles": {
-    "hook": { "valence": 4, "arousal": 7, "tempoBpm": { "min": 90, "target": 100, "max": 110 }, "intensity": { "start": 6, "peak": 7, "end": 5 }, "instrumentation": ["tense pulse", "muted bass"], "narrativeFunction": "Open a question with immediate focused momentum.", "transitionIn": "cold open", "transitionOut": "riser into first reveal", "sfxDensityFactor": 0.8, "ambienceGain": 0.65 },
-    "setup-context": { "valence": 5, "arousal": 3, "tempoBpm": { "min": 70, "target": 78, "max": 90 }, "intensity": { "start": 3, "peak": 4, "end": 3 }, "instrumentation": ["felt piano", "soft strings"], "narrativeFunction": "Orient the viewer in place, time, and stakes.", "transitionIn": "gentle phrase crossfade", "transitionOut": "soft handoff", "sfxDensityFactor": 0.35, "ambienceGain": 0.55 },
-    "explanation": { "valence": 5, "arousal": 3, "tempoBpm": { "min": 70, "target": 82, "max": 90 }, "intensity": { "start": 3, "peak": 4, "end": 3 }, "instrumentation": ["soft pulse", "felt piano"], "narrativeFunction": "Clarify the mechanism with light, sparse support.", "transitionIn": "gentle phrase crossfade", "transitionOut": "clean phrase crossfade", "sfxDensityFactor": 0.45, "ambienceGain": 0.55 },
-    "rising-tension": { "valence": 3, "arousal": 6, "tempoBpm": { "min": 90, "target": 106, "max": 118 }, "intensity": { "start": 4, "peak": 6, "end": 6 }, "instrumentation": ["tense pulse", "low strings"], "narrativeFunction": "Increase uncertainty as the next consequence approaches.", "transitionIn": "measured build", "transitionOut": "riser into conflict", "sfxDensityFactor": 0.8, "ambienceGain": 0.7 },
-    "conflict-action": { "valence": 2, "arousal": 9, "tempoBpm": { "min": 120, "target": 132, "max": 140 }, "intensity": { "start": 7, "peak": 8, "end": 7 }, "instrumentation": ["driving low percussion", "muted bass"], "narrativeFunction": "Carry conflict, war, chase, or disaster with driving urgency.", "transitionIn": "hard phrase entry", "transitionOut": "impact then breath", "sfxDensityFactor": 1.45, "ambienceGain": 0.9 },
-    "reveal": { "valence": 4, "arousal": 7, "tempoBpm": { "min": 80, "target": 96, "max": 112 }, "intensity": { "start": 2, "peak": 7, "end": 4 }, "instrumentation": ["impact texture", "orchestral swell"], "narrativeFunction": "Make the evidence landing legible after a deliberate breath.", "transitionIn": "drop-out 0.8s before reveal", "transitionOut": "impact resolves into phrase", "sfxDensityFactor": 0.7, "ambienceGain": 0.5, "revealDropoutSec": 0.8 },
-    "sad-reflective-loss": { "valence": 1, "arousal": 2, "tempoBpm": { "min": 50, "target": 62, "max": 70 }, "intensity": { "start": 2, "peak": 3, "end": 2 }, "instrumentation": ["sparse piano", "soft strings"], "narrativeFunction": "Leave room for grief, loss, dignity, and reflection.", "transitionIn": "long quiet crossfade", "transitionOut": "silence or soft resolve", "sfxDensityFactor": 0.05, "ambienceGain": 0.2 },
-    "wonder-awe": { "valence": 8, "arousal": 5, "tempoBpm": { "min": 60, "target": 76, "max": 92 }, "intensity": { "start": 3, "peak": 5, "end": 4 }, "instrumentation": ["airy pads", "soft strings"], "narrativeFunction": "Open the frame into scale, discovery, or awe.", "transitionIn": "airy lift", "transitionOut": "wide phrase crossfade", "sfxDensityFactor": 0.35, "ambienceGain": 0.5 },
-    "resolution": { "valence": 7, "arousal": 3, "tempoBpm": { "min": 65, "target": 78, "max": 90 }, "intensity": { "start": 4, "peak": 4, "end": 2 }, "instrumentation": ["soft strings", "felt piano"], "narrativeFunction": "Release pressure and make the conclusion feel earned.", "transitionIn": "gentle resolve", "transitionOut": "warm phrase resolve", "sfxDensityFactor": 0.25, "ambienceGain": 0.35 },
-    "outro-cta": { "valence": 7, "arousal": 4, "tempoBpm": { "min": 70, "target": 84, "max": 96 }, "intensity": { "start": 3, "peak": 4, "end": 2 }, "instrumentation": ["warm analog pad", "soft pulse"], "narrativeFunction": "Close with a clear takeaway and restrained invitation.", "transitionIn": "clean handoff", "transitionOut": "short resolve", "sfxDensityFactor": 0.3, "ambienceGain": 0.3 }
+    "hook": {
+      "valence": 4,
+      "arousal": 7,
+      "tempoBpm": {
+        "min": 90,
+        "target": 100,
+        "max": 110
+      },
+      "intensity": {
+        "start": 6,
+        "peak": 7,
+        "end": 5
+      },
+      "instrumentation": [
+        "tense pulse",
+        "muted bass"
+      ],
+      "narrativeFunction": "Open a question with immediate focused momentum.",
+      "transitionIn": "cold open",
+      "transitionOut": "riser into first reveal",
+      "sfxDensityFactor": 0.8,
+      "ambienceGain": 0.65
+    },
+    "setup-context": {
+      "valence": 5,
+      "arousal": 3,
+      "tempoBpm": {
+        "min": 70,
+        "target": 78,
+        "max": 90
+      },
+      "intensity": {
+        "start": 3,
+        "peak": 4,
+        "end": 3
+      },
+      "instrumentation": [
+        "felt piano",
+        "soft strings"
+      ],
+      "narrativeFunction": "Orient the viewer in place, time, and stakes.",
+      "transitionIn": "gentle phrase crossfade",
+      "transitionOut": "soft handoff",
+      "sfxDensityFactor": 0.35,
+      "ambienceGain": 0.55
+    },
+    "explanation": {
+      "valence": 5,
+      "arousal": 3,
+      "tempoBpm": {
+        "min": 70,
+        "target": 82,
+        "max": 90
+      },
+      "intensity": {
+        "start": 3,
+        "peak": 4,
+        "end": 3
+      },
+      "instrumentation": [
+        "soft pulse",
+        "felt piano"
+      ],
+      "narrativeFunction": "Clarify the mechanism with light, sparse support.",
+      "transitionIn": "gentle phrase crossfade",
+      "transitionOut": "clean phrase crossfade",
+      "sfxDensityFactor": 0.45,
+      "ambienceGain": 0.55
+    },
+    "rising-tension": {
+      "valence": 3,
+      "arousal": 6,
+      "tempoBpm": {
+        "min": 90,
+        "target": 106,
+        "max": 118
+      },
+      "intensity": {
+        "start": 4,
+        "peak": 6,
+        "end": 6
+      },
+      "instrumentation": [
+        "tense pulse",
+        "low strings"
+      ],
+      "narrativeFunction": "Increase uncertainty as the next consequence approaches.",
+      "transitionIn": "measured build",
+      "transitionOut": "riser into conflict",
+      "sfxDensityFactor": 0.8,
+      "ambienceGain": 0.7
+    },
+    "conflict-action": {
+      "valence": 2,
+      "arousal": 9,
+      "tempoBpm": {
+        "min": 120,
+        "target": 132,
+        "max": 140
+      },
+      "intensity": {
+        "start": 7,
+        "peak": 8,
+        "end": 7
+      },
+      "instrumentation": [
+        "driving low percussion",
+        "muted bass"
+      ],
+      "narrativeFunction": "Carry conflict, war, chase, or disaster with driving urgency.",
+      "transitionIn": "hard phrase entry",
+      "transitionOut": "impact then breath",
+      "sfxDensityFactor": 1.45,
+      "ambienceGain": 0.9
+    },
+    "reveal": {
+      "valence": 4,
+      "arousal": 7,
+      "tempoBpm": {
+        "min": 80,
+        "target": 96,
+        "max": 112
+      },
+      "intensity": {
+        "start": 2,
+        "peak": 7,
+        "end": 4
+      },
+      "instrumentation": [
+        "impact texture",
+        "orchestral swell"
+      ],
+      "narrativeFunction": "Make the evidence landing legible after a deliberate breath.",
+      "transitionIn": "drop-out 0.8s before reveal",
+      "transitionOut": "impact resolves into phrase",
+      "sfxDensityFactor": 0.7,
+      "ambienceGain": 0.5,
+      "revealDropoutSec": 0.8
+    },
+    "sad-reflective-loss": {
+      "valence": 1,
+      "arousal": 2,
+      "tempoBpm": {
+        "min": 50,
+        "target": 62,
+        "max": 70
+      },
+      "intensity": {
+        "start": 2,
+        "peak": 3,
+        "end": 2
+      },
+      "instrumentation": [
+        "sparse piano",
+        "soft strings"
+      ],
+      "narrativeFunction": "Leave room for grief, loss, dignity, and reflection.",
+      "transitionIn": "long quiet crossfade",
+      "transitionOut": "silence or soft resolve",
+      "sfxDensityFactor": 0.05,
+      "ambienceGain": 0.2
+    },
+    "wonder-awe": {
+      "valence": 8,
+      "arousal": 5,
+      "tempoBpm": {
+        "min": 60,
+        "target": 76,
+        "max": 92
+      },
+      "intensity": {
+        "start": 3,
+        "peak": 5,
+        "end": 4
+      },
+      "instrumentation": [
+        "airy pads",
+        "soft strings"
+      ],
+      "narrativeFunction": "Open the frame into scale, discovery, or awe.",
+      "transitionIn": "airy lift",
+      "transitionOut": "wide phrase crossfade",
+      "sfxDensityFactor": 0.35,
+      "ambienceGain": 0.5
+    },
+    "resolution": {
+      "valence": 7,
+      "arousal": 3,
+      "tempoBpm": {
+        "min": 65,
+        "target": 78,
+        "max": 90
+      },
+      "intensity": {
+        "start": 4,
+        "peak": 4,
+        "end": 2
+      },
+      "instrumentation": [
+        "soft strings",
+        "felt piano"
+      ],
+      "narrativeFunction": "Release pressure and make the conclusion feel earned.",
+      "transitionIn": "gentle resolve",
+      "transitionOut": "warm phrase resolve",
+      "sfxDensityFactor": 0.25,
+      "ambienceGain": 0.35
+    },
+    "outro-cta": {
+      "valence": 7,
+      "arousal": 4,
+      "tempoBpm": {
+        "min": 70,
+        "target": 84,
+        "max": 96
+      },
+      "intensity": {
+        "start": 3,
+        "peak": 4,
+        "end": 2
+      },
+      "instrumentation": [
+        "warm analog pad",
+        "soft pulse"
+      ],
+      "narrativeFunction": "Close with a clear takeaway and restrained invitation.",
+      "transitionIn": "clean handoff",
+      "transitionOut": "short resolve",
+      "sfxDensityFactor": 0.3,
+      "ambienceGain": 0.3
+    }
   },
   "lexicon": {
-    "hook": { "terms": ["hook", "cold open", "imagine", "but what if", "shocking", "you will not believe"], "weight": 5 },
-    "setup-context": { "terms": ["in 19", "at the time", "background", "context", "before we", "first", "began"], "weight": 4 },
-    "explanation": { "terms": ["because", "means", "works", "how", "explains", "the reason", "in other words"], "weight": 4 },
-    "rising-tension": { "terms": ["then", "however", "threat", "warning", "approaching", "pressure", "uncertain"], "weight": 5 },
-    "conflict-action": { "terms": ["war", "battle", "attack", "chase", "disaster", "explosion", "frontline", "fighting", "crisis"], "weight": 7 },
-    "reveal": { "terms": ["reveal", "discovered", "secret", "evidence", "turns out", "truth", "finally", "number"], "weight": 6 },
-    "sad-reflective-loss": { "terms": ["loss", "lost", "died", "die", "death", "killed", "grief", "grieving", "mourned", "mourn", "sad", "remember", "remembered", "victim", "victims", "left behind", "never came home", "never came back", "families waited", "tragedy", "sorrow", "memorial"], "weight": 8 },
-    "wonder-awe": { "terms": ["wonder", "vast", "incredible", "beautiful", "universe", "discovery", "ancient", "mystery"], "weight": 5 },
-    "resolution": { "terms": ["therefore", "what this means", "lesson", "conclusion", "understand", "answer", "resolved"], "weight": 5 },
-    "outro-cta": { "terms": ["subscribe", "comment", "share", "follow", "next time", "takeaway", "thanks for watching"], "weight": 8 }
+    "hook": {
+      "terms": [
+        "hook",
+        "cold open",
+        "imagine",
+        "but what if",
+        "shocking",
+        "you will not believe"
+      ],
+      "weight": 5
+    },
+    "setup-context": {
+      "terms": [
+        "in 19",
+        "at the time",
+        "background",
+        "context",
+        "before we",
+        "first",
+        "began"
+      ],
+      "weight": 4
+    },
+    "explanation": {
+      "terms": [
+        "because",
+        "means",
+        "works",
+        "how",
+        "explains",
+        "the reason",
+        "in other words"
+      ],
+      "weight": 4
+    },
+    "rising-tension": {
+      "terms": [
+        "then",
+        "however",
+        "threat",
+        "warning",
+        "approaching",
+        "pressure",
+        "uncertain"
+      ],
+      "weight": 5
+    },
+    "conflict-action": {
+      "terms": [
+        "war",
+        "battle",
+        "attack",
+        "chase",
+        "disaster",
+        "explosion",
+        "frontline",
+        "fighting",
+        "crisis"
+      ],
+      "weight": 7
+    },
+    "reveal": {
+      "terms": [
+        "reveal",
+        "discovered",
+        "secret",
+        "evidence",
+        "turns out",
+        "truth",
+        "finally",
+        "number"
+      ],
+      "weight": 6
+    },
+    "sad-reflective-loss": {
+      "terms": [
+        "loss",
+        "lost",
+        "died",
+        "die",
+        "death",
+        "killed",
+        "grief",
+        "grieving",
+        "mourned",
+        "mourn",
+        "sad",
+        "remember",
+        "remembered",
+        "victim",
+        "victims",
+        "left behind",
+        "never came home",
+        "never came back",
+        "families waited",
+        "tragedy",
+        "sorrow",
+        "memorial"
+      ],
+      "weight": 8
+    },
+    "wonder-awe": {
+      "terms": [
+        "wonder",
+        "vast",
+        "incredible",
+        "beautiful",
+        "universe",
+        "discovery",
+        "ancient",
+        "mystery"
+      ],
+      "weight": 5
+    },
+    "resolution": {
+      "terms": [
+        "therefore",
+        "what this means",
+        "lesson",
+        "conclusion",
+        "understand",
+        "answer",
+        "resolved"
+      ],
+      "weight": 5
+    },
+    "outro-cta": {
+      "terms": [
+        "subscribe",
+        "comment",
+        "share",
+        "follow",
+        "next time",
+        "takeaway",
+        "thanks for watching"
+      ],
+      "weight": 8
+    }
   },
-  "pacing": { "highWps": 2.6, "mediumWps": 1.6, "arousalBoostHigh": 2, "arousalBoostMedium": 1 },
-  "sfxRules": { "quietArousalMax": 3, "quietDensityMax": 0.08, "quietIntensityMax": 0.22, "sectionProfilesOwnDensity": true }
+  "pacing": {
+    "highWps": 2.6,
+    "mediumWps": 1.6,
+    "arousalBoostHigh": 2,
+    "arousalBoostMedium": 1
+  },
+  "sfxRules": {
+    "quietArousalMax": 3,
+    "quietDensityMax": 0.08,
+    "quietIntensityMax": 0.22,
+    "sectionProfilesOwnDensity": true
+  }
 }

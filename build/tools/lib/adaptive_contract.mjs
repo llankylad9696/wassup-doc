@@ -53,11 +53,10 @@ const CORE_PRESETS = Object.freeze({
   true_crime: { cuts: [12, 22], hookCuts: [20, 30], minShot: 2, maxShot: 18, maxTransition: "whip", kinds: ["cut", "dissolve", "push", "whip"], ambience: -33, ambienceDensity: 0.55, voMargin: 13, wpm: [128, 150], pause: 1.14, read: 2.7, font: 42, words: 13, sfx: [0, 0.8], pattern: 65, cold: 10, payoff: 45, devices: ["verified-sot", "evidence-question", "chronology-reveal"], allowSot: true, maxMap: 2, mapSpace: 60, chapter: 240, source: { archival: 0.45, stock: 0.25, generated: 0.05, sot: 0.2, designed: 0.15, evidence: 0.65 }, literal: "evidence-literal" },
   sleep_documentary: { cuts: [2, 4], minShot: 8, maxShot: 45, maxTransition: "dissolve", kinds: ["dissolve"], ambience: -27, ambienceDensity: 1.2, voMargin: 10, wpm: [92, 118], pause: 1.55, read: 4.2, font: 42, words: 9, sfx: [0, 0.2], pattern: 420, cold: 30, payoff: 240, devices: ["calm-question", "sensory-orientation", "quiet-promise"], noStingers: true, maxMap: 1, mapSpace: 240, heavy: 0.35, chapter: 900, source: { archival: 0.5, stock: 0.65, generated: 0.02, sot: 0.03, designed: 0.08, evidence: 0.15 }, literal: "contextual-calm" },
   engineering_megaprojects: { cuts: [10, 18], hookCuts: [14, 24], minShot: 2.7, maxShot: 18, maxTransition: "push", kinds: ["cut", "dissolve", "push"], ambience: -32, ambienceDensity: 0.55, voMargin: 13, wpm: [132, 158], pause: 1.12, read: 2.8, font: 42, words: 12, sfx: [0.4, 1.2], pattern: 85, cold: 12, payoff: 60, devices: ["scale-reveal", "engineering-question", "constraint-first"], maxMap: 3, mapSpace: 30, heavy: 2, chapter: 300, source: { archival: 0.45, stock: 0.35, generated: 0.08, sot: 0.15, designed: 0.25, evidence: 0.6 }, literal: "literal-with-context" },
-  grocery: { cuts: [12, 22], minShot: 1.8, maxShot: 8, maxTransition: "push", kinds: ["cut", "dissolve", "push"], ambience: -30, ambienceDensity: 0.8, voMargin: 12, wpm: [135, 155], pause: 1.06, read: 2.6, font: 40, words: 12, sfx: [0.5, 1.5], pattern: 55, cold: 8, payoff: 45, devices: ["question", "promise", "product-proof"], maxMap: 1, mapSpace: 60, source: { archival: 0.4, stock: 0.3, generated: 0.08, sot: 0.1, designed: 0.22, evidence: 0.62 }, literal: "literal-first" },
 });
 
 const STYLE_GROUP = Object.freeze({
-  documentary: "documentary", explainer: "engineering_megaprojects", listicle_senior: "listicle_senior", true_crime: "true_crime", general_listicle: "grocery", business_finance: "engineering_megaprojects", science_tech: "engineering_megaprojects", health_medical: "listicle_senior", biography: "documentary", consumer_investigation: "grocery", news_analysis: "true_crime", mystery_unsolved: "true_crime", travel_geography: "documentary", sports_story: "engineering_megaprojects", video_essay: "documentary", sleep_documentary: "sleep_documentary", narrative_story: "documentary",
+  documentary: "documentary", explainer: "engineering_megaprojects", listicle_senior: "listicle_senior", true_crime: "true_crime", general_listicle: "listicle_senior", business_finance: "engineering_megaprojects", science_tech: "engineering_megaprojects", health_medical: "listicle_senior", biography: "documentary", news_analysis: "true_crime", mystery_unsolved: "true_crime", travel_geography: "documentary", sports_story: "engineering_megaprojects", video_essay: "documentary", sleep_documentary: "sleep_documentary", narrative_story: "documentary",
 });
 
 function makePreset(kind, sourceLabel) {
@@ -95,8 +94,7 @@ export function buildPresetForStyle(styleId) {
 export function buildPresetForNiche(nicheId) {
   const kind = nicheId === "engineering-megaprojects" ? "engineering_megaprojects"
     : nicheId === "true-crime-investigative" ? "true_crime"
-      : nicheId === "grocery-label-investigation" ? "grocery"
-        : nicheId === "ambient-longform" ? "sleep_documentary"
+      : nicheId === "ambient-longform" ? "sleep_documentary"
           : nicheId === "earth-ocean-science" || nicheId === "space-explainer" ? "engineering_megaprojects"
             : nicheId === "lost-local-history" || nicheId === "landmark-history" || nicheId === "military-engineering-history" ? "documentary" : "documentary";
   const preset = makePreset(kind, `domain-strategy:${nicheId}`);

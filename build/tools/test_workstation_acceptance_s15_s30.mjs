@@ -27,8 +27,6 @@ for (const [pattern, message] of [
   [/verify_project_hardening\.mjs",\s*"--stress",\s*"--rounds",\s*"5"/, "acceptance runs five stress rounds"],
   [/function backupRuntime/, "acceptance preserves workstation runtime before production"],
   [/resume selected .*not \$\{episode\}/, "acceptance refuses a foreign episode binding"],
-  [/\["persisted",\s*"already-applied"\]/, "acceptance recognizes the real hydration success statuses"],
-  [/networkRequests/, "acceptance asserts the real zero-network field"],
   [/maxPasses/, "acceptance has a finite production ceiling"],
   [/anti-loop stop/, "acceptance stops a repeated unchanged production fingerprint"],
   [/function s15CompletionEvidence/, "acceptance verifies zero-residual S15 selections and the independent attestation"],
@@ -37,8 +35,10 @@ for (const [pattern, message] of [
   [/\["S28",\s*"S29",\s*"S30"\]/, "acceptance checks verification, delivery and close boundaries"],
   [/protectedChanges/, "acceptance refuses protected-source mutation"],
   [/live-s15-s30-accepted/, "acceptance has one explicit live success state"],
-  [/hydrated exact evidence did not lower the S15 residual/, "acceptance refuses another review after non-reducing hydration"],
 ]) assert.match(source, pattern, message);
+
+assert.doesNotMatch(source, /--sidecar|--execution-seal|hydrate_s15_restored_residual|maybeHydrate|report\.hydration/,
+  "retired restored-residual hydration cannot be invoked through workstation acceptance");
 
 assert.doesNotMatch(source, /DEFAULT_EPISODE|String\(2\)\.padStart/, "acceptance must not hardcode a production episode");
 assert.doesNotMatch(source, /\bnpm(?:\.cmd)?\s+run\s+reset\b|--reapprove-gates|build_delegation\.mjs\s+--activate/i,

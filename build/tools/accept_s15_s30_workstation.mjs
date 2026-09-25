@@ -27,14 +27,6 @@ Options:
   --episode <EP###>                   Required for live preflight/production; omitted for repository-only.
   --backup-root <path>                Runtime backup root; default sibling backup directory.
   --max-autopilot-passes <1-256>      Default 128.
-  --sidecar <path>                    Exact already-paid S15 result sidecar.
-  --execution-seal <path>             Exact immutable execution seal.
-  --plan <path>                       Exact plan path recorded by the seal.
-  --route-summary <path>              Exact route summary path recorded by the seal.
-  --unit <allocationId::candidateId>  Exact unit selector.
-  --parent-snapshot <path>            Current restored parent snapshot.
-  --receipt <path>                    New repository-local hydration receipt.
-  --review-input-sha256 <64-hex>      Required only for legacy sidecars without embedded identity.
 `;
 if (has("--help") || has("-h")) {
   process.stdout.write(usage());
@@ -73,7 +65,6 @@ const report = {
   repositoryQualification: {},
   backup: null,
   resume: null,
-  hydration: null,
   s15Metrics: [],
   s15FinalEvidence: null,
   productionPasses: [],
@@ -351,64 +342,6 @@ function captureS15CompletionIfRequired(currentCursor, record) {
   }
 }
 
-function parseJsonOutput(output) {
-  const start = output.indexOf("{");
-  const end = output.lastIndexOf("}");
-  assert(start >= 0 && end >= start, `command did not return JSON: ${output}`);
-  return JSON.parse(output.slice(start, end + 1));
-}
-
-function maybeHydrate() {
-  const fields = {
-    sidecar: value("--sidecar"),
-    executionSeal: value("--execution-seal"),
-    plan: value("--plan"),
-    routeSummary: value("--route-summary"),
-    unit: value("--unit"),
-    parentSnapshot: value("--parent-snapshot"),
-    receipt: value("--receipt"),
-  };
-  const provided = Object.values(fields).filter(Boolean).length;
-  assert(provided === 0 || provided === Object.keys(fields).length, "S15 hydration is all-or-none: sidecar, execution seal, plan, route summary, unit, parent snapshot and receipt are all required");
-  if (!provided) {
-    report.hydration = {status: "not-requested", reason: "autopilot may discover an existing canonical exact continuation"};
-    return;
-  }
-  const selections = path.join(root, "assets", "history", "_review", "selections.json");
-  const before = s15Residual();
-  addMetric("before-hydration", before);
-  const commandArgs = [
-    "build/tools/hydrate_s15_restored_residual_verdict.mjs",
-    "--sidecar", fields.sidecar,
-    "--execution-seal", fields.executionSeal,
-    "--plan", fields.plan,
-    "--route-summary", fields.routeSummary,
-    "--unit", fields.unit,
-    "--parent-snapshot", fields.parentSnapshot,
-    "--receipt", fields.receipt,
-    "--expected-selections-sha256", sha256File(selections),
-  ];
-  const reviewInputSha256 = value("--review-input-sha256");
-  if (reviewInputSha256) {
-    assert.match(reviewInputSha256, /^[a-f0-9]{64}$/i, "--review-input-sha256 must be 64 hex");
-    commandArgs.push("--review-input-sha256", reviewInputSha256.toLowerCase());
-  }
-  const result = runChecked(process.execPath, commandArgs);
-  const hydrated = parseJsonOutput(result.stdout);
-  assert(["persisted", "already-applied"].includes(hydrated.status), `unexpected S15 hydration status: ${hydrated.status}`);
-  assert.equal(Number(hydrated.providerCalls), 0, "S15 hydration must not call a provider");
-  assert.equal(Number(hydrated.networkRequests), 0, "S15 hydration must not open a network request");
-  assert.equal(hydrated.transmissionOpened, false, "S15 hydration must not open transmission");
-  const after = s15Residual();
-  addMetric("after-hydration-before-solve", after);
-  if (before && after) {
-    assert.equal(after.unresolved, before.unresolved, "S15 hydration changed assignment state directly; evidence persistence must leave selection to the restored solver");
-    assert.equal(after.provisional, before.provisional, "S15 hydration changed provisional assignments directly");
-  }
-  report.hydration = hydrated;
-  runNpm(["run", "resume"]);
-}
-
 function fingerprint(currentCursor, record) {
   const failure = record?.job?.state?.failure || {};
   return [currentCursor?.stage?.id, currentCursor?.stage?.status, currentCursor?.recovery?.firstRequired?.id, currentCursor?.recovery?.firstRequired?.state, failure.classification, failure.message].map(value => String(value || "")).join("|");
@@ -472,7 +405,6 @@ try {
   report.resume = {episode: currentCursor.episode, stage: currentCursor.stage?.id || null, stageStatus: currentCursor.stage?.status || null, firstRequired: currentCursor.recovery?.firstRequired?.id || null, jobId: record?.job?.jobId || null};
   addMetric("after-resume", s15Residual());
   captureS15CompletionIfRequired(currentCursor, record);
-  maybeHydrate();
   currentCursor = cursor();
 
   if (!executeProduction) {
@@ -509,9 +441,6 @@ try {
     captureS15CompletionIfRequired(currentCursor, record);
     report.productionPasses.push({pass, autopilotExitCode: run.status, before: beforeFingerprint, after: afterFingerprint, beforeS15Residual: beforeResidual?.unresolved ?? null, afterS15Residual: afterResidual?.unresolved ?? null, output: run.output});
 
-    if (pass === 1 && ["persisted", "already-applied"].includes(report.hydration?.status) && beforeCursor?.stage?.id === "S15" && currentCursor?.stage?.id === "S15" && beforeResidual && afterResidual && afterResidual.unresolved >= beforeResidual.unresolved) {
-      throw new Error(`hydrated exact evidence did not lower the S15 residual (${beforeResidual.unresolved} -> ${afterResidual.unresolved}); stop before another review call`);
-    }
     if (liveComplete(currentCursor, record)) { completed = true; break; }
     const count = (fingerprints.get(afterFingerprint) || 0) + 1;
     fingerprints.set(afterFingerprint, count);

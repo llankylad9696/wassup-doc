@@ -49,7 +49,7 @@
       ]
     },
     "manim": {
-      "_doc": "Opt-in per channel via the style profile's `manimEnabled` flag -- never a suite default. Best-in-class for mathematical/scientific construction, but drags in Python + LaTeX and renders out of band. A grocery channel will never reach for it; a physics or finance channel would live on it.",
+        "_doc": "Opt-in per channel via the style profile's `manimEnabled` flag -- never a suite default. Best-in-class for mathematical/scientific construction, but drags in Python + LaTeX and renders out of band. Channels enable it only when their approved format benefits from mathematical or scientific construction.",
       "available": false,
       "blockedBy": "python + manim + LaTeX toolchain not installed; enable per channel in build/style_profiles/<profile>.json",
       "capabilities": [

@@ -127,6 +127,27 @@ assert.equal(dispatchUnitMatchesSummary({summary, seal, unit: active, verifierEx
 const replay = sealS15MissingReviewScope({...seal, summary, pairs});
 assert.deepEqual(replay.pairs.map(row => row.unitKey), scope.pairs.map(row => row.unitKey));
 
+// Review-contract identities must survive summary sealing and be rechecked immediately before
+// dispatch; a valid candidate tuple cannot authorize a different semantic, execution, or
+// selection-projection contract.
+const contractHashes = {
+  reviewAdmissibilityContractSha256: hash("1"),
+  reviewExecutionContractSha256: hash("2"),
+  selectionProjectionSha256: hash("3"),
+};
+const contractUnit = {...unit({allocationId: "allocation-contract", candidateId: "candidate-contract"}), ...contractHashes};
+const contractSummary = {...summary, units: [contractUnit]};
+const contractPair = {name: "allocation-contract", allocationId: "allocation-contract", candidateId: "candidate-contract"};
+const contractScope = sealS15MissingReviewScope({...seal, summary: contractSummary, pairs: [contractPair]});
+assert.equal(contractScope.ok, true);
+assert.deepEqual(Object.fromEntries(Object.keys(contractHashes).map(field => [field, contractScope.pairs[0][field]])), contractHashes);
+assert.equal(dispatchUnitMatchesSummary({summary: contractSummary, seal, unit: contractScope.pairs[0]}).ok, true);
+assert.equal(dispatchUnitMatchesSummary({
+  summary: {...contractSummary, units: [{...contractUnit, reviewExecutionContractSha256: hash("4")}]},
+  seal,
+  unit: contractScope.pairs[0],
+}).ok, false, "provider boundary rejects changed review-contract identity");
+
 // Same allocation/candidate/artifact from two source queries remains two
 // independently sealed review units; sourceWorkId is not a cache/review key
 // hint that can be dropped during normalization or restart.
@@ -149,18 +170,18 @@ assert.equal(dispatchUnitMatchesSummary({summary: siblingSummary, seal, unit: si
 const fixtureCandidate = {id: "fixture:stored", mediaType: "image", provider: "pexels", license: "pexels-license"};
 const fixtureItem = {
   mediaType: "image",
-  mustShow: ["bread category context"],
-  mustAvoid: ["competing brand"],
+  mustShow: ["visible mission control context"],
+  mustAvoid: ["fabricated instrument readings"],
   candidates: [fixtureCandidate],
   actionRequirement: {mode: "none"},
 };
 const fixtureSelection = (over = {}) => ({
   pick: "fixture:stored",
   scorecard: {semantic: 5, tone: 8, audienceFit: 8, editability: 8, quality: 8},
-  reason: "A real, reviewed category image supports the beat context.",
-  verifiedContent: "A clearly visible bread category image in a grocery context.",
-  mustShowEvidence: [{requirement: "bread category context", evidence: "Visible bread category context."}],
-  mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: true, evidence: "No competing brand is visible."}],
+  reason: "A real, reviewed mission control image supports the beat context.",
+  verifiedContent: "A clearly visible mission control image with no fabricated readouts.",
+  mustShowEvidence: [{requirement: "visible mission control context", evidence: "Mission control consoles are visible."}],
+  mustAvoidEvidence: [{exclusion: "fabricated instrument readings", verifiedAbsent: true, evidence: "No invented instrument values are shown."}],
   rightsVerdict: "pexels-license",
   rightsEvidence: "Pexels license recorded on the candidate source.",
   ...over,
@@ -174,7 +195,7 @@ const invalidWinner = assessS15StoredVerdict({
   item: fixtureItem,
   artifactHash: hash("e"),
   selected: true,
-  selectionOverride: {...fixtureSelection({reviewTier: "tolerant", honestMissNote: "No reviewed candidate cleared the strict floor for this beat."}), mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: false, evidence: "Not verified."}]},
+  selectionOverride: {...fixtureSelection({reviewTier: "tolerant", honestMissNote: "No reviewed candidate cleared the strict floor for this beat."}), mustAvoidEvidence: [{exclusion: "fabricated instrument readings", verifiedAbsent: false, evidence: "Not verified."}]},
   reviewedCount: 1,
 });
 assert.equal(invalidWinner.admissible, false, "a selected winner with invalid mustAvoid evidence is not admissible");

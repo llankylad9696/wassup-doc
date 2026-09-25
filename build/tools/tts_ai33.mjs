@@ -6,6 +6,7 @@ import {createAi33Client} from "./lib/ai33_client.mjs";
 import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
+import {assertSpokenTextAllowed} from "./lib/spoken_text.mjs";
 
 const ROOT=process.cwd();
 const args=process.argv.slice(2);const value=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:"";};
@@ -19,6 +20,8 @@ if(args.includes("--list-voices")) {
 requireProductionReady(ROOT,"full");
 const profile=readJson(path.join(ROOT,"build","config","narration_profile.json"));
 const adaptiveContract=loadPersistedAdaptiveContract(ROOT);
+const spokenLocale=profile.locale||profile.language||"en-US";
+const spokenAbbreviations=profile.spokenTextAbbreviations||profile.spokenText?.abbreviations;
 if(profile.status!=="locked"||!profile.voiceId) throw new Error("Narration profile is not locked. List voices, let the user select once, then set status=locked.");
 const scriptArg=value("--script"), dialogueArg=value("--dialogue");
 if(!scriptArg&&!dialogueArg) throw new Error("Usage: npm.cmd run tts -- --script scripts/EP001/narration.txt --out assets/audio/narration/EP001.mp3 OR --dialogue dialogue.json");
@@ -67,12 +70,14 @@ const interChunkPauseMs=Math.round(Number(profile.interChunkPauseMs??180)*pauseS
 const maxSentenceWords=Number(sectionVoice?.maxSentenceWords||Infinity);
 if(dialogueArg) {
   const dialogue=readJson(path.resolve(ROOT,dialogueArg));
-  if(!dialogue.text||!Array.isArray(dialogue.speakers)||dialogue.speakers.length<2) throw new Error("Dialogue file requires text and speakers[2+]");
+  if(typeof dialogue.text!=="string"||!dialogue.text.trim()||!Array.isArray(dialogue.speakers)||dialogue.speakers.length<2) throw new Error("Dialogue file requires spoken text and speakers[2+]");
   if(dialogue.delayMs==null&&!profile.dialogue?.defaultDelayMs) throw new Error("narration_profile.json is locked but has no dialogue.defaultDelayMs, and the dialogue file sets no delayMs -- add one or the other before synthesizing dialogue.");
+  assertSpokenTextAllowed(dialogue.text,{label:dialogueArg,locale:spokenLocale,abbreviations:spokenAbbreviations});
   parts.push(await synth({text:dialogue.text,speakers:dialogue.speakers,delay:dialogue.delayMs??profile.dialogue.defaultDelayMs,with_transcript:"true",pronunciation_dictionary_id:profile.pronunciationDictionaryId},0));
 } else {
   const scriptFile=path.resolve(ROOT,scriptArg);if(!fs.existsSync(scriptFile)) throw new Error(`Script missing: ${scriptFile}`);
   const text=fs.readFileSync(scriptFile,"utf8").trim();if(!text) throw new Error("Narration script is empty");
+  assertSpokenTextAllowed(text,{label:scriptArg,locale:spokenLocale,abbreviations:spokenAbbreviations});
   for(const [index,part] of chunks(text,profile.chunkMaxChars,maxSentenceWords).entries()) parts.push(await synth({voice_id:profile.voiceId,text:part,speed:String(adaptiveSpeed),with_transcript:String(profile.withTranscript),file_name:`${safeName(profile.voiceName||"narration")}_${index}.mp3`,pronunciation_dictionary_id:profile.pronunciationDictionaryId},index));
 }
 if(parts.length===1) fs.copyFileSync(parts[0].file,out);

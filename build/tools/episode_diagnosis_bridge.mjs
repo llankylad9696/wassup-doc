@@ -7,13 +7,13 @@ import { createReasoningAdapter } from "./autopilot.mjs";
 
 const args=process.argv.slice(2), value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1]}, root=process.cwd();
 const input=value("--findings"), output=value("--output"), mode=value("--mode")||"plan";
-if(!input||!output) throw new Error("phase35_worker_bridge requires --findings and --output");
+if(!input||!output) throw new Error("episode_diagnosis_bridge requires --findings and --output");
 const findings=JSON.parse(fs.readFileSync(input,"utf8")), workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"),"utf8"));
 const director=workerPolicy.director||{}, model="gpt-5.6-luna", packetJson=JSON.stringify(findings);
 let result={schemaVersion:1,ok:true,mode,usedModel:null,selectedModels:[],packet:input,findings:[],recommendation:"No local Luna executor was available; retain the existing isolated specialist path.",orchestration:{adapter:director.adapter||"codex-router",model:director.model||model,role:director.role||"astra-authorized-local-execution-coordinator",canonicalWriter:director.canonicalWriter===true,writesCanonicalCheckout:director.writesCanonicalCheckout===true,directRepairDefault:director.directRepairDefault===true,delegatesTo:director.delegatesTo||["local-luna-xhigh-specialist","dynamic-opencode-catalog-workers"],freeOnly:director.freeOnly===true,preferZeroCost:director.preferZeroCost===true},degraded:true};
-if(process.env.PHASE35_DISABLE_LOCAL_LUNA!=="1"){
+if(process.env.DIAGNOSIS_DISABLE_LOCAL_LUNA!=="1"){
   const adapter=createReasoningAdapter({root});
-  const taskResult=adapter.run({jobDir:path.join(os.tmpdir(),"phase35-local-luna"),runId:`phase35-${mode}-${Date.now()}`,model:{model},allowedArtifacts:[],webSearch:"off",objective:"Review this isolated Build-1 evidence packet and return ONLY a JSON object with findings (array of concrete defects) and recommendation (bounded repair/review guidance). This packet is read-only; do not claim to have edited files or changed runtime state.",diagnosis:{mode,findings:JSON.parse(packetJson)}});
+  const taskResult=adapter.run({jobDir:path.join(os.tmpdir(),"episode-diagnosis-local-luna"),runId:`diagnosis-${mode}-${Date.now()}`,model:{model},allowedArtifacts:[],webSearch:"off",objective:"Review this isolated Build-1 evidence packet and return ONLY a JSON object with findings (array of concrete defects) and recommendation (bounded repair/review guidance). This packet is read-only; do not claim to have edited files or changed runtime state.",diagnosis:{mode,findings:JSON.parse(packetJson)}});
   if(taskResult.ok){
     try { const value=parseWorkerJson(taskResult.stdout); result={...result,...value,usedModel:model,selectedModels:[model],agreement:true,degraded:false}; }
     catch(error){ result={...result,ok:false,status:"invalid-worker-response",reason:error.message,degraded:true}; }

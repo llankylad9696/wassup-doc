@@ -13,8 +13,8 @@ tests=(
   test_subject_tracking test_still_motion test_atmosphere_look_layer test_maps_globe_treatments
   test_sfx_autoplace test_sfx_library test_sfx_generation_manifest test_audio_timeline
   test_disk_budget test_evidence_card test_render_bridge test_render_input test_editorial_scenes test_scene_router
-  test_semantic_frame_cache_entrypoint test_grocery_sourcing test_channel_portability test_domain_portability
-  test_architecture_regressions
+  test_semantic_frame_cache_entrypoint test_channel_portability test_domain_portability test_channel_neutral_engine_invariants
+  test_architecture_regressions test_spoken_text
 )
 [ "${1:-}" = "quick" ] || tests+=(test_autopilot_supervisor)
 fail=0

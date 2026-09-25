@@ -39,13 +39,13 @@ const dispatched = renderTreatmentFragment({
 assert.equal(dispatched.assets.length, 0);
 assert.match(dispatched.html, /data-treatment="atmosphere"/);
 
-const grocery = resolveLookLayer(resolveLookProfile(root, { domain_strategy: "grocery-label-investigation" }), { id: "shot-1", treatmentId: "still-motion" }, {}, { seed: "g" });
+const documentary = resolveLookLayer(resolveLookProfile(root, { domain_strategy: "documentary" }), { id: "shot-1", treatmentId: "still-motion" }, {}, { seed: "d" });
 const space = resolveLookLayer(resolveLookProfile(root, { domain_strategy: "space-explainer" }), { id: "space-1", treatmentId: "still-motion" }, {}, { seed: "s" });
 const landmark = resolveLookLayer(resolveLookProfile(root, { domain_strategy: "landmark-history" }), { id: "archive-1", treatmentId: "evidence-card", productionClass: "source-document" }, {}, { seed: "l" });
-assert.ok(grocery.effects.some((effect) => effect.id === "grain"));
+assert.ok(documentary.effects.some((effect) => effect.id === "grain"));
 assert.ok(space.effects.some((effect) => effect.id === "particles"));
 assert.ok(landmark.effects.some((effect) => effect.id === "paper-texture"));
-assert.equal(resolveLookLayer(resolveLookProfile(root, { domain_strategy: "grocery-label-investigation" }), {}, {}, { effects: { grain: 1 } }).effects.find((effect) => effect.id === "grain").intensity, 0.3);
+assert.equal(resolveLookLayer(resolveLookProfile(root, { domain_strategy: "documentary" }), {}, {}, { effects: { grain: 1 } }).effects.find((effect) => effect.id === "grain").intensity, 0.3);
 assert.equal(landmark.grade, null, "evidence beats must preserve document colour accuracy");
 assert.match(gradeToCssFilter("deep-blue-teal"), /saturate/);
 assert.equal(resolveLookLayer({ look: resolveLookProfile(root, { domain_strategy: "space-explainer" }), beat: { treatmentId: "document" }, treatmentParams: {} }).grade, null);

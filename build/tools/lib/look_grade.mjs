@@ -9,7 +9,6 @@ const LOOKS = Object.freeze({
   "deep-blue-teal": { aliases: ["deep-teal", "deep-blue"], contrast: 1.06, saturation: 1.14, lift: [0.015, 0.07, 0.08], tint: [0.02, 0.10, 0.11] },
   "sepia-archival": { aliases: ["sepia archival", "sepia-archival-place", "monochrome-archival-warm-modern", "warm-paper"], contrast: 1.04, saturation: 0.66, lift: [0.08, 0.045, 0.015], tint: [0.10, 0.045, -0.015] },
   "industrial-blueprint": { aliases: ["industrial blueprint", "industrial-blueprint-cool"], contrast: 1.12, saturation: 0.34, lift: [0.015, 0.045, 0.10], tint: [0.015, 0.07, 0.16] },
-  "clean-bright-retail": { aliases: ["clean bright retail", "retail", "clean-bright"], contrast: 1.03, saturation: 1.08, lift: [0.06, 0.06, 0.06], tint: [0.02, 0.02, 0.01] },
   "neutral-documentary": { aliases: ["neutral documentary", "documentary", "neutral"], contrast: 1.01, saturation: 1.01, lift: [0.01, 0.01, 0.01], tint: [0, 0, 0] },
 });
 function normalize(value) { return text(value).toLowerCase().replace(/[\s_]+/g, "-"); }

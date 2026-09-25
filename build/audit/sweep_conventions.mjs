@@ -7,10 +7,10 @@
 // text is their input data, not pipeline code.
 //
 // WHY THE BRIEF WAS RETARGETED (2026-08-05, user-directed): the sweeps ran for days over
-// build/tools/lib/grocery_topics.mjs -- a hand-authored array of ONE episode's bread brands sitting
+// an episode-specific hand-authored topic array
 // in shared, gate-pinned tool code -- and never flagged it. They were correct not to: the brief only
 // asked about "hardcoded episode ids", so a hardcoded episode's entire CONTENT was out of scope. The
-// same blind spot hid a provider-query builder whose templates hardcode "grocery shelf", "industrial
+// same blind spot hid a provider-query builder whose templates hardcode "store shelf", "industrial
 // bakery", and "American bread market" into every search this pipeline runs. Portability and
 // necessity are now first-class finding classes, not incidental.
 
@@ -39,7 +39,7 @@ Report findings in these classes:
    This is a top-priority class; it has been repeatedly missed. Flag:
    - A hardcoded episode id ("EP001") as a real literal (not in a comment or example).
    - Subject-matter content baked into code: arrays of this episode's brands/products/people/places,
-     search-query templates containing niche words ("grocery shelf", "bread aisle", "the defendant"),
+     search-query templates containing niche words ("store shelf", "reading room", "the defendant"),
      domain-specific regexes, per-topic prose, or a niche vocabulary list. Ask of every string
      literal: "would this still be correct for a true-crime episode? a finance channel?" If not, and
      it is not read from per-episode data, it is a PORTABILITY finding.

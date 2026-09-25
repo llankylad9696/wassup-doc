@@ -101,7 +101,7 @@ const retained = learnRetention({
 assert(retained.profile.advisories.some(row => row.id === "youtube-comments:complaint:ai-voice"),
   "W35 retention updates preserve comment advisories for retention_check");
 assert.equal(retained.profile.commentLearning.corpusSha256, analysis.corpusSha256);
-const learnedReport = checkRetention({ text: "Why does this structure matter? We will explain the mechanism and show the answer.", learnedProfile: retained.profile, expectedChannel: "fixture-channel" });
+const learnedReport = checkRetention({ text: "Why does this structure matter? We will explain the mechanism and show the answer.", learnedProfile: retained.profile, expectedChannel: "fixture-channel", adaptiveContract: { values: { sections: { body: { voice: { wordsPerMinute: [130, 155] } } } } } });
 assert(learnedReport.learnedAdvisories.some(row => row.message === "Review voice delivery."),
   "W35 retention_check surfaces comment guidance as advisory text");
 

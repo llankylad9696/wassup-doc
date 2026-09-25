@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "kind": "domain-strategy-source-config",
-  "domainStrategy": "grocery-label-investigation",
-  "implementationConfig": "build/config/grocery_evidence_sources_impl.json",
-  "usableByGenericStrategy": false,
-  "description": "Compatibility descriptor retained because the active S06 workflow names this path. It carries no provider endpoints or credentials. Only the grocery-label-investigation strategy may follow implementationConfig; generic research must ignore this specialized source registry and use its own live-web evidence path."
-}

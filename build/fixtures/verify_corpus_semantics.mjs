@@ -56,7 +56,7 @@ DECLARED SUBJECT: "${subject}"
 
 Look at the attached media. If it is a strip of frames, it is one clip sampled over time.
 
-Answer ONLY this: does the media VISIBLY depict the declared subject? Judge what is actually on screen, not what the media might be captioned or titled. Related-but-different is NOT a match: a craft store is not a grocery store, a delivery van is not a supermarket shelf, a person holding any box is not a person lifting a package off a shelf.
+Answer ONLY this: does the media VISIBLY depict the declared subject? Judge what is actually on screen, not what the media might be captioned or titled. Related-but-different is NOT a match: a museum lobby is not a mission-control room, a delivery van is not an archive reading room, a person holding any box is not a person lifting a specific object from a shelf.
 
 Reply with ONLY this JSON object:
 {"depicts": true or false, "observed": "one sentence describing what is actually visible", "reason": "one sentence on why that does or does not satisfy the declared subject"}`;

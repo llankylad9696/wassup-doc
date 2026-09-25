@@ -83,7 +83,7 @@ for (const id of ["annotation-v1", "stat-callout-v1", "comparison-v1", "diagram-
 const semanticCore = fs.readFileSync(path.join(root, "build", "tools", "audit_semantic_frames_core.mjs"), "utf8");
 assert.match(semanticCore, /treatment_qa: treatmentQaByBeat/);
 assert.match(semanticCore, /render_plan\.json has no dispatcher QA binding/);
-for (const strategy of ["grocery-label-investigation", "space-explainer", "landmark-history"]) {
+for (const strategy of ["generic", "space-explainer", "landmark-history"]) {
   const look = resolveLookProfile(root, { domain_strategy: strategy });
   assert.ok(look.canvas.width > 0 && look.canvas.height > 0 && look.canvas.fps > 0);
   assert.ok(look.brand && look.grade && look.typography.display && look.typography.body);

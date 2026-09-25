@@ -37,14 +37,15 @@ function fixtureRepo() {
   copy(path.join(ROOT, "build", "config", "domain_strategies.json"), path.join(root, "build", "config", "domain_strategies.json"));
   copy(path.join(ROOT, "build", "config", "style_profile_registry.json"), path.join(root, "build", "config", "style_profile_registry.json"));
   copy(path.join(ROOT, "build", "config", "disk_budget.json"), path.join(root, "build", "config", "disk_budget.json"));
+  copy(path.join(ROOT, "production", "FORMAT_DNA.template.json"), path.join(root, "production", "FORMAT_DNA.template.json"));
   for (const file of fs.readdirSync(path.join(ROOT, "build", "style_profiles"))) copy(path.join(ROOT, "build", "style_profiles", file), path.join(root, "build", "style_profiles", file));
   write(path.join(root, ".env"), "TEST_CHANNEL_KEY=secret-fixture\n");
   write(path.join(root, "build", "runtime", "build_delegation.json"), JSON.stringify({ schemaVersion: 1, fixture: true }) + "\n");
-  write(path.join(root, "build", "intelligence", "channel_profile.json"), JSON.stringify({ channel_id: "grocery-verdict", domain_strategy: "grocery-label-investigation", niche_id: "grocery-label-investigation", profile_mix: { consumer_investigation: 1 }, audience: { age_range: "30-65", language: "en-US" }, editorial: {}, confidence: 1, evidence: ["fixture"] }) + "\n");
+  write(path.join(root, "build", "intelligence", "channel_profile.json"), JSON.stringify({ channel_id: "prototype-archive", domain_strategy: "engineering-megaprojects", niche_id: "engineering-megaprojects", profile_mix: { documentary: 1 }, audience: { age_range: "25-65", language: "en-US" }, editorial: {}, confidence: 1, evidence: ["synthetic fixture"] }) + "\n");
   write(path.join(root, "production", "inbox", "README.md"), "fixture inbox\n");
-  write(path.join(root, "production", "NEXT_STEP.md"), "Grocery Verdict legacy recovery\n");
-  write(path.join(root, "research", "COMPETITOR_AUDIT.md"), "Grocery Verdict legacy competitor notes\n");
-  write(path.join(root, "research", "VIDIQ_SNAPSHOT.md"), "Grocery Verdict legacy snapshot\n");
+  write(path.join(root, "production", "NEXT_STEP.md"), "Prototype Archive prior recovery\n");
+  write(path.join(root, "research", "COMPETITOR_AUDIT.md"), "Prototype Archive prior competitor notes\n");
+  write(path.join(root, "research", "VIDIQ_SNAPSHOT.md"), "Prototype Archive prior snapshot\n");
   git(root, ["add", "."]);
   git(root, ["commit", "-m", "fixture engine baseline"]);
   return { parent, root };
@@ -63,11 +64,11 @@ try {
   assert.equal(resolveProjectIdentity(channelDir), "space-explainer");
   const domain = resolveDomainStrategy(channelDir);
   const look = resolveLookProfile(channelDir);
-  const groceryDomain = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "domain_strategies.json"), "utf8")).strategies["grocery-label-investigation"];
+  const priorDomain = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "domain_strategies.json"), "utf8")).strategies["engineering-megaprojects"];
   assert.equal(domain.id, "space-explainer");
-  assert.notEqual(domain.id, "grocery-label-investigation");
-  assert.notEqual(look.brand, groceryDomain.lookProfile.brand);
-  assert.notEqual(look.grade, groceryDomain.lookProfile.grade);
+  assert.notEqual(domain.id, "engineering-megaprojects");
+  assert.notEqual(look.brand, priorDomain.lookProfile.brand);
+  assert.notEqual(look.grade, priorDomain.lookProfile.grade);
   assert.equal(look.canvas.width, 1920);
 
   const profile = JSON.parse(fs.readFileSync(path.join(channelDir, "build", "intelligence", "channel_profile.json"), "utf8"));
@@ -77,7 +78,7 @@ try {
   assert.equal(JSON.parse(fs.readFileSync(path.join(channelDir, "build", "stage_journal.json"), "utf8")).episode, null);
   for (const relative of ["production/NEXT_STEP.md", "research/README.md"]) {
     const text = fs.readFileSync(path.join(channelDir, relative), "utf8");
-    assert.doesNotMatch(text, /Grocery Verdict|legacy/i, `${relative} must not carry prior channel lineage`);
+    assert.doesNotMatch(text, /Prototype Archive|legacy/i, `${relative} must not carry prior channel lineage`);
   }
   for (const relative of ["research/COMPETITOR_AUDIT.md", "research/VIDIQ_SNAPSHOT.md"]) {
     assert.equal(fs.existsSync(path.join(channelDir, relative)), false, `${relative} must not carry prior competitor snapshot`);

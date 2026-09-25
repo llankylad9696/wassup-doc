@@ -53,8 +53,9 @@ assert.match(verifier, /test_worker_scheduler_failure\.mjs/, "the worker failure
 assert.match(verifier, /test_work_orders\.mjs/, "durable work-order recovery must remain in explicit critical/stress coverage");
 assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");
 assert.match(verifier, /--include-live/, "live tests require an explicit opt-in");
-assert.match(verifier, /TEST_TIMEOUT_MS\s*=\s*includeLive\s*\?\s*600_000\s*:\s*180_000/, "every regression child must have a finite timeout");
-assert.match(verifier, /timeout:\s*TEST_TIMEOUT_MS/, "the declared timeout must be applied to spawned tests");
+assert.match(verifier, /DEFAULT_TEST_TIMEOUT_MS\s*=\s*includeLive\s*\?\s*600_000\s*:\s*180_000/, "every regression child must have a finite timeout");
+assert.match(verifier, /timeout:\s*timeoutFor\(name\)/, "the declared timeout must be applied to spawned tests");
+assert.match(verifier, /TREATMENT_FIXTURE_TIMEOUT_MS\s*=\s*900_000/, "the offline pixel-only treatment fixture has a justified render ceiling");
 assert.match(verifier, /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
 
 // Resume/doctrine docs are part of the executable control plane because every new agent is told to

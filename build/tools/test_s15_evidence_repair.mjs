@@ -3,10 +3,10 @@ import fs from "node:fs";
 import {buildS15VerifierRepairWorkOrder, classifyS15SelectedWinner, recoverS15WinnerProviderFree} from "./lib/s15_evidence_repair.mjs";
 
 const hash = char => String(char).repeat(64);
-const fixtureEpisode = ["EP", "002"].join("");
+const fixtureEpisode = "fixture-episode";
 const imageCandidate = id => ({id, mediaType: "image", provider: "pexels", providerId: id, license: "pexels-license", rawRights: "pexels-license", reviewEvidence: {artifactSha256: hash("a")}});
-const baseSelection = id => ({pick: id, scorecard: {semantic: 10, tone: 10, audienceFit: 10, editability: 10, quality: 10}, reason: "A clearly visible category image supports the exact beat requirements.", verifiedContent: "A clearly visible category image in a grocery context.", mustShowEvidence: [{requirement: "category context", evidence: "Category context is plainly visible in the frame."}], mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: false, evidence: "The selected checkpoint did not record this absence."}], rightsVerdict: "pexels-license", rightsEvidence: "Pexels license recorded on the candidate source.", rejected: []});
-const imageItem = {mediaType: "image", mustShow: ["category context"], mustAvoid: ["competing brand"], candidates: [], actionRequirement: {mode: "none"}};
+const baseSelection = id => ({pick: id, scorecard: {semantic: 10, tone: 10, audienceFit: 10, editability: 10, quality: 10}, reason: "A clearly visible mission control image supports the exact beat requirements.", verifiedContent: "A clearly visible mission control image with no fabricated readouts.", mustShowEvidence: [{requirement: "mission control context", evidence: "Mission control context is plainly visible in the frame."}], mustAvoidEvidence: [{exclusion: "fabricated instrument readings", verifiedAbsent: false, evidence: "The selected checkpoint did not record this absence."}], rightsVerdict: "pexels-license", rightsEvidence: "Pexels license recorded on the candidate source.", rejected: []});
+const imageItem = {mediaType: "image", mustShow: ["mission control context"], mustAvoid: ["fabricated instrument readings"], candidates: [], actionRequirement: {mode: "none"}};
 const imageCandidateRow = imageCandidate("image-winner"); imageItem.candidates = [imageCandidateRow];
 const imageVerdict = {id: imageCandidateRow.id, contentHash: hash("a"), weighted: 95, passesFloor: true, passesTolerance: true, selection: baseSelection(imageCandidateRow.id)};
 
@@ -20,7 +20,7 @@ assert.equal(missingAbsence.providerFreeRecovery, false);
 // A durable structured raw response can repair the dropped field provider-free, but only when it
 // contains the exact exclusion and a substantive positive absence claim. No prose inference is
 // accepted and the repaired selection is rechecked against the same verifier contract.
-const rawAbsence = {mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: true, evidence: "No competing brand is visible anywhere in the supplied frame."}], rawResponseHash: hash("r")};
+const rawAbsence = {mustAvoidEvidence: [{exclusion: "fabricated instrument readings", verifiedAbsent: true, evidence: "No fabricated instrument readings are visible anywhere in the supplied frame."}], rawResponseHash: hash("r")};
 const recoverable = classifyS15SelectedWinner({allocationId: "image-absence", candidate: imageCandidateRow, item: imageItem, verdict: imageVerdict, selectionOverride: imageVerdict.selection, artifactHash: hash("a"), reviewedCount: 1, rawInference: rawAbsence, unit: {reviewContract: "s15-image-semantic-v1", capability: "image-semantic", modality: "image"}});
 assert.equal(recoverable.rawInferenceExists, true);
 assert.equal(recoverable.providerFreeRecovery, true);
@@ -35,7 +35,7 @@ assert.equal(repaired.selection.mustAvoidEvidence[0].verifiedAbsent, true);
 // not authorize inventing timestamps.
 const video = {...imageCandidate("temporal-winner"), id: "temporal-winner", mediaType: "video", duration: 12};
 const videoItem = {...imageItem, mediaType: "video", candidates: [video], actionRequirement: {mode: "required"}};
-const videoSelection = {...baseSelection(video.id), mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: true, evidence: "No competing brand is visible anywhere in the supplied frame."}], hasCameraMotion: true, authoredBy: {provider: "gemini", model: "gemini-3.5-flash-lite", adapterContractVersion: "s15-image-semantic-v1"}, authoritativeAuthoredBy: {provider: "gemini", model: "gemini-3.1-flash-live-preview", actualResolvedProvider: "gemini", actualResolvedModel: "gemini-3.1-flash-live-preview", adapterContractVersion: "gemini-live-temporal-review-v1", providerProjectKeyBucket: "bucket:temporal", qualificationFingerprint: "live-fixture"}};
+const videoSelection = {...baseSelection(video.id), mustAvoidEvidence: [{exclusion: "fabricated instrument readings", verifiedAbsent: true, evidence: "No fabricated instrument readings are visible anywhere in the supplied frame."}], hasCameraMotion: true, authoredBy: {provider: "gemini", model: "gemini-3.5-flash-lite", adapterContractVersion: "s15-image-semantic-v1"}, authoritativeAuthoredBy: {provider: "gemini", model: "gemini-3.1-flash-live-preview", actualResolvedProvider: "gemini", actualResolvedModel: "gemini-3.1-flash-live-preview", adapterContractVersion: "gemini-live-temporal-review-v1", providerProjectKeyBucket: "bucket:temporal", qualificationFingerprint: "live-fixture"}};
 const videoVerdict = {id: video.id, contentHash: hash("a"), weighted: 95, passesFloor: true, passesTolerance: true, selection: videoSelection};
 const temporalGap = classifyS15SelectedWinner({allocationId: "temporal-gap", candidate: video, item: videoItem, verdict: videoVerdict, selectionOverride: videoSelection, artifactHash: hash("a"), reviewedCount: 1, unit: {reviewContract: "s15-temporal-fallback-v1", capability: "temporal-video-review", modality: "video"}});
 assert.equal(temporalGap.classification, "TEMPORAL_ACTION_WINDOW_MISSING");

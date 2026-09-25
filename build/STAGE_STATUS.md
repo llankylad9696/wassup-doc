@@ -1,16 +1,12 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-09-16T12:40:15.236Z
 
-This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
+Updated: 2026-09-25T03:03:34.337Z
 
 ## Last completed
-- episode-cursor-refresh by codex at 2026-09-16T12:40:15.236Z
-- Next: observational only -- no next pipeline step
+- none
 
 ## Active or interrupted work
 - none
 
-## Recovery rule
-1. If an active record is fresh, do not duplicate it.
-2. If it is stale, inspect its command/evidence, then resume from the last completed stage or rerun only the interrupted idempotent stage.
-3. Read PIPELINE_STATE.md for committed production truth and this file for the most recent tool boundary.
+## Next
+- declare a new episode through the persistent supervisor

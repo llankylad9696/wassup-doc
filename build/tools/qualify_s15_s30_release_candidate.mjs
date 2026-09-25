@@ -73,7 +73,7 @@ for (const qualification of manifest.stages || []) {
   for (const name of qualification.tests) configuredTests.add(name);
 }
 
-assert(configuredTests.has("test_s15_restored_residual_execution_bridge.mjs"), "S15 atomic hydration proof is mandatory");
+assert(configuredTests.has("test_channel_neutral_engine_invariants.mjs"), "channel-neutral S15, provider, rights, and review-contract invariants are mandatory");
 assert(configuredTests.has("test_workflow_resume_cursor.mjs"), "S16-S30 durable workflow cursor proof is mandatory");
 assert(configuredTests.has("test_s24_slice_resume_contract.mjs"), "S24 content-bound slicing proof is mandatory");
 assert(configuredTests.has("test_semantic_frame_cache.mjs"), "S27 frame-cache proof is mandatory");

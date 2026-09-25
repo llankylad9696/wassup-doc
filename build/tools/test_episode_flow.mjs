@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fixture-level timing flow regression. The point is to prove that transcript timing, snapping,
-// chapter re-anchoring, un-cued time warping, and BOTH media-plan implementations continue to
+// chapter re-anchoring, un-cued time warping, and the active media-plan implementation continue to
 // share the one fail-closed cue authority in lib/transcript_cue.mjs.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -19,14 +19,14 @@ const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "episode-flow-"));
 
 const narration = [
   ["welcome back to the show", 0.4],
-  ["today we are counting down the worst offenders on the shelf", 2.1],
-  ["and the first one will surprise you", 6.8],
-  ["item number three the canned tuna", 11.2],
-  ["it looks fine until you read the label", 15.9],
-  ["item number two the breakfast cereal", 34.7],
-  ["forty two grams of sugar in a single box", 39.4],
-  ["item number one the sports drink", 71.5],
-  ["that is the whole list", 78.2],
+  ["today we are tracing how the spacecraft crossed the outer planets", 2.1],
+  ["the first signal changed the mission plan", 6.8],
+  ["mission phase three began near Jupiter", 11.2],
+  ["the archive records a narrow radio window", 15.9],
+  ["mission phase two passed Saturn", 34.7],
+  ["forty two minutes of signal arrived through the relay", 39.4],
+  ["mission phase one began at launch", 71.5],
+  ["that completes the flight path", 78.2],
   ["thanks for watching", 81.0],
 ];
 const wordLevel = narration.flatMap(([phrase, start]) => phrase.split(" ").map((word, i) => ({
@@ -45,13 +45,13 @@ const transcript = writeJson("transcript.json", {segments:[
   {id:1, words:wordLevel.slice(splitAt)},
 ]});
 const segmentOnly = writeJson("segment_only.json", {segments:[
-  {id:0,start:0.4,end:34.6,text:"welcome back ... item number three ..."},
-  {id:1,start:34.7,end:82,text:"item number two ... item number one ..."},
+  {id:0,start:0.4,end:34.6,text:"welcome back ... mission phase three ..."},
+  {id:1,start:34.7,end:82,text:"mission phase two ... mission phase one ..."},
 ]});
 const draftItems = [
-  {n:3,cue:"item number three",announce:9,end:30},
-  {n:2,cue:"item number two",announce:25,end:60},
-  {n:1,cue:"item number one",announce:55,end:80},
+  {n:3,cue:"mission phase three",announce:9,end:30},
+  {n:2,cue:"mission phase two",announce:25,end:60},
+  {n:1,cue:"mission phase one",announce:55,end:80},
 ];
 const draftChapters = [
   {id:"ch0_intro",start:0,end:9},
@@ -87,7 +87,7 @@ check("every item snaps to a real spoken word", () => {
 check("the fixture contains real drift and snapping removes it", () => {
   const drift = ordered.map(item => Math.abs(snapped.get(item.n) - item.announce));
   assert.ok(Math.max(...drift) > 10);
-  for (const row of resolved) assert.match(row.matchedWords, /^item number (one|two|three)$/);
+  for (const row of resolved) assert.match(row.matchedWords, /^mission phase (one|two|three)$/);
   assert.ok(snapped.get(3) < snapped.get(2) && snapped.get(2) < snapped.get(1));
 });
 check("countdown rank and timeline order remain distinct", () => assert.ok(snapped.get(1) > snapped.get(3)));
@@ -136,17 +136,17 @@ check("a backwards warp is refused", () => assert.throws(() => buildWarp([[0,0],
 console.log("\nSTAGE 5  MEDIA PLAN");
 check("media-plan section binding resolves against the same cue authority", () => {
   const planResolved = resolveOrderedCues(words, [
-    {id:"item_3",cue:"item number three"},
-    {id:"item_2",cue:"item number two"},
-    {id:"item_1",cue:"item number one"},
+    {id:"mission_3",cue:"mission phase three"},
+    {id:"mission_2",cue:"mission phase two"},
+    {id:"mission_1",cue:"mission phase one"},
   ]);
   assert.equal(planResolved[0].startSec, snapped.get(3));
   assert.equal(planResolved[1].startSec, snapped.get(2));
   assert.equal(planResolved[2].startSec, snapped.get(1));
 });
 check("missing and out-of-order cues fail closed", () => {
-  assert.throws(() => resolveOrderedCues(words, [{id:"missing",cue:"item number four"}]), /cue not found/);
-  assert.throws(() => resolveOrderedCues(words, [{id:"one",cue:"item number one"},{id:"three",cue:"item number three"}]), /cue not found/);
+  assert.throws(() => resolveOrderedCues(words, [{id:"missing",cue:"mission phase four"}]), /cue not found/);
+  assert.throws(() => resolveOrderedCues(words, [{id:"one",cue:"mission phase one"},{id:"three",cue:"mission phase three"}]), /cue not found/);
 });
 
 console.log("\nSTRUCTURAL");
@@ -156,7 +156,6 @@ check("timing-bearing stages carry no private cue matcher", () => {
   // accidentally reopen the original timing-drift defect.
   const stages = [
     "snap_timestamps.mjs",
-    "author_grocery_media_plan_impl.mjs",
     "author_media_plan_generic_impl.mjs",
     "verify_transcript_sync.mjs",
   ];
@@ -173,10 +172,6 @@ check("timing-bearing stages carry no private cue matcher", () => {
       [/^\s*const\s+norm\s*=/m,"norm"],
     ]) assert.ok(!pattern.test(source), `${stage} defines private ${name}`);
   }
-  const dispatch = fs.readFileSync(path.join(HERE, "author_grocery_media_plan.mjs"), "utf8");
-  assert.match(dispatch, /author_grocery_media_plan_impl\.mjs/);
-  assert.match(dispatch, /author_media_plan_generic\.mjs/);
-  assert.doesNotMatch(dispatch, /function\s+findCue|const\s+findCue\s*=/);
   const genericDispatch = fs.readFileSync(path.join(HERE, "author_media_plan_generic.mjs"), "utf8");
   assert.match(genericDispatch, /author_media_plan_generic_impl\.mjs/);
   assert.doesNotMatch(genericDispatch, /function\s+findCue|const\s+findCue\s*=/);

@@ -4,7 +4,7 @@ import path from "node:path";
 import { verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
 import { prepareEpisodeIntake } from "./lib/episode_intake.mjs";
 
-verifyGateIntegrityForMode("prepare_grocery_episode.mjs");
+verifyGateIntegrityForMode("prepare_episode.mjs");
 const ROOT=process.cwd(),args=process.argv.slice(2);
 const value=name=>{const i=args.indexOf(name),next=args[i+1];return i<0||next===undefined||next.startsWith("--")?"":next;};
 const fail=(message,code=2)=>{console.error(`PREPARE FAILED: ${message}`);process.exit(code);};

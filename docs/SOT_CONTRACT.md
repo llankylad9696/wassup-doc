@@ -9,11 +9,9 @@ sourcePreference list, maxSeconds, captionStyle, narration expectations, and sen
 validateSotBeat() and planSotBeat() in build/tools/lib/sot_plan.mjs validate that contract against
 the resolved domain strategy. Channel limits live under each strategy's sot object in
 build/config/domain_strategies.json: enablement, per-clip seconds, runtime share, speaker roles,
-source tiers, and dialogue LUFS. History strategies accept callers and interviewees. The existing
-true-crime alias resolves to the generic strategy, which accepts callers and interviews. Grocery
-accepts anchors, officials, announcers, and commercials; its YouTube source duration (180 seconds),
-clip cap (9 seconds), runtime share (0.35), face-area threshold (0.10), and muted default are
-unchanged.
+source tiers, and dialogue LUFS. The selected domain strategy owns source duration, excerpt length, source-audio default, runtime share,
+speaker roles, and presenter screening. Keep those choices in the strategy registry; this shared
+contract defines the required evidence shape and fail-closed behavior.
 
 ## Transcript discovery
 

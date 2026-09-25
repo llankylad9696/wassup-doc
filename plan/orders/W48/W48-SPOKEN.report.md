@@ -1,0 +1,7 @@
+Implemented W48-SPOKEN. The validator reports typed violations with line numbers and `en-US`/`en-GB` wording suggestions. The converter handles money, years, quantities, decimals, ranges, percentages, phone-like numbers, negatives, and fractions; it only suggests edits.
+
+S06 checks `narration.txt`, spoken lines in `script.md`, and `beats[].narration`. Explicit visual and on-screen lines, plus beat metadata, are exempt. Both AI33 TTS inputs fail closed before synthesis. The AI33 v3 dictionary helper has mocked tests and supports channel-specific pronunciation rules.
+
+`test_spoken_text`, `test_architecture_regressions`, and `test_execution_blueprint` pass. Full `plan/tools/regress.sh` encountered unrelated blockers: `test_channel_projects` could not find the untracked format template in its temporary checkout, and the engine suite’s W06 test could not create a temporary Git worktree due to permission denial.
+
+Protected files changed: [SCRIPT_RESEARCH_CONTRACT.md](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/SCRIPT_RESEARCH_CONTRACT.md>), [validate_script_package.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/build/tools/validate_script_package.mjs>), and [gate_integrity.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/build/tools/lib/gate_integrity.mjs>). No commit, gate re-pin, packet edit, or episode-state change was made. The detailed report is [W48-SPOKEN.report.md](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/plan/orders/W48/W48-SPOKEN.report.md>).

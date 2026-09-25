@@ -24,12 +24,12 @@ const HASH_B = "b".repeat(64);
 const LEGACY_FA44 = KNOWN_UNPROVEN_LEGACY_REVIEW_CONTRACT_SHA256;
 
 const baseRequirements = {
-  visualIntent: "a labeled loaf in a retail setting",
-  intendedUse: "supporting the product identification claim",
-  narrativeContext: "the narration identifies the loaf before the comparison",
-  semanticRequirement: "show the requested product truthfully",
-  mustShow: ["the loaf", "legible label"],
-  mustAvoid: ["unrelated product", "unreadable crop"],
+  visualIntent: "an archival photograph of a named spacecraft",
+  intendedUse: "supporting the spacecraft identification claim",
+  narrativeContext: "the narration identifies the spacecraft before the comparison",
+  semanticRequirement: "show the requested subject truthfully",
+  mustShow: ["the spacecraft", "visible mission marking"],
+  mustAvoid: ["unrelated vehicle", "unreadable crop"],
   mediaType: "image",
   tier: "stock",
   minWidth: 1200,
@@ -149,7 +149,7 @@ check("run/recovery/projection metadata cannot change admissibility hash", () =>
 
 check("each admissibility semantic input changes the contract hash", () => {
   const cases = [
-    ["mustShow", {requirements: {mustShow: ["a different loaf"]}}],
+    ["mustShow", {requirements: {mustShow: ["a different spacecraft"]}}],
     ["mustAvoid", {requirements: {mustAvoid: ["a visible competitor package"]}}],
     ["action", {requirements: {actionRequirement: {...baseRequirements.actionRequirement, mode: "required"}}}],
     ["modality", {mediaType: "video", candidate: {mediaType: "video"}}],

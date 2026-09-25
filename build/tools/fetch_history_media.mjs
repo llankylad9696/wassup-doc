@@ -27,9 +27,7 @@ import {consumeThenEvict, recipeAwareHashStatus} from "./lib/disk_budget.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
 import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
-import {validateS15DeficiencySourceRequest} from "./lib/s15_deficiency_successor.mjs";
 import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkItem, failSourceQueryContractIdentity} from "./lib/source_query_contract.mjs";
-import {validateAcquisitionProofForRequest} from "./lib/acquisition_proof.mjs";
 import {isModel3dFormat, model3dReviewArtifact, MODEL3D_REVIEW_ARTIFACT} from "./lib/model3d_asset_class.mjs";
 import {renderTurntableContactSheet} from "./lib/model3d_turntable.mjs";
 import {resolveYoutubeChannelPolicy} from "./lib/sot_plan.mjs";
@@ -281,59 +279,6 @@ const OUT = path.join(ROOT, "assets", "history");
 const args = process.argv.slice(2);
 const argValue = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ""; };
 const selectedModes=[["--candidates","candidates"],["--strips","strips"],["--apply-selections","apply"]].filter(([flag])=>args.includes(flag));if(selectedModes.length!==1)throw new Error("choose exactly one mode: --candidates, --strips, or --apply-selections");const mode=selectedModes[0][1];
-const deficiencyManifestPathArg = String(argValue("--s15-deficiency-manifest") || "").replaceAll("\\", "/");
-const deficiencyManifestFile = deficiencyManifestPathArg ? path.resolve(ROOT, deficiencyManifestPathArg) : null;
-const deficiencyManifestExpectedShaArg = String(argValue("--s15-deficiency-manifest-sha256") || argValue("--expected-manifest-sha256") || "").trim().toLowerCase();
-// An ITEM10 scoped health proof is never discovered by filename.  The exact
-// S15 source-successor caller must seal both its path and bytes hash (plus the
-// zero-side-effect telemetry) in the handoff environment before this gate can
-// authorize a provider query.
-const scopedAcquisitionProofPathArg = String(process.env.S15_EXACT_ACQUISITION_PROOF_PATH || "").replaceAll("\\", "/").trim();
-const scopedAcquisitionProofExpectedShaArg = String(process.env.S15_EXACT_ACQUISITION_PROOF_SHA256 || "").trim().toLowerCase();
-const scopedAcquisitionProofSideEffectsRaw = String(process.env.S15_EXACT_ACQUISITION_PROOF_SIDE_EFFECTS || "").trim();
-const scopedAcquisitionAllocationId = String(process.env.S15_EXACT_ALLOCATION_ID || "").trim();
-const scopedAcquisitionProofBindingRequested = Boolean(scopedAcquisitionProofPathArg || scopedAcquisitionProofExpectedShaArg || scopedAcquisitionProofSideEffectsRaw);
-let scopedAcquisitionProofSideEffects = null;
-if (scopedAcquisitionProofSideEffectsRaw) {
-  try { scopedAcquisitionProofSideEffects = JSON.parse(scopedAcquisitionProofSideEffectsRaw); }
-  catch { throw new Error("S15 exact acquisition-proof side-effect telemetry is malformed"); }
-}
-
-const exactHashForSource = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
-let deficiencyManifest = null;
-if (deficiencyManifestFile) {
-  if (deficiencyManifestFile !== ROOT && !deficiencyManifestFile.startsWith(`${ROOT}${path.sep}`)) throw new Error("S15 deficiency manifest must stay inside the project");
-  if (!fs.existsSync(deficiencyManifestFile) || !fs.statSync(deficiencyManifestFile).isFile()) throw new Error("S15 deficiency manifest is missing");
-  const deficiencyManifestActualSha = sha256File(deficiencyManifestFile);
-  const manifestHeader = readJson(deficiencyManifestFile);
-  // The bytes hash is an external work-order input, never a self-attested manifest field.
-  // A header fallback would let a mutated manifest redefine the hash it claims to satisfy.
-  const expectedManifestSha = deficiencyManifestExpectedShaArg;
-  if (!/^[a-f0-9]{64}$/.test(expectedManifestSha) || deficiencyManifestActualSha !== expectedManifestSha) throw new Error("S15 deficiency manifest bytes hash does not match the canonical work order");
-  deficiencyManifest = manifestHeader;
-  if (deficiencyManifest.kind !== "s15-exact-deficiency-successor" || !["source-activated", "activated"].includes(deficiencyManifest.status)) throw new Error("S15 deficiency manifest is not an activated exact successor");
-  if (!Array.isArray(deficiencyManifest.sourceQueries) || deficiencyManifest.sourceQueries.length !== 7 || deficiencyManifest.transmission?.opened !== false || Number(deficiencyManifest.transmission?.providerCalls) !== 0 || !["source-activated", "activated"].includes(deficiencyManifest.status) || !deficiencyManifest.sourceActivation || deficiencyManifest.sourceActivation.transmissionOpened !== false || Number(deficiencyManifest.sourceActivation.providerCalls) !== 0 || !/^S15R-EP\d{3}-[A-Za-z0-9._:-]{8,200}$/.test(String(deficiencyManifest.recoveryId || "")) || !exactHashForSource(deficiencyManifest.frontierDigest) || !/^[A-Za-z0-9._:-]{8,200}$/.test(String(deficiencyManifest.recoveryToken || "")) || deficiencyManifest.sourceActivation.recoveryId !== deficiencyManifest.recoveryId || deficiencyManifest.sourceActivation.recoveryToken !== deficiencyManifest.recoveryToken || deficiencyManifest.sourceActivation.frontierDigest !== deficiencyManifest.frontierDigest || deficiencyManifest.sourceActivation.proof?.sourceOrderDigest !== deficiencyManifest.sourceOrderDigest || deficiencyManifest.sourceActivation.sourceSeal?.sourceOrderDigest !== deficiencyManifest.sourceOrderDigest || deficiencyManifest.sourceQueries.some(row => !row.sourceWorkId || !row.requirementId || !row.queryHash || !row.strategyFingerprint || !Number.isInteger(Number(row.cycle)) || !Number.isInteger(Number(row.maxResults)) || !row.mediaType)) throw new Error("S15 deficiency manifest is not a closed seven-query source frontier");
-  for (const row of deficiencyManifest.sourceQueries) {
-    const descriptor = sourceQueryDescriptor({providerId: row.provider, queryKind: row.queryKind, query: row.query, operation: row.operation, endpoint: row.endpoint, requireQueryKind: true});
-    if (row.query !== descriptor.normalizedQuery || row.queryKind !== descriptor.queryKind || row.operation !== descriptor.operation || row.endpoint !== descriptor.endpoint)
-      throw new Error("S15 deficiency manifest source query contract is not canonical");
-  }
-}
-const deficiencyWorkOrderHashes = (() => {
-  if (!deficiencyManifest) return new Map();
-  const raw = String(process.env.S15_EXACT_SOURCE_WORK_ORDER_HASHES || "").trim();
-  if (!raw) throw new Error("S15 deficiency source work-order hash map is missing from the sealed supervisor handoff");
-  let parsed;
-  try { parsed = JSON.parse(raw); } catch { throw new Error("S15 deficiency source work-order hash map is malformed"); }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("S15 deficiency source work-order hash map is malformed");
-  const result = new Map();
-  for (const [sourceWorkId, value] of Object.entries(parsed)) {
-    if (!sourceWorkId || !/^[a-f0-9]{64}$/i.test(String(value || ""))) throw new Error("S15 deficiency source work-order hash map contains a malformed identity");
-    result.set(String(sourceWorkId), String(value).toLowerCase());
-  }
-  for (const row of deficiencyManifest.sourceQueries) if (!result.has(String(row.sourceWorkId || ""))) throw new Error(`S15 deficiency source work-order hash is missing for ${row.sourceWorkId || "unknown"}`);
-  return result;
-})();
 const planFile = path.resolve(ROOT, argValue("--plan") || "build/media_plan.json");
 const limit = Math.max(12, Math.min(80, Number(argValue("--limit") || 40)));
 const registry = readJson(path.join(ROOT, "build", "config", "provider_registry.json"));
@@ -342,7 +287,7 @@ const env = loadEnv(ROOT);
 // self-identify; reuse the already-configured DOCUMENTARY_USER_AGENT for every provider call,
 // not only Wikimedia (which sets it explicitly). See provider_docs_audit.json internet-archive entry.
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
- if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile)&&!scopedAcquisitionProofBindingRequested)throw new Error("current full media provider preflight stamp is required");const preflight=fs.existsSync(preflightFile)?readJson(preflightFile):{},registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");
+ if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=fs.existsSync(preflightFile)?readJson(preflightFile):{},registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");
 const SEARCH_CONCURRENCY = 6;
 // STRIPS_CONCURRENCY (2026-07-30, user-directed: "is there no way we can leverage our current setup
 // to speed up stripping etc"). --strips's materialization loop (download + ffmpeg per shortlisted
@@ -441,8 +386,8 @@ function querySemanticKey(job) {
     // Exact S15 source continuations may legitimately use the same candidate
     // id/query bytes for sibling allocations.  Their sealed sourceWorkId is the
     // scheduler/cache identity and must never be collapsed by a generic query key.
-    sourceWorkId: job.deficiencyGuard?.request?.sourceWorkId || null,
-    queryHash: job.deficiencyGuard?.request?.queryHash || null,
+    sourceWorkId: job.sourceWorkId || null,
+    queryHash: job.queryHash || null,
   });
 }
 function validQueryResult(result) {
@@ -505,79 +450,34 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
         if (telemetry) telemetry.logicalSourceWorkUnits = Number(telemetry.logicalSourceWorkUnits || 0) + 1;
         active += 1;
         activeByProvider.set(selectedProvider, activeByProvider.get(selectedProvider) + 1);
-        const validateDeficiencyJob = () => {
-          // The module-level gate proves the sealed proof before scheduling.  A
-          // second read here is required because this job may sit behind cache
-          // or in-flight work while the proof/configuration bytes or expiry
-          // change.  The same function is called again immediately before a
-          // new adapter invocation below.
-          if (scopedAcquisitionProofRequest) {
-            const scopedCheck = validateAcquisitionProofForRequest(scopedAcquisitionProofRequest);
-            if (!scopedCheck.ok) throw new Error(`scoped acquisition proof changed before provider execution: ${scopedCheck.reason.code}: ${scopedCheck.reason.message}`);
-            if (job.provider.id !== "unsplash" || job.item?.name !== scopedCheck.authorization.scope?.allocationId)
-              throw new Error("scoped acquisition proof provider/item binding changed before provider execution");
-          }
-          const request = job.deficiencyGuard?.request || null;
-          if (request) {
-            const identityFields = ["sourceWorkId", "requirementId", "provider", "query", "queryKind", "operation", "endpoint", "recoveryId", "recoveryToken", "strategyFingerprint", "strategy", "cycle", "mediaType", "maxResults", "queryHash", "workOrderHash"];
-            const identityMismatchField = identityFields.find(field => {
-              const actual = field === "provider" ? String(job.provider.id || "").toLowerCase() : field === "query" ? normalizeQueryForCache(job.query) : String(job[field] ?? "");
-              const expected = field === "provider" ? String(request.provider || "").toLowerCase() : field === "query" ? normalizeQueryForCache(request.query) : String(request[field] ?? "");
-              return actual !== expected;
-            });
-            if (identityMismatchField || !job.queryKind || !request.queryKind || !job.workOrderHash)
-              failSourceQueryContractIdentity(`sealed source query identity changed before provider execution for ${request.sourceWorkId || "unknown"}${identityMismatchField ? ` (${identityMismatchField})` : ""}`);
-          }
-          const descriptor = sourceQueryDescriptor({providerId: job.provider.id, queryKind: job.queryKind, query: job.query, operation: job.operation, endpoint: job.endpoint, requireQueryKind: Boolean(request)});
-          if (job.deficiencyGuard) {
-            validateSourceWorkItem({
-              providerId: job.provider.id,
-              queryKind: descriptor.queryKind,
-              query: descriptor.normalizedQuery,
-              operation: descriptor.operation,
-              endpoint: descriptor.endpoint,
-              requirementId: job.deficiencyGuard.request.requirementId,
-              sourceWorkId: job.deficiencyGuard.request.sourceWorkId,
-              recoveryId: job.deficiencyGuard.request.recoveryId,
-              recoveryToken: job.deficiencyGuard.request.recoveryToken,
-              strategyFingerprint: job.deficiencyGuard.request.strategyFingerprint,
-              workOrderHash: job.deficiencyGuard.request.workOrderHash,
-              budget: {maxResults: job.deficiencyGuard.request.maxResults},
-              manifestSha256: job.deficiencyGuard.manifestSha256,
-            });
-          }
-          if (!job.deficiencyGuard) return;
-          const guardFile = path.resolve(ROOT, job.deficiencyGuard.manifestPath);
-          const actualManifestSha = fs.existsSync(guardFile) && fs.statSync(guardFile).isFile() ? sha256File(guardFile) : null;
-          if (!actualManifestSha || actualManifestSha !== job.deficiencyGuard.manifestSha256 || actualManifestSha !== job.deficiencyGuard.expectedManifestSha256) throw new Error("S15 deficiency source manifest changed before cache/in-flight reuse");
-          const latest = readJson(guardFile);
-          const checked = validateS15DeficiencySourceRequest({root: ROOT, preparation: latest, manifestPath: job.deficiencyGuard.manifestPath, manifestSha256: actualManifestSha, expectedManifestSha256: job.deficiencyGuard.expectedManifestSha256, request: {...job.deficiencyGuard.request, networkAllowed: true}});
-          if (!checked.ok || checked.allocationId !== String(job.item.name) || checked.provider !== String(job.provider.id).toLowerCase()) throw new Error("S15 deficiency source provider request failed sealed membership recheck");
+        const validateSourceJob = () => {
+          const descriptor = sourceQueryDescriptor({providerId: job.provider.id, queryKind: job.queryKind, query: job.query, operation: job.operation, endpoint: job.endpoint, requireQueryKind: Boolean(job.queryKind)});
+          if (job.sourceWorkId) validateSourceWorkItem({providerId: job.provider.id, queryKind: descriptor.queryKind, query: descriptor.normalizedQuery, operation: descriptor.operation, endpoint: descriptor.endpoint, requirementId: job.requirementId, sourceWorkId: job.sourceWorkId, recoveryId: job.recoveryId, recoveryToken: job.recoveryToken, strategyFingerprint: job.strategyFingerprint, workOrderHash: job.workOrderHash, budget: {maxResults: job.maxResults || job.itemLimit}});
         };
         let guardError = null;
-        if (telemetry && job.deficiencyGuard && !job._providerBoundaryTraced) {
-          telemetry.dispatchTrace?.push({...job.deficiencyGuard.trace, phase: "provider-bound", provider: job.provider.id, queryKind: job.queryKind, query: job.query, operation: job.operation, endpoint: job.endpoint});
+        if (telemetry && job.sourceWorkId && !job._providerBoundaryTraced) {
+          telemetry.dispatchTrace?.push({phase: "provider-bound", sourceWorkId: job.sourceWorkId, provider: job.provider.id, queryKind: job.queryKind, query: job.query, operation: job.operation, endpoint: job.endpoint});
           job._providerBoundaryTraced = true;
         }
-        try { validateDeficiencyJob(); } catch (error) { guardError = error; }
+        try { validateSourceJob(); } catch (error) { guardError = error; }
         const key = querySemanticKey(job);
         let work = successful.has(key) ? Promise.resolve(successful.get(key)) : inFlight.get(key);
         if (guardError) work = Promise.reject(guardError);
         if (!work) {
           // Repeat the check immediately before adapter invocation. The first check
           // guards cache/in-flight reuse; this one closes the last-millisecond gap.
-          try { validateDeficiencyJob(); } catch (error) { work = Promise.reject(error); }
+          try { validateSourceJob(); } catch (error) { work = Promise.reject(error); }
         }
         if (!work) {
           work = searchProvider(job.provider.id, job.query, {
-            limit: job.deficiencyGuard ? Number(job.deficiencyGuard.request.maxResults) : job.itemLimit,
-            mediaType: job.deficiencyGuard ? job.deficiencyGuard.request.mediaType : job.searchMediaType,
+            limit: Number(job.maxResults || job.itemLimit),
+            mediaType: job.searchMediaType,
             env,
             item: job.item,
             queryKind: job.queryKind,
             operation: job.operation,
             endpoint: job.endpoint,
-            sourceQueryTrace: job.deficiencyGuard?.trace || null,
+            sourceQueryTrace: job.sourceWorkId ? {sourceWorkId: job.sourceWorkId, queryHash: job.queryHash || null} : null,
             telemetry,
             requestDeadlineMs: 90_000,
           }).then(result => {
@@ -621,95 +521,15 @@ function assertBatch(sheet) {
 if (!fs.existsSync(planFile)) throw new Error(`Media plan missing: ${planFile}. Start from build/media_plan.example.json.`);
 const plan = readJson(planFile);
 if(plan.schemaVersion!==3||!Array.isArray(plan.items)||!plan.items.length)throw new Error("Media plan must be schemaVersion 3 with non-empty items[]");
-const deficiencyNames = new Set(deficiencyManifest ? deficiencyManifest.sourceQueries.flatMap(row => Array.isArray(row?.allocationIds) && row.allocationIds.length ? row.allocationIds : [row?.allocationId]).map(value => String(value || "").trim()).filter(Boolean) : []);
-if (deficiencyManifest && deficiencyNames.size !== 8) throw new Error("S15 deficiency manifest must bind exactly eight permitted source allocations across seven requirements");
 const API_TIERS=apiTiers(ROOT),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
 const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds});
-const exactMaterializationMode = mode === "strips" && Boolean(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER);
-const exactMaterializationFrontier = (() => {
-  if (!exactMaterializationMode || !deficiencyManifest?.sourceOnly || deficiencyManifest.execution?.kind !== "s15-source-only-successor-dag-v1") return false;
-  try {
-    const relative = String(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER || "").replaceAll("\\", "/");
-    const file = path.resolve(ROOT, relative);
-    if (!relative || (file !== ROOT && !file.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(file)) return false;
-    const frontier = readJson(file);
-    return frontier.kind === "s15-deficiency-new-only-review-frontier-v1" && frontier.episode === declaredEpisode && frontier.recoveryId === deficiencyManifest.recoveryId && exactHashForSource(process.env.S15_EXACT_FRONTIER_SHA256) && sha256File(file).toLowerCase() === String(process.env.S15_EXACT_FRONTIER_SHA256).toLowerCase();
-  } catch { return false; }
-})();
-const exactMaterializationBatchBinding = exactMaterializationFrontier && (() => {
-  try {
-    const relative = String(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER || "").replaceAll("\\", "/");
-    const frontier = readJson(path.resolve(ROOT, relative));
-    return Boolean(priorCandidates && exactHashForSource(priorCandidates.batchHash) && String(frontier.resultingBatchHash || "").toLowerCase() === String(priorCandidates.batchHash || "").toLowerCase() && computeBatchHash(priorCandidates).toLowerCase() === String(priorCandidates.batchHash || "").toLowerCase());
-  } catch { return false; }
-})();
-if (deficiencyManifest) {
-  const sourceOnlySuccessor = deficiencyManifest.sourceOnly === true && deficiencyManifest.execution?.kind === "s15-source-only-successor-dag-v1";
-  const selectionsFile = path.join(ROOT, "assets/history/_review/selections.json");
-  if (deficiencyManifest.episode !== plan.episode || (!exactMaterializationBatchBinding && deficiencyManifest.current?.batchHash !== priorCandidates?.batchHash) ||
-      (!exactMaterializationBatchBinding && deficiencyManifest.current?.candidatesSha256 !== priorCandidatesSha256) || !exactHashForSource(deficiencyManifest.current?.selectionsSha256) ||
-      (!sourceOnlySuccessor && (!fs.existsSync(selectionsFile) || sha256File(selectionsFile) !== deficiencyManifest.current.selectionsSha256)) ||
-      (sourceOnlySuccessor && fs.existsSync(selectionsFile) && sha256File(selectionsFile) !== deficiencyManifest.current.selectionsSha256))
-    throw new Error("S15 deficiency manifest current batch/selection binding is stale or foreign");
-}
-let scopedAcquisitionProofRequest = null;
-const scopedAcquisitionAuthorization = scopedAcquisitionProofBindingRequested ? (() => {
-  if (mode !== "candidates") throw new Error("scoped acquisition proof authorizes only the exact S15 source-candidate query");
-  if (!deficiencyManifest || deficiencyManifest.sourceOnly !== true || deficiencyManifest.execution?.kind !== "s15-source-only-successor-dag-v1")
-    throw new Error("scoped acquisition proof requires an exact S15 source-successor handoff");
-  if (!scopedAcquisitionAllocationId || !/^item10(?:[-_]|$)/i.test(scopedAcquisitionAllocationId))
-    throw new Error("scoped acquisition proof requires the sealed ITEM10 allocation binding");
-  const scopedRows = deficiencyManifest.sourceQueries.filter(row => String(row?.allocationId || "").trim() === scopedAcquisitionAllocationId);
-  if (scopedRows.length !== 1 || String(scopedRows[0]?.provider || "").toLowerCase() !== "unsplash")
-    throw new Error("scoped acquisition proof allocation is not exactly one Unsplash source query");
-  const scopedRequest = {
-    root: ROOT,
-    episode: declaredEpisode,
-    capability: "source-acquisition",
-    purpose: "targeted-source-replenishment",
-    provider: "unsplash",
-    route: "npm run history",
-    operation: "photo-search",
-    endpoint: String(scopedRows[0].endpoint || ""),
-    responseShape: "results[]+total+total_pages",
-    registrySha256: sha256File(registryFile),
-    contractsSha256: sha256File(contractsFile),
-    providerDocsAuditSha256: sha256File(docsAuditFile),
-    planSha256,
-    planPath: planFile,
-    proofPath: scopedAcquisitionProofPathArg,
-    expectedProofSha256: scopedAcquisitionProofExpectedShaArg,
-    proofSideEffectTelemetry: scopedAcquisitionProofSideEffects,
-    sealedScope: {
-      item: "ITEM10",
-      allocationId: scopedAcquisitionAllocationId,
-      provider: "unsplash",
-      capability: "source-acquisition",
-      purpose: "targeted-source-replenishment",
-      route: "npm run history",
-      operation: "photo-search",
-      sourceWorkId: scopedRows[0].sourceWorkId,
-      requirementId: scopedRows[0].requirementId,
-    },
-    // Only the exact row sealed by S15 is part of the scoped request.  Any
-    // sibling rows that later become executable jobs are checked again by the
-    // immediate pre-scheduler guard below and cannot cross this provider/item
-    // boundary.
-    sourceQueries: scopedRows,
-  };
-  const result = validateAcquisitionProofForRequest(scopedRequest);
-  if (!result.ok) throw new Error(`${result.reason.code}: ${result.reason.message}`);
-  scopedAcquisitionProofRequest = scopedRequest;
-  return result.authorization;
-})() : null;
 const currentBatchPreflight=preflight.coverageMode==="current-batch"&&preflight.priorCandidatesSha256===priorCandidatesSha256&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds:new Set()}))&&Array.isArray(preflight.providers)&&preflight.providers.every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true)&&coverage.ok;
 const acquisitionPreflight=preflight.coverageMode!=="current-batch"&&Array.isArray(preflight.providers)&&preflight.providers.length>0&&preflight.providers.every(p=>p.liveProbe===true&&p.status==="pass")&&(!Array.isArray(preflight.degraded)||preflight.degraded.every(p=>p.liveProbe===false&&p.status==="fail"&&p.essential===false))&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageBinding)&&coverage.ok&&Date.now()<Date.parse(preflight.expiresAt);
-const exactMaterializationPreflight = exactMaterializationFrontier && preflight.coverageMode !== "current-batch" && Array.isArray(preflight.providers) && preflight.providers.length > 0 && preflight.providers.every(p => p.liveProbe === true && p.status === "pass") && (!Array.isArray(preflight.degraded) || preflight.degraded.every(p => p.liveProbe === false && p.status === "fail" && p.essential === false)) && preflight.coverageVerified === true && coverage.ok && Date.now() < Date.parse(preflight.expiresAt);
 const collectiveAcquisitionProviderIds=new Set(acquisitionPreflight?(preflight.providers||[]).filter(provider=>provider.liveProbe===true&&provider.status==="pass").map(provider=>provider.id):[]);
-const acquisitionProviderIds=new Set(scopedAcquisitionAuthorization?.acquisitionProviderIds || collectiveAcquisitionProviderIds);
-const acquisitionAuthorizationActive = Boolean(scopedAcquisitionAuthorization || acquisitionPreflight);
-if (!scopedAcquisitionAuthorization && (preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||(!exactMaterializationPreflight&&preflight.priorCandidatesSha256!==priorCandidatesSha256)||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight&&!exactMaterializationPreflight)||!coverage.ok)) throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
+const acquisitionProviderIds=new Set(collectiveAcquisitionProviderIds);
+const acquisitionAuthorizationActive = Boolean(acquisitionPreflight);
+if (preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||preflight.priorCandidatesSha256!==priorCandidatesSha256||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight)||!coverage.ok) throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
 fs.mkdirSync(REVIEW, {recursive:true});
 
 const providerMap = new Map(registry.providers.map(item => [item.id, item]));
@@ -804,45 +624,7 @@ const targetedSourceReplenishmentContinuationByName = targetedSourceReplenishmen
 // either allowed allocation from the one returned candidate.  Duplicate source
 // rows are accepted only when their immutable work/query identity and request
 // bytes agree; otherwise fail closed before any adapter is opened.
-const deficiencySourceByName = deficiencyManifest
-  ? (() => {
-      const byWork = new Map();
-      for (const row of deficiencyManifest.sourceQueries) {
-        const sourceWorkId = String(row.sourceWorkId || "").trim();
-        const queryHash = String(row.queryHash || "").toLowerCase();
-        const canonicalAllocationId = String(row.allocationId || "").trim();
-        if (!sourceWorkId || !queryHash || !canonicalAllocationId) throw new Error("S15 deficiency source query row lacks canonical sourceWorkId/queryHash/allocationId");
-        const descriptor = sourceQueryDescriptor({providerId: row.provider, queryKind: row.queryKind, query: row.query, operation: row.operation, endpoint: row.endpoint, requireQueryKind: true});
-        const projected = {
-          ...row,
-          allocationId: canonicalAllocationId,
-          query: descriptor.normalizedQuery,
-          queryKind: descriptor.queryKind,
-          operation: descriptor.operation,
-          endpoint: descriptor.endpoint,
-          queryRole: "solver-source-deficiency-successor",
-          queryPass: Number(row.cycle || 1),
-          queryHash,
-        };
-        const key = `${sourceWorkId}\u0000${queryHash}`;
-        const prior = byWork.get(key);
-        if (prior) {
-          const immutable = ["provider", "query", "queryKind", "operation", "endpoint", "requirementId", "strategyFingerprint", "strategy", "cycle", "mediaType", "maxResults", "allocationId"];
-          if (immutable.some(field => String(prior[field] ?? "") !== String(projected[field] ?? ""))) throw new Error(`S15 deficiency source query duplicate ${sourceWorkId} has conflicting request bytes`);
-          continue;
-        }
-        byWork.set(key, projected);
-      }
-      const byName = new Map();
-      for (const row of [...byWork.values()].sort((a, b) => String(a.sourceWorkId).localeCompare(String(b.sourceWorkId)))) {
-        const list = byName.get(row.allocationId) || [];
-        list.push(row);
-        byName.set(row.allocationId, list);
-      }
-      return byName;
-    })()
-  : new Map();
-const targetedSourceRequestByName = deficiencyManifest ? deficiencySourceByName : targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentContinuationByName.size ? targetedSourceReplenishmentContinuationByName : targetedSourceReplenishmentByName;
+const targetedSourceRequestByName = targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentContinuationByName.size ? targetedSourceReplenishmentContinuationByName : targetedSourceReplenishmentByName;
 const explicitTargetedSourceNames = new Set(targetedSourceRequestByName.keys());
 const attemptKey = row => `${row?.provider || ""}\u0000${row?.query || ""}\u0000${row?.queryRole || ""}`;
 const validRepairAttempt = row => {
@@ -899,7 +681,7 @@ function balancedCandidates(entries, cap) {
 const RECOVERY_QUERY_STOPWORDS = new Set([
   "show", "visible", "action", "contextualizes", "while", "preserving", "narration", "clarity",
   "inspectable", "correctly", "attributed", "evidence", "readable", "framing", "moment", "specifically",
-  "concerns", "grocery", "category", "content", "plausibly", "connected", "truthful", "supporting",
+  "concerns", "category", "content", "plausibly", "connected", "truthful", "supporting",
   "without", "impersonating", "named", "brand", "package", "classic", "white", "this", "that",
   "bread", "photo", "video", "editorial", "detail", "close", "up", "process", "b-roll",
 ]);
@@ -962,7 +744,7 @@ function relevantProvidersReal(item) {
     // current-batch/no-network path deliberately keeps the full set so its flush guard still
     // fails closed if a stale gap tries to trigger fresh work without a live acquisition stamp.
     .filter(provider => !acquisitionAuthorizationActive || acquisitionProviderIds.has(provider.id))
-    .filter(provider => !scopedAcquisitionAuthorization || item.name === scopedAcquisitionAuthorization.scope?.allocationId)
+
     // The fixture adapter is registered so reserved synthetic episodes can exercise the real
     // pipeline, but it is not a production provider. Leaving it in a real episode made its
     // intentionally unavailable local corpus fingerprint invalidate every reusable candidate
@@ -1128,9 +910,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const freshEntries = entries.filter(entry => entry.kind === "fresh");
     const queryJobs = freshEntries.flatMap(entry => entry.jobs);
     const unauthorizedProviders=[...new Set(queryJobs.filter(job=>!acquisitionProviderIds.has(job.provider.id)).map(job=>job.provider.id))];
-    const unauthorizedScopedItems=[...new Set(queryJobs.filter(job=>scopedAcquisitionAuthorization && job.item?.name !== scopedAcquisitionAuthorization.scope?.allocationId).map(job=>job.item?.name || "unknown"))];
-    if(unauthorizedProviders.length || unauthorizedScopedItems.length) {
-      if (scopedAcquisitionAuthorization) throw new Error(`scoped acquisition proof authorizes only Unsplash for ${scopedAcquisitionAuthorization.scope?.allocationId || "the sealed ITEM10 allocation"}; unauthorized provider/item query job(s): ${[...unauthorizedProviders, ...unauthorizedScopedItems].join(", ")}`);
+    if(unauthorizedProviders.length) {
       throw new Error(`current-batch preflight authorizes zero-network candidate reuse only; fresh provider query job(s) require a live acquisition-window preflight for: ${unauthorizedProviders.join(", ")}`);
     }
     const queryResults = await runCandidateQueryScheduler(queryJobs, queryCaches);
@@ -1263,24 +1043,6 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const actionSourceBatchBound = Boolean(actionSourceRepair && actionSourceRepairDoc?.requestBatchHash === priorSheet?.batchHash && priorRecord);
     const targetedSourceRefreshBatchBound = Boolean(targetedSourceRefresh &&
       (targetedSourceRefreshDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentContinuationDoc?.requestBatchHash === priorSheet?.batchHash) && priorRecord);
-    const deficiencySourceBatchBound = Boolean(deficiencyManifest && targetedSourceRefresh && priorRecord && deficiencyManifest.current?.batchHash === priorSheet?.batchHash);
-    const exactDeficiencySource = Boolean(deficiencyManifest && deficiencySourceByName.has(item.name));
-    // A conflict:any-of source row is canonically dispatched under one allocation
-    // name.  The other allowed name remains in the exact frontier for solver
-    // assignment, but must reuse its current record and never create a second
-    // provider job (or fall through to generic search).
-    if (deficiencyManifest && deficiencyNames.has(item.name) && !deficiencySourceByName.has(item.name)) {
-      if (!priorRecord) throw new Error(`S15 deficiency manifest cannot preserve the canonical conflict sibling without a current allocation record: ${item.name}`);
-      pendingEntries.push({kind: "reuse", item, priorRecord, currentSourcingKey});
-      if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
-      continue;
-    }
-    if (deficiencyManifest && !deficiencyNames.has(item.name)) {
-      if (!priorRecord) throw new Error(`S15 deficiency manifest cannot preserve a missing out-of-scope allocation: ${item.name}`);
-      pendingEntries.push({kind: "reuse", item, priorRecord, currentSourcingKey});
-      if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
-      continue;
-    }
     const retryKeys = new Set([
       ...(coverageRepair?.missingAttempts || []),
       ...(actionSourceRepair || []),
@@ -1300,7 +1062,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         " candidate(s), below the comparative floor -- re-searching instead of reusing it");
     if (reusableRecord &&
         (priorRecord.__sourcingKey === currentSourcingKey || matchesFixtureLeakKey(priorRecord.__sourcingKey, currentSourcingKey) || outcomeRebindable) &&
-        !gapNames.has(item.name) && !exactDeficiencySource) {
+        !gapNames.has(item.name)) {
       const normalizedPriorRecord = outcomeRebindable
         ? {...priorRecord, outcome: item.outcome || "selected", __sourcingKey: currentSourcingKey}
         : priorRecord;
@@ -1308,29 +1070,12 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
       continue;
     }
-    // A scoped ITEM10 authorization is allowed to open exactly one fresh
-    // source row.  Exact successor manifests still carry the complete
-    // seven-row frontier; every sibling must reuse its current record so it
-    // cannot become an out-of-scope provider job at the flush boundary.
-    if (scopedAcquisitionAuthorization && item.name !== scopedAcquisitionAuthorization.scope?.allocationId) {
-      if (!priorRecord) throw new Error(`scoped acquisition proof cannot preserve an out-of-scope allocation without a current record: ${item.name}`);
-      pendingEntries.push({kind: "reuse", item, priorRecord, currentSourcingKey});
-      if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
-      continue;
-    }
-    const exactSourceRows = exactDeficiencySource ? (deficiencySourceByName.get(item.name) || []) : [];
-    const exactSourceItem = exactSourceRows.length > 0;
-    // Exact S15 source work is already a sealed typed query frontier.  It must
-    // not be projected through authored keyword passes: doing so loses
-    // queryKind before the provider boundary and makes a domain lookup look
-    // like an ordinary keyword search.  Normal production items retain the
-    // existing authored search-pass path below.
-    const authoredSearchPasses = exactSourceItem ? [] : normalizeSearchPasses(item);
+    const authoredSearchPasses = normalizeSearchPasses(item);
     // Review gaps need a genuinely different retrieval question, not another request for the
     // same six authored strings. Keep the required three passes intact and add at most one
     // cluster-shared contextual query to pass 3. Non-gap items remain byte-identical and fully
     // eligible for the normal incremental reuse path.
-    const recoveryQuery = exactSourceItem || coverageRepair || actionSourceRepair || targetedSourceRefresh ? null : (gapNames.has(item.name) ? recoveryContextualQuery(item) : null);
+    const recoveryQuery = coverageRepair || actionSourceRepair || targetedSourceRefresh ? null : (gapNames.has(item.name) ? recoveryContextualQuery(item) : null);
     const actionQueries = actionSourceRepair ? [...new Set(actionSourceRepair.map(row => row.query))] : [];
     const targetedSourceRefreshQueries = targetedSourceRefresh ? [...new Set(targetedSourceRefresh.map(row => row.query))] : [];
     const searchPasses = targetedSourceRefreshQueries.length && authoredSearchPasses.length === 3
@@ -1347,7 +1092,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
           : pass)
         : authoredSearchPasses;
     const queries = searchPasses.flatMap(pass => pass.queries);
-    const searchErrors = exactSourceItem ? [] : validateSearchPasses({...item, searchPasses}, item.name || "media item");
+    const searchErrors = validateSearchPasses({...item, searchPasses}, item.name || "media item");
     if (!item.name || !item.beatId || !item.allocationId || !Number.isInteger(Number(item.rung)) ||
         Number(item.rung) < 1 || !API_TIERS.has(item.tier) || !Array.isArray(item.fallbackLadder) ||
         item.fallbackLadder[Number(item.rung) - 1] !== item.tier || !item.mediaType || !item.lane ||
@@ -1363,9 +1108,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     }
     item.queryFamilies = queries;
     const dispatchItem = item;
-    const primaryProviders = exactSourceItem
-      ? [...new Set(exactSourceRows.map(row => String(row.provider || "").toLowerCase()))].map(id => providerMap.get(id)).filter(Boolean)
-      : relevantProviders(dispatchItem);
+    const primaryProviders = relevantProviders(dispatchItem);
     const actionSourceProviders = actionSourceRepair
       ? [...new Set(actionSourceRepair.map(row => row.provider))]
         .map(id => providerMap.get(id))
@@ -1378,7 +1121,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         .filter(Boolean)
         .filter(provider => primaryProviders.some(candidate => candidate.id === provider.id))
       : null;
-    const fallbackProviderEntries = !exactSourceItem && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh && gapNames.has(item.name)
+    const fallbackProviderEntries = !coverageRepair && !actionSourceRepair && !targetedSourceRefresh && gapNames.has(item.name)
       ? mediaTypeFallbackLadder(item.mediaType).flatMap(fallbackMediaType =>
           relevantProviders({...item, mediaType: fallbackMediaType})
             .filter(provider => !primaryProviders.some(existing => existing.id === provider.id))
@@ -1391,8 +1134,8 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const outcome = item.outcome || "selected";
     if (!["selected", "documented-miss"].includes(outcome))
       throw new Error(item.name + ": outcome must be selected or documented-miss");
-    const preservedCandidates = (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound || deficiencySourceBatchBound) ? [...(priorRecord.candidates || [])] : [];
-    const preservedAttempts = (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound || deficiencySourceBatchBound)
+    const preservedCandidates = (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) ? [...(priorRecord.candidates || [])] : [];
+    const preservedAttempts = (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound)
       ? (priorRecord.providersAttempted || []).filter(attempt => !retryKeys.has(attemptKey(attempt)))
       : [];
     const record = {
@@ -1431,8 +1174,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         for (const row of entityPool) record.candidates.push({...row, queryPass: 0, queryRole: "entity-pool-" + (row.rung || "literal-subject")});
     }
     const jobs = [];
-    const deficiencyRowsForItem = deficiencyManifest ? (deficiencySourceByName.get(item.name) || []) : [];
-    const itemLimit = deficiencyManifest ? Number(deficiencyRowsForItem.reduce((max, row) => Math.max(max, Number(row.maxResults) || 0), 0)) : (gapNames.has(item.name) ? Math.min(80, limit * 2) : limit);
+    const itemLimit = gapNames.has(item.name) ? Math.min(80, limit * 2) : limit;
     let localHardFailures = 0;
     for (const {provider, fallbackMediaType} of providers) {
       if (!configured(provider)) {
@@ -1443,85 +1185,19 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         localHardFailures++;
         continue;
       }
-      const providerJobs = deficiencyManifest
-        ? deficiencyRowsForItem.filter(row => row.provider === provider.id).map(row => ({
-            ...row,
-            sourceWorkId: String(row.sourceWorkId || ""),
-            requirementId: String(row.requirementId || ""),
-            workOrderHash: deficiencyWorkOrderHashes.get(String(row.sourceWorkId || "")) || null,
-          }))
-        : targetedSourceRefresh
-        ? targetedSourceRefresh.filter(row => row.provider === provider.id)
-          .map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
+      const providerJobs = targetedSourceRefresh
+        ? targetedSourceRefresh.filter(row => row.provider === provider.id).map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
         : actionSourceRepair
-        ? actionSourceRepair.filter(row => row.provider === provider.id)
-          .map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
+        ? actionSourceRepair.filter(row => row.provider === provider.id).map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
         : providerQueryJobs(provider,record,searchPasses);
       for (const {query, queryPass, queryRole, queryKind, operation, endpoint, sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, mediaType, queryHash} of providerJobs) {
         if (coverageRepair && !retryKeys.has(attemptKey({provider: provider.id, query, queryRole}))) continue;
-        const deficiencyRow = deficiencyManifest ? providerJobs.find(row => String(row.sourceWorkId || "") === String(sourceWorkId || "")) : null;
-        if (deficiencyManifest && (!deficiencyRow || !sourceWorkId || !requirementId || !queryKind || !operation || !endpoint || !workOrderHash))
-          failSourceQueryContractIdentity(`S15 deficiency sealed source row is missing typed work-order identity for ${item.name}/${provider.id}/${query}`);
-        const descriptor = sourceQueryDescriptor({providerId: provider.id, queryKind, query, operation, endpoint, requireQueryKind: Boolean(deficiencyManifest)});
-        if (deficiencyManifest && (descriptor.normalizedQuery !== deficiencyRow.query || descriptor.queryKind !== deficiencyRow.queryKind || descriptor.operation !== deficiencyRow.operation || descriptor.endpoint !== deficiencyRow.endpoint))
-          failSourceQueryContractIdentity(`S15 deficiency sealed source query contract identity changed for ${sourceWorkId}`);
+        const descriptor = sourceQueryDescriptor({providerId: provider.id, queryKind, query, operation, endpoint, requireQueryKind: Boolean(queryKind)});
         jobs.push({
           provider, query: descriptor.normalizedQuery, queryKind: descriptor.queryKind, operation: descriptor.operation, endpoint: descriptor.endpoint,
           sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, queryHash, mediaType,
-          // Keep the recovery/budget identity on the executable job itself.  The sealed
-          // request is the authority, but the scheduler must compare the job projection
-          // against it rather than accidentally comparing absent fields and failing every
-          // exact continuation before the adapter boundary.
-          ...(deficiencyManifest ? {
-            recoveryId: deficiencyManifest.recoveryId,
-            recoveryToken: deficiencyManifest.recoveryToken,
-            maxResults: Number(deficiencyRow.maxResults),
-          } : {}),
           queryPass: fallbackMediaType ? queryPass + "-mediatype-fallback-" + fallbackMediaType : queryPass,
-          queryRole, searchMediaType: deficiencyRow ? deficiencyRow.mediaType : (fallbackMediaType || item.mediaType), item, itemLimit,
-          ...(deficiencyManifest ? {
-            // The row is selected from the manifest map above; an absent row is
-            // rejected by the immediate membership recheck before HTTP.
-            deficiencyRow,
-            deficiencyGuard: {
-              manifestPath: deficiencyManifestPathArg,
-              manifestSha256: sha256File(deficiencyManifestFile),
-              expectedManifestSha256: deficiencyManifestExpectedShaArg,
-              request: {
-                allocationId: item.name,
-                candidateId: deficiencyRow.candidateId,
-                sourceWorkId: deficiencyRow.sourceWorkId,
-                requirementId: deficiencyRow.requirementId,
-                provider: provider.id,
-                query: descriptor.normalizedQuery,
-                queryKind: descriptor.queryKind,
-                operation: descriptor.operation,
-                endpoint: descriptor.endpoint,
-                recoveryId: deficiencyManifest.recoveryId,
-                recoveryToken: deficiencyManifest.recoveryToken,
-                strategy: deficiencyRow.strategy,
-                strategyFingerprint: deficiencyRow.strategyFingerprint,
-                cycle: Number(deficiencyRow.cycle),
-                mediaType: deficiencyRow.mediaType,
-                maxResults: Number(deficiencyRow.maxResults),
-                queryHash: deficiencyRow.queryHash,
-                workOrderHash,
-              },
-              trace: {
-                requirementId: deficiencyRow.requirementId,
-                sourceWorkId: deficiencyRow.sourceWorkId,
-                provider: provider.id,
-                queryKind: descriptor.queryKind,
-                query: descriptor.normalizedQuery,
-                operation: descriptor.operation,
-                endpoint: descriptor.endpoint,
-                recoveryId: deficiencyManifest.recoveryId,
-                recoveryToken: deficiencyManifest.recoveryToken,
-                manifestSha256: deficiencyManifestExpectedShaArg,
-                workOrderHash,
-              },
-            },
-          } : {}),
+          queryRole, searchMediaType: fallbackMediaType || item.mediaType, item, itemLimit,
         });
       }
     }
@@ -1530,21 +1206,8 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
   }
   await flushCandidateWindow();
-  const telemetryPath = deficiencyManifest
-    ? path.join(ROOT, "build", "runtime", "maintenance", `source_query_telemetry.${safeName(producerRunId)}.json`)
-    : null;
-  if (telemetryPath) writeJson(telemetryPath, {
-    ...sourceQueryTelemetry,
-    schemaVersion: 1,
-    episode: plan.episode,
-    stage: "S15",
-    producerRunId,
-    recoveryId: deficiencyManifest.recoveryId,
-    recoveryToken: deficiencyManifest.recoveryToken,
-    manifestPath: deficiencyManifestPathArg,
-    manifestSha256: deficiencyManifestExpectedShaArg,
-    recordedAt: timestamp(),
-  });
+  const telemetryPath = path.join(ROOT, "build", "runtime", "maintenance", `source_query_telemetry.${safeName(producerRunId)}.json`);
+  writeJson(telemetryPath, {...sourceQueryTelemetry, schemaVersion: 1, episode: plan.episode, stage: "S12", producerRunId, planSha256, recordedAt: timestamp()});
   if (hardFailures) {
     writeJson(path.join(REVIEW,"candidate_failure.json"),{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),producerAgent,producerRunId,providerFailures:sheet.providerFailures,itemDiagnostics:Object.fromEntries(Object.entries(sheet.items).map(([name,record])=>[name,{providersAttempted:record.providersAttempted,unavailableProviders:record.unavailableProviders,candidateCount:record.candidates.length}])),failedAt:timestamp()});
     writeJson(progressFile,{schemaVersion:1,status:"failed-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,failures:hardFailures,failureEvidence:path.relative(ROOT,path.join(REVIEW,"candidate_failure.json")),failedAt:timestamp()});
@@ -1772,29 +1435,6 @@ async function reviewArtifactObject(selected,shared) {
 async function materializeStrips() {
   const sheet = readJson(path.join(REVIEW, "candidates.json"));
   const batchHash = assertBatch(sheet);
-  const exactFrontierPath = String(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER || "").replaceAll("\\", "/");
-  const exactFrontierSha = String(process.env.S15_EXACT_FRONTIER_SHA256 || process.env.S15_EXACT_NEW_ONLY_FRONTIER_SHA256 || "").toLowerCase();
-  const exactSourceWorkId = String(process.env.S15_EXACT_SOURCE_WORK_ID || "");
-  const exactAllocationId = String(process.env.S15_EXACT_ALLOCATION_ID || "");
-  const exactCandidateId = String(process.env.S15_EXACT_CANDIDATE_ID || "");
-  const exactRecoveryId = String(process.env.S15_EXACT_RECOVERY_ID || "");
-  const exactReviewContract = String(process.env.S15_EXACT_REVIEW_CONTRACT || "media-review-v4");
-  const exactMode = Boolean(exactFrontierPath || exactFrontierSha || exactSourceWorkId || exactAllocationId || exactCandidateId || exactRecoveryId);
-  let exactFrontierRow = null;
-  if (exactMode) {
-    const frontierFile = path.resolve(ROOT, exactFrontierPath);
-    if (!exactFrontierPath || !/^[a-f0-9]{64}$/.test(exactFrontierSha) || (frontierFile !== path.resolve(ROOT) && !frontierFile.startsWith(`${path.resolve(ROOT)}${path.sep}`)) || !fs.existsSync(frontierFile) || sha256File(frontierFile).toLowerCase() !== exactFrontierSha) throw new Error("S15 exact materialization frontier path/SHA is missing, foreign, or drifted");
-    const frontier = readJson(frontierFile);
-    if (frontier.kind !== "s15-deficiency-new-only-review-frontier-v1" || frontier.episode !== sheet.episode || frontier.recoveryId !== exactRecoveryId || !exactSourceWorkId || !exactAllocationId || !exactCandidateId || !exactReviewContract) throw new Error("S15 exact materialization frontier identity is incomplete");
-    const matches = (frontier.rows || []).filter(row => String(row.allocationId) === exactAllocationId && String(row.candidateId) === exactCandidateId && String(row.sourceWorkId) === exactSourceWorkId && String(row.reviewContract || "media-review-v4") === exactReviewContract);
-    if (matches.length !== 1) throw new Error("S15 exact materialization tuple is absent or ambiguous in the sealed frontier");
-    exactFrontierRow = matches[0];
-    const candidate = sheet.items?.[exactAllocationId]?.candidates?.find(row => String(row?.id) === exactCandidateId);
-    if (!candidate) throw new Error("S15 exact materialization candidate is absent from the current allocation");
-    const declaredHash = String(exactFrontierRow.artifactHash || "").toLowerCase();
-    const candidateHash = String(candidate.artifactHash || candidate.contentHash || candidate.reviewEvidence?.artifactSha256 || "").toLowerCase();
-    if (declaredHash && (!/^[a-f0-9]{64}$/.test(declaredHash) || (candidateHash && candidateHash !== declaredHash))) throw new Error("S15 exact materialization artifact hash does not match the sealed tuple");
-  }
   const shortlistFile = path.join(REVIEW, "shortlist.json");
   let shortlist = null;
   let shortlistSha256 = null;

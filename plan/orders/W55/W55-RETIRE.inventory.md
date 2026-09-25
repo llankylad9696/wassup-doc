@@ -1,0 +1,363 @@
+﻿# W55-RETIRE tracked-file inventory
+
+Inventory reconstructed from the committed baseline (`HEAD`) before W55 edits. The scan found 305 content matches; 22 path-specific state, recovery, and channel-template entries were added so neutral runtime artifacts and EP002-only routes are included even when their content did not match the text scan. Entries are unique tracked files; mixed historical/control evidence remains listed for review, not blanket deletion.
+
+Tracked files at baseline: 1471. Inventory entries: 327 (A 25, B 43, C 19, D 8, E 232).
+
+## Planned config-key inventory
+
+- `build/config/domain_strategies.json`: remove `strategies.grocery-label-investigation` and Grocery aliases; keep unknown strategies fail-closed.
+- `build/config/niche_media_semantics.json`: remove Grocery-only strategy entry.
+- `build/config/grocery_evidence_sources.json` and `_impl.json`: retire USDA/openFDA Grocery descriptors and implementations.
+- `build/config/skill_routing.json`: use the generic research route.
+- `build/intelligence/channel_profile.json`: reset to the neutral bootstrap profile contract.
+- `package.json`: remove Grocery-specific and EP002/phase35/S15 one-off routes; point live intake and media authoring to generic tools.
+- `production/EXECUTION_MAP.json`: generalize project, intake, S06 paths, and package route while retaining universal S01-S30 and bounded S15 behavior.
+- `build/config/s15_s30_release_qualification.json`: remove EP002 bindings and keep hash-bound generic qualification.
+- `build/tools/lib/gate_integrity.mjs`: drop retired protected-path entries after reviewing baseline coverage.
+
+## A - EP002 runtime state and artifacts
+Remove EP002 intake, repair, source, work-order, script, and storyboard artifacts. Reset the cursor, journal, and stage status to the neutral idle contract produced by channel initialization. Reservations, jobs, generated media, and other ignored data are excluded and reported separately.
+- build/_astra_workorders/EP002-S12-RECOVERY-POLICY-01/integration.json
+- build/_astra_workorders/EP002-S12-RECOVERY-POLICY-02/integration.json
+- build/_astra_workorders/EP002-S12-RECOVERY-POLICY-03/integration.json
+- build/episode_cursor.json
+- build/intake/current_input_binding.json
+- build/intake/EP002.json
+- build/media_plan.json
+- build/repair_briefs/EP002-ENGINE_GATE-phase35.json
+- build/repair_briefs/EP002-S02-phase35.json
+- build/repair_briefs/EP002-S06-phase35.json
+- build/repair_briefs/EP002-S08-phase35.json
+- build/repair_briefs/EP002-S12-phase35.json
+- build/repair_briefs/EP002-S14-phase35.json
+- build/repair_briefs/EP002-S15-phase35.json
+- build/stage_journal.json
+- build/STAGE_STATUS.md
+- build/storyboard/media_census.json
+- research/EP002/grocery_evidence.json
+- research/EP002/grocery_queries.json
+- scripts/EP002/beats.json
+- scripts/EP002/entities.json
+- scripts/EP002/narration.txt
+- scripts/EP002/pronunciations.json
+- scripts/EP002/script.md
+- scripts/EP002/sources.json
+
+## B - EP002-only regression tests and recovery tools
+Retire phase35 closure/defect proofs, EP002 continuation/restored-residual/scoped-acquisition proofs, and one-off recovery routes. `test_s15_exact_review_scope.mjs` and `test_s15_evidence_repair.mjs` are retained and generalized; their generic assertions are exercised through `test_channel_neutral_engine_invariants.mjs`. `qualify_s15_s30_release_candidate.mjs` stays with neutral bindings.
+- build/runtime/maintenance/prepare_s15_pixabay_successor.mjs
+- build/tools/autopilot_s15_resume.mjs
+- build/tools/compile_s15_restored_residual_continuation.mjs
+- build/tools/hydrate_s15_restored_residual_verdict.mjs
+- build/tools/lib/autopilot_s15_restored_residual_preflight.mjs
+- build/tools/lib/phase35_repair_brief.mjs
+- build/tools/lib/s15_deficiency_successor.mjs
+- build/tools/lib/s15_recovery_activation.mjs
+- build/tools/lib/s15_recovery_continuation.mjs
+- build/tools/lib/s15_restored_residual_continuation.mjs
+- build/tools/lib/s15_restored_residual_execution_bridge.mjs
+- build/tools/lib/s15_restored_residual_plan.mjs
+- build/tools/lib/s15_restored_residual_provider_free.mjs
+- build/tools/lib/s15_restored_residual_stable_compile.mjs
+- build/tools/lib/s15_restored_residual_supervisor_handoff.mjs
+- build/tools/phase35_closure_audit.mjs
+- build/tools/phase35_worker_bridge.mjs
+- build/tools/plan_s15_restored_residual.mjs
+- build/tools/qualify_s15_s30_release_candidate.mjs
+- build/tools/test_phase35_closure.mjs
+- build/tools/test_phase35_defect004.mjs
+- build/tools/test_phase35_defect006.mjs
+- build/tools/test_phase35_defect008.mjs
+- build/tools/test_s15_current_batch_continuation.mjs
+- build/tools/test_s15_deficiency_successor.mjs
+- build/tools/test_s15_evidence_repair.mjs
+- build/tools/test_s15_exact_review_execution.mjs
+- build/tools/test_s15_exact_review_recovery.mjs
+- build/tools/test_s15_exact_review_scope.mjs
+- build/tools/test_s15_provider_free_continuation.mjs
+- build/tools/test_s15_recovery_activation.mjs
+- build/tools/test_s15_recovery_continuation.mjs
+- build/tools/test_s15_restored_residual_autopilot_preflight.mjs
+- build/tools/test_s15_restored_residual_continuation.mjs
+- build/tools/test_s15_restored_residual_execution_bridge.mjs
+- build/tools/test_s15_restored_residual_plan.mjs
+- build/tools/test_s15_restored_residual_provider_free.mjs
+- build/tools/test_s15_restored_residual_stable_compile.mjs
+- build/tools/test_s15_restored_residual_supervisor_handoff.mjs
+- build/tools/test_s15_scoped_acquisition_proof.mjs
+- build/tools/test_s15_solver_continuation_identity.mjs
+- docs/s15_restored_residual_local_resume.md
+- scripts/phase35_closure.ps1
+
+## C - Grocery Verdict channel identity
+Replace the live profile and channel docs with channel-init templates or neutral wording. Remove Grocery-only Claude capability/agent files. Preserve universal policy and locate future channel-owned files under `..\\channels\\<slug>`.
+- .claude/agents/gv-frame-judge.md
+- .claude/agents/gv-scribe.md
+- .claude/agents/gv-sourcing-reviewer.md
+- .claude/agents/gv-verifier.md
+- .claude/agents/gv-worker.md
+- AGENTS.md
+- build/intelligence/channel_profile.json
+- CAPABILITIES_FOR_CLAUDE.md
+- CLAUDE.md
+- CONTINUE_HERE.md
+- docs/CHANNELS.md
+- PIPELINE_STATE.md
+- production/AUDIENCE_STYLE.md
+- production/BRAND_SYSTEM.md
+- production/CHANNEL_PROFILE.md
+- production/DESIGN.md
+- production/FORMAT_DNA.json
+- SCRIPT_RESEARCH_CONTRACT.md
+- scripts/CLAUDE.md
+
+## D - Grocery-only engine code and fixtures
+Remove the Grocery strategy, USDA/openFDA research, Grocery media authoring, and Grocery-only fixtures where no shared caller remains. Shared consumers are routed through generic strategy-dispatched tools.
+- build/config/grocery_evidence_sources.json
+- build/config/grocery_evidence_sources_impl.json
+- build/tools/author_grocery_media_plan.mjs
+- build/tools/author_grocery_media_plan_impl.mjs
+- build/tools/prepare_grocery_episode.mjs
+- build/tools/research_grocery_evidence.mjs
+- build/tools/research_grocery_evidence_impl.mjs
+- build/tools/test_grocery_sourcing.mjs
+
+## E - Mixed engine files and historical references
+Generalize active shared engine/docs/tests. Preserve immutable authority, control, and historical evidence. Generalize portability tests to two synthetic non-Grocery strategies. Never edit `.codex/control-packet.json`.
+- .codex/control-packet.json
+- .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_da95b75.json
+- .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_STANDING_55ec168.json
+- .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_W34_6727e4e.json
+- .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_W43W44_55ec168.json
+- .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_VIDEO1_bcc376c.json
+- .codex/overhaul-prep/W07_E_CHECKPOINT_20260922.json
+- .codex/overhaul-prep/W07_E_COMPLETION_20260922.json
+- .codex/worker-checkpoints/OBI-001-005-CONT-1.json
+- AFTER_AUTONOMY_V1.md
+- ARCHITECTURE_AUDIT_CONTEXT.md
+- assets/fixtures/corpus/index.json
+- assets/history/history_manifest.json
+- assets/history/media_review_ledger.json
+- BRIEF.md
+- build/analysis/TWELVELABS_COMPETITOR_ANALYSIS.md
+- build/analysis/twelvelabs_competitor_comparison.json
+- build/analytics/llm_spend.json
+- build/audit/AUTONOMY_REMEDIATION_BASELINE.md
+- build/audit/deepseek_sweep_findings.json
+- build/audit/deepseek_sweep_state.json
+- build/audit/DOCTRINE_CONFLICTS.md
+- build/audit/false_positive_adjudications.json
+- build/audit/FIXTURE_EPISODE_STATUS.md
+- build/audit/global_inventory.json
+- build/audit/global_inventory_corrected_002.json
+- build/audit/HANDOVER_READINESS.md
+- build/audit/opencode_sweep_state.json
+- build/audit/production_readiness_registry.json
+- build/audit/sweep_conventions.mjs
+- build/audit/triage_chunk2.txt
+- build/audit/triage_chunk2_report.md
+- build/audit/triage_chunk3.txt
+- build/config/designed_scene_kinds.json
+- build/config/documentary_profile.json
+- build/config/domain_strategies.json
+- build/config/narration_profile.json
+- build/config/niche_media_semantics.json
+- build/config/s15_s30_release_qualification.json
+- build/config/section_sound_policy.json
+- build/config/skill_routing.json
+- build/config/style_profile_registry.json
+- build/config/youtube_transformative_policy.json
+- build/DEEPSEEK_SWEEP_FINDINGS.md
+- build/drafts/youtube_metadata_draft.json
+- build/fixtures/corpus_semantic_audit.json
+- build/fixtures/countdown_three.json
+- build/fixtures/verify_corpus_semantics.mjs
+- build/gate_manifest.json
+- build/gen.mjs
+- build/media_library/index.json
+- build/media_plan.example.json
+- build/OPENCODE_SWEEP_FINDINGS.md
+- build/runtime/build_delegation.json
+- build/runtime/protected_validation_evidence.json
+- build/spell_config.json
+- build/style_profiles/consumer_investigation.json
+- build/style_profiles/documentary.json
+- build/style_profiles/listicle_senior.json
+- build/tool_invocation_log.json
+- build/tools/audit_text.mjs
+- build/tools/author_library_review.mjs
+- build/tools/author_media_plan_generic.mjs
+- build/tools/author_storyboard_draft.mjs
+- build/tools/autopilot.mjs
+- build/tools/briefing.mjs
+- build/tools/channel_init.mjs
+- build/tools/control_plane_writer.mjs
+- build/tools/fetch_entity_inventory.mjs
+- build/tools/fetch_history_media.mjs
+- build/tools/lib/adaptive_contract.mjs
+- build/tools/lib/ambience_planner.mjs
+- build/tools/lib/autopilot_supervisor.mjs
+- build/tools/lib/channel_framing.mjs
+- build/tools/lib/entity_manifest.mjs
+- build/tools/lib/gate_integrity.mjs
+- build/tools/lib/lexical/en.mjs
+- build/tools/lib/lexical_normalization.mjs
+- build/tools/lib/media_role.mjs
+- build/tools/lib/provider_clients.mjs
+- build/tools/lib/sfx_cues.mjs
+- build/tools/lib/sourcing_policy.mjs
+- build/tools/lib/transcript_cue.mjs
+- build/tools/llm_review_media.mjs
+- build/tools/prepare_episode.mjs
+- build/tools/research_evidence_generic.mjs
+- build/tools/test_adaptive_contract.mjs
+- build/tools/test_architecture_regressions.mjs
+- build/tools/test_atmosphere_look_layer.mjs
+- build/tools/test_autopilot_supervisor.mjs
+- build/tools/test_channel_init_portability.mjs
+- build/tools/test_channel_portability.mjs
+- build/tools/test_channel_projects.mjs
+- build/tools/test_creative_director.mjs
+- build/tools/test_domain_portability.mjs
+- build/tools/test_episode_flow.mjs
+- build/tools/test_execution_blueprint.mjs
+- build/tools/test_lexical_relevance.mjs
+- build/tools/test_live_source_query_propagation.mjs
+- build/tools/test_recovery_resume.mjs
+- build/tools/test_render_input.mjs
+- build/tools/test_review_scoring.mjs
+- build/tools/test_semantic_frame_cache.mjs
+- build/tools/test_sot_phase_a.mjs
+- build/tools/test_source_query_contract.mjs
+- build/tools/test_source_query_propagation_offline.mjs
+- build/tools/test_treatment_dispatch.mjs
+- build/tools/test_treatment_planner.mjs
+- build/tools/test_treatment_registry.mjs
+- build/tools/test_w27_sound_design.mjs
+- build/tools/test_wassupdoc_autonomous.mjs
+- build/tools/test_work_orders.mjs
+- build/tools/tests/control_plane_writer.test.mjs
+- build/tools/validate_architecture.mjs
+- build/tools/validate_media_plan.mjs
+- build/tools/wassupdoc_autonomous.mjs
+- CAPABILITIES.md
+- CODEX_HANDOVER_S15_S30.md
+- CODEX_MAIN_INTEGRATION.md
+- CROSS_AGENT_HANDOFF.md
+- docs/ASTRA_DECISION_DEC-ASTRA-001.md
+- docs/BUILD1_STATUS_20260916.md
+- docs/SOT_CONTRACT.md
+- engine/adapters/mappers/S07.mjs
+- engine/registry/stage_registry.json
+- engine-tests/test_w06_l4_conformance.mjs
+- FINAL_STATUS.json
+- frame.md
+- HANDOVER_README.md
+- HANDOVER_README_S15_S30_APPENDIX.md
+- INTEGRATION_NOTES.md
+- LESSONS.md
+- package.json
+- plan/orders/W08/W08-A.md
+- plan/orders/W08/W08-B.md
+- plan/orders/W08/W08-B.report.md
+- plan/orders/W08/W08-C.md
+- plan/orders/W08/W08-D.md
+- plan/orders/W09/W09-A.md
+- plan/orders/W09/W09-A.report.md
+- plan/orders/W10/W10-A.md
+- plan/orders/W10/W10-B.md
+- plan/orders/W10/W10-C.md
+- plan/orders/W11/W11-A.md
+- plan/orders/W11/W11-A.report.md
+- plan/orders/W12/W12-A.findings.md
+- plan/orders/W12/W12-A.md
+- plan/orders/W12/W12-A.report.md
+- plan/orders/W13/W13-A.findings.md
+- plan/orders/W14/W14-A.md
+- plan/orders/W14/W14-A.report.md
+- plan/orders/W14/W14-B.md
+- plan/orders/W14/W14-C.audit.md
+- plan/orders/W14/W14-C.md
+- plan/orders/W14/W14-C.report.md
+- plan/orders/W15/W15-A.continue.md
+- plan/orders/W15/W15-A.md
+- plan/orders/W15/W15-A.report.md
+- plan/orders/W16/W16-A.continue.md
+- plan/orders/W16/W16-A.findings.md
+- plan/orders/W16/W16-A.md
+- plan/orders/W16/W16-B.continue.md
+- plan/orders/W16/W16-B.md
+- plan/orders/W16/W16-B.report.md
+- plan/orders/W17/W17-0.md
+- plan/orders/W19/W19-2.md
+- plan/orders/W19/W19-4.md
+- plan/orders/W20/W20-B.md
+- plan/orders/W20/W20-B.report.md
+- plan/orders/W20/W20-C.md
+- plan/orders/W20/W20-D.md
+- plan/orders/W21/W21-A1.findings.md
+- plan/orders/W22/W22-S.md
+- plan/orders/W23/W23-I.report.md
+- plan/orders/W26/W26-CH.md
+- plan/orders/W27/W27-SND3.md
+- plan/orders/W27/W27-SND3.pass1.report.md
+- plan/orders/W28/W28-NICHE.md
+- plan/orders/W32/W32-R1.md
+- plan/orders/W34/W34-SOT.md
+- plan/orders/W34/W34-SOT.report.md
+- plan/orders/W36/W36-FIT.audit.json
+- plan/orders/W36/W36-FIT.audit.md
+- plan/orders/W36/W36-FIT.md
+- plan/orders/W36/W36-FIT.report.md
+- plan/orders/W37/W37-ADAPT.md
+- plan/orders/W37/W37-ADAPT.report.md
+- plan/orders/W37/W37-B.md
+- plan/orders/W37/W37-B.report.md
+- plan/orders/W38/W38-AUDIT.findings.md
+- plan/orders/W38/W38-AUDIT.md
+- plan/orders/W49/W49-VISCOMP.report.md
+- plan/orders/W51/W51-B.md
+- plan/orders/W51/W51-B.report.md
+- plan/orders/W51/W51-C.md
+- plan/orders/W51/W51-GREEN.md
+- plan/orders/W51/W51-GREEN.report.md
+- plan/orders/W55/W55-RETIRE.md
+- plan/REQUIREMENTS_LEDGER.md
+- plan/ROADMAP_BUILD1_OPUS.md
+- plan/tools/regress.sh
+- plan/TREATMENT_CAPABILITY_SPEC.md
+- PORTABILITY_BOUNDARY.md
+- production/API_OPTIMIZATION.md
+- production/API_STATUS.md
+- production/EXECUTION_MAP.json
+- production/FORMAT_DNA.template.json
+- production/NEXT_STEP.md
+- production/OPERATIONAL_PLAN.md
+- production/OWNED_SFX_LIBRARY.json
+- PRODUCTION_EXECUTION_BLUEPRINT.md
+- REPAIR_LEDGER.md
+- research/channel_opportunities_notes.md
+- research/channels/engineering-megaprojects/transcripts/h3OG5VgcxY0_tires-desert-river.txt
+- research/COMPETITOR_AUDIT.md
+- research/niche_evidence/niche_evidence.json
+- research/niche_evidence/sample_set.json
+- research/README.md
+- research/reference_videos/GEMINI_REANALYSIS_2026-07-27.md
+- research/reference_videos/README.md
+- research/reference_videos/REFERENCE_VIDEO_FORENSICS.md
+- research/VIDIQ_SNAPSHOT.md
+- S15_S30_RELEASE_QUALIFICATION.md
+- S15_S30_VERIFICATION.md
+- scripts/EP001/beats.json
+- scripts/EP001/entities.json
+- scripts/EP001/narration.txt
+- scripts/EP001/script.md
+- TEST_RESULTS.md
+- TOOLING_DECISIONS.md
+- tools/local_vision/qualify_temporal_frame_verdict.mjs
+- WORKSTATION_ACCEPTANCE.md
+
+## Untracked/ignored data boundary
+
+No untracked or ignored path is included above or deleted by this inventory. Measure and report remaining paths and sizes separately; assets, media, build/runtime outputs, jobs, reservations, and scratch remain untouched.

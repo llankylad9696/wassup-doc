@@ -2,21 +2,29 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { buildAndRenderTreatmentFixture, FIXTURE_ROOT } from "./render_treatment_fixture.mjs";
+import { buildAndRenderTreatmentFixture, FIXTURE_ROOT, PROJECT_FPS } from "./render_treatment_fixture.mjs";
 
 const summaryFile = path.join(FIXTURE_ROOT, "summary.json");
 const pixelOnly = process.argv.includes("--pixel-only");
-const summary = (process.argv.includes("--existing") || pixelOnly) && fs.existsSync(summaryFile) && (!pixelOnly || JSON.parse(fs.readFileSync(summaryFile, "utf8")).pixelOnly === true)
-  ? JSON.parse(fs.readFileSync(summaryFile, "utf8"))
-  : await buildAndRenderTreatmentFixture({ pixelOnly });
+const fast = process.argv.includes("--fast");
+const cachedSummary = fs.existsSync(summaryFile) ? JSON.parse(fs.readFileSync(summaryFile, "utf8")) : null;
+const expectedRenderFps = pixelOnly ? Math.min(PROJECT_FPS, 5) : PROJECT_FPS;
+const summary = (process.argv.includes("--existing") || pixelOnly) && cachedSummary && (!pixelOnly || (
+  cachedSummary.pixelOnly === true && cachedSummary.status === "pixel-passed-review-pending" &&
+  cachedSummary.renderFps === expectedRenderFps && (!fast || (cachedSummary.fast === true && cachedSummary.beatCount >= 18))
+))
+  ? cachedSummary
+  : await buildAndRenderTreatmentFixture({ pixelOnly, fast });
 
 assert.equal(summary.schemaVersion, 2);
 assert.equal(summary.pixelChecksPassed, true, `fixture pixel/DOM failures: ${JSON.stringify(summary.failures)}`);
 assert.equal(summary.status, pixelOnly ? "pixel-passed-review-pending" : "passed", `fixture failures: ${JSON.stringify(summary.failures)}`);
 assert.equal(summary.pixelOnly, pixelOnly);
+assert.equal(summary.fast, fast);
+assert.equal(summary.renderFps, pixelOnly ? Math.min(summary.fps, 5) : summary.fps, "pixel-only verification uses bounded output frame rates");
 assert.equal(summary.renders.length, 2);
 assert.ok(summary.renders.every(row => row.elapsedSeconds > 0 && row.secondsPerBeat > 0));
-assert.ok(summary.beatCount >= 40, "all registered module variants plus the legacy still baseline must render");
+assert.ok(summary.beatCount >= (fast ? 18 : 40), fast ? "fast fixture renders representative variants across all treatment modules" : "all registered module variants plus the legacy still baseline must render");
 assert.equal(Object.keys(summary.contactSheets).length, 13, "all 13 treatment contact sheets must be present");
 for (const row of summary.results) {
   assert.equal(row.passed, true, `${row.treatmentId}/${row.variant} failed`);
@@ -33,6 +41,7 @@ for (const id of ["map-locator", "map-route", "map-choropleth"]) {
   }
 }
 const route = summary.results.find(row => row.treatmentId === "map-route");
+if (fast) assert.ok(route?.metrics.mapPalette.slice(1).every(metric => metric.roads >= 8), "fast pixel samples must retain route basemap roads at 50% and 90%");
 assert.equal(route?.checks.routeGrows, true, "map-route colour coverage must grow at 10%/50%/90%");
 assert.equal(route?.dom?.checks.routeLabelsClear, true, "map-route labels must clear the route stroke at every sample");
 const choropleth = summary.results.find(row => row.treatmentId === "map-choropleth");
@@ -71,10 +80,10 @@ for (const row of summary.domEvidence.filter(item => ["callout", "tracked-annota
 }
 for (const id of ["map-locator", "map-route", "map-choropleth", "globe-corridor", "object-3d", "tracked-annotation", "still-motion", "atmosphere"]) {
   assert.equal(pixelOnly ? summary.pixelTreatmentPassed[id] : summary.treatmentPassed[id], true, `${id} render proof must pass`);
-  const sheet = path.resolve(path.dirname(FIXTURE_ROOT), "..", summary.contactSheets[id]);
+  const sheet = path.resolve(process.cwd(), summary.contactSheets[id]);
   assert.ok(fs.existsSync(sheet), `${id} contact sheet missing: ${summary.contactSheets[id]}`);
 }
-assert.equal(summary.stillMotionModuleApproved, true, "module still-motion must retain subject and conceal image edges relative to the legacy baseline");
+assert.equal(summary.stillMotionModuleApproved, !fast, "full still-motion approval is withheld from the representative-only fast fixture");
 assert.equal(summary.globeEnabledByDefault, false, "director hold for globe must remain unchanged");
 if (pixelOnly) {
   assert.equal(summary.s27.status, "not-run", "local-only fixture proof must not dispatch S27 providers");

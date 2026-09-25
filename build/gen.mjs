@@ -314,7 +314,7 @@ function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
 // its own real, already-reviewed timelineStartSec/timelineEndSec rather than a synthesized
 // equal-division schedule.
 // Ranked-item and second-list identifiers come from this channel's domain grammar. The
-// Grocery strategy opts into its `safeNN_` list; other strategies do not inherit that role.
+// Channels that define a featured-pick list supply its prefix through scene grammar.
 const STORYBOARD_ITEMS = new Map();
 const itemPattern = new RegExp(`^${String(SCENE_GRAMMAR.rankedItemPrefix || "item").replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}(\\d+)_`);
 const safePrefix = String(SCENE_GRAMMAR.safePickPrefix || "");
@@ -641,23 +641,8 @@ const HEAD = `
 @font-face{font-family:'${FONT_BODY}';src:url('fonts/DMSans.woff2') format('woff2');font-weight:400 700;font-display:block;}
 @font-face{font-family:'${FONT_MONO}';src:url('fonts/SpaceMono-700.ttf') format('truetype');font-weight:700;font-display:block;}
 :root{
-  /* Grocery Verdict brand tokens (production/BRAND_SYSTEM.md, frame.md) — variable NAMES kept
-     from the pre-2026-07-19 Quiet-Pantry-derived scaffold so every var(--x) usage below did not
-     need a rename, but every VALUE is now this channel's own token. See frame.md provenance note.
-     CONTRAST FIX (2026-07-20): the original danger/safe/muted values (#E5484D/#30A46C/#AAB4C3,
-     still documented pre-fix in BRAND_SYSTEM.md's Tokens table) measured well under WCAG AA on
-     this show's actual light card surfaces (cream/white panels, the butter title wash) --
-     confirmed via hyperframes check's contrast pass failing across ch0_intro and ch7_outro
-     (as low as 1.28:1 against a 3:1 floor). Darkened each token within its original hue family
-     for real margin (>=3:1 against the butter wash, >=4.5:1 against white/cream -- verified via
-     WCAG relative-luminance contrast-ratio math, not eyeballed) rather than picking new hues;
-     BRAND_SYSTEM.md's Tokens table is updated to match so this stays the single source of truth
-     for every future episode.
-     FOLLOW-UP (2026-07-20): the first darkening pass (danger -> #C13B41, ~5.3:1 vs white at rest)
-     still measured 2.93-2.97:1 (just under the 3:1 floor) on the recap-item rank badges, which
-     fade in individually -- a default contrast-check sample timestamp can land mid-transition on
-     whichever item is currently animating, and the settled-state margin wasn't enough to survive
-     that partial-opacity moment. Darkened danger further to give real headroom under a partial-
+  /* Palette tokens come from the active channel look. Shared render code uses neutral variable names.
+     Contrast checks apply to settled and animated states. */
      opacity sample, not just at rest; the recap-item fade duration was also shortened (see
      RECAP.forEach below) to reduce how much of any future reveal is spent partially transparent. */
   --cream:${LOOK.palette.cream || LOOK.palette.paper || "#FFFFFF"}; --cream2:${LOOK.palette.cream2 || LOOK.palette.paper || "#F1F3F6"}; --butter:${LOOK.palette.butter || LOOK.palette.signal || "#FFC53D"}; --red:${LOOK.palette.red || LOOK.palette.danger || "#A13036"}; --terra:${LOOK.palette.terra || LOOK.palette.danger || "#A13036"};
@@ -974,10 +959,8 @@ export function buildChapter(ch){
   // 45, putting late cards above captions and causing text_occluded failures (ch9 root cause).
   function nextZ(){ const v = 10 + ((z - 10) % 30); z++; return v; }
   const isItemsChapter = end > ITEMS_SPAN.start && start < ITEMS_SPAN.end;
-  // Chapter-role detection by ID PATTERN, not literal EP001 chapter numbers -- every Grocery
-  // Verdict episode has an intro and a safe-picks chapter by channel format, but the number
-  // (ch0/ch6 here) shifts with item count episode to episode. See memory "adaptive-not-
-  // hardcoded": adapt to each script's own chapter numbering, never hardcode to EP001.
+  // Chapter-role detection uses chapter identity and selected grammar, never episode numbering.
+  // Chapter indexes can shift with script structure, so infer the current episode's boundaries.
   const isIntroChapter = /^ch0(_|$)/.test(id) || /_intro$/.test(id);
   const isSafePicksChapter = Boolean(safeChapterPattern?.test(id));
   const isFirstItemsChapter = id === FIRST_ITEMS_CHAPTER_ID;

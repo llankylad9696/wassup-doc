@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {createAi33PronunciationDictionary} from "./lib/ai33_pronunciation_dictionary.mjs";
+import {assertSpokenTextAllowed, toSpokenText, validateSpokenText} from "./lib/spoken_text.mjs";
+import {validateScriptPackage} from "./validate_script_package.mjs";
+
+assert.equal(toSpokenText("$48,890,995"), "forty-eight million, eight hundred ninety thousand, nine hundred ninety-five dollars");
+assert.equal(toSpokenText("5€"), "five euros");
+assert.equal(toSpokenText("₽100"), "one hundred rubles");
+assert.equal(toSpokenText("726.4 feet"), "seven hundred twenty-six point four feet");
+assert.equal(toSpokenText("726.4 feet", {locale: "en-GB"}), "seven hundred and twenty-six point four feet");
+assert.equal(toSpokenText("1931"), "nineteen thirty-one");
+assert.equal(toSpokenText("2026"), "twenty twenty-six");
+assert.equal(toSpokenText("2027–28"), "twenty twenty-seven to twenty twenty-eight");
+assert.equal(toSpokenText("18.5%"), "eighteen point five percent");
+assert.equal(toSpokenText("2.5 million"), "two point five million");
+assert.equal(toSpokenText("-42"), "negative forty-two");
+assert.equal(toSpokenText("3/4"), "three quarters");
+assert.equal(toSpokenText("Call 202-555-0146"), "Call two zero two, five five five, zero one four six");
+assert.equal(toSpokenText("1,931 people"), "one thousand, nine hundred thirty-one people");
+assert.equal(toSpokenText("U.S. vs. No. 5"), "United States versus number five");
+assert.equal(toSpokenText("2 km", {locale: "en-GB"}), "two kilometres");
+assert.equal(toSpokenText("World War II"), "World War two");
+assert.equal(toSpokenText("King Henry VIII"), "King Henry the eighth");
+assert.equal(toSpokenText("H.Q.", {abbreviations: [{abbreviation: "H.Q.", expansion: "headquarters"}]}), "headquarters");
+assert.equal(toSpokenText("U.S. vs. H.Q.", {abbreviations: [{abbreviation: "H.Q.", expansion: "headquarters"}]}), "United States versus headquarters");
+assert.equal(toSpokenText("126", {locale: "en-GB"}), "one hundred and twenty-six");
+
+const mixed = "At 10:30, pay $5 for 50%, near 90°, then use 1st, 3/4, 2027–28, U.S., a/b & ~ ±.";
+const findings = validateSpokenText(mixed);
+for (const type of ["time", "currency", "percent", "degree", "ordinal", "fraction", "range", "abbreviation", "slash", "ampersand", "tilde", "plus_minus"]) {
+  assert(findings.some(finding => finding.type === type), `expected ${type} finding`);
+}
+assert(findings.every(finding => finding.line === 1 && finding.suggestion), "findings carry a line and wording suggestion");
+assert(validateSpokenText("The title is Henry VIII.").some(finding => finding.type === "roman_numeral"));
+assert(validateSpokenText("The repair costs 100₽.").some(finding => finding.type === "currency"));
+assert(validateSpokenText("We met at HQ.", {abbreviations: [{abbreviation: "HQ.", expansion: "headquarters"}]}).some(finding => finding.type === "abbreviation"));
+assert.equal(validateSpokenText("The year was 2026.")[0].line, 1);
+assert.equal(validateSpokenText("Clean line.\nThe year was 2026.")[0].line, 2);
+assert.throws(() => assertSpokenTextAllowed("The cost was $5.", {label: "narration.txt"}), /narration\.txt:1 .*suggestion:/);
+
+const requestLog = [];
+const mockAi33 = {async postJson(endpoint, payload) { requestLog.push({endpoint, payload}); return {data: {dictionary_id: "dict_hualapai"}}; }};
+const dictionary = await createAi33PronunciationDictionary(mockAi33, {
+  name: "Example channel names",
+  rules: [{from: "Hualapai", to: "wah-lah-pie", matchType: "exact", caseSensitive: false}],
+});
+assert.equal(dictionary.dictionaryId, "dict_hualapai");
+assert.deepEqual(requestLog, [{
+  endpoint: "/v3/dictionaries",
+  payload: {name: "Example channel names", rules: [{from: "Hualapai", to: "wah-lah-pie", matchType: "exact", caseSensitive: false}]},
+}]);
+let postedInvalidRule = false;
+await assert.rejects(() => createAi33PronunciationDictionary({async postJson() { postedInvalidRule = true; }}, {
+  name: "Bad rules", rules: [{from: "", to: "spoken", matchType: "exact", caseSensitive: false}],
+}), /\.from must be a non-empty string/);
+assert.equal(postedInvalidRule, false, "invalid rules fail before the mocked transport is called");
+
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "spoken-text-contract-"));
+const fixtureEpisode = `EP${"9".repeat(3)}`;
+try {
+  const episodeDir = path.join(tempRoot, "scripts", fixtureEpisode);
+  fs.mkdirSync(episodeDir, {recursive: true});
+  const source = {id: "bridge_history", url: "https://example.test/bridge", title: "Bridge history", accessedAt: "2026-09-25"};
+  const makeBeat = narration => ({id: "bridge_opening", narration, approxDurationSec: 8, visualAnchors: ["bridge span", "opening photograph"], queryFamilies: ["bridge history", "opening day"], sourceIds: [source.id], visualIntent: "A 3.5-mile span.", onScreenText: ["1931"]});
+  const cleanScript = "The bridge opened to the public in nineteen thirty-one.\nON-SCREEN: 1931\nVISUAL: 3.5 miles across the river.\nVISUAL INTENT: 2,000-foot span.\n";
+  fs.writeFileSync(path.join(episodeDir, "script.md"), cleanScript);
+  fs.writeFileSync(path.join(episodeDir, "narration.txt"), "The bridge opened to the public in nineteen thirty-one.\n");
+  fs.writeFileSync(path.join(episodeDir, "beats.json"), JSON.stringify({beats: [makeBeat("The bridge opened in 1931.")]}, null, 2));
+  fs.writeFileSync(path.join(episodeDir, "sources.json"), JSON.stringify({sources: [source]}, null, 2));
+  fs.writeFileSync(path.join(episodeDir, "pronunciations.json"), JSON.stringify({entries: []}, null, 2));
+
+  const rejected = validateScriptPackage({root: tempRoot, episode: fixtureEpisode, locale: "en-US"});
+  assert.equal(rejected.ok, false);
+  assert(rejected.errors.some(error => /beats\.json:\d+ .*\[digit\].*suggestion: The bridge opened in nineteen thirty-one\./.test(error)), rejected.errors.join("\n"));
+  assert(!rejected.errors.some(error => /script\.md:2/.test(error)), "on-screen line is exempt from spoken-text validation");
+
+  fs.writeFileSync(path.join(episodeDir, "beats.json"), JSON.stringify({beats: [makeBeat("The bridge opened in nineteen thirty-one.")]}, null, 2));
+  fs.writeFileSync(path.join(episodeDir, "narration.txt"), "The bridge cost $5.\n");
+  const narrationRejected = validateScriptPackage({root: tempRoot, episode: fixtureEpisode, locale: "en-US"});
+  assert(narrationRejected.errors.some(error => /narration\.txt:1 .*\[currency\].*suggestion: The bridge cost five dollars\./.test(error)), narrationRejected.errors.join("\n"));
+
+  fs.writeFileSync(path.join(episodeDir, "narration.txt"), "The bridge opened to the public in nineteen thirty-one.\n");
+  fs.writeFileSync(path.join(episodeDir, "script.md"), "The bridge opened in 1931.\nON-SCREEN: 1931\nVISUAL: 3.5 miles across the river.\nVISUAL INTENT: 2,000-foot span.\n");
+  const scriptRejected = validateScriptPackage({root: tempRoot, episode: fixtureEpisode, locale: "en-US"});
+  assert(scriptRejected.errors.some(error => /script\.md:1 .*\[digit\].*suggestion: The bridge opened in nineteen thirty-one\./.test(error)), scriptRejected.errors.join("\n"));
+
+  fs.mkdirSync(path.join(tempRoot, "build", "intelligence"), {recursive: true});
+  fs.writeFileSync(path.join(tempRoot, "build", "intelligence", "channel_profile.json"), JSON.stringify({spokenTextAbbreviations: [{abbreviation: "HQ.", expansion: "headquarters"}]}));
+  fs.writeFileSync(path.join(episodeDir, "script.md"), "HQ. opened in nineteen thirty-one.\n");
+  fs.writeFileSync(path.join(episodeDir, "narration.txt"), "HQ. opened in nineteen thirty-one.\n");
+  fs.writeFileSync(path.join(episodeDir, "beats.json"), JSON.stringify({beats: [makeBeat("HQ. opened in nineteen thirty-one.")]}, null, 2));
+  const configuredAbbreviation = validateScriptPackage({root: tempRoot, episode: fixtureEpisode});
+  assert(configuredAbbreviation.errors.some(error => /\[abbreviation\].*suggestion: headquarters opened in nineteen thirty-one\./.test(error)), configuredAbbreviation.errors.join("\n"));
+
+  fs.writeFileSync(path.join(episodeDir, "script.md"), cleanScript);
+  fs.writeFileSync(path.join(episodeDir, "narration.txt"), "The bridge opened to the public in nineteen thirty-one.\n");
+  fs.writeFileSync(path.join(episodeDir, "beats.json"), JSON.stringify({beats: [makeBeat("The bridge opened in nineteen thirty-one.")]}, null, 2));
+  const accepted = validateScriptPackage({root: tempRoot, episode: fixtureEpisode, locale: "en-US"});
+  assert.equal(accepted.ok, true, accepted.errors.join("\n"));
+} finally {
+  const tempPath = path.resolve(tempRoot), tempBase = path.resolve(os.tmpdir()) + path.sep;
+  if (!tempPath.startsWith(tempBase)) throw new Error(`refusing to remove test directory outside temp root: ${tempPath}`);
+  fs.rmSync(tempPath, {recursive: true, force: true});
+}
+
+const ttsSource = fs.readFileSync(fileURLToPath(new URL("./tts_ai33.mjs", import.meta.url)), "utf8");
+assert.match(ttsSource, /assertSpokenTextAllowed\(dialogue\.text/);
+assert.match(ttsSource, /assertSpokenTextAllowed\(text/);
+assert.match(ttsSource, /spokenAbbreviations/);
+console.log("test_spoken_text: PASS (conversion, validation, S06 exemptions, TTS guards, mocked AI33 dictionary)");

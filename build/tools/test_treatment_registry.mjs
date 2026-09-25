@@ -3,6 +3,7 @@
 // production-state path is touched.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -85,16 +86,16 @@ assert.match(typedMarkup, /data-treatment-asset-class="image"/);
 assert.match(typedMarkup, /data-treatment-rationale="fixture rationale"/);
 assert.equal(decodeURIComponent(typedMarkup.match(/data-treatment-params="([^"]+)"/)[1]), JSON.stringify({motionTreatment: "slow-push"}));
 
-const grocery = resolveEnabledTreatments(ROOT, "grocery-label-investigation");
+const generic = resolveEnabledTreatments(ROOT, "generic");
 const space = resolveEnabledTreatments(ROOT, "space-explainer");
 const landmark = resolveEnabledTreatments(ROOT, "landmark-history");
-for (const resolved of [grocery, space, landmark]) {
+for (const resolved of [generic, space, landmark]) {
   assert.ok(resolved.ids.includes("still-motion"));
   assert.ok(resolved.ids.includes("evidence-card"));
   assert.equal(new Set(resolved.ids).size, resolved.ids.length, `${resolved.channel} treatment ids must be unique`);
 }
 assert.ok(space.ids.includes("globe-corridor"), "space-explainer enables the global-scale treatment");
-assert.ok(!grocery.ids.includes("globe-corridor"), "grocery must not enable the deferred globe treatment");
+assert.ok(!generic.ids.includes("globe-corridor"), "the generic strategy must not enable the deferred globe treatment");
 assert.ok(!landmark.ids.includes("globe-corridor"), "landmark-history keeps globe deferred");
 
 assert.equal(pickTreatmentCandidates(ROOT, { intent: "numeric chart comparison", assetClass: "data" }, { channel: "space-explainer" })[0].id, "chart");
@@ -102,7 +103,7 @@ assert.equal(pickTreatmentCandidates(ROOT, { intent: "route geography movement",
 assert.equal(resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }).kind, "subcomposition");
 assert.equal(resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }).qaProfile, "evidence-card-v1");
 
-const stagedRoot = fs.mkdtempSync(path.join(process.env.TEMP || process.cwd(), "treatment-registry-stage-"));
+const stagedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "treatment-registry-stage-"));
 try {
   const vendors = stageTreatmentVendors(ROOT, stagedRoot);
   assert.ok(vendors.assets.length >= 10);
@@ -123,7 +124,7 @@ try {
 }
 
 const looks = [
-  resolveLookProfile(ROOT, {domain_strategy: "grocery-label-investigation"}),
+  resolveLookProfile(ROOT, {domain_strategy: "generic"}),
   resolveLookProfile(ROOT, {domain_strategy: "space-explainer"}),
   resolveLookProfile(ROOT, {domain_strategy: "landmark-history"}),
 ];
@@ -140,4 +141,4 @@ const malformed = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", 
 malformed.treatments[0].renderer = {kind: "unknown", module: "x"};
 assert.ok(validateTreatmentRegistry(malformed).some(error => error.includes("renderer")));
 
-console.log(`test_treatment_registry: PASS (${registry.treatments.length} treatments; grocery=${grocery.ids.length}, space=${space.ids.length}, landmark=${landmark.ids.length}; three distinct looks)`);
+console.log(`test_treatment_registry: PASS (${registry.treatments.length} treatments; generic=${generic.ids.length}, space=${space.ids.length}, landmark=${landmark.ids.length}; three distinct looks)`);

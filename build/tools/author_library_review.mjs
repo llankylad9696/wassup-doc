@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Owned-library review author (2026-07-28, replicable-workflow tool). GATE_FILES_HARDCODED --
 // same direct/manual entry point pattern as author_storyboard_draft.mjs and
-// author_grocery_media_plan.mjs: no live STAGE_RUN_ID at author time, so it cannot call
+// the media-plan author: no live STAGE_RUN_ID at author time, so it cannot call
 // verifyGateIntegrity() itself; its hash pin still protects it, drift caught by
 // verify_library_review.mjs (the actual gate) on the next run.
 //

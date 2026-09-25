@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "project": "Grocery Verdict",
+  "project": "Channel-neutral engine",
   "episodePattern": "^EP\\d{3}$",
   "humanRunbook": "PRODUCTION_EXECUTION_BLUEPRINT.md",
   "liveCursor": {
@@ -89,7 +89,10 @@
     "text": "animate-text",
     "cli": "hyperframes-cli",
     "registry": "hyperframes-registry",
-    "documentary": ["faceless-explainer", "motion-graphics"]
+    "documentary": [
+      "faceless-explainer",
+      "motion-graphics"
+    ]
   },
   "stages": [
     {
@@ -99,16 +102,26 @@
       "recoveryExcluded": true,
       "script": "resume",
       "requires": [],
-      "evidence": ["PIPELINE_STATE.md", "build/STAGE_STATUS.md"],
+      "evidence": [
+        "PIPELINE_STATE.md",
+        "build/STAGE_STATUS.md"
+      ],
       "next": "S02"
     },
     {
       "id": "S02",
       "name": "production-mode",
       "script": "mode",
-      "requires": ["S01"],
-      "evidence": ["build/production_mode.json", "production/SUPERVISOR_POLICY.json"],
-      "journalExcludeArgs": ["--reapprove-gates"],
+      "requires": [
+        "S01"
+      ],
+      "evidence": [
+        "build/production_mode.json",
+        "production/SUPERVISOR_POLICY.json"
+      ],
+      "journalExcludeArgs": [
+        "--reapprove-gates"
+      ],
       "recoveryValidator": "production-mode-startup-v1",
       "recoveryAuthoritativeCheckpoint": true,
       "next": "S03"
@@ -118,8 +131,14 @@
       "name": "preflight",
       "stageRunnerName": "production-preflight",
       "script": "preflight",
-      "requires": ["S02"],
-      "evidence": ["build/production_mode.json", "build/preflight_result.json", "build/preflight_pass.json"],
+      "requires": [
+        "S02"
+      ],
+      "evidence": [
+        "build/production_mode.json",
+        "build/preflight_result.json",
+        "build/preflight_pass.json"
+      ],
       "recoveryValidator": "preflight-startup-v1",
       "recoveryAuthoritativeCheckpoint": true,
       "next": "S04",
@@ -128,10 +147,15 @@
     {
       "id": "S04",
       "name": "intake",
-      "stageRunnerName": "grocery-episode-intake",
+      "stageRunnerName": "episode-intake",
       "script": "prepare:episode",
-      "requires": ["S03"],
-      "evidence": ["build/intake/EP###.json", "build/intake/current_input_binding.json"],
+      "requires": [
+        "S03"
+      ],
+      "evidence": [
+        "build/intake/EP###.json",
+        "build/intake/current_input_binding.json"
+      ],
       "recoveryValidator": "intake-startup-v1",
       "recoveryAuthoritativeCheckpoint": true,
       "next": "S05",
@@ -142,8 +166,12 @@
       "name": "transcription",
       "stageRunnerName": "transcription",
       "script": "transcribe",
-      "requires": ["S04"],
-      "evidence": ["videos/EP###/build/transcript/audio.json"],
+      "requires": [
+        "S04"
+      ],
+      "evidence": [
+        "videos/EP###/build/transcript/audio.json"
+      ],
       "next": "S06",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -170,7 +198,9 @@
       "name": "script-and-evidence",
       "stageRunnerName": "script-validation",
       "script": "script:validate",
-      "requires": ["S05"],
+      "requires": [
+        "S05"
+      ],
       "evidence": [
         "scripts/EP###/script.md",
         "scripts/EP###/narration.txt",
@@ -193,49 +223,55 @@
         "reason": "S06 research chain completion needs authored evidence; recovery must never fabricate it.",
         "workflow": [
           {
-            "id": "author-grocery-research-queries",
+            "id": "author-evidence-queries",
             "kind": "author",
             "owner": "persistent-supervisor",
-            "artifact": "research/EP###/grocery_queries.json",
-            "artifacts": ["research/EP###/grocery_queries.json"],
+            "artifact": "research/EP###/evidence_queries.json",
+            "artifacts": [
+              "research/EP###/evidence_queries.json"
+            ],
             "inputs": [
               "scripts/EP###/script.md",
               "scripts/EP###/narration.txt",
               "videos/EP###/build/transcript/audio.json",
-              "research/grocery_queries.example.json",
-              "build/config/grocery_evidence_sources.json"
+              "build/config/domain_strategies.json"
             ]
           },
           {
-            "id": "research-grocery-evidence",
+            "id": "research-evidence",
             "kind": "remote-producer",
-            "packageScript": "research:grocery",
-            "args": ["--input", "research/EP###/grocery_queries.json"]
+            "packageScript": "research:evidence",
+            "args": [
+              "--input",
+              "research/EP###/evidence_queries.json"
+            ]
           },
-                                                  {
-                                                      "id": "author-script-evidence",
-                                                      "kind": "author",
-                                                      "owner": "persistent-supervisor",
-                                                      "artifacts": [
-                                                        "scripts/EP###/beats.json",
-                                                        "scripts/EP###/sources.json",
-                                                        "scripts/EP###/pronunciations.json"
-                                                      ],
-                                                      "inputs": [
-                                                        "scripts/EP###/script.md",
-                                                        "scripts/EP###/narration.txt",
-                                                        "videos/EP###/build/transcript/audio.json",
-                                                        "research/EP###/grocery_queries.json",
-                                                        "research/EP###/grocery_evidence.json"
-                                                      ],
-                                                      "webSearch": "live",
-                                                      "noFabrication": true
-                                                  },
+          {
+            "id": "author-script-evidence",
+            "kind": "author",
+            "owner": "persistent-supervisor",
+            "artifacts": [
+              "scripts/EP###/beats.json",
+              "scripts/EP###/sources.json",
+              "scripts/EP###/pronunciations.json"
+            ],
+            "inputs": [
+              "scripts/EP###/script.md",
+              "scripts/EP###/narration.txt",
+              "videos/EP###/build/transcript/audio.json",
+              "research/EP###/evidence_queries.json",
+              "research/EP###/evidence_research.json"
+            ],
+            "webSearch": "live",
+            "noFabrication": true
+          },
           {
             "id": "validate-script-evidence",
             "kind": "deterministic-validator",
             "packageScript": "script:validate",
-            "args": ["EP###"]
+            "args": [
+              "EP###"
+            ]
           }
         ]
       }
@@ -245,8 +281,12 @@
       "name": "briefing",
       "stageRunnerName": "session-briefing",
       "script": "briefing",
-      "requires": ["S06"],
-      "evidence": ["build/briefing_ack.json"],
+      "requires": [
+        "S06"
+      ],
+      "evidence": [
+        "build/briefing_ack.json"
+      ],
       "next": "S08",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -267,15 +307,21 @@
       "id": "S08",
       "name": "media-provider-preflight",
       "stageRunnerName": "media-provider-preflight-s08",
-      "journalNames": ["media-provider-preflight-s08"],
+      "journalNames": [
+        "media-provider-preflight-s08"
+      ],
       "recoveryCheckpoint": {
         "kind": "consumed-volatile",
         "consumedThrough": "S11"
       },
       "retryIdentity": "media-provider-preflight-s08",
       "script": "media:preflight:s08",
-      "requires": ["S07"],
-      "evidence": ["build/media_preflight_pass.json"],
+      "requires": [
+        "S07"
+      ],
+      "evidence": [
+        "build/media_preflight_pass.json"
+      ],
       "next": "S09",
       "ttlMinutes": 30,
       "persistentSupervisor": {
@@ -297,8 +343,12 @@
       "name": "media-plan",
       "stageRunnerName": "media-plan-validation",
       "script": "media:plan",
-      "requires": ["S08"],
-      "evidence": ["build/media_plan.json"],
+      "requires": [
+        "S08"
+      ],
+      "evidence": [
+        "build/media_plan.json"
+      ],
       "next": "S10",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -310,7 +360,9 @@
             "kind": "deterministic-producer",
             "artifact": "build/media_plan.json",
             "packageScript": "media:plan:author",
-            "args": ["EP###"],
+            "args": [
+              "EP###"
+            ],
             "inputs": [
               "scripts/EP###/script.md",
               "videos/EP###/build/transcript/audio.json"
@@ -330,8 +382,12 @@
       "name": "owned-library",
       "stageRunnerName": "owned-library-inventory",
       "script": "media:library",
-      "requires": ["S09"],
-      "evidence": ["assets/history/_review/library_inventory.json"],
+      "requires": [
+        "S09"
+      ],
+      "evidence": [
+        "assets/history/_review/library_inventory.json"
+      ],
       "next": "S11",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -352,8 +408,12 @@
       "name": "owned-library-review",
       "stageRunnerName": "independent-owned-library-review",
       "script": "media:library-review",
-      "requires": ["S10"],
-      "evidence": ["assets/history/_review/library_review_attestation.json"],
+      "requires": [
+        "S10"
+      ],
+      "evidence": [
+        "assets/history/_review/library_review_attestation.json"
+      ],
       "next": "S12",
       "independentReview": true,
       "persistentSupervisor": {
@@ -365,7 +425,9 @@
             "id": "draft-independent-library-review",
             "kind": "deterministic-producer",
             "packageScript": "media:library:author-review",
-            "args": ["EP###"]
+            "args": [
+              "EP###"
+            ]
           },
           {
             "id": "verify-independent-library-review",
@@ -382,8 +444,13 @@
       "stageRunnerName": "history-candidates",
       "retryIdentity": "history-candidates-with-s12-preflight-refresh",
       "script": "history:candidates",
-      "requires": ["S11", "S08:fresh"],
-      "evidence": ["assets/history/_review/candidates.json"],
+      "requires": [
+        "S11",
+        "S08:fresh"
+      ],
+      "evidence": [
+        "assets/history/_review/candidates.json"
+      ],
       "progress": "assets/history/_review/candidate_progress.json",
       "recoveryCheckpoint": {
         "kind": "downstream-candidate-enrichment",
@@ -421,8 +488,12 @@
       "name": "media-shortlist",
       "stageRunnerName": "media-shortlist",
       "script": "media:shortlist",
-      "requires": ["S12"],
-      "evidence": ["assets/history/_review/shortlist.json"],
+      "requires": [
+        "S12"
+      ],
+      "evidence": [
+        "assets/history/_review/shortlist.json"
+      ],
       "next": "S14",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -443,8 +514,12 @@
       "name": "review-artifacts",
       "stageRunnerName": "history-review-artifacts",
       "script": "history:strips",
-      "requires": ["S13"],
-      "evidence": ["assets/history/_review/strips"],
+      "requires": [
+        "S13"
+      ],
+      "evidence": [
+        "assets/history/_review/strips"
+      ],
       "next": "S15",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -471,13 +546,15 @@
       "name": "media-review",
       "stageRunnerName": "independent-media-review",
       "script": "history:review",
-      "requires": ["S14"],
-    "evidence": [
-      "assets/history/_review/selections.json",
-      "assets/history/_review/review_attestation.json"
-    ],
-    "recoveryValidator": "media-review-current-v1",
-    "next": "S16",
+      "requires": [
+        "S14"
+      ],
+      "evidence": [
+        "assets/history/_review/selections.json",
+        "assets/history/_review/review_attestation.json"
+      ],
+      "recoveryValidator": "media-review-current-v1",
+      "next": "S16",
       "independentReview": true,
       "unattended": {
         "safe": true,
@@ -487,28 +564,32 @@
         "retrySafe": true,
         "reason": "retry consumes only the current typed S15 frontier; accepted evidence and historical failures remain immutable"
       },
-    "persistentSupervisor": {
-      "owner": "persistent-supervisor",
-      "classification": "persistent-supervisor-owned-stage",
-      "reason": "Media selections are independently drafted against hash-bound candidates and canonically verified.",
-      "outcomeRebind": {
-        "kind": "candidate-outcome-rebind",
-        "from": "documented-miss",
-        "to": "selected",
-        "maxRecords": 32,
-        "requiresCurrentPlanBinding": true,
-        "requiresComparativeFloor": true,
-        "providerQueries": 0,
-        "description": "Restore only a current-plan outcome binding when candidate identities, pools, and sourcing fields are unchanged; preserve the existing review verdict graph and re-enter one S15 reconciliation."
-      },
-      "materializationRecovery": {
+      "persistentSupervisor": {
+        "owner": "persistent-supervisor",
+        "classification": "persistent-supervisor-owned-stage",
+        "reason": "Media selections are independently drafted against hash-bound candidates and canonically verified.",
+        "outcomeRebind": {
+          "kind": "candidate-outcome-rebind",
+          "from": "documented-miss",
+          "to": "selected",
+          "maxRecords": 32,
+          "requiresCurrentPlanBinding": true,
+          "requiresComparativeFloor": true,
+          "providerQueries": 0,
+          "description": "Restore only a current-plan outcome binding when candidate identities, pools, and sourcing fields are unchanged; preserve the existing review verdict graph and re-enter one S15 reconciliation."
+        },
+        "materializationRecovery": {
           "stageId": "S14",
           "requestFile": "assets/history/_review/frontier_expansion.json",
           "maxAttempts": 1,
           "reason": "A current conflict-directed frontier request is materialized by the canonical S14 workflow before S15 is retried."
         },
         "qualityGapRecovery": {
-          "stageIds": ["S12", "S13", "S14"],
+          "stageIds": [
+            "S12",
+            "S13",
+            "S14"
+          ],
           "gapFile": "assets/history/_review/shortlist_gaps.json",
           "maxEpisodeWideningCycles": 2,
           "minResolvedGapsPerPass": 2,
@@ -518,7 +599,11 @@
           "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; a terminal proof of incomplete provider/query coverage gets one separate fresh acquisition-window repair, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
         },
         "targetedSourceRefresh": {
-          "stageIds": ["S12", "S13", "S14"],
+          "stageIds": [
+            "S12",
+            "S13",
+            "S14"
+          ],
           "requestFile": "assets/history/_review/targeted_source_refresh.json",
           "maxAttempts": 1,
           "maxGaps": 6,
@@ -540,7 +625,10 @@
           "description": "After the declared widening budget is exhausted, convert only fully covered image-quality gaps to documented misses using already-reviewed candidates; S17 remains the separate generated-residual route. Provider-deferred, incomplete, stale, non-image, or partial gaps fail closed."
         },
         "terminalRecovery": {
-          "stageIds": ["S13", "S14"],
+          "stageIds": [
+            "S13",
+            "S14"
+          ],
           "reason": "bounded S15 review-quality recovery",
           "maxAttempts": 1,
           "source": "review-quality",
@@ -556,13 +644,20 @@
               "assets/history/_review/shortlist.json"
             ],
             "packageScript": "media:review:llm",
-            "args": ["--all", "--episode", "EP###"]
+            "args": [
+              "--all",
+              "--episode",
+              "EP###"
+            ]
           },
           {
             "id": "resolve-small-review-gaps",
             "kind": "deterministic-producer",
             "packageScript": "media:review:resolve-gaps",
-            "args": ["--max", "5"]
+            "args": [
+              "--max",
+              "5"
+            ]
           },
           {
             "id": "verify-independent-media-review",
@@ -578,8 +673,12 @@
       "name": "apply-selections",
       "stageRunnerName": "history-selections",
       "script": "history:apply",
-      "requires": ["S15"],
-      "evidence": ["assets/history/history_manifest.json"],
+      "requires": [
+        "S15"
+      ],
+      "evidence": [
+        "assets/history/history_manifest.json"
+      ],
       "next": "S17",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -600,7 +699,10 @@
       "name": "generated-residuals",
       "stageRunnerName": "independent-generated-media-review",
       "script": "media:generated-review",
-      "requires": ["S16", "terminal-attested-misses"],
+      "requires": [
+        "S16",
+        "terminal-attested-misses"
+      ],
       "evidence": [
         "assets/generated/generated_image_manifest.json",
         "assets/generated/_review/generated_review_attestation.json"
@@ -635,7 +737,14 @@
             "id": "execute-terminal-residuals",
             "kind": "remote-producer-if-needed",
             "packageScript": "image:generate:residuals",
-            "args": ["--episode", "EP###", "--plan", "build/generated_residual_plan.json", "--attestation", "assets/history/_review/terminal_miss_attestation.json"]
+            "args": [
+              "--episode",
+              "EP###",
+              "--plan",
+              "build/generated_residual_plan.json",
+              "--attestation",
+              "assets/history/_review/terminal_miss_attestation.json"
+            ]
           },
           {
             "id": "bind-generated-residuals-to-plan",
@@ -647,7 +756,10 @@
             "id": "draft-independent-generated-review",
             "kind": "independent-review-draft-if-needed",
             "packageScript": "image:review:llm",
-            "args": ["--out", "assets/generated/_review/generated_review.json"]
+            "args": [
+              "--out",
+              "assets/generated/_review/generated_review.json"
+            ]
           },
           {
             "id": "verify-independent-generated-review",
@@ -662,8 +774,13 @@
       "id": "S18",
       "name": "media-census",
       "script": "media:census",
-      "requires": ["S16", "S17:if-needed"],
-      "evidence": ["build/storyboard/media_census.json"],
+      "requires": [
+        "S16",
+        "S17:if-needed"
+      ],
+      "evidence": [
+        "build/storyboard/media_census.json"
+      ],
       "next": "S19",
       "recoveryAuthoritativeCheckpoint": true,
       "recoveryValidator": "media-census-current-v1",
@@ -690,7 +807,12 @@
       "name": "music",
       "stageRunnerName": "music-selection",
       "script": "music:apply",
-      "requires": ["S18", "music:validate", "music", "music:review"],
+      "requires": [
+        "S18",
+        "music:validate",
+        "music",
+        "music:review"
+      ],
       "evidence": [
         "build/music_plan.json",
         "assets/audio/music/_review/review_attestation.json",
@@ -728,31 +850,45 @@
             "id": "validate-music-plan",
             "kind": "deterministic-validator",
             "packageScript": "music:validate",
-            "args": ["build/music_plan.json"]
+            "args": [
+              "build/music_plan.json"
+            ]
           },
           {
             "id": "generate-music-candidates",
             "kind": "producer",
             "packageScript": "music",
-            "args": ["--plan", "build/music_plan.json"]
+            "args": [
+              "--plan",
+              "build/music_plan.json"
+            ]
           },
           {
             "id": "draft-independent-music-review",
             "kind": "independent-review-draft",
             "packageScript": "music:review:llm",
-            "args": ["--plan", "build/music_plan.json"]
+            "args": [
+              "--plan",
+              "build/music_plan.json"
+            ]
           },
           {
             "id": "verify-independent-music-review",
             "kind": "deterministic-review-verifier",
             "packageScript": "music:review",
-            "args": ["--plan", "build/music_plan.json"]
+            "args": [
+              "--plan",
+              "build/music_plan.json"
+            ]
           },
           {
             "id": "apply-attested-music-selection",
             "kind": "apply",
             "packageScript": "music:apply",
-            "args": ["--plan", "build/music_plan.json"]
+            "args": [
+              "--plan",
+              "build/music_plan.json"
+            ]
           }
         ]
       }
@@ -762,7 +898,9 @@
       "name": "sfx",
       "stageRunnerName": "independent-sfx-review",
       "script": "sfx:review",
-      "requires": ["S18"],
+      "requires": [
+        "S18"
+      ],
       "evidence": [
         "build/sfx_generation_plan.json",
         "assets/audio/sfx/generated_sfx_manifest.json",
@@ -799,13 +937,18 @@
             "id": "validate-generated-sfx-plan",
             "kind": "deterministic-validator",
             "packageScript": "sfx:validate",
-            "args": ["build/sfx_generation_plan.json"]
+            "args": [
+              "build/sfx_generation_plan.json"
+            ]
           },
           {
             "id": "generate-sfx-if-needed",
             "kind": "producer",
             "packageScript": "sfx:generate",
-            "args": ["--plan", "build/sfx_generation_plan.json"]
+            "args": [
+              "--plan",
+              "build/sfx_generation_plan.json"
+            ]
           },
           {
             "id": "draft-independent-sfx-review",
@@ -837,14 +980,24 @@
       "name": "storyboard-cycles",
       "stageRunnerName": "storyboard-revision-cycle",
       "script": "storyboard:cycle",
-      "requires": ["S18", "S19", "S20"],
-      "evidence": ["build/storyboard", "build/storyboard_cycle_lock.json"],
+      "requires": [
+        "S18",
+        "S19",
+        "S20"
+      ],
+      "evidence": [
+        "build/storyboard",
+        "build/storyboard_cycle_lock.json"
+      ],
       "next": "S22",
       "minimumRevisions": 1,
       "maximumRevisions": 3,
       "convergenceRule": "Lock after the first clean independent review; a failed review requires one changed, finding-resolving revision, with at most three reviewed revisions total.",
       "independentReview": true,
-      "requiredSkills": ["hyperframes-core", "hyperframes-creative"],
+      "requiredSkills": [
+        "hyperframes-core",
+        "hyperframes-creative"
+      ],
       "requiredSkillsNote": "Enforced (not advisory) via build/config/storyboard_intelligence.json workflow.requiredRevisionSkills/requiredReviewSkills -- storyboard_cycle.mjs hard-refuses a revision/review whose skillsInvoked[] omits either. 2026-07-19 hardening: this was previously an empty-array no-op.",
       "outerSupervisor": {
         "owner": "outer-supervisor",
@@ -900,7 +1053,10 @@
             "id": "draft-independent-storyboard-review",
             "kind": "independent-review-draft",
             "packageScript": "storyboard:review:llm",
-            "args": ["--out", "build/storyboard/outer_supervisor_review.json"]
+            "args": [
+              "--out",
+              "build/storyboard/outer_supervisor_review.json"
+            ]
           },
           {
             "id": "submit-independent-storyboard-review",
@@ -915,7 +1071,9 @@
             "id": "cycle-finalization-lock",
             "kind": "cycle-finalization-lock",
             "packageScript": "storyboard:cycle",
-            "args": ["--lock"],
+            "args": [
+              "--lock"
+            ],
             "artifact": "build/storyboard_cycle_lock.json"
           }
         ]
@@ -925,9 +1083,13 @@
       "id": "S22",
       "name": "storyboard-lock-compile-render-input-bridge",
       "stageRunnerName": "storyboard-aggregate-bridge",
-      "producerStages": ["storyboard-aggregate-bridge"],
+      "producerStages": [
+        "storyboard-aggregate-bridge"
+      ],
       "script": "storyboard:bridge",
-      "requires": ["S21"],
+      "requires": [
+        "S21"
+      ],
       "evidence": [
         "build/storyboard/final.json",
         "build/storyboard_lock.json",
@@ -952,15 +1114,28 @@
       "script": "gen",
       "command": "$env:EPISODE_ID='EP###'; npm.cmd run gen",
       "commandNote": "2026-07-19 correction: the prior bare `node build/gen.mjs` command was stale/never-worked -- gen.mjs imports guard_snap.mjs, which (like every other gated tool) hard-requires an active stage_runner wrapper context (STAGE_RUN_ID + token, direct-parent PID check); a bare invocation fails STAGE CONTEXT FAIL immediately. `npm run gen` (added this session; see PIPELINE_STATE.md) wraps it the same way every other stage is wrapped. Use the current episode's real id (see build/episode_cursor.json), same EP### convention as every other stage in this map.",
-      "requires": ["S22"],
-      "evidence": ["build/render_plan.json", "videos/EP###/chapters"],
+      "requires": [
+        "S22"
+      ],
+      "evidence": [
+        "build/render_plan.json",
+        "videos/EP###/chapters"
+      ],
       "next": "S24",
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
         "reason": "Composition generation is a guarded package operation requiring the canonical stage-runner context and EPISODE_ID transport.",
         "workflow": [
-          {"id": "generate-composition", "kind": "producer", "packageScript": "gen", "args": [], "env": {"EPISODE_ID": "EP###"}}
+          {
+            "id": "generate-composition",
+            "kind": "producer",
+            "packageScript": "gen",
+            "args": [],
+            "env": {
+              "EPISODE_ID": "EP###"
+            }
+          }
         ]
       },
       "requiredSkills": [
@@ -975,19 +1150,41 @@
       "name": "slice-and-audit",
       "stageRunnerName": "structural-audit",
       "script": "audit",
-      "requires": ["S23", "slice"],
-      "evidence": ["videos/EP###/chapters", "build/audit_pass.json"],
+      "requires": [
+        "S23",
+        "slice"
+      ],
+      "evidence": [
+        "videos/EP###/chapters",
+        "build/audit_pass.json"
+      ],
       "next": "S25",
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
         "reason": "The structural audit is valid only after the canonical episode slice has been materialized for the same episode.",
         "workflow": [
-          {"id": "slice-episode-before-audit", "kind": "producer", "packageScript": "slice", "args": ["EP###"]},
-          {"id": "run-structural-audit", "kind": "deterministic-validator", "packageScript": "audit", "args": ["videos/EP###/chapters"]}
+          {
+            "id": "slice-episode-before-audit",
+            "kind": "producer",
+            "packageScript": "slice",
+            "args": [
+              "EP###"
+            ]
+          },
+          {
+            "id": "run-structural-audit",
+            "kind": "deterministic-validator",
+            "packageScript": "audit",
+            "args": [
+              "videos/EP###/chapters"
+            ]
+          }
         ]
       },
-      "requiredSkills": ["hyperframes-cli"],
+      "requiredSkills": [
+        "hyperframes-cli"
+      ],
       "requiredSkillsNote": "Structural/sequence/layout/text/media gates mirror what `npx hyperframes check` validates; consult hyperframes-cli for the equivalent CLI checks before hand-patching a gate failure."
     },
     {
@@ -995,8 +1192,13 @@
       "name": "autonomous-guarded-assembly",
       "stageRunnerName": "outer-supervisor-guarded-assembly",
       "script": "run:episode",
-      "requires": ["S24"],
-      "evidence": ["build/RUN_SUMMARY.md", "build/run_summary_identity.json"],
+      "requires": [
+        "S24"
+      ],
+      "evidence": [
+        "build/RUN_SUMMARY.md",
+        "build/run_summary_identity.json"
+      ],
       "transitions": {
         "result": "S26"
       },
@@ -1011,7 +1213,9 @@
             "id": "guarded-assembly",
             "kind": "producer",
             "packageScript": "run:episode",
-            "args": ["EP###"]
+            "args": [
+              "EP###"
+            ]
           }
         ]
       },
@@ -1022,7 +1226,9 @@
       "name": "run-summary-routing",
       "script": "run-summary:route",
       "stageRunnerName": "run-summary-routing",
-      "requires": ["S25"],
+      "requires": [
+        "S25"
+      ],
       "evidence": [
         "build/RUN_SUMMARY.md",
         "build/run_summary_identity.json",
@@ -1045,7 +1251,10 @@
       "name": "semantic-and-visual-qa",
       "stageRunnerName": "semantic-frame-qa",
       "script": "audit:semantic",
-      "requires": ["S26", "rendered-chapters"],
+      "requires": [
+        "S26",
+        "rendered-chapters"
+      ],
       "evidence": [
         "build/semantic_qa_pass.json",
         "build/semantic_qa/EP###/review_sheet.json"
@@ -1069,19 +1278,26 @@
               "build/storyboard/final.json"
             ],
             "packageScript": "audit:semantic:llm",
-            "args": ["EP###"]
+            "args": [
+              "EP###"
+            ]
           },
           {
             "id": "verify-semantic-review",
             "kind": "deterministic-review-verifier",
             "packageScript": "audit:semantic",
-            "args": ["EP###", "--verify"]
+            "args": [
+              "EP###",
+              "--verify"
+            ]
           },
           {
             "id": "return-through-guarded-assembly",
             "kind": "producer",
             "packageScript": "run:episode",
-            "args": ["EP###"]
+            "args": [
+              "EP###"
+            ]
           }
         ]
       }
@@ -1089,7 +1305,9 @@
     {
       "id": "S28",
       "name": "delivery-verification",
-      "requires": ["S26:fresh-final-pass"],
+      "requires": [
+        "S26:fresh-final-pass"
+      ],
       "evidence": [
         "build/delivery_verification.json",
         "build/RUN_SUMMARY.md",
@@ -1116,8 +1334,12 @@
       "name": "delivery-finalization",
       "stageRunnerName": "delivery-finalization",
       "script": "delivery:finalize",
-      "requires": ["S28"],
-      "evidence": ["build/delivery_complete.json"],
+      "requires": [
+        "S28"
+      ],
+      "evidence": [
+        "build/delivery_complete.json"
+      ],
       "next": "S30",
       "owner": "deterministic-control-plane",
       "unattended": {
@@ -1130,8 +1352,12 @@
       "name": "project-close",
       "stageRunnerName": "project-close",
       "script": "project:close",
-      "requires": ["S29"],
-      "evidence": ["build/project_close.json"],
+      "requires": [
+        "S29"
+      ],
+      "evidence": [
+        "build/project_close.json"
+      ],
       "next": null,
       "owner": "deterministic-control-plane",
       "nonDestructive": true,

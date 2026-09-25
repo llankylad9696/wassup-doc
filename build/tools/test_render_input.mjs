@@ -17,7 +17,7 @@
 // build/config/legacy_data_contract.json for the reason test_editorial_scenes.mjs states: a
 // hand-written expected shape is a second enumeration that drifts, and a test asserting a stale
 // shape manufactures confidence rather than providing it. It is also deliberately NOT EP900-shaped —
-// three chapters, four items including a 101+ bonus rank, and no grocery-specific structure.
+// three chapters, four items including a 101+ bonus rank, and no channel-specific structure.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -133,9 +133,9 @@ test("a complete contract-synthesized render input validates clean", () => {
   assert.deepEqual(errs, [], `expected no violations, got:\n  ${errs.join("\n  ")}`);
 });
 
-test("the fixture is not EP900/grocery-shaped", () => {
+test("the fixture does not impose a production episode or channel identity", () => {
   const blob = JSON.stringify(validDoc());
-  for (const shape of ["EP900", "EP001", "grocery", "bread", "loaf"])
+for (const shape of ["EP900", "EP001", "channel_id", "domain_strategy"])
     assert.equal(blob.toLowerCase().includes(shape.toLowerCase()), false, `fixture must not encode ${shape}-specific production logic`);
 });
 

@@ -8,14 +8,14 @@ const registry = JSON.parse(fs.readFileSync(path.resolve("build/config/treatment
 const enabled = registry.treatments.map(row => row.id);
 const strategy = (id, preference = [], extra = {}) => ({ id, treatments: { enabledTreatments: enabled, preference, ...extra }, lookProfile: { aslTargetBand: [1.5, 3.5] } });
 
-const grocery = planTreatment({
+const investigation = planTreatment({
   intent: "numeric share series",
   mediaType: "image",
   evidenceRows: [{ label: "A", value: 41, source: "S06 table" }, { label: "B", value: 59, source: "S06 table" }],
-}, { registry, strategy: strategy("grocery-label-investigation", ["chart", "stat-callout", "still-motion"]) });
-assert.equal(grocery.treatmentId, "chart");
-assert.deepEqual(grocery.treatmentParams.series.map(row => row.value), [41, 59]);
-assert.equal(grocery.treatmentLadder.find(row => row.treatmentId === "chart").status, "selected");
+}, { registry, strategy: strategy("fixture-numeric-evidence", ["chart", "stat-callout", "still-motion"]) });
+assert.equal(investigation.treatmentId, "chart");
+assert.deepEqual(investigation.treatmentParams.series.map(row => row.value), [41, 59]);
+assert.equal(investigation.treatmentLadder.find(row => row.treatmentId === "chart").status, "selected");
 
 const space = planTreatment({
   intent: "global route corridor geography",
@@ -53,7 +53,7 @@ assert.match(pacing.treatmentLadder.find(row => row.treatmentId === "chart").rea
 
 const denied = planTreatment({ intent: "route geography", mediaType: "image", coordinates: [[1, 2], [3, 4]], geodataBinding: { bundleFile: "x", sha256: "a".repeat(64) } }, {
   registry,
-  strategy: strategy("grocery-label-investigation", ["map-route", "still-motion"], { deny: ["map-route"] }),
+  strategy: strategy("fixture-route-study", ["map-route", "still-motion"], { deny: ["map-route"] }),
 });
 assert.equal(denied.treatmentId, "still-motion");
 assert.match(denied.treatmentLadder.find(row => row.treatmentId === "map-route").reason, /allow/);
@@ -69,4 +69,4 @@ assert.equal(noStillServe.treatmentId, null, "media availability cannot bypass r
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "treatment-planner-"));
 assert.ok(root);
 fs.rmSync(root, { recursive: true, force: true });
-console.log("test_treatment_planner: PASS (grocery, space, landmark, evidence, pacing, domain deny)");
+console.log("test_treatment_planner: PASS (synthetic channel fixtures, space, landmark, evidence, pacing, domain deny)");

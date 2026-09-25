@@ -205,10 +205,8 @@ export function sweepExpiredProviderSearchCache({
 // subject instead of the generic framing words around it.
 const RELEVANCE_MINIMUM_TERM_LENGTH = 4;
 
-// Relevance vocabulary is a domain-strategy input. The historical Grocery list remains in the
-// grocery-label-investigation strategy, while generic/synthetic channels receive only production
-// framing words. A missing or malformed active profile fails closed to the neutral list rather than
-// silently inheriting one channel's subject vocabulary.
+// Relevance vocabulary is a domain-strategy input. Generic callers receive only production framing
+// words; missing or malformed profiles fail closed to that neutral list.
 const NEUTRAL_RELEVANCE_STOPWORDS = Object.freeze([
   "close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos",
   "texture", "background", "closeup", "clean", "holding", "pouring", "scene", "setting", "indoor", "indoors",
@@ -240,9 +238,8 @@ export function relevanceTerms(query, {root = process.cwd()} = {}) {
 
 // LEXICAL EQUIVALENCE IS A LANGUAGE QUESTION, NOT A NICHE ONE (2026-08-08). This compared whole
 // tokens, so "shelves" and "shelf" were unrelated words -- and a fixture video genuinely showing
-// shelves of packaged food scored 0 against a cereal-shelf query whose own mustShow explicitly
-// accepted general grocery-shelf context. It was never shortlisted, so never materialized, so never
-// reviewable: the one missing content identity in a proven Hall deficit of exactly one.
+// shelves scored 0 against a shelf query whose own mustShow explicitly allowed that context. It was
+// never shortlisted, so never materialized or reviewed: the one missing identity in a proven deficit.
 //
 // Normalization is an ADDITIONAL comparison key. The raw query terms and raw matched terms are still
 // what gets recorded as evidence, an exact match still counts exactly as it did, and nothing here

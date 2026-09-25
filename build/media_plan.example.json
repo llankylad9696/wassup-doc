@@ -1,45 +1,71 @@
 {
   "schemaVersion": 3,
   "episode": "EP001",
-  "profile": "grocery-verdict-consumer-expose",
+  "profile": "documentary",
   "items": [
     {
-      "name": "doc001_b001_exact_product",
+      "name": "archive001_b001_primary_record",
       "beatId": "b001",
-      "allocationId": "b001-primary-product",
+      "allocationId": "b001-primary-record",
       "rung": 1,
       "tier": "owned-library",
-      "lane": "product-proof",
-      "productionClass": "exact-product-evidence",
+      "lane": "archival-evidence",
+      "productionClass": "archival-source",
       "outcome": "selected",
-      "intendedUse": "Show the exact package named in the verdict before any contextual footage.",
-      "narrativeContext": "The opening verdict names a specific grocery product and immediately proves that the investigation is about the product the viewer can find on a US shelf.",
-      "visualIntent": "Readable exact front package followed by the relevant label area at full-frame inspection scale.",
-      "mustShow": ["exact brand and product variant", "front package or shelf identity", "relevant label or package claim"],
-      "mustAvoid": ["generic bread or grocery footage presented as the named product", "AI-generated package text", "different flavor or product variant"],
+      "intendedUse": "Show the dated primary record that anchors the narrated historical claim.",
+      "narrativeContext": "The opening names a documented event and its time period; the archival record gives viewers a visible source to inspect.",
+      "visualIntent": "Readable page or scan with clear date, institution, and relevant passage at full-frame inspection scale.",
+      "mustShow": [
+        "dated primary record",
+        "source institution or archive",
+        "relevant passage or identifying detail"
+      ],
+      "mustAvoid": [
+        "generated text presented as a real record",
+        "unrelated archival imagery presented as proof",
+        "unverified dates or marks"
+      ],
       "mediaType": "image",
-      "capabilities": ["image", "brand-assets"],
-      "fallbackLadder": ["owned-library", "logo-api", "open-media-api", "stock-api", "generated-last"],
+      "capabilities": [
+        "image",
+        "archival"
+      ],
+      "fallbackLadder": [
+        "owned-library",
+        "archive-api",
+        "open-media-api",
+        "stock-api",
+        "generated-last"
+      ],
       "timelineStartSec": 0,
       "timelineEndSec": 5,
       "searchPasses": [
         {
           "pass": 1,
           "role": "literal-subject",
-          "rationale": "Search the exact consumer product and variant first because a named verdict requires literal package proof.",
-          "queries": ["Exact Brand Exact Product package", "Exact Brand Exact Product nutrition label"]
+          "rationale": "Search the named event, institution, and date first because the opening requires a traceable historical source.",
+          "queries": [
+            "named event primary source archive",
+            "institution event record date"
+          ]
         },
         {
           "pass": 2,
           "role": "visible-action",
-          "rationale": "Find the exact product being selected, opened, poured, prepared, or used by a shopper.",
-          "queries": ["Exact Brand Exact Product grocery shelf", "Exact Brand Exact Product package opening"]
+          "rationale": "Find authentic footage or photographs that show the relevant people, place, or action in the correct period.",
+          "queries": [
+            "named event archival photograph",
+            "named location historical footage"
+          ]
         },
         {
           "pass": 3,
           "role": "contextual-substitute",
-          "rationale": "Use truthful category context only as support after exact-product routes are genuinely exhausted.",
-          "queries": ["US grocery aisle packaged category shopping", "packaged category label comparison close view"]
+          "rationale": "Use clearly identified period context only to support the source, never to imply unverified evidence.",
+          "queries": [
+            "historical archive reading room",
+            "period location context photograph"
+          ]
         }
       ]
     }

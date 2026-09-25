@@ -78,7 +78,7 @@ assert.equal(duplicateAliasWeight.profiles.mix.business_finance, 1, "canonical I
 
 assert.throws(() => resolveCreativeContract(root, {
   channelProfile: { format_id: "imaginary-format", profile_mix: {} },
-}), /refuse silent style fallback/i, "unknown formats may not silently inherit documentary/grocery styling");
+  }), /refuse silent style fallback/i, "unknown formats may not silently inherit an unselected style profile");
 assert.throws(() => resolveCreativeContract(root, {
   channelProfile: { format_id: "documentary", profile_mix: { imaginary_profile: 1 } },
 }), /unknown style profile imaginary_profile/i, "unknown explicit profile IDs must fail closed");
@@ -104,7 +104,6 @@ for (const id of registeredIds)
   assert.ok(fs.existsSync(path.join(root, "build/style_profiles", `${id}.json`)), `registered profile ${id} must have build/style_profiles/${id}.json`);
 assert.ok(registeredIds.includes("travel_geography"), "travel/geography portability profile should be installed");
 assert.ok(registeredIds.includes("science_tech"), "science/technology portability profile should be installed");
-assert.ok(registeredIds.includes("consumer_investigation"), "consumer investigation portability profile should be installed");
 assert.ok(registeredIds.includes("narrative_story"), "narrative storytelling portability profile should be installed");
 assert.ok(registeredIds.includes("sleep_documentary"), "sleep/low-arousal portability profile should be installed");
 

@@ -74,6 +74,12 @@ function normalizeUnit(unit) {
     sourceWorkId: text(unit?.sourceWorkId),
     reviewContract: text(unit?.reviewContract),
     artifactHash: text(unit?.artifactHash).toLowerCase(),
+    reviewAdmissibilityContractSha256: text(unit?.reviewAdmissibilityContractSha256).toLowerCase(),
+    reviewAdmissibilityManifest: unit?.reviewAdmissibilityManifest && typeof unit.reviewAdmissibilityManifest === "object" ? unit.reviewAdmissibilityManifest : null,
+    reviewExecutionContractSha256: text(unit?.reviewExecutionContractSha256).toLowerCase(),
+    reviewExecutionManifest: unit?.reviewExecutionManifest && typeof unit.reviewExecutionManifest === "object" ? unit.reviewExecutionManifest : null,
+    selectionProjectionSha256: text(unit?.selectionProjectionSha256).toLowerCase(),
+    selectionProjectionManifest: unit?.selectionProjectionManifest && typeof unit.selectionProjectionManifest === "object" ? unit.selectionProjectionManifest : null,
     allocationIds,
     evidenceSources: [...new Set((Array.isArray(unit?.evidenceSources) ? unit.evidenceSources : []).map(text).filter(Boolean))],
     capability: text(unit?.capability),
@@ -152,7 +158,22 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
       return invalidScope(matches.length ? "frontier pair maps to ambiguous review units" : "frontier pair is absent from the sealed summary", {pair: rawPair, matches: matches.length});
     }
     const unit = matches[0];
-    const sealed = {...pair, sourceWorkId: unit.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash, capability: unit.capability, modality: unit.modality, evidenceSources: unit.evidenceSources, unitKey: s15ReviewUnitKey({allocationId: pair.allocationId, candidateId: pair.candidateId, sourceWorkId: unit.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
+    const sealed = {
+      ...pair,
+      sourceWorkId: unit.sourceWorkId,
+      reviewContract: unit.reviewContract,
+      artifactHash: unit.artifactHash,
+      reviewAdmissibilityContractSha256: unit.reviewAdmissibilityContractSha256,
+      reviewAdmissibilityManifest: unit.reviewAdmissibilityManifest,
+      reviewExecutionContractSha256: unit.reviewExecutionContractSha256,
+      reviewExecutionManifest: unit.reviewExecutionManifest,
+      selectionProjectionSha256: unit.selectionProjectionSha256,
+      selectionProjectionManifest: unit.selectionProjectionManifest,
+      capability: unit.capability,
+      modality: unit.modality,
+      evidenceSources: unit.evidenceSources,
+      unitKey: s15ReviewUnitKey({allocationId: pair.allocationId, candidateId: pair.candidateId, sourceWorkId: unit.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash}),
+    };
     if (!sealed.unitKey || seen.has(sealed.unitKey)) continue;
     seen.add(sealed.unitKey);
     // Evidence sources are only skip-authoritative when the producer recorded a fresh structural
@@ -260,6 +281,11 @@ export function dispatchUnitMatchesSummary({summary, seal, unit, verifierExclusi
   const canonical = candidates[0];
   if (text(canonical?.capability) !== text(unit?.capability) || text(canonical?.modality) !== text(unit?.modality)) {
     return invalidScope("provider dispatch unit capability/modality differs from the current sealed summary", {unit, canonicalCapability: canonical?.capability || null, canonicalModality: canonical?.modality || null});
+  }
+  for (const field of ["reviewAdmissibilityContractSha256", "reviewExecutionContractSha256", "selectionProjectionSha256"]) {
+    if (text(canonical?.[field]).toLowerCase() !== text(unit?.[field]).toLowerCase()) {
+      return invalidScope(`provider dispatch unit ${field} differs from the current sealed summary`, {unit, field});
+    }
   }
   if (isS15VerifierEdgeExcluded(verifierExclusions, {
     allocationId,

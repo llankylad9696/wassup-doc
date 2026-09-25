@@ -52,15 +52,16 @@ const repeated = learnRetention({ retentionExport: exportFor("video-1"), transcr
 assert.equal(repeated.videoCount, 5, "reprocessing one video replaces its sample");
 assert.equal(repeated.featureEffects["kind:setup"].sampleVideos, 5);
 
-const baseReport = checkRetention({ text: "Why does the signal matter? We will test three examples and show the answer. The number reveals a clear result." });
+const adaptiveContract = { contractSha256: "a".repeat(64), values: { sections: { body: { voice: { wordsPerMinute: [130, 155] } } } } };
+const baseReport = checkRetention({ text: "Why does the signal matter? We will test three examples and show the answer. The number reveals a clear result.", adaptiveContract });
 assert.match(baseReport.readingSpeed.source, /^adaptive-contract\.values\.sections\.body\.voice\.wordsPerMinute$/);
 assert.ok(baseReport.readingSpeed.wordsPerMinute > 0 && /^[a-f0-9]{64}$/.test(baseReport.readingSpeed.contractSha256));
-const learnedReport = checkRetention({ text: "Why does the signal matter? We will test three examples and show the answer. The number reveals a clear result.", learnedProfile: profile });
+const learnedReport = checkRetention({ text: "Why does the signal matter? We will test three examples and show the answer. The number reveals a clear result.", learnedProfile: profile, adaptiveContract });
 assert.equal(learnedReport.pass, baseReport.pass, "learned guidance must not affect hard-rule pass status");
 assert.equal(learnedReport.score, baseReport.score, "learned guidance must not affect the script score");
 assert(learnedReport.learnedAdvisories.length > 0);
 assert(learnedReport.suggestions.some(row => row.severity === "advisory"));
-assert.throws(() => checkRetention({ text: "Why does the signal matter?", learnedProfile: profile, expectedChannel: "another-channel" }), /channel does not match/);
+assert.throws(() => checkRetention({ text: "Why does the signal matter?", learnedProfile: profile, expectedChannel: "another-channel", adaptiveContract }), /channel does not match/);
 const duplicatedTranscript = { words: transcript.words.slice(0, 5), segments: [{ words: transcript.words.slice(0, 5) }] };
 const duplicatedResult = learnRetention({ retentionExport: exportFor("deduped"), transcript: duplicatedTranscript, storyboard, policy });
 assert.equal(duplicatedResult.analysis.events.find(event => event.beatId === "setup").beatFeatures.paceWpm, 5, "duplicated transcript word arrays must not double the pace estimate");

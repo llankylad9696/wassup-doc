@@ -1,6 +1,6 @@
 {
   "strategyPolicySource": "build/config/domain_strategies.json",
-  "strategyPolicyRule": "Resolved domain strategy owns source duration, excerpt length, source-audio default, runtime share, and purpose-aware presenter screening; legacy top-level numbers remain the Grocery-compatible fallback.",
+  "strategyPolicyRule": "Resolved domain strategy owns source duration, excerpt length, source-audio default, runtime share, and purpose-aware presenter screening.",
   "schemaVersion": 1,
   "purpose": "A second, separate, more permissive lane for center-stage source-takeover use of older/small-channel YouTube uploads (including commercials) as transformative b-roll when API-tier sourcing is exhausted for a beat, per the user's explicit 2026-07-22 directive. This is intentionally separate from credited_excerpt_policy.json (6s proof-insert excerpts) -- that policy, its consuming tools, and its two gate assertions in audit_gate_security.mjs / test_architecture_regressions.mjs remain byte-for-byte unchanged.",
   "discovery": {
@@ -21,7 +21,7 @@
     "checkThumbnail": true,
     "checkClipWindow": true,
     "detector": "build/tools/lib/face_check.mjs",
-    "maxFaceAreaFraction": 0.10,
+    "maxFaceAreaFraction": 0.1,
     "note": "This is NOT a blanket no-faces rule -- a person in a commercial/ad/article, a shopper in b-roll, or an illustrated packaging mascot is fine. What's disallowed is specifically a YouTuber/reviewer presenting to camera (a talking-head/vlog shot). maxFaceAreaFraction (largest detected face's bbox area / frame area) is the proxy: above 0.10 reads as a close presenter framing and rejects the candidate; at or below it is treated as an incidental face in a wider shot and allowed. Checked on the thumbnail (cheap, before download) AND on frames sampled from the downloaded clip (after download, in case the thumbnail alone was clean but the clip isn't). 2026-07-22 user directive superseding the initial zero-tolerance draft."
   },
   "channelPreference": {

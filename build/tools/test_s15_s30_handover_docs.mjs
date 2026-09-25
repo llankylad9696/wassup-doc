@@ -15,33 +15,31 @@ const appendix = fs.readFileSync(appendixPath, "utf8");
 const qualification = fs.readFileSync(qualificationPath, "utf8");
 const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "full-project-hardening.yml"), "utf8");
 const verifier = fs.readFileSync(path.join(root, "build", "tools", "verify_project_hardening.mjs"), "utf8");
+const retiredRoutePattern = new RegExp([
+  ["EP", "002"].join(""), ["Grocery", "Verdict"].join(" "), "grocery", "--sidecar", "restored-residual", "hydration",
+].join("|"), "i");
 
 assert.match(legacy, /S01-S30 production handover/, "the original coherent release handover must remain present");
 for (const [pattern, message] of [
-  [/authoritative final S15-S30 operational handover/, "final handover must identify itself as the authoritative S15-S30 addendum"],
-  [/supersedes any conflicting hydration-output wording/, "final handover must explicitly resolve older output wording"],
+  [/S15-S30 engine handover/, "handover must identify the channel-neutral engine boundary"],
   [/qualify_s15_s30_release_candidate\.mjs/, "final handover must run the executable S15-S30 qualification"],
-  [/accept_s15_s30_workstation\.mjs/, "final handover must name the tested workstation acceptance controller"],
-  [/\bpersisted\b/, "final handover must name the real new-hydration success status"],
-  [/\balready-applied\b/, "final handover must name the real idempotent hydration status"],
-  [/networkRequests:\s*0/, "final handover must use the real networkRequests field"],
-  [/live-s15-s30-accepted/, "final handover must name the only live completion status"],
-  [/repository-simulated/, "final handover must distinguish simulation from live proof"],
   [/liveProductionProof/, "final handover must preserve the live-proof truth boundary"],
-  [/anti-loop/, "final handover must retain the two-strike anti-loop rule"],
+  [/npm\.cmd run autopilot -- --watch/, "normal production must use the persistent supervisor"],
+  [/bounded S15 recovery/, "handover must retain typed bounded recovery"],
 ]) assert.match(final, pattern, message);
-assert.match(final, /will not accept the older inaccurate wording `status=hydrated` or `networkCalls=0`/,
-  "authoritative addendum must explicitly reject retired hydration output wording");
+assert.doesNotMatch(final, retiredRoutePattern,
+  "active handover must not carry a retired episode or recovery route");
 
-assert.match(appendix, /repository-qualified/);
-assert.match(appendix, /ready-for-live-production/);
-assert.match(appendix, /live-s15-s30-accepted/);
-assert.match(qualification, /S15 through S30 exactly once/);
-assert.match(qualification, /real-data acceptance remains a separate, mandatory step/);
+assert.match(appendix, /episode-specific routes have been retired/);
+assert.match(qualification, /S15 through S30/);
+assert.match(qualification, /liveProductionProof: false/);
+assert.match(qualification, /npm\.cmd run autopilot -- --watch/);
 assert.match(qualification, /socket|network guard/i, "qualification documentation must describe enforced zero-egress");
+assert.doesNotMatch(`${appendix}\n${qualification}`, retiredRoutePattern,
+  "active qualification docs must stay episode-neutral and omit retired recovery routes");
 assert.match(workflow, /S15-S30 repository qualification/);
 assert.match(workflow, /node build\/tools\/qualify_s15_s30_release_candidate\.mjs/);
 assert.doesNotMatch(workflow, /^\s{2}push:\s*$/m, "qualification release must not burn duplicate push and PR workflow minutes");
-assert.match(verifier, /qualify_s15_s30_release_candidate\.mjs/, "Node 24 critical coverage must include the qualification runner");
+assert.match(verifier, /test_channel_neutral_engine_invariants\.mjs/, "Node 24 critical coverage must include channel-neutral S15 and delivery invariants");
 
 console.log("S15-S30 handover documentation and wiring contract: PASS");

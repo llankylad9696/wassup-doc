@@ -168,7 +168,7 @@ for (const [key, configured] of Object.entries(intelligence.timeline?.brollFloor
     // 2026-07-22 (granularity-mismatch remediation): this used to iterate per-SHOT beatId
     // (e.g. "item01_shot002") and compare that ONE shot's allocation count against a floor
     // computed from the WHOLE ITEM's phase-B window (~50-80s) -- comparing item-level need
-    // against shot-level supply. author_grocery_media_plan.mjs gives every shot its own single
+    // against shot-level supply. The media-plan author gives every shot its own single
     // allocationId by design (one shot = one primary visual slot), so no individual shot could
     // ever reach 4 distinct allocations; this made the gate fail on nearly every real API-sourced
     // shot regardless of actual content sufficiency. The gate's own comment above is explicit
@@ -193,7 +193,7 @@ for (const [key, configured] of Object.entries(intelligence.timeline?.brollFloor
       const needSegments = Math.max(BROLL_FLOOR.minimumSegments, Math.ceil((rawWindow * BROLL_FLOOR.coverageFactor) / BROLL_FLOOR.panelMaxSec));
       const itemPrefix = `item${String(n).padStart(2, "0")}_`;
       // 2026-07-21 (incident remediation): this used to also require
-      // item.productionClass === "sourced-b-roll", a value author_grocery_media_plan.mjs never
+      // item.productionClass === "sourced-b-roll", a value the author never
       // actually produces (real values are product-proof/context-action/source-document/
       // designed-takeover) -- the literal could never match, so this always evaluated to 0
       // distinct allocations and every beat needing multiple segments failed unconditionally,

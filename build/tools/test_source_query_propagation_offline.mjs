@@ -27,7 +27,7 @@ assert.deepEqual(descriptor, {
 const identity = {
   requirementId: "singleton:item08_sara_lee_shot012_open-media",
   sourceWorkId: "S15D-SOURCE-offline-propagation",
-  recoveryId: "S15R-EP002-offline-propagation",
+  recoveryId: "S15R-EP742-offline-propagation",
   recoveryToken: "s15-source-offline-propagation",
   strategyFingerprint: "a".repeat(64),
   manifestSha256: "b".repeat(64),

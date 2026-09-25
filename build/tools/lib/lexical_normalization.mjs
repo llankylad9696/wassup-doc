@@ -1,6 +1,6 @@
 // LEXICAL NORMALIZATION BOUNDARY (2026-08-08).
 //
-// WHO OWNS WHAT. Niche and channel profiles own domain MEANING -- what a grocery episode is about.
+// WHO OWNS WHAT. Niche and channel profiles own domain meaning; shared code owns token rules.
 // This boundary owns lexical EQUIVALENCE -- that "shelves" and "shelf" are the same word. Those are
 // different questions and they must not be answered in the same place: putting inflection lists in
 // a niche profile makes every niche, in every language, accumulate its own copy of English grammar.

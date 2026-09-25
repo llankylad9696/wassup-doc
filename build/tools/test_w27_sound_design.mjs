@@ -14,8 +14,8 @@ import { AUDIO_QA_TARGETS, measureSpeechBandLufs, measureSpeechBandWindow, remed
 
 assert.equal(AMBIENCE_ROLES.length, 23);
 assert.equal(chooseAmbienceRole({ entities: ["sonar buoy"], location: "deep sea trench", narration: "a signal below the ocean" }), "ocean-deep-sea");
-const evidence = scoreAmbienceRoles({ entities: ["register"], location: "supermarket aisle", text: "a product on a shelf", treatmentId: "stat-callout" });
-assert.equal(evidence.selected.role, "retail-store-hum");
+const evidence = scoreAmbienceRoles({ entities: ["court hearing"], location: "office", text: "a document on a desk", treatmentId: "stat-callout" });
+assert.equal(evidence.selected.role, "office-courtroom");
 assert(evidence.selected.evidence.some(row => row.field === "entities"));
 assert(evidence.selected.evidence.some(row => row.field === "location"));
 const tie = scoreAmbienceRoles({ text: "quiet scene" }, { look: { sfxPalette: ["forest"] } });
@@ -30,10 +30,12 @@ assert.equal(beds.beds[1].roleDecision.reason, "hysteresis-minimum-bed-span");
 assert.equal(beds.beds[2].role, "city");
 assert(beds.beds.every(row => row.evidence.length > 0));
 
-const groceryIdentity = resolveSonicIdentity({ look: { brand: "Grocery Verdict" } });
-assert.equal(groceryIdentity.id, "clean-bright-retail");
-assert.equal(groceryIdentity.sfxCharacter, "clean-bright-consumer");
-assert.match(buildAmbiencePrompt({ role: "retail-store-hum", durationSec: 8, sonicIdentity: groceryIdentity }), /clean.*bright/);
+const genericIdentity = resolveSonicIdentity({ domainStrategy: { id: "generic" } });
+assert.equal(genericIdentity.id, "documentary-neutral");
+assert.equal(genericIdentity.sfxCharacter, "restrained-documentary");
+const genericAmbiencePrompt = buildAmbiencePrompt({ role: "office-courtroom", durationSec: 8, sonicIdentity: genericIdentity });
+assert.match(genericAmbiencePrompt, /office-courtroom/i);
+assert(genericAmbiencePrompt.length > 20, "generic ambience prompt retains usable scene detail");
 
 assert.deepEqual(deriveSemanticCues({ beat: { location: "deep sea", subject: "sonar buoy" }, durationSec: 4 })[0].kind, "sonar-ping");
 assert.deepEqual(deriveSemanticCues({ beat: { treatmentId: "document", subject: "court filing" }, durationSec: 4 })[0].kind, "paper-rustle");
@@ -42,7 +44,7 @@ const sfx = autoPlaceSfx({
   beats: [
     { id: "map", startSec: 0, durationSec: 4, treatmentId: "map-route", subject: "deep sea sonar" },
     { id: "doc", startSec: 4, durationSec: 4, treatmentId: "document", subject: "court filing" },
-    { id: "retail", startSec: 8, durationSec: 4, treatmentId: "callout", subject: "retail register" },
+    { id: "records", startSec: 8, durationSec: 4, treatmentId: "callout", subject: "archive index" },
   ],
   transcript: { segments: [{ words: [{ start: 0.2, end: 0.6 }, { start: 4.2, end: 4.6 }, { start: 8.2, end: 8.6 }] }] },
   library: { cues: [], review: { reviewedCueNames: [] } },
@@ -52,7 +54,6 @@ const sfx = autoPlaceSfx({
 });
 assert(sfx.cues.some(row => row.kind === "sonar-ping"));
 assert(sfx.cues.some(row => row.kind === "paper-rustle"));
-assert(sfx.cues.some(row => row.kind === "register-beep"));
 for (let index = 1; index < sfx.cues.length; index += 1) assert(sfx.cues[index].startSec - sfx.cues[index - 1].startSec >= 0.4);
 
 const mix = buildAudioMixPlan({ files: [{ path: "voice.wav" }], cues: [{ mode: "owned-library", startSec: 0, endSec: 4, inputIndex: 1, integratedLufs: -18, duckDb: -8 }] }, { files: [{ path: "sfx.wav" }], cues: [{ startSec: 2, durationSeconds: .2, volume: .3, duckDb: -6 }] }, { files: [{ path: "amb.wav" }], cues: [{ startSec: 0, endSec: 4, levelDb: -30 }] });

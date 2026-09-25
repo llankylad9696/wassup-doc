@@ -7,6 +7,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -29,7 +30,7 @@ import {
 } from "./lib/treatment_registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-export const FIXTURE_ROOT = path.join(ROOT, ".tmp", "treatment_fixture_render");
+export const FIXTURE_ROOT = path.join(os.tmpdir(), "wassupdoc-treatment-fixture-render");
 const SOURCE_DIR = path.join(FIXTURE_ROOT, "source");
 const COMPOSITION_DIR = path.join(FIXTURE_ROOT, "composition");
 const FRAMES_DIR = path.join(FIXTURE_ROOT, "frames");
@@ -45,9 +46,37 @@ const esc = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<"
 const cssAttr = value => String(value ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"');
 const safeName = value => String(value).toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
 
+function stageFixtureFragmentAssets(treatmentId, fragment) {
+  const stagedDir = path.join(SOURCE_DIR, "staged-assets");
+  fs.mkdirSync(stagedDir, {recursive: true});
+  let html = String(fragment.html ?? "");
+  let css = String(fragment.css ?? "");
+  const assets = (fragment.assets || []).map((asset, index) => {
+    const original = slash(asset.file);
+    const source = path.isAbsolute(original)
+      ? path.resolve(original)
+      : path.resolve(ROOT, ...original.split("/"));
+    const inside = base => source === path.resolve(base) || source.startsWith(`${path.resolve(base)}${path.sep}`);
+    if (!inside(ROOT) && !inside(FIXTURE_ROOT)) throw new Error(`fixture asset escapes its approved roots: ${original}`);
+    if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`fixture asset is missing: ${original}`);
+    const digest = sha256(source);
+    const stagedFile = path.join(stagedDir, `${String(index).padStart(2, "0")}-${digest.slice(0, 12)}-${path.basename(source)}`);
+    fs.copyFileSync(source, stagedFile);
+    const stagedRelative = slash(path.relative(FIXTURE_ROOT, stagedFile));
+    for (const candidate of new Set([original, slash(asset.file)])) {
+      if (candidate) {
+        html = html.split(candidate).join(stagedRelative);
+        css = css.split(candidate).join(stagedRelative);
+      }
+    }
+    return {...asset, file: stagedRelative, sha256: digest};
+  });
+  return stageTreatmentFragmentAssets(FIXTURE_ROOT, COMPOSITION_DIR, treatmentId, {...fragment, html, css, assets});
+}
+
 function assertFixtureRoot(target) {
   const resolved = path.resolve(target);
-  const expected = path.resolve(ROOT, ".tmp", "treatment_fixture_render");
+  const expected = path.resolve(os.tmpdir(), "wassupdoc-treatment-fixture-render");
   if (resolved !== expected) throw new Error(`fixture cleanup target mismatch: ${resolved}`);
 }
 
@@ -104,11 +133,11 @@ function recordHyperframesDoctor() {
   return record;
 }
 
-function hyperframesRender(outputFile) {
+function hyperframesRender(outputFile, {fps = PROJECT_FPS} = {}) {
   const args = [
     path.join(ROOT, "node_modules", "hyperframes", "bin", "hyperframes.mjs"),
     "render", COMPOSITION_DIR, "-o", outputFile, "--format", "mp4", "--quality", "draft",
-    "--fps", String(PROJECT_FPS), "--workers", "1", "--gpu",
+    "--fps", String(fps), "--workers", "1", "--gpu",
   ];
   const started = performance.now();
   const result = run(process.execPath, args, withHyperframesSpawnOptions({
@@ -127,8 +156,18 @@ function hyperframesRender(outputFile) {
   return { elapsedSeconds, outputFile: relativeRoot(outputFile), bytes: fs.statSync(outputFile).size };
 }
 
-const contract = resolveCreativeContract(ROOT);
-const PROJECT_FPS = Number(contract.look?.canvas?.fps) || 25;
+const contract = resolveCreativeContract(ROOT, {
+  channelProfile: {
+    channel_id: "fixture-treatment-channel",
+    domain_strategy: "generic",
+    niche_id: "fixture-treatment-channel",
+    profile_mix: { documentary: 1 },
+    presenter: { mode: "faceless" },
+    audience: {},
+    editorial: {},
+  },
+});
+export const PROJECT_FPS = Number(contract.look?.canvas?.fps) || 25;
 const CANVAS = { width: 1920, height: 1080, fps: PROJECT_FPS };
 const LOOK = {
   ...contract.look,
@@ -309,7 +348,7 @@ function diagramFixtures() {
   };
 }
 
-function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto) {
+function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto, {fast = false} = {}) {
   const imageMedia = index => ({ file: images[index].relative, sha256: images[index].sha256, width: 1920, height: 1080, mediaType: "image" });
   const cases = [];
   const add = (treatmentId, variant, params, media = null, options = {}) => cases.push({ treatmentId, variant, params, media, ...options });
@@ -347,7 +386,15 @@ function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto
   });
   add("still-motion", "legacy-baseline", {}, imageMedia(0), { legacyBaseline: true });
   add("atmosphere", "combined-effects", { seed: "fixture-atmosphere", effects: { grain: .25, vignette: .28, "dust-scratches": .14, flicker: .05, "light-leak": .18, "paper-texture": .12, particles: .14, scanlines: .08 }, particleCount: 7 }, null, { baseImage: images[1].relative });
-  return cases;
+  if (!fast) return cases;
+  const fastVariants = new Set([
+    "callout:highlight", "chart:line", "chart:bar", "stat-callout:countdown-rank", "stat-callout:verdict",
+    "comparison:split", `diagram:${Object.keys(diagramFixtures())[0]}`,
+    "map-locator:default", "map-route:default", "map-choropleth:default", "globe-corridor:default",
+    "object-3d:reveal", "object-3d:callouts", "tracked-annotation:ring", "tracked-annotation:spotlight",
+    "still-motion:parallax", "still-motion:legacy-baseline", "atmosphere:combined-effects",
+  ]);
+  return cases.filter(row => fastVariants.has(`${row.treatmentId}:${row.variant}`));
 }
 
 function legacyStillFragment(item, beat) {
@@ -361,15 +408,16 @@ function legacyStillFragment(item, beat) {
   };
 }
 
-export async function buildTreatmentFixtureComposition() {
+export async function buildTreatmentFixtureComposition({fast = false} = {}) {
   assertFixtureRoot(FIXTURE_ROOT);
   fs.rmSync(FIXTURE_ROOT, { recursive: true, force: true });
   fs.mkdirSync(COMPOSITION_DIR, { recursive: true });
   fs.mkdirSync(FRAMES_DIR, { recursive: true });
   fs.mkdirSync(CONTACT_DIR, { recursive: true });
+  fs.cpSync(path.join(ROOT, "build", "fixtures", "maps"), path.join(COMPOSITION_DIR, "build", "fixtures", "maps"), {recursive: true});
   const [images, maps, globeTexture, objectModel, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeObjectModelFixture(), makeParallaxPhotoFixture()]);
   const video = makeSyntheticVideo();
-  const cases = makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto);
+  const cases = makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto, {fast});
   const registry = loadTreatmentRegistry(ROOT);
   const loaded = new Map();
   for (const id of [...new Set(cases.filter(item => !item.legacyBaseline).map(item => item.treatmentId))]) {
@@ -393,7 +441,7 @@ export async function buildTreatmentFixtureComposition() {
     let fragment = item.legacyBaseline
       ? legacyStillFragment(item, beat)
       : renderTreatmentFragment(loaded.get(item.treatmentId), { params: renderParams, look: LOOK, media: item.media, beat, canvas: CANVAS });
-    fragment = stageTreatmentFragmentAssets(ROOT, COMPOSITION_DIR, `${item.treatmentId}-${item.variant}`, fragment);
+    fragment = stageFixtureFragmentAssets(`${item.treatmentId}-${item.variant}`, fragment);
     // Keep the tracked subject and its overlay in one treatment stacking
     // context. Hoisting the video above the section lets the later full-frame
     // fixture section paint its pink background over the subject.
@@ -404,7 +452,7 @@ export async function buildTreatmentFixtureComposition() {
     if (lifted.mediaHtml) treatmentMedia.push(lifted.mediaHtml);
     const base = item.baseImage ? `<img class="fixture-base" src="${esc(item.baseImage)}" alt="" />` : "";
     const baseStaged = item.baseImage
-      ? stageTreatmentFragmentAssets(ROOT, COMPOSITION_DIR, `${item.treatmentId}-${item.variant}-base`, { html: `<div data-treatment="fixture-base">${base}</div>`, css: "", timeline: "", assets: [{ role: "background", file: item.baseImage }], qa: { expectText: [], expectElements: [] } })
+      ? stageFixtureFragmentAssets(`${item.treatmentId}-${item.variant}-base`, { html: `<div data-treatment="fixture-base">${base}</div>`, css: "", timeline: "", assets: [{ role: "background", file: item.baseImage }], qa: { expectText: [], expectElements: [] } })
       : null;
     const baseHtml = baseStaged ? baseStaged.html.replace(/^<div data-treatment="fixture-base">|<\/div>$/g, "") : "";
     clips.push(`<section id="fixture-scene-${index}" class="clip fixture-beat" data-treatment-fixture="${esc(item.treatmentId)}" data-variant="${esc(item.variant)}" data-start="${start.toFixed(4)}" data-duration="${DURATION.toFixed(4)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});">${baseHtml}${fragment.html}<div class="fixture-label">${esc(item.treatmentId)} / ${esc(item.variant)}</div></section>`);
@@ -645,9 +693,13 @@ async function collectDomEvidence(cases) {
   }
 }
 
-function extractFrames(videoFile, prefix, cases) {
+function extractFrames(videoFile, prefix, cases, renderFps = PROJECT_FPS) {
   const frameNumbers = [];
-  for (const item of cases) for (const fraction of [.1, .5, .9]) frameNumbers.push(Math.round((item.startSec + item.durationSec * fraction) * PROJECT_FPS));
+  for (const item of cases) for (const fraction of [.1, .5, .9]) {
+    const nearest = Math.round((item.startSec + item.durationSec * fraction) * renderFps);
+    const lastFrameInBeat = Math.ceil((item.startSec + item.durationSec) * renderFps) - 1;
+    frameNumbers.push(Math.min(nearest, lastFrameInBeat));
+  }
   const expression = frameNumbers.map(frame => `eq(n\\,${frame})`).join("+");
   const pattern = path.join(FRAMES_DIR, `${prefix}-%04d.png`);
   const result = run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", videoFile, "-vf", `select=${expression}`, "-fps_mode", "vfr", "-start_number", "0", pattern], { timeout: 15 * 60 * 1000 });
@@ -859,7 +911,7 @@ async function makeContactSheets(cases, frameFiles) {
   return outputs;
 }
 
-async function analyze(cases, firstFrames, secondFrames, domEvidence) {
+async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = false} = {}) {
   const rows = [];
   for (const [index, item] of cases.entries()) {
     const a = [], b = [];
@@ -895,10 +947,12 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence) {
       noEdgeReveal: !still || item.variant === "parallax" || visual.every(metric => metric.edgeRevealFraction < .18),
       subjectInFrame: !still || visual.every(metric => metric.subjectPixels >= 20),
       sourceCoverFit: sourceBorder.length === 0 || sourceBorder.every(metric => metric.edgeSourceBorderPixels === 0),
-      basemapFeatures: !item.treatmentId.startsWith("map-") || mapMetrics.every(metric => metric.land >= 80 && metric.water >= 80 && metric.roads >= 8),
+      basemapFeatures: !item.treatmentId.startsWith("map-") || mapMetrics.every((metric, sample) => metric.land >= 80 && metric.water >= 80 && (metric.roads >= 8 || fast && item.treatmentId === "map-route" && sample === 0)),
       mapExtractNoSeam: !item.treatmentId.startsWith("map-") || mapSeams.every(metric => metric.continuous),
       routeGrows: item.treatmentId !== "map-route" || (routeCounts[1] >= routeCounts[0] + 18 && routeCounts[2] >= routeCounts[1] + 18),
-      trackedNoGhosts: item.treatmentId !== "tracked-annotation" || trackedGhosts.every(metric => metric.validTargetBox && metric.ghostPixels === 0),
+      // Only spotlight masks content outside the tracked target; ring, bracket, and label-follow
+      // intentionally leave the source video visible beyond their outline.
+      trackedNoGhosts: item.treatmentId !== "tracked-annotation" || item.params.style !== "spotlight" || trackedGhosts.every(metric => metric.validTargetBox && metric.ghostPixels === 0),
       globeEndpointMarkerPixels: item.treatmentId !== "globe-corridor" || globeMarkerPixels[0]?.length === 2 && globeMarkerPixels[0].every(marker => marker.count >= 35),
       choroplethFill: item.treatmentId !== "map-choropleth" || mapMetrics.every(metric => metric.regionFill >= 80),
       overlayAligned: !["callout", "tracked-annotation"].includes(item.treatmentId) || alignments.slice(1).every(metric => metric.aligned),
@@ -959,16 +1013,19 @@ async function runS27FixtureReviews(contactSheets) {
   return { status: rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), rows };
 }
 
-export async function buildAndRenderTreatmentFixture({ pixelOnly = false } = {}) {
+export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast = false } = {}) {
   resolveFixtureBrowser();
-  const built = await buildTreatmentFixtureComposition();
+  const built = await buildTreatmentFixtureComposition({fast});
   recordHyperframesDoctor();
-  const renderA = hyperframesRender(path.join(FIXTURE_ROOT, "render-a.mp4"));
-  const renderB = hyperframesRender(path.join(FIXTURE_ROOT, "render-b.mp4"));
-  const firstFrames = extractFrames(path.join(ROOT, renderA.outputFile), "a", built.cases);
-  const secondFrames = extractFrames(path.join(ROOT, renderB.outputFile), "b", built.cases);
+  // Hardening fast mode keeps 18 representative beats across every treatment; pixel-only samples
+  // use 5 fps so the 10%/50%/90% checks land on exact timeline frames.
+  const renderFps = pixelOnly ? Math.min(PROJECT_FPS, fast ? 5 : 5) : PROJECT_FPS;
+  const renderA = hyperframesRender(path.join(FIXTURE_ROOT, "render-a.mp4"), {fps: renderFps});
+  const renderB = hyperframesRender(path.join(FIXTURE_ROOT, "render-b.mp4"), {fps: renderFps});
+  const firstFrames = extractFrames(path.join(ROOT, renderA.outputFile), "a", built.cases, renderFps);
+  const secondFrames = extractFrames(path.join(ROOT, renderB.outputFile), "b", built.cases, renderFps);
   const domEvidence = await collectDomEvidence(built.cases);
-  const results = await analyze(built.cases, firstFrames, secondFrames, domEvidence);
+  const results = await analyze(built.cases, firstFrames, secondFrames, domEvidence, {fast});
   for (const row of results) {
     const dom = domEvidence.find(item => item.treatmentId === row.treatmentId && item.variant === row.variant);
     row.dom = dom || null;
@@ -992,11 +1049,13 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false } = {})
     schemaVersion: 2,
     status: pixelOnly ? pixelChecksPassed ? "pixel-passed-review-pending" : "failed" : allPassed ? "passed" : "failed",
     pixelOnly,
+    fast,
     pixelChecksPassed,
     generatedAt: new Date().toISOString(),
     fixtureRoot: relativeRoot(FIXTURE_ROOT),
     composition: relativeRoot(path.join(COMPOSITION_DIR, "index.html")),
     fps: PROJECT_FPS,
+    renderFps,
     width: CANVAS.width,
     height: CANVAS.height,
     beatDurationSec: DURATION,

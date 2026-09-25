@@ -67,7 +67,7 @@ export const NICHE_SEMANTICS_REL = "build/config/niche_media_semantics.json";
 /**
  * Domain vocabulary for specialized media-plan strategies. Generic media planning deliberately
  * does not require this registry; a specialized strategy must opt into a niche vocabulary and
- * unknown niche identities fail closed rather than inheriting Grocery Verdict language.
+ * unknown niche identities fail closed rather than inheriting another channel?s language.
  */
 export function resolveMediaSemantics(root = process.cwd()) {
   const profile = loadProfile(root);

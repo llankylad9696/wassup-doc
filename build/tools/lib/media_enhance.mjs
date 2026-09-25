@@ -49,6 +49,7 @@ function derivativeSidecar(root, output, record) {
 export function enhanceStillSync({
   sourceFile, sourceWidth, sourceHeight, targetWidth, targetHeight, upscaleRatio, mediaKind = "image", generated = false,
   blackAndWhite = false, root = process.cwd(), outputFile, policy = loadMediaEnhancePolicy(root), realEsrganPath,
+  modelDirectory = path.join(rootPath(root), "build", "runtime", "tools", "models"),
   ffmpegPath, runner = spawnSync, originalRights = null, sourceUrl = null, provider = null,
 } = {}) {
   const startedAt = Date.now();
@@ -63,14 +64,14 @@ export function enhanceStillSync({
   if (!(Number(sourceWidth) > 0 && Number(sourceHeight) > 0)) throw new MediaEnhancementError("SOURCE_GEOMETRY_MISSING", "source dimensions are required for an exact derivative target");
   const esrgan = realEsrganPath || path.join(rootPath(root), "build", "runtime", "tools", process.platform === "win32" ? "realesrgan-ncnn-vulkan.exe" : "realesrgan-ncnn-vulkan");
   if (!fs.existsSync(esrgan) && !realEsrganPath) return { status: "unavailable", sourceFile: rel(root, source), sourceSha256, ratio, reason: "Real-ESRGAN portable binary is missing" };
-  const modelDirectory = path.join(rootPath(root), "build", "runtime", "tools", "models"), finalWidth = Math.max(1, Math.round(Number(targetWidth) || Number(sourceWidth) * ratio)), finalHeight = Math.max(1, Math.round(Number(targetHeight) || Number(sourceHeight) * ratio));
+  const modelRoot = path.resolve(modelDirectory), finalWidth = Math.max(1, Math.round(Number(targetWidth) || Number(sourceWidth) * ratio)), finalHeight = Math.max(1, Math.round(Number(targetHeight) || Number(sourceHeight) * ratio));
   const output = safeOutput(root, outputFile, policy.derivatives?.root || "build/runtime/media-cache/media-enhancement");
   const temporaryUpscale = path.join(os.tmpdir(), `w29-esrgan-${process.pid}-${crypto.randomBytes(5).toString("hex")}.png`);
-  const tile = Number(rules.tileSize || 128), cpuTile = Number(rules.cpuTileSize || 64), common = ["-i", source, "-o", temporaryUpscale, "-n", String(rules.model || "realesrgan-x4plus"), "-s", "4", "-t", String(tile), "-m", modelDirectory, "-g", String(rules.gpuId ?? 0)];
+  const tile = Number(rules.tileSize || 128), cpuTile = Number(rules.cpuTileSize || 64), common = ["-i", source, "-o", temporaryUpscale, "-n", String(rules.model || "realesrgan-x4plus"), "-s", "4", "-t", String(tile), "-m", modelRoot, "-g", String(rules.gpuId ?? 0)];
   let upscaleRun = run(esrgan, common, {}, runner), computeMode = "vulkan";
   if (upscaleRun.status !== 0 || !fs.existsSync(temporaryUpscale)) {
     fs.rmSync(temporaryUpscale, { force: true }); computeMode = "cpu-fallback";
-    upscaleRun = run(esrgan, ["-i", source, "-o", temporaryUpscale, "-n", String(rules.model || "realesrgan-x4plus"), "-s", "4", "-t", String(cpuTile), "-m", modelDirectory, "-g", String(rules.cpuGpuId ?? -1)], {}, runner);
+    upscaleRun = run(esrgan, ["-i", source, "-o", temporaryUpscale, "-n", String(rules.model || "realesrgan-x4plus"), "-s", "4", "-t", String(cpuTile), "-m", modelRoot, "-g", String(rules.cpuGpuId ?? -1)], {}, runner);
   }
   if (upscaleRun.status !== 0 || !fs.existsSync(temporaryUpscale)) { fs.rmSync(temporaryUpscale, { force: true }); return { status: "unavailable", sourceFile: rel(root, source), sourceSha256, ratio, reason: `Real-ESRGAN failed: ${text(upscaleRun.stderr).slice(-500) || `exit ${upscaleRun.status}`}`, computeMode }; }
   const finish = run(binary(root, ffmpegPath, "FFMPEG_PATH"), ["-v", "error", "-i", temporaryUpscale, "-vf", `scale=${finalWidth}:${finalHeight}:flags=lanczos${blackAndWhite ? ",format=gray" : ""}`, "-frames:v", "1", "-y", output], {}, runner);

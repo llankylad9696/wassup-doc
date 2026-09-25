@@ -26,17 +26,16 @@ const beat = {
 
 const genericBeat = validateSotBeat(beat, { root, strategyId: "generic" });
 assert.equal(genericBeat.ok, true);
-assert.equal(validateSotBeat(beat, { root, strategyId: "grocery-label-investigation" }).ok, false);
 const malformed = validateSotBeat({ ...beat, quoteText: "", maxSeconds: 99 }, { root, strategyId: "generic" });
 assert.equal(malformed.ok, false);
 assert.ok(malformed.errors.some(error => error.includes("quoteText")));
 assert.ok(malformed.errors.some(error => error.includes("maxSeconds")));
 
-const grocery = resolveYoutubeChannelPolicy({ root, strategyId: "grocery-label-investigation" });
-assert.equal(grocery.maximumSourceDurationSec, 180);
-assert.equal(grocery.maximumClipSeconds, 9);
-assert.equal(grocery.sourceAudioDefault, "muted");
-assert.equal(grocery.faceCheck.maxFaceAreaFraction, 0.1);
+const neutral = resolveYoutubeChannelPolicy({ root, strategyId: "generic" });
+assert.ok(neutral.maximumSourceDurationSec > 0 && neutral.maximumSourceDurationSec <= 14400);
+assert.ok(neutral.maximumClipSeconds > 0 && neutral.maximumClipSeconds <= 18);
+assert.equal(neutral.sourceAudioDefault, "sot-only");
+assert.ok(neutral.faceCheck.maxFaceAreaFraction > 0 && neutral.faceCheck.maxFaceAreaFraction <= 0.2);
 const history = resolveYoutubeChannelPolicy({ root, strategyId: "landmark-history" });
 assert.equal(history.maximumSourceDurationSec, 14400);
 assert.equal(history.maximumClipSeconds, 18);

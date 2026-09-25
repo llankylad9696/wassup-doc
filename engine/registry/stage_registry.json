@@ -6,7 +6,6 @@
     "sha256": "1c8eba8872242219078b1edb5a6e2138fd3a4d5f5c258dfe94352ab6ddda55f8"
   },
   "prototypeReadOnly": true,
-  "ep002Acceptance": "later-acceptance-only",
   "ownershipPolicy": {
     "mode": "exclusive",
     "ownerPathCoverage": "S01-S30",

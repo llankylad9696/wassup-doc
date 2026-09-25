@@ -21,9 +21,9 @@ import * as S09 from "../../engine/adapters/mappers/S09.mjs";
 import {resolveProjectIdentity} from "../../engine/runtime/engine_pipeline.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const NO_GROCERY = /\b(?:grocery|USDA|openFDA|food[- ]safety|packaged food|supermarket|bread aisle)\b/i;
+const SYNTHETIC_STRATEGY_IDS = {"space-explainer": "fixture-space-studies", "landmark-history": "fixture-place-history"};
 const briefingSource = fs.readFileSync(path.join(ROOT, "build", "tools", "briefing.mjs"), "utf8");
-assert.match(briefingSource, /profile\.format_id \|\| profile\.format \|\| format\.referenceClass/, "briefing format gives the active channel profile precedence over the Grocery FORMAT_DNA label");
+assert.match(briefingSource, /profile\.format_id \|\| profile\.format \|\| format\.referenceClass/, "briefing format gives the active channel profile precedence over the bootstrap FORMAT_DNA label");
 const structurePlannerSource = fs.readFileSync(path.join(ROOT, "build", "tools", "plan_structure.mjs"), "utf8");
 assert.match(structurePlannerSource, /domainStrategy\.sceneGrammar\?\.formatDnaFile/, "structure planning loads format grammar only through the selected domain strategy");
 const fixtureSeries = String.fromCharCode(57);
@@ -40,16 +40,22 @@ function copyConfigRoot(temp) {
   fs.cpSync(path.join(ROOT, "build", "style_profiles"), path.join(temp, "build", "style_profiles"), {recursive: true});
   fs.mkdirSync(path.join(temp, "build", "intelligence"), {recursive: true});
   fs.mkdirSync(path.join(temp, "production"), {recursive: true});
-  fs.writeFileSync(path.join(temp, "production", "FORMAT_DNA.json"), JSON.stringify({referenceClass: "US grocery avoid-list and safer-pick faceless longform"}));
+  fs.writeFileSync(path.join(temp, "production", "FORMAT_DNA.json"), JSON.stringify({referenceClass: "bootstrap format placeholder"}));
 }
 
 function prepareRoot(name, index) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), `wassup-channel-${name}-`));
   copyConfigRoot(temp);
+  const strategyFile = path.join(temp, "build", "config", "domain_strategies.json");
+  const strategyConfig = readJson(strategyFile);
+  const fixtureStrategy = SYNTHETIC_STRATEGY_IDS[name];
+  strategyConfig.strategies[fixtureStrategy] = {...strategyConfig.strategies[name], id: fixtureStrategy};
+  writeJson(strategyFile, strategyConfig);
   const fixtureDir = path.join(ROOT, "build", "fixtures", name);
   const profile = readJson(path.join(fixtureDir, "channel_profile.json"));
   const beats = readJson(path.join(fixtureDir, "beats.json"));
   const sources = readJson(path.join(fixtureDir, "sources.json"));
+  profile.domain_strategy = fixtureStrategy;
   const episode = episodeFor(index);
   assert.equal(beats.episode, episode, `${name} fixture beat identity must stay bound to its synthetic episode`);
   assert.equal(sources.episode, episode, `${name} fixture source identity must stay bound to its synthetic episode`);
@@ -88,8 +94,8 @@ function runOfflineMappers(channel) {
   const policyCtx = createEvidenceContext({root: temp, episode, head, identity, prior: {S06: {status: "succeeded"}}});
   const briefing = S07.mapInput(policyCtx);
   assert.equal(briefing.policy.channel, name);
-  assert.equal(briefing.policy.format, profile.format_id || profile.format, `${name} channel format outranks Grocery FORMAT_DNA.referenceClass`);
-  writeJson(path.join(temp, "build", "briefing_ack.json"), {ranAt: "2026-09-23T00:00:00.000Z", policy: {channel: name, audience: profile.audience.knowledge_level, format: "Grocery fallback label"}});
+  assert.equal(briefing.policy.format, profile.format_id || profile.format, `${name} channel format outranks the bootstrap FORMAT_DNA.referenceClass`);
+  writeJson(path.join(temp, "build", "briefing_ack.json"), {ranAt: "2026-09-23T00:00:00.000Z", policy: {channel: name, audience: profile.audience.knowledge_level, format: "bootstrap fallback label"}});
   const acknowledgedBriefing = S07.mapInput(policyCtx);
   assert.equal(acknowledgedBriefing.policy.format, profile.format_id || profile.format, `${name} channel format also outranks a stale producer briefing label`);
 
@@ -115,7 +121,7 @@ function runOfflineMappers(channel) {
       mustShow: beat.visualAnchors,
       mustAvoid: ["unrelated place or subject", "fabricated source text"],
       queryFamilies: beat.queryFamilies,
-      preferredProviders: profile.domain_strategy === "space-explainer"
+      preferredProviders: profile.domain_strategy === SYNTHETIC_STRATEGY_IDS["space-explainer"]
         ? ["nasa", "wikimedia", "nara", "loc"]
         : ["wikimedia", "loc", "europeana", "dpla"],
     };
@@ -153,19 +159,17 @@ function runOfflineMappers(channel) {
     contracts,
   };
   assert.equal(resolveProjectIdentity(temp), profile.channel_id);
-  assert.doesNotMatch(JSON.stringify(resolved), NO_GROCERY, `${name} resolved config/plan leaked Grocery vocabulary`);
-  assert.doesNotMatch(JSON.stringify(items.map(item => item.queryFamilies)), NO_GROCERY, `${name} query families leaked Grocery vocabulary`);
+  assert.equal(resolved.domain.id, profile.domain_strategy, `${name} resolution honors the test-owned synthetic strategy`);
   assert.ok(resolved.treatments.ids.includes("evidence-card"), `${name} must resolve the shared evidence-card treatment`);
   assert.ok(resolved.look.brand && resolved.look.grade && resolved.look.canvas.width > 0, `${name} must resolve a complete look profile`);
   return resolved;
 }
 
-const grocery = resolveDomainStrategy(ROOT);
-assert.equal(grocery.id, "grocery-label-investigation");
-assert.ok(grocery.relevance.stopwords.includes("food"));
-assert.ok(grocery.relevance.stopwords.includes("label"));
-assert.equal(resolveProjectIdentity(ROOT), "grocery-verdict");
-assert.ok(relevanceTerms("food label galaxy", {root: ROOT}).every(term => !["food", "label"].includes(term)));
+const baseProfile = readJson("build/intelligence/channel_profile.json");
+assert.equal(baseProfile.domain_strategy, null, "engine channel profile leaves domain identity unlocked");
+assert.equal(resolveDomainStrategy(ROOT).id, "generic");
+assert.equal(resolveProjectIdentity(ROOT), "channel-config");
+assert.ok(relevanceTerms("food label galaxy", {root: ROOT}).includes("food"), "shared tokenization must preserve legitimate subject terms");
 
 const results = [];
 const looks = [];
@@ -173,10 +177,10 @@ for (const [name, index] of [["space-explainer", 1], ["landmark-history", 2]]) {
   const channel = prepareRoot(name, index);
   try {
     const domain = resolveDomainStrategy(channel.temp);
-    assert.equal(domain.id, name);
+    assert.equal(domain.id, SYNTHETIC_STRATEGY_IDS[name]);
     assert.equal(domain.mediaPlanMode, "generic-v1");
     assert.ok(domain.options.preferredProviders.length > 0);
-    assert.ok(!domain.options.preferredProviders.some(provider => /usda|openfda/i.test(provider)));
+    assert.ok(domain.options.preferredProviders.length > 0);
     const resolved = runOfflineMappers(channel);
     looks.push(resolved.look);
     results.push({name, domain: domain.id, dominantStyle: resolved.style.profiles.dominant, beats: resolved.scriptShape.beats, allocations: resolved.mediaPlan.allocations.length});
@@ -189,6 +193,6 @@ assert.equal(new Set(looks.map(look => look.brand)).size, 2, "synthetic channels
 assert.equal(new Set(looks.map(look => look.grade)).size, 2, "synthetic channels must have distinct grades");
 assert.equal(looks[0].textureOverlay, "dust-particles");
 assert.equal(looks[1].textureOverlay, "film-grain-paper");
-assert.notDeepEqual(looks[0].typography, looks[1].typography, "synthetic channels must not share Grocery typography");
+assert.notDeepEqual(looks[0].typography, looks[1].typography, "synthetic channels must retain distinct typography");
 
-console.log(`test_channel_portability: PASS (${results.map(row => `${row.name} -> ${row.domain}/${row.dominantStyle}, ${row.beats} beats/${row.allocations} allocations`).join("; ")}; grocery compatibility retained)`);
+console.log(`test_channel_portability: PASS (${results.map(row => `${row.name} -> ${row.domain}/${row.dominantStyle}, ${row.beats} beats/${row.allocations} allocations`).join("; ")}; synthetic strategies isolated)`);

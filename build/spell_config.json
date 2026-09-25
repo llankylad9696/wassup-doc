@@ -1,14 +1,25 @@
 {
-  "langs": ["en"],
+  "langs": [
+    "en"
+  ],
   "ignore": [
-    "Grocery", "Verdict", "USDA", "FDA", "FSIS", "FoodData", "YouTube",
-    "vidIQ", "Pexels", "Pixabay", "Unsplash", "OpenFoodFacts", "Walmart",
-    "Kroger", "Aldi", "Costco", "Trader", "Joe's", "Whole", "Foods",
-    "Kikkoman", "Barilla", "Quaker", "Folgers", "McCormick", "Nescafe",
-    "shrinkflation", "SFX", "LUFS", "HyperFrames", "DMSans", "Grotesk",
-    "Boboli", "DATEM", "Entenmann", "Glyphosate", "Grupo", "Oroweat",
-    "Paediatrics", "Pepperidge", "Sorbic", "Strohmann", "ascorbic",
-    "differentiator", "lactylate", "monoglycerides", "propionate",
-    "stearoyl", "unpreserved", "Thomas'"
+    "FDA",
+    "YouTube",
+    "vidIQ",
+    "Pexels",
+    "Pixabay",
+    "Unsplash",
+    "SFX",
+    "LUFS",
+    "HyperFrames",
+    "DMSans",
+    "Grotesk",
+    "Paediatrics",
+    "differentiator",
+    "AI33",
+    "Openverse",
+    "Internet Archive",
+    "Wikimedia",
+    "Creative Commons"
   ]
 }

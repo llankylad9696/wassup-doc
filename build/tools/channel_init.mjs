@@ -112,7 +112,6 @@ function canonicalFormat(engineRoot, requested) {
 function styleMix(domainId) {
   if (domainId === "space-explainer") return { science_tech: 0.7, documentary: 0.3 };
   if (domainId === "landmark-history") return { documentary: 1 };
-  if (domainId === "grocery-label-investigation") return { consumer_investigation: 0.7, documentary: 0.3 };
   return { documentary: 1 };
 }
 
@@ -189,7 +188,7 @@ export function clearCopiedState(root) {
     "build/storyboard", "build/semantic_qa", "build/audit_pass.json", "build/visual_qa_pass.json", "build/final_media_pass.json", "build/youtube_meta_pass.json",
     "build/intake", "build/drafts", "build/analytics", "build/task_cache", "build/_archive", "build/repair_briefs", "build/analysis",
     "assets/history", "assets/generated", "assets/openmedia", "assets/audio", "assets/TH_Converted.mp3", "research/competitors", "research/reference_videos", "research/niche_evidence",
-    "research/COMPETITOR_AUDIT.md", "research/VIDIQ_SNAPSHOT.md", "research/grocery_queries.example.json",
+    "research/COMPETITOR_AUDIT.md", "research/VIDIQ_SNAPSHOT.md", "research/evidence_queries.example.json",
   ]) removeRelative(root, relative);
   // Worktrees inherit a small set of tracked engine/control evidence below build/runtime.
   // Clear disposable runtime products, but never sweep tracked engine state as if it were an

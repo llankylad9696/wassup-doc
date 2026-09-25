@@ -329,7 +329,6 @@ check("a YouTube pick carries the transformative-use and face-check burden, with
   };
 
   for (const fixture of [
-    { strategyId: "grocery-label-investigation", expectedMaximumClipSeconds: 9 },
     { strategyId: "engineering-megaprojects", expectedMaximumClipSeconds: 15 },
     { strategyId: "landmark-history", expectedMaximumClipSeconds: null },
   ]) {
@@ -459,10 +458,10 @@ check("ledger: action and allocation-duration context invalidate a verdict", () 
 check("ledger: exact media with a different channel prompt is a cache miss",()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"ledger-channel-context-"));
   const base={provider:"pexels",providerId:"shared-clip",contentSha256:"9".repeat(64),mediaType:"video"};
-  const groceryPrompt=crypto.createHash("sha256").update("Grocery Verdict senior audience, neutral investigative tone").digest("hex");
+  const channelPrompt=crypto.createHash("sha256").update("Archival documentary audience, neutral investigative tone").digest("hex");
   const technologyPrompt=crypto.createHash("sha256").update("Technology channel expert audience, analytical systems tone").digest("hex");
-  recordLedgerVerdict(root,{...base,reviewInputSha256:groceryPrompt,verdict:{selection:{}},episodeId:"channel-a",authoredBy:{provider:"google",model:"gemini-review"}});
-  assert.ok(lookupLedgerVerdict(root,{...base,reviewInputSha256:groceryPrompt}));
+  recordLedgerVerdict(root,{...base,reviewInputSha256:channelPrompt,verdict:{selection:{}},episodeId:"channel-a",authoredBy:{provider:"google",model:"gemini-review"}});
+  assert.ok(lookupLedgerVerdict(root,{...base,reviewInputSha256:channelPrompt}));
   assert.equal(lookupLedgerVerdict(root,{...base,reviewInputSha256:technologyPrompt}),null,"a verdict crossed channel-specific prompt identity");
 });
 
@@ -711,7 +710,7 @@ check("no consumer re-derives action-required status from mediaType", () => {
         `${relative}:${index + 1} decides an action requirement from mediaType without consuming actionRequirement.mode`);
     });
   }
-  const planner = fs.readFileSync(path.join(TOOLS, "author_grocery_media_plan.mjs"), "utf8");
+  const planner = fs.readFileSync(path.join(TOOLS, "author_media_plan_generic.mjs"), "utf8");
   assert.ok(!/PHYSICAL_ACTION_VERBS/.test(planner),
     "the narration analysis must live only in lib/action_intent.mjs, never be copied back into a consumer");
 });

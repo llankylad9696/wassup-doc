@@ -9,7 +9,7 @@ Claude and Codex, for every channel on this pipeline.
 The previous version already asked for dates, locations, "geography/map", and
 "scale, comparison". `beats.json` had nowhere to put any of it: every typed entity
 collapsed into `visualAnchors`, a flat array of search phrases
-(`["Wonder Bread package", "grocery store bread aisle shelf"]`). The information was
+(`["Apollo 11 mission report", "NASA launch archive photograph"]`). The information was
 specified and then discarded by the schema.
 
 Two measured consequences:
@@ -63,6 +63,36 @@ For each narration beat, provide:
 - Pronunciations for names, places, acronyms, foreign phrases, and archival quotations.
 - Editorial risk: disputed fact, graphic imagery, reenactment risk, anachronism risk,
   or missing primary evidence.
+
+## Spoken words and non-spoken annotations
+
+`narration.txt` and every `beats[].narration` value are spoken dialogue. Write every
+number, ordinal, time, fraction, range, currency, measurement, abbreviation, and symbol
+as the words the narrator should say. S06 rejects digits, currency/percent/degree
+symbols, ampersands, slashes, tildes, plus/minus signs, numeric ranges, configured
+abbreviations, and ambiguous Roman numerals in names. Its diagnostic includes the source
+line and a deterministic wording suggestion; it never rewrites the script. The TTS
+entrypoint applies the same check to all text it sends, including dialogue input.
+
+Use the existing beat shape to separate speech from visual intent: `narration` is the
+only spoken field. `visualAnchors`, `queryFamilies`, `anchors`, `claims`, and optional
+`visualIntent` or `onScreenText` fields are non-spoken production data and may retain
+notation intended for a graphic. In `script.md`, unlabelled prose is spoken; put a
+non-spoken line under an explicit `VISUAL:`, `VISUAL INTENT:`, or `ON-SCREEN:` label.
+Keep those annotations out of `narration.txt` and `beats[].narration`. A `VISUAL:` or
+`ON-SCREEN:` line in a file passed directly to TTS is spoken input and is checked like
+every other line.
+
+The converter is suggestion-only: authors review and edit the words themselves. It
+supports `en-US` and `en-GB` number wording. For a name that AI33 pronounces incorrectly,
+create a channel-specific AI33 v3 dictionary with its `from`/`to` rules and configure
+that channel's `narration_profile.json` `pronunciationDictionaryId`; the narration text
+stays unchanged.
+
+The default abbreviation list can be extended per channel with
+`spokenTextAbbreviations: [{"abbreviation":"HQ.","expansion":"headquarters"}]` in
+`channel_profile.json` for S06 and `narration_profile.json` for TTS. An explicit list may
+also be passed to `validateSpokenText` or `validateScriptPackage` by local callers.
 
 ## `claims` — structured facts the system can draw
 

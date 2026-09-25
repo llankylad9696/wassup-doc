@@ -1,8 +1,9 @@
 {
-  "status": "locked",
-  "voiceId": "supplied-narration-grocery-verdict",
-  "voiceName": "Grocery Verdict supplied narration",
+  "schemaVersion": 1,
+  "status": "unlocked",
+  "voiceId": null,
+  "voiceName": null,
   "language": "en-US",
-  "source": "user-supplied MP3",
-  "notes": "Episode narration is supplied as the authoritative voice track; AI33/Suno is used for music only."
+  "source": "channel bootstrap",
+  "notes": "Select and independently lock the channel voice before production."
 }

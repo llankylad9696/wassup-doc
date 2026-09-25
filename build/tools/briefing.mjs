@@ -53,7 +53,7 @@ const H = (t) => console.log(`\n━━━ ${t} ━━━`);
 
 // CHANNEL PROFILE + CREATIVE CONTRACT
 // The profile carries project/channel/audience/format choices as runtime data. S07 resolves those inputs
-// into one deterministic contract for downstream creative tools instead of baking Grocery/documentary
+// into one deterministic contract for downstream creative tools instead of baking channel-specific
 // assumptions into universal source. Unknown explicit styles fail closed; no silent default is allowed.
 let resolvedCreativeContract = null;
 {

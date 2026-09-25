@@ -201,7 +201,7 @@ export async function diagnoseWithOpenCode({root=process.cwd(),contract,files,bo
     // This caller merely supplies an isolated evidence packet; it never discovers or launches an
     // external worker CLI and it never accepts a worker-suggested source path.
     fs.writeFileSync(input,`${JSON.stringify({contract,files,stage:boundary?.boundary?.id||null,failure,result},null,2)}\n`);
-    const child=spawn(process.execPath,[path.join(root,"build/tools/phase35_worker_bridge.mjs"),"--findings",input,"--output",output,"--mode","plan"],{cwd:root,encoding:"utf8",windowsHide:true,shell:false});
+    const child=spawn(process.execPath,[path.join(root,"build/tools/episode_diagnosis_bridge.mjs"),"--findings",input,"--output",output,"--mode","plan"],{cwd:root,encoding:"utf8",windowsHide:true,shell:false});
     if(child.status!==0) return {ok:false,reason:`local Luna diagnosis bridge failed: ${String(child.stderr||child.stdout||"unknown failure").trim()}`};
     const diagnosis=JSON.parse(fs.readFileSync(output,"utf8"));
     return diagnosis.status === "deferred-rate-limit" ? {ok:false,status:"deferred-rate-limit",nextEligibleAt:diagnosis.nextEligibleAt||null,diagnosis} : {ok:diagnosis.ok!==false,diagnosis};

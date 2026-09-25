@@ -59,7 +59,7 @@ for (const ch of chapters) {
   for (const m of text.matchAll(/(?<![A-Za-zÄÖÜäöüß])[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß’'-]{2,}(?![A-Za-zÄÖÜäöüß])/g)) {
     const w = m[0].replace(/[’']s$/, "").replace(/-$/, "");
     if (/\d/.test(w)) continue;
-    if (/^[A-ZÄÖÜ]{2,4}$/.test(w)) continue;              // short acronyms (BLS, YOY, USDA);
+    if (/^[A-ZÄÖÜ]{2,4}$/.test(w)) continue;              // short acronyms (BLS, YOY, IMF);
                                                           // longer ALL-CAPS (kick text) still checked lowercased
     if (ignore.has(w.toLowerCase())) continue;
     // hyphenated compounds pass if every part is known (shelf-stable, year-old)

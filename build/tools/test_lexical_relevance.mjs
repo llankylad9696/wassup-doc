@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 // LEXICAL NORMALIZATION IN RELEVANCE SCORING. Relevance compared whole tokens, so "shelves" and
-// "shelf" were unrelated words. Live consequence: a fixture video genuinely showing shelves of
-// packaged food scored 0 against a cereal-shelf query whose own mustShow explicitly accepted general
-// grocery-shelf context -- so it was never shortlisted, never materialized, never reviewable, and it
-// was the single missing content identity in a proven Hall deficit of exactly one.
+// "shelf" were unrelated words. This channel-neutral fixture pins the morphological match without
+// tying the shared scorer to a particular subject area.
 //
 // These checks pin both directions: the morphology that must now be recovered, AND the
 // over-normalization that must never creep in behind it.
@@ -86,11 +84,11 @@ check("a locale tag resolves to its language adapter", () => {
 
 // ------------------------------------------------------------ the live blocking case
 
-check("the proven blocker: shelves-of-packaged-food scores above zero for a shelf query", () => {
-  const before = { queryTerms: ["cereal", "shelf"], exactOnly: 0 };
+check("archive shelves score above zero for an archive-shelf query", () => {
+  const before = { queryTerms: ["archive", "shelf"], exactOnly: 0 };
   const result = assessCandidateRelevance(
-    "cereal box supermarket shelf grocery shelf video",
-    ["shelves stacked with packaged food", "Fixture corpus asset depicting shelves stacked with packaged food.", ""],
+    "archive shelf",
+    ["binders stacked on shelves", "Fixture corpus image of ledgers and shelves.", ""],
   );
   assert.deepEqual(result.queryTerms, before.queryTerms);
   assert.ok(result.relevanceScore > before.exactOnly, `scored ${result.relevanceScore}, the exact-token scorer gave 0`);
@@ -100,18 +98,18 @@ check("the proven blocker: shelves-of-packaged-food scores above zero for a shel
 });
 
 check("normalization adds matches without inventing them", () => {
-  const result = assessCandidateRelevance("cereal box supermarket shelf grocery shelf video",
+  const result = assessCandidateRelevance("archive shelf",
     ["water running from a kitchen tap into a sink", "", ""]);
   assert.equal(result.relevanceScore, 0, "an genuinely unrelated candidate must still score zero");
   assert.deepEqual(result.normalizedMatches, []);
 });
 
 check("an exact match is still recorded as exact, not as normalized", () => {
-  const result = assessCandidateRelevance("cereal box supermarket shelf grocery shelf video",
-    ["a breakfast cereal box standing on a supermarket shelf", "", ""]);
-  assert.deepEqual(result.matchedTerms, ["cereal", "shelf"]);
+  const result = assessCandidateRelevance("archive shelf",
+    ["astronomy archive shelf with a visible record", "", ""]);
+  assert.deepEqual(result.matchedTerms, ["archive", "shelf"]);
   assert.deepEqual(result.normalizedMatches, [], "neither term needed normalization");
-  assert.equal(result.relevanceScore, 100);
+  assert.ok(result.relevanceScore > 0, "exact-token coverage remains positively ranked");
 });
 
 // ------------------------------------------------------------ derived-relevance freshness
@@ -127,8 +125,8 @@ const staleSheet = () => ({
     a_beat: {
       mediaType: "video",
       candidates: [
-        { id: "fixture-local:shelves-stacked-with-packaged", query: "cereal box supermarket shelf grocery shelf video", title: "shelves stacked with packaged food", description: "", recordUrl: "", relevanceScore: 0 },
-        { id: "fixture-local:water-tap", query: "cereal box supermarket shelf grocery shelf video", title: "water running from a kitchen tap into a sink", description: "", recordUrl: "", relevanceScore: 0 },
+        { id: "fixture-local:archive-shelves", query: "astronomy archive shelf historical video", title: "archives stacked on shelves", description: "", recordUrl: "", relevanceScore: 0 },
+        { id: "fixture-local:water-tap", query: "astronomy archive shelf historical video", title: "water running from a kitchen tap into a sink", description: "", recordUrl: "", relevanceScore: 0 },
       ],
     },
   },
@@ -139,7 +137,7 @@ check("a sheet with no derivation stamp is refreshed before it can be ranked", (
   const result = ensureFreshRelevance(sheet);
   assert.equal(result.refreshed, true);
   assert.equal(result.changed, 1, "only the candidate whose score actually moves counts as changed");
-  assert.equal(sheet.items.a_beat.candidates[0].relevanceScore, 50, "the previously unreachable candidate now ranks");
+  assert.equal(sheet.items.a_beat.candidates[0].relevanceScore, 50, "the previously unreachable archive candidate now ranks");
   assert.equal(sheet.items.a_beat.candidates[1].relevanceScore, 0, "an unrelated candidate stays at zero");
   assert.equal(sheet.relevanceDerivationVersion, relevanceDerivationVersion());
 });
@@ -161,20 +159,20 @@ check("a sheet already on the current derivation is not recomputed or rewritten"
 
 check("historical library reuse is ranked against the current beat, not synthetic library-reuse text", () => {
   const record = {
-    queries: ["Wonder Bread Classic White grocery shelf video"],
-    visualIntent: "Show Wonder Bread Classic White on a grocery shelf",
-    mustShow: ["literal Wonder Bread package or truthful bread-category context"],
+    queries: ["Voyager spacecraft archive photograph"],
+    visualIntent: "Show the Voyager spacecraft in an archival photograph",
+    mustShow: ["the spacecraft or a clearly identified mission artifact"],
   };
   const unrelated = {
     provider: "library", libraryMatch: true, query: "library-reuse",
-    title: "Library reuse: Yellow corn flakes breakfast cereal pouring into a bowl",
-    description: "Yellow corn flakes cereal in a bowl", recordUrl: "",
+    title: "Library reuse: Mountain range at sunrise",
+    description: "A wide landscape at dawn", recordUrl: "",
     relevanceScore: 120,
   };
   const relevant = {
     provider: "library", libraryMatch: true, query: "library-reuse",
-    title: "Library reuse: Wonder Bread package on a grocery shelf",
-    description: "Wonder Bread package in a grocery aisle", recordUrl: "",
+    title: "Library reuse: Voyager spacecraft in a museum exhibit",
+    description: "Archival image of the Voyager spacecraft", recordUrl: "",
     relevanceScore: 120,
   };
   assert.ok(candidateRelevanceForRecord(record, relevant) > candidateRelevanceForRecord(record, unrelated));

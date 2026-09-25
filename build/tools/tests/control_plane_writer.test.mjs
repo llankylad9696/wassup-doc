@@ -43,7 +43,7 @@ try {
       change("build/runtime/build1_authority.json", text(authority)),
       change("AGENTS.md", "C0 fixture governance\n"),
     ],
-    ep002Unchanged: { status: "verified", aggregateSha256: "fixture-ep002-preimage" },
+    episodeStateUnchanged: { status: "verified", aggregateSha256: "fixture-episode-preimage" },
     transactionId: "c0-fixture-transaction",
   });
   assert.equal(result.transaction.status, "committed");

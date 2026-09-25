@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "reviewedAt": "2026-09-24",
+  "reviewedAt": "2026-09-25",
   "policy": "A provider is not production-ready merely because a key exists. Its official or provider-supplied documentation, live authentication, response envelope, pagination, direct-media path, rate limits, attribution, and rights behavior must be represented by the executable contract and probe.",
   "sharedFixes": [
     {
@@ -42,7 +42,7 @@
       "specSha256": "1040cf69f2e50d70c12ea9b691431923a6bb0eafd153166ecb27dff9dbfc369f",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -61,7 +61,7 @@
         {
           "url": "https://www.mediawiki.org/wiki/API:Search",
           "kind": "documentation",
-          "sha256": "7dfe1256adf86ce2dc4ab4c0831ff4d8d3b70d85db22b1fb2984c431fda8f28c",
+          "sha256": "3c07a624cbfdc68f432a38bbf9fb7ada1ec6d5b74116131c5763caf53ce1dc63",
           "status": "fetched"
         }
       ]
@@ -86,7 +86,7 @@
       "specSha256": "1040cf69f2e50d70c12ea9b691431923a6bb0eafd153166ecb27dff9dbfc369f",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -134,7 +134,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T17:48:42.831Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W33-ARCH",
       "knownBlocks": [],
       "canary": {
@@ -161,7 +161,7 @@
         "host": "www.loc.gov",
         "hostClass": "loc-json",
         "reason": "html-challenge",
-        "until": "2026-09-24T18:44:58.658Z"
+        "until": "2026-09-25T07:52:52.818Z"
       }
     },
     "europeana": {
@@ -188,7 +188,7 @@
       "specSha256": "bc13f08b6cbc8a3b73b7b5f198e79f0963dfbf7271bafc622ad7155add94dabe",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -213,7 +213,7 @@
         {
           "url": "https://europeana.atlassian.net/wiki/spaces/EF/pages/2385739812/Search+API+Documentation",
           "kind": "documentation",
-          "sha256": "9ea7e8a37282daa58f6643ef1cfc8add0b570f3a66ec2788417723130f7806ab",
+          "sha256": "43f28d5415167868ad92a67b565858d805158bc6199a376700d11806ff9ab926",
           "status": "fetched"
         }
       ]
@@ -241,7 +241,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
@@ -296,7 +296,7 @@
       "specSha256": "33c41cf442ecb97471074b177631ace207702e9328068fb3f27deb51026adfe6",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -315,7 +315,7 @@
         {
           "url": "https://archive.org/advancedsearch.php",
           "kind": "documentation",
-          "sha256": "5224c09cde52ca155535296b9d68cb08d0f126bbd86c8213f614bb5e7f68e9cd",
+          "sha256": "bcd34b428e058b0d2c77c80376c285bb2deddc9f4ae322ac79791f5e684916d7",
           "status": "fetched"
         }
       ]
@@ -343,7 +343,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
@@ -402,7 +402,7 @@
       "specSha256": "d45971ec7f6fa8bd1d4b6d6dc187768d8a76eb13a0171c13e1b7b7ddcb8ceb57",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -423,7 +423,7 @@
         {
           "url": "https://www.archives.gov/research/catalog/help/api",
           "kind": "documentation",
-          "sha256": "d45971ec7f6fa8bd1d4b6d6dc187768d8a76eb13a0171c13e1b7b7ddcb8ceb57",
+          "sha256": "949f13975a93c2b9e0f97d909c4892a1f699b1afe773975cc58fcc34fae627cf",
           "status": "fetched"
         }
       ]
@@ -463,18 +463,27 @@
         "2026-09-24 full-package smoke: free-to-use indexed 2,610 records and stereographs indexed 39,532; Sanborn's 86,352,964-byte metadata object range-GET returned 206 but full transfers timed out at 90s and 240s; report package unavailable and do not retry more than weekly",
         "2026-09-24 tile smoke: five full-resolution tile.loc.gov GETs returned 200 image/jpeg and JPEG magic bytes; one candidate transport failed before a response"
       ],
-      "verifiedAt": "2026-09-24T17:48:42.831Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W33-ARCH",
       "knownBlocks": [],
       "specUrl": null,
       "specSha256": null,
       "changelogUrl": null,
-      "statusUrl": null
+      "statusUrl": null,
+      "sourceHashes": [
+        {
+          "url": "https://data.labs.loc.gov/packages/",
+          "kind": "documentation",
+          "sha256": "388d4d9cf5a29cbceb2d31619fd897034185afa261c4c4ce1d5da88c317421c8",
+          "status": "fetched"
+        }
+      ]
     },
     "noaa-photo": {
       "status": "challenge-no-documented-alternative",
       "docs": [
-        "https://www.photolib.noaa.gov/"
+        "https://www.photolib.noaa.gov/",
+        "https://www.noaa.gov/digital-library"
       ],
       "rules": [
         "keyless public search",
@@ -489,7 +498,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "challenge-no-documented-alternative"
@@ -498,9 +507,14 @@
       "canary": {
         "request": {
           "method": "GET",
-          "url": "https://www.noaa.gov/digital-library"
+          "url": "https://www.photolib.noaa.gov/search?_format=json&search_api_fulltext=deep%20sea&page=0&items_per_page=1"
         },
-        "assertions": []
+        "assertions": [
+          {
+            "path": "results",
+            "type": "array"
+          }
+        ]
       },
       "sourceHashes": [
         {
@@ -530,7 +544,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "challenge-no-documented-alternative"
@@ -550,7 +564,7 @@
       },
       "sourceHashes": [
         {
-          "url": "https://www.sciencebase.gov/catalog/",
+          "url": "https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services",
           "kind": "documentation",
           "sha256": null,
           "status": "blocked"
@@ -576,7 +590,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
@@ -586,7 +600,15 @@
         "reason": "pending-v3-key-and-fixture-validation",
         "request": null,
         "assertions": []
-      }
+      },
+      "sourceHashes": [
+        {
+          "url": "https://trove.nla.gov.au/about/create-something/using-api",
+          "kind": "documentation",
+          "sha256": "e95559590c9a2d6f8e45e0a324fea49c5976067b2670fb361c78bfceb2418d55",
+          "status": "fetched"
+        }
+      ]
     },
     "openverse": {
       "status": "healthy",
@@ -611,7 +633,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
@@ -667,7 +689,7 @@
       "specSha256": "e08642be399c41a267d0be0177e50f3b6789ef7d57c332727d87782f583cdd49",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -718,7 +740,7 @@
       "specSha256": "f48eb4ccf6a52c83f7a8e6990bca4e8fd9138403aeefb7f47bde5906baa44839",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -765,7 +787,7 @@
       "specSha256": "e3051581254645e36e480c5e6f210d3b488863ddd9ea24b7a2bdfb334b54f08a",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -784,7 +806,7 @@
         {
           "url": "https://docs.github.com/en/rest/git/trees",
           "kind": "documentation",
-          "sha256": "d6eb98f50966d8216d55c7103e9871066ccd769cb24f80f7fe8e2a5c9e5f9cf8",
+          "sha256": "7b86176fdefab5ca6863f43b3fc96c4f0c045df87943b461308ff3b48aa507a7",
           "status": "fetched"
         }
       ]
@@ -809,7 +831,7 @@
       "specSha256": "d1e9a2db970e14990d311ab25d762dea2748a962aa29f1c04599a598991710ad",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -854,7 +876,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
@@ -907,7 +929,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
@@ -934,7 +956,7 @@
         {
           "url": "https://pixabay.com/api/docs/",
           "kind": "documentation",
-          "sha256": "507f3711f4e5f13884d4f6962632c59fb724a68f1558f442b7100e7ee30961c0",
+          "sha256": "85179c45aa96f131ee602b6ec0c33d2610dfdde8b03040ac51a37b2e99412e33",
           "status": "fetched"
         }
       ]
@@ -967,7 +989,7 @@
       "specSha256": "9e73a9ae253060a41e107a8507cfbdf0123897294f6deb0de8daab5e7ee1c1b6",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -989,7 +1011,7 @@
         {
           "url": "https://unsplash.com/documentation",
           "kind": "documentation",
-          "sha256": "92fd504fa837e8ff02b0f86869320840a1b1ce70987a8b5965b75b35fea2f1b9",
+          "sha256": "f01b32cae01e42daef3ca9360511af1053f5561385c3bdceb0e65dfb4c640ed7",
           "status": "fetched"
         }
       ]
@@ -1019,7 +1041,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
@@ -1065,7 +1087,7 @@
       "specSha256": "66ccc993da6804ee63dfbc45a2ed27c47963039ab701eff020eff372026e1bf1",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -1091,7 +1113,7 @@
         {
           "url": "https://docs.brandfetch.com/reference/brand-api",
           "kind": "documentation",
-          "sha256": "fd74a877674c487e750a946fe8385704b8a0945c8224711afa612d8e87c23454",
+          "sha256": "b50e538aef749f0fd17592c975fb0f67d9d2c2082c817a9ac7ed411e4b4817ae",
           "status": "fetched"
         }
       ]
@@ -1116,7 +1138,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
         "provider-blocked-bot-challenge"
@@ -1170,7 +1192,7 @@
       "specSha256": "9d23b539578ab65b1ab10d066956b61bceb3de9a1ded6ff69da2d361cdb48c83",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -1191,7 +1213,7 @@
         {
           "url": "https://github.com/yt-dlp/yt-dlp",
           "kind": "documentation",
-          "sha256": "982b81b22550f711452c75b49c99e66085ab7da9a60ece93dbf419af37e24ab9",
+          "sha256": "0f6dba233623310fd8e99ec4b6b08c7b2897bc8607ac25442b38aef5538d5dce",
           "status": "fetched"
         }
       ]
@@ -1215,7 +1237,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -1271,7 +1293,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": []
     },
@@ -1302,7 +1324,7 @@
       "specSha256": "ec25d359f8637361fee56e71a9cd5fd3c6f506b9dea2ba0a98d98101948e50d7",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "canary": {
         "enabled": false,
@@ -1354,17 +1376,17 @@
         "VERIFIED EXACT FREE-TIER LIMITS for gemini-3.6-flash (2026-07-27, read directly from the account's own AI Studio rate-limit dashboard -- NOT the public docs, which do not publish exact numbers): RPM 5, TPM 250,000, RPD 20. The 20-per-day figure is the SAME '20' that appears in every observed 429 message (\"generate_content_free_tier_requests, limit: 20\") -- confirming the cap is a genuine 20 requests/DAY ceiling, not a per-minute burst quota as first assumed. User-supplied figures of 15 RPM / 1,500 RPD (quoted from generic Gemini API docs, not this account's dashboard) do NOT apply to gemini-3.6-flash on this account/tier -- always trust the account dashboard over generic published tier tables when they disagree.",
         "RATE LIMIT INCIDENT HISTORY (2026-07-27, three data points, now fully explained by the 20 RPD figure above): (1) a burst of ~12 rapid-fire calls hit 429 with short retry-after hints (2-58s) and a follow-up call ~1-2 hours later succeeded -- consistent with the day's 20-request budget not yet being exhausted at that point. (2) A later 15-clip run hit sustained 429s with Retry-After CLIMBING (13s->69s+) -- the day's 20 had been spent. (3) A second run on a supposedly separate API key hit the identical exhaustion immediately, because both keys share the same Default Gemini Project's quota. No amount of pacing/backoff fixes an exhausted daily cap; only waiting for the next day's reset (or genuinely provisioning a separate billed GCP project) works. The production path (llm_client.mjs -> lib/http.mjs requestJson) ALREADY has correct 429/Retry-After backoff -- ad hoc research scripts that called the Gemini REST API directly with raw fetch() bypassed that shared retry logic and initially misdiagnosed these as a per-minute burst. Any future ad hoc Gemini call outside the gated task-routing system must go through requestJson, never raw fetch, or it loses this protection. For any workload needing more than ~20 gemini-3.6-flash calls/day, either request a paid-tier quota increase for this project or spread calls across multiple days."
       ],
-      "specSha256": "c5c8dc73eba5f7baa312a6537e2e743eab7e708f114fa8bd96cecd29534dbc88",
+      "specSha256": "0d77decd61e8c2cb772fe8003a98078dd33e37a59a8155952a1505c3a2e9c4b3",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "sourceHashes": [
         {
           "url": "https://generativelanguage.googleapis.com/$discovery/rest?version=v1beta",
           "kind": "spec",
-          "sha256": "c5c8dc73eba5f7baa312a6537e2e743eab7e708f114fa8bd96cecd29534dbc88",
+          "sha256": "0d77decd61e8c2cb772fe8003a98078dd33e37a59a8155952a1505c3a2e9c4b3",
           "status": "fetched"
         }
       ]
@@ -1390,7 +1412,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [],
       "canary": {
@@ -1437,7 +1459,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: Authorization: Bearer AGENT_SPACE_API_KEY"
@@ -1461,7 +1483,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: Authorization: Bearer AGENTROUTER_API_KEY",
@@ -1498,7 +1520,7 @@
       "specSha256": "fc4dafca45e63c74781cf29a04bcba137c07f8963ac81f78b891acbf89977c36",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: Authorization: Bearer ALIBABA_DASHSCOPE_API_KEY",
@@ -1514,7 +1536,7 @@
         {
           "url": "https://www.alibabacloud.com/help/en/model-studio/",
           "kind": "documentation",
-          "sha256": "392c6b87042730e1190367113471dd1d6b86689a789dd824e62271129eef82e1",
+          "sha256": "6427723fb6094586d02d3ba91f93e641497f26d0e1a7cd2184e032057b0168d6",
           "status": "fetched"
         }
       ],
@@ -1537,10 +1559,10 @@
         "https://www.assemblyai.com/docs/api-reference/transcripts/submit",
         "https://www.assemblyai.com/docs/api-reference/transcripts/get"
       ],
-      "specSha256": "1e00945855ca15528d6caa3a336241d777ebff2d86fe05f4e8976fc790c9ab27",
+      "specSha256": "aad58c85ffd54bc0696e0f4c130d2b3055adee4cd163d5ab50610e444a60f3db",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: Authorization: API key"
@@ -1550,11 +1572,11 @@
         {
           "url": "https://www.assemblyai.com/docs/api-reference",
           "kind": "spec",
-          "sha256": "1e00945855ca15528d6caa3a336241d777ebff2d86fe05f4e8976fc790c9ab27",
+          "sha256": "aad58c85ffd54bc0696e0f4c130d2b3055adee4cd163d5ab50610e444a60f3db",
           "status": "fetched"
         }
       ],
-      "status": "healthy"
+      "status": "degraded"
     },
     "bluesminds": {
       "docsUrls": [
@@ -1571,7 +1593,7 @@
       "specSha256": "deccbc11c944fbabd016807b0149dc5290b27409355adce2f95db1028660d602",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: Authorization: Bearer BLUESMINDS_API_KEY",
@@ -1605,7 +1627,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: local package"
@@ -1631,7 +1653,7 @@
       "specSha256": "f48eb4ccf6a52c83f7a8e6990bca4e8fd9138403aeefb7f47bde5906baa44839",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: none"
@@ -1673,7 +1695,7 @@
       "specSha256": "9fad614f6622817b0e862bb5cc3eee8e770aedf7454e1e750b8bee83499352b1",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: none"
@@ -1689,7 +1711,7 @@
         {
           "url": "https://github.com/nvkelso/natural-earth-vector",
           "kind": "documentation",
-          "sha256": "3aa5ed645657648ce4e62b685d4f930ec1275f14d3e38310c6101a6370252364",
+          "sha256": "0c444399b69d567bba2d0032f884ba8d134063e285303428c345c9941683412b",
           "status": "fetched"
         }
       ],
@@ -1724,7 +1746,7 @@
       "specSha256": "7b046f5526cc19fde38b570977eabdeb4760ddacb48258bdc3626cc9bae76f59",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: Authorization: Bearer NVIDIA_API_KEY"
@@ -1759,7 +1781,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: Bearer OMNIROUTE_KEY"
@@ -1772,7 +1794,7 @@
         {
           "url": "https://github.com/diegosouzapw/OmniRoute",
           "kind": "documentation",
-          "sha256": "70395a16197d0b7d4eec09febf1515fa7aecda3054c670c9d68688afbdd6a933",
+          "sha256": "98c7a9ff4335aa1b51639df3c989af4be1002b7889fe1d042569e0112516e1a0",
           "status": "fetched"
         }
       ]
@@ -1792,7 +1814,7 @@
       "specSha256": "a5a795044dab7431fa62b8a9729177b9a8633ef8731fcc0a4cd90fcc35dc1d19",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: local gateway",
@@ -1808,7 +1830,7 @@
         {
           "url": "https://opencode.ai/docs/",
           "kind": "documentation",
-          "sha256": "f9fd8d3c1fd7de009a6147e2ede7c67b98e86a23cb68f3345df373ff70a71e45",
+          "sha256": "38e762b954d45798d79c354cd0d4f33206751e7547a00fa7d82e305417fc7662",
           "status": "fetched"
         }
       ],
@@ -1829,7 +1851,7 @@
       "specSha256": "b150a9189a3c117b00adb15ecc6811d605e3b6746dbb87c660da9ac0a86304b2",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: Authorization: Bearer ORCAROUTER_API_KEY",
@@ -1845,7 +1867,7 @@
         {
           "url": "https://orcarouter.ai/",
           "kind": "documentation",
-          "sha256": "5033b80ea5580eca99bb88df25b50393a741e1ba63ae917207094f77625ec467",
+          "sha256": "a27a0e7fa2c6d0a7213cda92c20bd5fdc8d3e36c41d3a90987ff97b159a3dc3b",
           "status": "fetched"
         }
       ],
@@ -1867,7 +1889,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: POLLINATIONS_API_KEY",
@@ -1921,7 +1943,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: PROTOMAPS_API_KEY",
@@ -1968,7 +1990,7 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: x-api-key TWELVELABS_API_KEY",
@@ -2011,7 +2033,7 @@
       "specSha256": "1e687e697d10185dd95a0df49199e4f4f77079c73d4b8ed632effaa507d99291",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: none"
@@ -2021,7 +2043,7 @@
         {
           "url": "https://earthquake.usgs.gov/fdsnws/event/1/",
           "kind": "documentation",
-          "sha256": "ac12f0d44c4a4ee74f190f8b568dc3f4138b6a93587ae7c73d56e0d29c5b0a91",
+          "sha256": "447a0a408f6748ad8381b1721e9b9bf1eacd122da986f62cc5e556c0b61ca307",
           "status": "fetched"
         }
       ],
@@ -2056,24 +2078,34 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T17:48:42.831Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W33-ARCH",
       "knownBlocks": [],
-      "status": "healthy"
+      "status": "healthy",
+      "sourceHashes": [
+        {
+          "url": "https://www.ncei.noaa.gov/support/access-data-service-api-user-documentation",
+          "kind": "documentation",
+          "sha256": "936a46989ab29768f7be345b8d72ac414d1cd1b66959ed684f6fd4d8f611da6e",
+          "status": "fetched"
+        }
+      ]
     },
     "wikidata": {
       "docsUrls": [
-        "https://www.wikidata.org/w/api.php?action=help&modules=wbsearchentities"
+        "https://www.wikidata.org/w/api.php?action=help&modules=wbsearchentities",
+        "https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities"
       ],
       "auth": "none",
       "docs": [
-        "https://www.wikidata.org/w/api.php?action=help&modules=wbsearchentities"
+        "https://www.wikidata.org/w/api.php?action=help&modules=wbsearchentities",
+        "https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities"
       ],
       "specUrl": null,
       "specSha256": "285afe0d3ef803eaef28b46d887f953055943cc0d4a56a9d2fa5860218ff9b51",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: none"
@@ -2095,7 +2127,7 @@
         {
           "url": "https://www.wikidata.org/w/api.php?action=help&modules=wbsearchentities",
           "kind": "documentation",
-          "sha256": "86db0024cff35393833ef4d8bbb8813980ad851fb1545092f5e95eaf8bdd34bf",
+          "sha256": "6b7fee5b668fec58560b6c041109e3eeba3cd471020dcd112cba452b11eef2e8",
           "status": "fetched"
         }
       ],
@@ -2119,7 +2151,7 @@
       "specSha256": "611dcb0e2606e49f23b40c227e7177dc922014967880ecfc950f192f3ebd2095",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
+      "verifiedAt": "2026-09-25T06:52:52.818Z",
       "verifiedBy": "W30-PROV",
       "rules": [
         "authentication: WIKIMEDIA_ENTERPRISE_TOKEN"

@@ -1,6 +1,6 @@
 // SHARED TRANSCRIPT CUE-RESOLUTION LIBRARY (2026-07-19, EP001 timing-drift incident remediation).
 //
-// THE INCIDENT: author_grocery_media_plan.mjs derived every section's start/end directly from
+// The former planner derived every section?s start/end directly from
 // AssemblyAI's raw segment boundaries (segment[i].start = section[i].start), on the unverified
 // assumption that one transcript segment == one script section. It doesn't: AssemblyAI segments
 // on silence, not on editorial structure. Segment 0 alone (0.2s-121.9s) contained BOTH the entire
@@ -13,7 +13,7 @@
 // (the narrator's actual words) located by literal search in the transcript's word-level
 // timestamps -- never a segment index, never an equal subdivision, never an estimate. This module
 // is the single, shared implementation of that search, used by every tool that needs to bind a
-// timestamp to truth (author_grocery_media_plan.mjs, snap_timestamps.mjs, verify_transcript_sync.mjs,
+// timestamp to truth (author_media_plan_generic_impl.mjs, snap_timestamps.mjs, verify_transcript_sync.mjs,
 // validate_media_plan.mjs). Duplicating this logic per-tool is exactly how the incident's root
 // cause (a formatting/assumption bug in exactly one of several near-identical implementations)
 // happens again -- there must be one implementation, gate-tracked, that every caller shares.

@@ -23,12 +23,9 @@
   "stages": [
     {
       "id": "S15",
-      "claim": "Restored parent progress is monotonic; one admitted exact verdict is atomically hydrated and consumed provider-free before another review.",
+      "claim": "Current-batch review recovery stays bounded, provider-free where eligible, and bound to current review evidence.",
       "tests": [
-        "test_s15_restored_residual_execution_bridge.mjs",
-        "test_s15_exact_assignment_merge.mjs",
-        "test_s15_provider_free_continuation.mjs",
-        "test_s15_restored_residual_autopilot_preflight.mjs"
+        "test_channel_neutral_engine_invariants.mjs"
       ]
     },
     {
@@ -43,7 +40,7 @@
       "id": "S17",
       "claim": "Conditional generated residual work is idempotent and restart-safe without replaying completed independent work.",
       "tests": [
-        "test_phase35_defect004.mjs",
+        "test_channel_neutral_engine_invariants.mjs",
         "test_transparent_image_artifacts.mjs",
         "test_workflow_resume_cursor.mjs"
       ]

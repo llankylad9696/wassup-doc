@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "_doc": [
     "Channel bootstrap baseline for the legacy render contract.",
-    "This is a structural safety envelope, not an editorial format or Grocery profile.",
+    "This is a structural safety envelope, not an editorial format or channel profile.",
     "Channels replace or extend it with approved format decisions before production."
   ],
   "referenceClass": "evidence-led explainer",

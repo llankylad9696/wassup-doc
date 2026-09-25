@@ -58,7 +58,7 @@ const DEFAULT_QUERY_FILLER = [
 function configuredVocabulary(key, fallback) {
   // Domain strategy is the owning layer for query vocabulary. The documentary policy remains a
   // compatibility fallback for older isolated roots, but an active strategy always wins so a
-  // space/history channel cannot inherit Grocery terms merely because this module is shared.
+  // channel cannot inherit another domain?s terms merely because this module is shared.
   try {
     const strategyConfig = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "domain_strategies.json"), "utf8"));
     const profile = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "intelligence", "channel_profile.json"), "utf8"));
@@ -99,14 +99,14 @@ function meaningfulTerms(value, minLen = 4) {
 const QUERY_FILLER = configuredVocabulary("queryFiller", DEFAULT_QUERY_FILLER);
 
 // Condense a long narrative/descriptive phrase (authored for narration or mustShow context, e.g.
-// "American shopper comparing bread packages and ingredient labels in a grocery aisle") into a
+// "researcher comparing two archival records at a museum table") into a
 // short, real keyword-style query a stock/archival search engine can actually match on. FIX
 // (2026-07-29, user-directed): every provider query in this project was interpolating these
 // narrative phrases VERBATIM -- a 10-12 word compound sentence -- into literal keyword-search APIs
 // (Pexels/Pixabay/Unsplash/Wikimedia/etc are not semantic search; they token-match a handful of
 // words). Confirmed live: this was the single largest cause of the pipeline's near-total
 // media-review failure rate, more fundamental than candidate breadth or scoring floors -- a human
-// editor searching stock libraries types "woman reading bread label grocery", not a full scene
+// editor searching stock libraries types "archivist comparing two dated records", not a full scene
 // description. Order-preserving (keeps the most contextually load-bearing words first, since they
 // appeared first in the authored phrase) and capped short, matching how real stock queries read.
 export function shortQuery(text, maxTerms = 5) {
@@ -210,8 +210,8 @@ export function flattenedQueries(item = {}) {
 // whole tier exists specifically to find real brand review/ad/commentary content (see
 // build/config/youtube_transformative_policy.json) -- searching it with the same brand-stripped
 // category terms as Pexels wastes the one provider actually indexed for exactly this content.
-// item.youtubeQueries (authored once, video items only, in author_grocery_media_plan.mjs) carries
-// literal brand + content-type terms ("Wonder Bread Classic White review") for this provider only;
+// item.youtubeQueries (authored once, video items only, in the active channel plan) carries
+// literal subject + content-type terms for this provider only;
 // every other provider keeps the existing searchPasses-derived queries unchanged.
 //
 // logo-dev is a provider-shaped identifier operation (2026-07-29, doc audit): api.logo.dev/search does company-name

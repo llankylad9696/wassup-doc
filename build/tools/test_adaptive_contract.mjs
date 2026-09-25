@@ -170,8 +170,8 @@ const seniorBodyVoiceRate = fixtures.senior.values.sections.body.voice.wordsPerM
 assert.equal(retention.readingSpeed.wordsPerMinute, (seniorBodyVoiceRate[0] + seniorBodyVoiceRate[1]) / 2, "S06 retention timing uses the channel contract's spoken WPM range");
 assert.equal(retention.readingSpeed.source, "adaptive-contract.values.sections.body.voice.wordsPerMinute");
 
-const grocery = resolveAdaptiveContract({ root, channelProfile: channel("grocery-tolerance", "grocery-label-investigation", { consumer_investigation: .7, explainer: .3 }), profileEntries: profiles({ consumer_investigation: .7, explainer: .3 }) });
-assert.ok(grocery.values.sections.body.visual.cutsPerMinute[0] >= 9 && grocery.values.sections.body.visual.cutsPerMinute[1] <= 24, `grocery pacing remains within prior range: ${grocery.values.sections.body.visual.cutsPerMinute}`);
-assert.equal(grocery.values.sections.body.hook.allowSotColdOpen, false);
+const neutral = resolveAdaptiveContract({ root, channelProfile: channel("neutral-contract-fixture", "generic", {}), profileEntries: [] });
+assert.equal(neutral.channel.nicheId, "generic");
+assert.ok(neutral.values.sections.body.visual.maxShotSec > 0, "an empty channel profile resolves the generic adaptive defaults");
 
-console.log("test_adaptive_contract: PASS (4 channel fixtures, provenance, audience bounds, EDIT_DNA, family and storyboard locks, audio QA, Grocery tolerance)");
+console.log("test_adaptive_contract: PASS (channel fixtures, neutral defaults, provenance, audience bounds, EDIT_DNA, family and storyboard locks, audio QA)");

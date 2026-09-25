@@ -3,15 +3,15 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AutopilotSupervisor, createNpmPackageLauncher, packageFailure, readTerminalRepairAuthority, resolveCodexLauncher } from "./lib/autopilot_supervisor.mjs";
+import { AutopilotSupervisor, createNpmPackageLauncher, packageFailure, resolveCodexLauncher } from "./lib/autopilot_supervisor.mjs";
 import { inspectGateIntegrity } from "./lib/gate_integrity.mjs";
 import { resolveRecovery, runRecoveryController } from "./lib/recovery_resolver.mjs";
 import { readStageJournal } from "./lib/stage_journal.mjs";
 import { currentBindingOwnerEvidence } from "./lib/episode_intake.mjs";
 import crypto from "node:crypto";
-import { writePhase35RepairBrief } from "./lib/phase35_repair_brief.mjs";
+import { writeRepairBrief } from "./lib/repair_brief.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
-import { runWithS15RestoredResidualPreflight } from "./lib/autopilot_s15_restored_residual_preflight.mjs";
+import {prepareWorkflowResumeCursor, sealCurrentWorkflowResumeCursor} from "./lib/workflow_resume_preflight.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate}) {
@@ -97,15 +97,47 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   const child=spawn(codex.executable,[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...routeOverrides,"exec","--model",task.model.model,JSON.stringify(task)],{cwd:root,encoding:"utf8",env});
   const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
 } }; }
-export function runAutopilotWithPreflight({supervisor, options = {}, authorityResolver = readTerminalRepairAuthority, prepare} = {}) {
-  return runWithS15RestoredResidualPreflight({supervisor, options, authorityResolver, ...(typeof prepare === "function" ? {prepare} : {})});
+function workflowCursorReceipt(cursor) {
+  return {
+    status: cursor?.status || null,
+    jobId: cursor?.jobId || cursor?.snapshot?.job?.jobId || null,
+    episode: cursor?.episode || cursor?.snapshot?.job?.episode || null,
+    checked: Number(cursor?.checked || 0),
+    valid: Number(cursor?.valid || 0),
+    adopted: Array.isArray(cursor?.adopted) ? cursor.adopted : [],
+    invalidated: Array.isArray(cursor?.invalidated) ? cursor.invalidated : [],
+    cascaded: Array.isArray(cursor?.cascaded) ? cursor.cascaded : [],
+    changed: cursor?.changed === true || cursor?.migration?.changed === true,
+    wouldRepair: cursor?.wouldRepair === true,
+  };
+}
+
+export function runWithWorkflowPreflight({supervisor, options = {}, prepareWorkflow = prepareWorkflowResumeCursor, sealWorkflow = sealCurrentWorkflowResumeCursor} = {}) {
+  const root = supervisor?.root || process.cwd();
+  const workflow = prepareWorkflow({root, supervisor, dryRun: options?.dryRun === true});
+  if (workflow?.blocked || workflow?.ok === false) {
+    return {status: "repair-required", stage: workflow?.snapshot?.boundary?.id || null, reason: workflow?.status || "workflow-resume-cursor-blocked", error: workflow?.reason || null, workflowResumeCursor: workflowCursorReceipt(workflow)};
+  }
+  if (options?.dryRun === true && workflow?.wouldRepair) {
+    return {status: "planned", stage: workflow?.snapshot?.boundary?.id || null, reason: "workflow-resume-cursor-repair-required-before-reuse", workflowResumeCursor: workflowCursorReceipt(workflow)};
+  }
+  const supervisorResult = supervisor.run(options);
+  const sealed = sealWorkflow({root, supervisor, snapshot: workflow?.snapshot});
+  if (sealed?.blocked || sealed?.ok === false) {
+    return {status: "repair-required", stage: sealed?.snapshot?.boundary?.id || workflow?.snapshot?.boundary?.id || null, reason: sealed?.status || "workflow-resume-cursor-seal-failed", error: sealed?.reason || null, supervisorResult, workflowResumeCursor: workflowCursorReceipt(sealed)};
+  }
+  return {...supervisorResult, workflowResumeCursor: workflowCursorReceipt(sealed)};
+}
+
+export function runAutopilotWithPreflight({supervisor, options = {}} = {}) {
+  return runWithWorkflowPreflight({supervisor, options});
 }
 export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.MAX_SAFE_INTEGER, dryRun=false}={}) {
   const progressed = [], limit = Math.max(1, Number(maxStages) || 1);
   let lastProgressStage = null, last = null;
   const brief = (kind, before, result, extra={}) => {
     const source = before || {}, stage = source.stage || source.boundary || null;
-    try { return writePhase35RepairBrief({root:supervisor.root, episode:source.job?.episode, jobId:source.job?.jobId, stage, recovery:source.boundary, workflowStep:null, journal:readStageJournal(supervisor.root), currentFailure:{kind,result,...extra}, counters:source.job?.state?.counters, gateReadiness:source.boundary?.engineGate ? "not-ready" : "ready", expectedNextStage:source.boundary?.next, packageScript:stage?.script, args:[]}); } catch { return null; }
+    try { return writeRepairBrief({root:supervisor.root, episode:source.job?.episode, jobId:source.job?.jobId, stage, recovery:source.boundary, workflowStep:null, journal:readStageJournal(supervisor.root), currentFailure:{kind,result,...extra}, counters:source.job?.state?.counters, gateReadiness:source.boundary?.engineGate ? "not-ready" : "ready", expectedNextStage:source.boundary?.next, packageScript:stage?.script, args:[]}); } catch { return null; }
   };
   const boundary = () => typeof supervisor.inspectBoundary === "function" ? supervisor.inspectBoundary() : null;
   const order = (snapshot) => { const stages=snapshot?.map?.stages||[]; const id=snapshot?.boundary?.id||snapshot?.stage?.id; return stages.findIndex(x=>x.id===id); };

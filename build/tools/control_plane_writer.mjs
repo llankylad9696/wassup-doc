@@ -28,7 +28,7 @@ export const CONTROL_PLANE_ALLOWED_PATHS = Object.freeze([
 export const CONTROL_PLANE_FORBIDDEN_ACTIONS = Object.freeze([
   "provider-network-egress",
   "production-launch",
-  "ep002-mutation",
+  "episode-runtime-mutation",
   "gate-repin",
   "destructive-cleanup",
   "unauthorized-path-write",
@@ -71,7 +71,7 @@ export const CONTROL_PLANE_EXTENSION_FORBIDDEN_ACTIONS = Object.freeze([
   "c0-proof-write",
   "c0-checkpoint-write",
   "c0-authority-write",
-  "ep002-mutation",
+  "episode-runtime-mutation",
   "provider-network-egress",
   "production-launch",
   "gate-repin",
@@ -280,7 +280,7 @@ export function validateExtensionChanges(root, changes = [], binding = null) {
   return checked;
 }
 
-// Capture only immutable C0 anchors.  The acceptance episode is represented by the exact
+// Capture only immutable C0 anchors.  The target episode is represented by the exact
 // unchanged attestation already committed in C0; C1 has no path capable of
 // changing that scope.
 function captureC0Anchors(root, c0) {
@@ -291,7 +291,7 @@ function captureC0Anchors(root, c0) {
   ];
   return {
     files: Object.fromEntries(paths.map(file => [file, fileSha256(path.join(root, ...file.split("/")))])),
-    ep002Unchanged: c0.proof.ep002Unchanged,
+    episodeStateUnchanged: c0.proof.episodeStateUnchanged,
     transactionId: c0.transaction.transactionId,
   };
 }
@@ -518,7 +518,7 @@ export function writeControlPlaneTransaction({
   expectedBinding,
   bindingResolver = resolveRepositoryBinding,
   changes,
-  ep002Unchanged,
+  episodeStateUnchanged,
   staleReconciliation,
   testsResults,
   packetHead = null,
@@ -602,7 +602,7 @@ export function writeControlPlaneTransaction({
       testsResults: pending.testsResults,
       unresolvedFailures: pending.unresolvedFailures,
       nextPermittedAction: pending.nextPermittedAction,
-      ep002Unchanged: ep002Unchanged || { status: "not-supplied" },
+      episodeStateUnchanged: episodeStateUnchanged || { status: "not-supplied" },
       staleReconciliation: staleReconciliation || { status: "not-supplied" },
       testsResults: testsResults || { status: "not-supplied" },
       checkpointSha256: fileSha256(checkpointPath),
@@ -719,7 +719,7 @@ export function writeControlPlaneExtensionTransaction({
     unresolvedFailures,
     nextPermittedAction,
     c0AnchorsBefore: c0Before,
-    ep002Unchanged: c0Before.ep002Unchanged,
+    episodeStateUnchanged: c0Before.episodeStateUnchanged,
     forbiddenActions: [...CONTROL_PLANE_EXTENSION_FORBIDDEN_ACTIONS],
     checkpointSha256,
     committedAt: now(),

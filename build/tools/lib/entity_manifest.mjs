@@ -1,14 +1,7 @@
-// DERIVED ENTITY MANIFEST (2026-08-05) -- replaces build/tools/lib/grocery_topics.mjs.
+// ENTITY MANIFEST. Derive subject and evidence entities from the active episode inputs.
+// This keeps channel-specific topics in episode data instead of a shared gate-pinned list.
 //
-// WHAT WAS WRONG: grocery_topics.mjs was a hand-authored 15-row TOPICS array whose own header
-// admitted "This IS the episode's entity list today -- Grocery-Verdict-specific and per-episode
-// hardcoded." Every field in it (section, cue, subject, exact, context) was a manual re-typing of
-// data that scripts/<EP>/beats.json ALREADY carries per beat -- so shipping a second episode, let
-// alone a second channel, meant hand-editing a shared, gate-pinned tool file. That is the repo's
-// most-repeated failure class (build/tools/CLAUDE.md: two copies of the same fact drifting apart)
-// AND the single hardest blocker on "switch project -> minor branding changes only".
-//
-// WHAT THIS DOES: derives the same entity list mechanically from per-episode DATA:
+// WHAT THIS DOES: derives the entity list mechanically from per-episode DATA:
 //   scripts/<EP>/beats.json     -> section, cue, subject, exact, context, broaderTerms
 //   scripts/<EP>/sources.json   -> citation domains per beat
 //   scripts/<EP>/entities.json  -> OPTIONAL per-episode overrides (see below)

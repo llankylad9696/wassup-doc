@@ -191,7 +191,7 @@ S15 is a global, typed, bounded review/assignment boundary.
 
 Episode/topic/audience/niche/channel/format/language/project variation belongs in approved runtime inputs, profiles, context and registered domain strategies/adapters.
 
-`build/config/domain_strategies.json` is the current domain boundary. Historical Grocery filenames may remain as active-canary compatibility identifiers, but specialized Grocery evidence/provider semantics must not leak into the generic route.
+`build/config/domain_strategies.json` is the current domain boundary. Channel-specific evidence/provider behavior belongs behind a registered strategy and must not leak into the generic route.
 
 An explicit unknown strategy fails closed. A new ordinary channel/context should not require editing universal engine code.
 
@@ -238,7 +238,7 @@ fail closed whenever a pending/inconsistent checkpoint exists or the committed
 checkpoint, authority record, proof, or binding is missing or mismatched.
 
 C0's `control-plane.foundation.v1` capability is limited to the Build-1
-foundation. It does not authorize EP002 mutation, production/provider/network
+foundation. It does not authorize production episode mutation, production/provider/network
 activity, destructive cleanup, gate re-pin, scope escalation, or bypass of the
  canonical writer. Workers execute only the exact order from the active authority
  (Astra or an attested Opus fallback) and report compact checkpoint/proof evidence

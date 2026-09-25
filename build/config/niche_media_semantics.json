@@ -4,15 +4,6 @@
   "_resolution": "build/tools/lib/channel_framing.mjs resolveMediaSemantics() -- the forerunner of Phase 3's resolvedContext.mediaSemantics. The planner consumes the RESOLVED value and never reads a profile file directly.",
   "schemaVersion": 1,
   "niches": {
-    "grocery-label-investigation": {
-      "label": "consumer grocery label investigations and food-safety buying guidance",
-      "categoryLabel": "Grocery-category",
-      "categoryContextPhrase": "truthful grocery category context",
-      "genericCoverageExamples": [
-        "generic food-industry process or supply-chain b-roll",
-        "category stock imagery"
-      ]
-    },
     "space-explainer": {
       "label": "space and astronomy documentary",
       "categoryLabel": "Space-and-astronomy",

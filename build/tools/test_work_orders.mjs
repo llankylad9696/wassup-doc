@@ -200,12 +200,12 @@ assert(!readyWorkOrders({root:workflowRoot,episode,jobId:"workflow-job"}).some(o
 // consume only typed ambiguous-review/action-window allocations with explicit candidate ids;
 // generic semantic/source queues and incomplete identity are rejected before any order is built.
 const recoveryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-s15-recovery-generation-"));
-const recoveryBatch="b".repeat(64), recoveryId="S15R-EP002-bb48198d-8539db52-6ddc62bc", recoveryToken="s15-recovery-generation-token-v2", recoveryPurpose="candidate-review", recoveryDigest="6ddc62bcc3ef8b6d1ff6014f8f3c5b8e6c9da273f55a0f9fa79a2af64beb6688";
+const recoveryBatch="b".repeat(64), recoveryId=`S15R-${episode}-bb48198d-8539db52-6ddc62bc`, recoveryToken="s15-recovery-generation-token-v2", recoveryPurpose="candidate-review", recoveryDigest="6ddc62bcc3ef8b6d1ff6014f8f3c5b8e6c9da273f55a0f9fa79a2af64beb6688";
 const recoveryQueues={ambiguousReview:[
   {name:"image_allocation",mediaType:"image",candidateIds:["img:two","img:one"],reason:"REVIEW_NOT_COMPLETED"},
   {name:"video_allocation",mediaType:"video",candidateIds:["vid:one"],reason:"REVIEW_NOT_COMPLETED"},
 ],actionWindow:[{name:"action_allocation",mediaType:"video",candidateIds:["vid:action"],reason:"ACTION_WINDOW_MISSING"}]};
-const recoveryPlan=s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues});
+const recoveryPlan=s15WorkOrderPlan({episode:episode,batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues});
 assert.equal(recoveryPlan.length,9,"exact recovery creates reconcile, artifact verification, three typed reviews, solve, attestation, S15 verification, and S16 apply");
 assert.equal(recoveryPlan.filter(order=>order.type==="REVIEW_IMAGE_FRONTIER").length,1,"ambiguous image recovery is a typed per-allocation order");
 assert.equal(recoveryPlan.filter(order=>order.type==="REVIEW_VIDEO_FRONTIER").length,1,"ambiguous video recovery is a typed per-allocation order");
@@ -217,19 +217,19 @@ assert.equal(recoveryReview.inputs.recoveryId,recoveryId,"recovery id is retaine
 assert.equal(recoveryReview.inputs.recoveryToken,recoveryToken,"recovery token is retained in immutable order inputs");
 assert.equal(recoveryReview.inputs.purpose,recoveryPurpose,"recovery purpose is retained in immutable order inputs");
 assert.equal(recoveryReview.inputs.frontierDigest,recoveryDigest,"frontier digest is retained in immutable order inputs");
-const reversedPlan=s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{...recoveryQueues,ambiguousReview:[{...recoveryQueues.ambiguousReview[0],candidateIds:["img:one","img:two"]},...recoveryQueues.ambiguousReview.slice(1)]}});
+const reversedPlan=s15WorkOrderPlan({episode:episode,batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{...recoveryQueues,ambiguousReview:[{...recoveryQueues.ambiguousReview[0],candidateIds:["img:one","img:two"]},...recoveryQueues.ambiguousReview.slice(1)]}});
 assert.equal(reversedPlan.find(order=>order.inputs?.allocationId==="image_allocation").id,recoveryReview.id,"candidate ordering cannot change exact recovery identity");
-const changedTokenPlan=s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken:"s15-recovery-generation-token-v3",purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues});
+const changedTokenPlan=s15WorkOrderPlan({episode:episode,batchHash:recoveryBatch,recoveryId,recoveryToken:"s15-recovery-generation-token-v3",purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues});
 assert.notEqual(changedTokenPlan.find(order=>order.inputs?.allocationId==="image_allocation").id,recoveryReview.id,"a new recovery token cannot collide with a prior generation id");
-assert.throws(()=>s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{...recoveryQueues,semantic:[{name:"generic"}]}}),/generic review queues/,"generic queue widening fails closed");
-assert.throws(()=>s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{ambiguousReview:[{name:"missing-candidate-ids",mediaType:"image"}]}}),/exact candidate ids/,"missing exact candidate frontier fails closed");
-assert.throws(()=>s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{ambiguousReview:[{name:"wrong-batch",mediaType:"image",candidateIds:["img:one"],batchHash:"c".repeat(64)}]}}),/different batch/,"foreign batch allocations fail closed");
-assert.throws(()=>s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryToken}),/requires recoveryId, recoveryToken, purpose, and frontierDigest together/,"partial recovery identity fails closed");
-sealS15Frontier({root:recoveryRoot,episode:"EP002",jobId:"recovery-job",batchHash:recoveryBatch,frontierToken:"s15-old-frontier-token",reason:"typed-review-frontier-exhausted-v1"});
-const recoveredStore=syncS15WorkOrders({root:recoveryRoot,episode:"EP002",jobId:"recovery-job",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues});
+assert.throws(()=>s15WorkOrderPlan({episode:episode,batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{...recoveryQueues,semantic:[{name:"generic"}]}}),/generic review queues/,"generic queue widening fails closed");
+assert.throws(()=>s15WorkOrderPlan({episode:episode,batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{ambiguousReview:[{name:"missing-candidate-ids",mediaType:"image"}]}}),/exact candidate ids/,"missing exact candidate frontier fails closed");
+assert.throws(()=>s15WorkOrderPlan({episode:episode,batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{ambiguousReview:[{name:"wrong-batch",mediaType:"image",candidateIds:["img:one"],batchHash:"c".repeat(64)}]}}),/different batch/,"foreign batch allocations fail closed");
+assert.throws(()=>s15WorkOrderPlan({episode:episode,batchHash:recoveryBatch,recoveryToken}),/requires recoveryId, recoveryToken, purpose, and frontierDigest together/,"partial recovery identity fails closed");
+sealS15Frontier({root:recoveryRoot,episode:episode,jobId:"recovery-job",batchHash:recoveryBatch,frontierToken:"s15-old-frontier-token",reason:"typed-review-frontier-exhausted-v1"});
+const recoveredStore=syncS15WorkOrders({root:recoveryRoot,episode:episode,jobId:"recovery-job",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues});
 assert.equal(Object.values(recoveredStore.orders).filter(order=>order.inputs?.recoveryId===recoveryId).length,9,"new recovery generation is admitted only with a complete identity");
-assert.throws(()=>syncS15WorkOrders({root:recoveryRoot,episode:"EP002",jobId:"recovery-job",batchHash:recoveryBatch,recoveryId,recoveryToken:"s15-old-frontier-token",purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues}),/new recovery token/,"sealed frontier token cannot be reused for a recovery generation");
-assert.equal(readyWorkOrders({root:recoveryRoot,episode:"EP002",jobId:"recovery-job",activeBatchHash:recoveryBatch}).length,1,"only the exact recovery reconciler is initially ready");
+assert.throws(()=>syncS15WorkOrders({root:recoveryRoot,episode:episode,jobId:"recovery-job",batchHash:recoveryBatch,recoveryId,recoveryToken:"s15-old-frontier-token",purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues}),/new recovery token/,"sealed frontier token cannot be reused for a recovery generation");
+assert.equal(readyWorkOrders({root:recoveryRoot,episode:episode,jobId:"recovery-job",activeBatchHash:recoveryBatch}).length,1,"only the exact recovery reconciler is initially ready");
 fs.rmSync(recoveryRoot,{recursive:true,force:true});
 
 // A sealed exact frontier supersedes every legacy/generic S15 workflow row that lacks the
@@ -239,25 +239,25 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "work-orders-s15-generic-supersession-"));
   const batchHash = "d".repeat(64), oldToken = "s15-frontier-generic-supersession";
-  syncWorkflowWorkOrders({root, episode:"EP002", jobId:"supersession-job", stage:"S15", workflow:[{id:"generic-no-frontier", kind:"provider-review", packageScript:"media:review:llm"}]});
-  syncWorkflowWorkOrders({root, episode:"EP002", jobId:"supersession-job", stage:"S15", recoveryToken:"foreign-recovery-token", workflow:[{id:"generic-foreign-token", kind:"provider-review", packageScript:"media:review:llm"}]});
-  assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"supersession-job"}).filter(order=>order.type==="RUN_STAGE_WORKFLOW").length, 2, "legacy S15 workflow fixture starts runnable before exact frontier sealing");
-  sealS15Frontier({root, episode:"EP002", jobId:"supersession-job", batchHash, frontierToken:oldToken, reason:"typed-review-frontier-exhausted-v1"});
-  let store = loadWorkOrderStore({root, episode:"EP002", jobId:"supersession-job"});
+  syncWorkflowWorkOrders({root, episode:episode, jobId:"supersession-job", stage:"S15", workflow:[{id:"generic-no-frontier", kind:"provider-review", packageScript:"media:review:llm"}]});
+  syncWorkflowWorkOrders({root, episode:episode, jobId:"supersession-job", stage:"S15", recoveryToken:"foreign-recovery-token", workflow:[{id:"generic-foreign-token", kind:"provider-review", packageScript:"media:review:llm"}]});
+  assert.equal(readyWorkOrders({root, episode:episode, jobId:"supersession-job"}).filter(order=>order.type==="RUN_STAGE_WORKFLOW").length, 2, "legacy S15 workflow fixture starts runnable before exact frontier sealing");
+  sealS15Frontier({root, episode:episode, jobId:"supersession-job", batchHash, frontierToken:oldToken, reason:"typed-review-frontier-exhausted-v1"});
+  let store = loadWorkOrderStore({root, episode:episode, jobId:"supersession-job"});
   const genericRows = Object.values(store.orders).filter(order=>order.type==="RUN_STAGE_WORKFLOW" && order.stage==="S15");
   assert.equal(genericRows.length, 2, "fixture contains both missing-identity and foreign-token generic S15 rows");
   assert(genericRows.every(order=>order.status===WorkOrderState.BLOCKED && order.failure?.classification==="superseded-by-exact-frontier"), "sealed exact frontier fail-closes every stale generic S15 workflow row with one typed reason");
-  assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"supersession-job", activeBatchHash:batchHash}).filter(order=>order.type==="RUN_STAGE_WORKFLOW").length, 0, "stale generic S15 workflow rows never re-enter the ready queue");
+  assert.equal(readyWorkOrders({root, episode:episode, jobId:"supersession-job", activeBatchHash:batchHash}).filter(order=>order.type==="RUN_STAGE_WORKFLOW").length, 0, "stale generic S15 workflow rows never re-enter the ready queue");
 
-  const continuationBatch = batchHash, continuationId = "S15R-EP002-cc48198d-8539db52-6ddc62bc", continuationToken = "s15-recovery-generic-supersession-v2", continuationDigest = "e".repeat(64);
-  syncS15WorkOrders({root, episode:"EP002", jobId:"supersession-job", batchHash:continuationBatch, recoveryId:continuationId, recoveryToken:continuationToken, purpose:"candidate-review", frontierDigest:continuationDigest, queues:{ambiguousReview:[{name:"exact-image", mediaType:"image", candidateIds:["img:exact"], reason:"REVIEW_NOT_COMPLETED"}]}});
-  const ready = readyWorkOrders({root, episode:"EP002", jobId:"supersession-job", activeBatchHash:continuationBatch});
+  const continuationBatch = batchHash, continuationId = `S15R-${episode}-cc48198d-8539db52-6ddc62bc`, continuationToken = "s15-recovery-generic-supersession-v2", continuationDigest = "e".repeat(64);
+  syncS15WorkOrders({root, episode:episode, jobId:"supersession-job", batchHash:continuationBatch, recoveryId:continuationId, recoveryToken:continuationToken, purpose:"candidate-review", frontierDigest:continuationDigest, queues:{ambiguousReview:[{name:"exact-image", mediaType:"image", candidateIds:["img:exact"], reason:"REVIEW_NOT_COMPLETED"}]}});
+  const ready = readyWorkOrders({root, episode:episode, jobId:"supersession-job", activeBatchHash:continuationBatch});
   assert.equal(ready.length, 1, "exact S15 continuation has one runnable reconciler after generic rows are superseded");
   assert.equal(ready[0].type, "RECONCILE_S15_RECOVERY", "exact current continuation remains the typed runnable entry point");
   assert.equal(ready[0].inputs.recoveryToken, continuationToken, "runnable reconciler is bound to the current recovery token");
   const exactWorkflow = syncWorkflowWorkOrders({
     root,
-    episode:"EP002",
+    episode:episode,
     jobId:"supersession-job",
     stage:"S15",
     recoveryToken: continuationToken,
@@ -274,8 +274,8 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   assert.equal(exactWorkflowRow.status, WorkOrderState.READY, "identity-bound exact workflow wrapper remains runnable beside the typed DAG");
   assert.equal(exactWorkflowRow.inputs.recoveryId, continuationId, "exact workflow wrapper carries the recovery id");
   assert.equal(exactWorkflowRow.inputs.frontierDigest, continuationDigest, "exact workflow wrapper carries the frontier digest");
-  syncWorkflowWorkOrders({root, episode:"EP002", jobId:"supersession-job", stage:"S15", workflow:[{id:"post-seal-generic", kind:"provider-review", packageScript:"media:review:llm"}]});
-  store = loadWorkOrderStore({root, episode:"EP002", jobId:"supersession-job"});
+  syncWorkflowWorkOrders({root, episode:episode, jobId:"supersession-job", stage:"S15", workflow:[{id:"post-seal-generic", kind:"provider-review", packageScript:"media:review:llm"}]});
+  store = loadWorkOrderStore({root, episode:episode, jobId:"supersession-job"});
   const allGeneric = Object.values(store.orders).filter(order=>order.type==="RUN_STAGE_WORKFLOW" && /^S15(?:-|$)/.test(order.stage));
   const exactRows = allGeneric.filter(order => order.inputs?.recoveryId === continuationId && order.inputs?.recoveryToken === continuationToken);
   const genericRowsAfter = allGeneric.filter(order => !exactRows.includes(order));
@@ -291,13 +291,13 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "work-orders-s15-exact-reclaim-"));
   const batchHash = "f".repeat(64), sealedToken = "s15-frontier-exact-reclaim-sealed";
-  const recoveryId = "S15R-EP002-ff48198d-8539db52-6ddc62bc";
+  const recoveryId = "S15R-EP742-ff48198d-8539db52-6ddc62bc";
   const recoveryToken = "s15-recovery-exact-workflow-reclaim-v2", frontierDigest = "1".repeat(64);
-  sealS15Frontier({root, episode:"EP002", jobId:"exact-reclaim-job", batchHash, frontierToken:sealedToken, reason:"typed-review-frontier-exhausted-v1"});
+  sealS15Frontier({root, episode:episode, jobId:"exact-reclaim-job", batchHash, frontierToken:sealedToken, reason:"typed-review-frontier-exhausted-v1"});
   const identity = {batchHash, recoveryId, recoveryToken, purpose:"candidate-review", frontierDigest};
   let store = syncWorkflowWorkOrders({
     root,
-    episode:"EP002",
+    episode:episode,
     jobId:"exact-reclaim-job",
     stage:"S15",
     recoveryToken,
@@ -311,21 +311,21 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   const child = Object.values(store.orders).find(order => order.inputs?.stepId === "exact-reclaim-child");
   assert.equal(parent.status, WorkOrderState.READY, "exact current workflow parent starts runnable");
   assert.equal(child.status, WorkOrderState.PENDING, "exact dependent wrapper waits for its parent");
-  claimWorkOrder({root, episode:"EP002", jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker"});
-  failWorkOrder({root, episode:"EP002", jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker", classification:"workflow-step-failed", message:"workflow step exited before durable completion"});
-  store = loadWorkOrderStore({root, episode:"EP002", jobId:"exact-reclaim-job"});
+  claimWorkOrder({root, episode:episode, jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker"});
+  failWorkOrder({root, episode:episode, jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker", classification:"workflow-step-failed", message:"workflow step exited before durable completion"});
+  store = loadWorkOrderStore({root, episode:episode, jobId:"exact-reclaim-job"});
   assert.equal(store.orders[parent.id].status, WorkOrderState.FAILED, "fixture records the failed exact wrapper");
   assert.equal(store.orders[child.id].status, WorkOrderState.BLOCKED, "failed exact parent blocks its dependent before reclaim");
-  store = syncWorkflowWorkOrders({root, episode:"EP002", jobId:"exact-reclaim-job", stage:"S15", recoveryToken, recoveryIdentity:identity, workflow:[{id:"exact-reclaim-parent", kind:"provider-review", packageScript:"media:review:llm"},{id:"exact-reclaim-child", kind:"provider-review", packageScript:"media:review:llm"}]});
+  store = syncWorkflowWorkOrders({root, episode:episode, jobId:"exact-reclaim-job", stage:"S15", recoveryToken, recoveryIdentity:identity, workflow:[{id:"exact-reclaim-parent", kind:"provider-review", packageScript:"media:review:llm"},{id:"exact-reclaim-child", kind:"provider-review", packageScript:"media:review:llm"}]});
   assert.equal(store.orders[parent.id].status, WorkOrderState.READY, "same exact recovery identity reclaims the failed wrapper");
   assert.equal(store.orders[parent.id].attempts, 1, "reclaim preserves the bounded attempt count");
   assert.equal(store.orders[child.id].status, WorkOrderState.PENDING, "reclaim reopens only the exact dependent projection");
   assert.equal(store.history.filter(event => event.event === "exact-workflow-reclaimed" && event.orderId === parent.id).length, 1, "reclaim is recorded exactly once");
-  store = syncWorkflowWorkOrders({root, episode:"EP002", jobId:"exact-reclaim-job", stage:"S15", recoveryToken, recoveryIdentity:identity, workflow:[{id:"exact-reclaim-parent", kind:"provider-review", packageScript:"media:review:llm"},{id:"exact-reclaim-child", kind:"provider-review", packageScript:"media:review:llm"}]});
+  store = syncWorkflowWorkOrders({root, episode:episode, jobId:"exact-reclaim-job", stage:"S15", recoveryToken, recoveryIdentity:identity, workflow:[{id:"exact-reclaim-parent", kind:"provider-review", packageScript:"media:review:llm"},{id:"exact-reclaim-child", kind:"provider-review", packageScript:"media:review:llm"}]});
   assert.equal(store.history.filter(event => event.event === "exact-workflow-reclaimed" && event.orderId === parent.id).length, 1, "restart cannot amplify exact wrapper reclaim");
-  claimWorkOrder({root, episode:"EP002", jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker-2"});
-  completeWorkOrder({root, episode:"EP002", jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker-2", result:{ok:true}});
-  assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"exact-reclaim-job"}).some(order => order.id === child.id), true, "reclaimed exact child becomes runnable only after parent completion");
+  claimWorkOrder({root, episode:episode, jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker-2"});
+  completeWorkOrder({root, episode:episode, jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker-2", result:{ok:true}});
+  assert.equal(readyWorkOrders({root, episode:episode, jobId:"exact-reclaim-job"}).some(order => order.id === child.id), true, "reclaimed exact child becomes runnable only after parent completion");
   fs.rmSync(root, {recursive:true, force:true});
 }
 
@@ -337,15 +337,15 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   const batchHash = "e".repeat(64), sealedToken = "s15-frontier-exact-defer-sealed";
   const identity = {
     batchHash,
-    recoveryId: "S15R-EP002-ee48198d-8539db52-6ddc62bc",
+    recoveryId: "S15R-EP742-ee48198d-8539db52-6ddc62bc",
     recoveryToken: "s15-recovery-exact-defer-reclaim-v2",
     purpose: "candidate-review",
     frontierDigest: "2".repeat(64),
   };
-  sealS15Frontier({root, episode:"EP002", jobId:"exact-defer-reclaim-job", batchHash, frontierToken:sealedToken, reason:"typed-review-frontier-exhausted-v1"});
+  sealS15Frontier({root, episode:episode, jobId:"exact-defer-reclaim-job", batchHash, frontierToken:sealedToken, reason:"typed-review-frontier-exhausted-v1"});
   let store = syncWorkflowWorkOrders({
     root,
-    episode:"EP002",
+    episode:episode,
     jobId:"exact-defer-reclaim-job",
     stage:"S15",
     recoveryToken:identity.recoveryToken,
@@ -354,17 +354,17 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   });
   const parent = Object.values(store.orders).find(order => order.inputs?.stepId === "exact-defer-parent");
   assert.equal(parent.status, WorkOrderState.READY, "typed-deferral exact wrapper starts runnable");
-  claimWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-1"});
-  deferWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-1", nextEligibleAt:"2000-01-01T00:00:00.000Z", reason:"provider cooldown"});
-  claimWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-2"});
-  deferWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-2", nextEligibleAt:"2000-01-01T00:00:00.000Z", reason:"provider cooldown"});
-  store = loadWorkOrderStore({root, episode:"EP002", jobId:"exact-defer-reclaim-job"});
+  claimWorkOrder({root, episode:episode, jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-1"});
+  deferWorkOrder({root, episode:episode, jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-1", nextEligibleAt:"2000-01-01T00:00:00.000Z", reason:"provider cooldown"});
+  claimWorkOrder({root, episode:episode, jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-2"});
+  deferWorkOrder({root, episode:episode, jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-2", nextEligibleAt:"2000-01-01T00:00:00.000Z", reason:"provider cooldown"});
+  store = loadWorkOrderStore({root, episode:episode, jobId:"exact-defer-reclaim-job"});
   assert.equal(store.orders[parent.id].status, WorkOrderState.FAILED, "two expired typed deferrals terminalize the wrapper");
   assert.equal(store.orders[parent.id].failure.classification, "attempt-exhausted", "typed deferral exhaustion remains typed before reclaim");
   assert.equal(store.history.filter(event => event.event === "deferred" && event.orderId === parent.id).length, 2, "history proves both attempts were deferrals");
   store = syncWorkflowWorkOrders({
     root,
-    episode:"EP002",
+    episode:episode,
     jobId:"exact-defer-reclaim-job",
     stage:"S15",
     recoveryToken:identity.recoveryToken,
@@ -378,7 +378,7 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   assert.equal(store.history.filter(event => event.event === "exact-workflow-reclaimed" && event.orderId === parent.id).length, 1, "typed-deferral reclaim is recorded once");
   store = syncWorkflowWorkOrders({
     root,
-    episode:"EP002",
+    episode:episode,
     jobId:"exact-defer-reclaim-job",
     stage:"S15",
     recoveryToken:identity.recoveryToken,
@@ -387,9 +387,9 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   });
   assert.equal(store.orders[parent.id].status, WorkOrderState.READY, "restart leaves the one-time reclaimed wrapper runnable without amplification");
   assert.equal(store.orders[parent.id].attempts, 1, "restart does not reset or expand the final bounded claim");
-  claimWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-final"});
-  completeWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-final", result:{ok:true}});
-  assert.equal(loadWorkOrderStore({root, episode:"EP002", jobId:"exact-defer-reclaim-job"}).orders[parent.id].status, WorkOrderState.COMPLETED, "the final bounded claim completes normally");
+  claimWorkOrder({root, episode:episode, jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-final"});
+  completeWorkOrder({root, episode:episode, jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-final", result:{ok:true}});
+  assert.equal(loadWorkOrderStore({root, episode:episode, jobId:"exact-defer-reclaim-job"}).orders[parent.id].status, WorkOrderState.COMPLETED, "the final bounded claim completes normally");
   fs.rmSync(root, {recursive:true, force:true});
 }
 
@@ -398,98 +398,98 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
 // fingerprint cannot obtain a third attempt.
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "work-orders-pre-egress-source-"));
-  const batchHash = "f".repeat(64), recoveryId = "S15R-EP002-pre-egress-source-identity", recoveryToken = "s15-recovery-pre-egress-source-v1", purpose = "targeted-source-replenishment", frontierDigest = "1".repeat(64);
+  const batchHash = "f".repeat(64), recoveryId = "S15R-EP742-pre-egress-source-identity", recoveryToken = "s15-recovery-pre-egress-source-v1", purpose = "targeted-source-replenishment", frontierDigest = "1".repeat(64);
   const identity = {batchHash, recoveryId, recoveryToken, purpose, frontierDigest};
-  const source = makeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...identity, sourceWorkId:"S15D-PRE-EGRESS-1", requirementId:"singleton:pre-egress", allocationId:"pre-egress", allocationIds:["pre-egress"], provider:"brandfetch", query:"example.com", queryKind:"domain", operation:"brand-domain-lookup", endpoint:"https://api.brandfetch.io/v2/brands/domain/{domain}", strategyFingerprint:"a".repeat(64), strategy:"free-first-brandfetch-querykind-domain-final", cycle:2, mediaType:"image", maxResults:20, adaptiveWidening:false, fullCandidateBatchForbidden:true, networkAllowed:false, transmissionOpened:false, providerCalls:0}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
-  const frontier = makeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", stage:"S15", type:"BUILD_S15_NEW_ONLY_REVIEW_FRONTIER", inputs:{...identity, sourceWorkIds:[source.inputs.sourceWorkId], exactNewOnly:true, fullCandidateBatchForbidden:true, historicalAllocationsForbidden:true, adaptiveWidening:false}, dependencies:[source.id], allowedCapabilities:["s15-new-only-frontier-builder"], completionContract:{validation:"s15-new-only-review-frontier-v1", exactSourceResultsRequired:true}, attemptPolicy:{maxAttempts:1}});
-  ensureWorkOrders({root, episode:"EP002", jobId:"pre-egress-job", recoveryToken, orders:[source, frontier]});
-  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker"});
-  failWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker", recoveryToken, classification:"engine-not-ready", message:"history:candidates launch failed [NPM_EXECPATH_UNAVAILABLE]"});
-  let store = loadWorkOrderStore({root, episode:"EP002", jobId:"pre-egress-job"});
+  const source = makeWorkOrder({root, episode:episode, jobId:"pre-egress-job", stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...identity, sourceWorkId:"S15D-PRE-EGRESS-1", requirementId:"singleton:pre-egress", allocationId:"pre-egress", allocationIds:["pre-egress"], provider:"brandfetch", query:"example.com", queryKind:"domain", operation:"brand-domain-lookup", endpoint:"https://api.brandfetch.io/v2/brands/domain/{domain}", strategyFingerprint:"a".repeat(64), strategy:"free-first-brandfetch-querykind-domain-final", cycle:2, mediaType:"image", maxResults:20, adaptiveWidening:false, fullCandidateBatchForbidden:true, networkAllowed:false, transmissionOpened:false, providerCalls:0}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
+  const frontier = makeWorkOrder({root, episode:episode, jobId:"pre-egress-job", stage:"S15", type:"BUILD_S15_NEW_ONLY_REVIEW_FRONTIER", inputs:{...identity, sourceWorkIds:[source.inputs.sourceWorkId], exactNewOnly:true, fullCandidateBatchForbidden:true, historicalAllocationsForbidden:true, adaptiveWidening:false}, dependencies:[source.id], allowedCapabilities:["s15-new-only-frontier-builder"], completionContract:{validation:"s15-new-only-review-frontier-v1", exactSourceResultsRequired:true}, attemptPolicy:{maxAttempts:1}});
+  ensureWorkOrders({root, episode:episode, jobId:"pre-egress-job", recoveryToken, orders:[source, frontier]});
+  claimWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker"});
+  failWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker", recoveryToken, classification:"engine-not-ready", message:"history:candidates launch failed [NPM_EXECPATH_UNAVAILABLE]"});
+  let store = loadWorkOrderStore({root, episode:episode, jobId:"pre-egress-job"});
   assert.equal(store.orders[source.id].status, WorkOrderState.FAILED, "pre-egress fixture starts with a typed source failure");
   assert.equal(store.orders[frontier.id].status, WorkOrderState.BLOCKED, "failed source blocks only its exact frontier dependent");
   const fingerprint = "b".repeat(64);
-  store = requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint, classification:"pre-egress-retryable", message:"launcher unavailable before provider dispatch"});
+  store = requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:source.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint, classification:"pre-egress-retryable", message:"launcher unavailable before provider dispatch"});
   assert.equal(store.orders[source.id].status, WorkOrderState.READY, "zero-egress source failure reopens the same immutable work order");
   assert.equal(store.orders[source.id].attempts, 0, "pre-egress retry does not consume the provider attempt budget");
   assert.equal(store.orders[frontier.id].status, WorkOrderState.PENDING, "exact frontier dependent reopens without broad replay");
   assert.equal(store.history.filter(event => event.event === "pre-egress-requeued" && event.orderId === source.id).length, 1, "pre-egress retry is durably recorded once");
-  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint, classification:"pre-egress-retryable", message:"launcher unavailable before provider dispatch"}), /fingerprint already consumed/, "the same pre-egress fingerprint cannot loop a third attempt");
-  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker-final", recoveryToken});
-  completeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker-final", recoveryToken, result:{kind:"source-dispatch-ready"}});
+  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:source.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint, classification:"pre-egress-retryable", message:"launcher unavailable before provider dispatch"}), /fingerprint already consumed/, "the same pre-egress fingerprint cannot loop a third attempt");
+  claimWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker-final", recoveryToken});
+  completeWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker-final", recoveryToken, result:{kind:"source-dispatch-ready"}});
 
   // The circuit is keyed to the complete immutable strategy envelope. A materially different
   // strategy gets its own bounded opportunity even when it targets the same recovery frontier.
   const loopJobId = "pre-egress-loop-job";
-  const loopSource = makeWorkOrder({root, episode:"EP002", jobId:loopJobId, stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...source.inputs}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
-  ensureWorkOrders({root, episode:"EP002", jobId:loopJobId, recoveryToken, orders:[loopSource]});
-  claimWorkOrder({root, episode:"EP002", jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-1", recoveryToken});
-  failWorkOrder({root, episode:"EP002", jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-1", recoveryToken, classification:"engine-not-ready", message:"first loop launcher failure before provider dispatch"});
-  store = requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:loopJobId, id:loopSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"c".repeat(64), classification:"pre-egress-retryable", message:"first loop launcher unavailable before provider dispatch"});
+  const loopSource = makeWorkOrder({root, episode:episode, jobId:loopJobId, stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...source.inputs}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
+  ensureWorkOrders({root, episode:episode, jobId:loopJobId, recoveryToken, orders:[loopSource]});
+  claimWorkOrder({root, episode:episode, jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-1", recoveryToken});
+  failWorkOrder({root, episode:episode, jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-1", recoveryToken, classification:"engine-not-ready", message:"first loop launcher failure before provider dispatch"});
+  store = requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:loopJobId, id:loopSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"c".repeat(64), classification:"pre-egress-retryable", message:"first loop launcher unavailable before provider dispatch"});
   assert.equal(store.orders[loopSource.id].status, WorkOrderState.READY, "the same source strategy may consume its first bounded zero-yield requeue");
-  claimWorkOrder({root, episode:"EP002", jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-2", recoveryToken});
-  failWorkOrder({root, episode:"EP002", jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-2", recoveryToken, classification:"engine-not-ready", message:"second loop launcher failure before provider dispatch"});
-  store = requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:loopJobId, id:loopSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"d".repeat(64), classification:"pre-egress-retryable", message:"second loop launcher unavailable before provider dispatch"});
+  claimWorkOrder({root, episode:episode, jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-2", recoveryToken});
+  failWorkOrder({root, episode:episode, jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-2", recoveryToken, classification:"engine-not-ready", message:"second loop launcher failure before provider dispatch"});
+  store = requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:loopJobId, id:loopSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"d".repeat(64), classification:"pre-egress-retryable", message:"second loop launcher unavailable before provider dispatch"});
   assert.equal(store.orders[loopSource.id].status, WorkOrderState.READY, "the same source strategy may consume its second bounded zero-yield requeue");
   assert.equal(store.history.filter(event => event.event === "pre-egress-requeued" && event.orderId === loopSource.id).length, 2, "source strategy requeue history remains durable across distinct error fingerprints");
   assert.equal(Object.values(store.sourceStrategyRequeues || {}).includes(2), true, "source strategy retry count is persisted outside diagnostic history");
-  const legacyStore = loadWorkOrderStore({root, episode:"EP002", jobId:loopJobId});
+  const legacyStore = loadWorkOrderStore({root, episode:episode, jobId:loopJobId});
   delete legacyStore.sourceStrategyRequeues;
   fs.writeFileSync(workOrderPath(root, loopJobId), `${JSON.stringify(legacyStore, null, 2)}\n`);
-  const compactionNoise = Array.from({length: 1100}, (_, index) => makeWorkOrder({root, episode:"EP002", jobId:loopJobId, stage:"S99", type:`COMPACTION_FIXTURE_${index}`, inputs:{index}, dependencies:[], allowedCapabilities:["deterministic"], completionContract:{validation:"fixture"}, attemptPolicy:{maxAttempts:1}}));
-  ensureWorkOrders({root, episode:"EP002", jobId:loopJobId, recoveryToken, orders:compactionNoise});
-  store = loadWorkOrderStore({root, episode:"EP002", jobId:loopJobId});
+  const compactionNoise = Array.from({length: 1100}, (_, index) => makeWorkOrder({root, episode:episode, jobId:loopJobId, stage:"S99", type:`COMPACTION_FIXTURE_${index}`, inputs:{index}, dependencies:[], allowedCapabilities:["deterministic"], completionContract:{validation:"fixture"}, attemptPolicy:{maxAttempts:1}}));
+  ensureWorkOrders({root, episode:episode, jobId:loopJobId, recoveryToken, orders:compactionNoise});
+  store = loadWorkOrderStore({root, episode:episode, jobId:loopJobId});
   assert.equal(store.history.some(event => event.event === "pre-egress-requeued" && event.orderId === loopSource.id), false, "fixture compaction removes old diagnostic retry events");
   assert.equal(Object.values(store.sourceStrategyRequeues || {}).includes(2), true, "legacy strategy circuit survives history compaction");
-  claimWorkOrder({root, episode:"EP002", jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-3", recoveryToken});
-  failWorkOrder({root, episode:"EP002", jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-3", recoveryToken, classification:"engine-not-ready", message:"third loop launcher failure before provider dispatch"});
-  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:loopJobId, id:loopSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"e".repeat(64), classification:"pre-egress-retryable", message:"third loop launcher unavailable before provider dispatch"}), /strategy fingerprint exhausted/, "the same source strategy cannot obtain a third zero-yield requeue");
+  claimWorkOrder({root, episode:episode, jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-3", recoveryToken});
+  failWorkOrder({root, episode:episode, jobId:loopJobId, id:loopSource.id, owner:"pre-egress-loop-worker-3", recoveryToken, classification:"engine-not-ready", message:"third loop launcher failure before provider dispatch"});
+  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:loopJobId, id:loopSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"e".repeat(64), classification:"pre-egress-retryable", message:"third loop launcher unavailable before provider dispatch"}), /strategy fingerprint exhausted/, "the same source strategy cannot obtain a third zero-yield requeue");
 
-  const changedStrategy = makeWorkOrder({root, episode:"EP002", jobId:loopJobId, stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...identity, sourceWorkId:source.inputs.sourceWorkId, requirementId:source.inputs.requirementId, allocationId:source.inputs.allocationId, allocationIds:source.inputs.allocationIds, provider:"open-license", query:"example license", queryKind:"keyword", operation:"search", endpoint:"https://api.open-license.example/search", strategyFingerprint:"c".repeat(64), strategy:"free-first-open-license-semantic-after-brandfetch-no-yield", cycle:3, mediaType:"image", maxResults:20, adaptiveWidening:false, fullCandidateBatchForbidden:true, networkAllowed:false, transmissionOpened:false, providerCalls:0}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
-  store = ensureWorkOrders({root, episode:"EP002", jobId:loopJobId, recoveryToken, orders:[changedStrategy]});
-  claimWorkOrder({root, episode:"EP002", jobId:loopJobId, id:changedStrategy.id, owner:"pre-egress-worker-changed", recoveryToken});
-  failWorkOrder({root, episode:"EP002", jobId:loopJobId, id:changedStrategy.id, owner:"pre-egress-worker-changed", recoveryToken, classification:"engine-not-ready", message:"changed strategy launcher failure before provider dispatch"});
-  store = requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:loopJobId, id:changedStrategy.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"f".repeat(64), classification:"pre-egress-retryable", message:"changed strategy launcher unavailable before provider dispatch"});
+  const changedStrategy = makeWorkOrder({root, episode:episode, jobId:loopJobId, stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...identity, sourceWorkId:source.inputs.sourceWorkId, requirementId:source.inputs.requirementId, allocationId:source.inputs.allocationId, allocationIds:source.inputs.allocationIds, provider:"open-license", query:"example license", queryKind:"keyword", operation:"search", endpoint:"https://api.open-license.example/search", strategyFingerprint:"c".repeat(64), strategy:"free-first-open-license-semantic-after-brandfetch-no-yield", cycle:3, mediaType:"image", maxResults:20, adaptiveWidening:false, fullCandidateBatchForbidden:true, networkAllowed:false, transmissionOpened:false, providerCalls:0}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
+  store = ensureWorkOrders({root, episode:episode, jobId:loopJobId, recoveryToken, orders:[changedStrategy]});
+  claimWorkOrder({root, episode:episode, jobId:loopJobId, id:changedStrategy.id, owner:"pre-egress-worker-changed", recoveryToken});
+  failWorkOrder({root, episode:episode, jobId:loopJobId, id:changedStrategy.id, owner:"pre-egress-worker-changed", recoveryToken, classification:"engine-not-ready", message:"changed strategy launcher failure before provider dispatch"});
+  store = requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:loopJobId, id:changedStrategy.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"f".repeat(64), classification:"pre-egress-retryable", message:"changed strategy launcher unavailable before provider dispatch"});
   assert.equal(store.orders[changedStrategy.id].status, WorkOrderState.READY, "a materially different source strategy remains runnable");
-  assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"pre-egress-job"}).some(order => order.id === frontier.id), true, "the exact frontier becomes runnable after the retried source completes");
-  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:frontier.id, owner:"pre-egress-frontier-worker", recoveryToken});
-  completeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:frontier.id, owner:"pre-egress-frontier-worker", recoveryToken, result:{kind:"new-only-frontier"}});
-  const materialization = makeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", stage:"S15", type:"MATERIALIZE_S15_DEFICIENCY_CANDIDATE", inputs:{...identity, allocationId:"pre-egress", candidateId:"brandfetch:pre-egress", sourceWorkId:source.inputs.sourceWorkId, queryHash:"c".repeat(64), reviewContract:"media-review-v4", newOnly:true, artifactHash:null, artifactPath:null}, dependencies:[frontier.id], allowedCapabilities:["artifact-materialization"], completionContract:{validation:"s15-deficiency-candidate-artifact-v1", exactFrontierRequired:true, artifactHashMayBeEstablished:true}, attemptPolicy:{maxAttempts:1}});
-  ensureWorkOrders({root, episode:"EP002", jobId:"pre-egress-job", recoveryToken, orders:[materialization]});
-  assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"pre-egress-job"}).some(order => order.id === materialization.id), true, "the exact materialization unit becomes runnable after its frontier parent completes");
-  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker", recoveryToken});
-  failWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker", recoveryToken, classification:"engine-not-ready", message:"history:strips gate validation stopped before package execution"});
-  store = requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"d".repeat(64), classification:"pre-egress-retryable", message:"history:strips gate validation stopped before package execution"});
+  assert.equal(readyWorkOrders({root, episode:episode, jobId:"pre-egress-job"}).some(order => order.id === frontier.id), true, "the exact frontier becomes runnable after the retried source completes");
+  claimWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:frontier.id, owner:"pre-egress-frontier-worker", recoveryToken});
+  completeWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:frontier.id, owner:"pre-egress-frontier-worker", recoveryToken, result:{kind:"new-only-frontier"}});
+  const materialization = makeWorkOrder({root, episode:episode, jobId:"pre-egress-job", stage:"S15", type:"MATERIALIZE_S15_DEFICIENCY_CANDIDATE", inputs:{...identity, allocationId:"pre-egress", candidateId:"brandfetch:pre-egress", sourceWorkId:source.inputs.sourceWorkId, queryHash:"c".repeat(64), reviewContract:"media-review-v4", newOnly:true, artifactHash:null, artifactPath:null}, dependencies:[frontier.id], allowedCapabilities:["artifact-materialization"], completionContract:{validation:"s15-deficiency-candidate-artifact-v1", exactFrontierRequired:true, artifactHashMayBeEstablished:true}, attemptPolicy:{maxAttempts:1}});
+  ensureWorkOrders({root, episode:episode, jobId:"pre-egress-job", recoveryToken, orders:[materialization]});
+  assert.equal(readyWorkOrders({root, episode:episode, jobId:"pre-egress-job"}).some(order => order.id === materialization.id), true, "the exact materialization unit becomes runnable after its frontier parent completes");
+  claimWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker", recoveryToken});
+  failWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker", recoveryToken, classification:"engine-not-ready", message:"history:strips gate validation stopped before package execution"});
+  store = requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:materialization.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"d".repeat(64), classification:"pre-egress-retryable", message:"history:strips gate validation stopped before package execution"});
   assert.equal(store.orders[materialization.id].status, WorkOrderState.READY, "zero-egress materialization failure reopens the same exact unit");
-  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"d".repeat(64), classification:"pre-egress-retryable", message:"history:strips gate validation stopped before package execution"}), /fingerprint already consumed/, "the same materialization pre-egress fingerprint cannot loop a third attempt");
-  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker-final", recoveryToken});
-  completeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker-final", recoveryToken, result:{kind:"candidate-materialized", artifactHash:"e".repeat(64)}});
-  assert.equal(loadWorkOrderStore({root, episode:"EP002", jobId:"pre-egress-job"}).orders[materialization.id].status, WorkOrderState.COMPLETED, "the retried exact materialization unit completes without a new recovery");
-  const fallbackMaterialization = makeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", stage:"S15", type:"MATERIALIZE_S15_DEFICIENCY_CANDIDATE", inputs:{...identity, allocationId:"pre-egress", candidateId:"brandfetch:pre-egress-fallback", sourceWorkId:source.inputs.sourceWorkId, queryHash:"c".repeat(64), reviewContract:"media-review-v4", newOnly:true, artifactHash:null, artifactPath:null}, dependencies:[frontier.id], allowedCapabilities:["artifact-materialization"], completionContract:{validation:"s15-deficiency-candidate-artifact-v1", exactFrontierRequired:true, artifactHashMayBeEstablished:true}, attemptPolicy:{maxAttempts:1}});
-  ensureWorkOrders({root, episode:"EP002", jobId:"pre-egress-job", recoveryToken, orders:[fallbackMaterialization]});
-  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, owner:"pre-egress-materialization-fallback", recoveryToken});
-  failWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, owner:"pre-egress-materialization-fallback", recoveryToken, classification:"materialization-missing-artifact", message:"preview request returned no review artifact"});
-  store = requeueExactMaterializationWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, recoveryToken, providerCalls:0, networkRequests:1, externalSideEffect:false, fingerprint:"f".repeat(64), message:"bounded direct-download fallback is available"});
+  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:materialization.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"d".repeat(64), classification:"pre-egress-retryable", message:"history:strips gate validation stopped before package execution"}), /fingerprint already consumed/, "the same materialization pre-egress fingerprint cannot loop a third attempt");
+  claimWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker-final", recoveryToken});
+  completeWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker-final", recoveryToken, result:{kind:"candidate-materialized", artifactHash:"e".repeat(64)}});
+  assert.equal(loadWorkOrderStore({root, episode:episode, jobId:"pre-egress-job"}).orders[materialization.id].status, WorkOrderState.COMPLETED, "the retried exact materialization unit completes without a new recovery");
+  const fallbackMaterialization = makeWorkOrder({root, episode:episode, jobId:"pre-egress-job", stage:"S15", type:"MATERIALIZE_S15_DEFICIENCY_CANDIDATE", inputs:{...identity, allocationId:"pre-egress", candidateId:"brandfetch:pre-egress-fallback", sourceWorkId:source.inputs.sourceWorkId, queryHash:"c".repeat(64), reviewContract:"media-review-v4", newOnly:true, artifactHash:null, artifactPath:null}, dependencies:[frontier.id], allowedCapabilities:["artifact-materialization"], completionContract:{validation:"s15-deficiency-candidate-artifact-v1", exactFrontierRequired:true, artifactHashMayBeEstablished:true}, attemptPolicy:{maxAttempts:1}});
+  ensureWorkOrders({root, episode:episode, jobId:"pre-egress-job", recoveryToken, orders:[fallbackMaterialization]});
+  claimWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:fallbackMaterialization.id, owner:"pre-egress-materialization-fallback", recoveryToken});
+  failWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:fallbackMaterialization.id, owner:"pre-egress-materialization-fallback", recoveryToken, classification:"materialization-missing-artifact", message:"preview request returned no review artifact"});
+  store = requeueExactMaterializationWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:fallbackMaterialization.id, recoveryToken, providerCalls:0, networkRequests:1, externalSideEffect:false, fingerprint:"f".repeat(64), message:"bounded direct-download fallback is available"});
   assert.equal(store.orders[fallbackMaterialization.id].status, WorkOrderState.READY, "one typed provider-response fallback reopens only the exact materialization unit");
-  assert.throws(() => requeueExactMaterializationWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, recoveryToken, providerCalls:0, networkRequests:1, externalSideEffect:false, fingerprint:"f".repeat(64), message:"bounded direct-download fallback is available"}), /retry already consumed/, "materialization fallback cannot amplify after its one retry");
+  assert.throws(() => requeueExactMaterializationWorkOrder({root, episode:episode, jobId:"pre-egress-job", id:fallbackMaterialization.id, recoveryToken, providerCalls:0, networkRequests:1, externalSideEffect:false, fingerprint:"f".repeat(64), message:"bounded direct-download fallback is available"}), /retry already consumed/, "materialization fallback cannot amplify after its one retry");
 
   // A distinct pre-egress infrastructure failure (for example an expired media preflight)
   // may reopen the same sealed source unit without consuming the source-strategy circuit, but
   // it is independently capped at two outcomes and cannot become an unbounded retry loop.
   const infrastructureJobId = "pre-egress-infrastructure-job";
-  const infrastructureSource = makeWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...source.inputs}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
-  ensureWorkOrders({root, episode:"EP002", jobId:infrastructureJobId, recoveryToken, orders:[infrastructureSource]});
+  const infrastructureSource = makeWorkOrder({root, episode:episode, jobId:infrastructureJobId, stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...source.inputs}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
+  ensureWorkOrders({root, episode:episode, jobId:infrastructureJobId, recoveryToken, orders:[infrastructureSource]});
   for (const [index, fingerprint] of [[1,"1".repeat(64)],[2,"2".repeat(64)]]) {
     const worker = `pre-egress-infrastructure-worker-${index}`;
-    claimWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, owner:worker, recoveryToken});
-    failWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, owner:worker, recoveryToken, classification:"media-preflight-required", message:`media preflight unavailable before source dispatch ${index}`});
-    store = requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint, classification:"pre-egress-infrastructure-retryable", message:`media preflight refreshed after bounded infrastructure failure ${index}`, countStrategyAttempt:false});
+    claimWorkOrder({root, episode:episode, jobId:infrastructureJobId, id:infrastructureSource.id, owner:worker, recoveryToken});
+    failWorkOrder({root, episode:episode, jobId:infrastructureJobId, id:infrastructureSource.id, owner:worker, recoveryToken, classification:"media-preflight-required", message:`media preflight unavailable before source dispatch ${index}`});
+    store = requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:infrastructureJobId, id:infrastructureSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint, classification:"pre-egress-infrastructure-retryable", message:`media preflight refreshed after bounded infrastructure failure ${index}`, countStrategyAttempt:false});
     assert.equal(store.orders[infrastructureSource.id].status, WorkOrderState.READY, `bounded infrastructure retry ${index} reopens the same sealed source unit`);
   }
   assert.equal(Object.keys(store.sourceStrategyRequeues || {}).length, 0, "infrastructure retries do not consume the source-strategy circuit");
-  claimWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, owner:"pre-egress-infrastructure-worker-final", recoveryToken});
-  failWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, owner:"pre-egress-infrastructure-worker-final", recoveryToken, classification:"media-preflight-required", message:"third media preflight failure"});
-  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"3".repeat(64), classification:"pre-egress-infrastructure-retryable", message:"third media preflight failure", countStrategyAttempt:false}), /infrastructure retry exhausted/, "infrastructure failure cannot obtain a third bounded retry");
+  claimWorkOrder({root, episode:episode, jobId:infrastructureJobId, id:infrastructureSource.id, owner:"pre-egress-infrastructure-worker-final", recoveryToken});
+  failWorkOrder({root, episode:episode, jobId:infrastructureJobId, id:infrastructureSource.id, owner:"pre-egress-infrastructure-worker-final", recoveryToken, classification:"media-preflight-required", message:"third media preflight failure"});
+  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:episode, jobId:infrastructureJobId, id:infrastructureSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"3".repeat(64), classification:"pre-egress-infrastructure-retryable", message:"third media preflight failure", countStrategyAttempt:false}), /infrastructure retry exhausted/, "infrastructure failure cannot obtain a third bounded retry");
   fs.rmSync(root, {recursive:true, force:true});
 }
 

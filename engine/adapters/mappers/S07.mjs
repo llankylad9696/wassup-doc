@@ -26,8 +26,8 @@ export function mapInput(ctx) {
   const channel = producerPolicy?.channel || channelText.match(/^[-*]\s*Name:\s*(.+?)\s*$/m)?.[1];
   if (!channel) throw new EvidenceError("evidence_malformed", [`${CHANNEL} has no channel Name`]);
   const audienceText = producerPolicy?.audience || (channelText.match(/^[-*]\s*Primary audience:\s*(.+?)\s*$/m)?.[1] ?? profile.audience?.knowledge_level);
-  // Channel identity owns the format. FORMAT_DNA.referenceClass is a compatibility fallback
-  // for the current Grocery profile, not a global format label for every channel.
+    // Channel identity owns the format. FORMAT_DNA.referenceClass is only a bootstrap fallback,
+    // not a global format label for every channel.
   const formatName = profile.format_id || profile.format || producerPolicy?.format || format.referenceClass;
   if (!audienceText || typeof audienceText !== "string" || !formatName || typeof formatName !== "string") {
     throw new EvidenceError("evidence_malformed", [`${CHANNEL}, ${FORMAT} and ${PROFILE} must provide channel, audience and format policy`]);

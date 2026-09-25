@@ -1,17 +1,17 @@
 {
   "schemaVersion": 2,
   "provider": "gemini",
-  "fetchedAt": "2026-09-24T16:10:40.543Z",
+  "fetchedAt": "2026-09-25T06:52:52.818Z",
   "sources": [
     {
       "url": "https://generativelanguage.googleapis.com/$discovery/rest?version=v1beta",
       "kind": "spec",
       "status": "fetched",
-      "contentHash": "c5c8dc73eba5f7baa312a6537e2e743eab7e708f114fa8bd96cecd29534dbc88",
+      "contentHash": "0d77decd61e8c2cb772fe8003a98078dd33e37a59a8155952a1505c3a2e9c4b3",
       "contentType": "application/json; charset=UTF-8",
       "snapshot": {
         "truncated": true,
-        "sha256": "76285d7dd967097b8eaac251ec38c2d88037ca8c810ece302bc4b4e6b3caf490",
+        "sha256": "ea50cb574b95678de8ef747bb5aa978f5210bc510c7b8141da62b6480dc6c769",
         "length": 87220,
         "keys": [
           "auth",

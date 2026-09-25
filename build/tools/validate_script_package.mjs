@@ -5,12 +5,46 @@ import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {checkRetention} from "./lib/retention_check.mjs";
+import {validateSpokenText} from "./lib/spoken_text.mjs";
 
 const PLACEHOLDER_RE = /\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
 const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "pronunciations.json"];
 
+function inferredSpokenTextConfig(root) {
+  const config = {};
+  for (const file of [path.join(root, "build", "intelligence", "channel_profile.json"), path.join(root, "build", "config", "narration_profile.json")]) {
+    try {
+      const profile = readJson(file);
+      config.locale ||= profile.locale || profile.audience?.locale || profile.audience?.language || profile.language;
+      config.abbreviations ||= profile.spokenTextAbbreviations || profile.spokenText?.abbreviations;
+    } catch {}
+  }
+  return config;
+}
+
+function appendSpokenFindings(errors, text, {file, locale, abbreviations, section = "spoken text", fileLine = 1, lineOffset = 0} = {}) {
+  for (const finding of validateSpokenText(text, {locale, abbreviations})) {
+    const sourceLine = fileLine + finding.line - 1;
+    const localLine = lineOffset ? ` (text line ${finding.line})` : "";
+    errors.push(`${file}:${sourceLine}${localLine} [${finding.type}] ${section}: ${finding.message}; suggestion: ${finding.suggestion}`);
+  }
+}
+
+function isNonSpokenScriptLine(line) {
+  return /^\s*(?:(?:[-*]\s*)?)(?:visual(?:\s+intent)?|on[ -]?screen)\s*:/i.test(line);
+}
+
+function beatNarrationLine(beatsText, beatId) {
+  const encodedId = JSON.stringify(beatId);
+  const idPattern = new RegExp(`"id"\\s*:\\s*${encodedId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+  const idMatch = idPattern.exec(beatsText);
+  const start = idMatch ? idMatch.index : 0;
+  const narrationIndex = beatsText.indexOf('"narration"', start);
+  return narrationIndex < 0 ? beatsText.slice(0, start).split(/\r?\n/).length : beatsText.slice(0, narrationIndex).split(/\r?\n/).length;
+}
+
 /** Pure contract check shared by script-loop fixtures and the stage entrypoint. */
-export function validateScriptPackage({root = process.cwd(), episode} = {}) {
+export function validateScriptPackage({root = process.cwd(), episode, locale, abbreviations} = {}) {
   const normalizedEpisode = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode)) return {ok: false, errors: ["episode must match EP###"]};
   const dir = path.join(root, "scripts", normalizedEpisode);
@@ -18,6 +52,17 @@ export function validateScriptPackage({root = process.cwd(), episode} = {}) {
   for (const name of REQUIRED) if (!fs.existsSync(path.join(dir, name))) errors.push(`missing scripts/${normalizedEpisode}/${name}`);
   if (errors.length) return {ok: false, errors};
   for (const name of REQUIRED) if (PLACEHOLDER_RE.test(fs.readFileSync(path.join(dir, name), "utf8"))) errors.push(`${name} contains unresolved placeholder text`);
+  const spokenConfig = inferredSpokenTextConfig(root);
+  const resolvedLocale = locale || spokenConfig.locale || "en-US";
+  const resolvedAbbreviations = abbreviations || spokenConfig.abbreviations;
+  const scriptText = fs.readFileSync(path.join(dir, "script.md"), "utf8");
+  const narrationText = fs.readFileSync(path.join(dir, "narration.txt"), "utf8");
+  const beatsText = fs.readFileSync(path.join(dir, "beats.json"), "utf8");
+  appendSpokenFindings(errors, narrationText, {file: "narration.txt", locale: resolvedLocale, abbreviations: resolvedAbbreviations, section: "spoken narration"});
+  for (const [index, line] of scriptText.split(/\r?\n/).entries()) {
+    if (!line.trim() || isNonSpokenScriptLine(line)) continue;
+    appendSpokenFindings(errors, line, {file: "script.md", fileLine: index + 1, locale: resolvedLocale, abbreviations: resolvedAbbreviations, section: "spoken script"});
+  }
   let beats, sources, pronunciations;
   try {
     beats = readJson(path.join(dir, "beats.json"));
@@ -37,6 +82,7 @@ export function validateScriptPackage({root = process.cwd(), episode} = {}) {
     if (!beat.id || beatIds.has(beat.id)) errors.push(`invalid/duplicate beat id ${beat.id}`);
     beatIds.add(beat.id);
     if (String(beat.narration || "").length < 10) errors.push(`${beat.id}: narration too thin`);
+    appendSpokenFindings(errors, String(beat.narration || ""), {file: "beats.json", fileLine: beatNarrationLine(beatsText, beat.id), lineOffset: 1, locale: resolvedLocale, abbreviations: resolvedAbbreviations, section: `${beat.id}.narration`});
     if (!Number.isFinite(beat.approxDurationSec) || beat.approxDurationSec <= 0) errors.push(`${beat.id}: invalid approxDurationSec`);
     if (!Array.isArray(beat.visualAnchors) || beat.visualAnchors.length < 2) errors.push(`${beat.id}: at least two concrete visualAnchors required`);
     if (!Array.isArray(beat.queryFamilies) || beat.queryFamilies.length < 2) errors.push(`${beat.id}: at least two queryFamilies required`);

@@ -17,7 +17,10 @@ if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--r
 // below a minute. Bound every child so one leaked handle/deadlock cannot park the hardening run for
 // the job's full 45-60 minute timeout. Explicit live/provider opt-in gets a wider but still finite
 // ceiling because remote services may legitimately take longer.
-const TEST_TIMEOUT_MS = includeLive ? 600_000 : 180_000;
+const DEFAULT_TEST_TIMEOUT_MS = includeLive ? 600_000 : 180_000;
+// This GPU fixture renders two synthetic compositions. Hardening uses 18 representative beats at
+// 5 fps, skips provider review, and has a bounded 15-minute ceiling on slower workstations.
+const TREATMENT_FIXTURE_TIMEOUT_MS = 900_000;
 
 const CRITICAL = [
   "test_provider_contracts.mjs",
@@ -41,10 +44,7 @@ const CRITICAL = [
   "test_workflow_resume_cursor.mjs",
   "test_workflow_resume_preflight.mjs",
   "test_autopilot_workflow_resume_integration.mjs",
-  "test_s15_restored_residual_continuation.mjs",
-  "test_s15_restored_residual_supervisor_handoff.mjs",
-  "test_s15_restored_residual_autopilot_preflight.mjs",
-  "qualify_s15_s30_release_candidate.mjs",
+  "test_channel_neutral_engine_invariants.mjs",
   "test_semantic_frame_cache.mjs",
   "test_semantic_frame_cache_entrypoint.mjs",
   "test_recovery_resume.mjs",
@@ -77,7 +77,13 @@ const LIVE_TEST_PATTERNS = [
 ];
 
 function testArgs(name) {
-  return name === "test_execution_blueprint.mjs" ? ["--temp-map-projection"] : [];
+  if (name === "test_execution_blueprint.mjs") return ["--temp-map-projection"];
+  if (name === "test_treatment_fixture_render.mjs") return ["--pixel-only", "--fast"];
+  return [];
+}
+
+function timeoutFor(name) {
+  return name === "test_treatment_fixture_render.mjs" ? TREATMENT_FIXTURE_TIMEOUT_MS : DEFAULT_TEST_TIMEOUT_MS;
 }
 
 function discoverAll() {
@@ -102,11 +108,14 @@ function repositoryStatus() {
     encoding: "utf8",
     windowsHide: true,
     shell: false,
+    maxBuffer: 256 * 1024 * 1024,
   });
   if (result.status !== 0) throw new Error(`git status failed while enforcing test isolation: ${result.stderr || result.error?.message || result.status}`);
   return String(result.stdout || "").replaceAll("\r\n", "\n").trim();
 }
 
+// Evidence must describe committed code only: refuse a dirty start. Each child is also compared
+// against its own pre-run status, so any tracked/untracked mutation a test makes fails that test.
 const initialRepositoryStatus = repositoryStatus();
 if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
 
@@ -123,7 +132,7 @@ function runOne(name, round = null) {
       NODE_NO_WARNINGS: "1",
     },
     stdio: "inherit",
-    timeout: TEST_TIMEOUT_MS,
+    timeout: timeoutFor(name),
     killSignal: "SIGTERM",
   });
   const seconds = (performance.now() - started) / 1000;
@@ -133,7 +142,7 @@ function runOne(name, round = null) {
   const status = mutation ? 1 : Number.isInteger(result.status) ? result.status : 1;
   const timedOut = result.error?.code === "ETIMEDOUT";
   if (mutation) console.error(`SOURCE_MUTATION ${label}\n${mutation}`);
-  console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${TEST_TIMEOUT_MS}ms` : ""}`);
+  console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
   return {
     name,
     round,

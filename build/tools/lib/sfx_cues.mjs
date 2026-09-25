@@ -49,7 +49,7 @@ const SEMANTIC_RULES = Object.freeze([
   { kinds: ["ocean-deep-sea", "underwater", "marine", "sonar", "submarine", "deep sea"], cue: { kind: "sonar-ping", anchor: "deep-sea-semantic" } },
   { kinds: ["document", "paper", "filing", "report", "label", "courtroom", "stamp"], cue: { kind: "paper-rustle", anchor: "document-semantic" } },
   { kinds: ["archival", "archive", "radio", "broadcast", "film reel", "newsreel"], cue: { kind: "radio-static", anchor: "archival-semantic" } },
-  { kinds: ["retail", "store", "supermarket", "grocery", "checkout", "register", "cashier"], cue: { kind: "register-beep", anchor: "retail-semantic" } },
+  { kinds: ["retail", "store", "supermarket", "checkout", "register", "cashier"], cue: { kind: "register-beep", anchor: "retail-semantic" } },
   { kinds: ["space", "orbit", "telemetry", "mission control", "satellite", "probe"], cue: { kind: "telemetry-blip", anchor: "space-semantic" } },
   { kinds: ["map", "route", "location", "globe", "locator"], cue: { kind: "map-ping", anchor: "map-semantic" } },
 ]);

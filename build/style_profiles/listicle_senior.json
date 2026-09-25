@@ -58,9 +58,8 @@
     "_doc": "2026-07-14 architecture upgrade: Ken-Burns-by-default is RETIRED suite-wide. Every still-image beat must declare media.motionTreatment from this profile's treatments list (storyboard.mjs hard-fails on missing/unknown). animated-graphic is reserved for authored charts, diagrams, source plates, and evidence graphics; the generator must animate their scale/entry, so they cannot silently become static explanation walls. A push/zoom treatment on a clip whose strip review recorded hasCameraMotion:true also hard-fails — never stack camera movement.",
     "evidenceCues": {
       "literal": [
-        "label (?:is |reads?|shows?|visible)",
-        "ingredient (?:list|panel)",
-        "nutrition facts",
+        "named entity (?:is |reads?|shows?|visible)",
+        "primary record|source document",
         "legible",
         "readable text",
         "reads clearly"
@@ -88,7 +87,7 @@
     "rules": {
       "still portrait, subject centered": "slow-push (3-6%)",
       "still with subject on edge": "pan-settle (pan toward subject, then settle)",
-      "product/food still": "layered-blur for a flattened image; parallax-2.5d when a verified foreground cutout exists; lateral-drift or detail-push for restrained alternates",
+      "product/food still": "still with multiple distinct objects or a clear foreground detail: use layered-blur for a flattened image; parallax-2.5d when a verified foreground cutout exists; lateral-drift or detail-push for restrained alternates",
       "document or source proof": "contextual-evidence with restrained physical framing and a readable source label",
       "3-5 distinct related images": "collage-build only as a deliberate pattern interrupt; entrances remain readable for the 50+ audience",
       "patient-story photo": "ken-burns (deliberate, signature card type only)",
@@ -96,172 +95,6 @@
       "near-static stock video": "hold or subtle slow-push",
       "authored chart, diagram, source plate, evidence graphic": "animated-graphic (scale/entry motion is mandatory)",
       "transitions": "gentle dissolves acceptable; hard cuts fine between items — no universal visible-transition rule"
-    }
-  },
-  "measuredGrammar": {
-    "lane": "consumer-verdict",
-    "relevance": "Grocery Verdict's own format. Highest semantic confidence in the sweep (0.74), and the only lane with two independent channels measured.",
-    "specimens": [
-      {
-        "videoId": "950Ijp_q4Aw",
-        "channel": "Consumer Watch Australia",
-        "subs": 27000,
-        "outlier": 15.1
-      },
-      {
-        "videoId": "bj-CdzelbO0",
-        "channel": "Broken Canada",
-        "subs": 46900,
-        "outlier": 12.92
-      }
-    ],
-    "visualChangesPerMinute": {
-      "atOpen": [
-        28,
-        18
-      ],
-      "atMidBody": [
-        22,
-        28
-      ],
-      "note": "visualChangesPerMinute counts EVERY visual change the analysis saw — a new media asset, a text card, an overlay appearing. It is therefore an UPPER BOUND on cuts, and is not the same measure as this profile's authored pacing.cutsPerMinute. Confirm with build/tools/analyze_reference_videos.mjs frame-differencing over downloaded copies before either number is hardened into an envelope."
-    },
-    "conflictWithAuthoredPacing": {
-      "authoredCutsPerMinute": [
-        4,
-        8
-      ],
-      "measuredCutsPerMinute": [
-        4,
-        30.3
-      ],
-      "measuredMedian": 18.2,
-      "status": "RESOLVED WITH EVIDENCE -- and the answer is that this field was asking the wrong question",
-      "_whatTheEvidenceShows": "Frame-differencing settles the metric objection: these are real cuts, not the broader visual-change count, so the gap is genuine and not definitional. Three of five references run 18-30 cuts/min, 2-4x the authored ceiling of 8. But the two slowest (4.0 and 9.6) sit at or near the authored range, and ALL FIVE are successful outliers in this niche. Cutting rate therefore does not separate what works from what does not -- it varies 7.5x among videos that all worked.",
-      "_whyNotJustWidenIt": "Widening to [4,30] would make the constraint vacuous while looking like a measurement-backed decision. The honest reading is that a narrow authored cuts-per-minute is not supportable by this evidence in either direction: the envelope should constrain the script, and an envelope that admits everything constrains nothing. This is the envelope-inversion principle applied to its own input -- see STRUCTURE_INTELLIGENCE.md.",
-      "_recommendation": "Treat cutsPerMinute as a FLOOR plus a per-episode decision rather than a narrow band: nothing slower than the slowest successful reference (4/min), with the actual rate derived from the script shape and asset mix. That is a change to a gate file and to how the field is consumed, so it is recorded here and left for the user to approve rather than applied.",
-      "confidence": "n=5, one niche, one measurement pass. Below the N=8 floor STRUCTURE_INTELLIGENCE.md sets for treating an outlier distribution as decisive."
-    },
-    "hookDirection": {
-      "FINDING": "DIVERGENT within the same lane. Consumer Watch front-loads (28 at open falling to 22); Broken Canada ramps (18 rising to 28). Two outliers in one lane disagree.",
-      "guidance": "do not encode 'the hook is the fastest section'. Cadence direction is a per-episode decision the script drives, and the envelope must tolerate both."
-    },
-    "transitionMix": {
-      "hardCutShare": [
-        0.81,
-        0.9
-      ],
-      "otherObserved": [
-        "dissolve",
-        "glitch/flash",
-        "whip",
-        "zoom punch"
-      ]
-    },
-    "assetHoldSec": {
-      "productStill": [
-        3,
-        5
-      ],
-      "stockVideo": [
-        2,
-        4
-      ],
-      "screenshot": [
-        2,
-        6
-      ],
-      "document": [
-        3,
-        5
-      ],
-      "logo": [
-        2,
-        3
-      ],
-      "chart": [
-        4,
-        6
-      ],
-      "textCard": [
-        2,
-        4
-      ]
-    },
-    "insetTreatment": {
-      "backdrop": "dark 3D grid, or a blurred enlarged copy of the asset itself",
-      "decoration": "rounded corners plus drop shadow; white border on screenshots",
-      "motion": "slow zoom in/out; logos slide or fade in",
-      "CONFIRMS": "Both specimens independently use a DARK 3D GRID as the default host for charts, text cards, logos, maps and any wrong-aspect asset. This is precisely what production/BACKDROP_LIBRARY.json was built to provide."
-    },
-    "lowResHandling": "pillarboxed onto the grid backdrop or a blurred copy of itself, never stretched. Broken Canada does this three separate times in its first four minutes.",
-    "annotations": {
-      "present": true,
-      "styles": [
-        "translucent yellow/green static highlight boxes over ingredient lists and article text",
-        "white leader lines with a text label",
-        "hand-drawn circles in white and red",
-        "yellow highlight circle around a figure on a document"
-      ],
-      "tracked": true,
-      "FINDING": "the ONLY lane in the sweep using annotations at all, and Broken Canada genuinely TRACKS a leader line to a moving package (00:22) and labels machinery on a conveyor (03:06). This is the evidence for building the tracked-annotation lane — and for gating it to this profile."
-    },
-    "dataGraphics": {
-      "chartsUsed": true,
-      "animation": "DIVERGENT — Broken Canada animates bar growth with figures appearing above; Consumer Watch's chart numbers do not animate.",
-      "rankingDevice": "horizontal ranked bars with the worst grouped under a red FAIL bracket (Broken Canada); lower-third bar with a green glow per item (Consumer Watch)"
-    },
-    "text": {
-      "wordsAtOnce": [
-        1,
-        7
-      ],
-      "mirrorsNarration": true,
-      "position": "centre for emphasis, lower third for rankings"
-    },
-    "titleGrammar": "all six sampled titles pair a promise with a warning and carry an explicit count — '9 ... And 3 To Avoid', 'Most Failed', 'Worst to Best'. None is purely positive.",
-    "provenance": {
-      "measuredAt": "2026-08-06",
-      "source": "research/niche_evidence/niche_evidence.json",
-      "sampling": "research/niche_evidence/sample_set.json",
-      "evidenceConfidence": "low",
-      "_why": "Below the N=8 independent-source floor STRUCTURE_INTELLIGENCE.md requires. These are directional observations from 1-2 outlier specimens per lane, read by a multimodal model. They constrain a plausible range; they do not prove a mechanism, and they must not be treated as targets."
-    },
-    "universal": {
-      "_doc": "Measured 2026-08-06 across five outlier specimens spanning four lanes. The one result that held EVERYWHERE.",
-      "noStaticStills": {
-        "finding": "Not one static photograph was observed in any specimen, in any lane. The stills-led specimen's analysis states it outright: no photo is 100% static.",
-        "implication": "In 2026 long-form, a still with no motion does not read as a stylistic choice — it reads as a stalled player.",
-        "relationToConfig": "build/config/storyboard_intelligence.json sets timeline.stillStaticMaxSec = 3, which PERMITS up to three seconds of a genuinely static still. No outlier measured uses that allowance. Candidate change: drop it to 0 so a still without a motionTreatment fails rather than renders. Not applied here — it is a gate file and a behaviour change, so it is the user's call.",
-        "evidenceConfidence": "low sample size, but this is the only finding with zero counter-examples across all five specimens and all four lanes"
-      }
-    },
-    "frameDifferencedCuts": {
-      "method": "build/tools/analyze_reference_videos.mjs -- ffmpeg select=gt(scene,0.30) over sampled windows, extrapolated to full duration. This is a CUT count, the same measure as pacing.cutsPerMinute, so it is directly comparable in a way visualChangesPerMinute is not.",
-      "measuredAt": "2026-07-18 (analysis), read and compared 2026-08-06",
-      "source": "research/reference_videos/analysis/reference_metrics.json -- 5 full downloaded episodes in this exact niche",
-      "perVideoBodyCutsPerMinute": {
-        "honey": 4,
-        "bread": 9.6,
-        "coffee": 18.2,
-        "fastFood": 26.4,
-        "yogurt": 30.3
-      },
-      "perVideoMedianShotSec": {
-        "honey": 7.37,
-        "bread": 5.17,
-        "coffee": 2.97,
-        "fastFood": 1.77,
-        "yogurt": 1.67
-      },
-      "hookCutsPerMinute": {
-        "honey": 9,
-        "bread": 10,
-        "coffee": 17,
-        "fastFood": 31,
-        "yogurt": 35
-      },
-      "spread": "4.0 to 30.3 cuts/min -- a 7.5x range across five successful references in ONE niche"
     }
   },
   "adaptiveContract": {

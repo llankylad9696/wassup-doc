@@ -86,9 +86,8 @@ The universal engine resolves domain behavior through approved runtime profile/c
 - `build/config/domain_strategies.json` resolves that declaration.
 - An explicit unknown strategy fails closed.
 - `generic` is the channel-neutral route.
-- `grocery-label-investigation` is the current Grocery Verdict compatibility strategy.
-- Historical Grocery filenames in the active canary lineage are compatibility identifiers only; they do not make Grocery semantics universal.
-- The S06 research chain must dispatch through the resolved strategy. The generic path must never receive Grocery-specific USDA/openFDA implementation configuration.
+- Every non-generic strategy is explicit, registered, and isolated behind the strategy boundary.
+- The S06 research chain dispatches through the resolved strategy. The generic path never receives another strategy's source implementation configuration.
 - A new episode changes episode inputs; a new channel changes approved profile/context; a new niche uses a registered adapter/strategy. None of those should require editing universal engine code.
 
 ## 4. Deterministic episode state machine

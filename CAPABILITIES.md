@@ -17,9 +17,8 @@ stage/route authority.
   measured canary justifies it.
 
 The S01-S30 execution contract is implemented and regression-tested. A complete current-engine
-S01-S30 real episode is **not yet production-proven**: EP002 is presently at the S15 terminal
-quality/resourcing boundary. Do not promote downstream regression coverage into a claim that EP002
-has already exercised S16-S30 in production.
+S01-S30 real episode is **not yet production-proven**. Do not promote downstream regression
+coverage into a claim that a real episode has exercised every stage in production.
 
 ## Output and assembly
 
@@ -103,7 +102,7 @@ has already exercised S16-S30 in production.
 
 The intended universal boundary is: episode/topic/niche/channel/language/format/media variation is
 runtime/profile/context data, not a reason to edit universal pipeline code. Portability regressions
-cover non-EP002 fixtures and context separation, but the release is not labeled fully
+cover channel-neutral fixtures and context separation, but the release is not labeled fully
 `PRODUCTION_PROVEN` until the acceptance sequence in the readiness registry is completed across
 multiple real episodes/contexts.
 
@@ -124,6 +123,6 @@ mistaken for proven runtime functionality.
 
 The engine may be called fully production-proven only after the current protected release is
 integrated on the real workstation, workstation-only architecture/preflight checks pass, live
-provider qualifications required by the current episode are resolved, EP002 completes truthfully
+provider qualifications required by each episode are resolved, a real episode completes truthfully
 through S30, and the configured repeatability target is subsequently demonstrated without manual
 state edits, normal source edits, unbounded retries, broad unjustified replay, or false completion.

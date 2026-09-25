@@ -91,6 +91,7 @@ build/runtime/media-cache/depth/
 build/runtime/loc-cache/
 
 # engine pipeline run reports (local, regenerable)
+/.tmp/
 .tmp/engine_runs/
 .codex/archive/
 # Codex-era order evidence kept locally (large, not source)

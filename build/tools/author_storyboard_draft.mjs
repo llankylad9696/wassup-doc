@@ -87,7 +87,7 @@ const plannerStrategy = () => treatmentStrategy || (treatmentStrategy = resolveD
 // channel gets its own pacing from its own profile with no code change; --style-profile remains as
 // an explicit override for deliberate one-off experiments, and is reported when used.
 // The local copy of this derivation moved to lib/channel_framing.mjs on 2026-08-06: it had grown to
-// four copies across this file, author_grocery_media_plan.mjs and plan_structure.mjs, two of them
+// four copies across this file, the media-plan author and plan_structure.mjs, two of them
 // literal "listicle_senior" defaults. The comment above is exactly why that matters.
 const styleProfileOverride = value("--style-profile", "");
 const styleProfileId = styleProfileOverride || dominantStyleProfile(ROOT);

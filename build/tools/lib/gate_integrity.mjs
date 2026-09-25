@@ -85,7 +85,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_ox_engineering_writer.mjs",
   "build/tools/lib/work_orders.mjs",
   "build/tools/test_work_orders.mjs",
-  "build/tools/phase35_worker_bridge.mjs",
+  "build/tools/episode_diagnosis_bridge.mjs",
   // The episode bridge constructs hash-bound model prompts and the boundary test proves that
   // returned artifacts cannot escape their declared paths. Both are production authority.
   "build/tools/episode_worker_bridge.mjs",
@@ -108,31 +108,15 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/recovery_resolver.mjs",
   "build/tools/resume_episode.mjs",
   "build/tools/test_recovery_resume.mjs",
-  // Exact S15 continuation is a protected recovery authority: its manifest identity,
-  // deferred-resume lineage and activation markers must move only with a commit-bound proof.
-  "build/tools/lib/s15_recovery_continuation.mjs",
-  "build/tools/lib/s15_recovery_activation.mjs",
-  "build/tools/test_s15_recovery_continuation.mjs",
-  "build/tools/test_s15_recovery_activation.mjs",
   // Phase 3.4 persistent job plane: this is executable authority over intake, leasing,
   // episode reservation, and outer-agent dispatch. It must fail closed on any change.
   "build/tools/autopilot.mjs",
   "build/tools/lib/autopilot_supervisor.mjs",
   "build/tools/test_autopilot_supervisor.mjs",
-  // Defect 004 proves persistent-supervisor authority against the real map. Removing it would
-  // turn a correctness regression into an untested control-plane change.
-  "build/tools/test_phase35_defect004.mjs",
-  // Defect 006 proves recovery chronology, episode binding, and stage evidence hashing.
-  "build/tools/test_phase35_defect006.mjs",
-  "build/tools/test_phase35_defect008.mjs",
   // Autonomous recovery is executable production authority. Its policy, controller and
   // regression proof must be reviewed together; runtime recovery state stays untracked.
   "build/config/autonomous_recovery.json",
-  // Phase 3.5 closure auditor/controller/canary are trust-bearing control-plane code.
-  "build/tools/phase35_closure_audit.mjs",
-  "build/tools/test_phase35_closure.mjs",
-  "build/tools/lib/phase35_repair_brief.mjs",
-  "scripts/phase35_closure.ps1",
+  "build/tools/lib/repair_brief.mjs",
   "build/tools/lib/assemblyai_language.mjs",
   "build/tools/lib/invocation_log.mjs",
   // The single authority on whether a beat requires a visible action. HARDCODED because a silent
@@ -294,7 +278,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/author_render_input.mjs",
   "build/tools/serialize_data_module.mjs",
   "build/tools/run_render_bridge.mjs",
-  "build/tools/author_grocery_media_plan.mjs",
   "build/tools/author_media_shortlist.mjs",
   "build/tools/author_storyboard_draft.mjs",
   "build/tools/author_library_review.mjs",
@@ -313,6 +296,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/sync_suite.mjs",
   "build/tools/test_provider_contracts.mjs",
   "build/tools/test_source_query_contract.mjs",
+  "build/tools/test_channel_neutral_engine_invariants.mjs",
   "build/tools/test_architecture_regressions.mjs",
   "build/tools/test_zero_touch_delivery.mjs",
   // Phase 3.2: the authored music-plan validator must retain its standalone
@@ -320,7 +304,6 @@ export const GATE_FILES_HARDCODED = [
   // contract while its production routes still appear intact.
   "build/tools/test_music_plan.mjs",
   "build/tools/test_audio_timeline.mjs",
-  "build/tools/test_grocery_sourcing.mjs",
   "build/tools/test_execution_blueprint.mjs",
   // Pins the canonical-transcript contract (2026-08-07), including the repo-wide scan that stops
   // any tool rebuilding the dead TH_Converted.json literal. Unpinned, the scan could be quietly
@@ -381,7 +364,6 @@ export const GATE_FILES_HARDCODED = [
   // here. The generator that calls it is AUTO -- see the note beside it in GATE_FILES_AUTO.
   "build/tools/lib/fixture_episode.mjs",
   "build/tools/validate_architecture.mjs",
-  "build/tools/prepare_grocery_episode.mjs",
   // Defect 003 intake ownership, its byte-safety proof, and startup no-repeat proof are
   // control-plane correctness code: changing any of them must fail closed.
   "build/tools/lib/episode_intake.mjs",
@@ -419,7 +401,6 @@ export const GATE_FILES_HARDCODED = [
   "build/config/credited_excerpt_policy.json",
   "build/config/youtube_transformative_policy.json",
   "build/config/sot_policy.json",
-  "build/config/grocery_evidence_sources.json",
   "production/CHANNEL_PROFILE.md",
   "production/BRAND_SYSTEM.md",
   "production/AUDIENCE_STYLE.md",
@@ -441,7 +422,6 @@ export const GATE_FILES_HARDCODED = [
   // agent-editable while other tools gate on their contents (preflight_documentary.mjs gates on
   // narration_profile.json's status/voiceId; skill_routing.json controls which skills each stage
   // may invoke). Gate DATA that nothing pins is a gate that can be silently weakened.
-  "build/config/documentary_profile.json",
   "build/config/music_scoring_policy.json",
   "build/config/narration_profile.json",
   "build/config/skill_routing.json",
@@ -519,12 +499,14 @@ export const GATE_FILES_AUTO = [
   // gen.mjs, which is HARDCODED.
   "production/BACKDROP_LIBRARY.json",
   "build/tools/fetch_entity_inventory.mjs",
+  "build/tools/author_media_plan_generic.mjs",
+  "build/tools/research_evidence_generic.mjs",
+  "build/tools/prepare_episode.mjs",
   "build/tools/storyboard.mjs",
   "build/tools/storyboard_advisor.mjs",
   "build/tools/study_competitor.mjs",
   "build/tools/analyze_reference_videos.mjs",
   "build/tools/register_credited_excerpt.mjs",
-  "build/tools/research_grocery_evidence.mjs",
   "build/tools/media_library_census.mjs",
   "build/tools/sync_library_miss_binding.mjs",
   "build/tools/register_generated_media.mjs",
@@ -581,6 +563,10 @@ export const GATE_FILES_AUTO = [
   "build/tools/tts_ai33.mjs",
   "build/tools/credentials_status.mjs",
   "build/tools/lib/ai33_client.mjs",
+  // W48-SPOKEN: deterministic narration wording checks and the mocked-tested AI33 dictionary adapter.
+  "build/tools/lib/spoken_text.mjs",
+  "build/tools/lib/ai33_pronunciation_dictionary.mjs",
+  "build/tools/test_spoken_text.mjs",
   // Free-first multimodal routing and the repository-owned temporal contract are protected
   // because llm_client.mjs and review workers consume them as capability/policy inputs. Keeping
   // these files outside the gate would allow an unpinned route or reducer change to alter review

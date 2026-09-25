@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-09-24T22:31:42.547Z",
-  "current_revision_sha": "d39d90444253f72d4604810ea145bb31077fabbd",
+  "updated_at": "2026-09-25T07:38:35.510Z",
+  "current_revision_sha": "aa32de034978a5e105aa4052817cd57e5649f224",
   "continuity_contract_version": 2,
   "model": {
     "id": "gpt-6-astra",
@@ -2018,19 +2018,19 @@
       "integrated_commit": "eebd5e2"
     },
     {
-      "exact_head": "d5420930fdd3709f2c44c27654b7be941e09583f",
+      "exact_head": "683f5881dada33d914ffbecedc07e22574f3f192",
       "owner": "gpt-6-luna xhigh via codex (Fast)",
       "integration_owner": "claude-opus-5-5 director",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_STANDING_EXT2_ae9ac96.json",
       "id": "W48-SPOKEN",
       "objective": "spoken-text rule: numbers/symbols as words, validator + converter + enforcement at S06/TTS; AI33 pronunciation dictionary helper",
-      "status": "queued-after W37-B",
+      "status": "active",
       "network": "none",
       "order_file": "plan/orders/W48/W48-SPOKEN.md",
       "report_file": "plan/orders/W48/W48-SPOKEN.report.md"
     },
     {
-      "exact_head": "d5420930fdd3709f2c44c27654b7be941e09583f",
+      "exact_head": "b619029bba58901642b70604e02bf7c1a13de777",
       "owner": "gpt-6-luna xhigh via codex (Fast)",
       "integration_owner": "claude-opus-5-5 director",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_STANDING_EXT2_ae9ac96.json",
@@ -2042,37 +2042,37 @@
       "report_file": "plan/orders/W49/W49-VISCOMP.report.md"
     },
     {
-      "exact_head": "d5420930fdd3709f2c44c27654b7be941e09583f",
+      "exact_head": "683f5881dada33d914ffbecedc07e22574f3f192",
       "owner": "gpt-6-luna xhigh via codex (Fast)",
       "integration_owner": "claude-opus-5-5 director",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_STANDING_EXT2_ae9ac96.json",
       "id": "W50-COMMENTS",
       "objective": "competitor comment mining → topics, complaints, praise, rules; comments_learn tool",
-      "status": "active",
+      "status": "integrated",
       "network": "read-only YouTube comments",
       "order_file": "plan/orders/W50/W50-COMMENTS.md",
       "report_file": "plan/orders/W50/W50-COMMENTS.report.md"
     },
     {
-      "exact_head": "eebd5e2c5f6eb0453003bef2da9441ef64ed0b32",
+      "exact_head": "683f5881dada33d914ffbecedc07e22574f3f192",
       "integration_owner": "claude-opus-5-5 director",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_VIDEO1_bcc376c.json",
       "id": "W51-GREEN",
       "objective": "protected hardening suites green on engine + fresh channel project",
       "owner": "gpt-6-luna xhigh via codex (Fast)",
-      "status": "active",
+      "status": "integrated",
       "network": "none",
       "order_file": "plan/orders/W51/W51-GREEN.md",
       "report_file": "plan/orders/W51/W51-GREEN.report.md"
     },
     {
-      "exact_head": "eebd5e2c5f6eb0453003bef2da9441ef64ed0b32",
+      "exact_head": "683f5881dada33d914ffbecedc07e22574f3f192",
       "integration_owner": "claude-opus-5-5 director",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_VIDEO1_bcc376c.json",
       "id": "W52-INSERTS",
       "objective": "Video 1 two narration inserts to splice into the existing read",
       "owner": "gpt-6-sol via codex (standard)",
-      "status": "active",
+      "status": "integrated",
       "network": "none",
       "order_file": "plan/orders/W52/W52-INSERTS.md",
       "report_file": "plan/orders/W52/W52-INSERTS.report.md"
@@ -2081,11 +2081,56 @@
       "id": "W53-STANDARDS",
       "objective": "per-channel quality standards derived from winners; enforced at S06/storyboard/S27; anti-template + drift checks; evidence-based evolution",
       "owner": "gpt-6-luna xhigh via codex (Fast)",
-      "status": "queued-after W48-SPOKEN, W49-VISCOMP, W51-GREEN",
-      "exact_head": "d39d90444253f72d4604810ea145bb31077fabbd",
+      "status": "queued-after W48-SPOKEN, W49-VISCOMP",
+      "exact_head": "683f5881dada33d914ffbecedc07e22574f3f192",
       "network": "none",
       "order_file": "plan/orders/W53/W53-STANDARDS.md",
       "report_file": "plan/orders/W53/W53-STANDARDS.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W51-B",
+      "objective": "channel-neutral review_scoring + execution_blueprint (idle cursor) for the Titanic Works re-pin",
+      "owner": "gpt-6-luna xhigh via codex (Fast)",
+      "status": "active",
+      "exact_head": "074f6920fe3897367a964b11ab01562d4b85616b",
+      "network": "none",
+      "order_file": "plan/orders/W51/W51-B.md",
+      "report_file": "plan/orders/W51/W51-B.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W51-C",
+      "objective": "--all hardening suite green on a fresh channel project",
+      "owner": "gpt-6-luna xhigh via codex (Fast)",
+      "status": "superseded-by W55-RETIRE",
+      "exact_head": "178a260f852661446bcb2a8c787d58fc4994ea61",
+      "network": "none",
+      "order_file": "plan/orders/W51/W51-C.md",
+      "report_file": "plan/orders/W51/W51-C.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W54-V1AVAIL",
+      "objective": "Video 1 availability pass: PD SOT moments + visual coverage per paragraph + timeline projection",
+      "owner": "gpt-6-luna xhigh via codex (Fast)",
+      "status": "active",
+      "exact_head": "3e327772962f9374edd16bd8dbed3b3dd3eb5e08",
+      "network": "read-only media sourcing (Video 1 amendment)",
+      "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_VIDEO1_bcc376c.json",
+      "order_file": "plan/orders/W54/W54-V1AVAIL.md",
+      "report_file": "plan/orders/W54/W54-V1AVAIL.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W55-RETIRE",
+      "objective": "retire Grocery Verdict + EP002 from the engine; hardening suites green for any channel",
+      "owner": "gpt-6-luna xhigh via codex (Fast)",
+      "status": "queued-after W48-SPOKEN",
+      "exact_head": "e4a5e1a4bc0d63534475eaa5cdda6fe60106173b",
+      "network": "none",
+      "order_file": "plan/orders/W55/W55-RETIRE.md",
+      "report_file": "plan/orders/W55/W55-RETIRE.report.md",
       "integration_owner": "claude-opus-5-5 director"
     }
   ],
@@ -3518,7 +3563,7 @@
     "work_order_id": "W37-ADAPT+W42-COMP",
     "action": "Active: W37-ADAPT (adaptive contract), W42-COMP (competitor analysis). Next: channel identity + Video 1 (Hoover Dam) research/script lanes; W38-CRAFT after W37.",
     "authority": "opus-fallback director",
-    "exact_head": "d39d90444253f72d4604810ea145bb31077fabbd",
+    "exact_head": "aa32de034978a5e105aa4052817cd57e5649f224",
     "forbidden_actions": [
       "EP002 state mutation",
       "production launch",

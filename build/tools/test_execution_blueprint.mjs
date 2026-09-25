@@ -164,10 +164,10 @@ const s06 = map.stages.find(stage => stage.id === "S06");
 const s11 = map.stages.find(stage => stage.id === "S11");
 if (!s11?.evidence?.includes("assets/history/_review/library_review_attestation.json") || !read("build/tools/verify_library_review.mjs").includes("library_review_attestation.json")) fail.push("S11 requires an owned-library review attestation that its verifier does not produce");
 const s06Workflow = s06?.persistentSupervisor?.workflow || [];
-if (JSON.stringify(s06Workflow.map(step => step.id)) !== JSON.stringify(["author-grocery-research-queries", "research-grocery-evidence", "author-script-evidence", "validate-script-evidence"])) fail.push("S06 research chain order disagrees with execution blueprint");
-if (s06Workflow[0]?.kind !== "author" || s06Workflow[0]?.artifact !== "research/EP###/grocery_queries.json" || Object.hasOwn(s06Workflow[0] || {}, "webSearch")) fail.push("S06 query author must derive queries without live search");
-if (s06Workflow[1]?.kind !== "remote-producer" || s06Workflow[1]?.packageScript !== "research:grocery" || JSON.stringify(s06Workflow[1]?.args) !== JSON.stringify(["--input", "research/EP###/grocery_queries.json"])) fail.push("S06 research package route disagrees with execution blueprint");
-if (!s06Workflow[2]?.inputs?.includes("research/EP###/grocery_queries.json") || !s06Workflow[2]?.inputs?.includes("research/EP###/grocery_evidence.json") || s06Workflow[2]?.webSearch !== "live" || JSON.stringify(s06Workflow[2]?.artifacts) !== JSON.stringify(["scripts/EP###/beats.json", "scripts/EP###/sources.json", "scripts/EP###/pronunciations.json"])) fail.push("S06 source author does not consume grocery evidence with live search declared");
+if (JSON.stringify(s06Workflow.map(step => step.id)) !== JSON.stringify(["author-evidence-queries", "research-evidence", "author-script-evidence", "validate-script-evidence"])) fail.push("S06 research chain order disagrees with execution blueprint");
+if (s06Workflow[0]?.kind !== "author" || s06Workflow[0]?.artifact !== "research/EP###/evidence_queries.json" || Object.hasOwn(s06Workflow[0] || {}, "webSearch")) fail.push("S06 query author must derive queries without live search");
+if (s06Workflow[1]?.kind !== "remote-producer" || s06Workflow[1]?.packageScript !== "research:evidence" || JSON.stringify(s06Workflow[1]?.args) !== JSON.stringify(["--input", "research/EP###/evidence_queries.json"])) fail.push("S06 research package route disagrees with execution blueprint");
+if (!s06Workflow[2]?.inputs?.includes("research/EP###/evidence_queries.json") || !s06Workflow[2]?.inputs?.includes("research/EP###/evidence_research.json") || s06Workflow[2]?.webSearch !== "live" || JSON.stringify(s06Workflow[2]?.artifacts) !== JSON.stringify(["scripts/EP###/beats.json", "scripts/EP###/sources.json", "scripts/EP###/pronunciations.json"])) fail.push("S06 source author does not consume channel evidence with live search declared");
 if (!blueprint.includes("S06 research chain") || !mapText.includes("S06 research chain")) fail.push("S06 research chain closure wording is absent");
 for (const stage of map.stages || []) {
   if (stage.next && stage.next !== "dynamic-by-classification" && !ids.has(stage.next)) fail.push(`${stage.id}: unknown next ${stage.next}`);
@@ -226,7 +226,7 @@ for (const token of ["selected.mediaType !== record.mediaType", "relevanceOverri
 // EPISODE NEUTRALITY SWEEP (2026-07-27, widened per task P3b). Every previous version of this
 // check only scanned 4 named files. A hardcoded EP001 literal anywhere in build/tools/**/*.mjs or
 // build/config/**/*.json is exactly the "stale episode artifact" risk the whole pipeline is
-// supposed to guard against -- author_grocery_media_plan.mjs:29,31,245 (transcript path AND the
+// supposed to guard against -- author_media_plan_generic.mjs:29,31,245 (transcript path AND the
 // episode field stamped into every plan) and narration_profile.json's voiceId were both found
 // hardcoded this way and fixed as part of this same change.
 //
@@ -244,10 +244,10 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/audit_semantic_frames.mjs", // comment citing a specific EP001 render outcome
   "build/gen.mjs", // multiple comments explicitly warning AGAINST hardcoding to EP001, citing it only as the incident that taught the lesson
   "build/tools/audit_text.mjs", // comment citing a specific EP001-confirmed false-positive fix
-  "build/tools/author_grocery_media_plan_impl.mjs", // compatibility strategy implementation; EP001 mentions are historical incident/measurement prose, while episode identity is resolved dynamically
+  "build/tools/author_media_plan_generic_impl.mjs", // EP001 mentions are historical incident/measurement prose, while episode identity is resolved dynamically
   "build/data.mjs", // header comment noting this generated file's origin script for its current content
   "build/tools/audit_visual.mjs", // comment citing a specific EP001-confirmed defect
-  "build/tools/prepare_grocery_episode.mjs", // usage-string EXAMPLE argument in help text, not a hardcoded default
+  "build/tools/prepare_episode.mjs", // usage-string EXAMPLE argument in help text, not a hardcoded default
   "build/tools/lib/episode_mode.mjs", // comment describing what EP001 ships, as context for a general rule
   "build/tools/render_chapter.mjs", // comment citing a specific EP001 RUN_LOG observation
   "build/tools/author_storyboard_draft.mjs", // comments citing specific EP001-measured statistics as design rationale
@@ -287,33 +287,19 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_autopilot_supervisor.mjs", // pure temporary-directory supervisor fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_work_orders.mjs", // pure temporary-directory durable work-order fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_review_provider_pool.mjs", // isolated provider-bound S15 fixture; EP900 appears only in a recovery-token boundary assertion
-  "build/tools/test_s15_deficiency_successor.mjs", // isolated bounded EP002 source-successor fixture; no production episode is invoked
-  "build/tools/test_s15_scoped_acquisition_proof.mjs", // isolated mkdtemp S15 proof fixture; EP002/EP999 are explicit test identities, never production defaults
   "build/tools/test_s15_solver_continuation_identity.mjs", // isolated mkdtemp S15 recovery fixture; EP900 is a schema-valid synthetic identity, never a production default
   "build/tools/test_s15_source_deficiency_eligibility.mjs", // isolated EP900 source-successor fixture; exact incident identity is temporary and fail-closed
-  "build/tools/test_phase35_defect004.mjs", // pure temporary-directory real-map fixture; no production episode is invoked
   "build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
-  "build/tools/lib/autopilot_supervisor.mjs", // bounded, Sol-authorized EP002 S15 recovery adapter; exact incident identity is fail-closed and not the normal episode route
-  "build/tools/test_s15_provider_free_continuation.mjs", // isolated temporary-directory fixture for the bounded EP002 drained-continuation recovery seam
-  "build/tools/lib/s15_recovery_activation.mjs", // bounded, Sol-authorized EP002 S15 recovery adapter; exact incident identity is fail-closed and not the normal episode route
-  "build/tools/lib/s15_recovery_continuation.mjs", // bounded, Sol-authorized EP002 S15 recovery producer; exact incident identity is fail-closed and not the normal episode route
-  "build/tools/test_s15_recovery_activation.mjs", // isolated regression fixture for the bounded EP002 recovery adapter
-  "build/tools/test_s15_recovery_continuation.mjs", // isolated regression fixture for the bounded EP002 recovery producer
-  "build/tools/phase35_closure_audit.mjs", // source-level assertion that the reserved EP900 canary is refused before execution
+  "build/tools/lib/autopilot_supervisor.mjs", // persistent supervisor; exact recovery capabilities require current typed evidence
+  "build/tools/test_channel_neutral_engine_invariants.mjs", // channel-neutral generic recovery/provider/provenance/review contract fixture
+  "build/tools/episode_diagnosis_bridge.mjs", // bounded episode diagnosis worker bridge
   "build/tools/test_architecture_regressions.mjs", // source-level assertion for the same mandatory EP900 refusal
-  "build/tools/test_wassupdoc_autonomous.mjs", // temporary-directory EP002 fixture plus negative EP900 no-side-effect checks
+  "build/tools/test_wassupdoc_autonomous.mjs", // temporary-directory synthetic episode fixture plus negative EP900 no-side-effect checks
   "build/tools/wassupdoc_autonomous.mjs", // EP900 is the deliberately reserved synthetic identity this live controller must reject
   "build/config/legacy_data_contract.json", // preserved historical ownership/provenance notes
-  // Added 2026-08-25 after the restored-residual and restart hardening sweep. These are either
-  // exact, fail-closed incident adapters or isolated temporary-directory fixtures; none supplies
-  // a default episode to the ordinary S01-S30 route.
+  // Generic recovery and restart fixtures use temporary roots; none supplies a production default.
   "build/tools/audit_semantic_frames_core.mjs", // historical first-episode semantic-audit incident prose only
-  "build/tools/lib/s15_restored_residual_continuation.mjs", // exact fail-closed Episode 2 recovery compiler
-  "build/tools/lib/s15_restored_residual_supervisor_handoff.mjs", // exact fail-closed Episode 2 supervisor boundary
   "build/tools/test_music_candidate_manifest.mjs", // isolated temporary-directory music checkpoint fixture
-  "build/tools/test_s15_restored_residual_autopilot_preflight.mjs", // isolated preflight fixture with explicit synthetic identity
-  "build/tools/test_s15_restored_residual_continuation.mjs", // isolated exact recovery fixture
-  "build/tools/test_s15_restored_residual_supervisor_handoff.mjs", // isolated exact supervisor fixture
   "build/tools/test_semantic_frame_cache.mjs", // isolated semantic cache fixture
   "build/tools/test_sfx_generation_manifest.mjs", // isolated temporary-directory SFX checkpoint fixture
   "build/tools/test_maps_globe_treatments.mjs", // isolated synthetic map bundle paths; mocked tiles, no real episode state
@@ -347,7 +333,7 @@ for (const file of sweepTargets) {
   if (EPISODE_LITERAL_ALLOWLIST.has(rel)) continue;
   const text = readFileSync(file, "utf8");
   // ANY episode literal, not just EP001 (2026-08-06): the sweep matched the single literal "EP001",
-  // so the moment a future episode baked in its OWN id -- EP002, EP014 -- this gate waved it
+  // so the moment a future episode baked in its OWN id, this gate waved it
   // through, defeating the entire point of an episode-neutrality check. The allow-list is unchanged
   // (its entries are prose citing a specific past episode) and still governs the whole class.
   const hit = text.match(/\bEP\d{3}\b/);

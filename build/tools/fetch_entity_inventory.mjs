@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // ENTITY/BRAND INVENTORY (2026-07-30, Phase 2 of the media-first sourcing plan). Runs a broad,
-// per-entity provider search BEFORE/alongside author_grocery_media_plan.mjs's per-beat search,
+// per-entity provider search BEFORE/alongside the active channel planner?s per-beat search,
 // pooling what is genuinely available for each named brand/topic (build/tools/lib/entity_manifest.mjs
-// -- the SAME entity list author_grocery_media_plan.mjs uses, derived once so the two never drift)
+// -- the SAME entity list the active channel planner uses, derived once so the two never drift)
 // so fetch_history_media.mjs's per-item search can warm-start from a real inventory instead of
 // searching cold for every shot that mentions the same brand.
 //
@@ -130,8 +130,7 @@ async function buildEntity(entity) {
       pooled[mediaType].push(...rows);
       if (pooled[mediaType].length < MIN_CANDIDATES_BEFORE_BROADENING) anyThin = true;
     }
-    // Domain strategy owns specialized per-entity query grammar. Generic channels do not inherit
-    // Grocery's brand-review search; the current Grocery strategy deliberately keeps it.
+    // The resolved domain strategy owns any specialized per-entity query grammar.
     if (ENTITY_QUERY_POLICY && rungLabel === ENTITY_QUERY_POLICY.rung) {
       const query = String(ENTITY_QUERY_POLICY.queryTemplate || "").replace("{subject}", subject).trim();
       if (!query || !ENTITY_QUERY_POLICY.provider || !ENTITY_QUERY_POLICY.queryRole) throw new Error("domain strategy entityQueryPolicy is incomplete");
@@ -153,8 +152,7 @@ async function buildEntity(entity) {
 
 async function run() {
   const entities = {};
-  // DERIVED per episode from the script (see lib/entity_manifest.mjs) -- was a hand-authored,
-  // Grocery-Verdict-specific TOPICS array in shared tool code until 2026-08-05.
+  // Derive each episode's entities from its script (see lib/entity_manifest.mjs).
   const manifest = loadEntities({ root: ROOT, episode: EPISODE });
   for (const entity of manifest) {
     // entities is keyed by section (= the beat id), so a duplicate id in beats.json would silently

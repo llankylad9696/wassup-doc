@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "workOrder": "W23-CV",
-  "generatedAt": "2026-09-23T18:39:55.106Z",
+  "generatedAt": "2026-09-23T19:19:52.522Z",
   "clip": {
     "width": 1920,
     "height": 1080,
@@ -23,919 +23,2183 @@
   "comparison": {
     "csrt": {
       "frames": 90,
-      "meanIoU": 0.06091350872410016,
+      "meanIoU": 0.05489609039212914,
+      "rawMeanIoU": 0.05489626528064896,
+      "observedMeanIoU": 0.05489626528064896,
       "minIoU": 0,
-      "runtimeMs": 10296.886,
-      "runtimeMsPerFrame": 114.4098,
+      "runtimeMs": 50621.038,
+      "runtimeMsPerFrame": 562.456,
       "iouOverTime": [
         {
           "frame": 0,
           "t": 0,
-          "iou": 1
+          "iou": 1,
+          "rawIoU": 1,
+          "observedIoU": 1,
+          "rawX": 200,
+          "trackerX": 200,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 200
         },
         {
           "frame": 1,
           "t": 0.033333,
-          "iou": 0.855652
+          "iou": 0.801319,
+          "rawIoU": 0.801319,
+          "observedIoU": 0.801319,
+          "rawX": 195,
+          "trackerX": 195,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 195
         },
         {
           "frame": 2,
           "t": 0.066667,
-          "iou": 0.716282
+          "iou": 0.647751,
+          "rawIoU": 0.647751,
+          "observedIoU": 0.647751,
+          "rawX": 190,
+          "trackerX": 190,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 190
         },
         {
           "frame": 3,
           "t": 0.1,
-          "iou": 0.593263
+          "iou": 0.526191,
+          "rawIoU": 0.526191,
+          "observedIoU": 0.526191,
+          "rawX": 185,
+          "trackerX": 185,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 185
         },
         {
           "frame": 4,
           "t": 0.133333,
-          "iou": 0.488513
+          "iou": 0.428193,
+          "rawIoU": 0.428193,
+          "observedIoU": 0.428193,
+          "rawX": 180,
+          "trackerX": 180,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 180
         },
         {
           "frame": 5,
           "t": 0.166667,
-          "iou": 0.400494
+          "iou": 0.34742,
+          "rawIoU": 0.348073,
+          "observedIoU": 0.348073,
+          "rawX": 175,
+          "trackerX": 175,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 174.914
         },
         {
           "frame": 6,
           "t": 0.2,
-          "iou": 0.326775
+          "iou": 0.283509,
+          "rawIoU": 0.281873,
+          "observedIoU": 0.281873,
+          "rawX": 170,
+          "trackerX": 170,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 170.257
         },
         {
           "frame": 7,
           "t": 0.233333,
-          "iou": 0.267516
+          "iou": 0.230723,
+          "rawIoU": 0.232113,
+          "observedIoU": 0.232113,
+          "rawX": 166,
+          "trackerX": 166,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 165.743
         },
         {
           "frame": 8,
           "t": 0.266667,
-          "iou": 0.216438
+          "iou": 0.185501,
+          "rawIoU": 0.18511,
+          "observedIoU": 0.18511,
+          "rawX": 161,
+          "trackerX": 161,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 161.086
         },
         {
           "frame": 9,
           "t": 0.3,
-          "iou": 0.172815
+          "iou": 0.145649,
+          "rawIoU": 0.145649,
+          "observedIoU": 0.145649,
+          "rawX": 156,
+          "trackerX": 156,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 156
         },
         {
           "frame": 10,
           "t": 0.333333,
-          "iou": 0.135749
+          "iou": 0.112488,
+          "rawIoU": 0.112488,
+          "observedIoU": 0.112488,
+          "rawX": 151,
+          "trackerX": 151,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 151
         },
         {
           "frame": 11,
           "t": 0.366667,
-          "iou": 0.104378
+          "iou": 0.084665,
+          "rawIoU": 0.084664,
+          "observedIoU": 0.084664,
+          "rawX": 146,
+          "trackerX": 146,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 146
         },
         {
           "frame": 12,
           "t": 0.4,
-          "iou": 0.077943
+          "iou": 0.061418,
+          "rawIoU": 0.061418,
+          "observedIoU": 0.061418,
+          "rawX": 141,
+          "trackerX": 141,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 141
         },
         {
           "frame": 13,
           "t": 0.433333,
-          "iou": 0.0558
+          "iou": 0.042143,
+          "rawIoU": 0.042143,
+          "observedIoU": 0.042143,
+          "rawX": 136,
+          "trackerX": 136,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 136
         },
         {
           "frame": 14,
           "t": 0.466667,
-          "iou": 0.03741
+          "iou": 0.02635,
+          "rawIoU": 0.02635,
+          "observedIoU": 0.02635,
+          "rawX": 131,
+          "trackerX": 131,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 131
         },
         {
           "frame": 15,
           "t": 0.5,
-          "iou": 0.02233
+          "iou": 0.013641,
+          "rawIoU": 0.013641,
+          "observedIoU": 0.013641,
+          "rawX": 126,
+          "trackerX": 126,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 126
         },
         {
           "frame": 16,
           "t": 0.533333,
-          "iou": 0.010186
+          "iou": 0.003688,
+          "rawIoU": 0.003688,
+          "observedIoU": 0.003688,
+          "rawX": 121,
+          "trackerX": 121,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 121
         },
         {
           "frame": 17,
           "t": 0.566667,
-          "iou": 0.000672
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 116,
+          "trackerX": 116,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 116
         },
         {
           "frame": 18,
           "t": 0.6,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 111,
+          "trackerX": 111,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 110.914
         },
         {
           "frame": 19,
           "t": 0.633333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 106,
+          "trackerX": 106,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 106.257
         },
         {
           "frame": 20,
           "t": 0.666667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 102,
+          "trackerX": 102,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 101.743
         },
         {
           "frame": 21,
           "t": 0.7,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 97,
+          "trackerX": 97,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 97.086
         },
         {
           "frame": 22,
           "t": 0.733333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 92,
+          "trackerX": 92,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 92
         },
         {
           "frame": 23,
           "t": 0.766667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 87,
+          "trackerX": 87,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 87
         },
         {
           "frame": 24,
           "t": 0.8,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 82,
+          "trackerX": 82,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 82
         },
         {
           "frame": 25,
           "t": 0.833333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 77,
+          "trackerX": 77,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 77
         },
         {
           "frame": 26,
           "t": 0.866667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 72,
+          "trackerX": 72,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 72
         },
         {
           "frame": 27,
           "t": 0.9,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 67,
+          "trackerX": 67,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 67
         },
         {
           "frame": 28,
           "t": 0.933333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 62,
+          "trackerX": 62,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 62
         },
         {
           "frame": 29,
           "t": 0.966667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 57,
+          "trackerX": 57,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 56.914
         },
         {
           "frame": 30,
           "t": 1,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 52,
+          "trackerX": 52,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 52.257
         },
         {
           "frame": 31,
           "t": 1.033333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 48,
+          "trackerX": 48,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 47.743
         },
         {
           "frame": 32,
           "t": 1.066667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 43,
+          "trackerX": 43,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 43.086
         },
         {
           "frame": 33,
           "t": 1.1,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 38,
+          "trackerX": 38,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 38.086
         },
         {
           "frame": 34,
           "t": 1.133333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 33,
+          "trackerX": 33,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 32.829
         },
         {
           "frame": 35,
           "t": 1.166667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 27,
+          "trackerX": 27,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 27.086
         },
         {
           "frame": 36,
           "t": 1.2,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 21,
+          "trackerX": 21,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 21.086
         },
         {
           "frame": 37,
           "t": 1.233333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 15,
+          "trackerX": 15,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 14.829
         },
         {
           "frame": 38,
           "t": 1.266667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 8,
+          "trackerX": 8,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 8.086
         },
         {
           "frame": 39,
           "t": 1.3,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 1,
+          "trackerX": 1,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0.914
         },
         {
           "frame": 40,
           "t": 1.333333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -6,
+          "trackerX": -6,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 41,
           "t": 1.366667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -12,
+          "trackerX": -12,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 42,
           "t": 1.4,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -19,
+          "trackerX": -19,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 43,
           "t": 1.433333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -26,
+          "trackerX": -26,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 44,
           "t": 1.466667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -32,
+          "trackerX": -32,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 45,
           "t": 1.5,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -39,
+          "trackerX": -39,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 46,
           "t": 1.533333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -45,
+          "trackerX": -45,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 47,
           "t": 1.566667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -51,
+          "trackerX": -51,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 48,
           "t": 1.6,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -58,
+          "trackerX": -58,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 49,
           "t": 1.633333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -64,
+          "trackerX": -64,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 50,
           "t": 1.666667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -71,
+          "trackerX": -71,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 51,
           "t": 1.7,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -78,
+          "trackerX": -78,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 52,
           "t": 1.733333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -85,
+          "trackerX": -85,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 53,
           "t": 1.766667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 54,
           "t": 1.8,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 55,
           "t": 1.833333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 56,
           "t": 1.866667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 57,
           "t": 1.9,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 58,
           "t": 1.933333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 59,
           "t": 1.966667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 60,
           "t": 2,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 61,
           "t": 2.033333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 62,
           "t": 2.066667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 63,
           "t": 2.1,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 64,
           "t": 2.133333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 65,
           "t": 2.166667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 66,
           "t": 2.2,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 67,
           "t": 2.233333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 68,
           "t": 2.266667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 69,
           "t": 2.3,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 70,
           "t": 2.333333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 71,
           "t": 2.366667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 72,
           "t": 2.4,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 73,
           "t": 2.433333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 74,
           "t": 2.466667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 75,
           "t": 2.5,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 76,
           "t": 2.533333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 77,
           "t": 2.566667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 78,
           "t": 2.6,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 79,
           "t": 2.633333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 80,
           "t": 2.666667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 81,
           "t": 2.7,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 82,
           "t": 2.733333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 83,
           "t": 2.766667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 84,
           "t": 2.8,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 85,
           "t": 2.833333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 86,
           "t": 2.866667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 87,
           "t": 2.9,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 88,
           "t": 2.933333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 89,
           "t": 2.966667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": -90,
+          "trackerX": -90,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         }
       ]
     },
     "templateFallback": {
       "frames": 90,
       "meanIoU": 0.011111110182098807,
+      "rawMeanIoU": 0.011111111111111112,
+      "observedMeanIoU": 0.011111111111111112,
       "minIoU": 0,
-      "runtimeMs": 4748.295,
-      "runtimeMsPerFrame": 52.7588,
+      "runtimeMs": 24993.549,
+      "runtimeMsPerFrame": 277.7061,
       "iouOverTime": [
         {
           "frame": 0,
           "t": 0,
-          "iou": 1
+          "iou": 1,
+          "rawIoU": 1,
+          "observedIoU": 1,
+          "rawX": 200,
+          "trackerX": 200,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 200
         },
         {
           "frame": 1,
           "t": 0.033333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 2,
           "t": 0.066667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 3,
           "t": 0.1,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 4,
           "t": 0.133333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 5,
           "t": 0.166667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 6,
           "t": 0.2,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 7,
           "t": 0.233333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 8,
           "t": 0.266667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 9,
           "t": 0.3,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 10,
           "t": 0.333333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 11,
           "t": 0.366667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 12,
           "t": 0.4,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 13,
           "t": 0.433333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 14,
           "t": 0.466667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 15,
           "t": 0.5,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 16,
           "t": 0.533333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 17,
           "t": 0.566667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 18,
           "t": 0.6,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 19,
           "t": 0.633333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 20,
           "t": 0.666667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 21,
           "t": 0.7,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 22,
           "t": 0.733333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 23,
           "t": 0.766667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 24,
           "t": 0.8,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 25,
           "t": 0.833333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 26,
           "t": 0.866667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 27,
           "t": 0.9,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 28,
           "t": 0.933333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 29,
           "t": 0.966667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 30,
           "t": 1,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 31,
           "t": 1.033333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 32,
           "t": 1.066667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 33,
           "t": 1.1,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 34,
           "t": 1.133333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 35,
           "t": 1.166667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 36,
           "t": 1.2,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 37,
           "t": 1.233333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 38,
           "t": 1.266667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 39,
           "t": 1.3,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 40,
           "t": 1.333333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 41,
           "t": 1.366667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 42,
           "t": 1.4,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 43,
           "t": 1.433333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 44,
           "t": 1.466667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 45,
           "t": 1.5,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 46,
           "t": 1.533333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 47,
           "t": 1.566667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 48,
           "t": 1.6,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 49,
           "t": 1.633333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 50,
           "t": 1.666667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 51,
           "t": 1.7,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 52,
           "t": 1.733333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 53,
           "t": 1.766667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 54,
           "t": 1.8,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 55,
           "t": 1.833333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 56,
           "t": 1.866667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 57,
           "t": 1.9,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 58,
           "t": 1.933333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 59,
           "t": 1.966667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 60,
           "t": 2,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 61,
           "t": 2.033333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 62,
           "t": 2.066667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 63,
           "t": 2.1,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 64,
           "t": 2.133333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 65,
           "t": 2.166667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 66,
           "t": 2.2,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 67,
           "t": 2.233333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 68,
           "t": 2.266667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 69,
           "t": 2.3,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 70,
           "t": 2.333333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 71,
           "t": 2.366667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 72,
           "t": 2.4,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 73,
           "t": 2.433333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 74,
           "t": 2.466667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 75,
           "t": 2.5,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 76,
           "t": 2.533333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 77,
           "t": 2.566667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 78,
           "t": 2.6,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 79,
           "t": 2.633333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 80,
           "t": 2.666667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 81,
           "t": 2.7,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 82,
           "t": 2.733333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 83,
           "t": 2.766667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 84,
           "t": 2.8,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 85,
           "t": 2.833333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 86,
           "t": 2.866667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 87,
           "t": 2.9,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 88,
           "t": 2.933333,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         },
         {
           "frame": 89,
           "t": 2.966667,
-          "iou": 0
+          "iou": 0,
+          "rawIoU": 0,
+          "observedIoU": 0,
+          "rawX": 0,
+          "trackerX": 0,
+          "templateX": 0,
+          "templateScore": 0,
+          "outputX": 0
         }
       ]
     }

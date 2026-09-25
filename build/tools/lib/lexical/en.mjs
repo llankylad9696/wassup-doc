@@ -2,10 +2,9 @@
 // lives in this file and nowhere else. The universal scorer must never learn a suffix rule.
 //
 // WHY IT EXISTS. Relevance compared whole tokens, so "shelves" and "shelf" were unrelated words. A
-// fixture asset genuinely depicting shelves of packaged food scored 0 against a query for a cereal
-// box on a supermarket shelf, was therefore never shortlisted, never materialized, and never
-// reviewable -- while the beat's own mustShow explicitly accepted general grocery-shelf context. It
-// was the single missing content identity in a proven Hall deficit of exactly one.
+// fixture asset genuinely depicting shelves scored 0 against a query for shelves, so it was never
+// shortlisted, materialized, or reviewed despite the beat?s mustShow allowing that context. It was
+// the single missing content identity in a proven assignment deficit.
 //
 // DICTIONARY-BACKED, NOT SUFFIX-STRIPPING. The rules below only ever propose a candidate base form;
 // it is accepted only if the shipped hunspell word list actually contains it. `dictionary-en`'s

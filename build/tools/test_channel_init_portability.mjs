@@ -64,7 +64,7 @@ try {
   assert.equal(formatDna.channel, "portable-test");
   assert.equal(formatDna.domainStrategy, domainId);
   assert.deepEqual(formatDna.graphics?.itemTakeover?.durationSec, [2, 5]);
-  assert.equal(formatDna.groceryVerdictTargets, undefined, "bootstrap format must not inherit Grocery-only editorial targets");
+  assert.equal(formatDna.channelEditorialTargets, undefined, "bootstrap format must not inherit prior channel-specific editorial targets");
   const editorial = loadEditorialContract(tempRoot, "build/config/legacy_data_contract.json");
   assert.deepEqual(editorial.authorableItems.get("hold")?.constraintRange, [2, 5]);
   assert.ok(loadRenderContract(tempRoot, "build/config/legacy_data_contract.json").groups.items.hold);
