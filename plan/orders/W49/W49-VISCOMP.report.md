@@ -1,7 +1,18 @@
-**Frame-level measurements are blocked.** The repo yt-dlp downloads for two different videos returned HTTP 403. I stopped acquisition; no media was retained, and `edit_dna.json` keeps cut and shot metrics null so it cannot affect adaptive pacing.
+## W49-VISCOMP
 
-Existing transcript research puts competitor narration at **142.65 WPM**, with a **204-second median first payoff** and **8 sections**. Video 1’s opening is about **29 seconds**; its tunnel mechanism arrives around **2:17**. Its spoken questions then leave a gap of nearly four minutes, despite the brief’s 45–75 second re-hook target. The prior visual notes flag mismatched stock, synthetic-looking “documents,” AI artifacts and anachronistic footage. The report maps improvements to engine treatments such as `evidence-card`, `map-route`, `diagram`, `chart` and `tracked-annotation`.
+Nine of ten videos completed measurement (918 frames total); `gMpJRr5vaSk` was excluded after a local decode failure. **Cuts/min p25 / median / p75**; shot figures are the same distribution of per-video median detected gaps, in seconds:
 
-Files: [visual analysis](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/visual_analysis.md>), [EDIT_DNA](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/edit_dna.json>), [analysis tool](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/plan/tools/viscomp/measure.py>), [work report](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/plan/orders/W49/W49-VISCOMP.report.md>).
+| Section | Cuts/min | Detected gap |
+|---|---:|---:|
+| Hook | 12.0 / 18.0 / 20.0 | 1.53 / 3.00 / 5.03 |
+| Build | 6.7 / 14.7 / 15.3 | 3.63 / 3.80 / 6.27 |
+| Body windows | 7.5 / 13.0 / 14.0 | 3.57 / 4.53 / 6.20 |
+| Final 60s | 9.0 / 11.1 / 15.0 | 3.50 / 5.20 / 8.00 |
 
-**Startup deviation:** I ran the required `npm run resume` before reading the order-specific no-stage-route instruction. It traversed `stage_runner` and reported EP002’s S02 hold. I stopped production-route activity and did not roll back state manually. At close, the packet matched live HEAD and W49 remained active.
+The shot detector produced some ultra-short gaps; these are flagged as possible motion, dissolve, or encoding detections, not literal shot lengths. Body rates use sampled windows, not the full body.
+
+**Beat-them bars:** City Files repeats a landmark under statistics → `chart` + `evidence-card` + `tracked-annotation`; cite source/date/unit/definition for 100% of numbers. Only 1/9 hooks shows a locator → `map-locator`/`map-route`; locate the first named place within 30 seconds. Make Tech Future holds an uncited chart → show source/date/units and add a sourced change every 6 seconds. Render-like dam scenes lack reconstruction labels → use source-bound event footage and labelled `object-3d`/`diagram`; zero unlabelled reconstructions as event proof.
+
+Current Video 1 v5 opens at ~29 seconds, answers diversion around 0:58, and names the tunnels around 1:52. Its ~3,077 words project to ~22 minutes at 139.9 WPM; storyboard timing for the 45–75 second re-hooks remains needed.
+
+Updated [EDIT_DNA](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/edit_dna.json>), [visual analysis](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/visual_analysis.md>), [measurements](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/research/channels/engineering-megaprojects/visual_measurements.json>), [tool](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/plan/tools/viscomp/measure.py>) and [work report](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/plan/orders/W49/W49-VISCOMP.report.md>). Measurement SHA-256: `747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e`. Deleted 119 cached media/contact-sheet files; no sampled media remains.

@@ -59,13 +59,13 @@ def metadata_from_printed(stdout: str) -> dict:
     }
 
 
-def acquire(videos: list[dict], cache: Path, ytdlp: Path) -> dict[str, dict]:
+def acquire(videos: list[dict], cache: Path, ytdlp: Path, ffmpeg: Path) -> dict[str, dict]:
     cache.mkdir(parents=True, exist_ok=True)
     probe = subprocess.run(["git", "check-ignore", "-q", str(cache / "write-probe.mp4")], cwd=ROOT)
     if probe.returncode != 0:
         raise RuntimeError(f"temporary media cache is not gitignored: {cache}")
-    records: dict[str, dict] = {}
     checkpoint = cache / "acquisition.json"
+    records: dict[str, dict] = json.loads(checkpoint.read_text(encoding="utf-8")) if checkpoint.exists() else {}
 
     def save_checkpoint() -> None:
         temporary = checkpoint.with_suffix(".json.tmp")
@@ -73,42 +73,144 @@ def acquire(videos: list[dict], cache: Path, ytdlp: Path) -> dict[str, dict]:
         temporary.replace(checkpoint)
 
     for index, row in enumerate(videos):
-        target = cache / f"video_{row['id']}.mp4"
-        if target.exists() and target.stat().st_size > 1_000_000:
-            print(f"reuse current temporary file {index + 1}/{len(videos)}: {row['id']}", flush=True)
-            # Existing files are only accepted when explicitly marked by this order.
-            records[row["id"]] = {"cacheFile": str(target), "metadata": None, "reusedTemporary": True}
+        prior = records.get(row["id"], {})
+        if prior.get("status") == "incomplete":
+            print(f"skip previously failed video {row['id']} (no automatic retry)", flush=True)
+            continue
+        expected_segments = {"hook", "build", "body_early", "body_middle", "body_late", "finale"}
+        prior_segments = prior.get("segments", {})
+        if expected_segments.issubset(prior_segments) and all(
+            Path(prior_segments[name].get("cacheFile", "")).exists()
+            and Path(prior_segments[name]["cacheFile"]).stat().st_size > 50_000
+            for name in expected_segments
+        ):
+            prior["status"] = "complete"
             save_checkpoint()
+            print(f"reuse complete checkpoint {index + 1}/{len(videos)}: {row['id']}", flush=True)
             continue
         url = f"https://www.youtube.com/watch?v={row['id']}"
-        command = [
+        metadata_command = [
             str(ytdlp), "--ignore-config", "--no-warnings", "--no-playlist", "--no-progress",
-            "--sleep-requests", "2", "--retries", "0", "--extractor-retries", "0", "--fragment-retries", "0",
-            "--max-filesize", "300M", "--print-json", "--no-simulate",
-            "-f", "b[height<=360][ext=mp4]/bv*[height<=360][ext=mp4]+ba[ext=m4a]/b[height<=360]",
-            "--merge-output-format", "mp4", "-o", str(target), url,
+            "--sleep-requests", "2", "--retries", "0", "--extractor-retries", "0",
+            "--socket-timeout", "30", "-S", "res:360,vcodec:h264,acodec:aac",
+            "--dump-single-json", "--skip-download", url,
         ]
-        print(f"download start {index + 1}/{len(videos)} (<=360p, anonymous, no retry): {row['id']}", flush=True)
-        proc = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
-        combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
-        if proc.returncode != 0:
-            if target.exists():
-                target.unlink()
-            reason = "challenge_or_rate_limit" if STOP_TEXT.search(combined) else "download_failed"
-            print(json.dumps({"status": reason, "videoId": row["id"], "exitCode": proc.returncode,
-                              "diagnostic": (proc.stderr or proc.stdout)[-900:]}, ensure_ascii=False), flush=True)
-            # A YouTube 429/challenge is an explicit stop; never retry or bypass it.
-            raise RuntimeError(f"acquisition stopped: {reason} for {row['id']}")
-        if not target.exists() or target.stat().st_size < 1_000_000:
-            raise RuntimeError(f"yt-dlp reported success but no usable low-resolution file exists for {row['id']}")
-        meta = metadata_from_printed(proc.stdout or "")
-        records[row["id"]] = {"cacheFile": str(target), "metadata": meta, "reusedTemporary": False}
+        metadata_proc = subprocess.run(metadata_command, cwd=ROOT, text=True, capture_output=True)
+        metadata_text = (metadata_proc.stdout or "") + "\n" + (metadata_proc.stderr or "")
+        if STOP_TEXT.search(metadata_text):
+            print(json.dumps({"status": "challenge_or_rate_limit", "videoId": row["id"],
+                              "exitCode": metadata_proc.returncode,
+                              "diagnostic": (metadata_proc.stderr or metadata_proc.stdout)[-900:]}, ensure_ascii=False), flush=True)
+            raise RuntimeError(f"metadata lookup stopped: challenge_or_rate_limit for {row['id']}")
+        if metadata_proc.returncode != 0:
+            print(json.dumps({"status": "metadata_lookup_failed", "videoId": row["id"],
+                              "exitCode": metadata_proc.returncode,
+                              "diagnostic": (metadata_proc.stderr or metadata_proc.stdout)[-900:]}, ensure_ascii=False), flush=True)
+            records[row["id"]] = {"status": "incomplete", "failure": {
+                "reason": "metadata_lookup_failed", "exitCode": metadata_proc.returncode,
+                "diagnostic": (metadata_proc.stderr or metadata_proc.stdout)[-900:],
+                "automaticRetry": False,
+            }}
+            save_checkpoint()
+            continue
+        source_meta = metadata_from_printed(metadata_proc.stdout or "")
+        duration = float(source_meta.get("durationSec") or 0)
+        if duration <= 0:
+            raise RuntimeError(f"metadata did not include a usable duration for {row['id']}")
+        bounds = section_bounds(duration)
+        body_end = bounds["body"][1]
+        midpoint = (bounds["body"][0] + body_end) / 2
+        sample_segments = {
+            "hook_0_30s": [("hook", *bounds["hook_0_30s"])],
+            "build_30_120s": [("build", *bounds["build_30_120s"])],
+            "body": [
+                ("body_early", 120.0, min(180.0, body_end)),
+                ("body_middle", max(120.0, midpoint - 15.0), min(body_end, midpoint + 15.0)),
+                ("body_late", max(120.0, body_end - 30.0), body_end),
+            ],
+            "final_60s": [("finale", *bounds["final_60s"])],
+        }
+        video_record = records.setdefault(row["id"], {"metadata": source_meta, "durationSec": duration, "segments": {}})
+        video_record["metadata"] = source_meta
+        video_record["durationSec"] = duration
+        video_record["status"] = "acquiring"
+        failed = False
+        for section_name, items in sample_segments.items():
+            for window_name, start, end in items:
+                if end <= start:
+                    continue
+                key = window_name
+                target = cache / f"video_{row['id']}_{window_name}.mp4"
+                previous = video_record["segments"].get(key, {})
+                current_path = Path(previous.get("cacheFile", "")) if previous.get("cacheFile") else None
+                if current_path and current_path.exists() and current_path.stat().st_size > 50_000:
+                    print(f"reuse measured segment {index + 1}/{len(videos)} {row['id']} {window_name}", flush=True)
+                    continue
+                if target.exists() and target.stat().st_size > 50_000:
+                    video_record["segments"][key] = {
+                        "metadata": {"id": row["id"], "durationSec": round(end - start, 3),
+                                     "height": 360, "formatId": source_meta.get("formatId")},
+                        "cacheFile": str(target), "startSec": round(start, 3), "endSec": round(end, 3),
+                        "section": section_name, "bytes": target.stat().st_size,
+                        "sha256": digest(target), "reusedTemporary": True,
+                    }
+                    save_checkpoint()
+                    continue
+                command = [
+                    str(ytdlp), "--ignore-config", "--no-warnings", "--no-playlist", "--no-progress",
+                    "--sleep-requests", "2", "--sleep-interval", "3",
+                    "--retries", "0", "--extractor-retries", "0", "--fragment-retries", "0",
+                    "--socket-timeout", "30", "--max-filesize", "300M", "--print-json", "--no-simulate",
+                    "--ffmpeg-location", str(ffmpeg), "-S", "res:360,vcodec:h264,acodec:aac",
+                    "--download-sections", f"*{start:.3f}-{end:.3f}", "--force-keyframes-at-cuts",
+                    "--merge-output-format", "mp4", "-o", str(target), url,
+                ]
+                print(f"download {index + 1}/{len(videos)} {row['id']} {window_name} ({start:.1f}-{end:.1f}s)", flush=True)
+                proc = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
+                combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
+                if STOP_TEXT.search(combined):
+                    for partial in cache.glob(f"{target.name}*"):
+                        if partial.is_file():
+                            partial.unlink()
+                    print(json.dumps({"status": "challenge_or_rate_limit", "videoId": row["id"],
+                                      "segment": window_name, "exitCode": proc.returncode,
+                                      "diagnostic": (proc.stderr or proc.stdout)[-900:]}, ensure_ascii=False), flush=True)
+                    raise RuntimeError(f"acquisition stopped: challenge_or_rate_limit for {row['id']} {window_name}")
+                if proc.returncode != 0:
+                    for partial in cache.glob(f"{target.name}*"):
+                        if partial.is_file():
+                            partial.unlink()
+                    print(json.dumps({"status": "download_failed", "videoId": row["id"],
+                                      "segment": window_name, "exitCode": proc.returncode,
+                                      "diagnostic": (proc.stderr or proc.stdout)[-900:]}, ensure_ascii=False), flush=True)
+                    video_record["status"] = "incomplete"
+                    video_record["failure"] = {
+                        "reason": "download_failed", "segment": window_name,
+                        "exitCode": proc.returncode, "diagnostic": (proc.stderr or proc.stdout)[-900:],
+                        "automaticRetry": False,
+                    }
+                    save_checkpoint()
+                    failed = True
+                    break
+                if not target.exists() or target.stat().st_size < 50_000:
+                    raise RuntimeError(f"yt-dlp reported success but no usable segment exists for {row['id']} {window_name}")
+                segment_meta = metadata_from_printed(proc.stdout or "")
+                video_record["segments"][key] = {
+                    "cacheFile": str(target), "metadata": segment_meta,
+                    "startSec": round(start, 3), "endSec": round(end, 3),
+                    "section": section_name, "bytes": target.stat().st_size,
+                    "sha256": digest(target), "reusedTemporary": False,
+                }
+                save_checkpoint()
+                print(json.dumps({"status": "downloaded", "videoId": row["id"], "segment": window_name,
+                                  "durationSec": round(end - start, 3), "height": segment_meta.get("height"),
+                                  "bytes": target.stat().st_size}, ensure_ascii=False), flush=True)
+            if failed:
+                break
+        if failed:
+            continue
+        video_record["status"] = "complete"
         save_checkpoint()
-        print(json.dumps({"status": "downloaded", "videoId": row["id"], "title": meta["title"],
-                          "durationSec": meta["durationSec"], "views": meta["views"],
-                          "height": meta["height"], "bytes": target.stat().st_size}, ensure_ascii=False), flush=True)
-        if index < len(videos) - 1:
-            time.sleep(4)  # provider-specific spacing between anonymous YouTube requests
     return records
 
 
@@ -157,24 +259,29 @@ def frame_stats(frame: np.ndarray) -> dict:
     }
 
 
-def sample_frames(path: Path, duration: float, cache: Path, video_id: str) -> tuple[list[dict], list[Path]]:
+def sample_frames(path: Path, duration: float, cache: Path, video_id: str,
+                  section_name: str, window_name: str, source_start: float) -> tuple[list[dict], list[Path]]:
     cap = cv2.VideoCapture(str(path))
     if not cap.isOpened():
         raise RuntimeError(f"OpenCV could not open {path.name}")
     frames: list[dict] = []
     overview: list[tuple[float, np.ndarray]] = []
     hook: list[tuple[float, np.ndarray]] = []
-    for sec in frame_times(duration):
+    interval = 2.0 if source_start < 180.0 else 10.0
+    for sec in np.arange(0.0, duration, interval, dtype=float):
+        sec = round(float(sec), 3)
         cap.set(cv2.CAP_PROP_POS_MSEC, sec * 1000.0)
         ok, frame = cap.read()
         if not ok or frame is None:
             continue
         h, w = frame.shape[:2]
-        frames.append({"timeSec": sec, "width": w, "height": h, **frame_stats(frame)})
+        source_time = round(source_start + sec, 3)
+        frames.append({"timeSec": source_time, "sourceSection": section_name,
+                       "sampleWindow": window_name, "width": w, "height": h, **frame_stats(frame)})
         small = cv2.resize(frame, (160, 90), interpolation=cv2.INTER_AREA)
-        overview.append((sec, small))
-        if sec < 30:
-            hook.append((sec, cv2.resize(frame, (320, 180), interpolation=cv2.INTER_AREA)))
+        overview.append((source_time, small))
+        if section_name == "hook_0_30s" and source_time < 30:
+            hook.append((source_time, cv2.resize(frame, (320, 180), interpolation=cv2.INTER_AREA)))
     cap.release()
 
     def sheet(rows: list[tuple[float, np.ndarray]], out: Path, cols: int, image_size: tuple[int, int], cell_h: int) -> None:
@@ -200,11 +307,14 @@ def sample_frames(path: Path, duration: float, cache: Path, video_id: str) -> tu
             cv2.imwrite(str(target), canvas, [cv2.IMWRITE_JPEG_QUALITY, 90])
 
     cache.mkdir(parents=True, exist_ok=True)
-    overview_base = cache / f"overview_{video_id}.jpg"
-    hook_base = cache / f"hook_{video_id}.jpg"
+    overview_base = cache / f"overview_{video_id}_{window_name}.jpg"
+    hook_base = cache / f"hook_{video_id}_{window_name}.jpg"
     sheet(overview, overview_base, cols=10, image_size=(160, 90), cell_h=17)
-    sheet(hook, hook_base, cols=5, image_size=(320, 180), cell_h=22)
-    contact_paths = sorted(cache.glob(f"overview_{video_id}*.jpg")) + sorted(cache.glob(f"hook_{video_id}*.jpg"))
+    if hook:
+        sheet(hook, hook_base, cols=5, image_size=(320, 180), cell_h=22)
+    contact_paths = sorted(cache.glob(f"overview_{video_id}_{window_name}*.jpg"))
+    if hook:
+        contact_paths += sorted(cache.glob(f"hook_{video_id}_{window_name}*.jpg"))
     return frames, contact_paths
 
 
@@ -236,45 +346,98 @@ def audio_envelope(path: Path, ffmpeg: Path) -> dict:
 
 
 def analyze_one(row: dict, acquired: dict, cache: Path, ffmpeg: Path) -> dict:
-    path = Path(acquired["cacheFile"])
-    cap = cv2.VideoCapture(str(path))
-    fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
-    frame_count = float(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-    cap.release()
-    duration = frame_count / fps if fps > 0 and frame_count > 0 else float(acquired.get("metadata", {}).get("durationSec") or 0)
+    duration = float(acquired.get("durationSec") or acquired.get("metadata", {}).get("durationSec") or 0)
     if duration <= 0:
-        raise RuntimeError(f"Could not determine duration for {row['id']}")
-    cuts, ffmpeg_error = scene_times(path, ffmpeg)
+        raise RuntimeError(f"Could not determine source duration for {row['id']}")
     bounds = section_bounds(duration)
+    segment_groups = {
+        "hook_0_30s": ["hook"],
+        "build_30_120s": ["build"],
+        "body": ["body_early", "body_middle", "body_late"],
+        "final_60s": ["finale"],
+    }
     sections = {}
-    for name, (start, end) in bounds.items():
-        in_section = [t for t in cuts if start <= t < end]
-        gaps = [in_section[i + 1] - in_section[i] for i in range(len(in_section) - 1)]
+    section_windows = {}
+    audio_by_section = {}
+    downloads = {}
+    all_frames: list[dict] = []
+    contacts: list[Path] = []
+    ffmpeg_warnings: list[str] = []
+    fps_values = []
+    heights = []
+    total_download_bytes = 0
+    for name, segment_names in segment_groups.items():
+        all_cuts = []
+        all_gaps = []
+        measured_seconds = 0.0
+        section_windows[name] = []
+        audio_by_section[name] = []
+        for window_name in segment_names:
+            segment = acquired.get("segments", {}).get(window_name)
+            if not segment:
+                continue
+            path = Path(segment["cacheFile"])
+            cap = cv2.VideoCapture(str(path))
+            fps = float(cap.get(cv2.CAP_PROP_FPS) or 0)
+            frame_count = float(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            cap.release()
+            clip_duration = frame_count / fps if fps > 0 and frame_count > 0 else float(segment["endSec"]) - float(segment["startSec"])
+            if clip_duration <= 0:
+                raise RuntimeError(f"Could not determine duration for {row['id']} {window_name}")
+            cuts, ffmpeg_error = scene_times(path, ffmpeg)
+            if ffmpeg_error:
+                ffmpeg_warnings.append(f"{window_name}: {ffmpeg_error}")
+            gaps = [cuts[i + 1] - cuts[i] for i in range(len(cuts) - 1)]
+            all_cuts.extend(cuts)
+            all_gaps.extend(gaps)
+            measured_seconds += clip_duration
+            start = float(segment["startSec"])
+            end = float(segment["endSec"])
+            section_windows[name].append({"window": window_name, "sourceSec": [round(start, 3), round(end, 3)],
+                                          "sampledDurationSec": round(clip_duration, 3), "cuts": len(cuts)})
+            frames, contact_paths = sample_frames(path, clip_duration, cache, row["id"], name, window_name, start)
+            all_frames.extend(frames)
+            contacts.extend(contact_paths)
+            audio_by_section[name].append({"window": window_name, "sourceSec": [round(start, 3), round(end, 3)],
+                                           "envelope": audio_envelope(path, ffmpeg)})
+            metadata = segment.get("metadata") or {}
+            downloads[window_name] = {
+                "startSec": round(start, 3), "endSec": round(end, 3),
+                "durationSec": round(clip_duration, 3), "bytes": path.stat().st_size,
+                "sha256": segment.get("sha256") or digest(path),
+                "height": metadata.get("height"), "formatId": metadata.get("formatId"),
+            }
+            total_download_bytes += path.stat().st_size
+            if metadata.get("height"):
+                heights.append(float(metadata["height"]))
+            if fps:
+                fps_values.append(fps)
         sections[name] = {
-            "cuts": len(in_section),
-            "cutsPerMinute": round((len(in_section) / (end - start)) * 60, 1) if end > start else None,
-            "shotLen": quantiles(gaps),
+            "cuts": len(all_cuts),
+            "cutsPerMinute": round((len(all_cuts) / measured_seconds) * 60, 1) if measured_seconds > 0 else None,
+            "shotLen": quantiles(all_gaps),
+            "sampledSeconds": round(measured_seconds, 3),
         }
-    frames, contacts = sample_frames(path, duration, cache, row["id"])
-    stats = {k: [f[k] for f in frames] for k in ("brightness", "contrast", "saturation", "warmthRMinusB", "lowerBandEdgeDensity")}
+    stats = {k: [f[k] for f in all_frames] for k in ("brightness", "contrast", "saturation", "warmthRMinusB", "lowerBandEdgeDensity")}
+    source_meta = acquired.get("metadata") or {}
     return {
         "id": row["id"], "channel": row["channel"], "title": row["title"],
         "url": f"https://www.youtube.com/watch?v={row['id']}",
         "reportedViewsAtSelection": row.get("reportedViews"),
-        "metadata": acquired.get("metadata"),
-        "durationSec": round(duration, 3), "fps": round(fps, 3),
-        "downloadedHeight": acquired.get("metadata", {}).get("height"),
-        "downloadBytes": path.stat().st_size, "downloadSha256": digest(path),
+        "metadata": source_meta,
+        "durationSec": round(duration, 3), "fps": round(float(np.median(fps_values)), 3) if fps_values else None,
+        "downloadedHeight": int(max(heights)) if heights else None,
+        "downloadBytes": total_download_bytes, "downloads": downloads,
         "sectionBoundariesSec": {name: [round(a, 3), round(b, 3)] for name, (a, b) in bounds.items()},
-        "sections": sections,
+        "sectionSampleWindowsSec": section_windows, "sections": sections,
         "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
-        "sampleSchedule": "1 frame/2s in [0,180s), then 1 frame/10s in [180s,duration)",
-        "sampledFrames": len(frames),
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sampledFrames": len(all_frames),
         "sampledFrameSignals": {key: quantiles(values) for key, values in stats.items()},
-        "lowerBandTextCandidatePct": round(100 * sum(f["lowerBandTextCandidate"] for f in frames) / max(1, len(frames)), 1),
-        "audioEnvelope": audio_envelope(path, ffmpeg),
+        "lowerBandTextCandidatePct": round(100 * sum(f["lowerBandTextCandidate"] for f in all_frames) / max(1, len(all_frames)), 1),
+        "audioEnvelopeBySection": audio_by_section,
         "contactSheetCount": len(contacts),
-        "measurementWarnings": [ffmpeg_error] if ffmpeg_error else [],
+        "measurementWarnings": ffmpeg_warnings,
     }
 
 
@@ -310,14 +473,18 @@ def main() -> int:
     args = parser.parse_args()
     sample = json.loads(args.input.read_text(encoding="utf-8"))
     if args.action == "acquire":
-        records = acquire(sample["videos"], args.cache.resolve(), args.yt_dlp.resolve())
+        records = acquire(sample["videos"], args.cache.resolve(), args.yt_dlp.resolve(), args.ffmpeg.resolve())
         target = args.cache.resolve() / "acquisition.json"
         target.write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Acquisition metadata checkpoint: {target}")
         return 0
     acquired = json.loads((args.cache.resolve() / "acquisition.json").read_text(encoding="utf-8"))
-    analyses = [analyze_one(row, acquired[row["id"]], args.cache.resolve(), args.ffmpeg.resolve())
-                for row in sample["videos"] if row["id"] in acquired]
+    complete_rows = [row for row in sample["videos"]
+                     if row["id"] in acquired and acquired[row["id"]].get("status") == "complete"]
+    analyses = []
+    for index, row in enumerate(complete_rows, 1):
+        print(f"analyze {index}/{len(complete_rows)} {row['id']}", flush=True)
+        analyses.append(analyze_one(row, acquired[row["id"]], args.cache.resolve(), args.ffmpeg.resolve()))
     result = {
         "schemaVersion": 1, "workOrder": "W49-VISCOMP",
         "method": "Local OpenCV/ffmpeg analysis; anonymous <=360p reference downloads; no paid vision.",

@@ -1,63 +1,72 @@
-# Titanic Works competitor visual/edit study — W49
+# W49-VISCOMP ? visual and edit measurements
 
-## Status and evidence boundary
+**Status: measured, window-sampled.** Nine of ten selected competitor videos completed. The results now populate [edit_dna.json](edit_dna.json) and the detailed [measurement record](visual_measurements.json).
 
-**Frame-level study is blocked; no measured EDIT_DNA values are available.** The sample was selected from the ten highest-viewed, non-duplicate winners in `competitors.md`, excluding the marked low-performing Venice video and the Dubai Unfiltered Burj clone. Anonymous acquisition used the repo-pinned yt-dlp executable and a gitignored temporary cache. Downloads for `UtGDFEXoyUM` and the different video `h3OG5VgcxY0` both returned HTTP 403. No cookies, login, paid services, alternate player clients, retries, or challenge bypass were used. The cache was checked and removed; no video, audio, frame, or contact sheet remains.
+## Method and limits
 
-Therefore cuts/min, shot-length distributions, first-30-second visual rhythm, visual-class percentages, text/caption/lower-third frequency, transition mix, color grade, music/SFX rates are **not measured**. `edit_dna.json` preserves the study tool's and adaptive consumer's shape, but carries an empty studied-video set, zero confidence, and null measured values; it must not be wired into the adaptive contract as usable data. `plan/tools/viscomp/measure.py` is the standalone local wrapper for a future authorized run. It uses ffmpeg scene threshold 0.30, the four study sections, OpenCV sampling at 2s/10s, and streamed mixed-audio RMS; it does not call `study_competitor.mjs`.
+- Retrieved anonymous 360p H.264/AAC section clips with yt-dlp 2026.08.19; local ffmpeg/OpenCV only. No paid vision, cookies, login, or uploads.
+- Sampled 1 frame every 2 seconds across each source?s first 180 seconds. Also sampled three later body windows (30 seconds around the midpoint and 30 seconds before the finale) plus the final 60 seconds at 1 frame every 10 seconds. This yielded 102 frames and 300 seconds of source video per complete title, 918 frames total.
+- The body metric pools 120 seconds per title: 60 seconds at 2:00?3:00, 30 seconds around the body midpoint, and 30 seconds immediately before the finale. It is a sampled-window estimate, not a census of the full body.
+- Cut events use `ffmpeg select=gt(scene,0.30)`, matching the competitor study threshold. CPM divides detected events by sampled duration. Shot-length values are distributions of detector gaps, not hand-labeled editorial boundaries. Very short gaps (0.07?0.33s in several windows) can be motion, dissolves or encoding changes; they must not be read literally as true shot duration.
+- One-second RMS is measured from mixed audio. It cannot isolate music, narration or SFX. Transition type, subtitle frequency and exact shot-type shares are not claimed from this measurement.
+- `gMpJRr5vaSk` body_early decoding failed locally (ffmpeg exit 3436169992). It was not retried and is excluded from the nine-video aggregates. No 429 or bot-check was encountered.
 
-## Sample selected
+## Section distributions
 
-These ten were selected from the best reported outliers across six faceless competitors; view counts below are the 2026-09-24 values in `competitors.md`.
+Each cut-rate distribution is across nine videos. Shot-length distribution is the quartile/median of the nine per-video median detected gaps (seconds).
 
-| Video ID | Channel | Reported views |
-|---|---|---:|
-| `UtGDFEXoyUM` | CONSTRUCT X | 1,466,774 |
-| `h3OG5VgcxY0` | Make Tech Future | 1,209,774 |
-| `5jDETzXYhpk` | City Files | 923,832 |
-| `gMpJRr5vaSk` | CONSTRUCT X | 787,948 |
-| `hAWq04YmHiQ` | Make Tech Future | 483,405 |
-| `ZgLG6Sx8-kw` | Mega Engineering | 351,987 |
-| `GcSVAyAbjPA` | Kiln Studio | 170,406 |
-| `CoX8r-98kfU` | CONSTRUCT X | 146,277 |
-| `PU4z-1l_Bu0` | Dennis Farley | 143,447 |
-| `hfRtmYqdLjM` | Dennis Farley | 123,683 |
+| Section | Cuts/min p25 / median / p75 | Median detected gap p25 / median / p75 s | n |
+|---|---:|---:|---:|
+| Hook 0?30s | 12.0 / 18.0 / 20.0 | 1.53 / 3.00 / 5.03 | 9 |
+| Build 30?120s | 6.7 / 14.7 / 15.3 | 3.63 / 3.80 / 6.27 | 9 |
+| Body (sampled windows) | 7.5 / 13.0 / 14.0 | 3.57 / 4.53 / 6.20 | 9 |
+| Final 60s | 9.0 / 11.1 / 15.0 | 3.50 / 5.20 / 8.00 | 9 |
 
-## What existing research says visually (not remeasured here)
+### Per-video rates and detected-gap medians
 
-The four profiles marked “watched” in `competitors.md` report strong visual variety but uneven factual fit:
+CPM is calculated over the actual sampled windows. Body duration is 120 seconds/video; other sections use their complete named window.
 
-- **CONSTRUCT X:** roughly half AI video, with real/drone/stock/archive footage, maps/cross-sections and a few documents. The prior note reports 3.5–4.5 second shots, tightening to 1.5–2.5 seconds at climaxes. It also records visible AI artifacts in hands and changing gabion shapes.
-- **Make Tech Future:** no AI imagery in the watched example; archival photographs, stock, animated charts/timelines, cited “document review” overlays and occasional satellite maps. A red/cream/charcoal palette and typewriter SFX were noted. The same review called out stock that did not match the spoken subject, including tire-wall and forest imagery.
-- **City Files:** stock and AI stills dominate the watched example, with count-up numerals, news-headline cards, sparse maps/archive, a lead-magnet mid-roll and a disclaimer ending. The prior note flags AI “documents” as a credibility weakness.
-- **Dennis Farley:** prior notes estimate mostly AI reconstructions, with modern stock, little archive/diagram coverage, split screens about every 40–60 seconds and no chapter cards. One modern U.S. flag/dam clip reportedly appeared under a 1975 China story.
+| Video | Channel | Hook CPM / gap s | Build CPM / gap s | Body CPM / gap s | Final CPM / gap s |
+|---|---|---:|---:|---:|---:|
+| UtGDFEXoyUM | CONSTRUCT X | 18.0 / 0.10 | 6.7 / 0.07 | 7.5 / 5.77 | 8.0 / 8.20 |
+| h3OG5VgcxY0 | Make Tech Future | 14.0 / 4.10 | 16.0 / 2.73 | 13.5 / 4.13 | 16.0 / 3.00 |
+| 5jDETzXYhpk | City Files | 6.0 / 6.63 | 7.3 / 6.27 | 7.0 / 6.20 | 9.0 / 6.17 |
+| hAWq04YmHiQ | Make Tech Future | 18.0 / 3.00 | 17.3 / 3.73 | 16.5 / 3.37 | 12.1 / 4.83 |
+| ZgLG6Sx8-kw | Mega Engineering | 4.0 / 9.00 | 6.0 / 8.00 | 7.5 / 8.00 | 6.1 / 8.00 |
+| GcSVAyAbjPA | Kiln Studio | 22.0 / 1.53 | 15.3 / 3.63 | 14.0 / 3.57 | 15.0 / 3.23 |
+| CoX8r-98kfU | CONSTRUCT X | 52.0 / 0.33 | 4.0 / 14.27 | 6.5 / 8.57 | 9.1 / 8.23 |
+| PU4z-1l_Bu0 | Dennis Farley | 12.0 / 5.03 | 14.7 / 3.80 | 13.0 / 4.53 | 11.1 / 5.20 |
+| hfRtmYqdLjM | Dennis Farley | 20.0 / 2.00 | 14.7 / 4.27 | 16.5 / 3.50 | 15.1 / 3.50 |
 
-These observations suggest a winning visual vocabulary of fast-moving B-roll, scale, maps/diagrams, number cards and contrast. They do **not** establish exact hook cadence, subtitle frequency, lower thirds, transition rates, soundtrack behavior or style for every selected video. The 403 prevented the requested frame-level confirmation.
+## What the sampled frames show
 
-## Beat them — Titanic Works treatments
+- One of nine sampled hooks contains a visible locator map (`hfRtmYqdLjM`); eight do not. The 30?36 second build window of `CoX8r-98kfU` later shows a Nepal?Tibet border locator. No clear source/date card is visible in the nine sampled hooks; this is limited to sampled frames.
+- City Files? Burj image remains visually unchanged under several count-up/stat labels, including `829.8m`, `$1.5B` and `26,000` in the sampled frames. The sampled overlays do not show a source/date or clear definition.
+- Make Tech Future?s early-body sample holds the chart labelled ?Arizona cattle numbers surged? for roughly 12?14 seconds, followed by generic river/landscape imagery; the chart source/date is not visible in those frames.
+- Mega Engineering and CONSTRUCT X show repeated render-like dam imagery across sampled windows without a visible reconstruction label. This describes appearance only; it does not assert AI generation.
+- Other recurring devices include oversized numeric overlays, small lower labels, static diagrams/charts, generic dam/desert establishing imagery and small host cutouts. Map, caption, lower-third, transition and shot-type frequencies were not exhaustively coded.
+- Median of the nine video-level frame medians: brightness 103/255 (range 81?129), contrast 46.5 (38.10?70.46), saturation 57.33 (29.12?96.37), and red-minus-blue warmth +3.63 (?8.16?26.83). These describe sampled frames, not a recommended common grade.
+- The lower-band edge-density heuristic has a median of 65.7% across videos; it also responds to architecture/image edges and is not OCR, caption recognition or text frequency.
 
-The treatment IDs below exist in `build/tools/lib/treatment_planner.mjs`; use the adaptive contract's section budgets and spacing rules rather than copying a competitor's look.
+## Beat them: weakness ? craft answer ? quality bar
 
-1. **Make every specific claim visibly specific.** Use rights-cleared `video` or `still-motion` from the named place/time, plus `evidence-card` and `tracked-annotation` for source/date and the relevant detail. Generic stock can establish atmosphere, but cannot stand in for Hoover, a historic worker, a reservoir level or an engineering failure.
-2. **Keep real history real.** Use archival `video`/stills for actual events. Use `diagram` or `object-3d` only to explain a mechanism, with an “illustrative” label when appropriate. Never use a generated real-event scene or fabricated source document as evidence; generated imagery remains conditional on the existing S17 policy.
-3. **Orient before explaining.** Use `map-locator` for place, `map-route` for water/transport flow, and `map-choropleth` only for sourced regional comparison. Then move into `diagram`, `object-3d` or `comparison` for the mechanism; avoid repeating the same map treatment as a substitute for new information.
-4. **Let numbers answer a question.** Use source-bound `chart`, `stat-callout` and `comparison` treatments with units, dates and definitions. Follow dense data with a real asset or a simple explanatory diagram so the viewer gets a visual reset.
-5. **Turn the re-hook plan into visible events.** Rotate treatment families under `adaptiveContract` caps/spacing and schedule a causal reveal, comparison, route change or chart update every 45–75 seconds. Do not rely on repeated “what happens next?” copy or a whoosh on every cut.
-6. **Make on-screen proof readable and honest.** Put agency/archive, item/date and source context in an `evidence-card`; keep captions and labels inside the existing storyboard text/read-time contract. Do not imitate a source's brand, typeface, card layout or recurring graphic device.
-7. **Give sound a job.** Let S19 music support tension/release and S20 SFX mark a meaningful change (gate, flow, reveal); measure the envelope before setting rates. A typewriter click or industrial pulse can be considered as a function, not copied as a competitor signature.
+1. **Repeated statistic over unchanged landmark (City Files):** use `chart` + `evidence-card` + `tracked-annotation`. **Bar:** 100% of numeric callouts show source, date, unit and definition; if evidence state does not change, supporting visual changes within 6 seconds.
+2. **No locator in 8/9 sampled hooks:** use `map-locator` / `map-route` with `tracked-annotation`. **Bar:** first named place located within 30 seconds; 100% of route and distance claims bind endpoints, direction and labels to the shown source-grounded map.
+3. **Static, uncited chart held 12?14 seconds (Make Tech Future):** use source-bound `chart`, `evidence-card` and causal `diagram`. **Bar:** every chart shows source/date/units and each hold of 6+ seconds reveals a sourced value, causal step or annotation.
+4. **Repeated render-like dam imagery with no reconstruction label (Mega Engineering / CONSTRUCT X):** use truthful archival/current media for event proof, and labelled `object-3d`/`diagram` for mechanism. **Bar:** zero unlabelled reconstructions used as event proof; 100% of factual event shots source-bound; every explanatory reconstruction labelled ?Illustrative reconstruction.?
 
-## Video 1 — Hoover Dam plan versus the competitor editorial baseline
+## Video 1 plan versus the sample
 
-The script direction is competitive and more evidence-led than the weakest examples. `summary.json` gives a 12-transcript baseline of 142.65 WPM, 19.97 minutes, eight major sections, and first mechanism/cause payoff at 204 seconds median (p25 142, p75 265). The `final_v4.md` prose is about 2,781 words by a local token count, or about 19:53 at its 139.9 WPM calibration; its 44 spoken paragraphs each have a visual-intent line. The brief's 20:15 target, 135–150 WPM range and eight-part structure fit those editorial benchmarks.
+Current `final_v5.md` has 46 spoken paragraphs matched with 46 visual-intent entries. The opening is 67 words, about 29 seconds at the 139.9 WPM working calibration: present-day dam, receding shoreline, and the question of how a concrete machine depends on a variable river. The diversion answer starts at about 0:58; the four tunnel mechanism is named at about 1:52. That is within the brief?s minute 3?4 first-mechanism ceiling and earlier than W42?s 204-second median payoff.
 
-The opening is about 67 words/29 seconds at 139.9 WPM. It leads with a functioning concrete dam beside a receding lake, then asks how the machine depends on a changeable river. The first conceptual answer—send water around the worksite—lands around 0:58; the more explicit tunnel mechanism appears around 2:17. That is earlier than the competitor payoff median and close to the fast end of the transcript sample, while retaining the planned source checks.
+A rough count of current spoken prose is 3,077 words, or about 22:00 at 139.9 WPM. That sits at the top of the brief?s 18?22 minute range and is 77 words above its 2,750?3,000 guidance. The brief?s 45?75 second causal re-hook target still needs an explicit storyboard timeline; visual intent paragraphs alone do not prove timed delivery. The brief already calls for dated NASA shoreline imagery, locator maps, sourced charts, evidence cards, and a labelled explanatory cross-section?direct answers to the measured weaknesses. Keep the current source tags and verify source/date/units remain legible in the rendered frame.
 
-The plan already calls for 44 visual moments: keyword mentions overlap, but include roughly 12 map intents, 7 archival/photo/worker intents, 8 diagram/cross-section intents, 10 chart/ruler/timeline intents and 10 source-card/document intents. That is strong variety on paper. It remains an intent list, not a timed shot plan, so it does not yet prove that the render will deliver the variety or cadence.
+## Sound and frequency fields left unclassified
 
-**Retention gap to fix in the storyboard:** the brief asks for a 45–75 second re-hook rhythm. In `final_v4.md`, the first spoken questions land around 0:29 and 0:58, then the next around 4:57; later gaps also exceed 75 seconds. Paragraph-level visual intents can carry the audience through that span, but their screen timing is unspecified. Keep the wording; assign a visible causal event every 45–75 seconds.
+RMS envelope values are retained per sampled window in `visual_measurements.json`; they describe mixed-track level only. Because this pass did not listen to stems or separate sources, BGM curve, SFX-per-minute, SFX categories, ducking, caption style, transitions and text-cards-per-minute remain null/unmeasured in EDIT_DNA.
 
-**Suggested first 30 seconds:** 0–5s present-day Hoover hero (`video`); 5–11s dated NASA shoreline comparison (`comparison` + `evidence-card`); 11–17s hold the stable dam while animating the changing waterline (`diagram`/`tracked-annotation`); 17–23s reveal the basin location (`map-locator`); 23–30s return to the opening contradiction and open the diversion question. The reference download failure means competitor hook rhythms cannot be numerically compared yet.
+## Evidence files
 
-## Next permitted action
-
-The director must provide permitted local reference copies or authorize a new compliant retrieval route. Do not retry the failed URLs, change yt-dlp client/auth behavior, or treat this null EDIT_DNA as a measurement. When frame access is available, run `measure.py` on the same sample, review the generated contact sheets locally, add manual visual classifications, and then replace only the null measurement fields with evidence-bound values.
+- [edit_dna.json](edit_dna.json) ? nine per-video section cut/shot distributions, aggregates, sample windows, confidence and weakness-to-bar list.
+- [visual_measurements.json](visual_measurements.json) ? full 9-video window measurements and SHA-bound clip metadata.
+- [measure.py](../../../plan/tools/viscomp/measure.py) ? local acquisition, frame/audio measurement and analysis tool; no media retained after this report.

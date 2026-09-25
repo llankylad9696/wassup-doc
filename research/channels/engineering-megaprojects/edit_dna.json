@@ -1,56 +1,1674 @@
 {
-  "_template": "EDIT_DNA v2 compatibility shape. W49 frame measurements are blocked, so measured fields remain null and this record must not influence adaptive pacing. Replicate the system, never competitor identity.",
+  "_template": "EDIT_DNA v2 compatibility shape. Replicate the system, never competitor identity. W49 measurements are sampled windows; see measurementMethod and visual_analysis.md for limits.",
   "channel": "Titanic Works — Engineering & Megaprojects",
   "slug": "engineering-megaprojects",
-  "videosStudied": [],
-  "confidence": 0,
-  "referenceSetNote": "W49 selected ten high-performing non-duplicate videos, but anonymous low-resolution media downloads returned HTTP 403 for two distinct videos. No frames or audio were analyzed; no cut or shot-length values are asserted.",
-  "measurementStatus": "blocked_unusable_for_adaptation",
+  "videosStudied": [
+    {
+      "id": "UtGDFEXoyUM",
+      "channel": "CONSTRUCT X",
+      "url": "https://www.youtube.com/watch?v=UtGDFEXoyUM",
+      "title": "How South Korea Built a $20 Billion Wall Across the Sea",
+      "views": 1467945,
+      "durationSec": 1278.0,
+      "uploadDate": "20260807"
+    },
+    {
+      "id": "h3OG5VgcxY0",
+      "channel": "Make Tech Future",
+      "url": "https://www.youtube.com/watch?v=h3OG5VgcxY0",
+      "title": "Engineers Buried Old Tires In This Desert River — What Happened To Water Was Unreal",
+      "views": 1210959,
+      "durationSec": 1197.0,
+      "uploadDate": "20260904"
+    },
+    {
+      "id": "5jDETzXYhpk",
+      "channel": "City Files",
+      "url": "https://www.youtube.com/watch?v=5jDETzXYhpk",
+      "title": "Dubai Can't Fix the Burj Khalifa — And It Can't Tear It Down Either",
+      "views": 928367,
+      "durationSec": 1198.0,
+      "uploadDate": "20260912"
+    },
+    {
+      "id": "hAWq04YmHiQ",
+      "channel": "Make Tech Future",
+      "url": "https://www.youtube.com/watch?v=hAWq04YmHiQ",
+      "title": "How a Group of Young Men in 1933 Solved a Water Crisis in The Desert — And Nobody Knows About It",
+      "views": 483984,
+      "durationSec": 972.0,
+      "uploadDate": "20260828"
+    },
+    {
+      "id": "ZgLG6Sx8-kw",
+      "channel": "Mega Engineering",
+      "url": "https://www.youtube.com/watch?v=ZgLG6Sx8-kw",
+      "title": "How Nepal Built a $140M Dam That Took 10 Years to Build—and 7 Months to Break",
+      "views": 352061,
+      "durationSec": 824.0,
+      "uploadDate": "20260905"
+    },
+    {
+      "id": "GcSVAyAbjPA",
+      "channel": "Kiln Studio",
+      "url": "https://www.youtube.com/watch?v=GcSVAyAbjPA",
+      "title": "How Libya Built the 2,800 km River Under the Sahara Desert",
+      "views": 170632,
+      "durationSec": 1246.0,
+      "uploadDate": "20260825"
+    },
+    {
+      "id": "CoX8r-98kfU",
+      "channel": "CONSTRUCT X",
+      "url": "https://www.youtube.com/watch?v=CoX8r-98kfU",
+      "title": "How Nepal Built a $500 Million Power Plant Inside the Himalayas—and Lost It in Minutes",
+      "views": 146339,
+      "durationSec": 1278.0,
+      "uploadDate": "20260830"
+    },
+    {
+      "id": "PU4z-1l_Bu0",
+      "channel": "Dennis Farley",
+      "url": "https://www.youtube.com/watch?v=PU4z-1l_Bu0",
+      "title": "China Built a Dam That Killed 170,000 People, Then Hid It for 30 Years",
+      "views": 143470,
+      "durationSec": 1177.0,
+      "uploadDate": "20260906"
+    },
+    {
+      "id": "hfRtmYqdLjM",
+      "channel": "Dennis Farley",
+      "url": "https://www.youtube.com/watch?v=hfRtmYqdLjM",
+      "title": "Everyone's Watching the Wrong Three Gorges Dam Disaster...",
+      "views": 123964,
+      "durationSec": 808.0,
+      "uploadDate": "20260911"
+    }
+  ],
+  "confidence": 0.65,
+  "referenceSetNote": "Nine complete videos from the ten-video high-performing sample; 918 sampled frames total. Hook/build and first 3 minutes sampled at 1 frame/2s; body/finale later windows at 1 frame/10s. Body is a pooled 120 seconds of three windows, not a full-body census. One target was excluded after a local decode failure.",
+  "measurementStatus": "measured_window_sample_9_videos",
   "measured": {
-    "perVideo": [],
+    "perVideo": [
+      {
+        "id": "UtGDFEXoyUM",
+        "channel": "CONSTRUCT X",
+        "title": "How South Korea Built a $20 Billion Wall Across the Sea",
+        "durationSec": 1278.0,
+        "sampledFrames": 102,
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sectionSampleWindowsSec": {
+          "hook_0_30s": [
+            {
+              "window": "hook",
+              "sourceSec": [
+                0.0,
+                30.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 9
+            }
+          ],
+          "build_30_120s": [
+            {
+              "window": "build",
+              "sourceSec": [
+                30.0,
+                120.0
+              ],
+              "sampledDurationSec": 90.0,
+              "cuts": 10
+            }
+          ],
+          "body": [
+            {
+              "window": "body_early",
+              "sourceSec": [
+                120.0,
+                180.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 7
+            },
+            {
+              "window": "body_middle",
+              "sourceSec": [
+                654.0,
+                684.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 4
+            },
+            {
+              "window": "body_late",
+              "sourceSec": [
+                1188.0,
+                1218.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 4
+            }
+          ],
+          "final_60s": [
+            {
+              "window": "finale",
+              "sourceSec": [
+                1218.0,
+                1278.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 8
+            }
+          ]
+        },
+        "sampledSecondsBySection": {
+          "hook_0_30s": 30.0,
+          "build_30_120s": 90.0,
+          "body": 120.0,
+          "final_60s": 60.0
+        },
+        "sections": {
+          "hook_0_30s": {
+            "cuts": 9,
+            "cutsPerMinute": 18.0,
+            "shotLen": {
+              "p25": 0.1,
+              "median": 0.1,
+              "p75": 1.73,
+              "n": 8
+            },
+            "sampledSeconds": 30.0
+          },
+          "build_30_120s": {
+            "cuts": 10,
+            "cutsPerMinute": 6.7,
+            "shotLen": {
+              "p25": 0.07,
+              "median": 0.07,
+              "p75": 9.67,
+              "n": 9
+            },
+            "sampledSeconds": 90.0
+          },
+          "body": {
+            "cuts": 15,
+            "cutsPerMinute": 7.5,
+            "shotLen": {
+              "p25": 4.13,
+              "median": 5.77,
+              "p75": 9.43,
+              "n": 12
+            },
+            "sampledSeconds": 120.0
+          },
+          "final_60s": {
+            "cuts": 8,
+            "cutsPerMinute": 8.0,
+            "shotLen": {
+              "p25": 4.8,
+              "median": 8.2,
+              "p75": 10.67,
+              "n": 7
+            },
+            "sampledSeconds": 60.0
+          }
+        }
+      },
+      {
+        "id": "h3OG5VgcxY0",
+        "channel": "Make Tech Future",
+        "title": "Engineers Buried Old Tires In This Desert River — What Happened To Water Was Unreal",
+        "durationSec": 1197.0,
+        "sampledFrames": 102,
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sectionSampleWindowsSec": {
+          "hook_0_30s": [
+            {
+              "window": "hook",
+              "sourceSec": [
+                0.0,
+                30.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 7
+            }
+          ],
+          "build_30_120s": [
+            {
+              "window": "build",
+              "sourceSec": [
+                30.0,
+                120.0
+              ],
+              "sampledDurationSec": 90.0,
+              "cuts": 24
+            }
+          ],
+          "body": [
+            {
+              "window": "body_early",
+              "sourceSec": [
+                120.0,
+                180.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 13
+            },
+            {
+              "window": "body_middle",
+              "sourceSec": [
+                613.5,
+                643.5
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 8
+            },
+            {
+              "window": "body_late",
+              "sourceSec": [
+                1107.0,
+                1137.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 6
+            }
+          ],
+          "final_60s": [
+            {
+              "window": "finale",
+              "sourceSec": [
+                1137.0,
+                1197.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 16
+            }
+          ]
+        },
+        "sampledSecondsBySection": {
+          "hook_0_30s": 30.0,
+          "build_30_120s": 90.0,
+          "body": 120.0,
+          "final_60s": 60.0
+        },
+        "sections": {
+          "hook_0_30s": {
+            "cuts": 7,
+            "cutsPerMinute": 14.0,
+            "shotLen": {
+              "p25": 2.7,
+              "median": 4.1,
+              "p75": 4.8,
+              "n": 6
+            },
+            "sampledSeconds": 30.0
+          },
+          "build_30_120s": {
+            "cuts": 24,
+            "cutsPerMinute": 16.0,
+            "shotLen": {
+              "p25": 2.23,
+              "median": 2.73,
+              "p75": 4.1,
+              "n": 23
+            },
+            "sampledSeconds": 90.0
+          },
+          "body": {
+            "cuts": 27,
+            "cutsPerMinute": 13.5,
+            "shotLen": {
+              "p25": 2.53,
+              "median": 4.13,
+              "p75": 5.47,
+              "n": 24
+            },
+            "sampledSeconds": 120.0
+          },
+          "final_60s": {
+            "cuts": 16,
+            "cutsPerMinute": 16.0,
+            "shotLen": {
+              "p25": 2.27,
+              "median": 3.0,
+              "p75": 5.43,
+              "n": 15
+            },
+            "sampledSeconds": 60.0
+          }
+        }
+      },
+      {
+        "id": "5jDETzXYhpk",
+        "channel": "City Files",
+        "title": "Dubai Can't Fix the Burj Khalifa — And It Can't Tear It Down Either",
+        "durationSec": 1198.0,
+        "sampledFrames": 102,
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sectionSampleWindowsSec": {
+          "hook_0_30s": [
+            {
+              "window": "hook",
+              "sourceSec": [
+                0.0,
+                30.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 3
+            }
+          ],
+          "build_30_120s": [
+            {
+              "window": "build",
+              "sourceSec": [
+                30.0,
+                120.0
+              ],
+              "sampledDurationSec": 90.0,
+              "cuts": 11
+            }
+          ],
+          "body": [
+            {
+              "window": "body_early",
+              "sourceSec": [
+                120.0,
+                180.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 8
+            },
+            {
+              "window": "body_middle",
+              "sourceSec": [
+                614.0,
+                644.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 2
+            },
+            {
+              "window": "body_late",
+              "sourceSec": [
+                1108.0,
+                1138.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 4
+            }
+          ],
+          "final_60s": [
+            {
+              "window": "finale",
+              "sourceSec": [
+                1138.0,
+                1198.0
+              ],
+              "sampledDurationSec": 59.867,
+              "cuts": 9
+            }
+          ]
+        },
+        "sampledSecondsBySection": {
+          "hook_0_30s": 30.0,
+          "build_30_120s": 90.0,
+          "body": 120.0,
+          "final_60s": 59.867
+        },
+        "sections": {
+          "hook_0_30s": {
+            "cuts": 3,
+            "cutsPerMinute": 6.0,
+            "shotLen": {
+              "p25": 6.1,
+              "median": 6.63,
+              "p75": 6.63,
+              "n": 2
+            },
+            "sampledSeconds": 30.0
+          },
+          "build_30_120s": {
+            "cuts": 11,
+            "cutsPerMinute": 7.3,
+            "shotLen": {
+              "p25": 5.9,
+              "median": 6.27,
+              "p75": 10.77,
+              "n": 10
+            },
+            "sampledSeconds": 90.0
+          },
+          "body": {
+            "cuts": 14,
+            "cutsPerMinute": 7.0,
+            "shotLen": {
+              "p25": 4.9,
+              "median": 6.2,
+              "p75": 10.47,
+              "n": 11
+            },
+            "sampledSeconds": 120.0
+          },
+          "final_60s": {
+            "cuts": 9,
+            "cutsPerMinute": 9.0,
+            "shotLen": {
+              "p25": 5.43,
+              "median": 6.17,
+              "p75": 10.2,
+              "n": 8
+            },
+            "sampledSeconds": 59.867
+          }
+        }
+      },
+      {
+        "id": "hAWq04YmHiQ",
+        "channel": "Make Tech Future",
+        "title": "How a Group of Young Men in 1933 Solved a Water Crisis in The Desert — And Nobody Knows About It",
+        "durationSec": 972.0,
+        "sampledFrames": 102,
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sectionSampleWindowsSec": {
+          "hook_0_30s": [
+            {
+              "window": "hook",
+              "sourceSec": [
+                0.0,
+                30.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 9
+            }
+          ],
+          "build_30_120s": [
+            {
+              "window": "build",
+              "sourceSec": [
+                30.0,
+                120.0
+              ],
+              "sampledDurationSec": 90.0,
+              "cuts": 26
+            }
+          ],
+          "body": [
+            {
+              "window": "body_early",
+              "sourceSec": [
+                120.0,
+                180.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 18
+            },
+            {
+              "window": "body_middle",
+              "sourceSec": [
+                501.0,
+                531.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 8
+            },
+            {
+              "window": "body_late",
+              "sourceSec": [
+                882.0,
+                912.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 7
+            }
+          ],
+          "final_60s": [
+            {
+              "window": "finale",
+              "sourceSec": [
+                912.0,
+                972.0
+              ],
+              "sampledDurationSec": 59.733,
+              "cuts": 12
+            }
+          ]
+        },
+        "sampledSecondsBySection": {
+          "hook_0_30s": 30.0,
+          "build_30_120s": 90.0,
+          "body": 120.0,
+          "final_60s": 59.733
+        },
+        "sections": {
+          "hook_0_30s": {
+            "cuts": 9,
+            "cutsPerMinute": 18.0,
+            "shotLen": {
+              "p25": 2.73,
+              "median": 3.0,
+              "p75": 4.8,
+              "n": 8
+            },
+            "sampledSeconds": 30.0
+          },
+          "build_30_120s": {
+            "cuts": 26,
+            "cutsPerMinute": 17.3,
+            "shotLen": {
+              "p25": 2.1,
+              "median": 3.73,
+              "p75": 4.87,
+              "n": 25
+            },
+            "sampledSeconds": 90.0
+          },
+          "body": {
+            "cuts": 33,
+            "cutsPerMinute": 16.5,
+            "shotLen": {
+              "p25": 2.43,
+              "median": 3.37,
+              "p75": 5.07,
+              "n": 30
+            },
+            "sampledSeconds": 120.0
+          },
+          "final_60s": {
+            "cuts": 12,
+            "cutsPerMinute": 12.1,
+            "shotLen": {
+              "p25": 3.47,
+              "median": 4.83,
+              "p75": 5.63,
+              "n": 11
+            },
+            "sampledSeconds": 59.733
+          }
+        }
+      },
+      {
+        "id": "ZgLG6Sx8-kw",
+        "channel": "Mega Engineering",
+        "title": "How Nepal Built a $140M Dam That Took 10 Years to Build—and 7 Months to Break",
+        "durationSec": 824.0,
+        "sampledFrames": 102,
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sectionSampleWindowsSec": {
+          "hook_0_30s": [
+            {
+              "window": "hook",
+              "sourceSec": [
+                0.0,
+                30.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 2
+            }
+          ],
+          "build_30_120s": [
+            {
+              "window": "build",
+              "sourceSec": [
+                30.0,
+                120.0
+              ],
+              "sampledDurationSec": 90.0,
+              "cuts": 9
+            }
+          ],
+          "body": [
+            {
+              "window": "body_early",
+              "sourceSec": [
+                120.0,
+                180.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 7
+            },
+            {
+              "window": "body_middle",
+              "sourceSec": [
+                427.0,
+                457.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 3
+            },
+            {
+              "window": "body_late",
+              "sourceSec": [
+                734.0,
+                764.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 5
+            }
+          ],
+          "final_60s": [
+            {
+              "window": "finale",
+              "sourceSec": [
+                764.0,
+                824.0
+              ],
+              "sampledDurationSec": 59.433,
+              "cuts": 6
+            }
+          ]
+        },
+        "sampledSecondsBySection": {
+          "hook_0_30s": 30.0,
+          "build_30_120s": 90.0,
+          "body": 120.0,
+          "final_60s": 59.433
+        },
+        "sections": {
+          "hook_0_30s": {
+            "cuts": 2,
+            "cutsPerMinute": 4.0,
+            "shotLen": {
+              "p25": 9.0,
+              "median": 9.0,
+              "p75": 9.0,
+              "n": 1
+            },
+            "sampledSeconds": 30.0
+          },
+          "build_30_120s": {
+            "cuts": 9,
+            "cutsPerMinute": 6.0,
+            "shotLen": {
+              "p25": 8.0,
+              "median": 8.0,
+              "p75": 8.0,
+              "n": 8
+            },
+            "sampledSeconds": 90.0
+          },
+          "body": {
+            "cuts": 15,
+            "cutsPerMinute": 7.5,
+            "shotLen": {
+              "p25": 8.0,
+              "median": 8.0,
+              "p75": 8.0,
+              "n": 12
+            },
+            "sampledSeconds": 120.0
+          },
+          "final_60s": {
+            "cuts": 6,
+            "cutsPerMinute": 6.1,
+            "shotLen": {
+              "p25": 8.0,
+              "median": 8.0,
+              "p75": 8.0,
+              "n": 5
+            },
+            "sampledSeconds": 59.433
+          }
+        }
+      },
+      {
+        "id": "GcSVAyAbjPA",
+        "channel": "Kiln Studio",
+        "title": "How Libya Built the 2,800 km River Under the Sahara Desert",
+        "durationSec": 1246.0,
+        "sampledFrames": 102,
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sectionSampleWindowsSec": {
+          "hook_0_30s": [
+            {
+              "window": "hook",
+              "sourceSec": [
+                0.0,
+                30.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 11
+            }
+          ],
+          "build_30_120s": [
+            {
+              "window": "build",
+              "sourceSec": [
+                30.0,
+                120.0
+              ],
+              "sampledDurationSec": 90.0,
+              "cuts": 23
+            }
+          ],
+          "body": [
+            {
+              "window": "body_early",
+              "sourceSec": [
+                120.0,
+                180.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 13
+            },
+            {
+              "window": "body_middle",
+              "sourceSec": [
+                638.0,
+                668.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 7
+            },
+            {
+              "window": "body_late",
+              "sourceSec": [
+                1156.0,
+                1186.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 8
+            }
+          ],
+          "final_60s": [
+            {
+              "window": "finale",
+              "sourceSec": [
+                1186.0,
+                1246.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 15
+            }
+          ]
+        },
+        "sampledSecondsBySection": {
+          "hook_0_30s": 30.0,
+          "build_30_120s": 90.0,
+          "body": 120.0,
+          "final_60s": 60.0
+        },
+        "sections": {
+          "hook_0_30s": {
+            "cuts": 11,
+            "cutsPerMinute": 22.0,
+            "shotLen": {
+              "p25": 1.23,
+              "median": 1.53,
+              "p75": 2.27,
+              "n": 10
+            },
+            "sampledSeconds": 30.0
+          },
+          "build_30_120s": {
+            "cuts": 23,
+            "cutsPerMinute": 15.3,
+            "shotLen": {
+              "p25": 3.07,
+              "median": 3.63,
+              "p75": 3.97,
+              "n": 22
+            },
+            "sampledSeconds": 90.0
+          },
+          "body": {
+            "cuts": 28,
+            "cutsPerMinute": 14.0,
+            "shotLen": {
+              "p25": 3.07,
+              "median": 3.57,
+              "p75": 4.33,
+              "n": 25
+            },
+            "sampledSeconds": 120.0
+          },
+          "final_60s": {
+            "cuts": 15,
+            "cutsPerMinute": 15.0,
+            "shotLen": {
+              "p25": 2.87,
+              "median": 3.23,
+              "p75": 3.8,
+              "n": 14
+            },
+            "sampledSeconds": 60.0
+          }
+        }
+      },
+      {
+        "id": "CoX8r-98kfU",
+        "channel": "CONSTRUCT X",
+        "title": "How Nepal Built a $500 Million Power Plant Inside the Himalayas—and Lost It in Minutes",
+        "durationSec": 1278.0,
+        "sampledFrames": 102,
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sectionSampleWindowsSec": {
+          "hook_0_30s": [
+            {
+              "window": "hook",
+              "sourceSec": [
+                0.0,
+                30.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 26
+            }
+          ],
+          "build_30_120s": [
+            {
+              "window": "build",
+              "sourceSec": [
+                30.0,
+                120.0
+              ],
+              "sampledDurationSec": 90.0,
+              "cuts": 6
+            }
+          ],
+          "body": [
+            {
+              "window": "body_early",
+              "sourceSec": [
+                120.0,
+                180.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 6
+            },
+            {
+              "window": "body_middle",
+              "sourceSec": [
+                654.0,
+                684.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 3
+            },
+            {
+              "window": "body_late",
+              "sourceSec": [
+                1188.0,
+                1218.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 4
+            }
+          ],
+          "final_60s": [
+            {
+              "window": "finale",
+              "sourceSec": [
+                1218.0,
+                1278.0
+              ],
+              "sampledDurationSec": 59.433,
+              "cuts": 9
+            }
+          ]
+        },
+        "sampledSecondsBySection": {
+          "hook_0_30s": 30.0,
+          "build_30_120s": 90.0,
+          "body": 120.0,
+          "final_60s": 59.433
+        },
+        "sections": {
+          "hook_0_30s": {
+            "cuts": 26,
+            "cutsPerMinute": 52.0,
+            "shotLen": {
+              "p25": 0.17,
+              "median": 0.33,
+              "p75": 0.97,
+              "n": 25
+            },
+            "sampledSeconds": 30.0
+          },
+          "build_30_120s": {
+            "cuts": 6,
+            "cutsPerMinute": 4.0,
+            "shotLen": {
+              "p25": 4.2,
+              "median": 14.27,
+              "p75": 21.97,
+              "n": 5
+            },
+            "sampledSeconds": 90.0
+          },
+          "body": {
+            "cuts": 13,
+            "cutsPerMinute": 6.5,
+            "shotLen": {
+              "p25": 7.97,
+              "median": 8.57,
+              "p75": 9.47,
+              "n": 10
+            },
+            "sampledSeconds": 120.0
+          },
+          "final_60s": {
+            "cuts": 9,
+            "cutsPerMinute": 9.1,
+            "shotLen": {
+              "p25": 3.9,
+              "median": 8.23,
+              "p75": 9.6,
+              "n": 8
+            },
+            "sampledSeconds": 59.433
+          }
+        }
+      },
+      {
+        "id": "PU4z-1l_Bu0",
+        "channel": "Dennis Farley",
+        "title": "China Built a Dam That Killed 170,000 People, Then Hid It for 30 Years",
+        "durationSec": 1177.0,
+        "sampledFrames": 102,
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sectionSampleWindowsSec": {
+          "hook_0_30s": [
+            {
+              "window": "hook",
+              "sourceSec": [
+                0.0,
+                30.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 6
+            }
+          ],
+          "build_30_120s": [
+            {
+              "window": "build",
+              "sourceSec": [
+                30.0,
+                120.0
+              ],
+              "sampledDurationSec": 90.0,
+              "cuts": 22
+            }
+          ],
+          "body": [
+            {
+              "window": "body_early",
+              "sourceSec": [
+                120.0,
+                180.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 15
+            },
+            {
+              "window": "body_middle",
+              "sourceSec": [
+                603.5,
+                633.5
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 6
+            },
+            {
+              "window": "body_late",
+              "sourceSec": [
+                1087.0,
+                1117.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 5
+            }
+          ],
+          "final_60s": [
+            {
+              "window": "finale",
+              "sourceSec": [
+                1117.0,
+                1177.0
+              ],
+              "sampledDurationSec": 59.6,
+              "cuts": 11
+            }
+          ]
+        },
+        "sampledSecondsBySection": {
+          "hook_0_30s": 30.0,
+          "build_30_120s": 90.0,
+          "body": 120.0,
+          "final_60s": 59.6
+        },
+        "sections": {
+          "hook_0_30s": {
+            "cuts": 6,
+            "cutsPerMinute": 12.0,
+            "shotLen": {
+              "p25": 4.13,
+              "median": 5.03,
+              "p75": 5.07,
+              "n": 5
+            },
+            "sampledSeconds": 30.0
+          },
+          "build_30_120s": {
+            "cuts": 22,
+            "cutsPerMinute": 14.7,
+            "shotLen": {
+              "p25": 2.97,
+              "median": 3.8,
+              "p75": 5.1,
+              "n": 21
+            },
+            "sampledSeconds": 90.0
+          },
+          "body": {
+            "cuts": 26,
+            "cutsPerMinute": 13.0,
+            "shotLen": {
+              "p25": 3.3,
+              "median": 4.53,
+              "p75": 5.13,
+              "n": 23
+            },
+            "sampledSeconds": 120.0
+          },
+          "final_60s": {
+            "cuts": 11,
+            "cutsPerMinute": 11.1,
+            "shotLen": {
+              "p25": 5.03,
+              "median": 5.2,
+              "p75": 5.2,
+              "n": 10
+            },
+            "sampledSeconds": 59.6
+          }
+        }
+      },
+      {
+        "id": "hfRtmYqdLjM",
+        "channel": "Dennis Farley",
+        "title": "Everyone's Watching the Wrong Three Gorges Dam Disaster...",
+        "durationSec": 808.0,
+        "sampledFrames": 102,
+        "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+        "sectionSampleWindowsSec": {
+          "hook_0_30s": [
+            {
+              "window": "hook",
+              "sourceSec": [
+                0.0,
+                30.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 10
+            }
+          ],
+          "build_30_120s": [
+            {
+              "window": "build",
+              "sourceSec": [
+                30.0,
+                120.0
+              ],
+              "sampledDurationSec": 90.0,
+              "cuts": 22
+            }
+          ],
+          "body": [
+            {
+              "window": "body_early",
+              "sourceSec": [
+                120.0,
+                180.0
+              ],
+              "sampledDurationSec": 60.0,
+              "cuts": 16
+            },
+            {
+              "window": "body_middle",
+              "sourceSec": [
+                419.0,
+                449.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 7
+            },
+            {
+              "window": "body_late",
+              "sourceSec": [
+                718.0,
+                748.0
+              ],
+              "sampledDurationSec": 30.0,
+              "cuts": 10
+            }
+          ],
+          "final_60s": [
+            {
+              "window": "finale",
+              "sourceSec": [
+                748.0,
+                808.0
+              ],
+              "sampledDurationSec": 59.567,
+              "cuts": 15
+            }
+          ]
+        },
+        "sampledSecondsBySection": {
+          "hook_0_30s": 30.0,
+          "build_30_120s": 90.0,
+          "body": 120.0,
+          "final_60s": 59.567
+        },
+        "sections": {
+          "hook_0_30s": {
+            "cuts": 10,
+            "cutsPerMinute": 20.0,
+            "shotLen": {
+              "p25": 0.27,
+              "median": 2.0,
+              "p75": 4.63,
+              "n": 9
+            },
+            "sampledSeconds": 30.0
+          },
+          "build_30_120s": {
+            "cuts": 22,
+            "cutsPerMinute": 14.7,
+            "shotLen": {
+              "p25": 2.43,
+              "median": 4.27,
+              "p75": 5.37,
+              "n": 21
+            },
+            "sampledSeconds": 90.0
+          },
+          "body": {
+            "cuts": 33,
+            "cutsPerMinute": 16.5,
+            "shotLen": {
+              "p25": 1.9,
+              "median": 3.5,
+              "p75": 4.83,
+              "n": 30
+            },
+            "sampledSeconds": 120.0
+          },
+          "final_60s": {
+            "cuts": 15,
+            "cutsPerMinute": 15.1,
+            "shotLen": {
+              "p25": 2.53,
+              "median": 3.5,
+              "p75": 5.27,
+              "n": 14
+            },
+            "sampledSeconds": 59.567
+          }
+        }
+      }
+    ],
     "aggregate": {
-      "hook_0_30s": {"cutsPerMinute": null, "shotLenMedianAcrossVideosSec": null, "perVideoShotLenDistributions": {}},
-      "build_30_120s": {"cutsPerMinute": null, "shotLenMedianAcrossVideosSec": null, "perVideoShotLenDistributions": {}},
-      "body": {"cutsPerMinute": null, "shotLenMedianAcrossVideosSec": null, "perVideoShotLenDistributions": {}},
-      "final_60s": {"cutsPerMinute": null, "shotLenMedianAcrossVideosSec": null, "perVideoShotLenDistributions": {}}
+      "hook_0_30s": {
+        "cutsPerMinute": {
+          "p25": 12.0,
+          "median": 18.0,
+          "p75": 20.0,
+          "n": 9
+        },
+        "shotLenMedianAcrossVideosSec": {
+          "p25": 1.53,
+          "median": 3.0,
+          "p75": 5.03,
+          "n": 9
+        },
+        "perVideoShotLenDistributions": {
+          "UtGDFEXoyUM": {
+            "p25": 0.1,
+            "median": 0.1,
+            "p75": 1.73,
+            "n": 8
+          },
+          "h3OG5VgcxY0": {
+            "p25": 2.7,
+            "median": 4.1,
+            "p75": 4.8,
+            "n": 6
+          },
+          "5jDETzXYhpk": {
+            "p25": 6.1,
+            "median": 6.63,
+            "p75": 6.63,
+            "n": 2
+          },
+          "hAWq04YmHiQ": {
+            "p25": 2.73,
+            "median": 3.0,
+            "p75": 4.8,
+            "n": 8
+          },
+          "ZgLG6Sx8-kw": {
+            "p25": 9.0,
+            "median": 9.0,
+            "p75": 9.0,
+            "n": 1
+          },
+          "GcSVAyAbjPA": {
+            "p25": 1.23,
+            "median": 1.53,
+            "p75": 2.27,
+            "n": 10
+          },
+          "CoX8r-98kfU": {
+            "p25": 0.17,
+            "median": 0.33,
+            "p75": 0.97,
+            "n": 25
+          },
+          "PU4z-1l_Bu0": {
+            "p25": 4.13,
+            "median": 5.03,
+            "p75": 5.07,
+            "n": 5
+          },
+          "hfRtmYqdLjM": {
+            "p25": 0.27,
+            "median": 2.0,
+            "p75": 4.63,
+            "n": 9
+          }
+        }
+      },
+      "build_30_120s": {
+        "cutsPerMinute": {
+          "p25": 6.7,
+          "median": 14.7,
+          "p75": 15.3,
+          "n": 9
+        },
+        "shotLenMedianAcrossVideosSec": {
+          "p25": 3.63,
+          "median": 3.8,
+          "p75": 6.27,
+          "n": 9
+        },
+        "perVideoShotLenDistributions": {
+          "UtGDFEXoyUM": {
+            "p25": 0.07,
+            "median": 0.07,
+            "p75": 9.67,
+            "n": 9
+          },
+          "h3OG5VgcxY0": {
+            "p25": 2.23,
+            "median": 2.73,
+            "p75": 4.1,
+            "n": 23
+          },
+          "5jDETzXYhpk": {
+            "p25": 5.9,
+            "median": 6.27,
+            "p75": 10.77,
+            "n": 10
+          },
+          "hAWq04YmHiQ": {
+            "p25": 2.1,
+            "median": 3.73,
+            "p75": 4.87,
+            "n": 25
+          },
+          "ZgLG6Sx8-kw": {
+            "p25": 8.0,
+            "median": 8.0,
+            "p75": 8.0,
+            "n": 8
+          },
+          "GcSVAyAbjPA": {
+            "p25": 3.07,
+            "median": 3.63,
+            "p75": 3.97,
+            "n": 22
+          },
+          "CoX8r-98kfU": {
+            "p25": 4.2,
+            "median": 14.27,
+            "p75": 21.97,
+            "n": 5
+          },
+          "PU4z-1l_Bu0": {
+            "p25": 2.97,
+            "median": 3.8,
+            "p75": 5.1,
+            "n": 21
+          },
+          "hfRtmYqdLjM": {
+            "p25": 2.43,
+            "median": 4.27,
+            "p75": 5.37,
+            "n": 21
+          }
+        }
+      },
+      "body": {
+        "cutsPerMinute": {
+          "p25": 7.5,
+          "median": 13.0,
+          "p75": 14.0,
+          "n": 9
+        },
+        "shotLenMedianAcrossVideosSec": {
+          "p25": 3.57,
+          "median": 4.53,
+          "p75": 6.2,
+          "n": 9
+        },
+        "perVideoShotLenDistributions": {
+          "UtGDFEXoyUM": {
+            "p25": 4.13,
+            "median": 5.77,
+            "p75": 9.43,
+            "n": 12
+          },
+          "h3OG5VgcxY0": {
+            "p25": 2.53,
+            "median": 4.13,
+            "p75": 5.47,
+            "n": 24
+          },
+          "5jDETzXYhpk": {
+            "p25": 4.9,
+            "median": 6.2,
+            "p75": 10.47,
+            "n": 11
+          },
+          "hAWq04YmHiQ": {
+            "p25": 2.43,
+            "median": 3.37,
+            "p75": 5.07,
+            "n": 30
+          },
+          "ZgLG6Sx8-kw": {
+            "p25": 8.0,
+            "median": 8.0,
+            "p75": 8.0,
+            "n": 12
+          },
+          "GcSVAyAbjPA": {
+            "p25": 3.07,
+            "median": 3.57,
+            "p75": 4.33,
+            "n": 25
+          },
+          "CoX8r-98kfU": {
+            "p25": 7.97,
+            "median": 8.57,
+            "p75": 9.47,
+            "n": 10
+          },
+          "PU4z-1l_Bu0": {
+            "p25": 3.3,
+            "median": 4.53,
+            "p75": 5.13,
+            "n": 23
+          },
+          "hfRtmYqdLjM": {
+            "p25": 1.9,
+            "median": 3.5,
+            "p75": 4.83,
+            "n": 30
+          }
+        }
+      },
+      "final_60s": {
+        "cutsPerMinute": {
+          "p25": 9.0,
+          "median": 11.1,
+          "p75": 15.0,
+          "n": 9
+        },
+        "shotLenMedianAcrossVideosSec": {
+          "p25": 3.5,
+          "median": 5.2,
+          "p75": 8.0,
+          "n": 9
+        },
+        "perVideoShotLenDistributions": {
+          "UtGDFEXoyUM": {
+            "p25": 4.8,
+            "median": 8.2,
+            "p75": 10.67,
+            "n": 7
+          },
+          "h3OG5VgcxY0": {
+            "p25": 2.27,
+            "median": 3.0,
+            "p75": 5.43,
+            "n": 15
+          },
+          "5jDETzXYhpk": {
+            "p25": 5.43,
+            "median": 6.17,
+            "p75": 10.2,
+            "n": 8
+          },
+          "hAWq04YmHiQ": {
+            "p25": 3.47,
+            "median": 4.83,
+            "p75": 5.63,
+            "n": 11
+          },
+          "ZgLG6Sx8-kw": {
+            "p25": 8.0,
+            "median": 8.0,
+            "p75": 8.0,
+            "n": 5
+          },
+          "GcSVAyAbjPA": {
+            "p25": 2.87,
+            "median": 3.23,
+            "p75": 3.8,
+            "n": 14
+          },
+          "CoX8r-98kfU": {
+            "p25": 3.9,
+            "median": 8.23,
+            "p75": 9.6,
+            "n": 8
+          },
+          "PU4z-1l_Bu0": {
+            "p25": 5.03,
+            "median": 5.2,
+            "p75": 5.2,
+            "n": 10
+          },
+          "hfRtmYqdLjM": {
+            "p25": 2.53,
+            "median": 3.5,
+            "p75": 5.27,
+            "n": 14
+          }
+        }
+      }
+    },
+    "measurementMethod": {
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)'",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in later sampled windows",
+      "bodyWindows": "120s pooled: [120,180), 30s centered at body midpoint, and 30s immediately before the final 60s",
+      "shotLengthMeaning": "distribution of detector gaps; ultra-short gaps can reflect motion/dissolves/encoding and are not hand-labeled shot boundaries",
+      "sourceCache": ".tmp/engine_runs/W49-VISCOMP (media deleted after analysis)",
+      "measurementArtifact": "research/channels/engineering-megaprojects/visual_measurements.json"
     }
   },
   "perSection": {
-    "hook_0_30s": {"deviceDescription": null, "firstPayoffSec": null, "shotLength": null, "textDensity": null},
-    "build_30_120s": {"retentionDevices": [], "visualMix": null},
-    "body": {"visualMix": {"brollPct": null, "talkingHeadPct": null, "graphicsPct": null}, "reHookDevices": [], "infoDensity": null},
-    "final_60s": {"ctaPlacement": null, "outroStructure": null}
+    "hook_0_30s": {
+      "deviceDescription": null,
+      "firstPayoffSec": null,
+      "shotLength": null,
+      "textDensity": null
+    },
+    "build_30_120s": {
+      "retentionDevices": [],
+      "visualMix": null
+    },
+    "body": {
+      "visualMix": {
+        "brollPct": null,
+        "talkingHeadPct": null,
+        "graphicsPct": null
+      },
+      "reHookDevices": [],
+      "infoDensity": null
+    },
+    "final_60s": {
+      "ctaPlacement": null,
+      "outroStructure": null
+    }
   },
   "visualGrammar": {
-    "aRollVsBRoll": null,
-    "brollVsStills": null,
+    "aRollVsBRoll": "Host/talking-head presence is visible in 3/9 sampled hook montages; footage, stills, motion graphics and render-like imagery dominate the reviewed samples. Full shot-type shares were not classified.",
+    "brollVsStills": "Mixed video, still, map, chart and graphic examples; no reliable percentage split assigned.",
     "transitionMix": null,
     "textCardsPerMinute": null,
-    "mapInfographicFreq": null,
-    "hostFraming": null,
+    "mapInfographicFreq": "Locator map visible in 1/9 sampled hooks (hfRtmYqdLjM); 8/9 sampled hooks show no locator. This is a window observation, not full-video frequency.",
+    "hostFraming": "Visible in 3/9 sampled hook montages: direct talking head or small host cutout.",
     "motionTreatmentFreq": null,
-    "palette": null,
-    "captionStyle": null,
-    "recurringMotifs": []
+    "palette": "Median of nine video medians: brightness 103/255, contrast 46.5, saturation 57.33, warmth R?B +3.63; substantial per-video spread. These are sampled frame signals, not a unified grade target.",
+    "captionStyle": "On-screen labels/cards are visible in sampled frames; captions/subtitles were not separately classified. The lower-band edge-density heuristic is not OCR or caption detection.",
+    "recurringMotifs": [
+      "Large count-up/stat overlays on landmark footage, sometimes without a scene change.",
+      "Repeated dam/river establishing views and render-like reconstructions.",
+      "Static charts or diagrams held under changing narration.",
+      "Small host cutouts over animated or reconstructed environments."
+    ],
+    "textFrequencyHeuristic": {
+      "lowerBandEdgeDensityCandidatePctMedianAcrossVideos": 65.7,
+      "n": 9,
+      "caveat": "Not a count of text, captions, or cards; architecture and image edges also trigger it."
+    }
   },
-  "audioGrammar": {"bgmEnergyCurve": null, "sfxPerMinute": null, "sfxCategories": [], "silenceUse": null, "duckingDepth": null},
-  "narrativeMapping": {"duringClaims": null, "duringExamples": null, "duringEmotionalLines": null, "duringStatistics": null, "firstVisualProofSec": null, "literalVsContextualRatio": null},
+  "audioGrammar": {
+    "bgmEnergyCurve": null,
+    "sfxPerMinute": null,
+    "sfxCategories": [],
+    "silenceUse": null,
+    "duckingDepth": null,
+    "mixedAudioRmsDbfsMedianBySection": {
+      "hook_0_30s": -22.38,
+      "build_30_120s": -22.22,
+      "body": -22.05,
+      "final_60s": -21.82
+    },
+    "measurementNote": "One-second mixed-track RMS envelope is measured in visual_measurements.json. It cannot separate narration, music or SFX; audio types/frequencies remain unclassified."
+  },
+  "narrativeMapping": {
+    "duringClaims": null,
+    "duringExamples": null,
+    "duringEmotionalLines": null,
+    "duringStatistics": null,
+    "firstVisualProofSec": null,
+    "literalVsContextualRatio": null
+  },
   "styleProfileBase": null,
   "originality": {
-    "improvements": "Pending frame access: prioritize factual visual proof, precise geography, legible source attribution, causal diagrams, varied visual families, and an explicit 45–75 second retention-beat plan for Titanic Works.",
-    "copyNever": ["footage", "script wording", "narrator voice", "branded graphics", "music", "recurring character designs", "exact title-card layouts"]
+    "improvements": "Answer observed weaknesses with source-bound charting, maps, explanatory 3D and tracked annotations. Every item below names the observed weakness, specific engine treatment, and a measurable bar; do not imitate competitor footage, text, voice, branding or layout.",
+    "beatThem": [
+      {
+        "weakness": "City Files (5jDETzXYhpk) reuses the same Burj skyline under 829.8 m, $1.5B and 26,000 overlays in sampled hook/body frames; source/date and definitions are not visible.",
+        "engineAnswer": [
+          "chart",
+          "evidence-card",
+          "tracked-annotation"
+        ],
+        "qualityBar": "100% of numeric callouts show source, date, unit and definition while the claim is on screen; if the evidence state does not change, change the supporting visual within 6 seconds."
+      },
+      {
+        "weakness": "Eight of nine sampled hooks show no geographic locator; several open with generic dam, desert or city imagery.",
+        "engineAnswer": [
+          "map-locator",
+          "map-route",
+          "tracked-annotation"
+        ],
+        "qualityBar": "Show a source-grounded locator for the first named place within 30 seconds; 100% of route/distance claims bind endpoints, direction and labels to the displayed map."
+      },
+      {
+        "weakness": "Make Tech Future (h3OG5VgcxY0) holds a static ?Arizona cattle numbers surged? chart for about 12?14 seconds in the sampled early body without visible source/date context.",
+        "engineAnswer": [
+          "chart",
+          "evidence-card",
+          "diagram"
+        ],
+        "qualityBar": "Every chart carries source/date/units; each hold of 6 seconds or longer reveals a new sourced value, causal step or annotation."
+      },
+      {
+        "weakness": "Mega Engineering (ZgLG6Sx8-kw) and CONSTRUCT X (CoX8r-98kfU) use repeated render-like dam imagery in sampled windows without an on-screen reconstruction label; this is not a claim about how it was made.",
+        "engineAnswer": [
+          "object-3d",
+          "diagram",
+          "evidence-card"
+        ],
+        "qualityBar": "Zero unlabelled reconstructions used as event proof; 100% of factual event shots are source-bound and every explanatory reconstruction is labelled ?Illustrative reconstruction.?"
+      }
+    ],
+    "copyNever": [
+      "footage",
+      "script wording",
+      "narrator voice",
+      "branded graphics",
+      "music",
+      "recurring character designs",
+      "exact title-card layouts"
+    ]
   },
   "sampleTargets": [
-    {"id":"UtGDFEXoyUM","channel":"CONSTRUCT X","reportedViews":1466774},
-    {"id":"h3OG5VgcxY0","channel":"Make Tech Future","reportedViews":1209774},
-    {"id":"5jDETzXYhpk","channel":"City Files","reportedViews":923832},
-    {"id":"gMpJRr5vaSk","channel":"CONSTRUCT X","reportedViews":787948},
-    {"id":"hAWq04YmHiQ","channel":"Make Tech Future","reportedViews":483405},
-    {"id":"ZgLG6Sx8-kw","channel":"Mega Engineering","reportedViews":351987},
-    {"id":"GcSVAyAbjPA","channel":"Kiln Studio","reportedViews":170406},
-    {"id":"CoX8r-98kfU","channel":"CONSTRUCT X","reportedViews":146277},
-    {"id":"PU4z-1l_Bu0","channel":"Dennis Farley","reportedViews":143447},
-    {"id":"hfRtmYqdLjM","channel":"Dennis Farley","reportedViews":123683}
+    {
+      "id": "UtGDFEXoyUM",
+      "channel": "CONSTRUCT X",
+      "reportedViews": 1466774
+    },
+    {
+      "id": "h3OG5VgcxY0",
+      "channel": "Make Tech Future",
+      "reportedViews": 1209774
+    },
+    {
+      "id": "5jDETzXYhpk",
+      "channel": "City Files",
+      "reportedViews": 923832
+    },
+    {
+      "id": "gMpJRr5vaSk",
+      "channel": "CONSTRUCT X",
+      "reportedViews": 787948
+    },
+    {
+      "id": "hAWq04YmHiQ",
+      "channel": "Make Tech Future",
+      "reportedViews": 483405
+    },
+    {
+      "id": "ZgLG6Sx8-kw",
+      "channel": "Mega Engineering",
+      "reportedViews": 351987
+    },
+    {
+      "id": "GcSVAyAbjPA",
+      "channel": "Kiln Studio",
+      "reportedViews": 170406
+    },
+    {
+      "id": "CoX8r-98kfU",
+      "channel": "CONSTRUCT X",
+      "reportedViews": 146277
+    },
+    {
+      "id": "PU4z-1l_Bu0",
+      "channel": "Dennis Farley",
+      "reportedViews": 143447
+    },
+    {
+      "id": "hfRtmYqdLjM",
+      "channel": "Dennis Farley",
+      "reportedViews": 123683
+    }
   ],
   "preexistingCompetitorNotes": {
     "basis": "competitors.md, collected 2026-09-24; four profiles carry prior watched observations. These are not W49 frame samples.",
@@ -61,10 +1679,9 @@
       "Dennis Farley: prior note estimates heavy AI reconstructions plus modern stock, sparse archive/diagrams, periodic split screens, and one noted time/place mismatch."
     ]
   },
-  "blocker": {
-    "status": "repeated_http_403",
-    "videos": ["UtGDFEXoyUM", "h3OG5VgcxY0"],
-    "handling": "No retry of either URL, no cookies/login, no player-client changes, no challenge bypass. Temporary cache was checked and removed.",
-    "requiredNextAction": "Director must supply permitted local reference files or authorize a new compliant retrieval route before frame-level measurement resumes."
-  }
+  "measurementWarnings": [
+    "One of ten targets, gMpJRr5vaSk, failed local body_early decoding (ffmpeg exit 3436169992); excluded from all nine-video aggregates and not retried.",
+    "The gt(scene,0.30) detector produces anomalously short gaps in some samples (for example 0.07?0.33s); treat these as threshold events, not hand-verified cuts.",
+    "Windowed body estimate is not a whole-body rate; frame categories, caption counts, transitions, BGM and SFX are qualitative/unmeasured where stated."
+  ]
 }

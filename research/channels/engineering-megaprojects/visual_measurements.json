@@ -1,0 +1,3690 @@
+{
+  "schemaVersion": 1,
+  "workOrder": "W49-VISCOMP",
+  "method": "Local OpenCV/ffmpeg analysis; anonymous <=360p reference downloads; no paid vision.",
+  "sampleSelection": "Ten high-performing, non-duplicate winners from the channel outlier study; the explicit LOWPERFORMER Venice control and the Dubai Unfiltered clone are excluded.",
+  "videosStudied": 9,
+  "sections": [
+    "hook_0_30s",
+    "build_30_120s",
+    "body",
+    "final_60s"
+  ],
+  "aggregate": {
+    "hook_0_30s": {
+      "cutsPerMinute": {
+        "p25": 12.0,
+        "median": 18.0,
+        "p75": 20.0,
+        "n": 9
+      },
+      "shotLenMedianAcrossVideosSec": {
+        "p25": 1.53,
+        "median": 3.0,
+        "p75": 5.03,
+        "n": 9
+      },
+      "perVideoShotLenDistributions": {
+        "UtGDFEXoyUM": {
+          "p25": 0.1,
+          "median": 0.1,
+          "p75": 1.73,
+          "n": 8
+        },
+        "h3OG5VgcxY0": {
+          "p25": 2.7,
+          "median": 4.1,
+          "p75": 4.8,
+          "n": 6
+        },
+        "5jDETzXYhpk": {
+          "p25": 6.1,
+          "median": 6.63,
+          "p75": 6.63,
+          "n": 2
+        },
+        "hAWq04YmHiQ": {
+          "p25": 2.73,
+          "median": 3.0,
+          "p75": 4.8,
+          "n": 8
+        },
+        "ZgLG6Sx8-kw": {
+          "p25": 9.0,
+          "median": 9.0,
+          "p75": 9.0,
+          "n": 1
+        },
+        "GcSVAyAbjPA": {
+          "p25": 1.23,
+          "median": 1.53,
+          "p75": 2.27,
+          "n": 10
+        },
+        "CoX8r-98kfU": {
+          "p25": 0.17,
+          "median": 0.33,
+          "p75": 0.97,
+          "n": 25
+        },
+        "PU4z-1l_Bu0": {
+          "p25": 4.13,
+          "median": 5.03,
+          "p75": 5.07,
+          "n": 5
+        },
+        "hfRtmYqdLjM": {
+          "p25": 0.27,
+          "median": 2.0,
+          "p75": 4.63,
+          "n": 9
+        }
+      }
+    },
+    "build_30_120s": {
+      "cutsPerMinute": {
+        "p25": 6.7,
+        "median": 14.7,
+        "p75": 15.3,
+        "n": 9
+      },
+      "shotLenMedianAcrossVideosSec": {
+        "p25": 3.63,
+        "median": 3.8,
+        "p75": 6.27,
+        "n": 9
+      },
+      "perVideoShotLenDistributions": {
+        "UtGDFEXoyUM": {
+          "p25": 0.07,
+          "median": 0.07,
+          "p75": 9.67,
+          "n": 9
+        },
+        "h3OG5VgcxY0": {
+          "p25": 2.23,
+          "median": 2.73,
+          "p75": 4.1,
+          "n": 23
+        },
+        "5jDETzXYhpk": {
+          "p25": 5.9,
+          "median": 6.27,
+          "p75": 10.77,
+          "n": 10
+        },
+        "hAWq04YmHiQ": {
+          "p25": 2.1,
+          "median": 3.73,
+          "p75": 4.87,
+          "n": 25
+        },
+        "ZgLG6Sx8-kw": {
+          "p25": 8.0,
+          "median": 8.0,
+          "p75": 8.0,
+          "n": 8
+        },
+        "GcSVAyAbjPA": {
+          "p25": 3.07,
+          "median": 3.63,
+          "p75": 3.97,
+          "n": 22
+        },
+        "CoX8r-98kfU": {
+          "p25": 4.2,
+          "median": 14.27,
+          "p75": 21.97,
+          "n": 5
+        },
+        "PU4z-1l_Bu0": {
+          "p25": 2.97,
+          "median": 3.8,
+          "p75": 5.1,
+          "n": 21
+        },
+        "hfRtmYqdLjM": {
+          "p25": 2.43,
+          "median": 4.27,
+          "p75": 5.37,
+          "n": 21
+        }
+      }
+    },
+    "body": {
+      "cutsPerMinute": {
+        "p25": 7.5,
+        "median": 13.0,
+        "p75": 14.0,
+        "n": 9
+      },
+      "shotLenMedianAcrossVideosSec": {
+        "p25": 3.57,
+        "median": 4.53,
+        "p75": 6.2,
+        "n": 9
+      },
+      "perVideoShotLenDistributions": {
+        "UtGDFEXoyUM": {
+          "p25": 4.13,
+          "median": 5.77,
+          "p75": 9.43,
+          "n": 12
+        },
+        "h3OG5VgcxY0": {
+          "p25": 2.53,
+          "median": 4.13,
+          "p75": 5.47,
+          "n": 24
+        },
+        "5jDETzXYhpk": {
+          "p25": 4.9,
+          "median": 6.2,
+          "p75": 10.47,
+          "n": 11
+        },
+        "hAWq04YmHiQ": {
+          "p25": 2.43,
+          "median": 3.37,
+          "p75": 5.07,
+          "n": 30
+        },
+        "ZgLG6Sx8-kw": {
+          "p25": 8.0,
+          "median": 8.0,
+          "p75": 8.0,
+          "n": 12
+        },
+        "GcSVAyAbjPA": {
+          "p25": 3.07,
+          "median": 3.57,
+          "p75": 4.33,
+          "n": 25
+        },
+        "CoX8r-98kfU": {
+          "p25": 7.97,
+          "median": 8.57,
+          "p75": 9.47,
+          "n": 10
+        },
+        "PU4z-1l_Bu0": {
+          "p25": 3.3,
+          "median": 4.53,
+          "p75": 5.13,
+          "n": 23
+        },
+        "hfRtmYqdLjM": {
+          "p25": 1.9,
+          "median": 3.5,
+          "p75": 4.83,
+          "n": 30
+        }
+      }
+    },
+    "final_60s": {
+      "cutsPerMinute": {
+        "p25": 9.0,
+        "median": 11.1,
+        "p75": 15.0,
+        "n": 9
+      },
+      "shotLenMedianAcrossVideosSec": {
+        "p25": 3.5,
+        "median": 5.2,
+        "p75": 8.0,
+        "n": 9
+      },
+      "perVideoShotLenDistributions": {
+        "UtGDFEXoyUM": {
+          "p25": 4.8,
+          "median": 8.2,
+          "p75": 10.67,
+          "n": 7
+        },
+        "h3OG5VgcxY0": {
+          "p25": 2.27,
+          "median": 3.0,
+          "p75": 5.43,
+          "n": 15
+        },
+        "5jDETzXYhpk": {
+          "p25": 5.43,
+          "median": 6.17,
+          "p75": 10.2,
+          "n": 8
+        },
+        "hAWq04YmHiQ": {
+          "p25": 3.47,
+          "median": 4.83,
+          "p75": 5.63,
+          "n": 11
+        },
+        "ZgLG6Sx8-kw": {
+          "p25": 8.0,
+          "median": 8.0,
+          "p75": 8.0,
+          "n": 5
+        },
+        "GcSVAyAbjPA": {
+          "p25": 2.87,
+          "median": 3.23,
+          "p75": 3.8,
+          "n": 14
+        },
+        "CoX8r-98kfU": {
+          "p25": 3.9,
+          "median": 8.23,
+          "p75": 9.6,
+          "n": 8
+        },
+        "PU4z-1l_Bu0": {
+          "p25": 5.03,
+          "median": 5.2,
+          "p75": 5.2,
+          "n": 10
+        },
+        "hfRtmYqdLjM": {
+          "p25": 2.53,
+          "median": 3.5,
+          "p75": 5.27,
+          "n": 14
+        }
+      }
+    }
+  },
+  "videos": [
+    {
+      "id": "UtGDFEXoyUM",
+      "channel": "CONSTRUCT X",
+      "title": "How South Korea Built a $20 Billion Wall Across the Sea",
+      "url": "https://www.youtube.com/watch?v=UtGDFEXoyUM",
+      "reportedViewsAtSelection": 1466774,
+      "metadata": {
+        "id": "UtGDFEXoyUM",
+        "title": "How South Korea Built a $20 Billion Wall Across the Sea",
+        "channel": "CONSTRUCT X",
+        "durationSec": 1278,
+        "views": 1467945,
+        "uploadDate": "20260807",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "formatId": "134+140",
+        "ext": "mp4",
+        "webpageUrl": "https://www.youtube.com/watch?v=UtGDFEXoyUM"
+      },
+      "durationSec": 1278.0,
+      "fps": 30.0,
+      "downloadedHeight": 360,
+      "downloadBytes": 21962609,
+      "downloads": {
+        "hook": {
+          "startSec": 0.0,
+          "endSec": 30.0,
+          "durationSec": 30.0,
+          "bytes": 2456089,
+          "sha256": "944f4eebc313f4c0dd0df1f9ba68baee201c827366e4200191527159c97dde1f",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "build": {
+          "startSec": 30.0,
+          "endSec": 120.0,
+          "durationSec": 90.0,
+          "bytes": 6021512,
+          "sha256": "b4431dd5520eca1d60c75e64d2462f04c3adbfab7e4f93104ff24c1124fe12ae",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "body_early": {
+          "startSec": 120.0,
+          "endSec": 180.0,
+          "durationSec": 60.0,
+          "bytes": 4397685,
+          "sha256": "7cd0f3cb969e23cb8bc6982e16866fdda2dd2a643aa80814b6e65fa7b5a7e213",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "body_middle": {
+          "startSec": 654.0,
+          "endSec": 684.0,
+          "durationSec": 30.0,
+          "bytes": 2653606,
+          "sha256": "43cf7967318140ddea7e8a7a06ab5ed23829c01d6fc8d4449aa25ec1774c374d",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "body_late": {
+          "startSec": 1188.0,
+          "endSec": 1218.0,
+          "durationSec": 30.0,
+          "bytes": 1931848,
+          "sha256": "1f5c4c3e68049f4b59881cfe6f9cb3d06b5a15b1be5b4540943e7d6be801a447",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "finale": {
+          "startSec": 1218.0,
+          "endSec": 1278.0,
+          "durationSec": 60.0,
+          "bytes": 4501869,
+          "sha256": "89732389bd1623d1771edcdf990dea582206f32554d2ec4ab6840f08b10d64a8",
+          "height": 360,
+          "formatId": "134+140"
+        }
+      },
+      "sectionBoundariesSec": {
+        "hook_0_30s": [
+          0.0,
+          30.0
+        ],
+        "build_30_120s": [
+          30.0,
+          120.0
+        ],
+        "body": [
+          120.0,
+          1218.0
+        ],
+        "final_60s": [
+          1218.0,
+          1278.0
+        ]
+      },
+      "sectionSampleWindowsSec": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 9
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "sampledDurationSec": 90.0,
+            "cuts": 10
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 7
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              654.0,
+              684.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 4
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1188.0,
+              1218.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 4
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1218.0,
+              1278.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 8
+          }
+        ]
+      },
+      "sections": {
+        "hook_0_30s": {
+          "cuts": 9,
+          "cutsPerMinute": 18.0,
+          "shotLen": {
+            "p25": 0.1,
+            "median": 0.1,
+            "p75": 1.73,
+            "n": 8
+          },
+          "sampledSeconds": 30.0
+        },
+        "build_30_120s": {
+          "cuts": 10,
+          "cutsPerMinute": 6.7,
+          "shotLen": {
+            "p25": 0.07,
+            "median": 0.07,
+            "p75": 9.67,
+            "n": 9
+          },
+          "sampledSeconds": 90.0
+        },
+        "body": {
+          "cuts": 15,
+          "cutsPerMinute": 7.5,
+          "shotLen": {
+            "p25": 4.13,
+            "median": 5.77,
+            "p75": 9.43,
+            "n": 12
+          },
+          "sampledSeconds": 120.0
+        },
+        "final_60s": {
+          "cuts": 8,
+          "cutsPerMinute": 8.0,
+          "shotLen": {
+            "p25": 4.8,
+            "median": 8.2,
+            "p75": 10.67,
+            "n": 7
+          },
+          "sampledSeconds": 60.0
+        }
+      },
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+      "sampledFrames": 102,
+      "sampledFrameSignals": {
+        "brightness": {
+          "p25": 115.0,
+          "median": 128.0,
+          "p75": 137.0,
+          "n": 102
+        },
+        "contrast": {
+          "p25": 29.07,
+          "median": 38.1,
+          "p75": 43.95,
+          "n": 102
+        },
+        "saturation": {
+          "p25": 21.81,
+          "median": 29.12,
+          "p75": 38.78,
+          "n": 102
+        },
+        "warmthRMinusB": {
+          "p25": -3.38,
+          "median": 1.68,
+          "p75": 7.79,
+          "n": 102
+        },
+        "lowerBandEdgeDensity": {
+          "p25": 0.02,
+          "median": 0.04,
+          "p75": 0.08,
+          "n": 102
+        }
+      },
+      "lowerBandTextCandidatePct": 38.2,
+      "audioEnvelopeBySection": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -27.23,
+                "median": -22.56,
+                "p75": -20.58,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 91,
+              "rmsDbfs": {
+                "p25": -23.38,
+                "median": -20.13,
+                "p75": -18.45,
+                "n": 91
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 90,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -20.52,
+                "median": -18.74,
+                "p75": -17.63,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 60,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              654.0,
+              684.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -20.64,
+                "median": -19.62,
+                "p75": -18.78,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1188.0,
+              1218.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -21.67,
+                "median": -20.31,
+                "p75": -19.53,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1218.0,
+              1278.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -24.3,
+                "median": -21.37,
+                "p75": -20.27,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 60,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ]
+      },
+      "contactSheetCount": 7,
+      "measurementWarnings": []
+    },
+    {
+      "id": "h3OG5VgcxY0",
+      "channel": "Make Tech Future",
+      "title": "Engineers Buried Old Tires In This Desert River — What Happened To Water Was Unreal",
+      "url": "https://www.youtube.com/watch?v=h3OG5VgcxY0",
+      "reportedViewsAtSelection": 1209774,
+      "metadata": {
+        "id": "h3OG5VgcxY0",
+        "title": "Engineers Buried Old Tires In This Desert River — What Happened To Water Was Unreal",
+        "channel": "Make Tech Future",
+        "durationSec": 1197,
+        "views": 1210959,
+        "uploadDate": "20260904",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "formatId": "134+140-20",
+        "ext": "mp4",
+        "webpageUrl": "https://www.youtube.com/watch?v=h3OG5VgcxY0"
+      },
+      "durationSec": 1197.0,
+      "fps": 30.0,
+      "downloadedHeight": 360,
+      "downloadBytes": 16613628,
+      "downloads": {
+        "hook": {
+          "startSec": 0.0,
+          "endSec": 30.0,
+          "durationSec": 30.0,
+          "bytes": 1413324,
+          "sha256": "ca5b4f945aaa3695fe05b667b971e5a423eb2816fd525ddbd60b41b3219fede6",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "build": {
+          "startSec": 30.0,
+          "endSec": 120.0,
+          "durationSec": 90.0,
+          "bytes": 5561982,
+          "sha256": "8fd53cc0b5f43d9234cc77be57192dea8996995806a50c142bf507ffd0868c6b",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_early": {
+          "startSec": 120.0,
+          "endSec": 180.0,
+          "durationSec": 60.0,
+          "bytes": 2736121,
+          "sha256": "aa77a0a3d1bf38cc1c3ade126a9388e11f7035fdca922c0cc67e1b72ccabc6bb",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_middle": {
+          "startSec": 613.5,
+          "endSec": 643.5,
+          "durationSec": 30.0,
+          "bytes": 1972071,
+          "sha256": "2238b42e37e2a8fa75851fe971a02bb92ecffbf8379a758b6b9ef208d8fc6f2a",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_late": {
+          "startSec": 1107.0,
+          "endSec": 1137.0,
+          "durationSec": 30.0,
+          "bytes": 1745741,
+          "sha256": "02a2e33fc9b001b4b18d2400a431fd3681c452bb90291abd6ba4bc8b3073fe47",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "finale": {
+          "startSec": 1137.0,
+          "endSec": 1197.0,
+          "durationSec": 60.0,
+          "bytes": 3184389,
+          "sha256": "b58188293b197374278d842a53fdc7b34e6e9cbb9fa4a001d582fac130c7119d",
+          "height": 360,
+          "formatId": "134+140-20"
+        }
+      },
+      "sectionBoundariesSec": {
+        "hook_0_30s": [
+          0.0,
+          30.0
+        ],
+        "build_30_120s": [
+          30.0,
+          120.0
+        ],
+        "body": [
+          120.0,
+          1137.0
+        ],
+        "final_60s": [
+          1137.0,
+          1197.0
+        ]
+      },
+      "sectionSampleWindowsSec": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 7
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "sampledDurationSec": 90.0,
+            "cuts": 24
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 13
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              613.5,
+              643.5
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 8
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1107.0,
+              1137.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 6
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1137.0,
+              1197.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 16
+          }
+        ]
+      },
+      "sections": {
+        "hook_0_30s": {
+          "cuts": 7,
+          "cutsPerMinute": 14.0,
+          "shotLen": {
+            "p25": 2.7,
+            "median": 4.1,
+            "p75": 4.8,
+            "n": 6
+          },
+          "sampledSeconds": 30.0
+        },
+        "build_30_120s": {
+          "cuts": 24,
+          "cutsPerMinute": 16.0,
+          "shotLen": {
+            "p25": 2.23,
+            "median": 2.73,
+            "p75": 4.1,
+            "n": 23
+          },
+          "sampledSeconds": 90.0
+        },
+        "body": {
+          "cuts": 27,
+          "cutsPerMinute": 13.5,
+          "shotLen": {
+            "p25": 2.53,
+            "median": 4.13,
+            "p75": 5.47,
+            "n": 24
+          },
+          "sampledSeconds": 120.0
+        },
+        "final_60s": {
+          "cuts": 16,
+          "cutsPerMinute": 16.0,
+          "shotLen": {
+            "p25": 2.27,
+            "median": 3.0,
+            "p75": 5.43,
+            "n": 15
+          },
+          "sampledSeconds": 60.0
+        }
+      },
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+      "sampledFrames": 102,
+      "sampledFrameSignals": {
+        "brightness": {
+          "p25": 67.0,
+          "median": 117.0,
+          "p75": 152.0,
+          "n": 102
+        },
+        "contrast": {
+          "p25": 29.76,
+          "median": 45.29,
+          "p75": 59.57,
+          "n": 102
+        },
+        "saturation": {
+          "p25": 26.61,
+          "median": 57.36,
+          "p75": 83.43,
+          "n": 102
+        },
+        "warmthRMinusB": {
+          "p25": 2.82,
+          "median": 9.74,
+          "p75": 24.18,
+          "n": 102
+        },
+        "lowerBandEdgeDensity": {
+          "p25": 0.02,
+          "median": 0.08,
+          "p75": 0.23,
+          "n": 102
+        }
+      },
+      "lowerBandTextCandidatePct": 63.7,
+      "audioEnvelopeBySection": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -23.44,
+                "median": -22.5,
+                "p75": -21.1,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 91,
+              "rmsDbfs": {
+                "p25": -24.57,
+                "median": -22.55,
+                "p75": -20.62,
+                "n": 91
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 88,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -24.56,
+                "median": -23.59,
+                "p75": -22.14,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 2,
+              "aboveMinus35dBSeconds": 59,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              613.5,
+              643.5
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -24.41,
+                "median": -22.72,
+                "p75": -22.06,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1107.0,
+              1137.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -24.87,
+                "median": -23.67,
+                "p75": -22.48,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 29,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1137.0,
+              1197.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -23.73,
+                "median": -22.13,
+                "p75": -20.81,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 58,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ]
+      },
+      "contactSheetCount": 7,
+      "measurementWarnings": []
+    },
+    {
+      "id": "5jDETzXYhpk",
+      "channel": "City Files",
+      "title": "Dubai Can't Fix the Burj Khalifa — And It Can't Tear It Down Either",
+      "url": "https://www.youtube.com/watch?v=5jDETzXYhpk",
+      "reportedViewsAtSelection": 923832,
+      "metadata": {
+        "id": "5jDETzXYhpk",
+        "title": "Dubai Can't Fix the Burj Khalifa — And It Can't Tear It Down Either",
+        "channel": "City Files ",
+        "durationSec": 1198,
+        "views": 928367,
+        "uploadDate": "20260912",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "formatId": "134+140-19",
+        "ext": "mp4",
+        "webpageUrl": "https://www.youtube.com/watch?v=5jDETzXYhpk"
+      },
+      "durationSec": 1198.0,
+      "fps": 30.0,
+      "downloadedHeight": 360,
+      "downloadBytes": 12597427,
+      "downloads": {
+        "hook": {
+          "startSec": 0.0,
+          "endSec": 30.0,
+          "durationSec": 30.0,
+          "bytes": 1365345,
+          "sha256": "83e3781d9c32c58de74336627e1c82d3f30a333a74ece4f79fbfe099e419c8aa",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "build": {
+          "startSec": 30.0,
+          "endSec": 120.0,
+          "durationSec": 90.0,
+          "bytes": 4085105,
+          "sha256": "b99520524820c57d0597a84a456afa3fbe4ec0326760d4b7110ffab2ffc6ab35",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "body_early": {
+          "startSec": 120.0,
+          "endSec": 180.0,
+          "durationSec": 60.0,
+          "bytes": 2342388,
+          "sha256": "c6e12e4ab067607f781ceaf859f662e0a6d93b1be6454fb24993cc6931706d63",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "body_middle": {
+          "startSec": 614.0,
+          "endSec": 644.0,
+          "durationSec": 30.0,
+          "bytes": 1037064,
+          "sha256": "b5b09f753274337d304be52c11f5e688bd5a2c3079c467625568936d5fe1d8d4",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "body_late": {
+          "startSec": 1108.0,
+          "endSec": 1138.0,
+          "durationSec": 30.0,
+          "bytes": 1032511,
+          "sha256": "4194d4c4e7e346fd41db8fff52e21b8ed4b38c986d53319669aa0045ab07c192",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "finale": {
+          "startSec": 1138.0,
+          "endSec": 1198.0,
+          "durationSec": 59.867,
+          "bytes": 2735014,
+          "sha256": "431134ae54d6e01745027b8c33ea7fe68c03442623c0b24a2018af396b7d9b38",
+          "height": 360,
+          "formatId": "134+140-19"
+        }
+      },
+      "sectionBoundariesSec": {
+        "hook_0_30s": [
+          0.0,
+          30.0
+        ],
+        "build_30_120s": [
+          30.0,
+          120.0
+        ],
+        "body": [
+          120.0,
+          1138.0
+        ],
+        "final_60s": [
+          1138.0,
+          1198.0
+        ]
+      },
+      "sectionSampleWindowsSec": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 3
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "sampledDurationSec": 90.0,
+            "cuts": 11
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 8
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              614.0,
+              644.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 2
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1108.0,
+              1138.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 4
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1138.0,
+              1198.0
+            ],
+            "sampledDurationSec": 59.867,
+            "cuts": 9
+          }
+        ]
+      },
+      "sections": {
+        "hook_0_30s": {
+          "cuts": 3,
+          "cutsPerMinute": 6.0,
+          "shotLen": {
+            "p25": 6.1,
+            "median": 6.63,
+            "p75": 6.63,
+            "n": 2
+          },
+          "sampledSeconds": 30.0
+        },
+        "build_30_120s": {
+          "cuts": 11,
+          "cutsPerMinute": 7.3,
+          "shotLen": {
+            "p25": 5.9,
+            "median": 6.27,
+            "p75": 10.77,
+            "n": 10
+          },
+          "sampledSeconds": 90.0
+        },
+        "body": {
+          "cuts": 14,
+          "cutsPerMinute": 7.0,
+          "shotLen": {
+            "p25": 4.9,
+            "median": 6.2,
+            "p75": 10.47,
+            "n": 11
+          },
+          "sampledSeconds": 120.0
+        },
+        "final_60s": {
+          "cuts": 9,
+          "cutsPerMinute": 9.0,
+          "shotLen": {
+            "p25": 5.43,
+            "median": 6.17,
+            "p75": 10.2,
+            "n": 8
+          },
+          "sampledSeconds": 59.867
+        }
+      },
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+      "sampledFrames": 102,
+      "sampledFrameSignals": {
+        "brightness": {
+          "p25": 47.0,
+          "median": 82.0,
+          "p75": 116.0,
+          "n": 102
+        },
+        "contrast": {
+          "p25": 35.14,
+          "median": 40.83,
+          "p75": 63.23,
+          "n": 102
+        },
+        "saturation": {
+          "p25": 39.31,
+          "median": 57.33,
+          "p75": 86.19,
+          "n": 102
+        },
+        "warmthRMinusB": {
+          "p25": -24.63,
+          "median": -8.16,
+          "p75": 1.85,
+          "n": 102
+        },
+        "lowerBandEdgeDensity": {
+          "p25": 0.04,
+          "median": 0.08,
+          "p75": 0.14,
+          "n": 102
+        }
+      },
+      "lowerBandTextCandidatePct": 65.7,
+      "audioEnvelopeBySection": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -21.74,
+                "median": -19.59,
+                "p75": -18.03,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 31,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 91,
+              "rmsDbfs": {
+                "p25": -23.3,
+                "median": -19.76,
+                "p75": -17.62,
+                "n": 91
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 89,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -21.81,
+                "median": -19.49,
+                "p75": -17.95,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 60,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              614.0,
+              644.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -20.22,
+                "median": -18.67,
+                "p75": -17.85,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1108.0,
+              1138.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -22.05,
+                "median": -19.34,
+                "p75": -18.5,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1138.0,
+              1198.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 60,
+              "rmsDbfs": {
+                "p25": -21.39,
+                "median": -18.64,
+                "p75": -17.17,
+                "n": 60
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 59,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ]
+      },
+      "contactSheetCount": 7,
+      "measurementWarnings": []
+    },
+    {
+      "id": "hAWq04YmHiQ",
+      "channel": "Make Tech Future",
+      "title": "How a Group of Young Men in 1933 Solved a Water Crisis in The Desert — And Nobody Knows About It",
+      "url": "https://www.youtube.com/watch?v=hAWq04YmHiQ",
+      "reportedViewsAtSelection": 483405,
+      "metadata": {
+        "id": "hAWq04YmHiQ",
+        "title": "How a Group of Young Men in 1933 Solved a Water Crisis in The Desert — And Nobody Knows About It",
+        "channel": "Make Tech Future",
+        "durationSec": 972,
+        "views": 483984,
+        "uploadDate": "20260828",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "formatId": "134+140-20",
+        "ext": "mp4",
+        "webpageUrl": "https://www.youtube.com/watch?v=hAWq04YmHiQ"
+      },
+      "durationSec": 972.0,
+      "fps": 30.0,
+      "downloadedHeight": 360,
+      "downloadBytes": 18827401,
+      "downloads": {
+        "hook": {
+          "startSec": 0.0,
+          "endSec": 30.0,
+          "durationSec": 30.0,
+          "bytes": 2548320,
+          "sha256": "ffcd2e996560bf777e867ce473e9f7d1fd317db7583b85091c5d2ee5129ad8ef",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "build": {
+          "startSec": 30.0,
+          "endSec": 120.0,
+          "durationSec": 90.0,
+          "bytes": 5386329,
+          "sha256": "0155535403fad394227d4d0d259f6d987588f7c6552ef068fe557c700d17d87c",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_early": {
+          "startSec": 120.0,
+          "endSec": 180.0,
+          "durationSec": 60.0,
+          "bytes": 3470879,
+          "sha256": "721643cc0d8d1683c5de7da65c379cec7118015e686fd416c534b80220d83814",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_middle": {
+          "startSec": 501.0,
+          "endSec": 531.0,
+          "durationSec": 30.0,
+          "bytes": 3169984,
+          "sha256": "db7b1e85ec7f54a5b9b85bcedb53fe90357fac09bc47f069d19f7dc6c9fa9543",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_late": {
+          "startSec": 882.0,
+          "endSec": 912.0,
+          "durationSec": 30.0,
+          "bytes": 1474954,
+          "sha256": "bbd524072604ac783e2e1b54492743cddda29284d33daa7693856c6bb08c00f2",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "finale": {
+          "startSec": 912.0,
+          "endSec": 972.0,
+          "durationSec": 59.733,
+          "bytes": 2776935,
+          "sha256": "f8593a20e84dac89d805492b6a4022c71f188df243b70c7552a4aa080f3b0d32",
+          "height": 360,
+          "formatId": "134+140-20"
+        }
+      },
+      "sectionBoundariesSec": {
+        "hook_0_30s": [
+          0.0,
+          30.0
+        ],
+        "build_30_120s": [
+          30.0,
+          120.0
+        ],
+        "body": [
+          120.0,
+          912.0
+        ],
+        "final_60s": [
+          912.0,
+          972.0
+        ]
+      },
+      "sectionSampleWindowsSec": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 9
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "sampledDurationSec": 90.0,
+            "cuts": 26
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 18
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              501.0,
+              531.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 8
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              882.0,
+              912.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 7
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              912.0,
+              972.0
+            ],
+            "sampledDurationSec": 59.733,
+            "cuts": 12
+          }
+        ]
+      },
+      "sections": {
+        "hook_0_30s": {
+          "cuts": 9,
+          "cutsPerMinute": 18.0,
+          "shotLen": {
+            "p25": 2.73,
+            "median": 3.0,
+            "p75": 4.8,
+            "n": 8
+          },
+          "sampledSeconds": 30.0
+        },
+        "build_30_120s": {
+          "cuts": 26,
+          "cutsPerMinute": 17.3,
+          "shotLen": {
+            "p25": 2.1,
+            "median": 3.73,
+            "p75": 4.87,
+            "n": 25
+          },
+          "sampledSeconds": 90.0
+        },
+        "body": {
+          "cuts": 33,
+          "cutsPerMinute": 16.5,
+          "shotLen": {
+            "p25": 2.43,
+            "median": 3.37,
+            "p75": 5.07,
+            "n": 30
+          },
+          "sampledSeconds": 120.0
+        },
+        "final_60s": {
+          "cuts": 12,
+          "cutsPerMinute": 12.1,
+          "shotLen": {
+            "p25": 3.47,
+            "median": 4.83,
+            "p75": 5.63,
+            "n": 11
+          },
+          "sampledSeconds": 59.733
+        }
+      },
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+      "sampledFrames": 102,
+      "sampledFrameSignals": {
+        "brightness": {
+          "p25": 81.0,
+          "median": 107.0,
+          "p75": 140.0,
+          "n": 102
+        },
+        "contrast": {
+          "p25": 35.82,
+          "median": 47.56,
+          "p75": 55.32,
+          "n": 102
+        },
+        "saturation": {
+          "p25": 40.83,
+          "median": 67.23,
+          "p75": 102.93,
+          "n": 102
+        },
+        "warmthRMinusB": {
+          "p25": 4.68,
+          "median": 14.45,
+          "p75": 37.66,
+          "n": 102
+        },
+        "lowerBandEdgeDensity": {
+          "p25": 0.05,
+          "median": 0.17,
+          "p75": 0.26,
+          "n": 102
+        }
+      },
+      "lowerBandTextCandidatePct": 72.5,
+      "audioEnvelopeBySection": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -23.81,
+                "median": -22.38,
+                "p75": -21.35,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 91,
+              "rmsDbfs": {
+                "p25": -24.39,
+                "median": -22.22,
+                "p75": -20.95,
+                "n": 91
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 88,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -23.92,
+                "median": -22.78,
+                "p75": -21.86,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 61,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              501.0,
+              531.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -25.41,
+                "median": -23.35,
+                "p75": -22.05,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              882.0,
+              912.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -23.75,
+                "median": -22.32,
+                "p75": -20.85,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              912.0,
+              972.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 60,
+              "rmsDbfs": {
+                "p25": -23.42,
+                "median": -21.8,
+                "p75": -20.89,
+                "n": 60
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 59,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ]
+      },
+      "contactSheetCount": 7,
+      "measurementWarnings": []
+    },
+    {
+      "id": "ZgLG6Sx8-kw",
+      "channel": "Mega Engineering",
+      "title": "How Nepal Built a $140M Dam That Took 10 Years to Build—and 7 Months to Break",
+      "url": "https://www.youtube.com/watch?v=ZgLG6Sx8-kw",
+      "reportedViewsAtSelection": 351987,
+      "metadata": {
+        "id": "ZgLG6Sx8-kw",
+        "title": "How Nepal Built a $140M Dam That Took 10 Years to Build—and 7 Months to Break",
+        "channel": "Mega Engineering",
+        "durationSec": 824,
+        "views": 352061,
+        "uploadDate": "20260905",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "formatId": "134+140-19",
+        "ext": "mp4",
+        "webpageUrl": "https://www.youtube.com/watch?v=ZgLG6Sx8-kw"
+      },
+      "durationSec": 824.0,
+      "fps": 30.0,
+      "downloadedHeight": 360,
+      "downloadBytes": 36799279,
+      "downloads": {
+        "hook": {
+          "startSec": 0.0,
+          "endSec": 30.0,
+          "durationSec": 30.0,
+          "bytes": 4018883,
+          "sha256": "f584ef403c0fad5e15cea9527fb9de2dc5be5db30cacd65bc327aaaafb779a2e",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "build": {
+          "startSec": 30.0,
+          "endSec": 120.0,
+          "durationSec": 90.0,
+          "bytes": 11773630,
+          "sha256": "795e614b44361ceeb0c2b65347410e4604578581b704e5579646c149bc734e30",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "body_early": {
+          "startSec": 120.0,
+          "endSec": 180.0,
+          "durationSec": 60.0,
+          "bytes": 6770911,
+          "sha256": "2d4a52b35c8d678c189a4fdfb503198150d6bdc4ccb2446549cc7cbc4ec05d6f",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "body_middle": {
+          "startSec": 427.0,
+          "endSec": 457.0,
+          "durationSec": 30.0,
+          "bytes": 3646312,
+          "sha256": "012749f20bb590ea74bf46819e7c4416b10802992e9767a9624ba586df75622e",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "body_late": {
+          "startSec": 734.0,
+          "endSec": 764.0,
+          "durationSec": 30.0,
+          "bytes": 4320233,
+          "sha256": "80b0ba48e81003c9e139753b1e41a55d5e8419fe9c0723d567cbc1c536e9df5a",
+          "height": 360,
+          "formatId": "134+140-19"
+        },
+        "finale": {
+          "startSec": 764.0,
+          "endSec": 824.0,
+          "durationSec": 59.433,
+          "bytes": 6269310,
+          "sha256": "76d5a133ec7ecd1cb3fbe1d5b2384c699bb2cd26139bc325a26174d87fbe7028",
+          "height": 360,
+          "formatId": "134+140-19"
+        }
+      },
+      "sectionBoundariesSec": {
+        "hook_0_30s": [
+          0.0,
+          30.0
+        ],
+        "build_30_120s": [
+          30.0,
+          120.0
+        ],
+        "body": [
+          120.0,
+          764.0
+        ],
+        "final_60s": [
+          764.0,
+          824.0
+        ]
+      },
+      "sectionSampleWindowsSec": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 2
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "sampledDurationSec": 90.0,
+            "cuts": 9
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 7
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              427.0,
+              457.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 3
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              734.0,
+              764.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 5
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              764.0,
+              824.0
+            ],
+            "sampledDurationSec": 59.433,
+            "cuts": 6
+          }
+        ]
+      },
+      "sections": {
+        "hook_0_30s": {
+          "cuts": 2,
+          "cutsPerMinute": 4.0,
+          "shotLen": {
+            "p25": 9.0,
+            "median": 9.0,
+            "p75": 9.0,
+            "n": 1
+          },
+          "sampledSeconds": 30.0
+        },
+        "build_30_120s": {
+          "cuts": 9,
+          "cutsPerMinute": 6.0,
+          "shotLen": {
+            "p25": 8.0,
+            "median": 8.0,
+            "p75": 8.0,
+            "n": 8
+          },
+          "sampledSeconds": 90.0
+        },
+        "body": {
+          "cuts": 15,
+          "cutsPerMinute": 7.5,
+          "shotLen": {
+            "p25": 8.0,
+            "median": 8.0,
+            "p75": 8.0,
+            "n": 12
+          },
+          "sampledSeconds": 120.0
+        },
+        "final_60s": {
+          "cuts": 6,
+          "cutsPerMinute": 6.1,
+          "shotLen": {
+            "p25": 8.0,
+            "median": 8.0,
+            "p75": 8.0,
+            "n": 5
+          },
+          "sampledSeconds": 59.433
+        }
+      },
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+      "sampledFrames": 102,
+      "sampledFrameSignals": {
+        "brightness": {
+          "p25": 118.0,
+          "median": 129.0,
+          "p75": 144.0,
+          "n": 102
+        },
+        "contrast": {
+          "p25": 64.94,
+          "median": 70.46,
+          "p75": 73.16,
+          "n": 102
+        },
+        "saturation": {
+          "p25": 30.51,
+          "median": 44.21,
+          "p75": 58.01,
+          "n": 102
+        },
+        "warmthRMinusB": {
+          "p25": -8.0,
+          "median": 3.63,
+          "p75": 16.54,
+          "n": 102
+        },
+        "lowerBandEdgeDensity": {
+          "p25": 0.19,
+          "median": 0.26,
+          "p75": 0.28,
+          "n": 102
+        }
+      },
+      "lowerBandTextCandidatePct": 98.0,
+      "audioEnvelopeBySection": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -24.45,
+                "median": -21.75,
+                "p75": -20.55,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 91,
+              "rmsDbfs": {
+                "p25": -24.48,
+                "median": -22.66,
+                "p75": -20.84,
+                "n": 91
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 90,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -23.62,
+                "median": -22.06,
+                "p75": -20.33,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 59,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              427.0,
+              457.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -23.78,
+                "median": -21.99,
+                "p75": -20.96,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 29,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              734.0,
+              764.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -24.08,
+                "median": -21.96,
+                "p75": -20.06,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 29,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              764.0,
+              824.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 60,
+              "rmsDbfs": {
+                "p25": -26.07,
+                "median": -21.82,
+                "p75": -19.95,
+                "n": 60
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 59,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ]
+      },
+      "contactSheetCount": 7,
+      "measurementWarnings": []
+    },
+    {
+      "id": "GcSVAyAbjPA",
+      "channel": "Kiln Studio",
+      "title": "How Libya Built the 2,800 km River Under the Sahara Desert",
+      "url": "https://www.youtube.com/watch?v=GcSVAyAbjPA",
+      "reportedViewsAtSelection": 170406,
+      "metadata": {
+        "id": "GcSVAyAbjPA",
+        "title": "How Libya Built the 2,800 km River Under the Sahara Desert",
+        "channel": "Kiln Studio",
+        "durationSec": 1246,
+        "views": 170632,
+        "uploadDate": "20260825",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "formatId": "134+140-20",
+        "ext": "mp4",
+        "webpageUrl": "https://www.youtube.com/watch?v=GcSVAyAbjPA"
+      },
+      "durationSec": 1246.0,
+      "fps": 30.0,
+      "downloadedHeight": 360,
+      "downloadBytes": 15534544,
+      "downloads": {
+        "hook": {
+          "startSec": 0.0,
+          "endSec": 30.0,
+          "durationSec": 30.0,
+          "bytes": 1808893,
+          "sha256": "ed9e04c87b03548f1ae1934673f5849c0aa9d0ce6deb4dba1b180547cb22078f",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "build": {
+          "startSec": 30.0,
+          "endSec": 120.0,
+          "durationSec": 90.0,
+          "bytes": 4664048,
+          "sha256": "4da8d4fe72f277076de24588eb7eb6f068e74aed5f6f22f8ab7269b4ee290c45",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_early": {
+          "startSec": 120.0,
+          "endSec": 180.0,
+          "durationSec": 60.0,
+          "bytes": 2870438,
+          "sha256": "d35550d14dc796f48839150d1a8fcda2bfaf181aef525e5018f25b06526c73f5",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_middle": {
+          "startSec": 638.0,
+          "endSec": 668.0,
+          "durationSec": 30.0,
+          "bytes": 1651885,
+          "sha256": "e95c4e6b6d313d4f0155bf170a5bf9ee40f597f5720ffb917ac2d73ead0db110",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_late": {
+          "startSec": 1156.0,
+          "endSec": 1186.0,
+          "durationSec": 30.0,
+          "bytes": 1646210,
+          "sha256": "ab18a6e97f3725f9d9e6aa2315f1705ca662a7ea48745b89ae491427a4c13d14",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "finale": {
+          "startSec": 1186.0,
+          "endSec": 1246.0,
+          "durationSec": 60.0,
+          "bytes": 2893070,
+          "sha256": "01430fc4cffe0e27ed80e1f39a9455e8294423f8c40f78fe745ad684b026f057",
+          "height": 360,
+          "formatId": "134+140-20"
+        }
+      },
+      "sectionBoundariesSec": {
+        "hook_0_30s": [
+          0.0,
+          30.0
+        ],
+        "build_30_120s": [
+          30.0,
+          120.0
+        ],
+        "body": [
+          120.0,
+          1186.0
+        ],
+        "final_60s": [
+          1186.0,
+          1246.0
+        ]
+      },
+      "sectionSampleWindowsSec": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 11
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "sampledDurationSec": 90.0,
+            "cuts": 23
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 13
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              638.0,
+              668.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 7
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1156.0,
+              1186.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 8
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1186.0,
+              1246.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 15
+          }
+        ]
+      },
+      "sections": {
+        "hook_0_30s": {
+          "cuts": 11,
+          "cutsPerMinute": 22.0,
+          "shotLen": {
+            "p25": 1.23,
+            "median": 1.53,
+            "p75": 2.27,
+            "n": 10
+          },
+          "sampledSeconds": 30.0
+        },
+        "build_30_120s": {
+          "cuts": 23,
+          "cutsPerMinute": 15.3,
+          "shotLen": {
+            "p25": 3.07,
+            "median": 3.63,
+            "p75": 3.97,
+            "n": 22
+          },
+          "sampledSeconds": 90.0
+        },
+        "body": {
+          "cuts": 28,
+          "cutsPerMinute": 14.0,
+          "shotLen": {
+            "p25": 3.07,
+            "median": 3.57,
+            "p75": 4.33,
+            "n": 25
+          },
+          "sampledSeconds": 120.0
+        },
+        "final_60s": {
+          "cuts": 15,
+          "cutsPerMinute": 15.0,
+          "shotLen": {
+            "p25": 2.87,
+            "median": 3.23,
+            "p75": 3.8,
+            "n": 14
+          },
+          "sampledSeconds": 60.0
+        }
+      },
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+      "sampledFrames": 102,
+      "sampledFrameSignals": {
+        "brightness": {
+          "p25": 67.0,
+          "median": 103.0,
+          "p75": 130.0,
+          "n": 102
+        },
+        "contrast": {
+          "p25": 28.99,
+          "median": 46.5,
+          "p75": 55.6,
+          "n": 102
+        },
+        "saturation": {
+          "p25": 70.07,
+          "median": 96.37,
+          "p75": 115.23,
+          "n": 102
+        },
+        "warmthRMinusB": {
+          "p25": 8.5,
+          "median": 26.83,
+          "p75": 43.99,
+          "n": 102
+        },
+        "lowerBandEdgeDensity": {
+          "p25": 0.0,
+          "median": 0.02,
+          "p75": 0.05,
+          "n": 102
+        }
+      },
+      "lowerBandTextCandidatePct": 23.5,
+      "audioEnvelopeBySection": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -23.49,
+                "median": -19.12,
+                "p75": -17.07,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 31,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 91,
+              "rmsDbfs": {
+                "p25": -19.11,
+                "median": -17.95,
+                "p75": -16.87,
+                "n": 91
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 90,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -20.08,
+                "median": -17.62,
+                "p75": -16.61,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 61,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              638.0,
+              668.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -19.33,
+                "median": -18.09,
+                "p75": -17.03,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1156.0,
+              1186.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -19.15,
+                "median": -17.56,
+                "p75": -16.59,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 31,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1186.0,
+              1246.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -21.13,
+                "median": -18.47,
+                "p75": -17.12,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 60,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ]
+      },
+      "contactSheetCount": 7,
+      "measurementWarnings": []
+    },
+    {
+      "id": "CoX8r-98kfU",
+      "channel": "CONSTRUCT X",
+      "title": "How Nepal Built a $500 Million Power Plant Inside the Himalayas—and Lost It in Minutes",
+      "url": "https://www.youtube.com/watch?v=CoX8r-98kfU",
+      "reportedViewsAtSelection": 146277,
+      "metadata": {
+        "id": "CoX8r-98kfU",
+        "title": "How Nepal Built a $500 Million Power Plant Inside the Himalayas— and Lost It in Minutes",
+        "channel": "CONSTRUCT X",
+        "durationSec": 1278,
+        "views": 146339,
+        "uploadDate": "20260830",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "formatId": "134+140-20",
+        "ext": "mp4",
+        "webpageUrl": "https://www.youtube.com/watch?v=CoX8r-98kfU"
+      },
+      "durationSec": 1278.0,
+      "fps": 30.0,
+      "downloadedHeight": 360,
+      "downloadBytes": 30641520,
+      "downloads": {
+        "hook": {
+          "startSec": 0.0,
+          "endSec": 30.0,
+          "durationSec": 30.0,
+          "bytes": 2865986,
+          "sha256": "9d8de7f13f815c626736aefb46b94f210f5da5d7a7fa3e71ece03ca0814a0586",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "build": {
+          "startSec": 30.0,
+          "endSec": 120.0,
+          "durationSec": 90.0,
+          "bytes": 9244823,
+          "sha256": "3fac36e47c4ccca54bd53af2c70be8ee28e131aed7cd2e072df0fa60e2a5d14a",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_early": {
+          "startSec": 120.0,
+          "endSec": 180.0,
+          "durationSec": 60.0,
+          "bytes": 5410316,
+          "sha256": "ac02eb8032117e9add180a9df5db22e9f9a4abf4d35a0407c114309084ca4a9f",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_middle": {
+          "startSec": 654.0,
+          "endSec": 684.0,
+          "durationSec": 30.0,
+          "bytes": 3909484,
+          "sha256": "2d6276ab657f5d9c9dd9c6e40a7f11bed7a22b54b04f1e65d5b1f09ab8032267",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "body_late": {
+          "startSec": 1188.0,
+          "endSec": 1218.0,
+          "durationSec": 30.0,
+          "bytes": 2688917,
+          "sha256": "80029c3b40b71718a265c09203f3db15ccc7096a409de9bd36434235389abb07",
+          "height": 360,
+          "formatId": "134+140-20"
+        },
+        "finale": {
+          "startSec": 1218.0,
+          "endSec": 1278.0,
+          "durationSec": 59.433,
+          "bytes": 6521994,
+          "sha256": "39869b175ad64ccc90cef8536a8bf7c9826182bf99f5b3b45cb3161dc1a3b409",
+          "height": 360,
+          "formatId": "134+140-20"
+        }
+      },
+      "sectionBoundariesSec": {
+        "hook_0_30s": [
+          0.0,
+          30.0
+        ],
+        "build_30_120s": [
+          30.0,
+          120.0
+        ],
+        "body": [
+          120.0,
+          1218.0
+        ],
+        "final_60s": [
+          1218.0,
+          1278.0
+        ]
+      },
+      "sectionSampleWindowsSec": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 26
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "sampledDurationSec": 90.0,
+            "cuts": 6
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 6
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              654.0,
+              684.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 3
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1188.0,
+              1218.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 4
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1218.0,
+              1278.0
+            ],
+            "sampledDurationSec": 59.433,
+            "cuts": 9
+          }
+        ]
+      },
+      "sections": {
+        "hook_0_30s": {
+          "cuts": 26,
+          "cutsPerMinute": 52.0,
+          "shotLen": {
+            "p25": 0.17,
+            "median": 0.33,
+            "p75": 0.97,
+            "n": 25
+          },
+          "sampledSeconds": 30.0
+        },
+        "build_30_120s": {
+          "cuts": 6,
+          "cutsPerMinute": 4.0,
+          "shotLen": {
+            "p25": 4.2,
+            "median": 14.27,
+            "p75": 21.97,
+            "n": 5
+          },
+          "sampledSeconds": 90.0
+        },
+        "body": {
+          "cuts": 13,
+          "cutsPerMinute": 6.5,
+          "shotLen": {
+            "p25": 7.97,
+            "median": 8.57,
+            "p75": 9.47,
+            "n": 10
+          },
+          "sampledSeconds": 120.0
+        },
+        "final_60s": {
+          "cuts": 9,
+          "cutsPerMinute": 9.1,
+          "shotLen": {
+            "p25": 3.9,
+            "median": 8.23,
+            "p75": 9.6,
+            "n": 8
+          },
+          "sampledSeconds": 59.433
+        }
+      },
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+      "sampledFrames": 102,
+      "sampledFrameSignals": {
+        "brightness": {
+          "p25": 75.0,
+          "median": 98.0,
+          "p75": 129.0,
+          "n": 102
+        },
+        "contrast": {
+          "p25": 51.97,
+          "median": 57.36,
+          "p75": 62.12,
+          "n": 102
+        },
+        "saturation": {
+          "p25": 26.93,
+          "median": 47.12,
+          "p75": 66.38,
+          "n": 102
+        },
+        "warmthRMinusB": {
+          "p25": -10.1,
+          "median": 0.0,
+          "p75": 8.14,
+          "n": 102
+        },
+        "lowerBandEdgeDensity": {
+          "p25": 0.07,
+          "median": 0.11,
+          "p75": 0.17,
+          "n": 102
+        }
+      },
+      "lowerBandTextCandidatePct": 81.4,
+      "audioEnvelopeBySection": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -27.78,
+                "median": -24.42,
+                "p75": -19.98,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 91,
+              "rmsDbfs": {
+                "p25": -30.16,
+                "median": -27.76,
+                "p75": -25.55,
+                "n": 91
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 85,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -29.61,
+                "median": -27.08,
+                "p75": -24.82,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 55,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              654.0,
+              684.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -30.84,
+                "median": -27.53,
+                "p75": -24.9,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 29,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1188.0,
+              1218.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -29.22,
+                "median": -26.79,
+                "p75": -24.95,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 28,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1218.0,
+              1278.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 60,
+              "rmsDbfs": {
+                "p25": -30.08,
+                "median": -26.84,
+                "p75": -24.17,
+                "n": 60
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 59,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ]
+      },
+      "contactSheetCount": 7,
+      "measurementWarnings": []
+    },
+    {
+      "id": "PU4z-1l_Bu0",
+      "channel": "Dennis Farley",
+      "title": "China Built a Dam That Killed 170,000 People, Then Hid It for 30 Years",
+      "url": "https://www.youtube.com/watch?v=PU4z-1l_Bu0",
+      "reportedViewsAtSelection": 143447,
+      "metadata": {
+        "id": "PU4z-1l_Bu0",
+        "title": "China Built a Dam That Killed 170,000 People, Then Hid It for 30 Years",
+        "channel": "Dennis Farley",
+        "durationSec": 1177,
+        "views": 143470,
+        "uploadDate": "20260906",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "formatId": "134+140",
+        "ext": "mp4",
+        "webpageUrl": "https://www.youtube.com/watch?v=PU4z-1l_Bu0"
+      },
+      "durationSec": 1177.0,
+      "fps": 30.0,
+      "downloadedHeight": 360,
+      "downloadBytes": 14055402,
+      "downloads": {
+        "hook": {
+          "startSec": 0.0,
+          "endSec": 30.0,
+          "durationSec": 30.0,
+          "bytes": 1537959,
+          "sha256": "7d485d19c59143c8d48daa047442e5a11782a9addf574696de9c6ebdf4ab04c0",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "build": {
+          "startSec": 30.0,
+          "endSec": 120.0,
+          "durationSec": 90.0,
+          "bytes": 4941809,
+          "sha256": "e224f760105e0db45276937eeb31745bd731ab38faf43d7928e81fceac7bc720",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "body_early": {
+          "startSec": 120.0,
+          "endSec": 180.0,
+          "durationSec": 60.0,
+          "bytes": 3192202,
+          "sha256": "00e898bbb40fe75ecd813a9d3f425b19de612d7cc84dfea6d4bee3b452224e8c",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "body_middle": {
+          "startSec": 603.5,
+          "endSec": 633.5,
+          "durationSec": 30.0,
+          "bytes": 1219541,
+          "sha256": "eb313201413aca19d4e22864005a5305c9f48fb82b47ccee13b410b8b181c33d",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "body_late": {
+          "startSec": 1087.0,
+          "endSec": 1117.0,
+          "durationSec": 30.0,
+          "bytes": 1011171,
+          "sha256": "0b8bb7b341288e68769ad674bf29db9cc8cfb9388ac9bd8eb95f0fa575903dd9",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "finale": {
+          "startSec": 1117.0,
+          "endSec": 1177.0,
+          "durationSec": 59.6,
+          "bytes": 2152720,
+          "sha256": "2eec4af5693a95b1469b950767d76e880582df616c114cc760f45e68eb7754ea",
+          "height": 360,
+          "formatId": "134+140"
+        }
+      },
+      "sectionBoundariesSec": {
+        "hook_0_30s": [
+          0.0,
+          30.0
+        ],
+        "build_30_120s": [
+          30.0,
+          120.0
+        ],
+        "body": [
+          120.0,
+          1117.0
+        ],
+        "final_60s": [
+          1117.0,
+          1177.0
+        ]
+      },
+      "sectionSampleWindowsSec": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 6
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "sampledDurationSec": 90.0,
+            "cuts": 22
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 15
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              603.5,
+              633.5
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 6
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1087.0,
+              1117.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 5
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1117.0,
+              1177.0
+            ],
+            "sampledDurationSec": 59.6,
+            "cuts": 11
+          }
+        ]
+      },
+      "sections": {
+        "hook_0_30s": {
+          "cuts": 6,
+          "cutsPerMinute": 12.0,
+          "shotLen": {
+            "p25": 4.13,
+            "median": 5.03,
+            "p75": 5.07,
+            "n": 5
+          },
+          "sampledSeconds": 30.0
+        },
+        "build_30_120s": {
+          "cuts": 22,
+          "cutsPerMinute": 14.7,
+          "shotLen": {
+            "p25": 2.97,
+            "median": 3.8,
+            "p75": 5.1,
+            "n": 21
+          },
+          "sampledSeconds": 90.0
+        },
+        "body": {
+          "cuts": 26,
+          "cutsPerMinute": 13.0,
+          "shotLen": {
+            "p25": 3.3,
+            "median": 4.53,
+            "p75": 5.13,
+            "n": 23
+          },
+          "sampledSeconds": 120.0
+        },
+        "final_60s": {
+          "cuts": 11,
+          "cutsPerMinute": 11.1,
+          "shotLen": {
+            "p25": 5.03,
+            "median": 5.2,
+            "p75": 5.2,
+            "n": 10
+          },
+          "sampledSeconds": 59.6
+        }
+      },
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+      "sampledFrames": 102,
+      "sampledFrameSignals": {
+        "brightness": {
+          "p25": 58.0,
+          "median": 81.0,
+          "p75": 111.0,
+          "n": 102
+        },
+        "contrast": {
+          "p25": 41.91,
+          "median": 51.25,
+          "p75": 67.25,
+          "n": 102
+        },
+        "saturation": {
+          "p25": 47.33,
+          "median": 65.29,
+          "p75": 76.25,
+          "n": 102
+        },
+        "warmthRMinusB": {
+          "p25": 1.33,
+          "median": 9.51,
+          "p75": 21.0,
+          "n": 102
+        },
+        "lowerBandEdgeDensity": {
+          "p25": 0.03,
+          "median": 0.05,
+          "p75": 0.09,
+          "n": 102
+        }
+      },
+      "lowerBandTextCandidatePct": 45.1,
+      "audioEnvelopeBySection": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -23.69,
+                "median": -21.9,
+                "p75": -20.42,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 31,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 91,
+              "rmsDbfs": {
+                "p25": -23.61,
+                "median": -21.55,
+                "p75": -19.64,
+                "n": 91
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 90,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -23.36,
+                "median": -21.03,
+                "p75": -19.55,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 60,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              603.5,
+              633.5
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -23.96,
+                "median": -22.05,
+                "p75": -21.09,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 2,
+              "aboveMinus35dBSeconds": 27,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              1087.0,
+              1117.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -25.6,
+                "median": -22.49,
+                "p75": -20.24,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 28,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              1117.0,
+              1177.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 60,
+              "rmsDbfs": {
+                "p25": -24.62,
+                "median": -22.56,
+                "p75": -20.95,
+                "n": 60
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 57,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ]
+      },
+      "contactSheetCount": 7,
+      "measurementWarnings": []
+    },
+    {
+      "id": "hfRtmYqdLjM",
+      "channel": "Dennis Farley",
+      "title": "Everyone's Watching the Wrong Three Gorges Dam Disaster...",
+      "url": "https://www.youtube.com/watch?v=hfRtmYqdLjM",
+      "reportedViewsAtSelection": 123683,
+      "metadata": {
+        "id": "hfRtmYqdLjM",
+        "title": "Everyone's Watching the Wrong Three Gorges Dam Disaster...",
+        "channel": "Dennis Farley",
+        "durationSec": 808,
+        "views": 123964,
+        "uploadDate": "20260911",
+        "width": 640,
+        "height": 360,
+        "fps": 30,
+        "formatId": "134+140",
+        "ext": "mp4",
+        "webpageUrl": "https://www.youtube.com/watch?v=hfRtmYqdLjM"
+      },
+      "durationSec": 808.0,
+      "fps": 30.0,
+      "downloadedHeight": 360,
+      "downloadBytes": 15767575,
+      "downloads": {
+        "hook": {
+          "startSec": 0.0,
+          "endSec": 30.0,
+          "durationSec": 30.0,
+          "bytes": 1741566,
+          "sha256": "5bc12dc6b000514364147d708a139b618145ef6f8f68eacc9764e282a5d86087",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "build": {
+          "startSec": 30.0,
+          "endSec": 120.0,
+          "durationSec": 90.0,
+          "bytes": 4555596,
+          "sha256": "dec8c50c1ca03a857d771b889ddb9f71d08745503332ec388f87f1ae8533fc94",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "body_early": {
+          "startSec": 120.0,
+          "endSec": 180.0,
+          "durationSec": 60.0,
+          "bytes": 3093344,
+          "sha256": "f142f9995137da1e7bf9d527c47b7d2c0628d4d72945b5aad0eff04419ab27a0",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "body_middle": {
+          "startSec": 419.0,
+          "endSec": 449.0,
+          "durationSec": 30.0,
+          "bytes": 1593123,
+          "sha256": "c30734c74fcdd7bf38e4a2286827b3feaf4aa8b34460eb34ca04aebf5b7bd7d0",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "body_late": {
+          "startSec": 718.0,
+          "endSec": 748.0,
+          "durationSec": 30.0,
+          "bytes": 1544725,
+          "sha256": "246913a2ea47b3908a0011a81faf9166d4edd3b595adf49b099c4fed4c2a2393",
+          "height": 360,
+          "formatId": "134+140"
+        },
+        "finale": {
+          "startSec": 748.0,
+          "endSec": 808.0,
+          "durationSec": 59.567,
+          "bytes": 3239221,
+          "sha256": "4da991d40f531528efff5289daf79fd7671c5143cfc3884bae41342ed75ee0e8",
+          "height": 360,
+          "formatId": "134+140"
+        }
+      },
+      "sectionBoundariesSec": {
+        "hook_0_30s": [
+          0.0,
+          30.0
+        ],
+        "build_30_120s": [
+          30.0,
+          120.0
+        ],
+        "body": [
+          120.0,
+          748.0
+        ],
+        "final_60s": [
+          748.0,
+          808.0
+        ]
+      },
+      "sectionSampleWindowsSec": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 10
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "sampledDurationSec": 90.0,
+            "cuts": 22
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "sampledDurationSec": 60.0,
+            "cuts": 16
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              419.0,
+              449.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 7
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              718.0,
+              748.0
+            ],
+            "sampledDurationSec": 30.0,
+            "cuts": 10
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              748.0,
+              808.0
+            ],
+            "sampledDurationSec": 59.567,
+            "cuts": 15
+          }
+        ]
+      },
+      "sections": {
+        "hook_0_30s": {
+          "cuts": 10,
+          "cutsPerMinute": 20.0,
+          "shotLen": {
+            "p25": 0.27,
+            "median": 2.0,
+            "p75": 4.63,
+            "n": 9
+          },
+          "sampledSeconds": 30.0
+        },
+        "build_30_120s": {
+          "cuts": 22,
+          "cutsPerMinute": 14.7,
+          "shotLen": {
+            "p25": 2.43,
+            "median": 4.27,
+            "p75": 5.37,
+            "n": 21
+          },
+          "sampledSeconds": 90.0
+        },
+        "body": {
+          "cuts": 33,
+          "cutsPerMinute": 16.5,
+          "shotLen": {
+            "p25": 1.9,
+            "median": 3.5,
+            "p75": 4.83,
+            "n": 30
+          },
+          "sampledSeconds": 120.0
+        },
+        "final_60s": {
+          "cuts": 15,
+          "cutsPerMinute": 15.1,
+          "shotLen": {
+            "p25": 2.53,
+            "median": 3.5,
+            "p75": 5.27,
+            "n": 14
+          },
+          "sampledSeconds": 59.567
+        }
+      },
+      "cutThreshold": "ffmpeg select='gt(scene,0.30)' (same threshold as study_competitor.mjs)",
+      "sampleSchedule": "1 frame/2s over source [0,180s); 1 frame/10s in three 30s body windows and final 60s",
+      "sampledFrames": 102,
+      "sampledFrameSignals": {
+        "brightness": {
+          "p25": 32.0,
+          "median": 86.0,
+          "p75": 127.0,
+          "n": 102
+        },
+        "contrast": {
+          "p25": 33.57,
+          "median": 46.39,
+          "p75": 58.32,
+          "n": 102
+        },
+        "saturation": {
+          "p25": 25.43,
+          "median": 56.85,
+          "p75": 92.19,
+          "n": 102
+        },
+        "warmthRMinusB": {
+          "p25": -6.76,
+          "median": 2.24,
+          "p75": 9.94,
+          "n": 102
+        },
+        "lowerBandEdgeDensity": {
+          "p25": 0.05,
+          "median": 0.09,
+          "p75": 0.14,
+          "n": 102
+        }
+      },
+      "lowerBandTextCandidatePct": 67.6,
+      "audioEnvelopeBySection": {
+        "hook_0_30s": [
+          {
+            "window": "hook",
+            "sourceSec": [
+              0.0,
+              30.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -27.46,
+                "median": -24.23,
+                "p75": -23.41,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "build_30_120s": [
+          {
+            "window": "build",
+            "sourceSec": [
+              30.0,
+              120.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 91,
+              "rmsDbfs": {
+                "p25": -27.43,
+                "median": -25.45,
+                "p75": -23.88,
+                "n": 91
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 90,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "body": [
+          {
+            "window": "body_early",
+            "sourceSec": [
+              120.0,
+              180.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 61,
+              "rmsDbfs": {
+                "p25": -28.2,
+                "median": -26.47,
+                "p75": -24.68,
+                "n": 61
+              },
+              "belowMinus50dBSeconds": 1,
+              "aboveMinus35dBSeconds": 60,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_middle",
+            "sourceSec": [
+              419.0,
+              449.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -27.5,
+                "median": -26.3,
+                "p75": -24.78,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 30,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          },
+          {
+            "window": "body_late",
+            "sourceSec": [
+              718.0,
+              748.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 31,
+              "rmsDbfs": {
+                "p25": -27.76,
+                "median": -25.53,
+                "p75": -24.19,
+                "n": 31
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 31,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ],
+        "final_60s": [
+          {
+            "window": "finale",
+            "sourceSec": [
+              748.0,
+              808.0
+            ],
+            "envelope": {
+              "status": "measured_from_mixed_audio_rms_envelope",
+              "seconds": 60,
+              "rmsDbfs": {
+                "p25": -26.42,
+                "median": -25.41,
+                "p75": -23.91,
+                "n": 60
+              },
+              "belowMinus50dBSeconds": 0,
+              "aboveMinus35dBSeconds": 59,
+              "caveat": "RMS envelope cannot separate narration, music, or SFX; interpreted alongside frame-level review and transcript [music] cues."
+            }
+          }
+        ]
+      },
+      "contactSheetCount": 7,
+      "measurementWarnings": []
+    }
+  ]
+}
