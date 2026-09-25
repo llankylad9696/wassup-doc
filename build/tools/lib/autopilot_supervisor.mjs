@@ -5055,7 +5055,11 @@ export class AutopilotSupervisor {
     let failureDisposition;
     try { failureDisposition = resolveFailureClassification(failure.classification, loadFailurePolicy(this.root)); }
     catch { return null; }
-    if (failureDisposition.class !== "input-config") return null;
+    // A plain stage exit ("nonretryable", taxonomy class control-flow) says only that the stage failed;
+    // when its declared inputs/config then change, one bounded retry per change is the right response.
+    // Creative-quality, policy/rights and invalid-manifest failures never reopen here.
+    const genericStageExit = failureDisposition.class === "control-flow" && String(failure.classification || "").toLowerCase() === "nonretryable";
+    if (failureDisposition.class !== "input-config" && !genericStageExit) return null;
 
     let map;
     try { map = json(path.join(this.root, "production", "EXECUTION_MAP.json")); }
