@@ -312,6 +312,22 @@ for (const [name,retryPatch,kind] of [
 }
 
 {
+  // A stale failed workflow order ("workflow-order-not-ready", control-flow class) retries once when a declared input
+  // changed after it: e.g. S05 failed on a non-locale audience.language fixed afterwards.
+  const fx = fixture({failure: "legacy"});
+  try {
+    const jobFile = path.join(fx.jobDir, "job.json");
+    const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+    job.state.failure.classification = "workflow-order-not-ready";
+    fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
+    const changedAt = Date.parse("2026-08-02T00:00:00.000Z");
+    const runner = runFixture(fx, {lastCommittedChangeAt: (_root, relative) => relative === "build/intelligence/channel_profile.json" ? changedAt : null});
+    assert.equal(runner.supervisor.run().status, "progressed", "a stale failed-order exit reopens once after a committed input change");
+    assert.equal(runner.calls(), 1, "stale failed-order exit receives exactly one retry");
+  } finally { cleanup(fx); }
+}
+
+{
   const fx = fixture();
   try {
     const jobFile = path.join(fx.jobDir, "job.json");
