@@ -13,6 +13,7 @@ Lanes W65 (input-change retry), W66 (release train, content-addressed evidence, 
 - W68: S06 has no execution-map-declared author route, so under the new failure policy S06 would be human-blocked. S06 authoring (evidence queries, script evidence/beats/sources) is research/structure work: route it to the implementation lane (Codex/Luna) with the existing evidence contracts, and let the W62 creative-author (Opus) own only creative decisions. Declare it in production/EXECUTION_MAP.json and prove Video-1-shaped S06 is not human-blocked.
 - W69: gate registrations staged in plan/orders/W69/proto/gate-integrity-w69-registration.json — merge them.
 - W71 (full catalog index, catalogPolicy, on-demand install) finished concurrently — integrate and test it too.
+- Engine repo idle state: lanes' startup instructions refresh build/episode_cursor.json / stage_journal / STAGE_STATUS in the ENGINE repo (a W71-FINISH startup derived "EP002 at S04" and rewrote ~100k lines). The engine checkout must stay channel-neutral idle: apply W66's runtime-state-out-of-git to the engine repo too (or make lane startup read-only there) and make the startup resume check report idle instead of inventing a next episode in the engine repo.
 
 ## Task
 1. Apply the pending W67 registrations (package.json route stage_runner-wrapped; gate_integrity tiers) and any other cross-lane registration gaps (every new build/tools file registered in the right tier; every new npm script wrapped).
