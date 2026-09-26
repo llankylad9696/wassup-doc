@@ -5996,7 +5996,10 @@ export class AutopilotSupervisor {
         Number.isFinite(Date.parse(owner.release?.releasedAt || ""));
       if (released) {
         try {
-          const archive = `${lease}.released.${owner.instanceId}`;
+          // Keyed by instance AND release time: one supervisor process may release, reclaim and release again
+          // (terminal-repair-ineligible twice), and an instance-only name collided and deadlocked the job
+          // forever (Video 1, 2026-09-26: every watcher pass returned "leased").
+          const archive = `${lease}.released.${owner.instanceId}.${Date.parse(owner.release.releasedAt)}`;
           if (fs.existsSync(archive)) return false;
           renameWithRetry(lease, archive);
           fs.mkdirSync(lease);
