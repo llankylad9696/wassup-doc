@@ -21,6 +21,7 @@ import { checkAvailability, quotaBucketId, recordCooldown } from "./lib/llm_rate
 import { providerBackoffSnapshot, recordProviderBackoff } from "./lib/provider_rate_limits.mjs";
 import { alibabaQuotaEligibleAt, classifyLlmError } from "./lib/llm_client.mjs";
 import { run as runGeminiKeyProbe } from "./probe_gemini_keys.mjs";
+import { resolveClaudeCli } from "./lib/claude_local_client.mjs";
 
 const ROOT = process.cwd();
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -84,7 +85,9 @@ async function probeDeepseek(model) {
     body: JSON.stringify({ model, messages: [{ role: "user", content: "Reply with just: OK" }], thinking: { type: "disabled" }, max_tokens: 16 }),
   }, 30000);
   const text = json.choices?.[0]?.message?.content || "";
-  if (!text) throw new Error("empty response");
+  // Thinking models can spend a tiny probe budget on reasoning and stop at MAX_TOKENS with no text;
+  // the model still answered, so that is usable (it was misreported as an outage).
+  if (!text && json.candidates?.[0]?.finishReason !== "MAX_TOKENS") throw new Error(`empty response (${json.candidates?.[0]?.finishReason || "no candidate"})`);
   return true;
 }
 
@@ -151,6 +154,10 @@ export const run = async () => {
       if (provider === "deepseek") await probeDeepseek(model);
       else if (provider === "gemini") await probeGemini(model);
       else if (provider === "alibaba") await probeAlibaba(model);
+      // Subscription routes are checked without spending a model call: the local Claude Code CLI must
+      // resolve, and Agent.Space must have a configured credential (never printed).
+      else if (provider === "claude-local") resolveClaudeCli({ env: { ...process.env, ...env } });
+      else if (provider === "agent-space") { const key = String(credential(env, "AGENT_SPACE_API_KEY") || "").trim(); if (!key || /^PENDING$/i.test(key)) throw new Error("AGENT_SPACE_API_KEY is not configured"); }
       else throw new Error(`unknown provider ${provider}`);
       results[key] = { provider, model, usable: true, checkedAt: new Date().toISOString() };
       console.log(`  OK ${key}`);
