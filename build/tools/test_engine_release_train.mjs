@@ -13,6 +13,7 @@ import {computeEngineTreeHash, engineTreeEntries, isEngineOwnedPath, isRuntimeSt
 import {ensureRuntimeIgnored, quiesceRuntimeState, statusEntries} from "./lib/channel_runtime_state.mjs";
 import {GATE_FILES, GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {activateBuildDelegation, readBuildDelegation} from "./lib/build_delegation.mjs";
+import {adoptedEngineRelease} from "./lib/automatic_repair.mjs";
 import {sha256, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 import {resolveExactHead} from "../../engine/tests/support/exact_head.mjs";
 
@@ -462,6 +463,9 @@ try {
   assert.equal(adoptedManifest.delegationId, readBuildDelegation(channelRoot).delegationId);
   assert.equal(adoptedManifest.delegatedApprovals.at(-1).validationEvidence.engineTreeHash, fourth.engineTreeHash);
   assert.deepEqual(adoptedManifest.delegatedApprovals.at(-1).affectedProtectedState.map(row => row.file).sort(), ["build/tools/lib/autopilot_supervisor.mjs", "build/tools/lib/gate_integrity.mjs"]);
+  // The channel's own protected files (CHANNEL_PROFILE.md above) differ from the engine's copies; adoption is still
+  // recognized, otherwise no engine-defect repair retry can ever fire in a real channel (2026-09-26).
+  assert.equal(adoptedEngineRelease(channelRoot)?.engineTreeHash, fourth.engineTreeHash, "an adopted release is recognized despite channel-owned protected files");
 
   const selection = selectAffectedTests(engineRoot, ["src/core.mjs"]);
   assert.deepEqual(selection.tests, ["build/tools/test_fixture.mjs"], "affected test selection combines path overrides with import discovery");

@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {computeEngineTreeHash} from "./engine_tree.mjs";
+import {computeEngineTreeHash, isEngineOwnedPath} from "./engine_tree.mjs";
 import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "../protected_validation_evidence.mjs";
 import {resolveFailureClassification} from "./failure_policy.mjs";
 import {renameWithRetry} from "./files.mjs";
@@ -176,7 +176,10 @@ export function adoptedEngineRelease(root = process.cwd(), {getEngineTreeHash = 
     verifyAnnotatedReleaseEvidence(root, evidence, {targetRef: "HEAD", requireAncestor: true});
     const manifest = readJson(path.join(root, "build/gate_manifest.json"));
     if (!manifest?.files || typeof manifest.files !== "object") return null;
-    for (const [relative, expected] of Object.entries(evidence.protectedFiles || {})) if (manifest.files[relative] !== expected) return null;
+    // Only ENGINE-owned protected files must match the release: a channel's own profile/brand/narration files are
+    // protected too but legitimately differ from the engine's copies, so comparing them made every channel look
+    // un-adopted and no repair retry could ever fire (Video 1, 2026-09-26).
+    for (const [relative, expected] of Object.entries(evidence.protectedFiles || {})) if (isEngineOwnedPath(relative, root) && manifest.files[relative] !== expected) return null;
     return {engineTreeHash, sourceCommit: evidence.sourceCommit, tagName: evidence.tagName, evidencePath: `build/releases/${engineTreeHash}.json`};
   } catch { return null; }
 }
