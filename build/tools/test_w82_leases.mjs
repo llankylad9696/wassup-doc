@@ -170,6 +170,14 @@ try {
     assert.equal(resolveEpisodeAuthority(root,{source:"resume"}).episode,"EP001","the claimed active job becomes the shared authority");
   }
   {
+    const root=temp("autopilot-claim-name"),jobId="incoming-named-job";
+    const policy=copySupervisorPolicy(root);
+    write(root,"build/episode_cursor.json",{schemaVersion:2,episode:null});
+    write(root,"production/inbox/short-folder/job.json",{jobId,episode:episodeId(1),inputs:{}});
+    const claimed=new AutopilotSupervisor({root,executor:{},reasoningAdapter:{}}).claim(policy);
+    assert.equal(path.basename(claimed),jobId,"the active job directory is named by the manifest jobId, not the inbox folder");
+  }
+  {
     const root=temp("autopilot-allocate"),jobId="incoming-without-episode";
     const policy=copySupervisorPolicy(root);
     write(root,"build/episode_cursor.json",{schemaVersion:2,episode:null});

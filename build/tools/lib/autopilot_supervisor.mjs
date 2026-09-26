@@ -5851,10 +5851,13 @@ export class AutopilotSupervisor {
       return null;
     }
     const next = ready[0],
-      source = path.join(p.inbox, next.name),
-      target = path.join(p.active, next.name);
+      source = path.join(p.inbox, next.name);
+    let target = path.join(p.active, next.name);
     let incomingJob = null;
     try { incomingJob = json(path.join(source, "job.json")); } catch { /* move it so the supervisor can record invalid-manifest evidence */ }
+    // The active directory is named by the manifest jobId, not the inbox folder: job-scoped stores
+    // (work orders, revisions, ledgers) are keyed by jobId, and a second name split one job across two folders.
+    if (/^[a-z0-9][a-z0-9_-]{2,80}$/i.test(String(incomingJob?.jobId || "")) && !fs.existsSync(path.join(p.active, incomingJob.jobId))) target = path.join(p.active, incomingJob.jobId);
     if (incomingJob) {
       const authority = resolveEpisodeAuthority(this.root, {explicit: incomingJob.episode, additionalExplicit: process.env.EPISODE_ID || "", jobId: incomingJob.jobId, source: "claim"});
       if (incomingJob.episode && authority.episode !== String(incomingJob.episode).toUpperCase()) throw new Error("autopilot intake episode does not match its claim authority");
