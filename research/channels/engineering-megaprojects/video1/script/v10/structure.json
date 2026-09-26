@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "author": "claude-opus-5-5 director (2026-09-26); voiced v5 anchor reconciliation W85",
+  "purpose": "Director-declared retention structure for Video 1; S06 binds these anchors to beats and must not invent a different structure.",
+  "hook": {
+    "physicalContradictionPhrase": "The concrete still holds",
+    "stakePhrase": "the lake that drives its power has retreated",
+    "promisePhrase": "Hoover Dam running out of water"
+  },
+  "firstMechanismPayoff": {
+    "anchor": "There were four diversion tunnels."
+  },
+  "rehooks": [
+    {
+      "anchor": "How can a machine this immense depend on something as changeable as a river?"
+    },
+    {
+      "anchor": "How did builders make the river obey long enough to build here?"
+    },
+    {
+      "anchor": "Moving a river sounds simple on paper.",
+      "insert": "rehook-rock"
+    },
+    {
+      "anchor": "Hoover did not begin by stopping the Colorado.",
+      "declaredBy": "director 2026-09-26: natural turn in voiced text; keeps every re-hook gap inside the 75 s band after tempo"
+    },
+    {
+      "anchor": "The detour solved only the first problem."
+    },
+    {
+      "anchor": "It was surviving where the job took them.",
+      "insert": "rehook-survive"
+    },
+    {
+      "anchor": "Why would men who had fought to get these jobs stop work during such a vast build?"
+    },
+    {
+      "anchor": "Then the river was outside the center, and the concrete could begin."
+    },
+    {
+      "anchor": "Concrete gives off heat as it cures."
+    },
+    {
+      "anchor": "Each bucket was part of a sequence, not one impossible pour.",
+      "declaredBy": "director 2026-09-26: natural turn in voiced text; keeps every re-hook gap inside the 75 s band after tempo"
+    },
+    {
+      "anchor": "A contract can price a dam."
+    },
+    {
+      "anchor": "That motion came at a price no contract listed.",
+      "insert": "rehook-price"
+    },
+    {
+      "anchor": "What would happen when the Colorado began filling the lake behind it?"
+    },
+    {
+      "anchor": "What happens when that waterline falls?"
+    },
+    {
+      "anchor": "The height of the concrete wall does not change when the lake falls."
+    },
+    {
+      "anchor": "Lake Mead holds more than one kind of obligation."
+    },
+    {
+      "anchor": "How would they divide use of the Colorado?"
+    },
+    {
+      "anchor": "The negotiators worked during an unusually wet chapter of the river's recorded history."
+    },
+    {
+      "anchor": "The wall made storage possible.",
+      "declaredBy": "director 2026-09-26: natural turn in voiced text; keeps every re-hook gap inside the 75 s band after tempo"
+    },
+    {
+      "anchor": "What happens when the lake behind those claims falls?"
+    },
+    {
+      "anchor": "how close is it to the line where the turbines stop?",
+      "insert": "rehook-powerline"
+    },
+    {
+      "anchor": "The falling lake exposed another piece of the system."
+    },
+    {
+      "anchor": "This is where the story leaves the canyon."
+    },
+    {
+      "anchor": "Who bears the reduction when a river shared across borders cannot satisfy every expectation at once?"
+    },
+    {
+      "anchor": "The guideline gives the basin a number to act on for the next two years."
+    },
+    {
+      "anchor": "There is a reversal hidden in these papers."
+    },
+    {
+      "anchor": "But what happens after the temporary reduction window closes, while the wider bargain remains open?"
+    },
+    {
+      "anchor": "No single repair can raise the lake by decree.",
+      "declaredBy": "director 2026-09-26: natural turn in voiced text; keeps every re-hook gap inside the 75 s band after tempo"
+    },
+    {
+      "anchor": "What does it take to keep a river on a course people chose for it?"
+    }
+  ],
+  "openLoops": [
+    {
+      "open": "How did builders make the river obey long enough to build here?",
+      "payoff": "There were four diversion tunnels."
+    },
+    {
+      "open": "What happens when that waterline falls?",
+      "payoff": "The height of the concrete wall does not change when the lake falls."
+    },
+    {
+      "open": "How would they divide use of the Colorado?",
+      "payoff": "Later law and a court decree set the familiar lower basin mainstem baselines."
+    },
+    {
+      "open": "Who bears the reduction when a river shared across borders cannot satisfy every expectation at once?",
+      "payoff": "The lake cannot choose who uses less. People must."
+    }
+  ]
+}
