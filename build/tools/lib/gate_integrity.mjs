@@ -141,6 +141,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/job_store.mjs",
   "build/tools/lib/channel_research.mjs",
   "build/tools/test_agent_space_route.mjs",
+  "build/tools/test_affected_tests_pool.mjs",
   "build/tools/lib/disk_budget.mjs",
   "build/tools/test_disk_budget_lifetime.mjs",
   "build/tools/lib/job_revision.mjs",

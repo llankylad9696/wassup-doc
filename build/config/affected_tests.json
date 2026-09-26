@@ -87,7 +87,8 @@
     {
       "path": "build/tools/affected_tests.mjs",
       "tests": [
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_engine_release_train.mjs",
+        "build/tools/test_affected_tests_pool.mjs"
       ]
     },
     {
@@ -985,7 +986,8 @@
     {
       "path": "build/tools/lib/test_timeouts.mjs",
       "tests": [
-        "build/tools/test_hardening_harness.mjs"
+        "build/tools/test_hardening_harness.mjs",
+        "build/tools/test_affected_tests_pool.mjs"
       ]
     },
     {

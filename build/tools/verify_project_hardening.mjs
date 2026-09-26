@@ -5,7 +5,7 @@ import {spawn, spawnSync} from "node:child_process";
 import os from "node:os";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests} from "./lib/hardening_test_catalog.mjs";
-import {testTimeoutMs} from "./lib/test_timeouts.mjs";
+import {testTimeoutMs, SERIAL_ONLY_TESTS, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
 
 const ROOT = process.cwd();
 const TOOLS = path.join(ROOT, "build", "tools");
@@ -168,8 +168,8 @@ function runOne(name, round = null) {
 // mutation check runs over the whole batch, and any mutation re-runs the suite serially so the mutating
 // test is still attributed exactly. Tests with shared heavy state stay serial. HARDENING_CONCURRENCY=1
 // restores the fully serial run.
-const ALL_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.HARDENING_CONCURRENCY || Math.max(1, Math.min(4, os.cpus().length - 2)))));
-const SERIAL_ONLY = new Set(["test_engine_release_train.mjs", "test_treatment_fixture_render.mjs"]);
+const ALL_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.HARDENING_CONCURRENCY || defaultTestConcurrency(os.cpus().length))));
+const SERIAL_ONLY = new Set(SERIAL_ONLY_TESTS);
 function runOneAsync(name) {
   const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);
   const started = performance.now();

@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
-import {testTimeoutMs} from "./lib/test_timeouts.mjs";
+import os from "node:os";
+import {defaultTestConcurrency, isSerialOnlyTest, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {globPathMatches} from "./lib/engine_tree.mjs";
 
 
@@ -128,7 +129,47 @@ function changedFilesFromGit(root, base) {
   return [...names];
 }
 
-export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit"} = {}) {
+// Parallel pool for the real runner. The release ran its affected tests one at a time (64 tests, 6 minutes,
+// 2026-09-26); the pool runs them at defaultTestConcurrency with serial-only tests afterwards. Repository
+// mutation is checked for the whole batch; on a mutation the batch is re-run serially for exact attribution.
+function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency}) {
+  const before = status(root);
+  const child = spawnSync(process.execPath, [fileURLToPathSafe(import.meta.url), "--pool-json", String(concurrency), ...(timeoutMs ? ["--timeout-ms", String(timeoutMs)] : []), "--", ...tests], {
+    cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024,
+    env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
+  });
+  let rows;
+  try { rows = JSON.parse(String(child.stdout || "").trim().split(/\r?\n/).at(-1)); } catch { rows = null; }
+  if (!Array.isArray(rows) || rows.length !== tests.length) throw new Error(`parallel affected-test pool failed: ${String(child.stderr || child.error?.message || child.status).slice(-600)}`);
+  if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure, stdio: "pipe", concurrency: 1});
+  const failed = rows.find(row => row.status !== "passed");
+  if (failed && !continueOnFailure) throw new Error(`affected test failed: ${failed.test} (exit ${failed.exitCode ?? "unknown"}${failed.error ? `: ${failed.error}` : ""})`);
+  return rows;
+}
+function fileURLToPathSafe(url) { return decodeURIComponent(new URL(url).pathname.replace(/^\/([A-Za-z]:)/, "$1")); }
+async function poolMain(args) {
+  const {spawn} = await import("node:child_process");
+  const concurrency = Math.max(1, Number(args[args.indexOf("--pool-json") + 1]) || 1);
+  const timeoutArg = args.indexOf("--timeout-ms") >= 0 ? Number(args[args.indexOf("--timeout-ms") + 1]) : null;
+  const tests = args.slice(args.indexOf("--") + 1), root = process.cwd(), rows = new Array(tests.length);
+  const runOne = index => new Promise(resolve => {
+    const test = tests[index], chunks = [];
+    const child = spawn(process.execPath, [path.join(root, test), ...affectedTestArguments(test)], {cwd: root, env: process.env, windowsHide: true, shell: false});
+    const timer = setTimeout(() => child.kill(), timeoutArg || testTimeoutMs(test));
+    child.stdout.on("data", chunk => chunks.push(chunk)); child.stderr.on("data", chunk => chunks.push(chunk));
+    child.on("close", code => { clearTimeout(timer); rows[index] = {test, status: code === 0 ? "passed" : "failed", exitCode: code, error: code === null ? "timed out or killed" : null, output: Buffer.concat(chunks).toString("utf8").slice(-6000)}; resolve(); });
+    child.on("error", error => { clearTimeout(timer); rows[index] = {test, status: "failed", exitCode: null, error: error.message, output: ""}; resolve(); });
+  });
+  const parallel = tests.map((test, index) => index).filter(index => !isSerialOnlyTest(tests[index])), serial = tests.map((test, index) => index).filter(index => isSerialOnlyTest(tests[index]));
+  let next = 0;
+  await Promise.all(Array.from({length: Math.min(concurrency, parallel.length)}, async () => { while (next < parallel.length) await runOne(parallel[next++]); }));
+  for (const index of serial) await runOne(index);
+  console.log(JSON.stringify(rows));
+}
+
+export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null} = {}) {
+  const poolSize = concurrency ?? defaultTestConcurrency(os.cpus().length);
+  if (run === spawnSync && poolSize > 1 && tests.length > 1) return runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency: poolSize});
   const results = [];
   for (const test of tests) {
     const before = status(root);
@@ -176,7 +217,9 @@ function main() {
   console.log(JSON.stringify({status: "passed", ...plan, results}, null, 2));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href && process.argv.includes("--pool-json")) {
+  poolMain(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });
+} else if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try { main(); }
   catch (error) { console.error(`test:affected: ${error.message}`); process.exitCode = 1; }
 }
