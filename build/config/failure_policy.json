@@ -23,8 +23,21 @@
         "build/config/review_gateway_policy.json",
         ".env"
       ],
-      "environmentVariables": ["ANTHROPIC_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "AGENT_SPACE_API_KEY"],
-      "humanRequired": false
+      "environmentVariables": [
+        "ANTHROPIC_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "AGENT_SPACE_API_KEY"
+      ],
+      "humanRequired": false,
+      "timedProbe": {
+        "classifications": [
+          "maintenance-required"
+        ],
+        "intervalMs": 1800000,
+        "maxProbes": 6,
+        "reason": "maintenance (skills/provider-doc refresh) can fail on a transient network transfer and heal without any configured environment change"
+      }
     },
     "input-config": {
       "action": "retry-on-input-fingerprint-change",
@@ -41,7 +54,13 @@
     "creative-quality": {
       "action": "creative-author-decision",
       "route": "W62",
-      "taskByStage": {"S09": "creative-media-plan-intent-draft", "S19": "creative-music-plan-draft", "S20": "creative-sfx-plan-draft", "S21": "creative-storyboard-intent-draft", "S27": "creative-final-qa-verdict"},
+      "taskByStage": {
+        "S09": "creative-media-plan-intent-draft",
+        "S19": "creative-music-plan-draft",
+        "S20": "creative-sfx-plan-draft",
+        "S21": "creative-storyboard-intent-draft",
+        "S27": "creative-final-qa-verdict"
+      },
       "maxRounds": 3,
       "humanRequired": false
     },
@@ -56,132 +75,783 @@
     }
   },
   "classifications": {
-    "provider-retryable": {"class": "transient", "source": ["build/tools/creative_author_bridge.mjs","build/tools/lib/autopilot_supervisor.mjs","build/tools/preflight_media_sources.mjs"]},
-    "agent-space-unavailable": {"class": "transient", "source": ["build/tools/lib/agent_space_client.mjs"]},
-    "agent-space-rate-limit": {"class": "transient", "source": ["build/tools/lib/agent_space_client.mjs"]},
-    "claude-timeout": {"class": "transient", "source": ["build/tools/lib/claude_local_client.mjs"]},
-    "claude-usage-limit": {"class": "transient", "source": ["build/tools/lib/claude_local_client.mjs"]},
-    "provider-unavailable": {"class": "transient", "source": ["build/tools/lib/gemini_embedding.mjs","build/tools/lib/omniroute_client.mjs","build/tools/lib/openrouter_shadow.mjs"]},
-    "provider-deferred": {"class": "transient", "source": ["build/tools/episode_worker_bridge.mjs"]},
-    "rate-limited": {"class": "transient", "source": ["build/tools/lib/gemini_embedding.mjs","build/tools/lib/gemini_flash_temporal.mjs","build/tools/lib/gemini_live_client.mjs","build/tools/lib/geodata_adapters.mjs","build/tools/lib/llm_client.mjs","build/tools/lib/llm_rate_tracker.mjs","build/tools/lib/map_tiles.mjs","build/tools/lib/provider_rate_limits.mjs"]},
-    "rate-limit": {"class": "transient", "source": ["build/tools/lib/autopilot_supervisor.mjs","build/tools/lib/provider_rate_limits.mjs","build/tools/llm_review_media.mjs"]},
-    "rate-limit-predicted": {"class": "transient", "source": ["build/tools/lib/llm_client.mjs"]},
-    "quota-window-exhausted": {"class": "transient", "source": ["build/tools/lib/gemini_live_client.mjs","build/tools/lib/llm_client.mjs"]},
-    "shared-scope-rate-limited": {"class": "transient", "source": ["build/tools/lib/llm_client.mjs","build/tools/lib/provider_rate_limits.mjs"]},
-    "temporarily-unavailable": {"class": "transient", "source": ["build/tools/lib/llm_client.mjs"]},
-    "transient-overload": {"class": "transient", "source": ["build/tools/lib/provider_rate_limits.mjs"]},
-    "unknown-transient": {"class": "transient", "source": ["build/tools/lib/provider_rate_limits.mjs"]},
-    "quota-blocked": {"class": "transient", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "deferred": {"class": "transient", "source": ["build/tools/lib/work_orders.mjs"]},
-    "pre-egress-retryable": {"class": "transient", "source": ["build/tools/lib/work_orders.mjs"]},
-    "superseded-by-s06-input-change": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "materialization-retryable": {"class": "transient", "source": ["build/tools/lib/work_orders.mjs"]},
-    "network-transport": {"class": "transient", "source": ["build/tools/lib/autopilot_supervisor.mjs","build/tools/llm_review_media.mjs"]},
-    "deferred-rate-limit": {"class": "transient", "source": ["build/tools/episode_worker_bridge.mjs"]},
-    "creative-author-unavailable": {"class": "transient", "source": ["build/tools/creative_author_bridge.mjs","build/tools/lib/autopilot_supervisor.mjs"]},
-    "temporal-review-unavailable": {"class": "transient", "source": ["build/tools/lib/gemini_flash_temporal.mjs","build/tools/llm_review_media.mjs"]},
-    "provider-transport": {"class": "transient", "source": ["build/tools/llm_review_media.mjs"]},
-    "REQUEST_FAILED": {"class": "transient", "source": ["build/tools/lib/review_provider_pool.mjs","build/tools/llm_review_media.mjs"]},
-    "engine-not-ready": {"class": "infrastructure", "source": ["build/tools/autopilot.mjs","build/tools/creative_author_bridge.mjs","build/tools/lib/autopilot_supervisor.mjs"]},
-    "ANALYSIS_UNAVAILABLE": {"class": "infrastructure", "source": ["build/tools/lib/analysis_envelope.mjs"]},
-    "agent-space-auth-required": {"class": "infrastructure", "source": ["build/tools/lib/agent_space_client.mjs"]},
-    "agent-space-error": {"class": "infrastructure", "source": ["build/tools/lib/agent_space_client.mjs"]},
-    "claude-cli-missing": {"class": "infrastructure", "source": ["build/tools/lib/claude_local_client.mjs"]},
-    "disk_space_probe_unavailable": {"class": "infrastructure", "source": ["build/tools/lib/disk_budget.mjs"]},
-    "gate-not-ready": {"class": "infrastructure", "source": ["build/tools/autopilot.mjs"]},
-    "credential-blocked": {"class": "infrastructure", "source": ["build/tools/autopilot.mjs","build/tools/creative_author_bridge.mjs","build/tools/lib/llm_client.mjs","build/tools/lib/provider_rate_limits.mjs"]},
-    "permission-blocked": {"class": "infrastructure", "source": ["build/tools/lib/geodata_adapters.mjs","build/tools/lib/llm_client.mjs","build/tools/lib/map_tiles.mjs","build/tools/lib/provider_rate_limits.mjs"]},
-    "maintenance-required": {"class": "infrastructure", "source": ["build/tools/autopilot.mjs","build/tools/lib/autopilot_supervisor.mjs"]},
-    "disk_budget_insufficient": {"class": "infrastructure", "source": ["build/tools/lib/autopilot_supervisor.mjs","build/tools/lib/disk_budget.mjs","build/tools/preflight.mjs"]},
-    "budget-blocked": {"class": "infrastructure", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "blocked-recovery-evidence": {"class": "infrastructure", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "missing_dependency": {"class": "infrastructure", "source": ["build/tools/render_treatment_fixture.mjs"]},
-    "workflow-order-claim-failed": {"class": "infrastructure", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "route-unavailable": {"class": "infrastructure", "source": ["build/tools/lib/work_orders.mjs"]},
-    "engine-defect": {"class": "engine-defect", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "engineering-repair-required": {"class": "engine-defect", "source": ["build/tools/creative_author_bridge.mjs","build/tools/lib/autopilot_supervisor.mjs"]},
-    "tool-crash": {"class": "engine-defect", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "cursor-projection-failed": {"class": "engine-defect", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "stale-reconciliation-required": {"class": "engine-defect", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "stale-reconciliation-execution-failed": {"class": "engine-defect", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "unowned-stage": {"class": "engine-defect", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "SCHEMA_FAILURE": {"class": "engine-defect", "source": ["build/tools/lib/s15_evidence_repair.mjs"]},
-    "timeout": {"class": "engine-defect", "source": ["build/tools/render_treatment_fixture.mjs"]},
-    "path": {"class": "engine-defect", "source": ["build/tools/render_treatment_fixture.mjs"]},
-    "PROVIDER_CONTRACT_FAILURE": {"class": "engine-defect", "source": ["build/tools/lib/s15_evidence_repair.mjs"]},
-    "NORMALIZER_DROPPED_REQUIRED_FIELD": {"class": "engine-defect", "source": ["build/tools/lib/s15_evidence_repair.mjs"]},
-    "REDUCER_MISSING_DERIVATION": {"class": "engine-defect", "source": ["build/tools/lib/s15_evidence_repair.mjs"]},
-    "episode-repairable": {"class": "input-config", "source": ["build/tools/autopilot.mjs","build/tools/creative_author_bridge.mjs","build/tools/lib/autopilot_supervisor.mjs"]},
-    "input-drift": {"class": "input-config", "source": ["build/tools/lib/work_orders.mjs"]},
-    "review-resourcing-exhausted": {"class": "control-flow", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "w62-decision-invalid": {"class": "control-flow", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "repair-lane-failed": {"class": "control-flow", "source": ["plan/tools/dispatch_auto_repair.mjs"]},
-    "repair-lane-blocked": {"class": "control-flow", "source": ["plan/tools/dispatch_auto_repair.mjs"]},
-    "repair-report-invalid": {"class": "policy-rights", "source": ["plan/tools/dispatch_auto_repair.mjs"]},
-    "repair-route-mismatch": {"class": "policy-rights", "source": ["plan/tools/dispatch_auto_repair.mjs"]},
-    "repair-authority-changed": {"class": "policy-rights", "source": ["plan/tools/dispatch_auto_repair.mjs"]},
-    "semantic-review-required": {"class": "control-flow", "source": ["build/tools/lib/delivery_integrity.mjs"]},
-    "LOCAL_REVIEW_INADMISSIBLE": {"class": "control-flow", "source": ["build/tools/lib/local_vision.mjs"]},
-    "worker-disagreement": {"class": "creative-quality", "source": ["build/tools/episode_worker_bridge.mjs"]},
-    "MALFORMED_OUTPUT": {"class": "transient", "source": ["build/tools/lib/review_provider_pool.mjs"]},
-    "SEMANTIC_EVIDENCE_INSUFFICIENT": {"class": "policy-rights", "source": ["build/tools/lib/s15_evidence_repair.mjs"]},
-    "blocked-work-order": {"class": "control-flow", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "workflow-order-not-ready": {"class": "control-flow", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "workflow-step-failed": {"class": "control-flow", "source": ["build/tools/lib/autopilot_supervisor.mjs","build/tools/lib/work_orders.mjs"]},
-    "resolved-provider-mismatch": {"class": "policy-rights", "source": ["build/tools/lib/llm_client.mjs","build/tools/llm_review_media.mjs"]},
-    "VERIFIED_ABSENCE_MISSING": {"class": "policy-rights", "source": ["build/tools/lib/s15_evidence_repair.mjs"]},
-    "RAW_OBSERVATION_INCOMPLETE": {"class": "policy-rights", "source": ["build/tools/lib/s15_evidence_repair.mjs"]},
-    "TEMPORAL_ACTION_WINDOW_MISSING": {"class": "policy-rights", "source": ["build/tools/lib/s15_evidence_repair.mjs"]},
-    "NO_VALID_ACTION_WINDOW": {"class": "creative-quality", "source": ["build/tools/lib/gemini_live_temporal.mjs","build/tools/llm_review_media.mjs"]},
-    "action-window-missing": {"class": "creative-quality", "source": ["build/tools/llm_review_media.mjs"]},
-    "temporal-verdict-rejected": {"class": "creative-quality", "source": ["build/tools/llm_review_media.mjs"]},
-    "review_not_completed": {"class": "control-flow", "source": ["build/tools/lib/autopilot_supervisor.mjs","build/tools/llm_review_media.mjs"]},
-    "global_assignment_conflict": {"class": "control-flow", "source": ["build/tools/llm_review_media.mjs"]},
-    "provider_coverage_incomplete": {"class": "infrastructure", "source": ["build/tools/verify_media_review.mjs"]},
-    "provider_deferred": {"class": "transient", "source": ["build/tools/verify_media_review.mjs"]},
-    "provider_unavailable": {"class": "infrastructure", "source": ["build/tools/verify_media_review.mjs"]},
-    "semantic_exhausted": {"class": "policy-rights", "source": ["build/tools/verify_media_review.mjs"]},
-    "reuse_conflict": {"class": "control-flow", "source": ["build/tools/verify_media_review.mjs"]},
-    "source_required": {"class": "policy-rights", "source": ["build/tools/verify_media_review.mjs"]},
-    "terminal_miss_candidate": {"class": "policy-rights", "source": ["build/tools/verify_media_review.mjs"]},
-    "review_failed": {"class": "control-flow", "source": ["build/tools/verify_media_review.mjs"]},
-    "evidence_required": {"class": "policy-rights", "source": ["build/tools/verify_media_review.mjs"]},
-    "materialization-rejected": {"class": "creative-quality", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "content-unacceptable": {"class": "creative-quality", "source": ["production/EXECUTION_MAP.json"]},
-    "content-rejected": {"class": "creative-quality", "source": ["production/EXECUTION_MAP.json"]},
-    "channel-standards-hard-fail": {"class": "input-config", "source": ["build/tools/validate_script_package.mjs"]},
-    "creative-call-ceiling": {"class": "policy-rights", "source": ["build/tools/creative_author_bridge.mjs"]},
-    "provider-error": {"class": "policy-rights", "source": ["build/tools/lib/llm_limits.mjs"]},
-    "incomplete-completion": {"class": "policy-rights", "source": ["build/tools/lib/llm_limits.mjs"]},
-    "routing-policy-violation": {"class": "policy-rights", "source": ["build/tools/autopilot.mjs","build/tools/creative_author_bridge.mjs","build/tools/lib/autopilot_supervisor.mjs"]},
-    "transmission-authorization-required": {"class": "policy-rights", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "invalid-manifest": {"class": "policy-rights", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "permanent-request-error": {"class": "policy-rights", "source": ["build/tools/lib/provider_rate_limits.mjs"]},
-    "nonretryable": {"class": "control-flow", "source": ["build/tools/autopilot.mjs","build/tools/episode_worker_bridge.mjs","build/tools/lib/autopilot_supervisor.mjs"]},
-    "rights-failure": {"class": "policy-rights", "source": ["production/EXECUTION_MAP.json"]},
-    "rights-or-technical-failure": {"class": "policy-rights", "source": ["production/EXECUTION_MAP.json"]},
-    "technical-failure": {"class": "policy-rights", "source": ["production/EXECUTION_MAP.json"]},
-    "interrupted": {"class": "control-flow", "source": ["build/tools/lib/autopilot_supervisor.mjs"]},
-    "worker-failure": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "failed-producer": {"class": "control-flow", "source": ["build/tools/lib/delivery_integrity.mjs"]},
-    "fresh-final-pass": {"class": "control-flow", "source": ["build/tools/lib/delivery_integrity.mjs"]},
-    "attempt-exhausted": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "dependency-blocked": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "frontier-exhausted": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "stale-claim-attempt-exhausted": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "stale-claim-recovered": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "exact-workflow-reclaimed": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "superseded-batch": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "superseded-by-exact-frontier": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "superseded-by-s15-frontier-seal": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]},
-    "superseded-recovery-token": {"class": "control-flow", "source": ["build/tools/lib/work_orders.mjs"]}
+    "provider-retryable": {
+      "class": "transient",
+      "source": [
+        "build/tools/creative_author_bridge.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/preflight_media_sources.mjs"
+      ]
+    },
+    "agent-space-unavailable": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/agent_space_client.mjs"
+      ]
+    },
+    "agent-space-rate-limit": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/agent_space_client.mjs"
+      ]
+    },
+    "claude-timeout": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/claude_local_client.mjs"
+      ]
+    },
+    "claude-usage-limit": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/claude_local_client.mjs"
+      ]
+    },
+    "provider-unavailable": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/gemini_embedding.mjs",
+        "build/tools/lib/omniroute_client.mjs",
+        "build/tools/lib/openrouter_shadow.mjs"
+      ]
+    },
+    "provider-deferred": {
+      "class": "transient",
+      "source": [
+        "build/tools/episode_worker_bridge.mjs"
+      ]
+    },
+    "rate-limited": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/gemini_embedding.mjs",
+        "build/tools/lib/gemini_flash_temporal.mjs",
+        "build/tools/lib/gemini_live_client.mjs",
+        "build/tools/lib/geodata_adapters.mjs",
+        "build/tools/lib/llm_client.mjs",
+        "build/tools/lib/llm_rate_tracker.mjs",
+        "build/tools/lib/map_tiles.mjs",
+        "build/tools/lib/provider_rate_limits.mjs"
+      ]
+    },
+    "rate-limit": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/lib/provider_rate_limits.mjs",
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "rate-limit-predicted": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/llm_client.mjs"
+      ]
+    },
+    "quota-window-exhausted": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/gemini_live_client.mjs",
+        "build/tools/lib/llm_client.mjs"
+      ]
+    },
+    "shared-scope-rate-limited": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/llm_client.mjs",
+        "build/tools/lib/provider_rate_limits.mjs"
+      ]
+    },
+    "temporarily-unavailable": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/llm_client.mjs"
+      ]
+    },
+    "transient-overload": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/provider_rate_limits.mjs"
+      ]
+    },
+    "unknown-transient": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/provider_rate_limits.mjs"
+      ]
+    },
+    "quota-blocked": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "deferred": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "pre-egress-retryable": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "superseded-by-s06-input-change": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "materialization-retryable": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "network-transport": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "deferred-rate-limit": {
+      "class": "transient",
+      "source": [
+        "build/tools/episode_worker_bridge.mjs"
+      ]
+    },
+    "creative-author-unavailable": {
+      "class": "transient",
+      "source": [
+        "build/tools/creative_author_bridge.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "temporal-review-unavailable": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/gemini_flash_temporal.mjs",
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "provider-transport": {
+      "class": "transient",
+      "source": [
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "REQUEST_FAILED": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/review_provider_pool.mjs",
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "engine-not-ready": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/autopilot.mjs",
+        "build/tools/creative_author_bridge.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "ANALYSIS_UNAVAILABLE": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/analysis_envelope.mjs"
+      ]
+    },
+    "agent-space-auth-required": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/agent_space_client.mjs"
+      ]
+    },
+    "agent-space-error": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/agent_space_client.mjs"
+      ]
+    },
+    "claude-cli-missing": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/claude_local_client.mjs"
+      ]
+    },
+    "disk_space_probe_unavailable": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/disk_budget.mjs"
+      ]
+    },
+    "gate-not-ready": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/autopilot.mjs"
+      ]
+    },
+    "credential-blocked": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/autopilot.mjs",
+        "build/tools/creative_author_bridge.mjs",
+        "build/tools/lib/llm_client.mjs",
+        "build/tools/lib/provider_rate_limits.mjs"
+      ]
+    },
+    "permission-blocked": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/geodata_adapters.mjs",
+        "build/tools/lib/llm_client.mjs",
+        "build/tools/lib/map_tiles.mjs",
+        "build/tools/lib/provider_rate_limits.mjs"
+      ]
+    },
+    "maintenance-required": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/autopilot.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "disk_budget_insufficient": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/lib/disk_budget.mjs",
+        "build/tools/preflight.mjs"
+      ]
+    },
+    "budget-blocked": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "blocked-recovery-evidence": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "missing_dependency": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/render_treatment_fixture.mjs"
+      ]
+    },
+    "workflow-order-claim-failed": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "route-unavailable": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "engine-defect": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "engineering-repair-required": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/creative_author_bridge.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "tool-crash": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "cursor-projection-failed": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-required": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-execution-failed": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "unowned-stage": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "SCHEMA_FAILURE": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/s15_evidence_repair.mjs"
+      ]
+    },
+    "timeout": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/render_treatment_fixture.mjs"
+      ]
+    },
+    "path": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/render_treatment_fixture.mjs"
+      ]
+    },
+    "PROVIDER_CONTRACT_FAILURE": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/s15_evidence_repair.mjs"
+      ]
+    },
+    "NORMALIZER_DROPPED_REQUIRED_FIELD": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/s15_evidence_repair.mjs"
+      ]
+    },
+    "REDUCER_MISSING_DERIVATION": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/s15_evidence_repair.mjs"
+      ]
+    },
+    "episode-repairable": {
+      "class": "input-config",
+      "source": [
+        "build/tools/autopilot.mjs",
+        "build/tools/creative_author_bridge.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "input-drift": {
+      "class": "input-config",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "review-resourcing-exhausted": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "w62-decision-invalid": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "repair-lane-failed": {
+      "class": "control-flow",
+      "source": [
+        "plan/tools/dispatch_auto_repair.mjs"
+      ]
+    },
+    "repair-lane-blocked": {
+      "class": "control-flow",
+      "source": [
+        "plan/tools/dispatch_auto_repair.mjs"
+      ]
+    },
+    "repair-report-invalid": {
+      "class": "policy-rights",
+      "source": [
+        "plan/tools/dispatch_auto_repair.mjs"
+      ]
+    },
+    "repair-route-mismatch": {
+      "class": "policy-rights",
+      "source": [
+        "plan/tools/dispatch_auto_repair.mjs"
+      ]
+    },
+    "repair-authority-changed": {
+      "class": "policy-rights",
+      "source": [
+        "plan/tools/dispatch_auto_repair.mjs"
+      ]
+    },
+    "semantic-review-required": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/delivery_integrity.mjs"
+      ]
+    },
+    "LOCAL_REVIEW_INADMISSIBLE": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/local_vision.mjs"
+      ]
+    },
+    "worker-disagreement": {
+      "class": "creative-quality",
+      "source": [
+        "build/tools/episode_worker_bridge.mjs"
+      ]
+    },
+    "MALFORMED_OUTPUT": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/review_provider_pool.mjs"
+      ]
+    },
+    "SEMANTIC_EVIDENCE_INSUFFICIENT": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/s15_evidence_repair.mjs"
+      ]
+    },
+    "blocked-work-order": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "workflow-order-not-ready": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "workflow-step-failed": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "resolved-provider-mismatch": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/llm_client.mjs",
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "VERIFIED_ABSENCE_MISSING": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/s15_evidence_repair.mjs"
+      ]
+    },
+    "RAW_OBSERVATION_INCOMPLETE": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/s15_evidence_repair.mjs"
+      ]
+    },
+    "TEMPORAL_ACTION_WINDOW_MISSING": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/s15_evidence_repair.mjs"
+      ]
+    },
+    "NO_VALID_ACTION_WINDOW": {
+      "class": "creative-quality",
+      "source": [
+        "build/tools/lib/gemini_live_temporal.mjs",
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "action-window-missing": {
+      "class": "creative-quality",
+      "source": [
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "temporal-verdict-rejected": {
+      "class": "creative-quality",
+      "source": [
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "review_not_completed": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "global_assignment_conflict": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/llm_review_media.mjs"
+      ]
+    },
+    "provider_coverage_incomplete": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/verify_media_review.mjs"
+      ]
+    },
+    "provider_deferred": {
+      "class": "transient",
+      "source": [
+        "build/tools/verify_media_review.mjs"
+      ]
+    },
+    "provider_unavailable": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/verify_media_review.mjs"
+      ]
+    },
+    "semantic_exhausted": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/verify_media_review.mjs"
+      ]
+    },
+    "reuse_conflict": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/verify_media_review.mjs"
+      ]
+    },
+    "source_required": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/verify_media_review.mjs"
+      ]
+    },
+    "terminal_miss_candidate": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/verify_media_review.mjs"
+      ]
+    },
+    "review_failed": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/verify_media_review.mjs"
+      ]
+    },
+    "evidence_required": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/verify_media_review.mjs"
+      ]
+    },
+    "materialization-rejected": {
+      "class": "creative-quality",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "content-unacceptable": {
+      "class": "creative-quality",
+      "source": [
+        "production/EXECUTION_MAP.json"
+      ]
+    },
+    "content-rejected": {
+      "class": "creative-quality",
+      "source": [
+        "production/EXECUTION_MAP.json"
+      ]
+    },
+    "channel-standards-hard-fail": {
+      "class": "input-config",
+      "source": [
+        "build/tools/validate_script_package.mjs"
+      ]
+    },
+    "creative-call-ceiling": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/creative_author_bridge.mjs"
+      ]
+    },
+    "provider-error": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/llm_limits.mjs"
+      ]
+    },
+    "incomplete-completion": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/llm_limits.mjs"
+      ]
+    },
+    "routing-policy-violation": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/autopilot.mjs",
+        "build/tools/creative_author_bridge.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "transmission-authorization-required": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "invalid-manifest": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "permanent-request-error": {
+      "class": "policy-rights",
+      "source": [
+        "build/tools/lib/provider_rate_limits.mjs"
+      ]
+    },
+    "nonretryable": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/autopilot.mjs",
+        "build/tools/episode_worker_bridge.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "rights-failure": {
+      "class": "policy-rights",
+      "source": [
+        "production/EXECUTION_MAP.json"
+      ]
+    },
+    "rights-or-technical-failure": {
+      "class": "policy-rights",
+      "source": [
+        "production/EXECUTION_MAP.json"
+      ]
+    },
+    "technical-failure": {
+      "class": "policy-rights",
+      "source": [
+        "production/EXECUTION_MAP.json"
+      ]
+    },
+    "interrupted": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "worker-failure": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "failed-producer": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/delivery_integrity.mjs"
+      ]
+    },
+    "fresh-final-pass": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/delivery_integrity.mjs"
+      ]
+    },
+    "attempt-exhausted": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "dependency-blocked": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "frontier-exhausted": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "stale-claim-attempt-exhausted": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "stale-claim-recovered": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "exact-workflow-reclaimed": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "superseded-batch": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "superseded-by-exact-frontier": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "superseded-by-s15-frontier-seal": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    },
+    "superseded-recovery-token": {
+      "class": "control-flow",
+      "source": [
+        "build/tools/lib/work_orders.mjs"
+      ]
+    }
   },
   "auditExclusions": [
-    {"path": "build/tools/autopilot_status.mjs", "reason": "read-only failure consumer; unknown values are surfaced fail-closed"},
-    {"path": "build/tools/lib/failure_policy.mjs", "reason": "taxonomy implementation contains error-message placeholders, not stage failure outputs"},
-    {"path": "build/tools/lib/provider_contract_watch.mjs", "reason": "provider documentation change enums are not episode-stage failure classifications"},
-    {"path": "build/tools/lib/recovery_resolver.mjs", "reason": "stage state projection labels, including UNKNOWN, are not emitted job failure classifications"},
-    {"path": "build/tools/qualify_opencode_workers.mjs", "reason": "worker qualification transport/admissibility enums are diagnostic outputs, not supervisor stage failures"}
+    {
+      "path": "build/tools/autopilot_status.mjs",
+      "reason": "read-only failure consumer; unknown values are surfaced fail-closed"
+    },
+    {
+      "path": "build/tools/lib/failure_policy.mjs",
+      "reason": "taxonomy implementation contains error-message placeholders, not stage failure outputs"
+    },
+    {
+      "path": "build/tools/lib/provider_contract_watch.mjs",
+      "reason": "provider documentation change enums are not episode-stage failure classifications"
+    },
+    {
+      "path": "build/tools/lib/recovery_resolver.mjs",
+      "reason": "stage state projection labels, including UNKNOWN, are not emitted job failure classifications"
+    },
+    {
+      "path": "build/tools/qualify_opencode_workers.mjs",
+      "reason": "worker qualification transport/admissibility enums are diagnostic outputs, not supervisor stage failures"
+    }
   ],
   "auditSources": [
     "build/tools/accept_s15_s30_workstation.mjs",

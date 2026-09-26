@@ -5127,21 +5127,31 @@ export class AutopilotSupervisor {
     const state = job?.state || {}, failure = state.failure || job?.failure || {};
     const startupFailure = state.startupFailure && !state.startupComplete;
     if (state.status !== "blocked-infrastructure" || (!failure.stage && !startupFailure)) return null;
-    let resolved, current;
+    let resolved, current, policy;
     try {
-      const policy = loadFailurePolicy(this.root);
+      policy = loadFailurePolicy(this.root);
       resolved = resolveFailureClassification(failure.classification, policy);
       if (resolved.class !== "infrastructure") return null;
       current = environmentFingerprint({root: this.root, policy}).sha256;
     } catch { return null; }
-    if (!state.failureDisposition?.environmentFingerprint || current === state.failureDisposition.environmentFingerprint) return null;
+    if (!state.failureDisposition?.environmentFingerprint) return null;
+    let timedProbe = null;
+    if (current === state.failureDisposition.environmentFingerprint) {
+      // Self-healing infrastructure (a maintenance refresh that failed on a transient transfer) gets a
+      // bounded timed re-probe; every other infrastructure block still waits for an environment change.
+      const rule = policy?.classes?.infrastructure?.timedProbe, prior = state.infrastructureTimedProbe || {};
+      const since = Date.parse(prior.lastAt || state.failureDisposition.recordedAt || state.updatedAt || "");
+      if (!rule || !(rule.classifications || []).includes(failure.classification) || Number(prior.count || 0) >= Number(rule.maxProbes || 0) || !Number.isFinite(since) || this.now() - since < Number(rule.intervalMs || Infinity)) return null;
+      timedProbe = {count: Number(prior.count || 0) + 1, lastAt: this.timestamp(), classification: failure.classification};
+    }
     const retryStage = failure.stage || state.lastProgressStage || "startup";
     this.persist(dir, job, {
       status: "claimed", failure: null, failureDisposition: null, deferredWorker: null, blockedExternal: null,
       lastProgressStage: failure.stage || state.lastProgressStage,
-      infrastructureChangeRetry: {stage: retryStage, from: state.failureDisposition.environmentFingerprint, to: current, at: this.timestamp()},
+      infrastructureChangeRetry: {stage: retryStage, from: state.failureDisposition.environmentFingerprint, to: current, at: this.timestamp(), ...(timedProbe ? {timedProbe: timedProbe.count} : {})},
+      ...(timedProbe ? {infrastructureTimedProbe: timedProbe} : {infrastructureTimedProbe: null}),
     });
-    return {stage: retryStage, environmentFingerprint: current};
+    return {stage: retryStage, environmentFingerprint: current, ...(timedProbe ? {timedProbe: timedProbe.count} : {})};
   }
   resumeAdoptedEngineRepair({dir, job} = {}) {
     const state = job?.state || {}, failure = state.failure || job?.failure || {};

@@ -18,6 +18,7 @@ import {AutopilotSupervisor,packageFailure,startupFailureDisposition} from "./li
 import {runChannelDoctor} from "./channel_doctor.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
 import {jobWorkOrderFile} from "./lib/job_store.mjs";
+import {environmentFingerprint} from "./lib/failure_policy.mjs";
 
 const roots=[];
 const temp=label=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),`w82-${label}-`));roots.push(root);return root;};
@@ -177,6 +178,19 @@ try {
     write(root,"production/inbox/short-folder/job.json",{jobId,episode:episodeId(1),inputs:{}});
     const claimed=new AutopilotSupervisor({root,executor:{},reasoningAdapter:{}}).claim(policy);
     assert.equal(path.basename(claimed),jobId,"the active job directory is named by the manifest jobId, not the inbox folder");
+  }
+  {
+    // A self-healing maintenance failure gets a bounded timed re-probe; other infrastructure blocks wait for an environment change.
+    const root=temp("timed-probe");copySupervisorPolicy(root);fs.mkdirSync(path.join(root,"build/config"),{recursive:true});for(const rel of ["build/config/failure_policy.json","build/schemas/failure_policy.schema.json"]){fs.mkdirSync(path.dirname(path.join(root,rel)),{recursive:true});fs.copyFileSync(path.join(process.cwd(),rel),path.join(root,rel));}
+    const envFp=environmentFingerprint({root}).sha256,blockedAt=Date.parse("2026-09-26T10:00:00.000Z"),dir=path.join(root,"production/jobs/timed");
+    const blocked=classification=>({jobId:"timed",episode:episodeId(1),state:{status:"blocked-infrastructure",startupFailure:{fingerprint:"x"},startupComplete:false,updatedAt:new Date(blockedAt).toISOString(),failure:{classification},failureDisposition:{class:"infrastructure",environmentFingerprint:envFp}}});
+    const at=ms=>new AutopilotSupervisor({root,executor:{},reasoningAdapter:{},now:()=>blockedAt+ms});
+    write(root,"production/jobs/timed/job.json",blocked("maintenance-required"));
+    assert.equal(at(60_000).resumeEnvironmentBlockedFailure({dir,job:blocked("maintenance-required")}),null,"no re-probe before the interval");
+    assert.equal(at(1_900_000).resumeEnvironmentBlockedFailure({dir,job:blocked("maintenance-required")})?.timedProbe,1,"a maintenance failure is re-probed after the interval without an environment change");
+    assert.equal(at(1_900_000).resumeEnvironmentBlockedFailure({dir,job:blocked("credential-blocked")}),null,"a credential block still waits for an environment change");
+    const exhausted={...blocked("maintenance-required")};exhausted.state={...exhausted.state,infrastructureTimedProbe:{count:6,lastAt:new Date(blockedAt).toISOString()}};
+    assert.equal(at(99_000_000).resumeEnvironmentBlockedFailure({dir,job:exhausted}),null,"timed re-probes are bounded");
   }
   {
     // Job stores resolve to the job's real folder (a legacy job may not be named by its jobId).
