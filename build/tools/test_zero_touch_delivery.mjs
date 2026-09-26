@@ -4,11 +4,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {DELIVERY_FILES,assertNoDuplicateJsonKeys,atomicJson,binding,classifyRunSummary,sha256File,validateClose,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
+import {DELIVERY_FILES,assertNoDuplicateJsonKeys,atomicJson,binding,classifyRunSummary,readJson as readDeliveryJson,sha256File,validateClose,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 
 const ep="EP900",root=process.cwd(),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"tqp-delivery-"));
 const write=(relative,value)=>{const file=path.join(tmp,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));};
 const expectFail=(fn,label)=>assert.throws(fn,undefined,label);
+write("build/bom_reader.json", "\uFEFF{\"schemaVersion\":1,\"episode\":\"EP900\"}");
+assert.deepEqual(readDeliveryJson(tmp,"build/bom_reader.json"),{schemaVersion:1,episode:ep},"delivery JSON reads use the shared BOM-tolerant reader");
 const summary="# Run Summary — EP900\n\n## SLICE — PASS\n## AUDIT — PASS\n## RENDER — PASS\n## VISUALQA — PASS\n## CONCAT — PASS\n## YTMETA — PASS\n";
 function fixture({semanticFail=false,visualFail=false,metaMismatch=false,wrongSummaryEpisode=false,wrongRun=false}={}) {
   fs.rmSync(tmp,{recursive:true,force:true});fs.mkdirSync(tmp,{recursive:true});

@@ -4,14 +4,14 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
-import {readJson, safeName, timestamp} from "./lib/files.mjs";
+import {flagValue, readJson, safeName, timestamp} from "./lib/files.mjs";
 import {isTransparentImageArtifact} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {assertApprovedImageRoute, recordApprovedImageRouteFailure} from "./lib/generated_image_route_policy.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
-const value = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : ""; };
+const value = flag => flagValue(args, flag);
 const ROUTES = new Set(["agent-space-api"]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 

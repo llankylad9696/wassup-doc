@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
+import {flagValue, readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
 import {assertTransparentRouteSupported, isTransparentImageArtifact, loadTransparentImagePolicy, transparentImageContract} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {assertApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
@@ -9,7 +9,7 @@ import {assertApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 const ROOT=process.cwd();
 requireProductionReady(ROOT,"full");
 const args=process.argv.slice(2);
-const value=name=>{const i=args.indexOf(name);return i>=0&&args[i+1]!==undefined?args[i+1]:"";};
+const value=name=>flagValue(args,name);
 if(!value("--brief")) throw new Error("Usage: npm run image:prepare -- --brief build/image_brief.json");
 const briefFile=path.resolve(ROOT,value("--brief"));
 if(!fs.existsSync(briefFile)) throw new Error("Usage: npm run image:prepare -- --brief build/image_brief.json");

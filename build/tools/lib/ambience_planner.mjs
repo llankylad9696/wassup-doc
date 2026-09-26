@@ -1,8 +1,8 @@
 /** Deterministic scene ambience planning. This module chooses intent and a
  * source ladder; it never downloads or retains media. */
 import crypto from "node:crypto";
-import fs from "node:fs";
 import path from "node:path";
+import {readJson} from "./files.mjs";
 import { loadPersistedAdaptiveContract } from "./adaptive_contract.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./section_boundaries.mjs";
 
@@ -102,7 +102,7 @@ export function resolveSonicIdentity({ look = null, domainStrategy = null, style
   let identity = look?.sonicIdentity || domainStrategy?.lookProfile?.sonicIdentity || domainStrategy?.sonicIdentity || styleProfile?.sonicIdentity || null;
   if (!identity) {
     try {
-      const config = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "domain_strategies.json"), "utf8"));
+      const config = readJson(path.join(process.cwd(), "build", "config", "domain_strategies.json"));
       const strategy = domainStrategy?.id ? config.strategies?.[domainStrategy.id] : Object.values(config.strategies || {}).find(row => row.lookProfile?.brand && row.lookProfile.brand === look?.brand);
       identity = strategy?.lookProfile?.sonicIdentity || {};
     } catch { identity = {}; }

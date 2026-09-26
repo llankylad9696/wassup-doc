@@ -2,13 +2,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {readJson} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 
 export function validateSfxPlan(plan,root=process.cwd()){
   const errors=[],episode=String(plan?.episode||"");if(!/^EP\d{3}$/.test(episode))errors.push("episode must match EP###");
   if(!Array.isArray(plan?.cues))errors.push("cues[] is required (empty is the valid zero-generation path)");
   const transcriptFile=path.join(root,"videos",episode,"build","transcript","audio.json");let duration=0;
-  try{const transcript=JSON.parse(fs.readFileSync(transcriptFile,"utf8"));duration=Math.max(0,...(transcript.segments||[]).map(row=>Number(row.end)||0));}catch(error){errors.push(`canonical transcript is missing or unreadable (${error.message})`);}
+  try{const transcript=readJson(transcriptFile);duration=Math.max(0,...(transcript.segments||[]).map(row=>Number(row.end)||0));}catch(error){errors.push(`canonical transcript is missing or unreadable (${error.message})`);}
   const cues=Array.isArray(plan?.cues)?plan.cues:[],generated=cues.filter(cue=>String(cue?.mode||cue?.source||"generated-sfx").toLowerCase().replaceAll("_","-") === "generated-sfx"),limit=Math.max(2,Math.min(24,Math.ceil(duration/90))),names=new Set();
   if(generated.length>limit)errors.push(`${generated.length} generated cues exceed the duration-adaptive ceiling ${limit}; use owned cues and intentional restraint`);
   const starts=[];
@@ -37,5 +38,5 @@ export function validateSfxPlan(plan,root=process.cwd()){
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  verifyGateIntegrity("validate_sfx_plan.mjs");const file=path.resolve(process.cwd(),process.argv[2]||"");if(!process.argv[2]||!fs.existsSync(file))throw new Error("usage: npm run sfx:validate -- build/sfx_generation_plan.json");const result=validateSfxPlan(JSON.parse(fs.readFileSync(file,"utf8")));console.log(`SFX PLAN PASS: ${result.cues} generated cue(s), ceiling ${result.maxGeneratedCues}, ${result.durationSec.toFixed(3)}s episode`);
+  verifyGateIntegrity("validate_sfx_plan.mjs");const file=path.resolve(process.cwd(),process.argv[2]||"");if(!process.argv[2]||!fs.existsSync(file))throw new Error("usage: npm run sfx:validate -- build/sfx_generation_plan.json");const result=validateSfxPlan(readJson(file));console.log(`SFX PLAN PASS: ${result.cues} generated cue(s), ceiling ${result.maxGeneratedCues}, ${result.durationSec.toFixed(3)}s episode`);
 }

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {readJson} from "./files.mjs";
 
 const hash = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const words = text => String(text || "").toLowerCase().match(/[a-z0-9]+(?:['’-][a-z0-9]+)*/g) || [];
@@ -23,7 +24,7 @@ function readInput(root, relative) {
   const absolute = path.resolve(root, relative);
   if (!absolute.startsWith(path.resolve(root) + path.sep)) throw new Error("standards input escapes project root: " + relative);
   const bytes = fs.readFileSync(absolute);
-  const value = relative.endsWith(".json") ? JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")) : bytes.toString("utf8");
+  const value = relative.endsWith(".json") ? readJson(absolute) : bytes.toString("utf8");
   return {path: relative.replaceAll("\\", "/"), sha256: hash(bytes), value};
 }
 
@@ -226,7 +227,7 @@ export function loadChannelStandards(root,profile,{required=false}={}) {
   if(!profile?.channel_id&&!profile?.channel_standards_file&&!profile?.channelStandardsFile)return null;
   const file=resolveChannelStandardsPath(root,profile);
   if(!fs.existsSync(file)){if(required)throw new Error("channel standards missing for "+profile.channel_id+"; generate channel-owned standards before production");return null;}
-  const bytes=fs.readFileSync(file),doc=JSON.parse(bytes.toString("utf8"));
+  const bytes=fs.readFileSync(file),doc=readJson(file);
   validateChannelStandards(doc);
   // A channel's research folder may be named for its niche (research/channels/<niche>/) while its
   // profile carries the channel id; either identity binds the standards to this channel.
@@ -320,7 +321,7 @@ export function evaluatePackagingStandards({standards,titleVariants=[],thumbnail
 function shingles(text,n) { const stop=new Set(["the","and","that","with","from","this","they","their","was","were","have","what","when","where","into","about","over","under","then","than","your","you","for","are","but","not","one"]),row=words(text).filter(value=>!stop.has(value)),out=new Set();for(let i=0;i<=row.length-n;i++)out.add(row.slice(i,i+n).join(" "));return out; }
 function jaccard(a,b) { if(!a.size&&!b.size)return 1;let same=0;for(const value of a)if(b.has(value))same++;return same/Math.max(1,a.size+b.size-same); }
 function sequenceSimilarity(a,b) { const x=String(a||"").split(">"),y=String(b||"").split(">"),row=Array.from({length:y.length+1},(_,i)=>i);for(let i=1;i<=x.length;i++){let prev=row[0];row[0]=i;for(let j=1;j<=y.length;j++){const old=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(x[i-1]===y[j-1]?0:1));prev=old;}}return 1-row[y.length]/Math.max(x.length,y.length,1); }
-function pastScripts(root,episode) { const dir=path.join(root,"scripts");if(!fs.existsSync(dir))return[];const current=Number(String(episode).slice(2));return fs.readdirSync(dir,{withFileTypes:true}).filter(row=>row.isDirectory()&&/^EP\d{3}$/i.test(row.name)&&Number(row.name.slice(2))<current).sort((a,b)=>Number(a.name.slice(2))-Number(b.name.slice(2))).map(row=>{try{const text=fs.readFileSync(path.join(dir,row.name,"script.md"),"utf8"),doc=JSON.parse(fs.readFileSync(path.join(dir,row.name,"beats.json"),"utf8"));return{episode:row.name,text,fingerprint:roles(doc.beats||[]).map(slug).join(">")};}catch{return null;}}).filter(Boolean);}
+function pastScripts(root,episode) { const dir=path.join(root,"scripts");if(!fs.existsSync(dir))return[];const current=Number(String(episode).slice(2));return fs.readdirSync(dir,{withFileTypes:true}).filter(row=>row.isDirectory()&&/^EP\d{3}$/i.test(row.name)&&Number(row.name.slice(2))<current).sort((a,b)=>Number(a.name.slice(2))-Number(b.name.slice(2))).map(row=>{try{const text=fs.readFileSync(path.join(dir,row.name,"script.md"),"utf8"),doc=readJson(path.join(dir,row.name,"beats.json"));return{episode:row.name,text,fingerprint:roles(doc.beats||[]).map(slug).join(">")};}catch{return null;}}).filter(Boolean);}
 
 export function auditScriptSimilarity({root=process.cwd(),episode,scriptText,structureFingerprint,standards}={}) {
   const count=Number(standards.antiTemplate.shingleWords||5),current=shingles(scriptText,count),prior=pastScripts(root,episode).slice(-standards.antiTemplate.windowEpisodes);
@@ -397,7 +398,7 @@ export function evaluateVisualStandards({standards,plan={},storyboard={},reviewP
 
 function pastAudits(root,standards,episode,count) {
   const dir=path.join(root,"videos");if(!fs.existsSync(dir))return[];const current=Number(String(episode).slice(2));
-  return fs.readdirSync(dir,{withFileTypes:true}).filter(row=>row.isDirectory()&&/^EP\d{3}$/i.test(row.name)&&Number(row.name.slice(2))<current).sort((a,b)=>Number(a.name.slice(2))-Number(b.name.slice(2))).map(row=>{try{return JSON.parse(fs.readFileSync(path.join(dir,row.name,"standards_audit.json"),"utf8"));}catch{return null;}}).filter(row=>row?.status==="PASS"&&row.channel?.slug===standards.channel.slug).slice(-count);
+  return fs.readdirSync(dir,{withFileTypes:true}).filter(row=>row.isDirectory()&&/^EP\d{3}$/i.test(row.name)&&Number(row.name.slice(2))<current).sort((a,b)=>Number(a.name.slice(2))-Number(b.name.slice(2))).map(row=>{try{return readJson(path.join(dir,row.name,"standards_audit.json"));}catch{return null;}}).filter(row=>row?.status==="PASS"&&row.channel?.slug===standards.channel.slug).slice(-count);
 }
 
 export function auditEpisodeStandards({root=process.cwd(),episode,standards,scriptText="",narrationText="",beatsDoc={},sourcesDoc={},title="",plan={},storyboard={},reviewPass=null,inputHashes={}}={}) {
@@ -450,7 +451,7 @@ function median(values){const sorted=values.map(Number).sort((a,b)=>a-b);const m
 export function competitorSnapshotLearningProposal({root=process.cwd(),channel,snapshotPath,standards}={}) {
   if(!snapshotPath||path.isAbsolute(snapshotPath)||snapshotPath.split(/[\\/]/).includes(".."))throw new Error("competitor snapshot path must be a safe project-relative path");
   const file=path.resolve(root,snapshotPath);if(!file.startsWith(path.resolve(root)+path.sep)||!fs.existsSync(file))throw new Error("competitor snapshot file is missing or outside project");
-  const snapshot=validateCompetitorSnapshot(JSON.parse(fs.readFileSync(file,"utf8")),{channel});
+  const snapshot=validateCompetitorSnapshot(readJson(file),{channel});
   if(snapshot.sampleCount<5)throw new Error("competitor snapshot proposal requires at least five distinct videos");
   validateChannelStandards(standards);
   const metricValues=new Map();

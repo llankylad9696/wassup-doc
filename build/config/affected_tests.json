@@ -193,7 +193,8 @@
       "tests": [
         "build/tools/test_sfx_kit.mjs",
         "build/tools/test_sfx_library.mjs",
-        "build/tools/test_runtime_sync_liveness.mjs"
+        "build/tools/test_runtime_sync_liveness.mjs",
+        "build/tools/test_shared_rename_retry.mjs"
       ]
     },
     {
@@ -376,7 +377,8 @@
     {
       "path": "build/tools/author_sfx_autoplace.mjs",
       "tests": [
-        "build/tools/test_sfx_autoplace.mjs"
+        "build/tools/test_sfx_autoplace.mjs",
+        "build/tools/test_shared_rename_retry.mjs"
       ]
     },
     {
@@ -983,6 +985,162 @@
       "path": "build/tools/lib/test_timeouts.mjs",
       "tests": [
         "build/tools/test_hardening_harness.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_shared_rename_retry.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_zero_touch_delivery.mjs",
+      "tests": [
+        "build/tools/test_zero_touch_delivery.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/delivery_integrity.mjs",
+      "tests": [
+        "build/tools/test_zero_touch_delivery.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/generate_image_ai33.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/generate_image_pollinations.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/generate_image_agentspace.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/generate_image_codex.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_codex_image_route.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/register_generated_image.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_transparent_image_artifacts.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/prepare_gpt_image_prompt.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/cutout.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/generate_music_ai33.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_music_plan.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/validate_music_plan.mjs",
+      "tests": [
+        "build/tools/test_music_plan.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/author_music_plan.mjs",
+      "tests": [
+        "build/tools/test_music_plan.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/generate_ambience_ai33.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_ambience_generation.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/validate_sfx_plan.mjs",
+      "tests": [
+        "build/tools/test_sfx_autoplace.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/verify_sfx_review.mjs",
+      "tests": [
+        "build/tools/test_sfx_library.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/tts_ai33.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_spoken_text.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/channel_standards.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_channel_standards.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/channel_standards.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_channel_standards.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/episode_diagnosis_bridge.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/image_artifacts.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_transparent_image_artifacts.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/generated_image_route_policy.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_codex_image_route.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/ambience_planner.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_ambience_generation.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/sfx_autoplace.mjs",
+      "tests": [
+        "build/tools/test_shared_rename_retry.mjs",
+        "build/tools/test_sfx_autoplace.mjs"
       ]
     }
   ],

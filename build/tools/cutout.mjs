@@ -9,25 +9,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import sharp from "sharp";
+import {flagValue, renameWithRetry} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("cutout.mjs");
 
 const args = process.argv.slice(2);
 const ROOT = process.cwd();
 const inside = input => { const resolved = path.resolve(ROOT, input); if (resolved === ROOT || !resolved.startsWith(`${ROOT}${path.sep}`)) throw new Error(`cutout path escapes project: ${input}`); return resolved; };
-const inputs = [];
-let outdir = null, keepName = false;
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--outdir") {
-    // DeepSeek sweep fix (2026-08-05): a missing value (flag last, or followed by another flag)
-    // silently consumed the next flag as the dir name, writing output to a bogus "--keep-name"
-    // directory with no error.
-    outdir = args[++i];
-    if (!outdir || outdir.startsWith("--")) { console.error("--outdir requires a directory path argument"); process.exit(2); }
-  }
-  else if (args[i] === "--keep-name") keepName = true;
-  else inputs.push(args[i]);
-}
+const outdir = flagValue(args, "--outdir", null);
+const keepName = args.includes("--keep-name");
+const outdirIndex = args.indexOf("--outdir");
+if (outdirIndex >= 0 && !outdir) { console.error("--outdir requires a directory path argument"); process.exit(2); }
+const inputs = args.filter((arg, index) => arg !== "--keep-name" && arg !== "--outdir" && !(outdirIndex >= 0 && index === outdirIndex + 1));
 if (!inputs.length) { console.error("usage: cutout.mjs <file|dir>... [--outdir d] [--keep-name]"); process.exit(2); }
 
 const files = [];
@@ -139,7 +132,7 @@ for (const file of files) {
       const writeTarget = samePath ? `${out}.${process.pid}.tmp.png` : out;
       execFileSync(process.platform === "win32" ? "npx.cmd" : "npx", ["hyperframes", "remove-background", file, "-o", writeTarget, "--device", "cpu"],
         { stdio: "pipe", timeout: 300000, shell: false });
-      if (samePath) fs.renameSync(writeTarget, out);
+      if (samePath) renameWithRetry(writeTarget, out, {removeSourceOnFailure: true});
       entry.notes.push("remove-background applied");
     } else if (path.resolve(file) !== path.resolve(out)) {
       fs.copyFileSync(file, out);

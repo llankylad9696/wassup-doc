@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { createAi33MusicClient, requireMusicTaskGeneratedAt, requireMusicTaskModel } from "./lib/ai33_music_client.mjs";
 import { resolveAmbienceSource } from "./lib/ambience_planner.mjs";
-import { readJson, writeJson, timestamp } from "./lib/files.mjs";
+import { flagValue, readJson, writeJson, timestamp } from "./lib/files.mjs";
 
 export class AmbiencePromptSafetyError extends Error {
   constructor(code, message, details = {}) {
@@ -240,7 +240,7 @@ export async function generateAmbienceBeds({ root = process.cwd(), episode, plan
 }
 
 export async function runCli(argv = process.argv.slice(2)) {
-  const value = flag => { const index = argv.indexOf(flag); return index >= 0 ? argv[index + 1] : ""; };
+  const value = flag => flagValue(argv, flag);
   const episode = String(value("--episode")).toUpperCase(), planFile = path.resolve(value("--plan") || "build/ambience_plan.json"), outFile = path.resolve(value("--out") || "build/ambience_manifest.json");
   const producerRunId = String(process.env.STAGE_RUN_ID || value("--producer-run-id")), reviewerRunId = String(process.env.AMBIENCE_REVIEW_RUN_ID || value("--reviewer-run-id"));
   if (!producerRunId || !reviewerRunId) throw new AmbienceGenerationError("stage-run-missing", "ambience producer and independent reviewer run ids are required");

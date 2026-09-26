@@ -3,13 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import {createAi33Client} from "./lib/ai33_client.mjs";
 import {loadEnv, credential} from "./lib/env.mjs";
-import {readJson,writeJson,safeName,timestamp} from "./lib/files.mjs";
+import {flagValue,readJson,writeJson,safeName,timestamp} from "./lib/files.mjs";
 import {isTransparentImageArtifact} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {assertApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 
 const ROOT=process.cwd();requireProductionReady(ROOT,"full");
-const args=process.argv.slice(2),value=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:"";};
+const args=process.argv.slice(2),value=name=>flagValue(args,name);
 const packetFile=path.resolve(ROOT,value("--packet"));
 if(!value("--packet")||!fs.existsSync(packetFile)) throw new Error("Usage: npm.cmd run image:generate:ai33 -- --packet build/image_prompts/EP001_b001.json");
 const packet=readJson(packetFile);

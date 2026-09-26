@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import {readJson} from "./files.mjs";
 
 export const TRANSPARENT_IMAGE_SCHEMA_VERSION = 1;
 export const TRANSPARENT_IMAGE_KIND = "transparent-image";
@@ -28,7 +29,7 @@ const asPositiveFraction = (value, fallback) => {
 export function loadTransparentImagePolicy(root = process.cwd()) {
   const file = path.join(root, TRANSPARENT_IMAGE_POLICY_FILE);
   if (!fs.existsSync(file)) throw new Error(`transparent image policy is missing: ${TRANSPARENT_IMAGE_POLICY_FILE}`);
-  const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  const parsed = readJson(file);
   if (parsed.schemaVersion !== TRANSPARENT_IMAGE_SCHEMA_VERSION || parsed.kind !== TRANSPARENT_IMAGE_KIND) {
     throw new Error("transparent image policy has an unsupported schema or kind");
   }

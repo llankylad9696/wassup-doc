@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {flagValue, readJson} from "./lib/files.mjs";
 import {buildChannelStandards, applyStandardsUpdate, competitorSnapshotLearningProposal, validateChannelStandards, verifyLearningProposalEvidence} from "./lib/channel_standards.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {requireStageContext} from "./lib/stage_context.mjs";
@@ -10,7 +11,7 @@ verifyGateIntegrity("channel_standards.mjs");
 requireStageContext("channel_standards.mjs");
 
 const root=process.cwd(),args=process.argv.slice(2);
-const value=name=>{const at=args.indexOf(name);return at<0?"":String(args[at+1]||"");};
+const value=name=>flagValue(args,name);
 const channel=value("--channel");
 if(!channel)throw new Error("usage: npm run channel:standards -- --channel <channel-slug> [--check | --proposal path.json]");
 const output=path.resolve(root,"research","channels",channel,"channel_standards.json");
@@ -26,7 +27,7 @@ const verifySourceEvidence=standard=>{
 };
 if(value("--competitor-snapshot")){
   if(!fs.existsSync(output))throw new Error("channel standards must exist before creating a competitor learning proposal");
-  const current=JSON.parse(fs.readFileSync(output,"utf8"));validateChannelStandards(current);verifySourceEvidence(current);
+  const current=readJson(output);validateChannelStandards(current);verifySourceEvidence(current);
   const snapshotFile=path.resolve(root,value("--competitor-snapshot"));
   if(!snapshotFile.startsWith(path.resolve(root)+path.sep)||!fs.existsSync(snapshotFile))throw new Error("competitor snapshot path must resolve to a file inside the project");
   const snapshotRelative=path.relative(root,snapshotFile).replaceAll("\\","/");
@@ -42,15 +43,15 @@ if(value("--competitor-snapshot")){
 }
 if(value("--proposal")){
   if(!fs.existsSync(output))throw new Error("channel standards must be generated before applying evidence updates");
-  const current=JSON.parse(fs.readFileSync(output,"utf8"));
+  const current=readJson(output);
   validateChannelStandards(current);verifySourceEvidence(current);
   const proposalFile=path.resolve(root,value("--proposal"));
   if(!proposalFile.startsWith(path.resolve(root)+path.sep))throw new Error("proposal path escapes project root");
-  const proposalBytes=fs.readFileSync(proposalFile),proposal=JSON.parse(proposalBytes.toString("utf8"));
+  const proposalBytes=fs.readFileSync(proposalFile),proposal=readJson(proposalFile);
   verifyLearningProposalEvidence(root,proposal);
   const approvalPath=value("--director-approval")?path.resolve(root,value("--director-approval")):null;
   if(approvalPath&&!approvalPath.startsWith(path.resolve(root)+path.sep))throw new Error("director approval path escapes project root");
-  const directorApproval=approvalPath?JSON.parse(fs.readFileSync(approvalPath,"utf8")):null;
+  const directorApproval=approvalPath?readJson(approvalPath):null;
   const result=applyStandardsUpdate(current,proposal,{directorApproval,proposalSha256:crypto.createHash("sha256").update(proposalBytes).digest("hex")});
   const history=path.resolve(root,"research","channels",channel,"standards_history","v"+current.version+".json");
   if(!history.startsWith(path.resolve(root)+path.sep))throw new Error("standards history path escapes project root");
@@ -61,7 +62,7 @@ if(value("--proposal")){
   console.log("Applied evidence-based standards update v"+result.before.version+" -> v"+doc.version+"; "+result.changes.length+" metric(s).");
 }else if(args.includes("--check")){
   if(!fs.existsSync(output))throw new Error("channel standards missing; generate version 1 before checking");
-  doc=JSON.parse(fs.readFileSync(output,"utf8"));
+  doc=readJson(output);
   validateChannelStandards(doc);verifySourceEvidence(doc);
   console.log("CHANNEL STANDARDS CHECK PASS "+channel+" v"+doc.version);
   process.exit(0);

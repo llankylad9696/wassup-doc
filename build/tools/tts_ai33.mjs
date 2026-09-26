@@ -3,13 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {createAi33Client} from "./lib/ai33_client.mjs";
-import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
+import {flagValue, readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {assertSpokenTextAllowed} from "./lib/spoken_text.mjs";
 
 const ROOT=process.cwd();
-const args=process.argv.slice(2);const value=name=>{const i=args.indexOf(name),next=args[i+1];return i>=0&&next!==undefined&&!next.startsWith("--")?next:"";};
+const args=process.argv.slice(2);const value=name=>flagValue(args,name);
 const client=createAi33Client(ROOT);
 if(args.includes("--list-voices")) {
   const query=new URLSearchParams();for(const key of ["provider","language","gender"]) if(value(`--${key}`)) query.set(key,value(`--${key}`));

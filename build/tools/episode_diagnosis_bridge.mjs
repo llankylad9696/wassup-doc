@@ -4,11 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createReasoningAdapter } from "./autopilot.mjs";
+import {flagValue, readJson} from "./lib/files.mjs";
 
-const args=process.argv.slice(2), value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1]}, root=process.cwd();
+const args=process.argv.slice(2), value=name=>flagValue(args,name,null), root=process.cwd();
 const input=value("--findings"), output=value("--output"), mode=value("--mode")||"plan";
 if(!input||!output) throw new Error("episode_diagnosis_bridge requires --findings and --output");
-const findings=JSON.parse(fs.readFileSync(input,"utf8")), workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"),"utf8"));
+const findings=readJson(input), workerPolicy=readJson(path.join(root,"build/config/worker_orchestration.json"));
 const director=workerPolicy.director||{}, model="gpt-5.6-luna", packetJson=JSON.stringify(findings);
 let result={schemaVersion:1,ok:true,mode,usedModel:null,selectedModels:[],packet:input,findings:[],recommendation:"No local Luna executor was available; retain the existing isolated specialist path.",orchestration:{adapter:director.adapter||"codex-router",model:director.model||model,role:director.role||"astra-authorized-local-execution-coordinator",canonicalWriter:director.canonicalWriter===true,writesCanonicalCheckout:director.writesCanonicalCheckout===true,directRepairDefault:director.directRepairDefault===true,delegatesTo:director.delegatesTo||["local-luna-xhigh-specialist","dynamic-opencode-catalog-workers"],freeOnly:director.freeOnly===true,preferZeroCost:director.preferZeroCost===true},degraded:true};
 if(process.env.DIAGNOSIS_DISABLE_LOCAL_LUNA!=="1"){

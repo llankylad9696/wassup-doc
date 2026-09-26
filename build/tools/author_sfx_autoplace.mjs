@@ -6,8 +6,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {renameWithRetry} from "./lib/files.mjs";
-import {flagValue} from "./lib/files.mjs";
+import {flagValue, readJson, renameWithRetry} from "./lib/files.mjs";
 import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { download } from "./lib/http.mjs";
@@ -15,7 +14,7 @@ import { download } from "./lib/http.mjs";
 const ROOT = process.cwd();
 const text = value => String(value ?? "").trim();
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const read = (file, label) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (error) { throw new Error(`${label} is unreadable: ${error.message}`); } };
+const read = (file, label) => { try { return readJson(file); } catch (error) { throw new Error(`${label} is unreadable: ${error.message}`); } };
 const rel = file => path.relative(ROOT, file).replaceAll("\\", "/");
 const inside = file => { const target = path.resolve(ROOT, file); if (target !== ROOT && !target.startsWith(`${ROOT}${path.sep}`)) throw new Error(`SFX library path escapes project: ${file}`); return target; };
 

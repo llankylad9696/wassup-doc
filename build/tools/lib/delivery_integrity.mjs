@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { validateAudioMetrics } from "./audio_qa.mjs";
 import { loadChannelStandards, evaluatePackagingStandards } from "./channel_standards.mjs";
-import {writeJson} from "./files.mjs";
+import {readJson as readSharedJson, writeJson} from "./files.mjs";
 
 export const DELIVERY_FILES = Object.freeze({
   summary:"build/RUN_SUMMARY.md", identity:"build/run_summary_identity.json", route:"build/run_summary_route.json",
@@ -18,7 +18,7 @@ export const fullPath = (root, relative) => {
   return path.join(root, relative);
 };
 export const sha256File = (root, relative) => sha256Buffer(fs.readFileSync(fullPath(root,relative)));
-export const readJson = (root, relative) => JSON.parse(fs.readFileSync(fullPath(root,relative),"utf8"));
+export const readJson = (root, relative) => readSharedJson(fullPath(root,relative));
 export const requireFile = (root, relative) => { if(!fs.existsSync(fullPath(root,relative))) throw new Error(`missing required evidence: ${relative}`); };
 export const binding = (root, relative) => ({path:relative,sha256:sha256File(root,relative)});
 export function assertBinding(root, value, label) {

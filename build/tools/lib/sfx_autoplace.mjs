@@ -7,6 +7,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import {readJson} from "./files.mjs";
 import { loadPersistedAdaptiveContract } from "./adaptive_contract.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./section_boundaries.mjs";
 import { DEFAULT_CUE_RULES, normalizeCues, deriveDefaultCues, deriveSemanticCues, CUE_KINDS, transitionCueRule, alignPeakCue, storyboardSfxTargets } from "./sfx_cues.mjs";
@@ -46,11 +47,11 @@ function beatTiming(beat, index, priorEnd = 0) {
 function readTranscript(value, root = process.cwd(), episode = "") {
   if (value && typeof value === "object") return value;
   if (typeof value === "string" && fs.existsSync(path.resolve(root, value))) {
-    try { return JSON.parse(fs.readFileSync(path.resolve(root, value), "utf8")); } catch { return null; }
+    try { return readJson(path.resolve(root, value)); } catch { return null; }
   }
   if (episode) {
     const file = path.join(root, "videos", episode, "build", "transcript", "audio.json");
-    if (fs.existsSync(file)) { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } }
+    try { return readJson(file); } catch { return null; }
   }
   return null;
 }
@@ -344,7 +345,7 @@ function generatedRow(cue, beat, query, duckDb) {
 /** Build a validator-compatible deterministic S20 plan from beat-relative cues. */
 export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, renderOutputs = null, transcript = null, narration = null, look = {}, library = null, ownedLibrary = null, root = process.cwd(), durationSec = null, sectionEmotionPlan = null, sectionSoundPolicy = null, audioEventPolicy = null, adaptiveContract = null, ...options } = {}) {
   const rows = Array.isArray(beats) ? beats : [];
-  const resolvedLibrary = library || ownedLibrary || (() => { try { return JSON.parse(fs.readFileSync(path.join(root, "production", "OWNED_SFX_LIBRARY.json"), "utf8")); } catch { return null; } })();
+  const resolvedLibrary = library || ownedLibrary || (() => { try { return readJson(path.join(root, "production", "OWNED_SFX_LIBRARY.json")); } catch { return null; } })();
   const soundPolicy = sectionSoundPolicy || {}, eventPolicy = audioEventPolicy || {}, ceilings = eventPolicy.ceilings || {}, quietRules = soundPolicy.sfxRules || {};
   const sfxEnabled = options.sfxEnabled !== false && look?.sfxEnabled !== false && !(Array.isArray(look?.sfxPalette) && look.sfxPalette.length === 0);
   const highEnergyMax = Number(ceilings.totalEventsPerMinuteHighEnergyMax ?? 8);

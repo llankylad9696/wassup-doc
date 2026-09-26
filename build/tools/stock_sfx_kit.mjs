@@ -18,13 +18,13 @@ import { download } from "./lib/http.mjs";
 import { normalizeLicense } from "./lib/review.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { CUE_KINDS } from "./lib/sfx_cues.mjs";
-import { writeJson as atomicWriteJson } from "./lib/files.mjs";
+import { flagValue, readJson, writeJson as atomicWriteJson } from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const text = value => String(value ?? "").trim();
 const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const safe = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sfx";
-const json = file => JSON.parse(fs.readFileSync(file, "utf8"));
+const json = file => readJson(file);
 const rel = (root, file) => path.relative(root, file).replaceAll("\\", "/");
 const writeJson = atomicWriteJson;
 
@@ -161,7 +161,7 @@ export async function stockSfxKit({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2); const value = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : ""; };
+  const args = process.argv.slice(2); const value = flag => flagValue(args, flag);
   const result = await stockSfxKit({ root: ROOT, channelId: value("--channel"), variants: value("--variants") || 2, kinds: value("--kinds"), allowCcBy: args.includes("--allow-cc-by"), dryRun: args.includes("--dry-run") });
   console.log(JSON.stringify(result, null, 2));
 }

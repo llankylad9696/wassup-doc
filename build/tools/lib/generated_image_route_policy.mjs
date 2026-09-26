@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {readJson} from "./files.mjs";
 
 export const APPROVED_IMAGE_MODELS = Object.freeze(["gpt-image-2.5-flare", "gpt-image-2"]);
 export const APPROVED_IMAGE_ROUTES = Object.freeze(["agent-space-api", "codex-in-house"]);
@@ -71,7 +72,7 @@ function readHealth(root, healthFile = IMAGE_ROUTE_HEALTH_FILE) {
   const file = path.resolve(root, healthFile);
   if (!fs.existsSync(file)) return {schemaVersion: 1, routes: {}};
   try {
-    const value = JSON.parse(fs.readFileSync(file, "utf8"));
+    const value = readJson(file);
     return value && typeof value === "object" ? value : {schemaVersion: 1, routes: {}};
   } catch {
     return {schemaVersion: 1, routes: {}};
