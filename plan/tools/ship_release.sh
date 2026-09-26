@@ -42,6 +42,12 @@ if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   say "reusing existing release $tag"
   relcommit="$(git -C "$root" rev-parse "$tag^{commit}")"
 else
+  # Fast gate first (1-3 min): affected tests since the last shipped release plus the repo-wide scanners, in
+  # parallel. engine:release reports NEW failures only after 15-20 min (a release was lost that way 2026-09-26).
+  say "preship check"
+  PRESHIP_ROOT="$rel" bash "$root/plan/tools/preship_check.sh" > "$root/.tmp/preship.log" 2>&1 || { tail -25 "$root/.tmp/preship.log"; say "preship FAILED (release not started)"; exit 7; }
+  say "$(grep '^preship: ' "$root/.tmp/preship.log" | tail -2 | tr '
+' ' ')"
   say "engine:release at ${head:0:7}"
   (cd "$rel" && npm.cmd run engine:release > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
   # The release is pinned to the commit it tested: the evidence is committed on top of that commit inside
