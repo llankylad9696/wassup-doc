@@ -20,6 +20,11 @@ export function globPathMatches(pattern, relative) {
       expression += "[^/]*";
     } else if (char === "?") {
       expression += "[^/]";
+    } else if (char === "[" && /^[[A-Za-z0-9-]+]/.test(normalizedPattern.slice(index))) {
+      // Simple character class such as [0-9] (same meaning as in .gitignore and git pathspecs).
+      const close = normalizedPattern.indexOf("]", index);
+      expression += normalizedPattern.slice(index, close + 1);
+      index = close;
     } else {
       expression += char.replace(/[|\\{}()[\]^$+?.]/g, "\\$&");
     }

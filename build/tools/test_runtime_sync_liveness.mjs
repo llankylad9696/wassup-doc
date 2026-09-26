@@ -8,6 +8,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {ownerProcessAlive, supervisorLeaseLive, statusEntries} from "./lib/channel_runtime_state.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
+import {globPathMatches} from "./lib/engine_tree.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-sync-liveness-"));
 try {
@@ -47,6 +48,16 @@ try {
     assert.equal(fs.existsSync(to), true, "a transient EPERM rename lock is retried");
     fs.renameSync = () => { throw Object.assign(new Error("gone"), {code: "ENOENT"}); };
     try { assert.throws(() => renameWithRetry(from, to, {baseDelayMs: 1}), /gone/, "a non-transient rename error is not retried"); } finally { fs.renameSync = real; }
+  }
+  // Episode folders are runtime state; [0-9] keeps EPISODE_TEMPLATE engine-owned.
+  assert.equal(globPathMatches("scripts/EP[0-9]*/**", "scripts/EP001/script.md"), true);
+  assert.equal(globPathMatches("scripts/EP[0-9]*/**", "scripts/EPISODE_TEMPLATE/README.md"), false);
+  {
+    const real = fs.renameSync, from = path.join(dir, "leak.tmp");
+    fs.writeFileSync(from, "{}");
+    fs.renameSync = () => { throw Object.assign(new Error("locked"), {code: "EPERM"}); };
+    try { assert.throws(() => renameWithRetry(from, path.join(dir, "leak.json"), {attempts: 2, baseDelayMs: 1, removeSourceOnFailure: true}), /locked/); } finally { fs.renameSync = real; }
+    assert.equal(fs.existsSync(from), false, "a temp file is removed when its rename finally fails");
   }
 } finally {
   fs.rmSync(dir, {recursive: true, force: true});

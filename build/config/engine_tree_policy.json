@@ -49,7 +49,9 @@
     "build/analytics/**",
     "build/briefing_ack.json",
     "build/drafts/**",
-    "production/inbox/*/**"
+    "production/inbox/*/**",
+    "scripts/EP[0-9]*/**",
+    "videos/EP[0-9]*/**"
   ],
   "releaseArtifactPaths": [
     "build/releases/**"

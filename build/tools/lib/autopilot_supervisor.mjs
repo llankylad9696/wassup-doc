@@ -1314,7 +1314,7 @@ const atomicJson = (file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  renameWithRetry(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
 };
 
 // Rebind the exact targeted-source review frontier to the current projected candidate batch.
@@ -2067,7 +2067,7 @@ export function validateArtifactProposal({root,task,result}) {
   for (const artifact of proposal.artifacts) atomicText(path.join(root,artifact.path),artifact.content);
   return {ok:true};
 }
-function atomicText(file,value) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,value); renameWithRetry(tmp,file); }
+function atomicText(file,value) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,value); renameWithRetry(tmp,file,{removeSourceOnFailure:true}); }
 // Generic package exit codes have no canonical provider-retry evidence path. Stage-runner
 // failures record an exit/error but no provider-specific authority, so they fail closed.
 const PROCESS_CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV"]);

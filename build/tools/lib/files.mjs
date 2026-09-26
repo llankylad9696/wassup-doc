@@ -8,11 +8,15 @@ export const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 // the destination or temp file open. That is transient: retry with short backoff instead of failing a
 // stage (Video 1's S02 cursor refresh died on exactly this, 2026-09-26). Other errors fail immediately.
 const TRANSIENT_RENAME = new Set(["EPERM", "EACCES", "EBUSY"]);
-export function renameWithRetry(from, to, {attempts = 8, baseDelayMs = 25} = {}) {
+// removeSourceOnFailure: the source is a private temp file; never leave it behind when the rename finally fails.
+export function renameWithRetry(from, to, {attempts = 8, baseDelayMs = 25, removeSourceOnFailure = false} = {}) {
   for (let attempt = 1; ; attempt += 1) {
     try { fs.renameSync(from, to); return; }
     catch (error) {
-      if (!TRANSIENT_RENAME.has(error?.code) || attempt >= attempts) throw error;
+      if (!TRANSIENT_RENAME.has(error?.code) || attempt >= attempts) {
+        if (removeSourceOnFailure) try { fs.rmSync(from, {force: true}); } catch {}
+        throw error;
+      }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, baseDelayMs * 2 ** (attempt - 1));
     }
   }
@@ -31,7 +35,7 @@ export function writeJson(file, value) {
   // per call means no two writes ever contend for the same path, regardless of timing.
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
-  renameWithRetry(tmp, file);
+  renameWithRetry(tmp, file, {removeSourceOnFailure: true});
 }
 
 export function safeName(value) {
