@@ -140,6 +140,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/stage_input_fingerprint.mjs",
   "build/tools/lib/job_store.mjs",
   "build/tools/lib/channel_research.mjs",
+  "build/tools/lib/asr_timing.mjs",
+  "build/tools/test_asr_timing.mjs",
   "build/tools/supervisor_probe.mjs",
   "build/tools/test_agent_space_route.mjs",
   "build/tools/test_affected_tests_pool.mjs",

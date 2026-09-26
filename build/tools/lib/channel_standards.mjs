@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {readJson} from "./files.mjs";
+import {spokenAtSec, transcriptWords} from "./asr_timing.mjs";
 
 const hash = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const words = text => String(text || "").toLowerCase().match(/[a-z0-9]+(?:['’-][a-z0-9]+)*/g) || [];
@@ -250,7 +251,11 @@ const marker = row => row.chapterStart===true||row.sectionStart===true||row.isSe
 const roles = rows => rows.filter(marker).map(row=>String(row.sectionRole||row.role||row.kind||row.id||"section").toLowerCase());
 const metadata = doc => doc.channelStandards||doc.standards||{};
 
-export function evaluateScriptStandards({standards,scriptText="",narrationText="",beatsDoc={},sourcesDoc={},title="",deferMeasuredWpm=true,deferPackaging=false}={}) {
+// An explicit next-episode cue spoken in the final beat is an ending tease even when the author did not flag it
+// (Video 1's recorded ending "In the next story, we follow another American river..." was reported absent, 2026-09-26).
+const NEXT_EPISODE_CUE=/\b(?:in|on)\s+(?:the|our)\s+next\s+(?:story|episode|video|film|chapter)\b|\bnext\s+(?:time|week)\s+(?:we|on)\b|\bcoming\s+up\s+next\b/i;
+export function evaluateScriptStandards({standards,scriptText="",narrationText="",beatsDoc={},sourcesDoc={},title="",deferMeasuredWpm=true,deferPackaging=false,transcript=null}={}) {
+  const spokenWords=transcript?transcriptWords(transcript):[];
   const beats=Array.isArray(beatsDoc)?beatsDoc:beatsDoc.beats||[],meta=metadata(beatsDoc),hook=meta.hook||beatsDoc.hook||{};
   const hookBeats=beats.filter(row=>/hook|cold.open/i.test(String(row.section||row.sectionName||row.role||""))),opening=hookBeats.length?hookBeats:beats.slice(0,3);
   const hookText=opening.map(row=>row.narration||"").join(" "),spoken=narrationText||beats.map(row=>row.narration||"").join(" ");
@@ -261,7 +266,9 @@ export function evaluateScriptStandards({standards,scriptText="",narrationText="
   const sourceIds=new Set((sourcesDoc.sources||[]).map(row=>row.id)),covered=factual.filter(row=>row.sourceIds?.length&&row.sourceIds.every(id=>sourceIds.has(id)));
   const loops=meta.openLoops||beatsDoc.openLoops||[],index=new Map(beats.map((row,i)=>[String(row.id),i]));
   const closed=loops.filter(row=>{const from=index.get(String(row.openBeatId||row.openedAtBeatId)),to=index.get(String(row.payoffBeatId||row.closedAtBeatId));return Number.isInteger(from)&&Number.isInteger(to)&&to>from;});
-  const times=(meta.rehooks||beats.filter(row=>row.rehook).map(row=>({beatId:row.id}))).map(row=>Number.isFinite(Number(row.timeSec))?Number(row.timeSec):index.has(String(row.beatId))?beats.slice(0,index.get(String(row.beatId))).reduce((sum,item)=>sum+Number(item.approxDurationSec||0),0):null).filter(Number.isFinite).sort((a,b)=>a-b); // declaration order must not change the measured gap
+  const beatStart=row=>index.has(String(row.beatId))?beats.slice(0,index.get(String(row.beatId))).reduce((sum,item)=>sum+Number(item.approxDurationSec||0),0):null;
+  // Spoken time of the anchor when the S05 transcript is supplied (beat-start timing overstated gaps); else beat start.
+  const times=(meta.rehooks||beats.filter(row=>row.rehook).map(row=>({beatId:row.id}))).map(row=>Number.isFinite(Number(row.timeSec))?Number(row.timeSec):(spokenWords.length&&row.anchor&&spokenAtSec(spokenWords,row.anchor,{fromSec:Math.max(0,(beatStart(row)??0)-120)})!=null)?spokenAtSec(spokenWords,row.anchor,{fromSec:Math.max(0,(beatStart(row)??0)-120)}):index.has(String(row.beatId))?beats.slice(0,index.get(String(row.beatId))).reduce((sum,item)=>sum+Number(item.approxDurationSec||0),0):null).filter(Number.isFinite).sort((a,b)=>a-b); // declaration order must not change the measured gap
   const gap=times.length>1?Math.max(...times.slice(1).map((value,i)=>value-times[i])):null;
   const payoffId=meta.firstMechanismPayoffBeatId||beatsDoc.firstMechanismPayoffBeatId,payoffIndex=index.get(String(payoffId||""));
   const payoff=Number.isInteger(payoffIndex)?beats.slice(0,payoffIndex).reduce((sum,row)=>sum+Number(row.approxDurationSec||0),0):Number(beatsDoc.firstMechanismPayoffSec);
@@ -277,7 +284,7 @@ export function evaluateScriptStandards({standards,scriptText="",narrationText="
     "script.sentenceLengthMedianWords":percentile(sentenceSizes,.5),"script.sentenceLengthMaxWords":sentenceSizes.length?Math.max(...sentenceSizes):null,
     "script.spokenWpm":Number.isFinite(fullRead)?fullRead:null,"script.numbersAsNumerals":(spoken.match(/\b\d+(?:[.,]\d+)?\b/g)||[]).length,
     "script.verifiedClaimCoverage":factual.length?covered.length/factual.length:0,
-    "script.endingTeasePresent":meta.ending?.nextEpisodeTeaseBeatId||meta.ending?.teaseBeatId||beats.at(-1)?.nextEpisodeTease?1:0,
+    "script.endingTeasePresent":meta.ending?.nextEpisodeTeaseBeatId||meta.ending?.teaseBeatId||beats.at(-1)?.nextEpisodeTease||NEXT_EPISODE_CUE.test(String(beats.at(-1)?.narration||""))?1:0,
     "packaging.titleLengthChars":title?String(title).length:null,
     "packaging.titleFormulaConformance":titleFormulaMatch(title)?1:0,
     "packaging.thumbnailConceptCoverage":Number(meta.packaging?.thumbnailConceptCoverage??NaN),

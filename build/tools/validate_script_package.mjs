@@ -380,7 +380,10 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     const standards = loadChannelStandards(root, profile, {required: Boolean(profile.channel_id)});
     if (standards) {
       const title = (scriptText.match(/^\s*(?:video\s+)?title\s*:\s*(.+)$/im) || scriptText.match(/^#\s+(.+)$/m) || [])[1]?.trim() || "";
-      const checked = evaluateScriptStandards({standards, scriptText, narrationText, beatsDoc: beats, sourcesDoc: sources, title, deferMeasuredWpm: true, deferPackaging:true});
+      // The S05 transcript times re-hook anchors where they are actually spoken (beat starts overstated gaps).
+      let transcript = null;
+      try { transcript = readJson(path.join(root, "videos", normalizedEpisode, "build", "transcript", "audio.json")); } catch {}
+      const checked = evaluateScriptStandards({standards, scriptText, narrationText, beatsDoc: beats, sourcesDoc: sources, title, deferMeasuredWpm: true, deferPackaging:true, transcript});
       const inputFiles=["script.md","narration.txt","beats.json","sources.json"].map(name=>[`scripts/${normalizedEpisode}/${name}`,path.join(dir,name)]);
       const inputHashes=Object.fromEntries(inputFiles.map(([relative,file])=>[relative,crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")]));
       inputHashes[standards.__file]=standards.__sha256;

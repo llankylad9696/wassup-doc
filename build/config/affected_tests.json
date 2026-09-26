@@ -322,6 +322,14 @@
       ]
     },
     {
+      "path": "build/tools/lib/asr_timing.mjs",
+      "tests": [
+        "build/tools/test_asr_timing.mjs",
+        "build/tools/test_channel_standards.mjs",
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/channel_research.mjs",
       "tests": [
         "build/tools/test_w82_leases.mjs",
