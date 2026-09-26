@@ -8,10 +8,18 @@
 #   An existing annotated release tag for the current engine tree hash is reused (no rebuild).
 #   --restart-only: only (re)start the channel autopilot watcher (e.g. after publishing a job revision).
 set -euo pipefail
+# Run from a private snapshot: bash reads a script incrementally, so editing this file while a ship runs corrupted
+# the running ship (2026-09-26). The snapshot makes mid-run edits harmless; SHIP_ROOT keeps paths anchored.
+if [ -z "${SHIP_SNAPSHOT:-}" ]; then
+  export SHIP_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+  snap="$(mktemp "${TMPDIR:-/tmp}/ship_release.XXXXXX.sh")"; cp "$0" "$snap"
+  SHIP_SNAPSHOT="$snap" exec bash "$snap" "$@"
+fi
+trap 'rm -f "$SHIP_SNAPSHOT"' EXIT
 slug="${1:?channel slug}"; episode="${2:?episode}"; shift 2
 restart=1; only_restart=0
 for a in "$@"; do case "$a" in --no-restart) restart=0 ;; --reuse-release) ;; --restart-only) only_restart=1 ;; esac; done
-root="$(cd "$(dirname "$0")/../.." && pwd)"
+root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 rel="$root/.worktrees/ENG-rel"
 channel="$(cd "$root/../channels/$slug" && pwd)"
 export PRODUCTION_AGENT=agent
@@ -48,6 +56,11 @@ else
   PRESHIP_ROOT="$rel" bash "$root/plan/tools/preship_check.sh" > "$root/.tmp/preship.log" 2>&1 || { tail -25 "$root/.tmp/preship.log"; say "preship FAILED (release not started)"; exit 7; }
   say "$(grep '^preship: ' "$root/.tmp/preship.log" | tail -2 | tr '
 ' ' ')"
+  # What the candidate engine's supervisor would do with the live jobs (read-only). A job that would stay idle is a
+  # behaviour defect a green suite cannot show (2026-09-26: two releases shipped before the job was claimable).
+  probe="$(cd "$channel" && node "$rel/build/tools/supervisor_probe.mjs" 2>&1)"; say "$(echo "$probe" | tr '
+' ' ' | cut -c1-300)"
+  if echo "$probe" | grep -q "would stay idle" && [ "${SHIP_ALLOW_IDLE:-0}" != 1 ]; then say "probe: a live job would stay idle under this engine (set SHIP_ALLOW_IDLE=1 if intended)"; exit 8; fi
   say "engine:release at ${head:0:7}"
   (cd "$rel" && npm.cmd run engine:release > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
   # The release is pinned to the commit it tested: the evidence is committed on top of that commit inside
