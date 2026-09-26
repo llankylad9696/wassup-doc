@@ -100,7 +100,11 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
   const stakeBeat = exactAnchorBeat(beats, declaration.hook.stakePhrase, "hook stake");
   if (contradictionBeat.id !== stakeBeat.id) throw new Error("director structure hook contradiction and stake bind to different authored beats");
   const hookBeat = contradictionBeat;
-  const promiseBeat = exactAnchorBeat(beats, declaration.hook.promisePhrase, "hook promise");
+  // The promise is spoken by default; a director may bind it to the TITLE instead (the channel standard
+  // measures promise-to-title overlap), in which case no narration span is required.
+  const promiseToTitle = declaration.hook.promiseBindsTo === "title";
+  if (declaration.hook.promiseBindsTo && !promiseToTitle) throw new Error("director structure promiseBindsTo must be \"title\" when present");
+  const promiseBeat = promiseToTitle ? {id: null} : exactAnchorBeat(beats, declaration.hook.promisePhrase, "hook promise");
   const payoff = exactAnchorBeat(beats, declaration.firstMechanismPayoff.anchor, "first mechanism payoff");
   const rehooks = declaration.rehooks.map((row, index) => ({anchor: row.anchor, beatId: exactAnchorBeat(beats, row.anchor, `re-hook ${index + 1}`).id}));
   const openLoops = declaration.openLoops.map((row, index) => ({
@@ -116,7 +120,7 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
   if (priorHook.promisePhrase && !sameAnchor(priorHook.promisePhrase, declaration.hook.promisePhrase)) throw new Error("authored hook promise contradicts director structure declaration");
   if (priorHook.beatId && priorHook.beatId !== hookBeat.id) throw new Error("authored hook beat contradicts director structure declaration");
   if (priorStandards.promisePhrase && !sameAnchor(priorStandards.promisePhrase, declaration.hook.promisePhrase)) throw new Error("authored promisePhrase contradicts director structure declaration");
-  if (priorStandards.promiseBeatId && priorStandards.promiseBeatId !== promiseBeat.id) throw new Error("authored promise beat contradicts director structure declaration");
+  if (priorStandards.promiseBeatId && !promiseToTitle && priorStandards.promiseBeatId !== promiseBeat.id) throw new Error("authored promise beat contradicts director structure declaration");
   if (priorStandards.firstMechanismPayoffAnchor && !sameAnchor(priorStandards.firstMechanismPayoffAnchor, declaration.firstMechanismPayoff.anchor)) throw new Error("authored first mechanism payoff anchor contradicts director structure declaration");
   if (priorStandards.firstMechanismPayoffBeatId && priorStandards.firstMechanismPayoffBeatId !== payoff.id) throw new Error("authored first mechanism payoff contradicts director structure declaration");
   const priorRehooks = priorStandards.rehooks;
@@ -130,7 +134,7 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
   const sectionStarts = beats.filter(beat => beat.sectionStart === true || beat.chapterStart === true || beat.isSectionStart === true);
   const headings = String(fs.readFileSync(path.join(root, "scripts", episode, "script.md"), "utf8")).split(/\r?\n/).filter(line => /^#{2,6}\s/.test(line));
   if (sectionStarts.length !== headings.length) throw new Error(`director structure section binding contradicts authored beats: ${headings.length} headings but ${sectionStarts.length} section starts`);
-  const anchorBeatIds = [hookBeat.id, promiseBeat.id, payoff.id, ...rehooks.map(row => row.beatId), ...openLoops.flatMap(row => [row.openBeatId, row.payoffBeatId])];
+  const anchorBeatIds = [hookBeat.id, ...(promiseToTitle ? [] : [promiseBeat.id]), payoff.id, ...rehooks.map(row => row.beatId), ...openLoops.flatMap(row => [row.openBeatId, row.payoffBeatId])];
   if (anchorBeatIds.some(id => !id)) throw new Error("director structure could not bind all anchors to authored beat IDs");
   const channelStandards = {
     ...(beatsDoc.channelStandards || beatsDoc.standards || {}),
@@ -143,6 +147,7 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
     },
     promisePhrase: declaration.hook.promisePhrase,
     promiseBeatId: promiseBeat.id,
+    ...(promiseToTitle ? {promiseBindsTo: "title"} : {}),
     firstMechanismPayoffAnchor: declaration.firstMechanismPayoff.anchor,
     firstMechanismPayoffBeatId: payoff.id,
     rehooks,

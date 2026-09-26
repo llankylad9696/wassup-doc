@@ -5,7 +5,8 @@
   "hook": {
     "physicalContradictionPhrase": "The concrete still holds",
     "stakePhrase": "the lake that drives its power has retreated",
-    "promisePhrase": "Hoover Dam running out of water"
+    "promisePhrase": "Hoover Dam running out of water",
+    "promiseBindsTo": "title"
   },
   "firstMechanismPayoff": {
     "anchor": "There were four diversion tunnels."

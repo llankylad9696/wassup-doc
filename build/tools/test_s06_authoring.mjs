@@ -144,6 +144,9 @@ try{
   const missingPromise=JSON.parse(JSON.stringify(declared));missingPromise.hook.promisePhrase="A promise the script never speaks";
   fs.writeFileSync(directorStructureFile,JSON.stringify(missingPromise,null,2));
   assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:boundBeats,profile:sourceProfile}),/hook promise anchor must bind to exactly one authored narration span/,"an unbound director promise fails closed");
+  const titlePromise=JSON.parse(JSON.stringify(declared));titlePromise.hook.promiseBindsTo="title";
+  fs.writeFileSync(directorStructureFile,JSON.stringify(titlePromise,null,2));
+  assert.equal(bindDirectorStructure({root:tempRoot,episode,beatsDoc:boundBeats,profile:sourceProfile}).beatsDoc.channelStandards.promiseBindsTo,"title","a director may bind the promise to the title instead of narration");
   fs.writeFileSync(directorStructureFile,JSON.stringify(declared,null,2));
   const contradictory=JSON.parse(JSON.stringify(boundBeats));contradictory.channelStandards.rehooks.reverse();
   assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:contradictory,profile:sourceProfile}),/re-hook anchors contradict/,"contradictory authored re-hook metadata fails closed");
