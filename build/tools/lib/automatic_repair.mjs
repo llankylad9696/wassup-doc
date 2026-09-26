@@ -204,9 +204,13 @@ export function validateRepairReport(report) {
   return {ok: true};
 }
 
+// One eligibility rule for a post-release repair retry (claim filter, resume path and markRepairRetry used to carry
+// three copies). A pending order counts: no repair-lane dispatcher runs in production.
+export const repairRetryEligibleStatus = queue => ["awaiting-engine-release", "pending"].includes(queue?.status) && !queue?.retry?.attempted;
+
 export function markRepairRetry({root = process.cwd(), job, queue, adoptedRelease, now = new Date()} = {}) {
   if (!job?.episode || !queue?.repairId || !adoptedRelease?.engineTreeHash) return {ok: false, reason: "repair retry identity is incomplete"};
-  if (!["awaiting-engine-release", "pending"].includes(queue.status) || queue.retry?.attempted) return {ok: false, reason: "repair is not eligible for a first post-release retry"};
+  if (!repairRetryEligibleStatus(queue)) return {ok: false, reason: "repair is not eligible for a first post-release retry"};
   if (queue.repairId !== job.state?.failure?.repairId || queue.failureFingerprint !== job.state?.failure?.repairFingerprint) return {ok: false, reason: "job failure does not match the queued repair"};
   if (adoptedRelease.engineTreeHash === queue.engineTreeHash) return {ok: false, reason: "engine release tree hash has not changed"};
   // No repair-lane dispatcher runs in production: a still-pending order would park the job forever (Video 1 S06,

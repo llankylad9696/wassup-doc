@@ -16,7 +16,7 @@ import {changedFingerprintPaths, committedInputChangesAfterFailure, computeStage
 import {validateJobRevisionInputs, validateStructureDeclarationFile, validateTranscriptAudioBinding, revisionSpeechConfig} from "./job_revision.mjs";
 import {validateSotManifest} from "./sot_phase_b.mjs";
 import {dependencyFingerprint, environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError} from "./failure_policy.mjs";
-import {adoptedEngineRelease, markRepairRetry, readRepairQueue, writeAutomaticRepairOrder} from "./automatic_repair.mjs";
+import {adoptedEngineRelease, markRepairRetry, readRepairQueue, writeAutomaticRepairOrder, repairRetryEligibleStatus} from "./automatic_repair.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
@@ -5182,7 +5182,7 @@ export class AutopilotSupervisor {
     if (state.status !== "blocked-engine-defect-repair-pending" || !failure.repairId) return null;
     const queue = readRepairQueue(this.root).find(row => row.repairId === failure.repairId);
     if (!queue) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: "repair queue record is missing"};
-    if (!["awaiting-engine-release", "pending"].includes(queue.status)) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: `repair lane is ${queue.status}; a completed W68 repair report is required`};
+    if (!repairRetryEligibleStatus(queue)) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: `repair lane is ${queue.status}; a completed W68 repair report is required`};
     const release = adoptedEngineRelease(this.root);
     if (!release || release.engineTreeHash === queue.engineTreeHash) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: "a newer validated engine release/tree hash must be adopted"};
     const retry = markRepairRetry({root: this.root, job, queue, adoptedRelease: release, now: new Date(this.now())});
@@ -5822,7 +5822,7 @@ export class AutopilotSupervisor {
           }
           if (state.status === "blocked-engine-defect-repair-pending") {
             const queue = readRepairQueue(this.root).find(row => row.repairId === failure.repairId);
-            const release = queue?.status === "awaiting-engine-release" ? adoptedEngineRelease(this.root) : null;
+            const release = repairRetryEligibleStatus(queue) ? adoptedEngineRelease(this.root) : null;
             if (!release || release.engineTreeHash === queue.engineTreeHash) return false;
           }
           if (state.status === "blocked-transient-circuit") {
