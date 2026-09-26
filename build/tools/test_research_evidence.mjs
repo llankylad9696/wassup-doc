@@ -39,7 +39,7 @@ const claimsLedger = {
   }],
 };
 const sourcesLedger = {
-  schema: "claim-ledger.v1",
+  schema: "source-register.v1", // the real channel sources schema (Video 1 merge failed on the wrong one, 2026-09-27)
   topic: "fixture research",
   access_date: "2026-09-25",
   source_tier_guide: "Tier 1 means primary or official institutional sources.",

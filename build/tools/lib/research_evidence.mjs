@@ -155,8 +155,8 @@ async function fetchResearchPage(url, fetchImpl) {
 }
 
 function assertExistingLedgers(claimsLedger, sourcesLedger) {
-  if (!isObject(claimsLedger) || claimsLedger.schema !== "claim-ledger.v1" || !Array.isArray(claimsLedger.claims) || !isObject(claimsLedger.status_definitions) || !isObject(sourcesLedger) || sourcesLedger.schema !== "claim-ledger.v1" || !Array.isArray(sourcesLedger.sources))
-    throw new ResearchDeltaError("channel research ledgers must use claim-ledger.v1 and contain claims[] / sources[]");
+  if (!isObject(claimsLedger) || claimsLedger.schema !== "claim-ledger.v1" || !Array.isArray(claimsLedger.claims) || !isObject(claimsLedger.status_definitions) || !isObject(sourcesLedger) || sourcesLedger.schema !== "source-register.v1" || !Array.isArray(sourcesLedger.sources))
+    throw new ResearchDeltaError("channel research ledgers must be claim-ledger.v1 (claims[]) and source-register.v1 (sources[])");
   for (const status of STATUSES) if (!nonEmpty(claimsLedger.status_definitions[status])) throw new ResearchDeltaError(`claim ledger has no definition for status ${status}`);
   const claimById = new Map(), sourceById = new Map(), sourceByUrl = new Map();
   for (const claim of claimsLedger.claims) {
