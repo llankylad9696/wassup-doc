@@ -128,8 +128,18 @@ try{
   put(`scripts/${episode}/pronunciations.json`,{schemaVersion:1,locale:"en-GB",entries:[{term:"Hoover Dam",pronunciation:"HOO-ver dam",locale:"en-GB"},{term:"Hualapai",pronunciation:"wah-lah-pie",locale:"en-GB"},{term:"Atchafalaya",pronunciation:"uh-CHAFF-uh-LIE-uh",locale:"en-GB"},{term:"NASA",pronunciation:"NASS-uh",locale:"en-GB"},{term:"USGS",pronunciation:"U S G S",locale:"en-GB"}]});
   const title=(scriptText.match(/^#\s+(.+)$/m)||[])[1]||"How America Built Hoover Dam";
   put(`metadata/${episode}/youtube.md`,`# ${title}\n\nA sourced history of Hoover Dam, Lake Mead, and the Colorado River.\n`);
+  const omittedSectionFlags=JSON.parse(JSON.stringify(beatRows));
+  for(const beat of omittedSectionFlags){delete beat.sectionStart;delete beat.sectionTitle;delete beat.chapterStart;delete beat.isSectionStart;}
+  const defaultFalseSections=JSON.parse(JSON.stringify(omittedSectionFlags));
+  for(const beat of defaultFalseSections)beat.sectionStart=false;
+  const falseDefaultsBinding=bindDirectorStructure({root:tempRoot,episode,beatsDoc:{schemaVersion:1,episode,beats:defaultFalseSections},profile:sourceProfile});
+  assert.deepEqual(falseDefaultsBinding.beatsDoc.beats.filter(beat=>beat.sectionStart).map(beat=>beat.sectionTitle),rows.filter(row=>row.sectionStart).map(row=>row.sectionRole),"all-false author defaults are treated as omitted starts and derived from script headings");
+  put(`scripts/${episode}/beats.json`,{schemaVersion:1,episode,beats:omittedSectionFlags,channelStandards:{ending:{nextEpisodeTeaseBeatId:omittedSectionFlags.at(-1)?.id}}});
   const manifest=writeScriptAuthoringManifest({root:tempRoot,episode});
   const boundBeats=JSON.parse(fs.readFileSync(path.join(tempRoot,"scripts",episode,"beats.json"),"utf8")), declared=JSON.parse(fs.readFileSync(directorStructureFile,"utf8"));
+  const expectedSections=rows.flatMap((row,index)=>row.sectionStart?[{id:beatRows[index].id,title:row.sectionRole}]:[]);
+  assert.deepEqual(boundBeats.beats.filter(beat=>beat.sectionStart).map(beat=>({id:beat.id,title:beat.sectionTitle})),expectedSections,"S06 bind derives heading section starts and titles when the author omitted them");
+  assert.equal(boundBeats.beats.every(beat=>typeof beat.sectionStart==="boolean"),true,"S06 bind materializes sectionStart on every beat");
   assert.equal(boundBeats.directorStructure.path,`${researchRel}/script/structure.json`,"director declaration is hash-bound into S06 beat output");
   assert.equal(boundBeats.channelStandards.rehooks.length,declared.rehooks.length,"all director re-hooks bind exactly");
   assert.equal(boundBeats.channelStandards.openLoops.length,declared.openLoops.length,"all director open-loop pairs bind exactly");
@@ -142,6 +152,11 @@ try{
   assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:promiseConflict,profile:sourceProfile}),/promise beat contradicts/,"a conflicting authored promise beat fails closed");
   const payoffConflict=JSON.parse(JSON.stringify(boundBeats));payoffConflict.channelStandards.firstMechanismPayoffAnchor="another anchor";
   assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:payoffConflict,profile:sourceProfile}),/payoff anchor contradicts/,"a conflicting authored payoff anchor fails closed");
+  const sectionConflict=JSON.parse(JSON.stringify(boundBeats)),sectionStartIndex=sectionConflict.beats.findIndex(beat=>beat.sectionStart),wrongSectionIndex=sectionConflict.beats.findIndex(beat=>!beat.sectionStart);
+  sectionConflict.beats[sectionStartIndex].sectionStart=false;sectionConflict.beats[wrongSectionIndex].sectionStart=true;
+  assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:sectionConflict,profile:sourceProfile}),/section binding contradicts authored beats/,"contradictory authored section starts still fail closed");
+  const sectionTitleConflict=JSON.parse(JSON.stringify(boundBeats));sectionTitleConflict.beats[sectionStartIndex].sectionTitle="A different heading";
+  assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:sectionTitleConflict,profile:sourceProfile}),/sectionTitle.*does not match script heading/,"contradictory authored section titles still fail closed");
   const broken=JSON.parse(JSON.stringify(boundBeats));broken.beats[0].narration="An unbound fixture sentence.";
   assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:broken,profile:sourceProfile}),/anchor must bind to exactly one authored narration span/,"an unbound director anchor fails closed");
   const missingPromise=JSON.parse(JSON.stringify(declared));missingPromise.hook.promisePhrase="A promise the script never speaks";

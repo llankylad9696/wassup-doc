@@ -12,6 +12,7 @@ import {validateScriptStructure} from "./lib/claims_schema.mjs";
 import {loadChannelStandards, evaluateScriptStandards, auditScriptSimilarity} from "./lib/channel_standards.mjs";
 import {validateCurrentInputBinding} from "./lib/episode_intake.mjs";
 import {anchorTokens, narrationAnchors, promiseBindsToTitle} from "./lib/director_structure.mjs";
+import {parseSpokenScript, spokenScriptParagraphs} from "./lib/script_spoken_content.mjs";
 import {jobStructureFile} from "./lib/job_store.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 
@@ -85,11 +86,39 @@ function exactAnchorBeat(beats, anchor, label) {
 }
 
 export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, profile = null} = {}) {
-  const declarationPath = structureDeclarationPath({root, episode, profile});
-  if (!declarationPath) return {beatsDoc, declarationPath: null, sha256: null};
-  const file = path.join(root, declarationPath), declaration = readJson(file);
   const beats = Array.isArray(beatsDoc?.beats) ? beatsDoc.beats : [];
-  if (!beats.length || !declaration?.hook || !declaration?.firstMechanismPayoff?.anchor || !Array.isArray(declaration.rehooks) || !Array.isArray(declaration.openLoops)) throw new Error(`director structure declaration has an invalid shape: ${declarationPath}`);
+  if (!beats.length) throw new Error("S06 beats.json requires beats[] before script section binding");
+  const scriptText = String(fs.readFileSync(path.join(root, "scripts", episode, "script.md"), "utf8"));
+  const parsedScript = parseSpokenScript(scriptText);
+  if (beats.length !== parsedScript.paragraphs.length) throw new Error(`script section binding cannot map ${parsedScript.headings.length} headings across ${parsedScript.paragraphs.length} spoken paragraphs to ${beats.length} beats`);
+  const unboundHeadings = parsedScript.headings.filter(row => row.paragraphIndex === null || !row.title);
+  if (unboundHeadings.length) throw new Error(`script section headings must have a non-empty title and a following spoken paragraph (${unboundHeadings.length} unbound)`);
+  const sectionTitles = new Map();
+  for (const heading of parsedScript.headings) {
+    if (sectionTitles.has(heading.paragraphIndex)) throw new Error(`script section headings map more than once to beat index ${heading.paragraphIndex}`);
+    sectionTitles.set(heading.paragraphIndex, heading.title);
+  }
+  const authoredStarts = beats.flatMap((beat, index) => beat?.sectionStart === true || beat?.chapterStart === true || beat?.isSectionStart === true ? [index] : []);
+  const derivedStarts = [...sectionTitles.keys()];
+  if (authoredStarts.length && (authoredStarts.length !== derivedStarts.length || authoredStarts.some((index, position) => index !== derivedStarts[position]))) {
+    throw new Error(`director structure section binding contradicts authored beats: ${parsedScript.headings.length} headings but ${authoredStarts.length} section starts, at different beat positions`);
+  }
+  for (const [index, beat] of beats.entries()) {
+    const expectedTitle = sectionTitles.get(index) || "";
+    const authoredTitle = typeof beat?.sectionTitle === "string" ? beat.sectionTitle.trim() : "";
+    if (authoredTitle && authoredTitle !== expectedTitle) throw new Error(`director structure section binding contradicts authored beats: sectionTitle on beat ${beat?.id || index} does not match script heading ${JSON.stringify(expectedTitle)}`);
+  }
+  const boundBeats = beats.map((beat, index) => ({
+    ...beat,
+    sectionStart: sectionTitles.has(index),
+    ...(sectionTitles.has(index) ? {sectionTitle: sectionTitles.get(index)} : {}),
+  }));
+  const boundBeatsDoc = {...beatsDoc, beats: boundBeats};
+  const sectionBindingChanged = JSON.stringify(boundBeats) !== JSON.stringify(beats);
+  const declarationPath = structureDeclarationPath({root, episode, profile});
+  if (!declarationPath) return {beatsDoc: boundBeatsDoc, declarationPath: null, sha256: null, sectionBindingChanged};
+  const file = path.join(root, declarationPath), declaration = readJson(file);
+  if (!declaration?.hook || !declaration?.firstMechanismPayoff?.anchor || !Array.isArray(declaration.rehooks) || !Array.isArray(declaration.openLoops)) throw new Error(`director structure declaration has an invalid shape: ${declarationPath}`);
   const anchors = Object.fromEntries(narrationAnchors(declaration).map(([label, anchor]) => [label, exactAnchorBeat(beats, anchor, label)]));
   const contradictionBeat = anchors["hook physical contradiction"];
   const stakeBeat = anchors["hook stake"];
@@ -124,9 +153,6 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
     || (row.payoffBeatId || row.closedAtBeatId) !== openLoops[index].payoffBeatId
     || (row.open && !sameAnchor(row.open, openLoops[index].open))
     || (row.payoff && !sameAnchor(row.payoff, openLoops[index].payoff))))) throw new Error("authored open-loop anchors contradict director structure declaration");
-  const sectionStarts = beats.filter(beat => beat.sectionStart === true || beat.chapterStart === true || beat.isSectionStart === true);
-  const headings = String(fs.readFileSync(path.join(root, "scripts", episode, "script.md"), "utf8")).split(/\r?\n/).filter(line => /^#{2,6}\s/.test(line));
-  if (sectionStarts.length !== headings.length) throw new Error(`director structure section binding contradicts authored beats: ${headings.length} headings but ${sectionStarts.length} section starts`);
   const anchorBeatIds = [hookBeat.id, ...(promiseToTitle ? [] : [promiseBeat.id]), payoff.id, ...rehooks.map(row => row.beatId), ...openLoops.flatMap(row => [row.openBeatId, row.payoffBeatId])];
   if (anchorBeatIds.some(id => !id)) throw new Error("director structure could not bind all anchors to authored beat IDs");
   const channelStandards = {
@@ -146,10 +172,10 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
     rehooks,
     openLoops,
   };
-  const result = {...beatsDoc, channelStandards, directorStructure: {path: declarationPath, sha256: sha256File(file), anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}}};
+  const result = {...boundBeatsDoc, channelStandards, directorStructure: {path: declarationPath, sha256: sha256File(file), anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}}};
   const declared = new Set(anchorBeatIds);
   for (const beat of beats) if ((beat.rehook === true) && !declared.has(beat.id)) throw new Error(`authored beat ${beat.id} declares an undeclared re-hook`);
-  return {beatsDoc: result, declarationPath, sha256: sha256File(file), anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}};
+  return {beatsDoc: result, declarationPath, sha256: sha256File(file), sectionBindingChanged, anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}};
 }
 
 export function scriptAuthoringPaths({root = process.cwd(), episode} = {}) {
@@ -201,7 +227,7 @@ export function writeScriptAuthoringManifest({root = process.cwd(), episode} = {
   const paths = scriptAuthoringPaths({root, episode});
   const profileFile = path.join(root, "build", "intelligence", "channel_profile.json"), profile = fs.existsSync(profileFile) ? readJson(profileFile) : {};
   const beatsFile = path.join(root, "scripts", paths.episode, "beats.json"), beats = readJson(beatsFile), binding = bindDirectorStructure({root, episode: paths.episode, beatsDoc: beats, profile});
-  if (binding.declarationPath) fs.writeFileSync(beatsFile, `${JSON.stringify(binding.beatsDoc, null, 2)}\n`);
+  if (binding.sectionBindingChanged || binding.declarationPath) fs.writeFileSync(beatsFile, `${JSON.stringify(binding.beatsDoc, null, 2)}\n`);
   const hashFiles = relatives => Object.fromEntries(relatives.map(relative => {
     const file = path.join(root, relative);
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`cannot bind missing S06 authoring file ${relative}`);
@@ -247,12 +273,6 @@ function isNonSpokenScriptLine(line) {
 }
 
 const normalizeSpoken = value => String(value || "").replace(/\s+/g, " ").trim();
-function spokenScriptParagraphs(scriptText) {
-  return String(scriptText || "").split(/\r?\n\s*\r?\n/).map(block => block.split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(line => line && !/^#{1,6}\s/.test(line) && !/^title\s*:/i.test(line) && !isNonSpokenScriptLine(line))
-    .join(" ")).filter(Boolean);
-}
 
 function beatNarrationLine(beatsText, beatId) {
   const encodedId = JSON.stringify(beatId);
@@ -389,9 +409,10 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
     const profile = fs.existsSync(profileFile) ? readJson(profileFile) : {};
     const declaration = bindDirectorStructure({root, episode: normalizedEpisode, beatsDoc: beats, profile});
+    if (declaration.sectionBindingChanged) errors.push("beats.json script section binding is stale; rerun S06 authoring bind");
+    beats = declaration.beatsDoc;
     if (declaration.declarationPath) {
       if (declaration.declarationPath !== beats.directorStructure?.path || declaration.sha256 !== beats.directorStructure?.sha256 || JSON.stringify(declaration.anchorBindings) !== JSON.stringify(beats.directorStructure?.anchorBindings)) errors.push("beats.json director structure binding is stale or contradicts the current declaration; rerun S06 authoring");
-      beats = declaration.beatsDoc;
     } else if (beats.directorStructure) errors.push("beats.json declares director structure but no current declaration is configured");
     const standards = loadChannelStandards(root, profile, {required: Boolean(profile.channel_id)});
     if (standards) {
