@@ -45,5 +45,12 @@ Routing (user): Codex = Luna only (gpt-6-luna, priority). Agent.Space = any tier
 
 - 22:05 still idle: adoptedEngineRelease compared channel-owned protected pins -> engine-owned only (3f6b8c7 shipping). Added isClaimable() + supervisor_probe.mjs (probe says claimable=true with candidate engine).
 
+- 22:30 BLOCKER for S09+: Claude CLI not logged in (no credentials after the 09-23 wipe). Creative-author route (Opus via claude-local) cannot run. Creative pin not weakened; credential-blocked now resumes automatically once the user logs in (fingerprint includes credential store). USER ACTION: run `claude` then `/login` in a terminal.
+- Astra (Agent.Space gpt-6-astra) verified working; Codex gpt-6-luna verified working.
+
+- 22:43 S06 resumed via the repair-retry path (release 84c6e14). Holding releases while S06 authors; 75ee008 (login fingerprint) batched.
+
+- 22:55 W90 (10 phases) integrated: 1 trivial conflict, preship 28/28, probe claimable, Video 1 resolves P3/S06 -> P4. In main as 9a6d572; ships after S06 completes (with 75ee008).
+
 ## Morning report checklist
 Video 1 stage reached + artifacts; releases shipped; classes fixed; lanes integrated; open risks; what the user must do (if anything).
