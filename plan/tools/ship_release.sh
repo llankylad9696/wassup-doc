@@ -3,17 +3,27 @@
 #   release (clean .worktrees/ENG-rel) -> verify HEAD tree hash == release -> commit report + annotated tag
 #   -> channel_sync --release from the clean checkout -> adopt-release -> commit channel pin -> restart autopilot.
 # Replaces a hand-run sequence that cost full re-runs whenever an engine commit landed mid-build.
-# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--reuse-release]
+# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--reuse-release] [--restart-only]
+#   --restart-only: only (re)start the channel autopilot watcher (e.g. after publishing a job revision).
 #   --reuse-release: skip engine:release when build/releases/<current engine tree hash>.json already exists.
 set -euo pipefail
 slug="${1:?channel slug}"; episode="${2:?episode}"; shift 2
-restart=1; reuse=0
-for a in "$@"; do case "$a" in --no-restart) restart=0 ;; --reuse-release) reuse=1 ;; esac; done
+restart=1; reuse=0; only_restart=0
+for a in "$@"; do case "$a" in --no-restart) restart=0 ;; --reuse-release) reuse=1 ;; --restart-only) only_restart=1 ;; esac; done
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 rel="$root/.worktrees/ENG-rel"
 channel="$(cd "$root/../channels/$slug" && pwd)"
 export PRODUCTION_AGENT=agent
 say() { echo "[ship $(date +%H:%M:%S)] $*"; }
+stop_autopilot() {
+  powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'production-autopilot|autopilot\\.mjs' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" || true
+}
+start_autopilot() {
+  exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
+  wch="$(cygpath -w "$channel")"; wexe="$(cygpath -w "$exe")"
+  powershell.exe -NoProfile -Command "\$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; \$cmd = 'cmd.exe /c \"cd /d \"$wch\" && set PRODUCTION_AGENT=agent&& set \"CODEX_CLI_PATH=$wexe\"&& npm.cmd run autopilot -- --watch 1>>build\\runtime\\autopilot_watch.stdout.log 2>>build\\runtime\\autopilot_watch.stderr.log\"'; \$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=\$cmd; ProcessStartupInformation=\$si}; 'autopilot pid=' + \$r.ProcessId"
+}
+if [ "$only_restart" = 1 ]; then say "restarting autopilot for $slug"; stop_autopilot; sleep 2; start_autopilot; exit 0; fi
 
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no -- . ':!.codex/control-packet.json')" ] || say "note: main tree has uncommitted edits (lanes); releasing committed HEAD only"
 head="$(git -C "$root" rev-parse HEAD)"
@@ -52,8 +62,4 @@ chash="$(cd "$channel" && node -e 'import("./build/tools/lib/engine_tree.mjs").t
 git -C "$channel" add -f build/gate_manifest.json
 git -C "$channel" diff --cached --quiet || git -C "$channel" commit -q -m "channel: adopt engine release ${hash:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 say "adopted ${hash:0:7} in $slug"
-if [ "$restart" = 1 ]; then
-  exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
-  wch="$(cygpath -w "$channel")"; wexe="$(cygpath -w "$exe")"
-  powershell.exe -NoProfile -Command "\$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; \$cmd = 'cmd.exe /c \"cd /d \"$wch\" && set PRODUCTION_AGENT=agent&& set \"CODEX_CLI_PATH=$wexe\"&& npm.cmd run autopilot -- --watch 1>>build\\runtime\\autopilot_watch.stdout.log 2>>build\\runtime\\autopilot_watch.stderr.log\"'; \$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=\$cmd; ProcessStartupInformation=\$si}; 'autopilot pid=' + \$r.ProcessId"
-fi
+[ "$restart" = 1 ] && start_autopilot
