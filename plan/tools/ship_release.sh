@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Ship the engine to a channel in one command (director tool, 2026-09-26):
-#   release (clean .worktrees/ENG-rel) -> verify HEAD tree hash == release -> commit report + annotated tag
-#   -> channel_sync --release from the clean checkout -> adopt-release -> commit channel pin -> restart autopilot.
+#   release in the clean .worktrees/ENG-rel checkout at the current HEAD -> commit the evidence on top of that
+#   tested commit and annotate-tag it there (main may advance meanwhile; main also gets the evidence file)
+#   -> channel_sync --release from the tagged commit -> adopt-release -> commit channel pin -> restart autopilot.
 # Replaces a hand-run sequence that cost full re-runs whenever an engine commit landed mid-build.
-# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--reuse-release] [--restart-only]
+# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--restart-only]
+#   An existing annotated release tag for the current engine tree hash is reused (no rebuild).
 #   --restart-only: only (re)start the channel autopilot watcher (e.g. after publishing a job revision).
-#   --reuse-release: skip engine:release when build/releases/<current engine tree hash>.json already exists.
 set -euo pipefail
 slug="${1:?channel slug}"; episode="${2:?episode}"; shift 2
-restart=1; reuse=0; only_restart=0
-for a in "$@"; do case "$a" in --no-restart) restart=0 ;; --reuse-release) reuse=1 ;; --restart-only) only_restart=1 ;; esac; done
+restart=1; only_restart=0
+for a in "$@"; do case "$a" in --no-restart) restart=0 ;; --reuse-release) ;; --restart-only) only_restart=1 ;; esac; done
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 rel="$root/.worktrees/ENG-rel"
 channel="$(cd "$root/../channels/$slug" && pwd)"
@@ -31,28 +32,32 @@ head="$(git -C "$root" rev-parse HEAD)"
 git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$head"
 hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
-if [ "$reuse" = 1 ] && [ -f "$root/build/releases/$hash.json" ]; then
-  say "reusing existing release $hash"
+tag="engine-release-$hash"
+th() { (cd "$1" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd(),process.argv[1]).hash))' "$2"); }
+if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+  say "reusing existing release $tag"
+  relcommit="$(git -C "$root" rev-parse "$tag^{commit}")"
 else
   say "engine:release at ${head:0:7}"
   (cd "$rel" && npm.cmd run engine:release > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
-  # HEAD may advance with channel-owned/director-only commits (research, plan); only engine content matters.
-  moved="$(cd "$root" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd(),"HEAD").hash))')"
-  [ "$moved" = "$hash" ] || { say "engine content changed during the release build ($moved); rerun"; exit 3; }
-  cp "$rel/build/releases/$hash.json" "$root/build/releases/"
-  git -C "$root" add "build/releases/$hash.json"
-  git -C "$root" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "build/releases/$hash.json"
+  # The release is pinned to the commit it tested: the evidence is committed on top of that commit inside
+  # ENG-rel and tagged there, so the main branch may advance (even with engine edits) while a release runs.
+  git -C "$rel" add "build/releases/$hash.json"
+  git -C "$rel" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "build/releases/$hash.json"
+  relcommit="$(git -C "$rel" rev-parse HEAD)"
+  git -C "$root" tag -a "$tag" -m "engineTreeHash=$hash" "$relcommit"
+  if [ ! -f "$root/build/releases/$hash.json" ]; then
+    git -C "$rel" show "$relcommit:build/releases/$hash.json" > "$root/build/releases/$hash.json"
+    git -C "$root" add "build/releases/$hash.json"
+    git -C "$root" commit -q -m "release: engine $hash from ${head:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "build/releases/$hash.json"
+  fi
 fi
-tag="engine-release-$hash"
-git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null || git -C "$root" tag -a "$tag" -m "engineTreeHash=$hash"
-now="$(git -C "$root" rev-parse HEAD)"
-check="$(cd "$root" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd(),"HEAD").hash))')"
-[ "$check" = "$hash" ] || { say "HEAD engine tree $check != release $hash"; exit 3; }
+[ "$(th "$root" "$relcommit")" = "$hash" ] || { say "tagged commit engine tree != release $hash"; exit 3; }
 say "stopping autopilot for $slug"
-powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'production-autopilot|autopilot\\.mjs' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" || true
+stop_autopilot
 sleep 2
 git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
-git -C "$rel" checkout -q --detach "$now"
+git -C "$rel" checkout -q --detach "$relcommit"
 say "sync $slug to $tag"
 (cd "$rel" && node build/tools/channel_sync.mjs --channel "$slug" --engine-root "$root" --release "$tag") | tail -1
 [ -z "$(git -C "$channel" diff --name-only --diff-filter=U)" ] || { say "merge conflicts in channel"; exit 4; }
