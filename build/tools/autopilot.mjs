@@ -14,6 +14,7 @@ import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import {prepareWorkflowResumeCursor, sealCurrentWorkflowResumeCursor} from "./lib/workflow_resume_preflight.mjs";
 import {channelDoctorIdentity} from "./channel_doctor.mjs";
 import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
+import {loadEnv, credential, resolveEngineRoot} from "./lib/env.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
@@ -84,6 +85,19 @@ const runPackage=(script,argv,step,extraEnv={})=>{const providerPreflight=["pref
 }
 const isLunaModel = model => /(?:^|[-./])gpt-5\.6-luna(?:$|[-./])/i.test(String(model || ""));
 const isAstraModel = model => /(?:^|[-./])gpt-6-astra(?:$|[-./])/i.test(String(model || ""));
+// Agent.Space fallback for local-Luna reasoning: only when the Codex Router is unreachable or the Codex quota
+// marker (.tmp/codex_quota_exhausted_until, written by plan/tools/lane.sh) is in the future, and an
+// AGENT_SPACE_API_KEY is configured. The key is passed only in the child environment, never logged.
+function agentSpaceFallback(root,env=process.env){
+  // The key normally lives in the Windows user environment (lanes use it the same way); .env is the fallback.
+  const key=String(env?.AGENT_SPACE_API_KEY||credential(loadEnv(root),"AGENT_SPACE_API_KEY")||"").trim();
+  if(!key||/^PENDING$/i.test(key))return null;
+  let exhausted=false;
+  for(const base of [root,resolveEngineRoot(root)]){try{const until=Date.parse(fs.readFileSync(path.join(base,".tmp","codex_quota_exhausted_until"),"utf8").trim());if(Number.isFinite(until)&&until>Date.now())exhausted=true;}catch{}}
+  if(exhausted)return {key,reason:"codex-quota-exhausted"};
+  const probe=spawnSync(process.execPath,["-e","const s=require('net').connect(4202,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),2500);"],{encoding:"utf8",windowsHide:true,shell:false,timeout:5000});
+  return probe.status===0?null:{key,reason:"codex-router-unreachable"};
+}
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
   const modelName=task.model?.model;
   const localLuna=isLunaModel(modelName);
@@ -130,8 +144,15 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
   // Routing is explicit: normal production uses the protected cheap tier, never an inherited default.
   const routeOverrides=localLuna?["-c",'model_provider="codex-router"']:[];
-  const child=spawn(codex.executable,[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...routeOverrides,"exec","--model",task.model.model,JSON.stringify(task)],{cwd:root,encoding:"utf8",env});
-  const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
+  // User (2026-09-25): "if my codex cli runs out of quota obviously route everything through agent space for
+  // all things sol Luna Astra". When the local Codex Router is down or the Codex quota is exhausted, the same
+  // Luna task runs on Agent.Space gpt-6-luna (priority tier) with the lane-proven explicit sandbox flags.
+  const agentSpace=localLuna?agentSpaceFallback(root,env):null;
+  const agentSpaceArgs=agentSpace?["-c",'model_providers.agent-space.name="Agent.Space"',"-c",'model_providers.agent-space.base_url="https://api.agent.space/v1"',"-c",'model_providers.agent-space.wire_api="responses"',"-c",'model_providers.agent-space.env_key="AGENT_SPACE_API_KEY"',"-c",'model_provider="agent-space"',"-c",'service_tier="priority"',"-s","workspace-write","-c",'approval_policy="never"',"-c",`sandbox_workspace_write.network_access=${task.webSearch === "live"}`]:[];
+  // The task is fed on stdin ("-"): a 400 KB task as one argv element hit Windows ENAMETOOLONG (S06, 2026-09-26).
+  const argv=agentSpace?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...agentSpaceArgs,"--model","gpt-6-luna","-"]:[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...routeOverrides,"exec","--model",task.model.model,"-"];
+  const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env:agentSpace?{...env,AGENT_SPACE_API_KEY:agentSpace.key}:env,input:JSON.stringify(task),maxBuffer:64*1024*1024});
+  const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:agentSpace?"agent-space/gpt-6-luna":codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
 } }; }
 function workflowCursorReceipt(cursor) {
   return {
