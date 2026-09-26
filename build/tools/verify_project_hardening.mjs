@@ -202,7 +202,10 @@ async function runAllParallel(names) {
   console.log(`HARDENING_PARALLEL concurrency=${ALL_CONCURRENCY} parallel=${parallel.length} serial=${serial.length}`);
   const rows = [];
   let next = 0;
-  await Promise.all(Array.from({length: Math.min(ALL_CONCURRENCY, parallel.length)}, async () => { while (next < parallel.length) rows.push(await runOneAsync(parallel[next++])); }));
+  // Serial-only tests (shared heavy state) run one after another in their own lane, concurrently with the
+  // pool, instead of after it (they were ~250 s of tail time).
+  const serialLane = (async () => { for (const name of serial) rows.push(await runOneAsync(name)); })();
+  await Promise.all([serialLane, ...Array.from({length: Math.max(1, Math.min(ALL_CONCURRENCY - (serial.length ? 1 : 0), parallel.length))}, async () => { while (next < parallel.length) rows.push(await runOneAsync(parallel[next++])); })]);
   const batchStatus = repositoryStatus();
   if (batchStatus !== beforeStatus) {
     console.error(`HARDENING_PARALLEL source mutation detected; re-running serially to attribute the mutating test
@@ -213,7 +216,6 @@ ${batchStatus}`);
     if (!serialRows.some(row => row.mutation)) serialRows.push({name: "parallel-batch", round: null, seconds: 0, status: 1, timedOut: false, signal: null, error: `parallel batch mutated repository source: ${batchStatus}`, mutation: batchStatus});
     return serialRows;
   }
-  for (const name of serial) { const row = runOne(name); rows.push(row); if (row.mutation) break; }
   return rows;
 }
 
