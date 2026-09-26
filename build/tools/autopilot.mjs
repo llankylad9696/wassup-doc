@@ -136,7 +136,7 @@ function supervisorTaskPrompt(task){
   return `SUPERVISOR TASK — issued by the persistent autopilot supervisor for job ${task.jobId||"?"} (${task.episode||"?"} ${task.stage||""} ${task.workflowStep?.id||task.workflowStep||""}) under its live job lease. Authorized per AGENTS.md "Supervisor-issued production tasks": no control-packet match is required. Perform exactly this task, write only allowedArtifacts, honour restrictions. Task JSON:
 ${JSON.stringify(task)}`;
 }
-export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
+export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync,routerUp=codexRouterUp}={}) { return { run(task) {
   const modelName=task.model?.model;
   const localLuna=isLunaModel(modelName);
   if (task.creativeAuthorTask && (task.model?.adapter !== "llm-client" || task.model?.provider !== "claude-local" || modelName !== "claude-opus-5-5")) return {ok:false,classification:"routing-policy-violation",error:"creative authorship must use the policy-pinned claude-local/claude-opus-5-5 route"};
@@ -187,7 +187,7 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   // Luna task runs on Agent.Space gpt-6-luna (priority tier, high reasoning effort -- unset it ran at "none" and
   // an S06 author refused instead of working, 2026-09-26) with the lane-proven explicit sandbox flags.
   const agentSpace=localLuna?agentSpaceFallback(root,env):null;
-  const codexDirect=localLuna&&!agentSpace&&!codexRouterUp();
+  const codexDirect=localLuna&&!agentSpace&&!routerUp();
   const codexDirectArgs=["-c",'service_tier="priority"',"-c",'model_reasoning_effort="high"',"-s","workspace-write","-c",'approval_policy="never"',"-c",`sandbox_workspace_write.network_access=${task.webSearch === "live"}`,"-c","features.apps=false","-c","features.browser_use=false","-c","features.computer_use=false"];
   const agentSpaceArgs=agentSpace?["-c",'model_providers.agent-space.name="Agent.Space"',"-c",'model_providers.agent-space.base_url="https://api.agent.space/v1"',"-c",'model_providers.agent-space.wire_api="responses"',"-c",'model_providers.agent-space.env_key="AGENT_SPACE_API_KEY"',"-c",'model_provider="agent-space"',"-c",'service_tier="priority"',"-c",'model_reasoning_effort="high"',"-s","workspace-write","-c",'approval_policy="never"',"-c",`sandbox_workspace_write.network_access=${task.webSearch === "live"}`]:[];
   // The task is fed on stdin ("-"): a 400 KB task as one argv element hit Windows ENAMETOOLONG (S06, 2026-09-26).

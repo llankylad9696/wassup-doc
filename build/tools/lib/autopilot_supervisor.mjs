@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import {isDeepStrictEqual} from "node:util";
 import {jobDirectoryForEpisode, jobStructureFile, jobWorkOrderFile, completedJobDirectoryForEpisode} from "./job_store.mjs";
-import {computeEngineTreeHash} from "./engine_tree.mjs";
+import {computeEngineTreeHash, globPathMatches} from "./engine_tree.mjs";
 import {resolveResearchPlaceholder} from "./channel_research.mjs";
 import {hashPath, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
@@ -1089,6 +1089,7 @@ export function completeQualityGapRecovery(qualityRecovery, completedStageIds = 
 // S06 author embedded 461 KB and died at ~429K tokens with "model request could not be completed" (2026-09-26).
 // Larger inputs are passed by path (requiresFileAccess) and the worker reads only what it needs.
 const INPUT_ENVELOPE_MAX_BYTES=96*1024;
+export const CONCURRENT_DIAGNOSTIC_OUTPUTS=Object.freeze(["build/doctor/**","build/STAGE_STATUS.md","build/runtime/maintenance/**","build/runtime/provider_watch/**"]);
 const textInput=/\.(?:json|md|txt|srt|vtt|csv|ya?ml|mjs|js|ts|tsx|jsx|css|html)$/i;
 export function resolveWorkflowInputs(root,inputs,episode) {
   const profileFile=path.join(root,"build/intelligence/channel_profile.json");
@@ -6355,7 +6356,10 @@ export class AutopilotSupervisor {
       if(!infrastructure.ok) return stepFail({ok:false,classification:"engineering-repair-required",error:infrastructure.error,changedFiles:changed});
       changed=infrastructure.changed;
       const allowed = new Set(task.allowedArtifacts.map(norm));
-      const forbidden = changed.filter((file) => !allowed.has(norm(file)));
+      // Observational outputs of OTHER tools (doctor, stage status, maintenance/provider-watch leases and reports) may
+      // change while a worker runs; they are never production artifacts or control plane. Charging them to the
+      // worker failed S06 when the channel doctor ran concurrently (2026-09-26). Everything else stays fail-closed.
+      const forbidden = changed.filter((file) => !allowed.has(norm(file)) && !CONCURRENT_DIAGNOSTIC_OUTPUTS.some(pattern => globPathMatches(pattern, norm(file))));
       if (forbidden.length) {
         return stepFail({
           ok: false,
