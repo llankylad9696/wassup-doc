@@ -306,15 +306,31 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
   errors.push(...authoringIdentity.errors.map(message => `script-authoring-identity: ${message}`));
   if (!Array.isArray(sources.unmatchedFactualSentences)) errors.push("sources.json requires unmatchedFactualSentences[] to account for uncited factual narration (may be empty)");
   const queryIds = new Set();
+  const queryById = new Map();
   try {
     const queryPlan = readJson(path.join(root, "research", normalizedEpisode, "evidence_queries.json"));
-    for (const query of queryPlan.items || []) if (query?.id) queryIds.add(String(query.id));
+    for (const query of queryPlan.items || []) if (query?.id) { queryIds.add(String(query.id)); queryById.set(String(query.id), query); }
   } catch { /* the missing/invalid research input is also caught by the bound identity */ }
+  let unresolvedResearchQueries = [];
+  try {
+    const research = readJson(path.join(root, "research", normalizedEpisode, "evidence_research.json"));
+    unresolvedResearchQueries = (research.results || []).filter(row => row?.status !== "verified").map(row => ({
+      queryId: String(row?.queryId || row?.item?.id || ""),
+      status: String(row?.status || "unresolved"),
+      reason: String(row?.reason || ""),
+    })).filter(row => row.queryId);
+  } catch { /* authoring identity reports missing/stale research inputs separately */ }
+  const unmatchedQueryIds = new Set((Array.isArray(sources.unmatchedFactualSentences) ? sources.unmatchedFactualSentences : []).map(row => String(row?.queryId || "")).filter(Boolean));
+  for (const row of unresolvedResearchQueries) {
+    if (!queryIds.has(row.queryId)) errors.push(`unresolved evidence query ${row.queryId} is absent from the current evidence query plan`);
+    if (!unmatchedQueryIds.has(row.queryId)) errors.push(`unresolved evidence query ${row.queryId} (${row.status}) must remain in sources.json unmatchedFactualSentences${row.reason ? `: ${row.reason}` : ""}`);
+  }
   if (Array.isArray(sources.unmatchedFactualSentences)) {
     for (const row of sources.unmatchedFactualSentences) {
       const query = row?.queryId ? ` (evidence query ${row.queryId})` : "";
       errors.push(`unmatched factual sentence in ${row?.beatId || "unknown beat"}${query}: ${String(row?.text || "").trim() || "text missing"}`);
       if (!row?.queryId || !queryIds.has(String(row.queryId))) errors.push(`unmatched factual sentence in ${row?.beatId || "unknown beat"} has no resolving evidence query`);
+      else if (typeof queryById.get(String(row.queryId))?.query !== "string" || !queryById.get(String(row.queryId)).query.trim()) errors.push(`unmatched factual sentence references an empty evidence query ${row.queryId}`);
     }
   }
   if (sources.claimBindings === undefined) errors.push("sources.json requires claimBindings[] (may contain empty claimIds for a non-factual beat)");
@@ -410,7 +426,10 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
   const retentionFile = path.join(dir, "retention_advisory.json");
   try { fs.writeFileSync(retentionFile, `${JSON.stringify({ ...retention, episode: normalizedEpisode, generatedAt: new Date().toISOString() }, null, 2)}\n`); }
   catch (error) { retention = { ...retention, status: "advisory-unavailable", advisoryOnly: true, error: `could not persist advisory report: ${error.message}` }; }
-  return {ok: errors.length === 0, errors, episode: normalizedEpisode, beats: beatsList.length, sources: sourcesList.length, retention, standardsAudit, authoringIdentity: {current: authoringIdentity.current, errors: authoringIdentity.errors}};
+  const unresolvedEvidence = unresolvedResearchQueries.length > 0 || (Array.isArray(sources.unmatchedFactualSentences) && sources.unmatchedFactualSentences.length > 0);
+  let classification = null;
+  if (unresolvedEvidence) classification = "unresolved-evidence";
+  return {ok: errors.length === 0, errors, classification, episode: normalizedEpisode, beats: beatsList.length, sources: sourcesList.length, retention, standardsAudit, authoringIdentity: {current: authoringIdentity.current, errors: authoringIdentity.errors}};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -427,7 +446,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const episode = String(process.argv[2] || "").toUpperCase();
   if (!/^EP\d{3}$/.test(episode)) throw new Error("Usage: npm.cmd run script:validate -- <EPxxx>");
   const result = validateScriptPackage({root: process.cwd(), episode});
-  if (!result.ok) throw new Error(`SCRIPT PACKAGE FAIL:\n- ${result.errors.join("\n- ")}`);
+  if (!result.ok) {
+    if (result.classification) console.error(`FAILURE_CLASSIFICATION=${result.classification}`);
+    throw new Error(`SCRIPT PACKAGE FAIL${result.classification ? ` (${result.classification})` : ""}:\n- ${result.errors.join("\n- ")}`);
+  }
   console.log(`SCRIPT PACKAGE PASS: ${result.beats} beats, ${result.sources} sources, placeholder-free. RETENTION ADVISORY: ${result.retention?.score ?? "unavailable"}/${result.retention?.maxScore ?? "?"}.`);
   }
 }

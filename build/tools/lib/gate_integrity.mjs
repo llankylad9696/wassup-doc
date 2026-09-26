@@ -274,6 +274,12 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_creative_routing.mjs",
   "build/schemas/creative_author_policy.schema.json",
   "build/tools/validate_script_package.mjs",
+  // S06 source evidence admission: the deterministic verifier and its regression contract decide
+  // whether a live worker's citations can become claims that narration is allowed to bind.
+  "build/tools/lib/research_evidence.mjs",
+  "build/tools/merge_research_evidence.mjs",
+  "build/tools/test_research_evidence.mjs",
+  "build/tools/test_s06_authoring.mjs",
   // W53 channel standards: the evidence-derived standards generator, schema, evaluator,
   // adaptive-contract consumer, episode validators and regression fixtures define hard gates.
   "build/tools/channel_standards.mjs",

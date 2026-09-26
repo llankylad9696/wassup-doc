@@ -21,7 +21,9 @@
         "build/tools/test_channel_doctor.mjs",
         "build/tools/test_failure_policy.mjs",
         "build/tools/test_s06_authoring.mjs",
-        "build/tools/test_spoken_text.mjs"
+        "build/tools/test_spoken_text.mjs",
+        "build/tools/test_execution_blueprint.mjs",
+        "build/tools/test_research_evidence.mjs"
       ]
     },
     {
@@ -56,7 +58,8 @@
       "tests": [
         "build/tools/test_build_delegation.mjs",
         "build/tools/audit_gate_security.mjs",
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_engine_release_train.mjs",
+        "build/tools/test_research_evidence.mjs"
       ]
     },
     {
@@ -361,7 +364,8 @@
       "tests": [
         "build/tools/test_s06_authoring.mjs",
         "build/tools/test_job_revision.mjs",
-        "build/tools/test_spoken_text.mjs"
+        "build/tools/test_spoken_text.mjs",
+        "build/tools/test_failure_policy.mjs"
       ]
     },
     {
@@ -1234,6 +1238,24 @@
       "tests": [
         "build/tools/test_execution_blueprint.mjs",
         "build/tools/test_w82_leases.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/research_evidence.mjs",
+      "tests": [
+        "build/tools/test_research_evidence.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/merge_research_evidence.mjs",
+      "tests": [
+        "build/tools/test_research_evidence.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_research_evidence.mjs",
+      "tests": [
+        "build/tools/test_research_evidence.mjs"
       ]
     }
   ],

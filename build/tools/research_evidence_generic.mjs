@@ -52,6 +52,7 @@ const payload = {
   strategyProvenance: strategy.provenance,
   inputFile: path.relative(ROOT, inputFile).replaceAll("\\", "/"),
   inputSha256,
+  queryPlanSha256: null,
   requiresLiveWebResearch: normalized.length > 0,
   evidenceAuthority: "none",
   disclaimer: normalized.length
@@ -71,6 +72,8 @@ const writeAtomic = (file, value) => {
   fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, {flag:"wx"});
   renameWithRetry(tmp, file, {removeSourceOnFailure:true});
 };
-writeAtomic(path.join(dir, "evidence_queries.json"), {schemaVersion:1, episode, domainStrategy:strategy.id, items:normalized});
+const queryPlanFile = path.join(dir, "evidence_queries.json");
+writeAtomic(queryPlanFile, {schemaVersion:1, episode, domainStrategy:strategy.id, items:normalized});
+payload.queryPlanSha256 = crypto.createHash("sha256").update(fs.readFileSync(queryPlanFile)).digest("hex");
 writeAtomic(path.join(dir, "evidence_research.json"), payload);
 console.log(`GENERIC EVIDENCE QUERY PLAN READY: research/${episode}/evidence_research.json (${normalized.length} unmatched factual item(s)${normalized.length ? "; live research required before S06 can pass" : "; no live research required"})`);

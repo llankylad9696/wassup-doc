@@ -186,7 +186,9 @@
     "test:corpus": "node build/tools/test_corpus_identity.mjs",
     "test:frontier": "node build/tools/test_review_frontier.mjs",
     "test:lexical": "node build/tools/test_lexical_relevance.mjs",
-    "research:evidence": "node build/tools/stage_runner.mjs generic-evidence-research --next \"bind verified evidence into the script and media plan\" -- node build/tools/research_evidence_generic.mjs"
+    "research:evidence": "node build/tools/stage_runner.mjs generic-evidence-research --next \"retrieve evidence for the planned factual queries\" -- node build/tools/research_evidence_generic.mjs",
+    "research:evidence:merge": "node build/tools/stage_runner.mjs generic-evidence-merge --evidence research/EP###/candidate_ledger_delta.json --evidence research/EP###/evidence_research.json --next \"bind only verified claims; unresolved facts stop S06\" -- node build/tools/merge_research_evidence.mjs",
+    "test:research:evidence": "node build/tools/test_research_evidence.mjs"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.79.0",

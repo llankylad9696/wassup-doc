@@ -88,7 +88,7 @@ try {
   const s06AuthorSteps = s06.persistentSupervisor.workflow.filter(step => step.kind === "author");
   const reasoningPolicy = JSON.parse(fs.readFileSync(path.join(projectRoot, "production/SUPERVISOR_POLICY.json"), "utf8"));
   const implementationModel = resolveReasoningModel(projectRoot, reasoningPolicy);
-  assert.equal(s06AuthorSteps.length, 2, "S06 Video-1 evidence authoring declares both research/structure writers");
+  assert.equal(s06AuthorSteps.length, 3, "S06 declares the query, live evidence, and script author workers");
   for (const step of s06AuthorSteps) {
     assert.equal(step.owner, "implementation-lane", `${step.id} is implementation work, not a W62 creative decision`);
     assert.equal(step.creativeAuthorTask, undefined, `${step.id} cannot route to Opus creative authoring`);
@@ -108,6 +108,7 @@ try {
   assert.equal(resolveFailureClassification("rate-limited", projectPolicy).class, "transient");
   assert.equal(resolveFailureClassification("engine-not-ready", projectPolicy).class, "infrastructure");
   assert.equal(resolveFailureClassification("episode-repairable", projectPolicy).class, "input-config");
+  assert.equal(resolveFailureClassification("unresolved-evidence", projectPolicy).class, "input-config", "unresolved factual evidence stops S06 and reopens only after a bound input changes");
   assert.equal(resolveFailureClassification("engineering-repair-required", projectPolicy).class, "engine-defect");
   assert.equal(resolveFailureClassification("tool-crash", projectPolicy).class, "engine-defect");
   assert.equal(resolveFailureClassification("content-rejected", projectPolicy).class, "creative-quality");

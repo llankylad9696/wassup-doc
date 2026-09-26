@@ -116,6 +116,7 @@ try{
   const researchOutput=JSON.parse(fs.readFileSync(path.join(tempRoot,"research",episode,"evidence_research.json"),"utf8"));
   assert.equal(researchOutput.mode,"query-plan-only","unmatched facts enter a research plan and do not acquire unsupported evidence");
   assert.equal(researchOutput.evidenceAuthority,"none","local fixture research cannot claim evidence retrieval");
+  assert.equal(researchOutput.queryPlanSha256,sha(path.join(tempRoot,"research",episode,"evidence_queries.json")),"research plan binds the exact query-plan bytes for the live worker delta");
   const emptyEpisode=`EP${"7".repeat(2)}6`;
   put(`research/${emptyEpisode}/evidence_queries.json`,{schemaVersion:1,episode:emptyEpisode,items:[]});
   const emptyResearchRun=spawnSync(process.execPath,[researcherFile,"--input",`research/${emptyEpisode}/evidence_queries.json`],{cwd:tempRoot,encoding:"utf8",timeout:30000,windowsHide:true});
@@ -170,6 +171,8 @@ try{
     routeStage={id:"S06",persistentSupervisor:{workflow:[
       {id:"author-evidence-queries",kind:"deterministic-producer",packageScript:"fixture:queries",args:[]},
       {id:"research-evidence",kind:"deterministic-producer",packageScript:"research:evidence",args:["--input",`research/${episode}/evidence_queries.json`]},
+      {id:"research-live-evidence",kind:"deterministic-producer",packageScript:"fixture:live-research",args:[]},
+      {id:"merge-verify-research-evidence",kind:"deterministic-validator",packageScript:"research:evidence:merge",args:["--input",`research/${episode}/candidate_ledger_delta.json`]},
       {id:"author-script-evidence",kind:"deterministic-producer",packageScript:"fixture:author",args:[]},
       {id:"bind-script-authoring-identity",kind:"deterministic-producer",packageScript:"script:bind",args:[episode]},
       {id:"validate-script-evidence",kind:"deterministic-validator",packageScript:"script:validate",args:[episode]},
@@ -184,15 +187,16 @@ try{
   queryPlan.fixtureInputRevision=1;fs.writeFileSync(queryPlanFile,JSON.stringify(queryPlan));
   const staleRoute=routeSupervisor.executeWorkflow(routeStage,job,jobDir,policy);
   assert.equal(staleRoute.ok,true,"changed S06 query input runs the declared authoring workflow");
-  assert.deepEqual(routeCalls,["fixture:queries","research:evidence","fixture:author","script:bind","script:validate"],"stale S06 inputs dispatch every declared authoring and validation step");
+  assert.deepEqual(routeCalls,["fixture:queries","research:evidence","fixture:live-research","research:evidence:merge","fixture:author","script:bind","script:validate"],"stale S06 inputs dispatch query planning, bounded live research, deterministic merge, authoring and validation in order");
   routeCalls.length=0;
   const retryPlan=JSON.parse(fs.readFileSync(queryPlanFile,"utf8"));retryPlan.fixtureInputRevision=2;fs.writeFileSync(queryPlanFile,JSON.stringify(retryPlan));
   const inputRetryJob={...job,state:{inputChangeRetryPending:{stage:"S06"},inputChangeRetry:{from:"a".repeat(64),to:"b".repeat(64),at:"2026-09-25T00:00:00.000Z"},inputChangeRetryCounts:{S06:1}}},
     inputRetry=routeSupervisor.executeWorkflow(routeStage,inputRetryJob,jobDir,policy);
   assert.equal(inputRetry.ok,true,"S06 input-change retry authors against the changed query input");
-  assert.deepEqual(routeCalls,["fixture:queries","research:evidence","fixture:author","script:bind","script:validate"],"input-change retry invalidates and reruns the completed S06 workflow generation");
+  assert.deepEqual(routeCalls,["fixture:queries","research:evidence","fixture:live-research","research:evidence:merge","fixture:author","script:bind","script:validate"],"input-change retry invalidates and reruns the completed S06 workflow generation");
   writeScriptAuthoringManifest({root:tempRoot,episode});
   const result=validateScriptPackage({root:tempRoot,episode,locale:"en-GB"});
+  assert.equal(result.classification,"unresolved-evidence","open factual claims stop S06 with a typed, bounded failure");
   assert(result.standardsAudit,"synthetic channel standards are evaluated for the Video 1 copy");
   assert.equal(result.authoringIdentity.current,true,"validated fixture still matches its authoring identity");
   const standardSummary=Object.fromEntries(Object.entries(result.standardsAudit.metrics||{}).map(([name,row])=>[name,row.status]));

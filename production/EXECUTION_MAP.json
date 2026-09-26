@@ -209,7 +209,10 @@
         "scripts/EP###/pronunciations.json",
         "scripts/EP###/authoring_manifest.json",
         "metadata/EP###/youtube.md",
-        "scripts/EP###/standards_preflight.json"
+        "scripts/EP###/standards_preflight.json",
+        "research/EP###/evidence_queries.json",
+        "research/EP###/candidate_ledger_delta.json",
+        "research/EP###/evidence_research.json"
       ],
       "next": "S07",
       "staleRecovery": {
@@ -255,6 +258,51 @@
             ]
           },
           {
+            "id": "research-live-evidence",
+            "kind": "author",
+            "owner": "implementation-lane",
+            "implementationRoute": {
+              "adapter": "codex-router",
+              "model": "gpt-5.6-luna"
+            },
+            "webSearch": "live",
+            "network": "on",
+            "artifact": "research/EP###/candidate_ledger_delta.json",
+            "artifacts": [
+              "research/EP###/candidate_ledger_delta.json"
+            ],
+            "inputs": [
+              "research/EP###/evidence_queries.json",
+              "research/EP###/evidence_research.json",
+              "build/intelligence/channel_profile.json",
+              "{channelProfile.research.claimsFile}",
+              "{channelProfile.research.sourcesFile}"
+            ],
+            "instruction": "For every item in evidence_queries.json, perform at most one focused live web search and inspect no more than three primary/official Tier 1 source pages. If items[] is empty, emit empty arrays without searching. Return strict JSON candidate_ledger_delta.json with schemaVersion=1, episode, queryPlanSha256 copied from evidence_research.json, searchResults:[{queryId,results:[{title,url,publisher,tier,type,primaryOfficial}]}], queryResults:[{queryId,status,claimIds,reason?}], claims:[{id,query_id,status,claim,safe_wording,support:[{source_id,source_url,quoted_passage,locator,source_tier,confidence,access_date}],reason?}], and sources:[{id,title,url,publisher,tier,type,locator,accessed,supports:[claimId],notes?}]. Use only HTTPS sources returned by live search; prefer primary records or the official institutional publisher, mark primaryOfficial=true only after checking the publisher/domain and record. Each query needs a claim row: status=verified only when a quoted passage directly states or unambiguously entails the complete claim; otherwise use disputed or unverifiable with a concrete reason. Quotes must be exact, contiguous passages from the cited page, with a precise locator; do not infer missing dates, quantities, names, causation, or rights. Never mark a claim verified from search snippets, secondary reporting, metadata, or inaccessible pages. Use unique temporary ids inside this delta; the deterministic merge assigns final ledger ids. Do not alter or return the existing ledgers. No invented source, quote, publisher, tier, locator, or access date."
+          },
+          {
+            "id": "merge-verify-research-evidence",
+            "kind": "deterministic-validator",
+            "packageScript": "research:evidence:merge",
+            "args": [
+              "--input",
+              "research/EP###/candidate_ledger_delta.json"
+            ],
+            "network": "on",
+            "inputs": [
+              "research/EP###/evidence_queries.json",
+              "research/EP###/candidate_ledger_delta.json",
+              "build/intelligence/channel_profile.json",
+              "{channelProfile.research.claimsFile}",
+              "{channelProfile.research.sourcesFile}"
+            ],
+            "artifacts": [
+              "research/EP###/evidence_research.json",
+              "{channelProfile.research.claimsFile}",
+              "{channelProfile.research.sourcesFile}"
+            ]
+          },
+          {
             "id": "author-script-evidence",
             "kind": "author",
             "owner": "implementation-lane",
@@ -269,15 +317,16 @@
             "inputs": [
               "scripts/EP###/script.md",
               "videos/EP###/build/transcript/audio.json",
-              "research/EP###/evidence_queries.json",
-              "research/EP###/evidence_research.json",
-              "build/intelligence/channel_profile.json",
+                "research/EP###/evidence_queries.json",
+                "research/EP###/evidence_research.json",
+                "research/EP###/candidate_ledger_delta.json",
+                "build/intelligence/channel_profile.json",
               "{channelProfile.research.claimsFile}",
               "{channelProfile.research.sourcesFile}",
               "{channelProfile.research.structureFile}",
               "{channelProfile.channel_standards_file}"
             ],
-            "instruction": "Author a complete S06 package from the exact supplied script and S05 transcript. Copy only spoken prose paragraphs into narration.txt and one beat narration per paragraph; exclude headings and VISUAL, VISUAL INTENT, and ON-SCREEN lines. Use transcript word timing to estimate each beat's approxDurationSec. Use opaque beat IDs. Map each VISUAL INTENT line to its neighboring beat's visualIntent, at least two concrete visualAnchors, typed anchors using only orgs/people/places/dates/objects/actions, and at least two concrete queryFamilies. Bind only status=verified claims from channel_profile.research.claimsFile to beats by content, and resolve every claim source through channel_profile.research.sourcesFile; include per-beat claimBindings, claimIds, and sourceIds in sources.json/beats.json. Keep unmatched factual sentences in unmatchedFactualSentences and point them at matching evidence-query IDs; never invent support or treat query-plan output as evidence. Read the configured channel standards. When director structure.json is supplied, bind hook contradiction/stake/promise, first mechanism payoff, every re-hook, and each open-loop opening/payoff exactly to authored beat narration; preserve those declarations verbatim and fail closed on any unbound anchor or conflict. Without a declaration, declare structure only when the supplied script supports it; do not change the standards or invent editorial structure. Include en-GB names/places/acronyms in pronunciations.json. Draft metadata/EP###/youtube.md from the script title and supported description facts. Return only the declared artifacts.",
+              "instruction": "Author a complete S06 package from the exact supplied script and S05 transcript. Copy only spoken prose paragraphs into narration.txt and one beat narration per paragraph; exclude headings and VISUAL, VISUAL INTENT, and ON-SCREEN lines. Use transcript word timing to estimate each beat's approxDurationSec. Use opaque beat IDs. Map each VISUAL INTENT line to its neighboring beat's visualIntent, at least two concrete visualAnchors, typed anchors using only orgs/people/places/dates/objects/actions, and at least two concrete queryFamilies. Bind only status=verified claims from channel_profile.research.claimsFile to beats by content, and resolve every claim source through channel_profile.research.sourcesFile; include per-beat claimBindings, claimIds, and sourceIds in sources.json/beats.json. For each evidence_research result whose status is disputed or unverifiable, preserve its factual sentence in unmatchedFactualSentences with the matching queryId and a beatId; do not bind its candidate claim. Keep unmatched factual sentences in unmatchedFactualSentences and point them at matching evidence-query IDs; never invent support or treat query-plan output as evidence. Read the configured channel standards. When director structure.json is supplied, bind hook contradiction/stake/promise, first mechanism payoff, every re-hook, and each open-loop opening/payoff exactly to authored beat narration; preserve those declarations verbatim and fail closed on any unbound anchor or conflict. Without a declaration, declare structure only when the supplied script supports it; do not change the standards or invent editorial structure. Include en-GB names/places/acronyms in pronunciations.json. Draft metadata/EP###/youtube.md from the script title and supported description facts. Return only the declared artifacts.",
             "noFabrication": true
           },
           {
