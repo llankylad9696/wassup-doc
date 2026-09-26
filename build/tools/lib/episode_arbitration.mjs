@@ -62,7 +62,10 @@ function activeJobs(root) {
     const file = path.join(jobsRoot, entry.name, "job.json");
     if (!fs.existsSync(file)) continue;
     const job = read(file), status = String(job?.state?.status || "").toLowerCase();
-    if (job.jobId !== entry.name) throw new Error(`episode arbitration active job identity mismatch for ${entry.name}`);
+    // The inbox contract lets a job directory be named differently from its jobId; identity is the
+    // manifest jobId, which must be present and unique across active jobs.
+    if (typeof job.jobId !== "string" || !job.jobId.trim()) throw new Error(`episode arbitration active job ${entry.name} has no jobId`);
+    if (rows.some(row => row.jobId === job.jobId)) throw new Error(`episode arbitration found duplicate active jobId ${job.jobId}`);
     if (job.episode && !EPISODE.test(String(job.episode))) throw new Error(`active job ${entry.name} has malformed episode identity`);
     if (job.episode && !TERMINAL.has(status)) rows.push({kind: "active-job", episode: String(job.episode).toUpperCase(), jobId: job.jobId, status, file});
   }
