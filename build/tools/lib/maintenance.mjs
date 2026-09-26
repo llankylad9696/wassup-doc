@@ -37,7 +37,10 @@ function hyperframesInstall(root){
 function hyperframes(root,args){
   const cli=hyperframesInstall(root);
   const cwd=args[0]==="skills"?resolveEngineRoot(root):root;
-  return spawnSync(process.execPath,[cli.bin,...args],{cwd,shell:false,encoding:"utf8",timeout:180000,maxBuffer:32*1024*1024});
+  // `skills update` clones the HyperFrames GitHub repository: allow a slow clone to finish (180 s killed one
+  // mid-transfer on 2026-09-26 and blocked preflight); other subcommands keep the short bound.
+  const timeout=args[0]==="skills"&&args[1]==="update"?600000:180000;
+  return spawnSync(process.execPath,[cli.bin,...args],{cwd,shell:false,encoding:"utf8",timeout,maxBuffer:32*1024*1024,stdio:["ignore","pipe","pipe"]});
 }
 
 function firstEmbeddedJson(raw){
@@ -188,8 +191,10 @@ function syncRequiredSkillRoots({sourceLocation}){
 export function refreshSkills({root=process.cwd(),runHyperframes=hyperframes,syncRoots=syncRequiredSkillRoots}={}){
   const before=inspectSkills({root,runHyperframes});
   if(!before.stale)return{refreshed:false,before,after:before,syncedRoots:[]};
-  const update=runHyperframes(root,["skills","update","--json"]);
-  if(update.status!==0)throw new Error(`HyperFrames skills update failed: ${(update.stderr||update.stdout||`exit ${update.status}`).trim()}`);
+  // One retry: the update is a network clone, and a transient transfer failure must not block production.
+  let update=runHyperframes(root,["skills","update","--json"]);
+  if(update.status!==0)update=runHyperframes(root,["skills","update","--json"]);
+  if(update.status!==0)throw new Error(`HyperFrames skills update failed: ${(update.stderr||update.stdout||`exit ${update.status}`).trim().slice(-600)}`);
   const updated=parseJsonStdout(update,"HyperFrames skills update"), sourceLocation=updated.location||before.location||null, syncedRoots=syncRoots({sourceLocation});
   const after=inspectSkills({root,runHyperframes});
   if(after.stale)throw new Error("HyperFrames skills remained stale/missing after update");

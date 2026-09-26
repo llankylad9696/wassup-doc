@@ -534,7 +534,19 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
   }
   const updatedAudit = {...audit, schemaVersion: Math.max(2, Number(audit.schemaVersion || 1)), reviewedAt: nowIso(now).slice(0, 10), providers: auditProviders};
   if (JSON.stringify(contractsDoc.providers || {}) !== contractsBefore) writeJsonAtomic(contractsFile, contractsDoc);
-  writeJsonAtomic(auditFile, updatedAudit);
+  // The audit is pinned gate DATA: rewrite it only when a provider's contract state changes (status,
+  // known blocks, route alternative...). Per-run observations (verification time, source hashes,
+  // cooldown windows) go to a runtime sidecar -- stamping them into the pinned file drifted the gate on
+  // every maintenance run and changed the audit hash that acquisition proofs bind to (2026-09-26).
+  const observations = {schemaVersion: 1, checkedAt: nowIso(now), providers: {}};
+  const stable = document => JSON.stringify({...document, reviewedAt: undefined, providers: Object.fromEntries(Object.entries(document.providers || {}).map(([id, row]) => {
+    const {verifiedAt, sourceHashes, specSha256, cooldown, nextEligibleAt, ...rest} = row || {};
+    if (document === updatedAudit) observations.providers[id] = {verifiedAt, sourceHashes, specSha256, cooldown, nextEligibleAt};
+    return [id, rest];
+  }))});
+  const auditChanged = stable(updatedAudit) !== stable(audit);
+  writeJsonAtomic(path.join(root, "build", "runtime", "maintenance", "provider_contract_observations.json"), observations);
+  if (auditChanged) writeJsonAtomic(auditFile, updatedAudit);
   const degraded = results.filter(row => row.degraded).map(row => row.provider);
   const cooldowns = results.filter(row => row.cooldown && typeof row.cooldown === "object").map(row => ({provider: row.provider, ...row.cooldown}));
   const deferred = results.filter(row => row.type === "rate-deferred").map(row => ({provider: row.provider, nextEligibleAt: row.until}));

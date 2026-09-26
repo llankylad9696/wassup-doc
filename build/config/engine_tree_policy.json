@@ -53,7 +53,8 @@
     "scripts/EP[0-9]*/**",
     "videos/EP[0-9]*/**",
     "build/config/provider_specs/**",
-    "build/doctor/**"
+    "build/doctor/**",
+    "plan/orders/auto/**"
   ],
   "releaseArtifactPaths": [
     "build/releases/**"
