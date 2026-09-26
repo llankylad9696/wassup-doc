@@ -22,10 +22,9 @@ import crypto from "node:crypto";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import {renameWithRetry} from "./lib/files.mjs";
-import {flagValue} from "./lib/files.mjs";
-import {download} from "./lib/http.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import {download} from "./lib/http.mjs";
+import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
@@ -119,14 +118,14 @@ function initialReviewBudgetFor(record) {
   }
   return budget;
 }
-const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
+const ROUTING = readSharedJson(path.join(ROOT, "build", "config", "llm_routing.json"));
 const S15_DISPATCH_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
 const S15_VERIFIER_REPAIR_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_verifier_repair_dispatch_summary.json");
 function readS15DispatchSummary() {
   let summary;
   const summaryPath = VERIFIER_REPAIR_ONLY_ARG ? S15_VERIFIER_REPAIR_SUMMARY_FILE : S15_DISPATCH_SUMMARY_FILE;
   try {
-    summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+    summary = readSharedJson(summaryPath);
   } catch { return null; }
   if (summary?.episode !== EP || summary?.stage !== "S15" || summary?.status !== "read-only-plan") return null;
   return summary;
@@ -302,8 +301,8 @@ if (PARENT_ASSIGNMENT_RESTORE_ARG) {
     process.exit(3);
   }
   try {
-    const currentCandidates = JSON.parse(fs.readFileSync(candidatesFile, "utf8"));
-    const currentSelections = JSON.parse(fs.readFileSync(selectionsFile, "utf8"));
+    const currentCandidates = readSharedJson(candidatesFile);
+    const currentSelections = readSharedJson(selectionsFile);
     const verifierExclusions = normalizeS15VerifierExclusionState(currentSelections.verifierExclusions, {episode: EP, batchHash: currentCandidates.batchHash});
     const deltaEdges = [];
     for (const [allocationId, selection] of Object.entries(currentSelections?.assignmentState?.provisionalSelections || {})) {
@@ -330,7 +329,7 @@ if (PARENT_ASSIGNMENT_RESTORE_ARG) {
     const built = buildS15ParentAssignmentSnapshot({root: ROOT, episode: EP, manifestPath, manifestSha256, jobPath, currentCandidates, deltaEdges, verifierExclusions});
     const snapshotReceipt = persistS15ParentAssignmentSnapshot({root: ROOT, snapshotPath, snapshot: built.snapshot});
     const historyManifestFile = path.join(ROOT, "assets", "history", "history_manifest.json");
-    const historyManifestDoc = fs.existsSync(historyManifestFile) ? JSON.parse(fs.readFileSync(historyManifestFile, "utf8")) : [];
+    const historyManifestDoc = fs.existsSync(historyManifestFile) ? readSharedJson(historyManifestFile) : [];
     const historyManifestRows = Array.isArray(historyManifestDoc) ? historyManifestDoc : Array.isArray(historyManifestDoc?.assets) ? historyManifestDoc.assets : [];
     const canonical = reconstructCanonicalS15ParentAssignment({
       snapshot: built.snapshot,
@@ -342,7 +341,7 @@ if (PARENT_ASSIGNMENT_RESTORE_ARG) {
     });
     const temp = `${selectionsFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(canonical.selectionDoc, null, 2)}\n`);
-    renameWithRetry(temp, selectionsFile,{removeSourceOnFailure:true});
+    renameWithRetry(temp, selectionsFile, {removeSourceOnFailure: true});
     console.log(`llm_review_media: restored parent assignment provider-free; compatible=${built.summary.currentCompatible}; drift=${built.summary.dependencyDrift}; delta=${built.summary.admittedDelta}; canonical=${canonical.summary.provisional}; unresolved=${canonical.summary.unresolved}; snapshot=${snapshotReceipt.path}@${snapshotReceipt.sha256}`);
     process.exit(0);
   } catch (error) {
@@ -471,7 +470,7 @@ const MEDIA_REVIEW_LANES = MEDIA_TASK.provider === "alibaba"
 const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
 const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 const SELECTIONS = path.join(REVIEW_DIR, "selections.json");
-const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
+const read = readSharedJson;
 
 const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
 
@@ -769,7 +768,7 @@ function gapTaxonomy() {
   const result = {};
   try {
     const file = path.join(REVIEW_DIR, "shortlist_gaps.json");
-    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    const doc = readSharedJson(file);
     for (const gap of Array.isArray(doc?.gaps) ? doc.gaps : []) {
       const key = classifyGapReason(gap?.reason || gap?.deficiency || gap?.error);
       result[key] = (result[key] || 0) + 1;
@@ -1626,7 +1625,7 @@ export async function rematerializeRecipeArtifact({ root = ROOT, candidate, fetc
     if (actualArtifactSha !== expectedArtifactSha) throw new Error(`recipe_rematerialization_artifact_hash_mismatch: expected ${expectedArtifactSha}, got ${actualArtifactSha}`);
     const committed = `${absolute}.${process.pid}.tmp`;
     fs.copyFileSync(outputFile, committed);
-    renameWithRetry(committed, absolute,{removeSourceOnFailure:true});
+    renameWithRetry(committed, absolute, {removeSourceOnFailure: true});
     return { ok: true, status: "present", artifactSha256: actualArtifactSha, sourceSha256: sourceSha, path: relative };
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
@@ -2963,7 +2962,7 @@ const flush = () => {
   const temp = `${SELECTIONS}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.mkdirSync(path.dirname(SELECTIONS), { recursive: true });
   fs.writeFileSync(temp, `${JSON.stringify(selectionDoc, null, 2)}\n`);
-  renameWithRetry(temp, SELECTIONS,{removeSourceOnFailure:true});
+  renameWithRetry(temp, SELECTIONS, {removeSourceOnFailure: true});
 };
 
 // A semantic miss is durable negative evidence for one exact assignment edge.  Exact
@@ -2995,7 +2994,7 @@ const persistResourcingGaps = (failures = [], extraGaps = []) => {
   if (!gaps.length) return;
   const gapsFile = path.join(REVIEW_DIR, "shortlist_gaps.json");
   let existing = null;
-  try { existing = JSON.parse(fs.readFileSync(gapsFile, "utf8")); } catch { /* start a current-batch hint */ }
+  try { existing = readSharedJson(gapsFile); } catch { /* start a current-batch hint */ }
   const current = existing && existing.batchHash === sheet.batchHash && (!existing.episode || existing.episode === sheet.episode)
     ? existing
     : { batchHash: sheet.batchHash, episode: sheet.episode, gaps: [] };
@@ -3048,14 +3047,14 @@ const persistTransportRetry = () => {
   fs.mkdirSync(path.dirname(TRANSPORT_FRONTIER_MARKER), {recursive: true});
   const temp = `${TRANSPORT_FRONTIER_MARKER}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(marker, null, 2)}\n`);
-  renameWithRetry(temp, TRANSPORT_FRONTIER_MARKER,{removeSourceOnFailure:true});
+  renameWithRetry(temp, TRANSPORT_FRONTIER_MARKER, {removeSourceOnFailure: true});
   console.error(`llm_review_media: deferred ${rows.length} transport/rate-limit allocation(s) as a sparse ${deferClass} retry frontier; semantic widening is frozen.`);
   return marker;
 };
 
 const geminiCapacityCooling = () => {
   try {
-    const state = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
+    const state = readSharedJson(path.join(ROOT, "build", "runtime", "provider_rate_limit_state.json"));
     const active = Object.values(state?.observations || {}).filter((row) => row?.provider === "gemini" && row?.scope === "project-model-endpoint" && row?.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
     return active.some((row) => row.model === "*") || new Set(active.map((row) => row.model)).size >= 2;
   } catch { return false; }

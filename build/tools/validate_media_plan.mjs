@@ -7,6 +7,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {flattenedQueries, validateSearchPasses, apiTiers, sourcingTierOrder} from "./lib/sourcing_policy.mjs";
 import {EVIDENCE_CARD_TIER, evidenceCardEligibility} from "./lib/evidence_card.mjs";
 import {loadChannelStandards, evaluateVisualStandards} from "./lib/channel_standards.mjs";
+import {readJson as readSharedJson} from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -14,18 +15,18 @@ const value = flag => flagValue(args, flag);
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const REGISTRY = path.join(ROOT, "build", "config", "provider_registry.json");
 const API_TIERS = apiTiers(ROOT);
-const intelligence = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "storyboard_intelligence.json"), "utf8"));
+const intelligence = readSharedJson(path.join(ROOT, "build", "config", "storyboard_intelligence.json"));
 const TERMINAL_OUTCOMES = new Set(["selected", "generated-selected", "designed-selected", "owned-selected"]);
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
 
 verifyGateIntegrity("validate_media_plan.mjs");
 if (!fs.existsSync(PLAN)) throw new Error(`media plan missing: ${path.relative(ROOT, PLAN)}`);
 if (!fs.existsSync(REGISTRY)) throw new Error("provider registry missing");
-const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
-const registry = JSON.parse(fs.readFileSync(REGISTRY, "utf8"));
+const plan = readSharedJson(PLAN);
+const registry = readSharedJson(REGISTRY);
 const errors = [];
 const profileFile = path.join(ROOT,"build","intelligence","channel_profile.json");
-const channelProfile = fs.existsSync(profileFile) ? JSON.parse(fs.readFileSync(profileFile,"utf8")) : {};
+const channelProfile = fs.existsSync(profileFile) ? readSharedJson(profileFile) : {};
 const channelStandards = loadChannelStandards(ROOT,channelProfile,{required:Boolean(channelProfile.channel_id)});
 let channelVisualWarnings=[];
 if(channelStandards){
@@ -36,7 +37,7 @@ if(channelStandards){
 const scriptBeatsFile = path.join(ROOT, "scripts", String(plan.episode || ""), "beats.json");
 let scriptBeatIds = new Set();
 try {
-  const scriptDoc = JSON.parse(fs.readFileSync(scriptBeatsFile, "utf8"));
+  const scriptDoc = readSharedJson(scriptBeatsFile);
   scriptBeatIds = new Set((Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats || []).map(beat => beat?.id).filter(Boolean));
 } catch (error) { errors.push(`cannot read canonical script beats for lineage: ${error.message}`); }
 

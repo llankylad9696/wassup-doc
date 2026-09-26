@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {readJson} from "./lib/files.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 verifyGateIntegrity("audit_layout.mjs");
 
@@ -52,8 +53,8 @@ const SLICE_BASENAME = sliceBasename(resolveEpisodeMode(ROOT).mode);
 const FFPROBE_PATH = process.env.FFPROBE_PATH || path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe");
 const FFMPEG_PATH = process.env.FFMPEG_PATH || path.join(ROOT, "node_modules", "ffmpeg-static", "ffmpeg.exe");
 const generatedPolicyFile=path.join(ROOT,"build","config","generated_image_profile.json"),generatedManifestFile=path.join(ROOT,"assets","generated","generated_image_manifest.json");
-const generatedPolicy=fs.existsSync(generatedPolicyFile)?JSON.parse(fs.readFileSync(generatedPolicyFile,"utf8")):null;
-const generatedFiles=new Set(fs.existsSync(generatedManifestFile)?(JSON.parse(fs.readFileSync(generatedManifestFile,"utf8")).assets||[]).map(row=>path.resolve(ROOT,row.file||"")):[]);
+const generatedPolicy=fs.existsSync(generatedPolicyFile)?readJson(generatedPolicyFile):null;
+const generatedFiles=new Set(fs.existsSync(generatedManifestFile)?(readJson(generatedManifestFile).assets||[]).map(row=>path.resolve(ROOT,row.file||"")):[]);
 
 // floors (PRODUCTION_MASTER §4) — DEFAULTS ONLY. Rules adapt per channel/niche/episode:
 // build/audit_rules.json (channel-level) then videos/EpXXX/audit_rules.json (episode-level,
@@ -78,7 +79,7 @@ if (resolveEpisodeMode(ROOT).mode === "vo-only") FLOOR.faceZone = false;
 for (const rp of [path.join(ROOT, "build", "audit_rules.json"),
                   path.join(chaptersDir, "..", "audit_rules.json")]) {
   if (fs.existsSync(rp)) {
-    const o = JSON.parse(fs.readFileSync(rp, "utf8"));
+    const o = readJson(rp);
     Object.assign(FLOOR, o);
     console.log(`audit rules override: ${path.relative(ROOT, rp)} → ${JSON.stringify(o)}`);
   }
@@ -113,14 +114,14 @@ const CAPTION_QUIET_ZONE_Y = FLOOR.captionQuietZoneY ?? (1080 - 150); // = 930
 // comes from the inner class CSS. This map supplies those true rects per type.
 let GEO = { types: {}, fullFrame: [], subElements: {}, idOverrides: {} };
 const geoPath = path.join(ROOT, "build", "audit_geometry.json");
-if (fs.existsSync(geoPath)) GEO = { ...GEO, ...JSON.parse(fs.readFileSync(geoPath, "utf8")) };
+if (fs.existsSync(geoPath)) GEO = { ...GEO, ...readJson(geoPath) };
 
 // Gate 2D contrast config (production overhaul 2026-07-10) — fg/bg per card type for a real
 // WCAG luminance-contrast check, replacing the old broll-tint-opacity proxy (which checks a CSS
 // gradient stop, not what actually ends up behind the text). See build/audit_contrast.json.
 let CONTRAST = { types: {} };
 const contrastPath = path.join(ROOT, "build", "audit_contrast.json");
-if (fs.existsSync(contrastPath)) CONTRAST = { ...CONTRAST, ...JSON.parse(fs.readFileSync(contrastPath, "utf8")) };
+if (fs.existsSync(contrastPath)) CONTRAST = { ...CONTRAST, ...readJson(contrastPath) };
 function relLuminance(hex) {
   const n = hex.replace("#", "");
   const [r, g, b] = [0, 2, 4].map(i => parseInt(n.slice(i, i + 2), 16) / 255)
@@ -135,7 +136,7 @@ function contrastRatio(hex1, hex2) {
 
 // project languages (Gate 2P: "null" is German for "zero" — only suspicious on en-only channels)
 let SPELL_LANGS = [];
-try { SPELL_LANGS = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "spell_config.json"), "utf8")).langs || []; } catch {}
+try { SPELL_LANGS = readJson(path.join(ROOT, "build", "spell_config.json")).langs || []; } catch {}
 
 const rectsOverlap = (a, b) =>
   a.l < b.l + b.w && b.l < a.l + a.w && a.t < b.t + b.h && b.t < a.t + a.h;
@@ -785,7 +786,7 @@ console.log(`\n${results.filter(r => r.status === "PASS").length}/${results.leng
       let episodeLockTime = 0;
       try {
         const lockP = path.join(ROOT, "build", "storyboard_lock.json");
-        if (fs.existsSync(lockP)) episodeLockTime = new Date(JSON.parse(fs.readFileSync(lockP, "utf8")).lockedAt).getTime() || 0;
+        if (fs.existsSync(lockP)) episodeLockTime = new Date(readJson(lockP).lockedAt).getTime() || 0;
       } catch {}
       const fetchedThisEpisode = (dir, f) => {
         if (!episodeLockTime) return true; // no lock found — fail loud via the STORYBOARD provenance gate elsewhere, don't silently exempt everything here
@@ -827,7 +828,7 @@ console.log(`\n${results.filter(r => r.status === "PASS").length}/${results.leng
         const logoManPath = path.join(logosDir, "logo_manifest.json");
         if (fs.existsSync(logoManPath)) {
           try {
-            const logoMan = JSON.parse(fs.readFileSync(logoManPath, "utf8"));
+            const logoMan = readJson(logoManPath);
             for (const p of planned.filter(p => p.field.includes(".logo"))) {
               const usedFile = path.basename(p.file);
               if (allAssetRefs.has(usedFile)) {

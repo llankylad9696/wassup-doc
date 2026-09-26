@@ -1956,7 +1956,7 @@ async function applySelections() {
     for (const job of prepared) {
       const backup = `${job.dest}.pre-apply-${process.pid}`;
       if (fs.existsSync(job.dest)) renameWithRetry(job.dest,backup);
-      try { renameWithRetry(job.staged,job.dest); }
+      try { renameWithRetry(job.staged,job.dest,{removeSourceOnFailure:true}); }
       catch (error) { if (fs.existsSync(backup)) renameWithRetry(backup,job.dest); throw error; }
       committed.push({dest:job.dest,backup});
     }

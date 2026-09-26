@@ -28,7 +28,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
 import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
-import { safeName } from "./lib/files.mjs";
+import { safeName, readJson } from "./lib/files.mjs";
 import { reconcileTerminalAssignment } from "./lib/terminal_assignment.mjs";
 import { validateTerminalReviewAttestation } from "./lib/terminal_review_recovery.mjs";
 import { EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, createEvidenceCardSpec, evidenceCardEligibility, registerEvidenceCardSpecs } from "./lib/evidence_card.mjs";
@@ -51,7 +51,7 @@ const SHORTLIST_FILE = path.join(REVIEW, "shortlist.json");
 const MISSES_FILE = path.join(REVIEW, "misses.json");
 const SELECTIONS_FILE = path.join(REVIEW, "selections.json");
 const PLAN_FILE = path.join(ROOT, "build", "media_plan.json");
-const read = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return fallback; } };
+const read = (f, fallback) => { try { return readJson(f); } catch { return fallback; } };
 const fileSha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
 const gapsDoc = read(GAPS_FILE, { gaps: [] });

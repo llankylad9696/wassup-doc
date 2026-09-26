@@ -12,7 +12,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
+import { readJson, renameWithRetry } from "./lib/files.mjs";
 verifyGateIntegrity("llm_review_frames.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
@@ -34,7 +34,7 @@ const ROUTING = path.join(ROOT, "build", "config", "llm_routing.json");
 const REVIEWER_SOURCE = fileURLToPath(import.meta.url);
 const VERIFIER_SOURCE = path.join(ROOT,"build","tools","audit_semantic_frames.mjs");
 if (!fs.existsSync(SHEET)) { console.error(`missing ${path.relative(ROOT, SHEET)} -- run audit_semantic_frames.mjs ${EP} first`); process.exit(1); }
-const sheet = JSON.parse(fs.readFileSync(SHEET, "utf8"));
+const sheet = readJson(SHEET);
 if (sheet.episode !== EP) { console.error(`review sheet is for ${sheet.episode}, not ${EP}`); process.exit(1); }
 
 const reviewerRunId = String(process.env.STAGE_RUN_ID || "");
@@ -94,7 +94,7 @@ const run = async () => {
   }));
   const verdicts = new Array((sheet.frames || []).length);
   let prior=null;
-  try { prior=JSON.parse(fs.readFileSync(PASS,"utf8")); } catch { /* no resumable evidence */ }
+  try { prior=readJson(PASS); } catch { /* no resumable evidence */ }
   const priorRows=prior?.episode===EP&&prior?.reviewerRunId&&prior.reviewerRunId!==sheet.producerRunId&&Array.isArray(prior.verdicts)?prior.verdicts:[];
   const priorCounts=new Map();
   for(const verdict of priorRows)priorCounts.set(verdict.beat,(priorCounts.get(verdict.beat)||0)+1);

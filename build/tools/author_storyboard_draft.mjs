@@ -33,8 +33,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import {flagValue} from "./lib/files.mjs";
 import { dominantStyleProfile } from "./lib/channel_framing.mjs";
+import {flagValue, readJson as readSharedJson} from "./lib/files.mjs";
 import { readItemStructure, legacyItemNumbers, ItemStructureError } from "./lib/item_structure.mjs";
 import {
   loadEditorialContract, buildEditorialScaffold, validateEditorialScenes,
@@ -51,8 +51,7 @@ import { chooseAdaptiveTransition } from "./lib/adaptive_contract.mjs";
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
 const value = (flag, fallback) => flagValue(args, flag, fallback);
-const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
-
+const readJson = readSharedJson;
 const censusPath = path.resolve(ROOT, value("--census", "build/storyboard/media_census.json"));
 const planPath = path.resolve(ROOT, value("--plan", "build/media_plan.json"));
 const manifestPath = path.resolve(ROOT, value("--manifest", "assets/history/history_manifest.json"));
@@ -513,7 +512,7 @@ try {
   if (!fs.existsSync(scriptBeatsFile))
     throw new ItemStructureError(`${path.relative(ROOT, scriptBeatsFile).split("\\").join("/")} is missing — the authored script beats are where an episode's item set is declared`);
   itemNumbers = legacyItemNumbers(readItemStructure({
-    beats: JSON.parse(fs.readFileSync(scriptBeatsFile, "utf8")).beats,
+    beats: readJson(scriptBeatsFile).beats,
     source: path.relative(ROOT, scriptBeatsFile).split("\\").join("/"),
   }));
 } catch (e) {

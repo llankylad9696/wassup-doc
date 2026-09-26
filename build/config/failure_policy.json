@@ -56,6 +56,7 @@
       "route": "W62",
       "taskByStage": {
         "S09": "creative-media-plan-intent-draft",
+        "S17": "image-prompt-draft",
         "S19": "creative-music-plan-draft",
         "S20": "creative-sfx-plan-draft",
         "S21": "creative-storyboard-intent-draft",

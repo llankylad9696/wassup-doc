@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
@@ -18,7 +19,7 @@ import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
 import {createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
 import {verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
+import {readJson, renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
@@ -92,7 +93,7 @@ const state = (kind, subject, status, note = "") =>
 function verifyCatalogChapterIfPresent(chDir) {
   const html = fs.readFileSync(path.join(chDir, "index.html"), "utf8");
   if (!/data-generic-catalog="true"/.test(html)) return false;
-  const storyboard = JSON.parse(fs.readFileSync(path.join(ROOT, "build/storyboard/final.json"), "utf8"));
+  const storyboard = readJson(path.join(ROOT, "build/storyboard/final.json"));
   verifyGenericCatalogChapter({root: ROOT, chapterDir: chDir, episodeRoot: path.resolve(chDir, "../.."), storyboard, html});
   return true;
 }
@@ -146,7 +147,7 @@ function renderOne(chDir) {
   const key = `${epOf(chDir)}/${chId}`;
   const manifestPath = path.join(path.dirname(chDir), "manifest.json");
   let expected = null;
-  try { expected = JSON.parse(fs.readFileSync(manifestPath, "utf8")).find(c => c.id === chId)?.dur ?? null; }
+  try { expected = readJson(manifestPath).find(c => c.id === chId)?.dur ?? null; }
   catch (e) {
     console.error(`HARD STOP: ${manifestPath} is unreadable — render duration cannot be verified (${e.message})`);
     state("render", key, "fail", "chapter manifest unreadable");
@@ -229,7 +230,9 @@ function renderOne(chDir) {
   const provenancePath=path.join(chDir,"render_provenance.json"),inputFingerprint=chapterFingerprint(ROOT,chDir);
   if(!inputFingerprint){state("render",key,"fail","could not fingerprint render inputs");return false;}
   const provenance={schemaVersion:1,episode:epOf(chDir).toUpperCase(),chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256(out),bytes:size,durationSeconds:dur,quality,fps:Number(fps)};
-  const provenanceTemp=`${provenancePath}.${process.pid}.tmp`;fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});renameWithRetry(provenanceTemp,provenancePath,{removeSourceOnFailure:true});
+  const provenanceTemp=`${provenancePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});
+  renameWithRetry(provenanceTemp,provenancePath,{removeSourceOnFailure:true});
   state("render", key, "done", `${(size / 1e6).toFixed(0)}MB ${dur.toFixed(1)}s ${path.basename(out)}`);
   console.log(`✔ ${chId} rendered + verified (${dur.toFixed(1)}s, ${(size / 1e6).toFixed(0)}MB)`);
   return true;
@@ -259,7 +262,7 @@ if (all) {
     const provenancePath=path.join(target,d,"render_provenance.json");
     if (!fs.existsSync(outPath)||!fs.existsSync(provenancePath)) return true;
     let provenance=null,currentFingerprint=null;
-    try{provenance=JSON.parse(fs.readFileSync(provenancePath,"utf8"));currentFingerprint=chapterFingerprint(ROOT,path.join(target,d));}catch{return true;}
+    try{provenance=readJson(provenancePath);currentFingerprint=chapterFingerprint(ROOT,path.join(target,d));}catch{return true;}
     if(!currentFingerprint||provenance.inputFingerprint!==currentFingerprint||provenance.outputSha256!==sha256(outPath)){stale.push(d);return true;}
     return false;
   }).map(d => path.join(target, d));

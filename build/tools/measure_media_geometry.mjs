@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { loadFramingPolicy, probeGeometry, resolveFraming } from "./lib/media_geometry.mjs";
 import { enhanceStillSync, loadMediaEnhancePolicy } from "./lib/media_enhance.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { readJson } from "./lib/files.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -45,7 +46,7 @@ const declaredKinds = new Map();
 const declaredRegions = new Set();
 if (fs.existsSync(finalPath)) {
   let doc;
-  try { doc = JSON.parse(fs.readFileSync(finalPath, "utf8")); }
+  try { doc = readJson(finalPath); }
   catch (error) { console.error(`storyboard final.json is unparseable: ${error.message}`); process.exit(1); }
   for (const beat of doc?.beats || doc?.scenes || []) {
     const media = beat?.media;
@@ -62,7 +63,7 @@ if (fs.existsSync(finalPath)) {
 // producer for this exact bound order; compile_storyboard verifies its mediaRows element by element.
 const compiledPath = path.join(ROOT, "build", "storyboard_compiled.json");
 let compiled;
-try { compiled = JSON.parse(fs.readFileSync(compiledPath, "utf8")); }
+try { compiled = readJson(compiledPath); }
 catch (error) { console.error(`storyboard_compiled.json is required for LOCKED_MEDIA_PATHS: ${error.message}`); process.exit(1); }
 if (!Array.isArray(compiled.mediaRows)) { console.error("storyboard_compiled.json has no mediaRows[] — cannot measure a guessed locked-media set"); process.exit(1); }
 const lockedMediaPaths = compiled.mediaRows.map((row, index) => {

@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {catalogItemPolicyStatus, validateAuthoredCatalogTransition} from "./lib/hyperframes_catalog.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import {readJson} from "./lib/files.mjs";
 verifyGateIntegrity("audit_render_signature.mjs");
 
 const args = process.argv.slice(2);
@@ -37,7 +38,7 @@ const PROFILE = path.join(ROOT, "build", "config", "render_signature_profile.jso
 function loadProfile() {
   if (!fs.existsSync(PROFILE)) return { CUT_PACING: DEFAULT_CUT_PACING };
   let doc;
-  try { doc = JSON.parse(fs.readFileSync(PROFILE, "utf8")); }
+  try { doc = readJson(PROFILE); }
   catch (error) { throw new Error(`build/config/render_signature_profile.json exists but is unreadable (${error.message}) -- fix or delete it; a malformed ceiling override must not silently fall back to the built-in defaults it was written to replace`); }
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new Error("build/config/render_signature_profile.json must be a JSON object");
   const positive = (value, where) => {
@@ -67,7 +68,7 @@ const compiledPath = path.join(ROOT, "build", "storyboard_compiled.json");
 if (!fs.existsSync(compiledPath)) {
   fail(`build/storyboard_compiled.json is missing — cannot measure cut pacing without the compiled scene graph`);
 } else {
-  const compiled = JSON.parse(fs.readFileSync(compiledPath, "utf8"));
+  const compiled = readJson(compiledPath);
   const rows = Array.isArray(compiled.mediaRows) ? compiled.mediaRows : [];
   if (!rows.length) {
     fail(`build/storyboard_compiled.json has no mediaRows — cannot measure cut pacing`);
@@ -148,11 +149,11 @@ if (fs.existsSync(chaptersDir)) {
   const authoredTransitionIds = new Set();
   if (renderedTransitionIds.size && !fs.existsSync(storyboardPath)) fail("rendered transition markers exist but build/storyboard/final.json is missing");
   if (fs.existsSync(storyboardPath)) {
-    const storyboard = JSON.parse(fs.readFileSync(storyboardPath, "utf8"));
+  const storyboard = readJson(storyboardPath);
     const catalogPath = path.join(ROOT, "build", "runtime", "maintenance", "hyperframes_catalog_index.json");
     const profilePath = path.join(ROOT, "build", "intelligence", "channel_profile.json");
-    const catalog = fs.existsSync(catalogPath) ? JSON.parse(fs.readFileSync(catalogPath, "utf8")) : null;
-    const profile = fs.existsSync(profilePath) ? JSON.parse(fs.readFileSync(profilePath, "utf8")) : null;
+  const catalog = fs.existsSync(catalogPath) ? readJson(catalogPath) : null;
+  const profile = fs.existsSync(profilePath) ? readJson(profilePath) : null;
     for (const beat of storyboard.beats || []) {
       const transition = beat.transition || beat.media?.transition;
       const id = String(transition?.treatmentId || transition?.kind || beat.media?.transitionTreatmentId || "").toLowerCase();

@@ -15,12 +15,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {readJson} from "./lib/files.mjs";
 verifyGateIntegrity("audit_sequence.mjs");
 
 const ROOT = process.cwd();
 const P = process.argv[2] || path.join(ROOT, "build", "storyboard", "final.json");
 if (!fs.existsSync(P)) { console.error(`audit_sequence: ${P} not found`); process.exit(2); }
-const doc = JSON.parse(fs.readFileSync(P, "utf8"));
+const doc = readJson(P);
 const beats = doc.beats || [];
 // CONFIG-DRIVEN CONSECUTIVE-STILL CEILING (2026-07-19, user-approved fix, see PIPELINE_STATE.md
 // "S20 genuine architecture blocker"). This used to hardcode "4+ consecutive stills" as a literal,
@@ -29,7 +30,7 @@ const beats = doc.beats || [];
 // legitimate recalibration (done once, in the config, for a treated-still-first documentary style)
 // silently failed to apply here. Single source of truth now: read the same config value
 // storyboard.mjs's validateBeats() already uses.
-const intel = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "storyboard_intelligence.json"), "utf8"));
+const intel = readJson(path.join(ROOT, "build", "config", "storyboard_intelligence.json"));
 const MAX_CONSECUTIVE_STILLS = Number(intel.timeline?.sameVisualTypeConsecutiveMax || 3);
 const isVideo = (m) => m?.mediaType === "video" || /\.(mp4|mov|webm)$/i.test(m?.file || "");
 const isStill = (m) => m?.motionTreatment !== "animated-graphic" && (m?.mediaType === "image" || /\.(png|jpe?g|webp|gif)$/i.test(m?.file || ""));
@@ -57,7 +58,7 @@ const creatorOf = (() => {
   for (const mf of ["assets/stock/stock_manifest.json", "assets/openmedia/openmedia_manifest.json", "assets/archive/archive_manifest.json"]) {
     const p = path.join(ROOT, mf);
     if (!fs.existsSync(p)) continue;
-    let rows;try { rows=JSON.parse(fs.readFileSync(p,"utf8")); } catch(error) { console.error(`audit_sequence: unreadable creator manifest ${mf}: ${error.message}`);process.exit(1); }
+    let rows;try { rows=readJson(p); } catch(error) { console.error(`audit_sequence: unreadable creator manifest ${mf}: ${error.message}`);process.exit(1); }
     if(!Array.isArray(rows)){console.error(`audit_sequence: unsupported creator manifest shape ${mf}`);process.exit(1);}for(const m of rows)if(m.name)map[m.name]=m.author||m.photographer||m.creator||null;
   }
   return (file) => (file ? map[path.basename(file)] || null : null);

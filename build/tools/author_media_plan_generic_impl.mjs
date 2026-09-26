@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import {renameWithRetry} from "./lib/files.mjs";
+import {readJson as readSharedJson, writeJson} from "./lib/files.mjs";
 import { loadWords } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { applicableTiersFor, shortQuery, sourcingTierOrder } from "./lib/sourcing_policy.mjs";
@@ -24,7 +24,7 @@ const creativeContract = loadCreativeContract(ROOT);
 const adaptiveContract = creativeContract.adaptiveContract;
 if (!adaptiveContract?.values?.sections) throw new Error("author_media_plan_generic: current adaptive creative contract is required");
 
-const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "provider_registry.json"), "utf8"));
+const registry = readSharedJson(path.join(ROOT, "build", "config", "provider_registry.json"));
 const registryOrder = sourcingTierOrder(registry);
 const transcript = resolveTranscript(ROOT, EPISODE).path;
 const { words, durationSec } = loadWords(transcript);
@@ -35,13 +35,13 @@ const styleProfile = creativeContract.profiles.dominant;
 const planProfile = `domain:${strategy.id};style:${styleProfile}`;
 const scriptBeats = (() => {
   const file = path.join(ROOT, "scripts", EPISODE, "beats.json");
-  const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+  const doc = readSharedJson(file);
   return new Map((Array.isArray(doc) ? doc : doc.beats || []).map((beat) => [beat.id, beat]));
 })();
 const sourceRecords = (() => {
   const file = path.join(ROOT, "scripts", EPISODE, "sources.json");
   if (!fs.existsSync(file)) return new Map();
-  const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+  const doc = readSharedJson(file);
   return new Map((doc.sources || []).map((source) => [source.id, source]));
 })();
 function evidenceSourcesFor(topic) {
@@ -287,7 +287,7 @@ for (const shot of shots) {
 function preserveStableGeneratedTerminals(planItems) {
   if (!fs.existsSync(OUT)) return 0;
   let prior;
-  try { prior = JSON.parse(fs.readFileSync(OUT, "utf8")); } catch { return 0; }
+  try { prior = readSharedJson(OUT); } catch { return 0; }
   if (String(prior?.episode || "").toUpperCase() !== EPISODE) return 0;
   const byName = new Map(planItems.map(item => [item.name, item]));
   const stableFields = ["beatId", "scriptBeatId", "allocationId", "mediaType", "productionClass", "timelineStartSec", "timelineEndSec", "intendedUse"];
@@ -306,7 +306,7 @@ function preserveStableGeneratedTerminals(planItems) {
     const manifestFile = path.resolve(ROOT, oldGenerated.manifest), assetFile = path.resolve(ROOT, oldGenerated.file);
     if (!fs.existsSync(manifestFile) || !fs.existsSync(assetFile)) continue;
     let manifest;
-    try { manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")); } catch { continue; }
+    try { manifest = readSharedJson(manifestFile); } catch { continue; }
     const entry = Array.isArray(manifest?.assets) && manifest.assets.find(row => row?.name === oldGenerated.manifestName && path.resolve(ROOT, String(row.file || "")) === assetFile);
     if (!entry || !/^[a-f0-9]{64}$/i.test(String(entry.fileSha256 || "")) || entry.fileSha256 !== sha256File(assetFile)) continue;
     const ladder = [...(currentBase.fallbackLadder || [])];
@@ -340,9 +340,7 @@ const plan = {
   },
   items,
 };
-const tmp = `${OUT}.${process.pid}.tmp`;
-fs.writeFileSync(tmp, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
-renameWithRetry(tmp, OUT, {removeSourceOnFailure: true});
+writeJson(OUT, plan);
 const terminalOutcomes = new Set(["selected", "generated-selected", "designed-selected", "owned-selected"]);
 const terminals = items.filter(item => terminalOutcomes.has(item.outcome));
 console.log(`GENERIC MEDIA PLAN AUTHORED: ${items.length} rungs across ${terminals.length} allocations, ${plan.durationSec}s, strategy=${strategy.id}, style=${styleProfile}`);

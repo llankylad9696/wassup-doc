@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {readJson} from "./lib/files.mjs";
 verifyGateIntegrity("audit_readability.mjs");
 
 const argv = process.argv.slice(2);
@@ -37,7 +38,7 @@ const DEFAULT_READABLE = new Set([
 ]);
 let GEO = { types: {} };
 const geoPath = path.join(ROOT, "build", "audit_geometry.json");
-if (fs.existsSync(geoPath)) GEO = JSON.parse(fs.readFileSync(geoPath, "utf8"));
+if (fs.existsSync(geoPath)) GEO = readJson(geoPath);
 function isReadable(type) {
   const t = GEO.types?.[type];
   if (t && typeof t.readable === "boolean") return t.readable;

@@ -5,13 +5,12 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {pathToFileURL} from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
-
+import {readJson, renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("compile_storyboard.mjs");
 const ROOT=process.cwd(),SB=path.join(ROOT,"build","storyboard"),FINAL=path.join(SB,"final.json"),LOCK=path.join(ROOT,"build","storyboard_lock.json"),OUT=path.join(ROOT,"build","storyboard_compiled.json"),DATA=path.join(ROOT,"build","data.mjs");
 const die=m=>{console.error(`compile_storyboard: ${m}`);process.exit(1);};
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const read=file=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){die(`${path.relative(ROOT,file)} unreadable: ${error.message}`);}};
+const read=file=>{try{return readJson(file);}catch(error){die(`${path.relative(ROOT,file)} unreadable: ${error.message}`);}};
 const norm=value=>String(value||"").replaceAll("\\","/");
 // Temp name carries random bytes as well as the pid (2026-08-06): a pid-only name means a run
 // killed between writeFileSync and renameSync leaves <file>.<pid>.tmp behind, and the next run the
@@ -19,7 +18,6 @@ const norm=value=>String(value||"").replaceAll("\\","/");
 // compile. "wx" is kept (it is what makes a genuinely concurrent writer collide loudly instead of
 // interleaving); the randomness only makes the name unique per attempt.
 const atomic=(file,value)=>{const temp=`${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});};
-
 if(!fs.existsSync(FINAL)||!fs.existsSync(LOCK))die("final storyboard and schema-v2 lock are required");
 const final=read(FINAL),lock=read(LOCK),finalSha256=sha(FINAL),lockSha256=sha(LOCK);
 if(lock.schemaVersion!==2||lock.episode!==final.episode||lock.finalSha256!==finalSha256)die("storyboard lock is legacy, stale, or belongs to another episode");

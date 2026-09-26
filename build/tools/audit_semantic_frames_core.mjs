@@ -24,6 +24,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { loadWords, tokenize } from "./lib/transcript_cue.mjs";
 import { readItemStructure } from "./lib/item_structure.mjs";
+import { readJson } from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -65,7 +66,7 @@ function hasObservationFormat(note) {
 // "a text-only model signed off on a picture" structurally impossible, not just against convention.
 function loadMultimodalModels() {
   try {
-    const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
+    const routing = readJson(path.join(ROOT, "build", "config", "llm_routing.json"));
     return new Set(routing.multimodalModels || []);
   } catch {
     return new Set();
@@ -74,14 +75,14 @@ function loadMultimodalModels() {
 
 const finalP = path.join(ROOT, "build", "storyboard", "final.json");
 if (!fs.existsSync(finalP)) { console.error("no build/storyboard/final.json — semantic QA needs the locked plan"); process.exit(1); }
-const finalDoc = JSON.parse(fs.readFileSync(finalP, "utf8"));
+const finalDoc = readJson(finalP);
 const beats = finalDoc.beats || [];
 const treatmentQaProfilesP = path.join(ROOT, "build", "config", "treatment_qa_profiles.json");
 const renderPlanP = path.join(ROOT, "build", "render_plan.json");
 
 function readTreatmentQaProfiles() {
   if (!fs.existsSync(treatmentQaProfilesP)) throw new Error("SEMANTIC QA: build/config/treatment_qa_profiles.json is missing");
-  const doc = JSON.parse(fs.readFileSync(treatmentQaProfilesP, "utf8"));
+  const doc = readJson(treatmentQaProfilesP);
   if (doc?.schemaVersion !== 1 || !doc.profiles || typeof doc.profiles !== "object" || Array.isArray(doc.profiles)) throw new Error("SEMANTIC QA: treatment QA profiles are invalid");
   for (const [id, profile] of Object.entries(doc.profiles)) {
     if (!profile || !Array.isArray(profile.checks) || !profile.checks.length || profile.checks.some(check => typeof check !== "string" || !check.trim())) {
@@ -93,7 +94,7 @@ function readTreatmentQaProfiles() {
 
 function treatmentQaBindings(profiles) {
   if (!fs.existsSync(renderPlanP)) return new Map();
-  const plan = JSON.parse(fs.readFileSync(renderPlanP, "utf8"));
+  const plan = readJson(renderPlanP);
   const byBeat = new Map();
   for (const row of Array.isArray(plan?.elements) ? plan.elements : []) {
     const beatId = String(row?.beat_id || "").trim();
@@ -138,7 +139,7 @@ if (argv.includes("--verify")) {
   if (!fs.existsSync(SHEET)) { console.error(`✘ SEMANTIC QA: no ${path.relative(ROOT, SHEET)} — run audit_semantic_frames.mjs ${EP} first (extract frames), then review them`); process.exit(1); }
   if (!fs.existsSync(PASS)) { console.error(`✘ SEMANTIC QA: no build/semantic_qa_pass.json — the verifying agent must review EVERY extracted frame against its beat intent and record {beat, frame, verdict, note}. No coverage, no concat.`); process.exit(1); }
   let sheet, pass;
-  try { sheet = JSON.parse(fs.readFileSync(SHEET, "utf8")); pass = JSON.parse(fs.readFileSync(PASS, "utf8")); }
+  try { sheet = readJson(SHEET); pass = readJson(PASS); }
   catch { console.error("✘ SEMANTIC QA: review_sheet.json / semantic_qa_pass.json unreadable"); process.exit(1); }
   if (pass.episode !== EP) { console.error(`✘ SEMANTIC QA: semantic_qa_pass.json is for "${pass.episode}", current episode is ${EP}`); process.exit(1); }
   const verdicts = Array.isArray(pass.verdicts) ? pass.verdicts : [];
@@ -195,7 +196,7 @@ if (!chapters.length) { console.error("cannot parse CHAPTERS from build/data.mjs
 const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
 let structure;
 try {
-  const scriptDoc = JSON.parse(fs.readFileSync(scriptPath, "utf8"));
+  const scriptDoc = readJson(scriptPath);
   structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
 } catch (error) { console.error(`✘ SEMANTIC QA: cannot read first-class item structure: ${error.message}`); process.exit(1); }
 const itemByN = new Map(items.map(item => [item.n, item]));

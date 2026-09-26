@@ -828,11 +828,18 @@
           {
             "id": "author-generated-residual-prompts",
             "kind": "author-if-terminal-miss",
+            "owner": "creative-author",
+            "creativeAuthorTask": "image-prompt-draft",
             "artifact": "build/generated_residual_plan.json",
             "inputs": [
+              "build/media_plan.json",
+              "assets/history/_review/candidates.json",
+              "assets/history/_review/selections.json",
               "assets/history/history_manifest.json",
-              "assets/history/_review/review_attestation.json"
-            ]
+              "assets/history/_review/review_attestation.json",
+              "assets/history/_review/terminal_miss_attestation.json"
+            ],
+            "instruction": "Author schemaVersion 1 generated_residual_plan.json for exactly the terminalMisses in the current terminal_miss_attestation.json, with episode matching that attestation and one residual per miss. Bind every row's name, allocationId, and beatId exactly to that miss and to the matching build/media_plan.json item. Only include residuals explicitly eligible for illustrative image generation; do not route factual, named, evidence-bearing, action, rights, or unresolved gaps into generation. Use plan mustShow/evidenceIntent for factualConstraints, and derive sourceNotes and priorMissEvidence only from the bound candidates, selections, and current review attestation. Each residual needs substantive intendedUse, a substantive non-evidentiary original-image prompt (80+ characters), factualConstraints[], sourceNotes[], and priorMissEvidence[]. Never invent source/provider searches, rights, dates, records, visible evidence, or unsupported details; keep generated imagery clearly illustrative and non-evidentiary. Return strict JSON only with {schemaVersion,episode,preparedBy,residuals[]} and no extra residual identities."
           },
           {
             "id": "execute-terminal-residuals",

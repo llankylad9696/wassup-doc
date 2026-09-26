@@ -11,8 +11,7 @@ import { CHAPTERS } from "../data.mjs";
 import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
-
+import { readJson, renameWithRetry } from "./lib/files.mjs";
 verifyGateIntegrity("slice_episode.mjs");
 const handoff=requireHandoffOrDeclare("slice_episode.mjs", process.argv.slice(2));
 
@@ -53,7 +52,7 @@ if (!fs.existsSync(CHAPTERS_DIR)) { console.error(`ERROR: ${CHAPTERS_DIR} not fo
 
 console.log(`=== Slicing ${TH} (${(thStat.size/1024/1024).toFixed(0)} MB, ${mode}) into chapters for ${EPISODE_ID} ===`);
 const sourceSha256=sha256(TH);
-let prior={};try{prior=JSON.parse(fs.readFileSync(SLICE_MANIFEST,"utf8"));}catch{}
+let prior={};try{prior=readJson(SLICE_MANIFEST);}catch{}
 const records=[];
 
 for (const c of CHAPTERS) {
@@ -115,8 +114,7 @@ for (const c of CHAPTERS) {
 
 if(records.length!==CHAPTERS.length){console.error(`ERROR: slice evidence covers ${records.length}/${CHAPTERS.length} chapters`);process.exit(1);}
 const sliceDoc={schemaVersion:1,episode:EPISODE_ID.toUpperCase(),createdAt:new Date().toISOString(),runId:handoff.runId,source:path.relative(ROOT,TH).replaceAll("\\","/"),sourceSha256,mode,entries:records};
-const sliceTemp=`${SLICE_MANIFEST}.${process.pid}.tmp`;fs.writeFileSync(sliceTemp,`${JSON.stringify(sliceDoc,null,2)}\n`,{flag:"wx"});renameWithRetry(sliceTemp,SLICE_MANIFEST,{removeSourceOnFailure:true});
-
+const sliceTemp=`${SLICE_MANIFEST}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(sliceTemp,`${JSON.stringify(sliceDoc,null,2)}\n`,{flag:"wx"});renameWithRetry(sliceTemp,SLICE_MANIFEST,{removeSourceOnFailure:true});
 console.log(`=== All slices done for ${EPISODE_ID} ===`);
 // AUTO-LOG (2026-07-12): step logs itself — see transcribe_aai.mjs for doctrine note. Slice was
 // the exact class of step LESSONS.md's EP020 post-mortem found silently skipped mid-resume.

@@ -4,13 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
-
+import {readJson as readSharedJson, writeJson} from "./lib/files.mjs";
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "build/media_plan.json", intentFile = "build/media_plan_creative_intent.json", beatsFile = null} = {}) {
   const ep = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(ep)) throw new Error("CREATIVE_BINDING_CONFLICT: explicit EP### is required");
-  const read = relative => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
+  const read = relative => readSharedJson(path.join(root, relative));
   const plan = read(planFile), intent = read(intentFile), scriptPath = beatsFile || `scripts/${ep}/beats.json`, source = read(scriptPath);
   const sourceBeats = Array.isArray(source) ? source : source.beats || [];
   const sourceIds = new Set(sourceBeats.map(row => row?.id).filter(Boolean));
@@ -43,8 +42,8 @@ export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "
     item.mustAvoid = [...row.mustAvoid];
     item.creativeIntent = {evidenceIntent: row.evidenceIntent, rationale: row.rationale, inputHash, authoredInputBindings: intent.inputBindings || {}};
   }
-  const out = path.join(root, planFile), temporary = `${out}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(plan, null, 2)}\n`, {flag: "wx"}); renameWithRetry(temporary, out, {removeSourceOnFailure: true});
+  const out = path.join(root, planFile);
+  writeJson(out, plan);
   return {episode: ep, boundItems: (plan.items || []).length, scriptBeatIds: [...neededIds], intentSha256: hash(fs.readFileSync(path.join(root, intentFile)))};
 }
 

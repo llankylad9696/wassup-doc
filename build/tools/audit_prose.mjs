@@ -17,6 +17,7 @@
 // Wired UNCONDITIONALLY by audit_all.mjs. Usage: node build/tools/audit_prose.mjs <chaptersDir>
 import fs from "node:fs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {readJson} from "./lib/files.mjs";
 verifyGateIntegrity("audit_prose.mjs");
 import path from "node:path";
 
@@ -59,14 +60,14 @@ const finalP = path.join(ROOT, "build", "storyboard", "final.json");
 const reviewP = path.join(ROOT, "build", "storyboard", "review.json");
 if (fs.existsSync(finalP)) {
   try {
-    const finalDoc = JSON.parse(fs.readFileSync(finalP, "utf8"));
+    const finalDoc = readJson(finalP);
     for (const b of finalDoc.beats || []) if (typeof b.cue === "string" && b.cue.trim()) knownCues.push(norm(b.cue));
     walkDoc(finalDoc, ["rationale", "spoken_summary", "reuseRationale", "thematicReason", "query", "visual_intent"]);
   }
   catch { errs.push("build/storyboard/final.json unreadable — prose cross-match cannot run (fail-closed)"); }
 }
 if (fs.existsSync(reviewP)) {
-  try { walkDoc(JSON.parse(fs.readFileSync(reviewP, "utf8")), ["reason", "note", "rejected_because", "detail"]); }
+  try { walkDoc(readJson(reviewP), ["reason", "note", "rejected_because", "detail"]); }
   catch { errs.push("build/storyboard/review.json unreadable — prose cross-match cannot run (fail-closed)"); }
 }
 

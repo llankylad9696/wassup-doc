@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {flagValue,renameWithRetry} from "./lib/files.mjs";
+import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 
@@ -19,7 +19,7 @@ const MANIFEST = path.join(ROOT, "assets", "library", "library_manifest.json");
 const REVIEW_POLICY = path.join(ROOT, "build", "config", "media_review_policy.json");
 const runId = String(process.env.STAGE_RUN_ID || "");
 const agent = String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase();
-const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
+const read = readSharedJson;
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
 const safe = input => String(input).replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 100);

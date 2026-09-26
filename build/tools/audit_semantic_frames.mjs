@@ -6,7 +6,7 @@ import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
+import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 import {readItemStructure} from "./lib/item_structure.mjs";
 import {loadChannelStandards, auditEpisodeStandards} from "./lib/channel_standards.mjs";
 import {
@@ -20,7 +20,7 @@ verifyGateIntegrity("audit_semantic_frames.mjs");
 const ROOT = process.cwd();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CORE = path.join(HERE, "audit_semantic_frames_core.mjs");
-const CORE_GIT_BLOB_SHA = "66e666fce5029aeb0e65a42d9801ef1330573f6f";
+const CORE_GIT_BLOB_SHA = "5ef66f7ff80fc8fdd90219193a6f2f93fb446cc1";
 const argv = process.argv.slice(2);
 const EP = (argv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
 const QA_DIR = EP ? path.join(ROOT, "build", "semantic_qa", EP) : null;
@@ -36,7 +36,7 @@ const inside = file => {
   const target = path.resolve(file);
   return target !== base && target.startsWith(`${base}${path.sep}`);
 };
-const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+const readJson = readSharedJson;
 const atomicJson = (file, value) => {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;

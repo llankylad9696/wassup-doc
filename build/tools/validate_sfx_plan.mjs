@@ -2,9 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {readJson} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-
+import {readJson} from "./lib/files.mjs";
 export function validateSfxPlan(plan,root=process.cwd()){
   const errors=[],episode=String(plan?.episode||"");if(!/^EP\d{3}$/.test(episode))errors.push("episode must match EP###");
   if(!Array.isArray(plan?.cues))errors.push("cues[] is required (empty is the valid zero-generation path)");

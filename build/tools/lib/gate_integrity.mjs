@@ -263,6 +263,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/sot_phase_b.mjs",
   "build/final_concat.sh",
   "build/tools/media_census.mjs",
+  "build/tools/audit_semantic_frames_core.mjs",
+  "build/tools/test_semantic_frame_cache_entrypoint.mjs",
   "build/tools/storyboard_cycle.mjs",
   "build/tools/compile_storyboard.mjs",
   "build/tools/validate_media_plan.mjs",

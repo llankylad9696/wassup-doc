@@ -7,8 +7,7 @@ import sharp from "sharp";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
 import {rootDeclarations, assetRole, roleServesItem} from "./lib/media_role.mjs";
-import {flagValue, renameWithRetry} from "./lib/files.mjs";
-
+import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
 const value = flag => {
@@ -49,8 +48,8 @@ const inside = relative => {
 verifyGateIntegrity("media_library_census.mjs");
 if (!runId) throw new Error("owned-library inventory must run through stage_runner");
 for (const file of [PLAN, CONFIG]) if (!fs.existsSync(file)) throw new Error(`missing ${path.relative(ROOT, file)}`);
-const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
-const config = JSON.parse(fs.readFileSync(CONFIG, "utf8"));
+const plan = readSharedJson(PLAN);
+const config = readSharedJson(CONFIG);
 if (plan.schemaVersion !== 3 || !Array.isArray(plan.items)) throw new Error("schema-v3 media plan required");
 if (config.schemaVersion !== 2 || !Array.isArray(config.roots) || !config.roots.length) throw new Error("media library roots config is invalid: schema 2 declares a media role per root");
 const declarations = rootDeclarations(config);
@@ -88,7 +87,7 @@ for (const declaration of declarations) { const root = inside(declaration.path);
 
 const inventory = [];
 const libraryRecords = fs.existsSync(LIBRARY_INDEX)
-  ? JSON.parse(fs.readFileSync(LIBRARY_INDEX, "utf8"))
+  ? readSharedJson(LIBRARY_INDEX)
   : {entries: []};
 if (!libraryRecords || !Array.isArray(libraryRecords.entries)) throw new Error("media library index entries must be an array");
 const recordsBySha = new Map();
@@ -98,7 +97,7 @@ for (const record of libraryRecords.entries) {
   if (typeof record.fileSha256 === "string") recordsBySha.set(record.fileSha256.toLowerCase(), record);
   if (typeof record.localFile === "string" && record.localFile.trim()) recordsByPath.set(normalizeRelative(record.localFile), record);
 }
-const creditedManifestAssets = fs.existsSync(CREDITED_MANIFEST) ? JSON.parse(fs.readFileSync(CREDITED_MANIFEST, "utf8")).assets : undefined;
+const creditedManifestAssets = fs.existsSync(CREDITED_MANIFEST) ? readSharedJson(CREDITED_MANIFEST).assets : undefined;
 if (creditedManifestAssets !== undefined && !Array.isArray(creditedManifestAssets)) throw new Error("credited excerpts manifest.assets must be an array");
 const creditedAssets = creditedManifestAssets || [];
 for (const file of files.sort()) {

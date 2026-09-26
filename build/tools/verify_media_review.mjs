@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
+import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 import {validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
 import {model3dReviewArtifact} from "./lib/model3d_asset_class.mjs";
@@ -16,7 +16,7 @@ const SELECTIONS = path.join(REVIEW, "selections.json");
 const MISSES = path.join(REVIEW, "misses.json");
 const SHORTLIST = path.join(REVIEW, "shortlist.json");
 const OUT = path.join(REVIEW, "review_attestation.json");
-const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
+const read = readSharedJson;
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
 

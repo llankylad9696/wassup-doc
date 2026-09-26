@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { episodeFrom } from "./lib/stage_journal.mjs";
+import {readJson as readSharedJson} from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const EPISODE = episodeFrom(ROOT, process.argv.find(arg => /^EP\d{3}$/i.test(arg)) || process.env.EPISODE_ID || "");
@@ -27,7 +28,7 @@ const PLAN = path.join(ROOT, "build", "media_plan.json");
 const INVENTORY = path.join(REVIEW_ROOT, "library_inventory.json");
 const OUT = path.join(REVIEW_ROOT, "library_review.json");
 
-const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
+const plan = readSharedJson(PLAN);
 // The EPISODE argument used to be validated and then never used again -- build/media_plan.json is
 // the single active episode's plan, so invoking this tool with one episode id while a DIFFERENT
 // episode's plan sat in build/ authored documented-miss verdicts against the wrong plan silently.
@@ -36,7 +37,7 @@ if (String(plan.episode || "").toUpperCase() !== EPISODE.toUpperCase()) {
   console.error(`author_library_review: asked for ${EPISODE} but build/media_plan.json is ${plan.episode || "(no episode field)"} -- refusing to author verdicts against another episode's plan`);
   process.exit(1);
 }
-const inventory = JSON.parse(fs.readFileSync(INVENTORY, "utf8"));
+const inventory = readSharedJson(INVENTORY);
 const ownedItems = plan.items.filter(item => item.tier === "owned-library");
 
 const items = {};
@@ -91,7 +92,7 @@ let existingItems = {};
 let priorBatchHash = null;
 if (fs.existsSync(OUT)) {
   try {
-    const prior = JSON.parse(fs.readFileSync(OUT, "utf8"));
+    const prior = readSharedJson(OUT);
     if (prior && prior.items && typeof prior.items === "object") existingItems = prior.items;
     priorBatchHash = prior?.batchHash ?? null;
   } catch { /* corrupt/unreadable prior file -- proceed with a fresh document */ }

@@ -6,6 +6,7 @@ import path from "node:path";
 import {beginStage,episodeFrom,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
 import {applyEngineGateDecision,engineStageForRunner,evaluateEngineGate,readEngineGateMode} from "./lib/engine_gate.mjs";
 import {consumeThenEvict,ensureStageDiskBudget,loadDiskBudgetConfig,recordDiskBudgetLedger} from "./lib/disk_budget.mjs";
+import {readJson} from "./lib/files.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -35,7 +36,7 @@ function startsWith(actual,prefix){return actual.length>=prefix.length&&prefix.e
 function approvedInvocation(){
   const lifecycle=String(process.env.npm_lifecycle_event||"");
   const packageFile=path.join(process.cwd(),"package.json");
-  let scripts={};try{scripts=JSON.parse(fs.readFileSync(packageFile,"utf8")).scripts||{};}catch(error){throw new Error(`cannot read HARDCODED package scripts: ${error.message}`);}
+  let scripts={};try{scripts=readJson(packageFile).scripts||{};}catch(error){throw new Error(`cannot read HARDCODED package scripts: ${error.message}`);}
   const command=String(scripts[lifecycle]||"");
   const tokens=tokenize(command),runnerIndex=tokens.findIndex(value=>value.replaceAll("\\","/")==="build/tools/stage_runner.mjs");
   if(!lifecycle||runnerIndex<0)throw new Error("stage_runner is npm-script-only; direct invocation and forged arbitrary stages are refused");
@@ -75,7 +76,7 @@ function recipeForPath(root, relative) {
     for (const child of Object.values(value)) { const found = walk(child); if (found) return found; }
     return null;
   };
-  for (const doc of docs) { try { const found = walk(JSON.parse(fs.readFileSync(path.join(root, doc), "utf8"))); if (found) return found; } catch {} }
+  for (const doc of docs) { try { const found = walk(readJson(path.join(root, doc))); if (found) return found; } catch {} }
   return null;
 }
 

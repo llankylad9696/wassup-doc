@@ -34,7 +34,8 @@
       "creative-music-plan-draft": 2,
       "creative-sfx-plan-draft": 2,
       "creative-final-qa-verdict": 3,
-      "youtube-metadata-draft": 1
+      "youtube-metadata-draft": 1,
+      "image-prompt-draft": 1
     },
     "failClosed": true,
     "cacheByInputHash": true

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { verifyCensusFresh } from "./census_integrity.mjs";
 import { computeBatchHash } from "./batch_hash.mjs";
+import { readJson } from "./files.mjs";
 import { validateCurrentInputBinding } from "./episode_intake.mjs";
 import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
 import { resolveActiveTargetedSourceReviewOperation } from "./targeted_source_replenishment_recovery.mjs";
@@ -38,7 +39,7 @@ function annotatePhaseRows(map, rows) {
   });
 }
 const sha = (file) => hashPath(file);
-const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+const json = readJson;
 const normal = (value) => String(value || "").replaceAll("\\", "/");
 const failureFingerprint = (failure) => crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
 const terminalRecoveryFailure = (state) => {

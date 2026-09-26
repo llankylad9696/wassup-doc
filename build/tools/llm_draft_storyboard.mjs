@@ -16,19 +16,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import {flagValue} from "./lib/files.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_draft_storyboard.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { chunkWithOverlap, runWithConcurrency } from "./lib/llm_limits.mjs";
-
+import {flagValue, readJson} from "./lib/files.mjs";
 const ROOT = process.cwd();
-const creativePolicy = JSON.parse(fs.readFileSync(path.join(ROOT, "production", "SUPERVISOR_POLICY.json"), "utf8")).creativeAuthor;
+const creativePolicy = readJson(path.join(ROOT, "production", "SUPERVISOR_POLICY.json")).creativeAuthor;
 const reviewBudget = {taskName: "storyboard-review-draft", maxCalls: Number(creativePolicy?.maxCallsPerEpisode?.["storyboard-review-draft"] || 0)};
 if (!Number.isInteger(reviewBudget.maxCalls) || reviewBudget.maxCalls < 1) throw new Error("storyboard review has no policy-pinned Opus call ceiling");
 const argv = process.argv.slice(2);
 const arg = (flag, fallback = "") => flagValue(argv, flag, fallback);
-const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
+const read = readJson;
 const sha256 = (value) => crypto.createHash("sha256").update(String(value ?? "")).digest("hex");
 
 const SB = path.join(ROOT, "build", "storyboard");

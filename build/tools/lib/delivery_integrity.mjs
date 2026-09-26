@@ -5,7 +5,6 @@ import path from "node:path";
 import { validateAudioMetrics } from "./audio_qa.mjs";
 import { loadChannelStandards, evaluatePackagingStandards } from "./channel_standards.mjs";
 import {readJson as readSharedJson, writeJson} from "./files.mjs";
-
 export const DELIVERY_FILES = Object.freeze({
   summary:"build/RUN_SUMMARY.md", identity:"build/run_summary_identity.json", route:"build/run_summary_route.json",
   media:"build/final_media_pass.json", semantic:"build/semantic_qa_pass.json", visual:"build/visual_qa_pass.json",
@@ -28,8 +27,7 @@ export function assertBinding(root, value, label) {
 }
 export function atomicJson(root, relative, doc) {
   const output=fullPath(root,relative);
-  writeJson(output,doc);
-}
+  writeJson(output,doc);}
 
 // JSON.parse intentionally permits a duplicate object member. This parser rejects that ambiguity.
 export function assertNoDuplicateJsonKeys(text, source="JSON") {

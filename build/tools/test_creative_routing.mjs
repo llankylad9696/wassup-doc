@@ -27,7 +27,7 @@ const boundInput = (root, relative) => { const bytes = fs.readFileSync(path.join
   fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
   fs.mkdirSync(path.join(root, "build/schemas"), {recursive: true});
   fs.copyFileSync(path.join(ROOT, "build/schemas/creative_author_policy.schema.json"), path.join(root, "build/schemas/creative_author_policy.schema.json"));
-  const tasks = Object.fromEntries(["creative-storyboard-intent-draft", "creative-media-plan-intent-draft", "creative-music-plan-draft", "creative-sfx-plan-draft", "creative-final-qa-verdict"].map(task => [task, {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 4000}]));
+  const tasks = Object.fromEntries(["creative-storyboard-intent-draft", "creative-media-plan-intent-draft", "creative-music-plan-draft", "creative-sfx-plan-draft", "creative-final-qa-verdict", "image-prompt-draft"].map(task => [task, {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 4000}]));
   write(root, "build/config/llm_routing.json", {tasks});
   const policy = {schemaVersion: 1, provider: "claude-local", model: "claude-opus-5-5", adapter: "llm-client", implementationAdapter: "codex-router", maxCallsPerEpisode: Object.fromEntries(Object.keys(tasks).map(task => [task, 2])), failClosed: true, cacheByInputHash: true};
   assert.equal(validateCreativeAuthorPolicy({creativeAuthor: policy}, root), true);
@@ -213,6 +213,14 @@ const boundInput = (root, relative) => { const bytes = fs.readFileSync(path.join
     }
     assert(workflow.some(item => item.creativeAuthorTask), `${stageId} must declare a routed decision task`);
   }
+  const s17 = map.stages.find(item => item.id === "S17"), residualAuthor = s17.persistentSupervisor.workflow.find(step => step.id === "author-generated-residual-prompts");
+  assert.equal(residualAuthor?.kind, "author-if-terminal-miss", "S17 residual authorship remains conditional on attested misses");
+  assert.equal(residualAuthor?.owner, "creative-author", "S17 generated-media prompts are a policy-routed creative decision");
+  assert.equal(residualAuthor?.creativeAuthorTask, "image-prompt-draft", "S17 must use the declared image-prompt-draft Opus route");
+  assert.equal(policy.creativeAuthor.maxCallsPerEpisode[residualAuthor.creativeAuthorTask], 1, "S17 prompt plan has one bounded Opus call per episode");
+  assert.equal(routing.tasks[residualAuthor.creativeAuthorTask]?.provider, "claude-local", "S17 prompt plan uses the authenticated local Claude route");
+  assert.equal(routing.tasks[residualAuthor.creativeAuthorTask]?.model, "claude-opus-5-5", "S17 prompt plan uses policy-pinned Opus 5.5");
+  assert.deepEqual(residualAuthor.inputs, ["build/media_plan.json", "assets/history/_review/candidates.json", "assets/history/_review/selections.json", "assets/history/history_manifest.json", "assets/history/_review/review_attestation.json", "assets/history/_review/terminal_miss_attestation.json"], "S17 creative prompt plan binds the current plan, candidates, selections, apply, review, and terminal-miss evidence");
   assert.equal(policy.creativeAuthor.implementationAdapter, "codex-router", "implementation adapter remains Codex");
 }
 

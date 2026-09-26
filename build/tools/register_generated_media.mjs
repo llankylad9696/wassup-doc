@@ -4,13 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+
 import {assertTransparentRaster, isTransparentImageArtifact, loadTransparentImagePolicy, transparentImageContract, transparentManifestFields} from "./lib/image_artifacts.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
-import {renameWithRetry,flagValue} from "./lib/files.mjs";
+import {readJson as readSharedJson, flagValue, renameWithRetry} from "./lib/files.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>flagValue(args,flag);
 const PLAN=path.resolve(ROOT,value("--plan")||"build/media_plan.json"),MANIFEST=path.join(ROOT,"assets","generated","generated_image_manifest.json"),POLICY=path.join(ROOT,"build","config","generated_image_profile.json"),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();
-const read=file=>JSON.parse(fs.readFileSync(file,"utf8")),sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),inside=file=>{const resolved=path.resolve(ROOT,file);if(resolved===ROOT||!resolved.startsWith(`${ROOT}${path.sep}`))throw new Error(`generated media path escapes project: ${file}`);return resolved;};
+const read=readSharedJson,sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),inside=file=>{const resolved=path.resolve(ROOT,file);if(resolved===ROOT||!resolved.startsWith(`${ROOT}${path.sep}`))throw new Error(`generated media path escapes project: ${file}`);return resolved;};
 
 verifyGateIntegrity("register_generated_media.mjs");
 if(!runId)throw new Error("generated media registration must run through stage_runner");
@@ -42,4 +43,11 @@ for(const item of items){
   // manifest row's real name with undefined, which JSON.stringify then dropped from the entry.
   if(item.manifestName)entry.name=item.manifestName;entry.file=path.relative(ROOT,file);entry.fileSha256=sha(file);entry.width=metadata.width;entry.height=metadata.height;entry.format=metadata.format;entry.producerAgent=agent;entry.producerRunId=runId;entry.registeredAt=new Date().toISOString();entry.status="registered-pending-independent-review";}
 if(errors.length)throw new Error(`GENERATED MEDIA REGISTRATION REFUSED:\n- ${errors.join("\n- ")}`);
-manifest.schemaVersion=2;manifest.episode=plan.episode;manifest.plan=path.relative(ROOT,PLAN);Object.assign(manifest,stampPlanBinding(PLAN));const temp=`${MANIFEST}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(manifest,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,MANIFEST,{removeSourceOnFailure:true});console.log(`GENERATED MEDIA REGISTERED: ${items.length} item(s) -> ${path.relative(ROOT,MANIFEST)}`);
+manifest.schemaVersion=2;
+manifest.episode=plan.episode;
+manifest.plan=path.relative(ROOT,PLAN);
+Object.assign(manifest,stampPlanBinding(PLAN));
+const temp=`${MANIFEST}.${process.pid}.${crypto.randomUUID()}.tmp`;
+fs.writeFileSync(temp,`${JSON.stringify(manifest,null,2)}\n`,{flag:"wx"});
+renameWithRetry(temp,MANIFEST,{removeSourceOnFailure:true});
+console.log(`GENERATED MEDIA REGISTERED: ${items.length} item(s) -> ${path.relative(ROOT,MANIFEST)}`);

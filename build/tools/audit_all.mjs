@@ -20,7 +20,7 @@ import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { verifyInvocationLedger } from "./lib/invocation_log.mjs";
 import { transcriptCandidates, findTranscript, canonicalTranscriptPath } from "./lib/transcript_path.mjs";
 import { validate } from "./lib/schema_check.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
+import { readJson, renameWithRetry } from "./lib/files.mjs";
 verifyGateIntegrity("audit_all.mjs");
 try{verifyInvocationLedger();}catch(error){console.error(`TOOL LEDGER FAIL: ${error.message}`);process.exit(1);}
 
@@ -182,7 +182,7 @@ if (epMatch) {
     // transcribe_fast.py is now a fail-closed tombstone. Legacy transcripts
     // (pre-2026-07-12, no `engine` key) still fail closed — re-run transcribe_aai.mjs.
     try {
-      const t = JSON.parse(fs.readFileSync(foundTranscript, "utf8"));
+      const t = readJson(foundTranscript);
       if (t.engine !== "assemblyai-v2") {
         if (!t.engine) {
           provenanceOk = false;
@@ -218,12 +218,12 @@ if (epMatch) {
       console.error(`\n✘ PROVENANCE FAIL [SNAP]: transcript ${cueTranscript} missing`);
     } else {
       try {
-        const rep = JSON.parse(fs.readFileSync(snapPath, "utf8"));
+        const rep = readJson(snapPath);
         const hash = crypto.createHash("sha256").update(fs.readFileSync(cueTranscript)).digest("hex").slice(0, 16);
         if (!sameEpisode(rep.episode)) { provenanceOk = false; console.error(`\n✘ PROVENANCE FAIL [SNAP]: snap_report is for ${rep.episode}, auditing ${ep}`); }
         else if (rep.transcriptHash !== hash) { provenanceOk = false; console.error(`\n✘ PROVENANCE FAIL [SNAP]: transcript changed since snap (hash ${rep.transcriptHash} vs ${hash}) — re-run snap_timestamps.mjs ${ep}`); }
         else {
-          const tr = JSON.parse(fs.readFileSync(cueTranscript, "utf8"));
+          const tr = readJson(cueTranscript);
           const starts = [];
           for (const seg of tr.segments || []) for (const w of seg.words || []) starts.push(w.start);
           for (const a of announces) {
@@ -357,7 +357,7 @@ if (epMatch) {
       // as storyboard.mjs's own `verify` command, duplicated here for the same defense-in-depth
       // reason the rest of this block exists.
       try {
-        const lock = JSON.parse(fs.readFileSync(sbLock, "utf8"));
+        const lock = readJson(sbLock);
         const currentEp = epMatch[1].toUpperCase();
         if (lock.episode?.toUpperCase() !== currentEp) {
           provenanceOk = false;
@@ -399,7 +399,7 @@ if (epMatch) {
   }
   {
     const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),manifestPath=path.join(ROOT_DIR,"build",`chapter_slice_manifest_${ep}.json`);
-    let manifest=null;try{manifest=JSON.parse(fs.readFileSync(manifestPath,"utf8"));}catch{}
+    let manifest=null;try{manifest=readJson(manifestPath);}catch{}
     const chapterIds=fs.existsSync(chaptersRoot)?fs.readdirSync(chaptersRoot).filter(id=>fs.existsSync(path.join(chaptersRoot,id,"index.html"))).sort():[];
     if(!manifest||!sameEpisode(manifest.episode)||!thPath||!fs.existsSync(thPath)||manifest.sourceSha256!==sha(thPath)||!Array.isArray(manifest.entries)||manifest.entries.length!==chapterIds.length){provenanceOk=false;console.error(`\nPROVENANCE FAIL [SLICE HASH]: current source and every chapter slice must be bound by ${path.basename(manifestPath)}`);}
     else for(const id of chapterIds){const file=path.join(chaptersRoot,id,sliceFile),entry=manifest.entries.find(item=>item.id===id);if(!entry||!fs.existsSync(file)||entry.outputSha256!==sha(file)){provenanceOk=false;console.error(`PROVENANCE FAIL [SLICE HASH]: ${id} is missing or differs from the exact slice manifest`);}}
@@ -415,7 +415,7 @@ if (epMatch) {
       console.error("\nPROVENANCE FAIL [MEDIA CENSUS]: build/storyboard/media_census.json is missing");
     } else {
       try {
-        const census = JSON.parse(fs.readFileSync(censusPath, "utf8"));
+        const census = readJson(censusPath);
         const censusPayload = {...census}; delete censusPayload.generatedAt; delete censusPayload.censusHash;
         const censusHash = crypto.createHash("sha256").update(JSON.stringify(censusPayload)).digest("hex");
         if (census.censusHash !== censusHash) throw new Error("census content hash is invalid");
@@ -450,10 +450,10 @@ if (epMatch) {
     const sliceManifestPath = path.join(ROOT_DIR, "build", "slice_manifest.json");
     if (fs.existsSync(sbFinalPath)) {
       try {
-        const sb = JSON.parse(fs.readFileSync(sbFinalPath, "utf8"));
+        const sb = readJson(sbFinalPath);
         const reuseBeats = (sb.beats || []).filter(b => b.media && typeof b.media.clipIn === "number" && typeof b.media.clipOut === "number");
         if (reuseBeats.length) {
-          const sliceManifest = fs.existsSync(sliceManifestPath) ? JSON.parse(fs.readFileSync(sliceManifestPath, "utf8")) : [];
+          const sliceManifest = fs.existsSync(sliceManifestPath) ? readJson(sliceManifestPath) : [];
           for (const b of reuseBeats) {
             const wantDur = b.media.clipOut - b.media.clipIn;
             const match = sliceManifest.find(m =>
@@ -481,7 +481,7 @@ if (epMatch) {
       console.error(`✘ RENDER-PLAN FAIL: build/render_plan.json is missing — gen.mjs must emit the structured render manifest before this episode can render; HTML-only auditing is not an acceptable fallback.`);
     } else {
       try {
-        const rp = JSON.parse(fs.readFileSync(rpPath, "utf8"));
+        const rp = readJson(rpPath);
         // SHAPE FROM THE SCHEMA, RELATIONS HERE (2026-08-07, Phase 2.4). Presence and type of every
         // field used to be re-stated in JavaScript below while build/schemas/render_plan.schema.json
         // said the same thing and was read by nothing -- two copies of one contract, one unenforced,
@@ -489,7 +489,7 @@ if (epMatch) {
         // asserted from the schema file itself. What stays here is everything a JSON Schema of this
         // subset genuinely cannot express: cross-field ordering (end > start), canvas bounds, and
         // per-track overlap.
-        const schemaErrors = validate(rp, JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "build", "schemas", "render_plan.schema.json"), "utf8")));
+        const schemaErrors = validate(rp, readJson(path.join(ROOT_DIR, "build", "schemas", "render_plan.schema.json")));
         if (schemaErrors.length) {
           provenanceOk = false;
           console.error(`✘ RENDER-PLAN FAIL: build/render_plan.json does not satisfy build/schemas/render_plan.schema.json:`);
@@ -560,7 +560,7 @@ if (epMatch) {
   // reinvent it, just point it at a different manifest/ledger pair.
   {
     const ledgerPath = path.join(ROOT_DIR, "build", "tool_invocation_log.json");
-    const ledger = fs.existsSync(ledgerPath) ? (() => { try { return JSON.parse(fs.readFileSync(ledgerPath, "utf8")); } catch { return null; } })() : null;
+    const ledger = fs.existsSync(ledgerPath) ? (() => { try { return readJson(ledgerPath); } catch { return null; } })() : null;
     // {manifest file, timestamp field, tool(s) that may have produced an entry}
     const FETCHED_TIERS = [
       { manifest: path.join(ROOT_DIR, "assets", "history", "history_manifest.json"), tsField: "selectedAt", tools: ["fetch_history_media.mjs"], label: "unified media" },
@@ -575,7 +575,7 @@ if (epMatch) {
     for (const tier of FETCHED_TIERS) {
       if (!fs.existsSync(tier.manifest)) continue;
       let entries;
-      try { entries = JSON.parse(fs.readFileSync(tier.manifest, "utf8")); } catch { provenanceOk=false;console.error(`✘ PROVENANCE FAIL: ${tier.manifest} is unreadable`);continue; }
+      try { entries = readJson(tier.manifest); } catch { provenanceOk=false;console.error(`✘ PROVENANCE FAIL: ${tier.manifest} is unreadable`);continue; }
       entries=Array.isArray(entries)?entries:Array.isArray(entries?.assets)?entries.assets:null;
       if (!Array.isArray(entries)) { provenanceOk=false;console.error(`✘ PROVENANCE FAIL: ${tier.manifest} has an unsupported shape`);continue; }
       for (const m of entries) {
@@ -648,7 +648,7 @@ if (fs.existsSync(chaptersDir)) {
     const provenanceByFile = new Map();
     if (fs.existsSync(manifestFile)) {
       try {
-        const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+        const manifest = readJson(manifestFile);
         for (const asset of manifest.assets || []) {
           const key = String(asset.file || "").replaceAll("\\", "/");
           if (key) provenanceByFile.set(key, { candidateId: asset.candidateId || null, fileSha256: asset.fileSha256 || null });
@@ -808,7 +808,7 @@ if (!ok && strict) { console.error("--strict: exiting 1 on any FAIL"); }
 // PIPELINE CONTRACT stamp (overhaul 2026-07-12): render_chapter refuses to run without a
 // current PASS stamp for this episode — audits cannot be skipped or go stale unnoticed.
 const auditPassFile=path.join(ROOT_DIR,"build","audit_pass.json");
-const writeAuditStamp=()=>{const temp=`${auditPassFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify({episode:epMatch?epMatch[1]:null,status:ok?"PASS":"FAIL",at:new Date().toISOString(),chaptersDir},null,2)}\n`,{flag:"wx"});renameWithRetry(temp,auditPassFile,{removeSourceOnFailure:true});};
+const writeAuditStamp=()=>{const temp=`${auditPassFile}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify({episode:epMatch?epMatch[1]:null,status:ok?"PASS":"FAIL",at:new Date().toISOString(),chaptersDir},null,2)}\n`,{flag:"wx"});renameWithRetry(temp,auditPassFile,{removeSourceOnFailure:true});};
 writeAuditStamp();
 // Record state only after the exact audit stamp exists. A state failure makes the stage fail too.
 const stateResult=spawnSync(process.execPath,[path.join(here,"state.mjs"),"step",`audit ${chaptersDir}`,"--status",ok?"done":"fail",...(ok?["--auto"]:["--note","one or more audit gates failed"])],{shell:false,stdio:"pipe",env:{...process.env,PIPELINE_INTERNAL_CALL:"1"}});

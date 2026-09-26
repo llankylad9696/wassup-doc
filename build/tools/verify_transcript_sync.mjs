@@ -22,6 +22,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
+import {readJson} from "./lib/files.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { readItemStructure } from "./lib/item_structure.mjs";
 
@@ -45,7 +46,7 @@ const { words, durationSec } = loadWords(transcriptPath);
 const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
 let structure;
 try {
-  const scriptDoc = JSON.parse(fs.readFileSync(scriptPath, "utf8"));
+  const scriptDoc = readJson(scriptPath);
   structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
 } catch (error) { die(`cannot read first-class item structure: ${error.message}`); }
 
@@ -90,7 +91,7 @@ for (const it of ITEMS) {
 // data.mjs alone looks correct.
 const finalPath = path.join(ROOT, "build", "storyboard", "final.json");
 if (fs.existsSync(finalPath)) {
-  const final = JSON.parse(fs.readFileSync(finalPath, "utf8"));
+    const final = readJson(finalPath);
   const beats = (final.beats || []).slice().sort((a, b) => a.timelineStartSec - b.timelineStartSec);
   const groups = new Map(); // compatibility n -> beats[]; n is a stable join key, not display rank
   const structuralFor = (beat) => {

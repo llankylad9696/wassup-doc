@@ -20,6 +20,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {flagValue} from "./lib/files.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { readJson as readSharedJson } from "./lib/files.mjs";
 verifyGateIntegrity("llm_review_audio.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
@@ -33,7 +34,7 @@ const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
 const argv = process.argv.slice(2);
 const arg = (flag, fallback = "") => flagValue(argv, flag, fallback);
 const TYPE = arg("--type");
-const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
+const read = readSharedJson;
 const MAX_INLINE_BYTES = 20 * 1024 * 1024;
 const readB64 = (f) => {
   const bytes = fs.statSync(f).size;

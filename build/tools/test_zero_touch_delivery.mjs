@@ -4,13 +4,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {DELIVERY_FILES,assertNoDuplicateJsonKeys,atomicJson,binding,classifyRunSummary,readJson as readDeliveryJson,sha256File,validateClose,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
-
+import {DELIVERY_FILES,assertNoDuplicateJsonKeys,atomicJson,binding,classifyRunSummary,readJson,sha256File,validateClose,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 const ep="EP900",root=process.cwd(),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"tqp-delivery-"));
 const write=(relative,value)=>{const file=path.join(tmp,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));};
 const expectFail=(fn,label)=>assert.throws(fn,undefined,label);
-write("build/bom_reader.json", "\uFEFF{\"schemaVersion\":1,\"episode\":\"EP900\"}");
-assert.deepEqual(readDeliveryJson(tmp,"build/bom_reader.json"),{schemaVersion:1,episode:ep},"delivery JSON reads use the shared BOM-tolerant reader");
+fs.mkdirSync(path.join(tmp,"build"),{recursive:true}); fs.writeFileSync(path.join(tmp, "build/bom.json"), "\uFEFF{\"episode\":\"EP900\"}"); assert.deepEqual(readJson(tmp, "build/bom.json"), {episode: ep}, "delivery JSON reader accepts UTF-8 BOM via the shared helper");
 const summary="# Run Summary — EP900\n\n## SLICE — PASS\n## AUDIT — PASS\n## RENDER — PASS\n## VISUALQA — PASS\n## CONCAT — PASS\n## YTMETA — PASS\n";
 function fixture({semanticFail=false,visualFail=false,metaMismatch=false,wrongSummaryEpisode=false,wrongRun=false}={}) {
   fs.rmSync(tmp,{recursive:true,force:true});fs.mkdirSync(tmp,{recursive:true});
@@ -28,6 +26,18 @@ function makeVerification() {const c=validateDeliveryInputs(tmp,ep),v={schemaVer
 function makeComplete(){const v=validateFinalization(tmp,ep),c={schemaVersion:2,episode:ep,status:"production-delivery-complete",assemblyRunId:v.assemblyRunId,deliveryVerification:binding(tmp,DELIVERY_FILES.verification),route:v.route,runSummary:v.runSummary,runSummaryIdentity:v.runSummaryIdentity,finalMediaPass:v.finalMediaPass,semanticQa:v.semanticQa,visualQa:v.visualQa,metadata:v.metadata,final:v.final,executionMap:v.executionMap};atomicJson(tmp,DELIVERY_FILES.complete,c);}
 
 assert.deepEqual(classifyRunSummary("producer=SEMANTIC_REVIEW"),{classification:"semantic-review-required",next:"S27"});
+{
+  const realRename = fs.renameSync;
+  let retries = 0;
+  fs.renameSync = (...args) => {
+    if (retries++ < 2) throw Object.assign(new Error("transient Windows destination lock"), {code: "EPERM"});
+    return realRename(...args);
+  };
+  try { atomicJson(tmp, "build/atomic-retry.json", {status: "written"}); }
+  finally { fs.renameSync = realRename; }
+  assert.equal(retries, 3, "S28-S30 shared delivery writer retries transient Windows rename locks");
+  assert.deepEqual(readJson(tmp, "build/atomic-retry.json"), {status: "written"}, "delivery JSON is atomically published after retry");
+}
 assert.deepEqual(classifyRunSummary("**STOPPED EARLY**\nproducer=RENDER"),{classification:"failed-producer",next:"repair-producing-artifact-then-S25",producer:"RENDER"});
 assert.deepEqual(classifyRunSummary(summary),{classification:"fresh-final-pass",next:"S28"});
 fixture({wrongSummaryEpisode:true});expectFail(()=>validateDeliveryInputs(tmp,ep),"wrong-episode RUN_SUMMARY identity rejected");fixture({wrongRun:true});expectFail(()=>validateDeliveryInputs(tmp,ep),"wrong assembly-run route rejected");

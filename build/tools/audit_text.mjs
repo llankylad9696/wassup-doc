@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import nspell from "nspell";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {readJson} from "./lib/files.mjs";
 verifyGateIntegrity("audit_text.mjs");
 
 const ROOT = process.cwd();
@@ -15,7 +16,7 @@ const chaptersDir = process.argv[2];
 if (!chaptersDir) { console.error("usage: audit_text.mjs <chaptersDir>"); process.exit(2); }
 
 const cfgPath = path.join(ROOT, "build", "spell_config.json");
-const cfg = fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, "utf8")) : { langs: ["en"], ignore: [] };
+const cfg = fs.existsSync(cfgPath) ? readJson(cfgPath) : { langs: ["en"], ignore: [] };
 const ignore = new Set((cfg.ignore || []).map(w => w.toLowerCase()));
 
 async function loadDict(lang) {

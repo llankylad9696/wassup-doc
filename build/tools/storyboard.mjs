@@ -86,7 +86,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
-import { renameWithRetry } from "./lib/files.mjs";
+import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./lib/editorial_scenes.mjs";
 import { readItemStructure } from "./lib/item_structure.mjs";
 import { validateMusicTimeline } from "./lib/audio_timeline.mjs";
@@ -99,11 +99,11 @@ const ROOT = process.cwd();
 const SB = path.join(ROOT, "build", "storyboard");
 const cmd = process.argv[2];
 const die = (m) => { console.error("✘ storyboard: " + m); process.exit(1); };
-const load = (f) => { const p = path.join(SB, f); if (!fs.existsSync(p)) die(`missing ${path.relative(ROOT, p)}`); return JSON.parse(fs.readFileSync(p, "utf8")); };
+const load = (f) => { const p = path.join(SB, f); if (!fs.existsSync(p)) die(`missing ${path.relative(ROOT, p)}`); return readSharedJson(p); };
 const fullSha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 function verifyCycleLock(){
   const file=path.join(ROOT,"build","storyboard_cycle_lock.json");if(!fs.existsSync(file))die("missing storyboard_cycle_lock.json — media census plus a clean independently reviewed revision are mandatory before lock");
-  let lock;try{lock=JSON.parse(fs.readFileSync(file,"utf8"));}catch{die("storyboard_cycle_lock.json unreadable");}
+  let lock;try{lock=readSharedJson(file);}catch{die("storyboard_cycle_lock.json unreadable");}
   for(const binding of [...(lock.revisions||[]),...(lock.reviews||[])]){const target=path.resolve(ROOT,binding.file);if(!fs.existsSync(target)||fullSha(target)!==binding.fileSha256)die(`storyboard cycle evidence changed: ${binding.file}`);}
   for(const [relative,expected] of [[lock.censusFile,lock.censusFileSha256],[lock.policyFile,lock.policyFileSha256],[lock.finalFile,lock.finalFileSha256]]){const target=path.resolve(ROOT,relative||"");if(!relative||!fs.existsSync(target)||fullSha(target)!==expected)die(`storyboard cycle binding changed or missing: ${relative||"unknown"}`);}
   if(lock.sotFile){const target=path.resolve(ROOT,lock.sotFile);if(!fs.existsSync(target)||fullSha(target)!==lock.sotFileSha256)die(`storyboard cycle SOT input changed or missing: ${lock.sotFile}`);}
@@ -126,8 +126,7 @@ function verifyCycleLock(){
 const FETCHED_TIER_SOURCES = new Set(["pexels", "pixabay", "stock", "openmedia", "archive", "nasa"]);
 const isVideoMedia = (m) => m?.mediaType === "video" || /\.(mp4|mov|webm)$/i.test(m?.file || "");
 const isStillMedia = (m) => m?.mediaType === "image" || /\.(png|jpe?g|webp|gif)$/i.test(m?.file || "");
-const IMAGE_TREATMENT_POLICY = JSON.parse(fs.readFileSync(
-  path.join(ROOT, "build", "config", "image_treatment_policy.json"), "utf8"));
+const IMAGE_TREATMENT_POLICY = readSharedJson(path.join(ROOT, "build", "config", "image_treatment_policy.json"));
 const SHOWCASE_TREATMENTS = new Set(Object.keys(IMAGE_TREATMENT_POLICY.primaryTreatments || {}));
 const IMAGE_MODIFIERS = new Set(Object.keys(IMAGE_TREATMENT_POLICY.modifiers || {}));
 
@@ -136,7 +135,7 @@ function validateBeats(doc, stage) {
   if (!doc.styleProfile) die(`${stage}: no styleProfile — briefing must select one (build/style_profiles/)`);
   const profPath = path.join(ROOT, "build", "style_profiles", `${doc.styleProfile}.json`);
   if (!fs.existsSync(profPath)) die(`${stage}: unknown styleProfile "${doc.styleProfile}"`);
-  const prof = JSON.parse(fs.readFileSync(profPath, "utf8"));
+  const prof = readSharedJson(profPath);
   const errs = [];
   let creativeContract;
   try { creativeContract = loadCreativeContract(ROOT); }
@@ -145,7 +144,7 @@ function validateBeats(doc, stage) {
   const scriptBeatsFile = path.join(ROOT, "scripts", doc.episode, "beats.json");
   let scriptBeatIds;
   try {
-    const scriptDoc = JSON.parse(fs.readFileSync(scriptBeatsFile, "utf8"));
+    const scriptDoc = readSharedJson(scriptBeatsFile);
     scriptBeatIds = new Set((Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats || []).map(beat => beat?.id).filter(Boolean));
     readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${doc.episode}/beats.json` });
   } catch (error) { die(`${stage}: cannot read canonical script beats for lineage (${error.message})`); }
@@ -162,7 +161,7 @@ function validateBeats(doc, stage) {
     const cpPath = path.join(ROOT, "build", "intelligence", "channel_profile.json");
     if (!fs.existsSync(cpPath)) die(`${stage}: no build/intelligence/channel_profile.json — author the weighted channel profile (profile_mix, audience, editorial, confidence, evidence[]) before storyboarding. See PRODUCTION_MASTER §0d. The briefing step prints a template when it is missing.`);
     let cp;
-    try { cp = JSON.parse(fs.readFileSync(cpPath, "utf8")); } catch (e) { die(`${stage}: channel_profile.json unreadable: ${e.message}`); }
+    try { cp = readSharedJson(cpPath); } catch (e) { die(`${stage}: channel_profile.json unreadable: ${e.message}`); }
     if (!cp.profile_mix || typeof cp.profile_mix !== "object" || !Object.keys(cp.profile_mix).length)
       die(`${stage}: channel_profile.json has no profile_mix — weights over build/style_profiles/ ids (e.g. {"explainer":0.55,"documentary":0.25,"listicle_senior":0.20})`);
     const mixSum = Object.values(cp.profile_mix).reduce((a, b) => a + b, 0);
@@ -233,7 +232,7 @@ function validateBeats(doc, stage) {
 
   const beats = doc.beats || [];
   if (beats.length < 5) die(`${stage}: only ${beats.length} beats — a full episode plan has every scene`);
-  const pacingPolicy=JSON.parse(fs.readFileSync(path.join(ROOT,"build","config","storyboard_intelligence.json"),"utf8")),pacing=doc.pacingPlan?.beatDecisions;
+  const pacingPolicy=readSharedJson(path.join(ROOT,"build","config","storyboard_intelligence.json")),pacing=doc.pacingPlan?.beatDecisions;
   if(!Array.isArray(pacing)||pacing.length!==beats.length||new Set(pacing.map(item=>item.beatId)).size!==beats.length||pacing.some(item=>!beats.some(beat=>beat.id===item.beatId)))die(`${stage}: pacingPlan.beatDecisions must cover every beat exactly once`);
   for(const decision of pacing){
     const beat = beats.find(item => item.id === decision.beatId);
@@ -657,7 +656,7 @@ function validateBeats(doc, stage) {
       if (manifestCache.has(key)) return manifestCache.get(key);
       const p = path.join(ROOT, ...rel);
       let data = [];
-      if (fs.existsSync(p)) { try { data = JSON.parse(fs.readFileSync(p, "utf8")); } catch { data = []; } }
+      if (fs.existsSync(p)) { try { data = readSharedJson(p); } catch { data = []; } }
       manifestCache.set(key, data);
       return data;
     };
@@ -727,14 +726,14 @@ function validateBeats(doc, stage) {
       const allowPath = path.join(ROOT, "build", "approved_designed_assets.json");
       let allow = [];
       if (fs.existsSync(allowPath)) {
-        try { allow = (JSON.parse(fs.readFileSync(allowPath, "utf8")).assets || []).filter(a => a && a.approvedBy === "user" && a.file); }
+        try { allow = (readSharedJson(allowPath).assets || []).filter(a => a && a.approvedBy === "user" && a.file); }
         catch { errs.push("build/approved_designed_assets.json is unreadable — fix or remove it"); }
       }
       const manifestHas = (rel, file) => {
         const p = path.join(ROOT, ...rel);
         if (!fs.existsSync(p)) return false;
         try {
-          const man = JSON.parse(fs.readFileSync(p, "utf8"));
+          const man = readSharedJson(p);
           const base = path.basename(file);
           const rows = Array.isArray(man) ? man : man?.assets;
           return Array.isArray(rows) && rows.some(m => path.basename(String(m.file || m.name || "")) === base);
@@ -808,10 +807,10 @@ if (["validate","lock","verify"].includes(cmd)) {
     if(fs.existsSync(path.join(ROOT,"build","data.mjs"))){
       const sync=spawnSync(process.execPath,[path.join(ROOT,"build","tools","verify_transcript_sync.mjs")],{stdio:"inherit",cwd:ROOT,env:process.env});if(sync.status!==0)die("lock refused: independent transcript-timing verification failed");
     }
-    const cycle=JSON.parse(fs.readFileSync(cycleFile,"utf8"));const doc={schemaVersion:2,episode:final.episode,styleProfile:final.styleProfile,finalFile:path.relative(ROOT,finalFile),finalSha256:fullSha(finalFile),cycleFile:path.relative(ROOT,cycleFile),cycleSha256:fullSha(cycleFile),censusFile:path.relative(ROOT,censusFile),censusSha256:fullSha(censusFile),policyFile:path.relative(ROOT,policyFile),policySha256:fullSha(policyFile),...(cycle.sotFile?{sotFile:cycle.sotFile,sotFileSha256:cycle.sotFileSha256}:{}),clipUseDecisionHash:cycle.clipUseDecisionHash||null,beats:final.beats.length,sotBeats:(final.sotBeats||[]).length,lockedAt:new Date().toISOString()};
-    const temp=`${lockFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});fs.rmSync(lockFile,{force:true});renameWithRetry(temp,lockFile,{removeSourceOnFailure:true});console.log(`✓ LOCKED ${final.episode}: cycle, census, policy, and final storyboard are hash-bound`);process.exit(0);
+    const cycle=readSharedJson(cycleFile);const doc={schemaVersion:2,episode:final.episode,styleProfile:final.styleProfile,finalFile:path.relative(ROOT,finalFile),finalSha256:fullSha(finalFile),cycleFile:path.relative(ROOT,cycleFile),cycleSha256:fullSha(cycleFile),censusFile:path.relative(ROOT,censusFile),censusSha256:fullSha(censusFile),policyFile:path.relative(ROOT,policyFile),policySha256:fullSha(policyFile),...(cycle.sotFile?{sotFile:cycle.sotFile,sotFileSha256:cycle.sotFileSha256}:{}),clipUseDecisionHash:cycle.clipUseDecisionHash||null,beats:final.beats.length,sotBeats:(final.sotBeats||[]).length,lockedAt:new Date().toISOString()};
+    const temp=`${lockFile}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});fs.rmSync(lockFile,{force:true});renameWithRetry(temp,lockFile,{removeSourceOnFailure:true});console.log(`✓ LOCKED ${final.episode}: cycle, census, policy, and final storyboard are hash-bound`);process.exit(0);
   }
-  if(!fs.existsSync(lockFile))die("no storyboard_lock.json — run the reviewed cycle lock, then storyboard lock");let lock;try{lock=JSON.parse(fs.readFileSync(lockFile,"utf8"));}catch{die("storyboard_lock.json unreadable");}
+  if(!fs.existsSync(lockFile))die("no storyboard_lock.json — run the reviewed cycle lock, then storyboard lock");let lock;try{lock=readSharedJson(lockFile);}catch{die("storyboard_lock.json unreadable");}
   if(lock.schemaVersion!==2||lock.episode!==final.episode||lock.finalSha256!==fullSha(finalFile)||lock.cycleSha256!==fullSha(cycleFile)||lock.censusSha256!==fullSha(censusFile)||lock.policySha256!==fullSha(policyFile))die("storyboard lock is stale or not bound to the current cycle/census/policy/final files");if(lock.sotFile){const target=path.resolve(ROOT,lock.sotFile);if(!fs.existsSync(target)||fullSha(target)!==lock.sotFileSha256)die("storyboard lock is stale or not bound to the current SOT input");}const expected=(process.env.EPISODE_ID||"").toUpperCase();if(expected&&expected!==lock.episode.toUpperCase())die(`storyboard lock is for ${lock.episode}, not ${expected}`);console.log(`✓ storyboard lock intact (${lock.episode}, ${lock.beats} beats, ${lock.sotBeats||0} SOT clips)`);process.exit(0);
 }
 if (cmd === "review") {

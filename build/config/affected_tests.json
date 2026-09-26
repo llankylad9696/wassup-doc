@@ -63,6 +63,122 @@
       ]
     },
     {
+      "path": "build/tools/lib/recovery_resolver.mjs",
+      "tests": [
+        "build/tools/test_recovery_resume.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/files.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs",
+        "build/tools/test_recovery_resume.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/stage_runner.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/slice_episode.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/audit_all.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/media_census.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/render_chapter.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs",
+        "build/tools/test_render_bridge.mjs",
+        "build/tools/test_hyperframes_catalog.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/verify_final_media.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/youtube_meta.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/storyboard.mjs",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_runtime_sync_liveness.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/delivery_integrity.mjs",
+      "tests": [
+        "build/tools/test_zero_touch_delivery.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/llm_review_media.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/llm_review_generated_media.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/llm_review_frames.mjs",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/storyboard.mjs",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/audit_semantic_frames_core.mjs",
+      "tests": [
+        "build/tools/test_semantic_frame_cache_entrypoint.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/render_chapter.mjs",
+      "tests": [
+        "build/tools/test_render_bridge.mjs"
+      ]
+    },
+    {
+      "path": "build/config/engine_tree_policy.json",
+      "tests": [
+        "build/tools/test_runtime_sync_liveness.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/build_delegation.mjs",
       "tests": [
         "build/tools/test_build_delegation.mjs",
@@ -621,7 +737,7 @@
         "build/tools/test_recovery_resume.mjs",
         "build/tools/test_s06_authoring.mjs"
       ]
-    },
+  },
     {
       "path": "build/tools/resume_episode.mjs",
       "tests": [
@@ -834,6 +950,24 @@
       "path": "build/tools/test_s06_authoring.mjs",
       "tests": [
         "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_architecture_regressions.mjs",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "production/SUPERVISOR_POLICY.json",
+      "tests": [
+        "build/tools/test_creative_routing.mjs"
+      ]
+    },
+    {
+      "path": "build/config/llm_routing.json",
+      "tests": [
+        "build/tools/test_creative_routing.mjs"
       ]
     },
     {

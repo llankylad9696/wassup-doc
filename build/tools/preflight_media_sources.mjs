@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
+import {readJson, renameWithRetry} from "./lib/files.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, resolveEngineRoot, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {asUrl, requestJson, withRequestPolicy, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
@@ -24,7 +24,7 @@ const CONTRACTS=path.join(ROOT,"build","config","provider_contracts.json");
 const DOCS_AUDIT=path.join(ROOT,"build","config","provider_docs_audit.json");
 const PLAN=path.join(ROOT,"build","media_plan.json");
 const PRIOR_CANDIDATES=path.join(ROOT,"assets","history","_review","candidates.json");
-const readJsonSafe=file=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return null;}};
+const readJsonSafe=file=>{try{return readJson(file);}catch{return null;}};
 verifyGateIntegrity("preflight_media_sources.mjs");
 autoLogInvocation("preflight_media_sources.mjs",process.argv.slice(2));
 try{fs.rmSync(RESULT,{force:true});}catch{}
@@ -38,8 +38,8 @@ const parsedScope=parseProviderScope(rawArgs);
 const keysOnly=process.argv.includes("--keys-only");
 const acquisitionRefresh=process.argv.includes("--acquisition-refresh");
 for(const file of [REGISTRY,CONTRACTS,DOCS_AUDIT])if(!fs.existsSync(file))throw new Error(`Required provider contract missing: ${file}`);
-const registry=JSON.parse(fs.readFileSync(REGISTRY,"utf8"));
-const contracts=JSON.parse(fs.readFileSync(CONTRACTS,"utf8"));
+const registry=readJson(REGISTRY);
+const contracts=readJson(CONTRACTS);
 if(registry.schemaVersion!==2||!Array.isArray(registry.providers))throw new Error("provider_registry.json must be schemaVersion 2 with providers[]");
 if(contracts.schemaVersion!==1||!contracts.providers)throw new Error("provider_contracts.json must be schemaVersion 1 with providers{}");
 // This suite covers acquisition search routes. Authoring, generation, and deprecated tiers use
@@ -86,7 +86,7 @@ if(!keysOnly&&!scoped){
   let reuse=false, existing=null;
   try{
     if(fs.existsSync(STAMP)){
-      existing=JSON.parse(fs.readFileSync(STAMP,"utf8"));
+      existing=readJson(STAMP);
       const essentialIdsNow=[...essentialIds].sort();
       const stampedEssentialIds=(existing.essentialIds||[]).slice().sort();
       const stampedLiveProviderIds=new Set((existing.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id));

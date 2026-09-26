@@ -12,6 +12,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {readJson} from "./lib/files.mjs";
 verifyGateIntegrity("audit_visual.mjs");
 
 let sharp;
@@ -27,7 +28,7 @@ if (!chaptersDir) { console.error("usage: audit_visual.mjs <chaptersDir>"); proc
 
 let CONTRAST = { types: {} };
 const contrastPath = path.join(ROOT, "build", "audit_contrast.json");
-if (fs.existsSync(contrastPath)) CONTRAST = { ...CONTRAST, ...JSON.parse(fs.readFileSync(contrastPath, "utf8")) };
+if (fs.existsSync(contrastPath)) CONTRAST = { ...CONTRAST, ...readJson(contrastPath) };
 
 // PORTABILITY (2026-08-06): three things in this gate used to be this producer's conventions baked
 // into gated tool code -- the render canvas size, the id patterns that identify chrome/media

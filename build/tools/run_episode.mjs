@@ -25,7 +25,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { beginStage, REVIEW_YIELD_EXIT_CODE } from "./lib/stage_journal.mjs";
 import { requireStageContext } from "./lib/stage_context.mjs";
 // Chunked hasher: bounded memory on a multi-GB final MP4, same digest as a whole-file read.
-import { sha256File, renameWithRetry } from "./lib/files.mjs";
+import { readJson, renameWithRetry, sha256File } from "./lib/files.mjs";
 verifyGateIntegrity("run_episode.mjs");
 // S25 is callable only through the integrity-pinned npm route's stage_runner.  The
 // runner's random, live capability is the narrow outer-supervisor authority; the
@@ -225,7 +225,7 @@ function writeSummary(stoppedEarly) {
   if (freshFinal) {
     const st = fs.statSync(finalMp4);
     const passPath=path.join(buildDir,"final_media_pass.json");
-    let pass=null;try{pass=JSON.parse(fs.readFileSync(passPath,"utf8"));}catch{}
+    let pass=null;try{pass=readJson(passPath);}catch{}
     // ALWAYS RE-HASH (2026-08-06). The 2026-07-27 shortcut here skipped the hash whenever size and
     // mtime matched the recorded pass, on the reasoning that the content was then "provably
     // unchanged". It is not provable -- both are trivially preserved across an in-place edit of the

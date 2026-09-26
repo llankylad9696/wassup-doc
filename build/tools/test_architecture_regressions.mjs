@@ -10,6 +10,13 @@ import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
 
 const ROOT=process.cwd(),read=relative=>fs.readFileSync(path.join(ROOT,relative),"utf8");
+assert(/import\s*\{[^}]*\breadJson\b[^}]*\}\s*from\s*["']\.\/lib\/files\.mjs/.test(read("build/tools/stage_runner.mjs")), "stage_runner recovery evidence must use the shared BOM-tolerant JSON reader");
+assert(!/JSON\.parse\(fs\.readFileSync/.test(read("build/tools/stage_runner.mjs")), "stage_runner must not keep a private JSON parser on a canonical route");
+for (const reviewer of ["llm_review_media.mjs", "llm_review_generated_media.mjs", "llm_review_frames.mjs"]) {
+  const source = read(`build/tools/${reviewer}`);
+  assert(/renameWithRetry/.test(source), `${reviewer} must use the shared transient Windows rename retry helper`);
+  assert(!/fs\.renameSync\(/.test(source), `${reviewer} must not retain direct atomic rename calls`);
+}
 {
   const full="a".repeat(64),paths=mediaObjectCachePaths({root:ROOT,batchHash:full,sourceKey:"b".repeat(64),mediaSha256:"c".repeat(64),artifactType:"strip",ext:".mp4",pid:12345,nonce:"12345678-1234-4234-8234-123456789abc"});
   for(const [name,value] of Object.entries(paths))assert(value.length<240,`Windows-safe media cache ${name} exceeds 239 characters: ${value.length}`);
@@ -276,6 +283,15 @@ for(const stage of executionMapForEvidence.stages.filter(entry=>/^S(?:0[5-9]|1[0
   if(owningRoute&&stageRunnerIdentity(owningRoute)===expectedRunner)assert.deepEqual(routeEvidence(owningRoute),stage.evidence,`${stage.id} canonical script route ${stage.script} must preserve exact evidence bindings`);
 }
 const s17ForDefect011=executionMapForEvidence.stages.find(stage=>stage.id==="S17"),s17FinalPackage=s17ForDefect011.persistentSupervisor.workflow.filter(step=>step.packageScript).at(-1);
+const s17ResidualAuthor=s17ForDefect011.persistentSupervisor.workflow.find(step=>step.id==="author-generated-residual-prompts");
+assert.equal(s17ResidualAuthor?.owner,"creative-author","S17 residual prompt authoring must use the policy-pinned Opus creative route");
+assert.equal(s17ResidualAuthor?.creativeAuthorTask,"image-prompt-draft","S17 residual prompt decisions must use the configured image-prompt-draft Opus task");
+assert.equal(s17ResidualAuthor?.kind,"author-if-terminal-miss","S17 prompt authoring must remain conditional on a validated terminal miss");
+assert.deepEqual(s17ResidualAuthor?.inputs,["build/media_plan.json","assets/history/_review/candidates.json","assets/history/_review/selections.json","assets/history/history_manifest.json","assets/history/_review/review_attestation.json","assets/history/_review/terminal_miss_attestation.json"],"S17 prompt author must bind the media plan, applied manifest, candidate/review evidence, and exact terminal miss attestation");
+const s17PromptRoute=JSON.parse(read("build/config/llm_routing.json")).tasks["image-prompt-draft"];
+assert.equal(s17PromptRoute?.provider,"claude-local","S17 image prompt plan must resolve to the authenticated Claude route");
+assert.equal(s17PromptRoute?.model,"claude-opus-5-5","S17 image prompt plan must use Opus 5.5");
+assert(/80\+ characters/.test(s17ResidualAuthor?.instruction||""),"S17 prompt task must encode the residual generator's substantive-prompt contract");
 assert.equal(s17FinalPackage.packageScript,"image:review","S17 final persistent workflow packageScript is image:review");
 assert.equal(stageRunnerIdentity(scripts[s17FinalPackage.packageScript]),"independent-generated-media-review","S17 final workflow route emits the canonical stage runner identity");
 assert.deepEqual(routeEvidence(scripts[s17FinalPackage.packageScript]),["assets/generated/generated_image_manifest.json","assets/generated/_review/generated_review_attestation.json"],"S17 final workflow route binds both canonical evidence paths");
@@ -554,6 +570,7 @@ assert.equal(bridgeStages[0].recoveryValidator, "aggregate-bridge-v1", "S22 hist
 const stage = (id) => executionMap.stages.find((entry) => entry.id === id);
 assert.equal(stage("S21")?.script, "storyboard:cycle", "S21 owns the revision/final creative cycle only");
 assert.equal(stage("S21")?.name, "storyboard-cycles", "S21 must not own lock/compile execution");
+assert(read("build/tools/storyboard.mjs").includes("finalSha256:fullSha(finalFile)"), "S21 storyboard lock must hash the declared final storyboard file path");
 assert.equal(stage("S22")?.script, "storyboard:bridge", "S22 names storyboard:bridge as its only route");
 assert.equal(stage("S23")?.script, "gen", "S23 owns composition generation");
 // OUTER-SUPERVISOR AUTHORING BRIDGES (Phase 3.2). These are deliberately not recovery-safe:
@@ -632,6 +649,14 @@ assert.match(channelInitializer,/renderer never schedules random or automatic tr
 assert.match(channelInitializer,/catalog policy permits it[\s\S]{0,100}editorial reason/,"channel bootstrap must require a policy-approved authored transition reason");
 const layoutAuditSource=read("build/tools/audit_layout.mjs");
 assert(layoutAuditSource.includes("Chapter-edge clearance:")&&layoutAuditSource.includes("schedules no automatic wash,")&&layoutAuditSource.includes("transition, or boundary hit"),"layout audit must enforce quiet hard-cut margins without requiring automatic stingers");
+// Stage audit tools consume PowerShell-authored JSON artifacts. Keep those paths on the single
+// shared BOM-tolerant reader so UTF-8 BOMs cannot turn valid current evidence into parser errors.
+for(const relative of ["build/tools/audit_layout.mjs","build/tools/audit_prose.mjs","build/tools/audit_text.mjs","build/tools/audit_readability.mjs","build/tools/audit_render_signature.mjs","build/tools/audit_sequence.mjs","build/tools/audit_visual.mjs","build/tools/audit_crossref.mjs","build/tools/verify_transcript_sync.mjs","build/tools/verify_final_media.mjs","build/tools/youtube_meta.mjs"]){
+  const source=read(relative);
+  assert.match(source,/from [\"']\.\/lib\/files\.mjs[\"']/ ,`${relative} must import the shared BOM-tolerant JSON reader`);
+  assert.doesNotMatch(source,/JSON\.parse\(\s*fs\.readFileSync\(/,`${relative} must not parse file JSON outside the shared BOM-tolerant reader`);
+}
+assert.match(read("build/tools/lib/delivery_integrity.mjs"),/readJson\s*=\s*\(root, relative\)\s*=>\s*readSharedJson\(fullPath\(root,relative\)\)/,"S28-S30 delivery evidence must use the shared BOM-tolerant JSON reader");
 const cycleFinalization = workflowStep("S21", "cycle-finalization-lock");
 assert.deepEqual(cycleFinalization, {id:"cycle-finalization-lock",kind:"cycle-finalization-lock",packageScript:"storyboard:cycle",args:["--lock"],artifact:"build/storyboard_cycle_lock.json"}, "S21 cycle-finalization must bind only its reviewed-cycle lock artifact");
 const canonicalS22Outputs = ["build/storyboard_lock.json", "build/storyboard_compiled.json", "build/media_geometry.json", "build/render_input.json", "build/data.mjs", "build/snap_report.json"];

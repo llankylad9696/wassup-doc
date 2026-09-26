@@ -27,6 +27,7 @@ import { ensureFreshRelevance, candidateRelevanceForRecord } from "./lib/relevan
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { createLocalCandidateAnalyzer } from "./lib/local_candidate_analysis.mjs";
 import { GEMINI_EMBEDDING_MODEL, rankCandidates } from "./lib/gemini_embedding.mjs";
+import {readJson as readSharedJson} from "./lib/files.mjs";
 
 requireStageContext("media-shortlist");
 
@@ -44,7 +45,7 @@ const CANDIDATES_PER_BEAT = Number(process.env.SHORTLIST_PER_BEAT || 3);
 const REVIEW_CEILING = Number(process.env.REVIEW_FRONTIER_MAX_PER_BEAT || 6);
 const currentBatchOnlyPreflight = (() => {
   try {
-    const value = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "media_preflight_pass.json"), "utf8"));
+    const value = readSharedJson(path.join(ROOT, "build", "media_preflight_pass.json"));
     return value?.status === "PASS" && value?.coverageMode === "current-batch"
       && !(value.providers || []).some((provider) => provider?.liveProbe === true && provider?.status === "pass");
   } catch {
@@ -53,9 +54,9 @@ const currentBatchOnlyPreflight = (() => {
 })();
 const expansionNames = (() => {
   try {
-    const value = JSON.parse(fs.readFileSync(path.join(REVIEW_DIR, "shortlist_gaps.json"), "utf8"));
+    const value = readSharedJson(path.join(REVIEW_DIR, "shortlist_gaps.json"));
     if (value?.episode && String(value.episode).toUpperCase() !== String(EPISODE).toUpperCase()) return new Set();
-    const current = fs.existsSync(CANDIDATES) ? JSON.parse(fs.readFileSync(CANDIDATES, "utf8")) : null;
+    const current = fs.existsSync(CANDIDATES) ? readSharedJson(CANDIDATES) : null;
     if (!current?.batchHash || value?.batchHash !== current.batchHash) return new Set();
     return new Set((value.gaps || []).map((gap) => gap?.name).filter(Boolean));
   } catch {
@@ -300,7 +301,7 @@ function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
 
 async function main() {
   if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
-  const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
+  const sheet = readSharedJson(CANDIDATES);
   if (sheet.batchHash !== computeBatchHash(sheet)) throw new Error("candidates.json immutable batchHash is stale or tampered; rerun the canonical S12 producer");
   // FRESH RELEVANCE BEFORE ANYTHING RANKS ON IT (2026-08-08). relevanceScore is frozen into
   // candidates.json at fetch time and deliberately excluded from batchHash, so a corrected relevance

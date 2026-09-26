@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { readJson as readSharedJson } from "./lib/files.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { loadEntities } from "./lib/entity_manifest.mjs";
@@ -16,7 +17,7 @@ const ROOT = process.cwd();
 const args = process.argv.slice(2);
 const value = (flag, fallback = "") => flagValue(args,flag,fallback);
 const readJson = (file, label) => {
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  try { return readSharedJson(file); }
   catch (error) { throw new Error(`${label} (${path.relative(ROOT, file).replaceAll("\\", "/")}) is unreadable: ${error.message}`); }
 };
 const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");

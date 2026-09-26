@@ -5,8 +5,7 @@ import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {requireHandoffOrDeclare} from "./lib/handoff_guard.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
-
+import {readJson,renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("verify_final_media.mjs");
 const ROOT=process.cwd(),EP=(process.argv.find(value=>/^EP\d{3}$/i.test(value))||"").toUpperCase();
 // final_concat.sh legitimately calls this script TWICE in one CONCAT stage: once against the
@@ -20,7 +19,7 @@ const candidate=process.argv.includes("--candidate");
 const grant=requireHandoffOrDeclare(candidate?"verify_final_media.mjs:candidate":"verify_final_media.mjs:final");if(grant.episode!==EP)throw new Error(`handoff grant episode mismatch: ${grant.episode} != ${EP}`);
 const finalFile=path.join(ROOT,"videos",EP,candidate?"_tmp_final.mp4":`${EP}_FINAL.mp4`),manifestFile=path.join(ROOT,"build",`concat_manifest_${EP}.json`);
 if(!fs.existsSync(finalFile)||!fs.existsSync(manifestFile))throw new Error("final MP4 or concat manifest is missing");
-const manifest=JSON.parse(fs.readFileSync(manifestFile,"utf8"));
+const manifest=readJson(manifestFile);
 if(manifest.episode!==EP||manifest.runId!==grant.runId)throw new Error("concat manifest is stale or belongs to another run");
 const info=JSON.parse(execFileSync(process.env.FFPROBE_PATH||"ffprobe",["-v","error","-show_entries","format=duration,format_name:stream=index,codec_type,codec_name,width,height","-of","json",finalFile],{encoding:"utf8",shell:false}));
 const duration=Number(info.format?.duration||0),video=info.streams?.find(s=>s.codec_type==="video"),audio=info.streams?.find(s=>s.codec_type==="audio");
@@ -34,10 +33,10 @@ if(fs.statSync(finalFile).mtimeMs<Number(manifest.createdAtMs))throw new Error("
 const sha256=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),passFile=path.join(ROOT,"build","final_media_pass.json"),audioMixFile=path.join(ROOT,"build",`audio_mix_${EP}.json`);
 if(!fs.existsSync(audioMixFile))throw new Error("hash-bound audio mix attestation is missing");
 const safeRelative=(relative,label)=>{if(typeof relative!=="string"||path.isAbsolute(relative)||relative.includes(".."))throw new Error(`${label} path is unsafe`);return path.resolve(ROOT,relative);};
-const audioMix=JSON.parse(fs.readFileSync(audioMixFile,"utf8")),musicManifest=safeRelative(audioMix.musicManifest||"","music manifest"),sfxManifest=safeRelative(audioMix.sfxManifest||"","SFX manifest");
+const audioMix=readJson(audioMixFile),musicManifest=safeRelative(audioMix.musicManifest||"","music manifest"),sfxManifest=safeRelative(audioMix.sfxManifest||"","SFX manifest");
 if(audioMix.schemaVersion!==1||audioMix.episode!==EP||audioMix.runId!==grant.runId||audioMix.outputSha256!==sha256(finalFile)||!fs.existsSync(musicManifest)||audioMix.musicManifestSha256!==sha256(musicManifest)||!fs.existsSync(sfxManifest)||audioMix.sfxManifestSha256!==sha256(sfxManifest))throw new Error("audio mix attestation is stale or not bound to this final audio timeline");
 for(const row of audioMix.files||[]){const file=safeRelative(row.path||"","audio source");if(!fs.existsSync(file)||row.sha256!==sha256(file))throw new Error(`audio mix source changed: ${row.path||"unknown"}`);}
 if(candidate){console.log(`FINAL CANDIDATE VALID ${EP}: ${duration.toFixed(3)}s, ${video.codec_name} ${video.width}x${video.height}, ${audio.codec_name}`);process.exit(0);}
 const pass={schemaVersion:1,episode:EP,verifiedAt:new Date().toISOString(),runId:grant.runId,final:path.relative(ROOT,finalFile).replaceAll("\\","/"),finalSha256:sha256(finalFile),bytes:fs.statSync(finalFile).size,mtimeMs:fs.statSync(finalFile).mtimeMs,durationSeconds:duration,video:{codec:video.codec_name,width:video.width,height:video.height},audio:{codec:audio.codec_name,mixAttestation:path.relative(ROOT,audioMixFile).replaceAll("\\","/"),mixAttestationSha256:sha256(audioMixFile),musicManifest:audioMix.musicManifest,musicManifestSha256:audioMix.musicManifestSha256,sfxManifest:audioMix.sfxManifest,sfxManifestSha256:audioMix.sfxManifestSha256},concatManifest:path.relative(ROOT,manifestFile).replaceAll("\\","/"),concatManifestSha256:sha256(manifestFile)};
-const temp=`${passFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,passFile,{removeSourceOnFailure:true});
+const temp=`${passFile}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,passFile,{removeSourceOnFailure:true});
 console.log(`FINAL MEDIA PASS ${EP}: ${duration.toFixed(3)}s, ${video.codec_name} ${video.width}x${video.height}, ${audio.codec_name}, sha256=${pass.finalSha256}`);

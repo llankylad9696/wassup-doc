@@ -5,6 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
+import {readJson} from "./tools/lib/files.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
@@ -45,7 +46,7 @@ let FORMAT_DNA = null;
 if (SCENE_GRAMMAR.formatDnaFile) {
   const formatDnaPath = path.resolve(ROOT, SCENE_GRAMMAR.formatDnaFile);
   if (!formatDnaPath.startsWith(`${ROOT}${path.sep}`) || !fs.existsSync(formatDnaPath)) throw new Error(`gen: domain strategy scene grammar references a missing or out-of-root format DNA file: ${SCENE_GRAMMAR.formatDnaFile}`);
-  FORMAT_DNA = JSON.parse(fs.readFileSync(formatDnaPath, "utf8"));
+  FORMAT_DNA = readJson(formatDnaPath);
 }
 const LOOK = CREATIVE_CONTRACT.look;
 const CANVAS_WIDTH = LOOK.canvas.width;
@@ -62,7 +63,7 @@ if (!fs.existsSync(STORYBOARD_FINAL)) {
   console.error("gen: locked storyboard final.json is missing — do not author a timeline without it");
   process.exit(2);
 }
-const STORYBOARD_DOC = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8"));
+const STORYBOARD_DOC = readJson(STORYBOARD_FINAL);
 collectStoryboardClipUse({ storyboard: STORYBOARD_DOC });
 let STORYBOARD_BEATS = STORYBOARD_DOC.beats || [];
 const SOT_BEATS = STORYBOARD_DOC.sotBeats || [];
@@ -81,7 +82,7 @@ for (const sot of SOT_BEATS) {
 const HISTORY_MANIFEST_FILE = path.join(ROOT, "assets", "history", "history_manifest.json");
 const HISTORY_MANIFEST_BY_FILE = new Map();
 if (fs.existsSync(HISTORY_MANIFEST_FILE)) {
-  const manifestAssets = JSON.parse(fs.readFileSync(HISTORY_MANIFEST_FILE, "utf8")).assets || [];
+  const manifestAssets = readJson(HISTORY_MANIFEST_FILE).assets || [];
   for (const entry of manifestAssets) {
     const key = String(entry.file || "").replaceAll("\\", "/");
     if (key) HISTORY_MANIFEST_BY_FILE.set(key, entry);
@@ -100,7 +101,7 @@ function youtubeCreditFor(assetPath) {
 const GENERATED_IMAGE_MANIFEST_FILE = path.join(ROOT, "assets", "generated", "generated_image_manifest.json");
 const GENERATED_IMAGE_ARTIFACT_BY_FILE = new Map();
 if (fs.existsSync(GENERATED_IMAGE_MANIFEST_FILE)) {
-  const generatedAssets = JSON.parse(fs.readFileSync(GENERATED_IMAGE_MANIFEST_FILE, "utf8")).assets || [];
+  const generatedAssets = readJson(GENERATED_IMAGE_MANIFEST_FILE).assets || [];
   for (const entry of generatedAssets) {
     const key = String(entry.file || "").replaceAll("\\", "/").replace(/^\.\//, "");
     if (key) GENERATED_IMAGE_ARTIFACT_BY_FILE.set(key, entry);
@@ -130,7 +131,7 @@ if (!fs.existsSync(MEDIA_GEOMETRY_FILE)) {
     "  Without measured dimensions every non-16:9 source would be silently centre-cropped.");
   process.exit(2);
 }
-const MEDIA_GEOMETRY = JSON.parse(fs.readFileSync(MEDIA_GEOMETRY_FILE, "utf8"));
+const MEDIA_GEOMETRY = readJson(MEDIA_GEOMETRY_FILE);
 const mediaRows = STORYBOARD_BEATS.map((beat) => {
   const media = structuredClone(beat?.media || {});
   const key = String(media.file || "").replaceAll("\\", "/").replace(/^\.\//, "");
@@ -158,7 +159,7 @@ if (!fs.existsSync(BACKDROP_FILE)) {
   console.error("gen: production/BACKDROP_LIBRARY.json is missing — inset media has no channel backdrop to sit on.");
   process.exit(2);
 }
-const BACKDROPS = JSON.parse(fs.readFileSync(BACKDROP_FILE, "utf8"));
+const BACKDROPS = readJson(BACKDROP_FILE);
 const BRAND_TOKEN_HEX = { ...LOOK.palette, ink: LOOK.palette.ink || LOOK.palette.brown || "#0E1626", paper: LOOK.palette.paper || LOOK.palette.cream || "#FFFFFF", signal: LOOK.palette.signal || LOOK.palette.butter || "#FFC53D", muted: LOOK.palette.muted || LOOK.palette.brownmid || "#5B6472", danger: LOOK.palette.danger || LOOK.palette.red || "#A13036", safe: LOOK.palette.safe || LOOK.palette.green || "#227A50" };
 const tok = (name, fallback = "#0E1626") => BRAND_TOKEN_HEX[name] || fallback;
 
@@ -413,7 +414,7 @@ function approvedSfxNames(){
 
   const ownedPath = path.join(ROOT, "production", "OWNED_SFX_LIBRARY.json");
   try {
-    const owned = JSON.parse(fs.readFileSync(ownedPath, "utf8"));
+    const owned = readJson(ownedPath);
     approvedFromManifest(owned, owned.review?.reviewedCueNames, set);
   } catch (e) {
     throw new Error(`gen: cannot load the owned SFX library (${ownedPath}): ${e.message} -- gen.mjs names cues from this library in its own source, so its absence is a broken install, not an empty episode`);
@@ -422,8 +423,8 @@ function approvedSfxNames(){
   const manifestPath = path.join(ROOT, "assets", "audio", "sfx", "generated_sfx_manifest.json");
   if (fs.existsSync(manifestPath)) {
     try {
-      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-      const attestation = JSON.parse(fs.readFileSync(path.resolve(ROOT, manifest.reviewAttestation), "utf8"));
+      const manifest = readJson(manifestPath);
+      const attestation = readJson(path.resolve(ROOT, manifest.reviewAttestation));
       approvedFromManifest(manifest, attestation.reviewedCueNames, set);
     } catch (e) {
       // Present but unreadable is corruption, and still fails closed. Only ABSENCE is tolerated.
@@ -447,7 +448,7 @@ let _ownedLibrary = null;
 function ownedSfxLibrary(){
   if (_ownedLibrary) return _ownedLibrary;
   const file = path.join(ROOT, "production", "OWNED_SFX_LIBRARY.json");
-  try { _ownedLibrary = JSON.parse(fs.readFileSync(file, "utf8")); }
+  try { _ownedLibrary = readJson(file); }
   catch (e) { throw new Error(`gen: cannot load the owned SFX library (${file}): ${e.message}`); }
   return _ownedLibrary;
 }
@@ -588,7 +589,7 @@ const TRANSCRIPT_WORDS = (() => {
   // expectation cannot drift apart again.
   const resolved = resolveTranscript(ROOT, EPISODE_ID);
   if (resolved.legacy) console.error(`gen: reading LEGACY transcript ${path.relative(ROOT, resolved.path)} -- re-run npm run transcribe to produce the canonical ${CANONICAL_BASENAME}`);
-  const tr = JSON.parse(fs.readFileSync(resolved.path, "utf8"));
+  const tr = readJson(resolved.path);
   const words = [];
   if (Array.isArray(tr.segments)) {
     for (const seg of tr.segments) for (const w of (seg.words || [])) {
