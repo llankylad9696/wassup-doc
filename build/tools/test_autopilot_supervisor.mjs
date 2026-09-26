@@ -1209,7 +1209,7 @@ assert.equal(process.exitCode,undefined,"30 tests use fake adapters only; no mod
   const task={jobDir:path.join(r,"production/jobs/j"),runId:"luna-route",model:{adapter:"codex-router",model:"gpt-5.6-luna"},bigField:"x".repeat(100000)};
   fs.writeFileSync(path.join(r,".env"),"AGENT_SPACE_API_KEY=fixture-agent-space-key\n");fs.writeFileSync(path.join(r,".tmp/codex_quota_exhausted_until"),new Date(Date.now()+86400000).toISOString());
   adapter.run(task);const viaAgentSpace=calls.at(-1);
-  assert.equal(viaAgentSpace.args.at(-1),"-","the task is fed on stdin, never as one oversized argv element");assert.equal(JSON.parse(viaAgentSpace.options.input).runId,"luna-route");
+  assert.equal(viaAgentSpace.args.at(-1),"-","the task is fed on stdin, never as one oversized argv element");assert(viaAgentSpace.options.input.startsWith("SUPERVISOR TASK")&&JSON.parse(viaAgentSpace.options.input.slice(viaAgentSpace.options.input.indexOf("{"))).runId==="luna-route","the stdin prompt names the supervisor authority and carries the exact task JSON");
   assert(viaAgentSpace.args.includes('model_provider="agent-space"')&&viaAgentSpace.args.includes("gpt-6-luna"),"an exhausted Codex quota routes local Luna to Agent.Space gpt-6-luna");
   assert.equal(viaAgentSpace.options.env.AGENT_SPACE_API_KEY,"fixture-agent-space-key");assert(viaAgentSpace.args.includes("workspace-write"),"the Agent.Space route passes the explicit workspace-write sandbox");
   fs.rmSync(path.join(r,".env"));adapter.run({...task,runId:"luna-no-key"});
@@ -1840,6 +1840,14 @@ for(const classification of ["credential-blocked","budget-blocked","engine-not-r
   const first=owner().run();assert.equal(first.reason,"startup-stage-reopened","an incomplete startup-owned stage re-opens startup instead of an unowned stop");assert.equal(startups,1);
   const second=owner().run();assert.equal(startups,2,"startup re-runs exactly once for the reopened boundary");assert.equal(second.status,"repair-required","the same boundary after the re-run fails closed");
   void policy;fs.rmSync(r,{recursive:true,force:true});
+}
+{// A producer that exits 0 without writing its declared artifact fails the step (repairable) instead of completing it.
+  const r=proofRoot(),policy=JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json"))),dir=path.join(r,"production/jobs","empty-producer");fs.mkdirSync(dir,{recursive:true});
+  const job={jobId:"empty-producer",episode:"EP777"},adapter={run:()=>({ok:true,stdout:"I held the task."})};
+  const workflow={persistentSupervisor:{workflow:[{id:"author-evidence-queries",kind:"author",artifact:"research/EP###/evidence_queries.json"}]}};
+  const result=new AutopilotSupervisor({root:r,executor:{runPackage:()=>({ok:true})},reasoningAdapter:adapter}).executeWorkflow(workflow,job,dir,policy);
+  assert.equal(result.ok,false,"an empty producer does not complete its step");assert.equal(result.classification,"episode-repairable");assert.match(result.error,/without writing its declared artifact.*I held the task/);
+  fs.rmSync(r,{recursive:true,force:true});
 }
 // 6: B observes EP001 as unused, A wins immediately before B mkdir, then B sees EEXIST and retries.
 {const r=proofRoot(),policy=JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json")));let observed=false,winner;const a=new AutopilotSupervisor({root:r,executor:{},reasoningAdapter:{},instanceId:"A"});const b=new AutopilotSupervisor({root:r,executor:{},reasoningAdapter:{},instanceId:"B",beforeReserveMkdir:({candidate})=>{if(candidate==="EP001"&&!observed){observed=true;winner=a.reserve(policy,{jobId:"A"});}}});assert.equal(b.reserve(policy,{jobId:"B"}),`EP${String(2).padStart(3,"0")}`,"EEXIST race retries next automatic candidate");assert.equal(winner,"EP001","A won between B availability check and mkdir");assert.throws(()=>b.reserve(policy,{jobId:"explicit",episode:"EP001"}),/collision/,"explicit race collision fails closed");fs.rmSync(r,{recursive:true,force:true});}

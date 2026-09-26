@@ -98,6 +98,12 @@ function agentSpaceFallback(root,env=process.env){
   const probe=spawnSync(process.execPath,["-e","const s=require('net').connect(4202,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),2500);"],{encoding:"utf8",windowsHide:true,shell:false,timeout:5000});
   return probe.status===0?null:{key,reason:"codex-router-unreachable"};
 }
+// Supervisor tasks identify themselves so the worker applies AGENTS.md "Supervisor-issued production tasks"
+// (authorized by the job lease and task contract) instead of holding for control-packet identity (S06, 2026-09-26).
+function supervisorTaskPrompt(task){
+  return `SUPERVISOR TASK — issued by the persistent autopilot supervisor for job ${task.jobId||"?"} (${task.episode||"?"} ${task.stage||""} ${task.workflowStep?.id||task.workflowStep||""}) under its live job lease. Authorized per AGENTS.md "Supervisor-issued production tasks": no control-packet match is required. Perform exactly this task, write only allowedArtifacts, honour restrictions. Task JSON:
+${JSON.stringify(task)}`;
+}
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
   const modelName=task.model?.model;
   const localLuna=isLunaModel(modelName);
@@ -151,7 +157,7 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   const agentSpaceArgs=agentSpace?["-c",'model_providers.agent-space.name="Agent.Space"',"-c",'model_providers.agent-space.base_url="https://api.agent.space/v1"',"-c",'model_providers.agent-space.wire_api="responses"',"-c",'model_providers.agent-space.env_key="AGENT_SPACE_API_KEY"',"-c",'model_provider="agent-space"',"-c",'service_tier="priority"',"-s","workspace-write","-c",'approval_policy="never"',"-c",`sandbox_workspace_write.network_access=${task.webSearch === "live"}`]:[];
   // The task is fed on stdin ("-"): a 400 KB task as one argv element hit Windows ENAMETOOLONG (S06, 2026-09-26).
   const argv=agentSpace?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...agentSpaceArgs,"--model","gpt-6-luna","-"]:[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...routeOverrides,"exec","--model",task.model.model,"-"];
-  const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env:agentSpace?{...env,AGENT_SPACE_API_KEY:agentSpace.key}:env,input:JSON.stringify(task),maxBuffer:64*1024*1024});
+  const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env:agentSpace?{...env,AGENT_SPACE_API_KEY:agentSpace.key}:env,input:supervisorTaskPrompt(task),maxBuffer:64*1024*1024});
   const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:agentSpace?"agent-space/gpt-6-luna":codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
 } }; }
 function workflowCursorReceipt(cursor) {

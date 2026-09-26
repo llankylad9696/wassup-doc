@@ -39,6 +39,14 @@ worker checkpoints, leases and evidence against live state. If the field is miss
 match, perform a read-only identity refresh and checkpoint update before doing work; do not
 resume from remembered conversation context.
 
+**Supervisor-issued production tasks.** A task delivered by the persistent autopilot supervisor (stdin
+starting `SUPERVISOR TASK`, a task JSON with `runId`, `jobId`, `episode`, `stage`, `workflowStep` and
+`allowedArtifacts`, run inside a channel checkout under that job's live lease) is authorized by the job,
+its lease and the task contract. It does not need a control-packet match, a `next_action` entry or a
+registered work order: do not hold it for packet identity. Perform exactly that task, write only its
+`allowedArtifacts`, honour its `restrictions`, and report. The control-packet rules above govern
+director/lane work orders in the engine checkout, not supervisor tasks.
+
 Authority order is executable gate/schema + live machine state > `production/EXECUTION_MAP.json` > current master override > human blueprint > channel prose/history.
 
 ## 3. Agent identity and authority

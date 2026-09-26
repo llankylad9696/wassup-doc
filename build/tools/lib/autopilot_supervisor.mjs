@@ -6336,6 +6336,10 @@ export class AutopilotSupervisor {
         };
       }
       if (!result?.ok && !deferredResult) return {ok:false,...result,changedFiles:changed};
+      // A producer that exits 0 but wrote none of its declared artifacts has not done the step (a worker
+      // that held the task ended S06 one step later with a misleading downstream usage error, 2026-09-26).
+      if (!deferredResult && Array.isArray(task.allowedArtifacts) && task.allowedArtifacts.length && !changed.length && task.allowedArtifacts.every(file => !fs.existsSync(path.join(this.root, file))))
+        return {ok: false, classification: "episode-repairable", error: `producer returned success without writing its declared artifact (${task.allowedArtifacts.join(", ")})${result?.stdout ? `: ${String(result.stdout).trim().slice(-400)}` : ""}`, changedFiles: changed};
        if (deferredResult) {
          stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || "workflow reasoning deferred"};
          return result;
