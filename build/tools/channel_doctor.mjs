@@ -15,6 +15,7 @@ import {resolveClaudeCli} from "./lib/claude_local_client.mjs";
 import {validateCreativeAuthorPolicy} from "./lib/autopilot_supervisor.mjs";
 import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./lib/capability_lease.mjs";
 import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
+import {extractAsrText} from "./lib/job_revision.mjs";
 
 const DOCTOR_CONFIG = "build/config/channel_doctor_checks.json";
 const EXECUTION_MAP = "production/EXECUTION_MAP.json";
@@ -357,16 +358,12 @@ function spokenLines(script) {
   return output;
 }
 
+// One ASR-text reader for the whole engine (intake alignment, revisions, doctor): a private copy here
+// rejected a words[]-only transcript that intake had already accepted.
 function transcriptText(file) {
   const raw = fs.readFileSync(file, "utf8");
-  if (!/\.json$/i.test(file)) return raw;
-  const doc = JSON.parse(raw.replace(/^\uFEFF/, ""));
-  if (typeof doc?.text === "string" && doc.text.trim()) return doc.text;
-  if (Array.isArray(doc?.segments)) {
-    const segments = doc.segments.map(segment => typeof segment?.text === "string" ? segment.text : Array.isArray(segment?.words) ? segment.words.map(word => word?.text || "").join(" ") : "").filter(Boolean);
-    if (segments.length) return segments.join(" ");
-  }
-  throw new Error("transcript JSON must contain text or segments[].text/words[]");
+  if (!/.json$/i.test(file)) return raw;
+  return extractAsrText(JSON.parse(raw.replace(/^﻿/, "")));
 }
 
 function checkJobManifest(context) {

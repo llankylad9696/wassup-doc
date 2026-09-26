@@ -24,7 +24,8 @@ export function extractAsrText(doc) {
   for (const key of ["text", "transcript", "utterance", "fullText"]) if (typeof doc[key] === "string" && doc[key].trim()) return doc[key].trim();
   const rows = Array.isArray(doc.segments) ? doc.segments : Array.isArray(doc.words) ? doc.words : Array.isArray(doc.utterances) ? doc.utterances : null;
   if (!rows) throw new Error("ASR transcript JSON needs text/transcript or segments[]/words[]");
-  const text = rows.map(row => String(row?.text ?? row?.word ?? "").trim()).filter(Boolean).join(" ");
+  const rowText = row => typeof row?.text === "string" || typeof row?.word === "string" ? String(row.text ?? row.word) : Array.isArray(row?.words) ? row.words.map(word => String(word?.text ?? word?.word ?? "")).join(" ") : "";
+  const text = rows.map(row => rowText(row).trim()).filter(Boolean).join(" ");
   if (!text) throw new Error("ASR transcript contains no recognized speech");
   return text;
 }
