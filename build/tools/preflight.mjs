@@ -205,7 +205,10 @@ const driftedSkills = REQUIRED_SKILLS.filter(skill => {
 });
 check("Claude/Codex production skill instructions are byte-identical", driftedSkills.length === 0, driftedSkills.length ? `drifted: ${driftedSkills.join(",")}` : "");
 const sk = run("npx", ["hyperframes", "skills", "check", "--json"], resolveEngineRoot(ROOT));
-check("skills current (GitHub)", sk.status === 0, sk.status === 0 ? "" : "stale/missing — run: npx hyperframes skills update");
+// A live GitHub check can fail on a rate limit or hung clone; skills verified current by maintenance within
+// the grace window (24 h) stay usable, so that is a warning in the detail rather than a production stop.
+const skillsVerified = (() => { try { const stamp = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "runtime", "maintenance", "skills.json"), "utf8")); const age = Date.now() - Date.parse(stamp.checkedAt || ""); return stamp.status === "current" && Number.isFinite(age) && age < 24 * 3600000 ? stamp.checkedAt : null; } catch { return null; } })();
+check("skills current (GitHub)", sk.status === 0 || Boolean(skillsVerified), sk.status === 0 ? "" : skillsVerified ? `live check failed; required skills verified current at ${skillsVerified} (within 24 h grace)` : "stale/missing — run: npx hyperframes skills update");
 // D9-adjacent (2026-07-27, user-directed): `npx hyperframes skills check` above is the real,
 // live currency check (against GitHub) -- but it only tells you about THIS run. Stamp a weekly
 // freshness marker alongside it so staleness is caught even on a run where the check was skipped

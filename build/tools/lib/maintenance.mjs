@@ -188,6 +188,13 @@ function syncRequiredSkillRoots({sourceLocation}){
   return changed;
 }
 
+// A failed skills refresh is tolerated only while the last verified-current stamp is inside the grace window
+// and no core skill is missing.
+export function skillsRefreshFailureWithinGrace({stamp,now=new Date(),graceHours=24,summary={}}={}){
+  const verifiedAt=Date.parse(stamp?.checkedAt||""),graceMs=Math.max(0,Number(graceHours??24))*3600000;
+  return stamp?.status==="current"&&Number.isFinite(verifiedAt)&&now.getTime()-verifiedAt<graceMs&&Number(summary?.coreMissing||0)===0;
+}
+
 export function refreshSkills({root=process.cwd(),runHyperframes=hyperframes,syncRoots=syncRequiredSkillRoots}={}){
   const before=inspectSkills({root,runHyperframes});
   if(!before.stale)return{refreshed:false,before,after:before,syncedRoots:[]};
@@ -235,7 +242,20 @@ export async function ensureMaintenance({root=process.cwd(),now=new Date(),polic
     return status;
   }
   const initial=inspectMaintenance({root,now,policy,runHyperframes}), actions=[];
-  if(initial.skills.stale){const value=refreshSkills({root,runHyperframes});atomic(path.join(root,d.skills.stampFile),{schemaVersion:1,checkedAt:now.toISOString(),status:"current",version:value.after.version,latestVersion:value.after.latestVersion,summary:value.after.summary});actions.push({domain:"skills",action:"refreshed",summary:value.after.summary});}
+  if(initial.skills.stale){
+    // The refresh clones GitHub; a hung/rate-limited clone must not stop production when the required skills
+    // are installed and were verified current recently (grace, default 24 h). Real staleness past the grace,
+    // or a missing core skill, still fails closed.
+    let value=null,refreshError=null;
+    try{value=refreshSkills({root,runHyperframes});}catch(error){refreshError=error;}
+    if(value){atomic(path.join(root,d.skills.stampFile),{schemaVersion:1,checkedAt:now.toISOString(),status:"current",version:value.after.version,latestVersion:value.after.latestVersion,summary:value.after.summary});actions.push({domain:"skills",action:"refreshed",summary:value.after.summary});}
+    else{
+      const stamp=readJson(path.join(root,d.skills.stampFile));
+      const withinGrace=skillsRefreshFailureWithinGrace({stamp,now,graceHours:d.skills.refreshFailureGraceHours,summary:initial.skills.summary});
+      if(!withinGrace)throw refreshError;
+      actions.push({domain:"skills",action:"refresh-deferred",lastVerifiedAt:stamp.checkedAt,reason:String(refreshError?.message||refreshError).replace(/[[0-9;?]*[A-Za-z]/g,"").slice(-300)});
+    }
+  }
   else atomic(path.join(root,d.skills.stampFile),{schemaVersion:1,checkedAt:now.toISOString(),status:"current",version:initial.skills.version,latestVersion:initial.skills.latestVersion,summary:initial.skills.summary});
   if(!initial.providerDocs.fresh){
     const result=await probeProviders({root});
