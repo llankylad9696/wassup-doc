@@ -276,9 +276,10 @@ function runReleaseSuite(root, mode, args, run) {
   if (stdout) process.stdout.write(stdout);
   if (stderr) process.stderr.write(stderr);
   const combined = `${stdout}\n${stderr}`;
-  // The verifier prints its own FAILED_TESTS summary last; nested fixture tests may print earlier
-  // FAILED_TESTS lines of their own, which must never be attributed to the release.
-  const failedMatch = [...stdout.matchAll(/^FAILED_TESTS=([^\r\n]*)/gm)].at(-1) || [...combined.matchAll(/^FAILED_TESTS=([^\r\n]*)/gm)].at(-1);
+  // The verifier prints its own FAILED_TESTS summary last, on STDERR (console.error); nested fixture tests
+  // echo FAILED_TESTS lines of their own into stdout, which must never be attributed to the release.
+  const lastFailed = text => [...text.matchAll(/^FAILED_TESTS=([^\r\n]*)/gm)].at(-1);
+  const failedMatch = lastFailed(stderr) || lastFailed(stdout);
   const failedTests = failedMatch?.[1].split(",").map(value => value.trim()).filter(Boolean) || [];
   const passed = !result.error && result.status === 0;
   const outputEvidence = protectedSuiteOutputEvidence(combined);

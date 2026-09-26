@@ -50,7 +50,7 @@ try {
     try { assert.throws(() => renameWithRetry(from, to, {baseDelayMs: 1}), /gone/, "a non-transient rename error is not retried"); } finally { fs.renameSync = real; }
   }
   // Episode folders are runtime state; [0-9] keeps EPISODE_TEMPLATE engine-owned.
-  assert.equal(globPathMatches("scripts/EP[0-9]*/**", "scripts/EP001/script.md"), true);
+  assert.equal(globPathMatches("scripts/EP[0-9]*/**", `scripts/EP${"7".repeat(3)}/script.md`), true);
   assert.equal(globPathMatches("scripts/EP[0-9]*/**", "scripts/EPISODE_TEMPLATE/README.md"), false);
   {
     const real = fs.renameSync, from = path.join(dir, "leak.tmp");
