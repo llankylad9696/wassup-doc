@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import {loadEnv, credential} from "./env.mjs";
+import {loadEnv, credential, resolveEngineRoot} from "./env.mjs";
 import {requestJson as httpRequestJson} from "./http.mjs";
 import {requestWithHostRateLimit} from "./host_rate_limiter.mjs";
 
@@ -533,7 +533,13 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
     if (!fs.existsSync(orderFile)) fs.writeFileSync(orderFile, lines.join("\n"));
   }
   const updatedAudit = {...audit, schemaVersion: Math.max(2, Number(audit.schemaVersion || 1)), reviewedAt: nowIso(now).slice(0, 10), providers: auditProviders};
-  if (JSON.stringify(contractsDoc.providers || {}) !== contractsBefore) writeJsonAtomic(contractsFile, contractsDoc);
+  // A channel project never rewrites the engine's tracked provider config at runtime: those files are
+  // engine-owned (sync) and pinned (gate). Its watch writes the same updates as runtime PROPOSALS for the
+  // engine to adopt; routing already reads degradation from the runtime watch report (latest.json).
+  const channelProject = path.resolve(resolveEngineRoot(root)) !== path.resolve(root);
+  const proposalDir = path.join(root, "build", "runtime", "provider_watch", "proposed");
+  const writeConfig = (file, doc) => channelProject ? writeJsonAtomic(path.join(proposalDir, path.basename(file)), doc) : writeJsonAtomic(file, doc);
+  if (JSON.stringify(contractsDoc.providers || {}) !== contractsBefore) writeConfig(contractsFile, contractsDoc);
   // The audit is pinned gate DATA: rewrite it only when a provider's contract state changes (status,
   // known blocks, route alternative...). Per-run observations (verification time, source hashes,
   // cooldown windows) go to a runtime sidecar -- stamping them into the pinned file drifted the gate on
@@ -546,7 +552,7 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
   }))});
   const auditChanged = stable(updatedAudit) !== stable(audit);
   writeJsonAtomic(path.join(root, "build", "runtime", "maintenance", "provider_contract_observations.json"), observations);
-  if (auditChanged) writeJsonAtomic(auditFile, updatedAudit);
+  if (auditChanged) writeConfig(auditFile, updatedAudit);
   const degraded = results.filter(row => row.degraded).map(row => row.provider);
   const cooldowns = results.filter(row => row.cooldown && typeof row.cooldown === "object").map(row => ({provider: row.provider, ...row.cooldown}));
   const deferred = results.filter(row => row.type === "rate-deferred").map(row => ({provider: row.provider, nextEligibleAt: row.until}));

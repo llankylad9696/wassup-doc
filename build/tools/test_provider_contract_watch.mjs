@@ -91,6 +91,19 @@ assert.equal(revertedFixture.type, "breaking");
 assert.equal(revertedFixture.degraded, true);
 assert.equal(JSON.parse(fs.readFileSync(path.join(revertRoot, "build/config/provider_contracts.json"))).providers.fixture.endpoint, "/v1");
 
+{
+  // A channel project (engine pointer) never rewrites the engine-owned tracked provider config at runtime.
+  const channelRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-channel-")), engineDir = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-engine-"));
+  writeAt(channelRoot, "build/channel_project.json", {schemaVersion: 1, engineRoot: engineDir});
+  writeAt(channelRoot, "build/config/provider_contracts.json", {schemaVersion: 1, providers: {breaking: {endpoint: "https://fixture.test/v1", auth: "none"}}});
+  writeAt(channelRoot, "build/config/provider_docs_audit.json", {schemaVersion: 1, providers: {breaking: {specUrl: "https://breaking.test/spec", canary}}});
+  seedSources(channelRoot, []);
+  const before = ["provider_contracts.json", "provider_docs_audit.json"].map(name => fs.readFileSync(path.join(channelRoot, "build/config", name), "utf8"));
+  await runProviderContractWatch({root: channelRoot, now: new Date("2026-09-24T00:00:00Z"), fetchImpl: async () => new Response(JSON.stringify({required: "changed"}), {status: 200, headers: {"content-type": "application/json"}}), requestJson: async () => ({results: []})});
+  assert.deepEqual(["provider_contracts.json", "provider_docs_audit.json"].map(name => fs.readFileSync(path.join(channelRoot, "build/config", name), "utf8")), before, "a channel's tracked provider config is untouched by its watch");
+  assert.ok(fs.existsSync(path.join(channelRoot, "build/runtime/provider_watch/proposed/provider_docs_audit.json")), "the channel's audit update is written as a runtime proposal");
+  fs.rmSync(channelRoot, {recursive: true, force: true}); fs.rmSync(engineDir, {recursive: true, force: true});
+}
 const breakingRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-breaking-"));
 writeAt(breakingRoot, "build/config/provider_contracts.json", {schemaVersion: 1, providers: {breaking: {endpoint: "https://fixture.test/v1", auth: "none"}}});
 writeAt(breakingRoot, "build/config/provider_docs_audit.json", {schemaVersion: 1, providers: {breaking: {specUrl: "https://breaking.test/spec", canary}}});
