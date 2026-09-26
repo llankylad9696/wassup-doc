@@ -415,7 +415,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (process.argv[2] === "--bind") {
     const {requireStageContext} = await import("./lib/stage_context.mjs");
     requireStageContext("bind_script_authoring_manifest");
-    const episode = String(process.argv[3] || "").toUpperCase();
+    // The workflow appends the real episode; a literal EP### placeholder from the npm script was taken as the episode
+    // and S06 binding failed with "episode must match EP###" (Video 1, 2026-09-26). Take the first real EPnnn.
+    const episode = String(process.argv.slice(3).find(value => /^EP\d{3}$/i.test(String(value))) || process.argv[3] || "").toUpperCase();
     const manifest = writeScriptAuthoringManifest({root: process.cwd(), episode});
     console.log(`SCRIPT AUTHORING IDENTITY BOUND: scripts/${episode}/${AUTHORING_MANIFEST} (${Object.keys(manifest.inputs).length} inputs, ${Object.keys(manifest.outputs).length} outputs).`);
   } else {

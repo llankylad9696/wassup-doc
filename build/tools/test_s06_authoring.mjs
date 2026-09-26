@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {validateScriptPackage, writeScriptAuthoringManifest, scriptAuthoringIdentityStatus, bindDirectorStructure, scriptAuthoringPaths} from "./validate_script_package.mjs";
 
@@ -204,5 +205,12 @@ try{
   const resolved=path.resolve(tempRoot),base=path.resolve(os.tmpdir())+path.sep;
   if(!resolved.startsWith(base))throw new Error(`refusing to remove fixture outside temp root: ${resolved}`);
   fs.rmSync(resolved,{recursive:true,force:true});
+}
+{
+  // stage_runner substitutes EP### only in --evidence paths; a literal EP### in the command part became the episode
+  // argument and S06 binding failed with "episode must match EP###" (Video 1, 2026-09-26). The workflow appends it.
+  const scripts=JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)),"..","..","package.json"),"utf8")).scripts;
+  const literal=Object.entries(scripts).filter(([,command])=>/EP###/.test(String(command).split(" -- ").slice(1).join(" -- "))).map(([name])=>name);
+  assert.deepEqual(literal,[],"no package script passes a literal EP### into its command");
 }
 console.log("test_s06_authoring: PASS (Video 1 copied to temp, synthetic channel, bound manifest, no external sourcing)");
