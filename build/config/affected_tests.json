@@ -714,6 +714,12 @@
         "build/tools/test_workflow_resume_cursor.mjs",
         "build/tools/test_autopilot_supervisor.mjs"
       ]
+    },
+    {
+      "path": "build/tools/lib/test_timeouts.mjs",
+      "tests": [
+        "build/tools/test_hardening_harness.mjs"
+      ]
     }
   ],
   "excludedTests": []

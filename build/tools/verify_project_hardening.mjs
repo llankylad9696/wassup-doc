@@ -5,6 +5,7 @@ import {spawn, spawnSync} from "node:child_process";
 import os from "node:os";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests} from "./lib/hardening_test_catalog.mjs";
+import {testTimeoutMs} from "./lib/test_timeouts.mjs";
 
 const ROOT = process.cwd();
 const TOOLS = path.join(ROOT, "build", "tools");
@@ -19,10 +20,6 @@ if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--r
 // below a minute. Bound every child so one leaked handle/deadlock cannot park the hardening run for
 // the job's full 45-60 minute timeout. Explicit live/provider opt-in gets a wider but still finite
 // ceiling because remote services may legitimately take longer.
-const DEFAULT_TEST_TIMEOUT_MS = includeLive ? 600_000 : 180_000;
-// This GPU fixture renders two synthetic compositions. Hardening uses 18 representative beats at
-// 5 fps, skips provider review, and has a bounded 15-minute ceiling on slower workstations.
-const TREATMENT_FIXTURE_TIMEOUT_MS = 900_000;
 
 const CRITICAL = [
   "test_provider_contracts.mjs",
@@ -91,13 +88,8 @@ function testArgs(name) {
   return [];
 }
 
-// The release-train test builds temporary git repos/worktrees and replays sync/adopt: ~130 s unloaded, so
-// the default 180 s bound timed it out whenever lanes ran tests concurrently (2026-09-26). Bounded at 8 min.
-const RELEASE_TRAIN_TIMEOUT_MS = 480_000;
 function timeoutFor(name) {
-  if (name === "test_treatment_fixture_render.mjs") return TREATMENT_FIXTURE_TIMEOUT_MS;
-  if (name === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TIMEOUT_MS, DEFAULT_TEST_TIMEOUT_MS);
-  return DEFAULT_TEST_TIMEOUT_MS;
+  return testTimeoutMs(name, {includeLive});
 }
 
 function discoverAll() {

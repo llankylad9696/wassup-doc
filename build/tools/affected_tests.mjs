@@ -3,9 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
+import {testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {globPathMatches} from "./lib/engine_tree.mjs";
 
-const DEFAULT_TIMEOUT_MS = 180_000;
 
 function git(root, args) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 32 * 1024 * 1024});
@@ -128,7 +128,7 @@ function changedFilesFromGit(root, base) {
   return [...names];
 }
 
-export function runAffectedTests(root, tests, {timeoutMs = DEFAULT_TIMEOUT_MS, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit"} = {}) {
+export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit"} = {}) {
   const results = [];
   for (const test of tests) {
     const before = status(root);
@@ -138,7 +138,7 @@ export function runAffectedTests(root, tests, {timeoutMs = DEFAULT_TIMEOUT_MS, r
       stdio,
       windowsHide: true,
       shell: false,
-      timeout: timeoutMs,
+      timeout: timeoutMs ?? testTimeoutMs(test),
     });
     const after = status(root);
     if (before !== after) throw new Error(`affected test mutated repository state: ${test}`);

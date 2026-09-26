@@ -58,9 +58,13 @@ assert.match(verifier, /test_worker_scheduler_failure\.mjs/, "the worker failure
 assert.match(verifier, /test_work_orders\.mjs/, "durable work-order recovery must remain in explicit critical/stress coverage");
 assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");
 assert.match(verifier, /--include-live/, "live tests require an explicit opt-in");
-assert.match(verifier, /DEFAULT_TEST_TIMEOUT_MS\s*=\s*includeLive\s*\?\s*600_000\s*:\s*180_000/, "every regression child must have a finite timeout");
+{const {testTimeoutMs} = await import("./lib/test_timeouts.mjs");
+assert.equal(testTimeoutMs("test_x.mjs"), 180_000, "every regression child must have a finite timeout");assert.equal(testTimeoutMs("test_x.mjs", {includeLive: true}), 600_000, "live opt-in gets a wider but finite ceiling");
+assert.equal(testTimeoutMs("test_treatment_fixture_render.mjs"), 900_000, "the offline pixel-only treatment fixture has a justified render ceiling");
+assert.equal(testTimeoutMs("build/tools/test_engine_release_train.mjs"), 480_000, "the release-train test has its justified bound in every runner");
+assert.match(verifier, /testTimeoutMs\(name, \{includeLive\}\)/, "the hardening runner uses the shared timeout policy");
+assert.match(fs.readFileSync(path.join(process.cwd(), "build/tools/affected_tests.mjs"), "utf8"), /testTimeoutMs\(test\)/, "release affected-tests use the same shared timeout policy");}
 assert.match(verifier, /timeout:\s*timeoutFor\(name\)/, "the declared timeout must be applied to spawned tests");
-assert.match(verifier, /TREATMENT_FIXTURE_TIMEOUT_MS\s*=\s*900_000/, "the offline pixel-only treatment fixture has a justified render ceiling");
 assert.match(verifier, /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
 
 // Resume/doctrine docs are part of the executable control plane because every new agent is told to
