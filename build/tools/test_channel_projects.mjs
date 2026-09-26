@@ -138,13 +138,35 @@ try {
   git(fixture.root, ["add", "engine-shared-change.txt"]);
   git(fixture.root, ["commit", "-m", "engine update"]);
   const sync = JSON.parse(run(ROOT, process.execPath, [SYNC, "--engine-root", fixture.root, "--channel", "space-explainer", "--from-branch", "codex/astra", "--unreleased", "--json"]));
-  assert.equal(sync.status, "synced-merge");
+  assert.equal(sync.status, "synced-overlay");
   assert.equal(fs.readFileSync(path.join(channelDir, "engine-shared-change.txt"), "utf8").replaceAll("\r\n", "\n"), "engine update\n");
   assert.equal(git(channelDir, ["log", "-1", "--pretty=%P"]).split(/\s+/).length, 2, "sync should create a merge commit for a divergent channel branch");
   const finalStatus = JSON.parse(run(ROOT, process.execPath, [STATUS, "--engine-root", fixture.root, "--json"]));
   assert.equal(finalStatus.channels[0].pendingEngineUpdates, 0);
   assert.equal(finalStatus.channels[0].clean, true);
   assert.equal(finalStatus.channels[0].episode.status, "idle");
+
+  // A path that moves from runtime state back to engine-owned is restored by the sync: the channel untracked it
+  // while it was runtime, and a plain merge keeps that channel-side delete forever (build/config/provider_specs,
+  // 2026-09-26). Only such former-runtime paths are restored; .env and bootstrap exclusions never are.
+  const policyFile = path.join(fixture.root, "build", "config", "engine_tree_policy.json"), basePolicy = JSON.parse(fs.readFileSync(policyFile, "utf8"));
+  writeJson(policyFile, {...basePolicy, runtimeStatePaths: [...basePolicy.runtimeStatePaths, "build/transition/**"]});
+  write(path.join(fixture.root, "build", "transition", "spec.json"), "{\"v\":1}\n");
+  git(fixture.root, ["add", "."]);
+  git(fixture.root, ["commit", "-m", "engine: transition specs are runtime state"]);
+  const toRuntime = JSON.parse(run(ROOT, process.execPath, [SYNC, "--engine-root", fixture.root, "--channel", "space-explainer", "--from-branch", "codex/astra", "--unreleased", "--json"]));
+  assert.match(toRuntime.status, /^synced/);
+  git(channelDir, ["rm", "-q", "--cached", "--ignore-unmatch", "build/transition/spec.json"]);
+  git(channelDir, ["commit", "-q", "--allow-empty", "-m", "channel: runtime transition specs untracked"]);
+  assert.equal(git(channelDir, ["ls-files", "build/transition/spec.json"]), "", "while runtime, the channel does not track the file");
+  writeJson(policyFile, basePolicy);
+  git(fixture.root, ["add", "."]);
+  git(fixture.root, ["commit", "-m", "engine: transition specs are engine-owned again"]);
+  const restored = JSON.parse(run(ROOT, process.execPath, [SYNC, "--engine-root", fixture.root, "--channel", "space-explainer", "--from-branch", "codex/astra", "--unreleased", "--json"]));
+  assert.match(restored.status, /^synced/);
+  assert.deepEqual(restored.engineOwnedRestored, ["build/config/engine_tree_policy.json", "build/transition/spec.json"], "the overlay applies the changed policy and restores the former-runtime engine-owned file");
+  assert.equal(git(channelDir, ["ls-files", "build/transition/spec.json"]), "build/transition/spec.json", "the restored file is tracked again");
+  assert.equal(git(channelDir, ["ls-files", ".env"]), "", "a restore never brings the engine .env into a channel");
 
   console.log("test_channel_projects: PASS (bootstrap isolation, pointer-backed credentials and skills, registry, merge sync, and status)");
 } finally {

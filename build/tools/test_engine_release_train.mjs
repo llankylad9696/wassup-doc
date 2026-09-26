@@ -409,7 +409,7 @@ try {
   const sync = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/channel_sync.mjs"), "--channel", "fixture", "--engine-root", engineRoot, "--release", second.tagName, "--json"], {cwd: tempRoot, encoding: "utf8", windowsHide: true, shell: false});
   assert.equal(sync.status, 0, `${sync.stdout}\n${sync.stderr}`);
   const report = JSON.parse(sync.stdout);
-  assert.equal(report.status, "synced-merge");
+  assert.equal(report.status, "synced-overlay");
   assert.ok(report.runtimeStateUntracked > 0, "channel_sync untracks runtime state while applying a released engine");
   assert.equal(fs.readFileSync(path.join(channelRoot, "build/stage_journal.json"), "utf8"), "{\"history\":[{\"channel\":true}]}\n", "channel_sync preserves local stage journal state");
   assert.equal(fs.readFileSync(path.join(channelRoot, "build/episode_cursor.json"), "utf8"), "{\"stage\":\"S04\"}\n", "channel_sync preserves the local episode cursor");
@@ -441,7 +441,7 @@ try {
 
   const finalSync = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/channel_sync.mjs"), "--channel", "fixture", "--engine-root", engineRoot, "--release", fourth.tagName, "--json"], {cwd: tempRoot, encoding: "utf8", windowsHide: true, shell: false});
   assert.equal(finalSync.status, 0, `${finalSync.stdout}\n${finalSync.stderr}`);
-  assert.equal(JSON.parse(finalSync.stdout).status, "synced-merge");
+  assert.equal(JSON.parse(finalSync.stdout).status, "synced-overlay");
   assert.notEqual(git(channelRoot, "rev-parse", "HEAD"), fourth.evidence.sourceCommit, "channel adoption targets a merge commit with a different SHA");
 
   const token = crypto.randomBytes(32).toString("hex");

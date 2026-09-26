@@ -35,12 +35,19 @@ export function ensureRuntimeIgnored(root = process.cwd()) {
   const relativeFile = String(git(root, ["rev-parse", "--git-path", "info/exclude"]).stdout).trim();
   const file = path.isAbsolute(relativeFile) ? relativeFile : path.resolve(root, relativeFile);
   const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-  const lines = existing.split(/\r?\n/);
-  const missing = runtimeIgnorePatterns(root).filter(pattern => !lines.includes(pattern));
-  if (!missing.length) return file;
+  // The managed block is REWRITTEN from the current policy, never only appended: a pattern the policy dropped
+  // (provider_specs became engine-owned again, 2026-09-26) kept ignoring files the engine now tracks.
+  const header = "# Channel runtime state: local and hash-bound, never merged from the engine.";
+  const lines = existing.split(/\r?\n/), kept = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    if (lines[index] !== header) { kept.push(lines[index]); continue; }
+    while (index + 1 < lines.length && lines[index + 1].startsWith("/")) index += 1;
+  }
+  while (kept.length && kept.at(-1) === "") kept.pop();
+  const next = `${kept.length ? `${kept.join("\n")}\n\n` : ""}${header}\n${runtimeIgnorePatterns(root).join("\n")}\n`;
+  if (next === existing) return file;
   fs.mkdirSync(path.dirname(file), {recursive: true});
-  const separator = existing && !existing.endsWith("\n") ? "\n" : "";
-  fs.appendFileSync(file, `${separator}\n# Channel runtime state: local and hash-bound, never merged from the engine.\n${missing.join("\n")}\n`, "utf8");
+  fs.writeFileSync(file, next, "utf8");
   return file;
 }
 

@@ -101,6 +101,14 @@ function agentSpaceFallback(root,env=process.env){
 }
 // Supervisor tasks identify themselves so the worker applies AGENTS.md "Supervisor-issued production tasks"
 // (authorized by the job lease and task contract) instead of holding for control-packet identity (S06, 2026-09-26).
+// The worker's own last ERROR line (a provider rejection such as "The model request could not be completed")
+// becomes the step's recorded cause instead of a generic exit (2026-09-26).
+export function workerErrorLine(stderr,status){
+  const last=String(stderr||"").split(/\r?\n/).map(line=>line.trim()).filter(line=>/^ERROR:/i.test(line)).at(-1)||"";
+  let detail=last;
+  try{const parsed=JSON.parse(last.replace(/^ERROR:\s*/i,""));if(parsed?.error?.message)detail=`${parsed.error.message}${parsed.error.code?` (${parsed.error.code})`:""}`;}catch{}
+  return `worker exited ${status}${detail?`: ${detail.slice(0,300)}`:""}`;
+}
 function supervisorTaskPrompt(task){
   return `SUPERVISOR TASK — issued by the persistent autopilot supervisor for job ${task.jobId||"?"} (${task.episode||"?"} ${task.stage||""} ${task.workflowStep?.id||task.workflowStep||""}) under its live job lease. Authorized per AGENTS.md "Supervisor-issued production tasks": no control-packet match is required. Perform exactly this task, write only allowedArtifacts, honour restrictions. Task JSON:
 ${JSON.stringify(task)}`;
@@ -160,7 +168,7 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   // The task is fed on stdin ("-"): a 400 KB task as one argv element hit Windows ENAMETOOLONG (S06, 2026-09-26).
   const argv=agentSpace?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...agentSpaceArgs,"--model","gpt-6-luna","-"]:[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...routeOverrides,"exec","--model",task.model.model,"-"];
   const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env:agentSpace?{...env,AGENT_SPACE_API_KEY:agentSpace.key}:env,input:supervisorTaskPrompt(task),maxBuffer:64*1024*1024});
-  const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:agentSpace?"agent-space/gpt-6-luna":codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
+  const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:agentSpace?"agent-space/gpt-6-luna":codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:child.status!==0?workerErrorLine(child.stderr,child.status):undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
 } }; }
 function workflowCursorReceipt(cursor) {
   return {

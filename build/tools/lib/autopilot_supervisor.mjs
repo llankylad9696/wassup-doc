@@ -1085,7 +1085,10 @@ export function completeQualityGapRecovery(qualityRecovery, completedStageIds = 
   }
   return completed;
 }
-const INPUT_ENVELOPE_MAX_BYTES=512*1024;
+// Embedded inputs are resent on EVERY tool turn of an agentic worker, so a large envelope compounds: Video 1's
+// S06 author embedded 461 KB and died at ~429K tokens with "model request could not be completed" (2026-09-26).
+// Larger inputs are passed by path (requiresFileAccess) and the worker reads only what it needs.
+const INPUT_ENVELOPE_MAX_BYTES=96*1024;
 const textInput=/\.(?:json|md|txt|srt|vtt|csv|ya?ml|mjs|js|ts|tsx|jsx|css|html)$/i;
 export function resolveWorkflowInputs(root,inputs,episode) {
   const profileFile=path.join(root,"build/intelligence/channel_profile.json");
