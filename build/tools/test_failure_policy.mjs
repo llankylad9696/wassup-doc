@@ -392,6 +392,14 @@ try {
   const retry = markRepairRetry({root: tempRoot, job: retryJob, queue: retryQueue, adoptedRelease: {engineTreeHash: "d".repeat(64)}, now: new Date(nowMs)});
   assert.equal(retry.ok, true, "new adopted engine hash allows exactly one retry");
   assert.equal(markRepairRetry({root: tempRoot, job: retryJob, queue: retry.queue, adoptedRelease: {engineTreeHash: "e".repeat(64)}, now: new Date(nowMs)}).ok, false);
+  // No dispatcher ran (order still pending): a newer adopted release is the repair attempt, exactly once.
+  const pendingQueue = {...retryQueue, status: "pending", retry: {maxAttempts: 1, attempted: false}};
+  writeJson(retryQueueFile, pendingQueue);
+  assert.equal(markRepairRetry({root: tempRoot, job: retryJob, queue: pendingQueue, adoptedRelease: {engineTreeHash}, now: new Date(nowMs)}).ok, false, "a pending repair still needs a newer engine tree");
+  const pendingRetry = markRepairRetry({root: tempRoot, job: retryJob, queue: pendingQueue, adoptedRelease: {engineTreeHash: "d".repeat(64)}, now: new Date(nowMs)});
+  assert.equal(pendingRetry.ok, true, "a newer adopted release retries a pending repair once");
+  assert.equal(pendingRetry.queue.retry.basis, "adopted-release-without-lane-report");
+  assert.equal(markRepairRetry({root: tempRoot, job: retryJob, queue: pendingRetry.queue, adoptedRelease: {engineTreeHash: "e".repeat(64)}, now: new Date(nowMs)}).ok, false, "never a second release retry for the same repair");
 
   const statusRoot = path.join(tempRoot, "status-fixture");
   fs.mkdirSync(path.join(statusRoot, "production/jobs/status-job"), {recursive: true});

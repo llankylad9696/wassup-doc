@@ -206,9 +206,17 @@ export function validateRepairReport(report) {
 
 export function markRepairRetry({root = process.cwd(), job, queue, adoptedRelease, now = new Date()} = {}) {
   if (!job?.episode || !queue?.repairId || !adoptedRelease?.engineTreeHash) return {ok: false, reason: "repair retry identity is incomplete"};
-  if (queue.status !== "awaiting-engine-release" || queue.retry?.attempted) return {ok: false, reason: "repair is not eligible for a first post-release retry"};
+  if (!["awaiting-engine-release", "pending"].includes(queue.status) || queue.retry?.attempted) return {ok: false, reason: "repair is not eligible for a first post-release retry"};
   if (queue.repairId !== job.state?.failure?.repairId || queue.failureFingerprint !== job.state?.failure?.repairFingerprint) return {ok: false, reason: "job failure does not match the queued repair"};
   if (adoptedRelease.engineTreeHash === queue.engineTreeHash) return {ok: false, reason: "engine release tree hash has not changed"};
+  // No repair-lane dispatcher runs in production: a still-pending order would park the job forever (Video 1 S06,
+  // 2026-09-26). A newer validated engine release adopted after the failure IS the repair attempt (the director
+  // or any lane shipped it); allow exactly one retry for it, like every other per-release retry budget.
+  if (queue.status === "pending") {
+    const updated = {...queue, status: "retry-authorized", retry: {maxAttempts: 1, attempted: true, basis: "adopted-release-without-lane-report", previousEngineTreeHash: queue.engineTreeHash, adoptedEngineTreeHash: adoptedRelease.engineTreeHash, authorizedAt: now.toISOString()}};
+    atomicWrite(path.join(root, `${QUEUE_ROOT}/${queue.repairId}.json`), `${JSON.stringify(updated, null, 2)}\n`);
+    return {ok: true, repairId: queue.repairId, stage: queue.stage, adoptedEngineTreeHash: adoptedRelease.engineTreeHash, queue: updated};
+  }
   const report = readJson(path.join(root, queue.reportPath));
   const reportCheck = validateRepairReport(report);
   if (!reportCheck.ok || report.sourceRevision !== queue.sourceRevision || queue.reportSha256 !== sha(fs.readFileSync(path.join(root, queue.reportPath)))) return {ok: false, reason: reportCheck.reason || "repair report identity or content hash differs from the queued report"};

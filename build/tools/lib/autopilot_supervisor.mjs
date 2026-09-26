@@ -5182,7 +5182,7 @@ export class AutopilotSupervisor {
     if (state.status !== "blocked-engine-defect-repair-pending" || !failure.repairId) return null;
     const queue = readRepairQueue(this.root).find(row => row.repairId === failure.repairId);
     if (!queue) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: "repair queue record is missing"};
-    if (queue.status !== "awaiting-engine-release") return {ok: false, status: "blocked-engine-defect-repair-pending", reason: `repair lane is ${queue.status}; a completed W68 repair report is required`};
+    if (!["awaiting-engine-release", "pending"].includes(queue.status)) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: `repair lane is ${queue.status}; a completed W68 repair report is required`};
     const release = adoptedEngineRelease(this.root);
     if (!release || release.engineTreeHash === queue.engineTreeHash) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: "a newer validated engine release/tree hash must be adopted"};
     const retry = markRepairRetry({root: this.root, job, queue, adoptedRelease: release, now: new Date(this.now())});
