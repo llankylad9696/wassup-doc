@@ -7,7 +7,7 @@ import path from "node:path";
 import {createRequire} from "node:module";
 import {spawnSync} from "node:child_process";
 import {publishJobRevision,validateStructureBindsToScript} from "./lib/job_revision.mjs";
-import {AutopilotSupervisor,validateManifest,workflowRetryCauseForStage} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,validateManifest,workflowRetryCauseForStage,inputChangeRetriesUsed} from "./lib/autopilot_supervisor.mjs";
 import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
 import {readStageJournal} from "./lib/stage_journal.mjs";
 import {prepareEpisodeIntake} from "./lib/episode_intake.mjs";
@@ -40,6 +40,9 @@ const structureFor=text=>{const spoken=text.split(/\n\n/).slice(1);return {hook:
   assert.equal(workflowRetryCauseForStage(revised,{id:"S07"}),null,"an unaffected stage keeps its completed generation");
   assert.equal(workflowRetryCauseForStage(revised,{id:"S05"}).id,workflowRetryCauseForStage(revised,{id:"S05"}).id,"the revision generation id is stable (idempotent re-entry)");
 }
+assert.equal(inputChangeRetriesUsed({engineTreeHash:"b".repeat(64),lastRetryEngine:"a".repeat(64),stageRetries:1,priorInputRetries:1}),0,"a newly adopted engine release restores one input-change retry");
+assert.equal(inputChangeRetriesUsed({engineTreeHash:"a".repeat(64),lastRetryEngine:"a".repeat(64),stageRetries:1,priorInputRetries:1}),1,"the same engine release does not grant another retry");
+assert.equal(inputChangeRetriesUsed({engineTreeHash:null,stageRetries:0,priorInputRetries:1}),1,"a non-engine input change keeps the per-stage budget");
 const policy={schemaVersion:1,productionMode:"codex-only",intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed",retryLimit:3,noProgressLimit:2,leaseTimeoutSeconds:30,costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-model",allowHeavyEscalation:false}};
 function fixture({status="claimed",revision=0,lastProgressStage="S06",failure=null}={}){
   const root=temp(),jobId="fixture-revision",episode="EP991",jobDir=path.join(root,"production/jobs",jobId),reservation=path.join(root,"production/reservations",episode,"reservation.json");

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import {isDeepStrictEqual} from "node:util";
 import {jobWorkOrderFile} from "./job_store.mjs";
+import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {hashPath, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -2586,6 +2587,11 @@ function targetedSourceReplenishmentPredecessor({root, job} = {}) {
 
 function sha256Object(value) {
   return crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+// Retries already used for an input-change reopen: a new engine tree (adopted release) restores the budget.
+export function inputChangeRetriesUsed({engineTreeHash = null, lastRetryEngine = null, stageRetries = 0, priorInputRetries = 0} = {}) {
+  return engineTreeHash && lastRetryEngine !== engineTreeHash ? 0 : Math.max(Number(stageRetries) || 0, Number(priorInputRetries) || 0);
 }
 
 export function workflowRetryCauseForStage(job, stage) {
@@ -5413,7 +5419,12 @@ export class AutopilotSupervisor {
       ? {retries: 0, noProgress: 0, retryIdentity}
       : {...storedCounter, retries: Number(storedCounter.retries) || 0, noProgress: Number(storedCounter.noProgress) || 0, ...(retryIdentity ? {retryIdentity} : {})};
     const priorInputRetries = Number(state.inputChangeRetryCounts?.[stageId]) || 0;
-    const usedRetries = Math.max(counters.retries, priorInputRetries);
+    // Each newly adopted engine release is a fix attempt: an engine change restores ONE retry for this stage
+    // (budget keyed by engine tree hash). Without it, the first retry exhausted the stage forever and every
+    // later shipped fix needed a manual reopen (Video 1 S06, 2026-09-26). Still bounded: one per release.
+    let engineTreeHash = null;
+    if (changedPaths.some(file => String(file).startsWith("@engine/"))) { try { engineTreeHash = computeEngineTreeHash(this.root, "HEAD").hash; } catch { engineTreeHash = null; } }
+    const usedRetries = inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries});
     if (usedRetries >= retryLimit) return null;
 
     const at = this.timestamp();
@@ -5429,6 +5440,7 @@ export class AutopilotSupervisor {
       lastProgressStage: stageId,
       counters: {...(state.counters || {}), [stageId]: {...counters, retries: nextRetryCount}},
       inputChangeRetryCounts: {...(state.inputChangeRetryCounts || {}), [stageId]: nextRetryCount},
+      ...(engineTreeHash ? {inputChangeRetryEngine: {...(state.inputChangeRetryEngine || {}), [stageId]: engineTreeHash}} : {}),
       inputChangeRetry,
       inputChangeRetryHistory,
       inputChangeRetrySource: legacy ? "legacy-last-committed-change" : "fingerprint-change",
