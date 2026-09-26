@@ -110,14 +110,16 @@ const map={stages:[stage("S01","one",["a.json"]),stage("S02","two",["b.json"]),s
   assert.deepEqual(resolved.stages.find(row => row.id === "S06").phase, phasePosition(canonicalMap, "S06"), "the live S06 row in the cursor projection carries P3/S06 identity");
   assert.deepEqual(journalHistory.map(event => event.stage), ["recovery-resume", "production-mode", "production-preflight", "episode-intake", "transcription"], "the fixture journal keeps S01-S05 terminal evidence in order");
   const workflow = s06.persistentSupervisor.workflow;
-  assert.deepEqual(workflow.map(row => row.id), ["author-evidence-queries", "research-evidence", "author-script-evidence", "bind-script-authoring-identity", "validate-script-evidence"], "S06 workflow step identities and order are unchanged");
+  assert.deepEqual(workflow.map(row => row.id), ["author-evidence-queries", "research-evidence", "research-live-evidence", "merge-verify-research-evidence", "author-script-evidence", "bind-script-authoring-identity", "validate-script-evidence"], "S06 workflow step identities and order are the declared set (W92 added live research + verified merge)");
   assert.deepEqual(workflowWorkOrderPlan({episode: video1Episode, jobId, stage: "S06", workflow}).map(order => order.id), [
     "WO-EP001-S06-RUN_STAGE_WORKFLOW-34396017fd17652c",
     "WO-EP001-S06-RUN_STAGE_WORKFLOW-1707e7c77ce0d319",
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-afcffd2b6fb18397",
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-cca53819ff616cc6",
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-3d4902b02364176f",
-  ], "S06 work-order identities remain byte-stable across phase consolidation");
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-4c3eb45f77256f44",
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-ba45f9672826cf65",
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-9e045408a9e4b632",
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-637fd22fe1ee6c3f",
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-f1a17a8897bc1f16",
+  ], "S06 work-order identities are byte-stable for the declared workflow (phase consolidation changes none; W92's live-research steps are new)");
   const cursorStep = phasePosition(canonicalMap, resolved.firstRequired.id);
   assert.equal(cursorStep.stepId, "S06", "the cursor projection retains the legacy S06 step id");
   assert.equal(cursorStep.id, "P3", "the live S06 cursor resolves through its new P3 phase projection");

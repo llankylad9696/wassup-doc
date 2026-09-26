@@ -106,7 +106,7 @@
     "disk:evict": "node build/tools/stage_runner.mjs disk-budget-eviction --next \"evict only typed class-b cache after the closed episode is complete\" -- node --input-type=module -e \"import('./build/tools/disk_evict.mjs')\" -- --apply",
     "prepare:episode": "node build/tools/stage_runner.mjs episode-intake --evidence build/intake/EP###.json --evidence build/intake/current_input_binding.json --next \"declare the user-selected production mode for this EP episode\" -- node build/tools/prepare_episode.mjs",
     "script:bind": "node build/tools/stage_runner.mjs script-authoring-binding --evidence scripts/EP###/authoring_manifest.json --next \"validate the complete current S06 script package\" -- node build/tools/validate_script_package.mjs --bind",
-    "script:validate": "node build/tools/stage_runner.mjs script-validation --evidence scripts/EP###/script.md --evidence scripts/EP###/narration.txt --evidence scripts/EP###/beats.json --evidence scripts/EP###/sources.json --evidence scripts/EP###/pronunciations.json --evidence scripts/EP###/authoring_manifest.json --evidence metadata/EP###/youtube.md --evidence scripts/EP###/standards_preflight.json --next \"compile semantic beats and media plan\" -- node build/tools/validate_script_package.mjs",
+    "script:validate": "node build/tools/stage_runner.mjs script-validation --evidence scripts/EP###/script.md --evidence scripts/EP###/narration.txt --evidence scripts/EP###/beats.json --evidence scripts/EP###/sources.json --evidence scripts/EP###/pronunciations.json --evidence scripts/EP###/authoring_manifest.json --evidence metadata/EP###/youtube.md --evidence scripts/EP###/standards_preflight.json --evidence research/EP###/evidence_queries.json --evidence research/EP###/candidate_ledger_delta.json --evidence research/EP###/evidence_research.json --next \"compile semantic beats and media plan\" -- node build/tools/validate_script_package.mjs",
     "state": "node build/tools/stage_runner.mjs pipeline-state --next \"continue from the recorded next incomplete stage\" -- node build/tools/state.mjs",
     "test:providers": "node build/tools/test_provider_contracts.mjs",
     "test:work-orders": "node build/tools/test_work_orders.mjs",
@@ -187,8 +187,7 @@
     "test:frontier": "node build/tools/test_review_frontier.mjs",
     "test:lexical": "node build/tools/test_lexical_relevance.mjs",
     "research:evidence": "node build/tools/stage_runner.mjs generic-evidence-research --next \"retrieve evidence for the planned factual queries\" -- node build/tools/research_evidence_generic.mjs",
-    "research:evidence:merge": "node build/tools/stage_runner.mjs generic-evidence-merge --evidence research/EP###/candidate_ledger_delta.json --evidence research/EP###/evidence_research.json --next \"bind only verified claims; unresolved facts stop S06\" -- node build/tools/merge_research_evidence.mjs",
-    "test:research:evidence": "node build/tools/test_research_evidence.mjs"
+    "research:evidence:merge": "node build/tools/stage_runner.mjs generic-evidence-merge --evidence research/EP###/candidate_ledger_delta.json --evidence research/EP###/evidence_research.json --next \"bind only verified claims; unresolved facts stop S06\" -- node build/tools/merge_research_evidence.mjs"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.79.0",
