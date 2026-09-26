@@ -8,6 +8,9 @@ Continuity satisfied — proceed; HEAD may advance while you work (bound to the 
 ## Relaunch note (2026-09-26 02:40)
 An engine build delegation is now ACTIVE for EP001 with protected-engineering-repair, protected-validation and protected-gate-repin (build/runtime/build_delegation.json), under the Video 1 and architecture amendments. The packet next_action authorizes every dispatched work order. A previous W82 attempt left partial lease and episode-arbitration helpers in the working tree — continue from them (review, complete, test), do not discard them.
 
+## Continuation note 2 (2026-09-26 03:35)
+The previous W82 session did most of the work (lease + arbitration changes and a restart-timing test are in the working tree) before its session was dropped. Review what is there, finish, run the tests, write the report. The Codex subscription is exhausted until Oct 1 — you are on Agent.Space; keep the session focused (avoid dumping large diffs).
+
 ## Input
 plan/orders/W79/W79-ARCHREVIEW.report.md (read the evidence for time-wasters 1, 3, 5).
 
