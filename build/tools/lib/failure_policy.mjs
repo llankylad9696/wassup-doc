@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {assertValid} from "./schema_check.mjs";
 
@@ -121,14 +122,24 @@ function fileIdentity(root, relative) {
   }
 }
 
+// Local credential stores whose appearance must unblock a credential-blocked job (a "claude /login" writes the Claude
+// CLI store; without it the creative-author route stays credential-blocked forever, 2026-09-26). Identity is
+// presence + size + mtime only: secret content is never read or hashed.
+const CREDENTIAL_STORES = Object.freeze([{name: "claude-cli", file: () => path.join(os.homedir(), ".claude", ".credentials.json")}]);
+function credentialStoreIdentity(store) {
+  try { const stat = fs.statSync(store.file()); return {name: store.name, present: stat.isFile(), size: stat.size, mtimeMs: Math.round(stat.mtimeMs)}; }
+  catch { return {name: store.name, present: false}; }
+}
+
 export function environmentFingerprint({root = process.cwd(), inputFingerprint = null, policy = loadFailurePolicy(root)} = {}) {
   const inputs = policy.classes.infrastructure.environmentPaths.map(relative => fileIdentity(root, relative));
   const environmentVariables = policy.classes.infrastructure.environmentVariables.map(name => {
     const value = process.env[name];
     return {name, present: typeof value === "string" && value.length > 0, sha256: typeof value === "string" && value.length ? crypto.createHash("sha256").update(value).digest("hex") : null};
   });
-  const value = {schemaVersion: 1, inputFingerprint: inputFingerprint || null, inputs, environmentVariables};
-  return {sha256: crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex"), inputs, environmentVariables};
+  const credentialStores = CREDENTIAL_STORES.map(store => credentialStoreIdentity(store));
+  const value = {schemaVersion: 1, inputFingerprint: inputFingerprint || null, inputs, environmentVariables, credentialStores};
+  return {sha256: crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex"), inputs, environmentVariables, credentialStores};
 }
 
 function withoutObservationTimes(value) {
