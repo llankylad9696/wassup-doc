@@ -1310,6 +1310,8 @@ export function removeVerifiedWorkerInfrastructure({root=process.cwd(),result,be
   return {ok:true,changed:[...changed].filter(rel=>!declared.has(rel))};
 }
 const norm = (value) => String(value || "").replaceAll("\\", "/");
+// Stages the startup routine (doctor, intake, mode, preflight) owns; see run() startup-stage re-open.
+const STARTUP_OWNED_STAGE_NAMES = new Set(["resume", "production-mode", "preflight", "intake"]);
 const atomicJson = (file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
@@ -6656,6 +6658,18 @@ export class AutopilotSupervisor {
           ? { status: "completed", episode: job.episode }
           : { status: "repair-required" };
       if (before.engineGate) return { status: "repair-required" };
+      // S01-S04 are executed by the startup routine, not the stage loop. When one of them becomes
+      // incomplete after startup finished (e.g. a job revision re-opened intake-dependent evidence), re-run
+      // startup once for that exact boundary instead of stopping as an unowned stage. A repeat of the
+      // same boundary after the re-run falls through to the fail-closed unowned-boundary stop below.
+      if (job.state?.startupComplete === true && STARTUP_OWNED_STAGE_NAMES.has(before.name) && !before.persistentSupervisor && !before.outerSupervisor && !before.unattended?.safe) {
+        const marker = `${before.id}:${before.state || ""}:${before.reason || ""}`;
+        if (job.state?.startupRerun?.marker !== marker) {
+          if (dryRun) return { status: "planned", stage: "startup" };
+          this.persist(dir, job, { startupComplete: false, startupRerun: { marker, stage: before.id, recordedAt: this.timestamp() } });
+          return { status: "progressed", reason: "startup-stage-reopened", stage: before.id };
+        }
+      }
       // A terminal review-quality stop has already consumed the ordinary widening budget. A newer
       // protected recovery contract may authorize one final deterministic shortlist/materialization
       // refresh before the single S15 retry. This never edits job state by hand: the terminal claim
