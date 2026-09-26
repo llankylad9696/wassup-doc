@@ -153,9 +153,10 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   const routeOverrides=localLuna?["-c",'model_provider="codex-router"']:[];
   // User (2026-09-25): "if my codex cli runs out of quota obviously route everything through agent space for
   // all things sol Luna Astra". When the local Codex Router is down or the Codex quota is exhausted, the same
-  // Luna task runs on Agent.Space gpt-6-luna (priority tier) with the lane-proven explicit sandbox flags.
+  // Luna task runs on Agent.Space gpt-6-luna (priority tier, high reasoning effort -- unset it ran at "none" and
+  // an S06 author refused instead of working, 2026-09-26) with the lane-proven explicit sandbox flags.
   const agentSpace=localLuna?agentSpaceFallback(root,env):null;
-  const agentSpaceArgs=agentSpace?["-c",'model_providers.agent-space.name="Agent.Space"',"-c",'model_providers.agent-space.base_url="https://api.agent.space/v1"',"-c",'model_providers.agent-space.wire_api="responses"',"-c",'model_providers.agent-space.env_key="AGENT_SPACE_API_KEY"',"-c",'model_provider="agent-space"',"-c",'service_tier="priority"',"-s","workspace-write","-c",'approval_policy="never"',"-c",`sandbox_workspace_write.network_access=${task.webSearch === "live"}`]:[];
+  const agentSpaceArgs=agentSpace?["-c",'model_providers.agent-space.name="Agent.Space"',"-c",'model_providers.agent-space.base_url="https://api.agent.space/v1"',"-c",'model_providers.agent-space.wire_api="responses"',"-c",'model_providers.agent-space.env_key="AGENT_SPACE_API_KEY"',"-c",'model_provider="agent-space"',"-c",'service_tier="priority"',"-c",'model_reasoning_effort="high"',"-s","workspace-write","-c",'approval_policy="never"',"-c",`sandbox_workspace_write.network_access=${task.webSearch === "live"}`]:[];
   // The task is fed on stdin ("-"): a 400 KB task as one argv element hit Windows ENAMETOOLONG (S06, 2026-09-26).
   const argv=agentSpace?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...agentSpaceArgs,"--model","gpt-6-luna","-"]:[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...routeOverrides,"exec","--model",task.model.model,"-"];
   const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env:agentSpace?{...env,AGENT_SPACE_API_KEY:agentSpace.key}:env,input:supervisorTaskPrompt(task),maxBuffer:64*1024*1024});

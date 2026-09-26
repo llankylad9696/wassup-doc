@@ -4,6 +4,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
+import {safeResearchPath} from "./lib/channel_research.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {checkRetention} from "./lib/retention_check.mjs";
 import {validateSpokenText} from "./lib/spoken_text.mjs";
@@ -161,7 +162,7 @@ export function scriptAuthoringPaths({root = process.cwd(), episode} = {}) {
   if (Boolean(research.claimsFile) !== Boolean(research.sourcesFile)) throw new Error("channel_profile.research must declare claimsFile and sourcesFile together");
   const inputs = [...BASE_AUTHORING_INPUTS(normalizedEpisode)];
   for (const key of ["claimsFile", "sourcesFile"]) {
-    const relative = safeProfileResearchPath(root, research[key], `research.${key}`);
+    const relative = safeResearchPath(root, research[key], normalizedEpisode, `research.${key}`);
     if (relative) inputs.push(relative);
   }
   const standardsFile = safeProfileResearchPath(root, profile?.channel_standards_file || profile?.channelStandardsFile, "channel_standards_file");

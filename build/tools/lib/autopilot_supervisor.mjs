@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import {isDeepStrictEqual} from "node:util";
 import {jobDirectoryForEpisode, jobStructureFile, jobWorkOrderFile, completedJobDirectoryForEpisode} from "./job_store.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
+import {resolveResearchPlaceholder} from "./channel_research.mjs";
 import {hashPath, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -1123,7 +1124,7 @@ export function resolveWorkflowInputs(root,inputs,episode) {
       return [candidate];
     }
     if(Object.hasOwn(fields,raw)) {
-      const candidate=String(fields[raw]||"").trim().replaceAll("\\","/");
+      const candidate=String(resolveResearchPlaceholder(root,raw,episode,profile)||"").trim();
       if(!candidate)return [];
       if(path.isAbsolute(candidate)||candidate.includes(":")||candidate.split("/").some(part=>!part||part==="."||part==="..")) throw new Error(`unsafe S06 research input path ${candidate}`);
       const target=path.resolve(root,candidate),base=path.resolve(root);
@@ -6368,9 +6369,10 @@ export class AutopilotSupervisor {
         const target = path.join(this.root, file);
         try { const raw = fs.readFileSync(target, "utf8"); if (raw.charCodeAt(0) === 0xFEFF) fs.writeFileSync(target, raw.slice(1)); } catch {}
       }
-      // A producer that exits 0 but wrote none of its declared artifacts has not done the step (a worker
-      // that held the task ended S06 one step later with a misleading downstream usage error, 2026-09-26).
-      if (!deferredResult && Array.isArray(task.allowedArtifacts) && task.allowedArtifacts.length && !changed.length && task.allowedArtifacts.every(file => !fs.existsSync(path.join(this.root, file))))
+      // A producer that exits 0 but changed nothing while any declared artifact is missing has not done the step
+      // (a worker that held the task ended S06 one step later with a misleading downstream usage error; a Luna
+      // author that refused left a stale narration.txt that satisfied an all-missing check, 2026-09-26).
+      if (!deferredResult && Array.isArray(task.allowedArtifacts) && task.allowedArtifacts.length && !changed.length && task.allowedArtifacts.some(file => !fs.existsSync(path.join(this.root, file))))
         return stepFail({ok: false, classification: "episode-repairable", error: `producer returned success without writing its declared artifact (${task.allowedArtifacts.join(", ")})${result?.stdout ? `: ${String(result.stdout).trim().slice(-400)}` : ""}`, changedFiles: changed});
        if (deferredResult) {
          stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || "workflow reasoning deferred"};

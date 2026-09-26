@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {GATE_FILES} from "./gate_integrity.mjs";
+import {RESEARCH_PLACEHOLDERS, resolveResearchPlaceholder} from "./channel_research.mjs";
 import {jobDirectoryForEpisode, jobStructureFile} from "./job_store.mjs";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -83,25 +84,28 @@ function collectStagePaths(map, stageId, episode, projectRoot) {
     const relative = projectPath(projectRoot, typeof value === "object" ? value?.path : value, episode);
     if (relative) paths.add(relative);
   };
+  const addInput = value => {
+    if (value === "{channelProfile.research.structureFile}") {
+      const local = `scripts/${episode}/structure.json`;
+      if (fs.existsSync(path.join(projectRoot, local))) add(local);
+      else {
+        try {
+          const reservation = readJson(path.join(projectRoot, "production", "reservations", episode, "reservation.json")), jobDirectory = jobDirectoryForEpisode(projectRoot, episode, reservation.jobId), job = readJson(path.join(jobDirectory, "job.json")), declared = job.state?.pendingRevision?.inputs?.structure || job.inputs?.structure;
+          const pending = job.state?.pendingRevision?.inputs?.structure;
+          const structure = jobStructureFile(projectRoot, episode, reservation.jobId, {revision:typeof pending==="string"?job.state.pendingRevision.revision:null,relativePath:declared});
+          if (structure) add(slash(path.relative(projectRoot, structure)));
+        } catch {}
+      }
+    } else if (Object.hasOwn(RESEARCH_PLACEHOLDERS, value)) {
+      try { add(resolveResearchPlaceholder(projectRoot, value, episode)); } catch {}
+    } else add(value);
+  };
   const addStageInputs = stage => {
-    for (const value of stage?.inputs || []) {
-      if (value === "{channelProfile.research.structureFile}") {
-        const local = `scripts/${episode}/structure.json`;
-        if (fs.existsSync(path.join(projectRoot, local))) add(local);
-        else {
-          try {
-            const reservation = readJson(path.join(projectRoot, "production", "reservations", episode, "reservation.json")), jobDirectory = jobDirectoryForEpisode(projectRoot, episode, reservation.jobId), job = readJson(path.join(jobDirectory, "job.json")), declared = job.state?.pendingRevision?.inputs?.structure || job.inputs?.structure;
-            const pending = job.state?.pendingRevision?.inputs?.structure;
-            const structure = jobStructureFile(projectRoot, episode, reservation.jobId, {revision:typeof pending==="string"?job.state.pendingRevision.revision:null,relativePath:declared});
-            if (structure) add(slash(path.relative(projectRoot, structure)));
-          } catch {}
-        }
-      } else add(value);
-    }
+    for (const value of stage?.inputs || []) addInput(value);
     for (const value of stage?.evidenceDependencies || []) add(value);
     for (const workflow of [stage?.persistentSupervisor?.workflow, stage?.outerSupervisor?.workflow])
       for (const step of workflow || []) {
-        for (const value of step?.inputs || []) add(value);
+        for (const value of step?.inputs || []) addInput(value);
         for (const value of step?.optionalInputs || []) add(value);
       }
   };

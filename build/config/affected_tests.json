@@ -313,6 +313,15 @@
       ]
     },
     {
+      "path": "build/tools/lib/channel_research.mjs",
+      "tests": [
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_s06_authoring.mjs",
+        "build/tools/test_stage_input_fingerprint.mjs",
+        "build/tools/test_autopilot_supervisor.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/job_store.mjs",
       "tests": [
         "build/tools/test_w82_leases.mjs",

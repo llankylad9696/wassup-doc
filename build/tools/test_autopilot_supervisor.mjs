@@ -1848,6 +1848,12 @@ for(const classification of ["credential-blocked","budget-blocked","engine-not-r
   const workflow={persistentSupervisor:{workflow:[{id:"author-evidence-queries",kind:"author",artifact:"research/EP###/evidence_queries.json"}]}};
   const result=new AutopilotSupervisor({root:r,executor:{runPackage:()=>({ok:true})},reasoningAdapter:adapter}).executeWorkflow(workflow,job,dir,policy);
   assert.equal(result.ok,false,"an empty producer does not complete its step");assert.equal(result.classification,"episode-repairable");assert.match(result.error,/without writing its declared artifact.*I held the task/);
+  // A stale artifact left from an earlier run must not satisfy a multi-artifact producer that changed nothing
+  // (Video 1 S06: Luna refused, an old narration.txt remained, the step "completed", script:bind failed).
+  const multi={persistentSupervisor:{workflow:[{id:"author-script-evidence",kind:"author",artifacts:["scripts/EP###/narration.txt","scripts/EP###/beats.json"]}]}};
+  writeAt(r,"scripts/EP777/narration.txt","stale narration from an earlier run");
+  const refused=new AutopilotSupervisor({root:r,executor:{runPackage:()=>({ok:true})},reasoningAdapter:{run:()=>({ok:true,stdout:"S06 is blocked; I wrote none of the allowed artifacts."})}}).executeWorkflow(multi,job,dir,policy);
+  assert.equal(refused.ok,false,"a producer that changed nothing while a declared artifact is missing does not complete");assert.match(refused.error,/wrote none of the allowed artifacts/);
   fs.rmSync(r,{recursive:true,force:true});
 }
 {// A producer's declared JSON artifact written with a UTF-8 BOM (PowerShell) is normalized before downstream parsers read it.

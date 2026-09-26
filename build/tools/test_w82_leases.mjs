@@ -19,6 +19,7 @@ import {runChannelDoctor} from "./channel_doctor.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
 import {jobStoreDirectory,jobDirectoryForEpisode,jobStructureFile,completedJobDirectoryForEpisode,jobWorkOrderFile} from "./lib/job_store.mjs";
 import {resolveWorkflowInputs} from "./lib/autopilot_supervisor.mjs";
+import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
 import {environmentFingerprint} from "./lib/failure_policy.mjs";
 
 const roots=[];
@@ -214,6 +215,16 @@ try {
     write(root,"production/jobs/legacy-folder/structure.json",{hook:{}});
     write(root,"build/intelligence/channel_profile.json",{research:{}});
     assert.deepEqual(resolveWorkflowInputs(root,["{channelProfile.research.structureFile}"],ep),["production/jobs/legacy-folder/structure.json"],"the director structure input resolves inside the job's real folder");
+    // Research ledgers are episode-scoped through EP### in the channel profile, and the stage fingerprint hashes
+    // the resolved ledger (it used to hash the literal placeholder, so ledger edits never re-ran S06).
+    write(root,"build/intelligence/channel_profile.json",{research:{claimsFile:"research/episodes/EP###/claims.json",sourcesFile:"research/episodes/EP###/sources.json"}});
+    assert.deepEqual(resolveWorkflowInputs(root,["{channelProfile.research.claimsFile}","{channelProfile.research.sourcesFile}"],ep),[`research/episodes/${ep}/claims.json`,`research/episodes/${ep}/sources.json`],"research ledgers resolve per episode");
+    write(root,"production/EXECUTION_MAP.json",{stages:[{id:"S06",inputs:["{channelProfile.research.claimsFile}"]}]});
+    write(root,`research/episodes/${ep}/claims.json`,{claims:[]});
+    const fpBefore=computeStageInputFingerprint({root,episode:ep,stage:"S06",gitHead:"fixture"});
+    assert(JSON.stringify(fpBefore.files).includes(`research/episodes/${ep}/claims.json`),"the fingerprint covers the resolved claims ledger");
+    write(root,`research/episodes/${ep}/claims.json`,{claims:[{id:"c1"}]});
+    assert.notEqual(computeStageInputFingerprint({root,episode:ep,stage:"S06",gitHead:"fixture"}).sha256,fpBefore.sha256,"a ledger edit changes the S06 input fingerprint");
   }
   {
     const root=temp("autopilot-allocate"),jobId="incoming-without-episode";
