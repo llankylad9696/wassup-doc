@@ -2659,6 +2659,15 @@ export function workflowRetryCauseForStage(job, stage) {
     failureFingerprint: failure.inputFingerprint?.sha256 || null,
   }, failure.recordedAt || state.updatedAt);
 
+  // A job input revision that invalidated this stage starts a fresh workflow generation; otherwise the
+  // pre-revision COMPLETED orders (same immutable order ids) are reused and the stage never re-runs
+  // (Video 1 S05 after revision 1: "successful action did not advance canonical recovery").
+  if (Array.isArray(state.revisionInvalidatedStages) && state.revisionInvalidatedStages.includes(stageId) && Number(job?.revision || 0) > 0)
+    add("job-revision", `job input revision ${Number(job.revision)} invalidated this stage`, {
+      revision: Number(job.revision),
+      to: state.revision?.to || null,
+    }, state.revisionAdoptedAt);
+
   if (!candidates.length && failureMatches && state.status === "claimed" && failure.recordedAt) add("stage-resume", "stage resumed after its recorded failure", {
     failureClassification: failure.classification || null,
     failureFingerprint: failure.inputFingerprint?.sha256 || null,

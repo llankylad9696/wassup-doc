@@ -7,7 +7,7 @@ import path from "node:path";
 import {createRequire} from "node:module";
 import {spawnSync} from "node:child_process";
 import {publishJobRevision,validateStructureBindsToScript} from "./lib/job_revision.mjs";
-import {AutopilotSupervisor,validateManifest} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,validateManifest,workflowRetryCauseForStage} from "./lib/autopilot_supervisor.mjs";
 import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
 import {readStageJournal} from "./lib/stage_journal.mjs";
 import {prepareEpisodeIntake} from "./lib/episode_intake.mjs";
@@ -32,6 +32,13 @@ const structureFor=text=>{const spoken=text.split(/\n\n/).slice(1);return {hook:
   assert.throws(()=>validateStructureBindsToScript({...declared,hook:{...declared.hook,promiseBindsTo:undefined}},titleText),/hook promise anchor must bind/,"an unspoken promise fails when it is not declared title-bound");
   assert.ok(validateStructureBindsToScript(declared,titleText).anchors>0,"a title-bound promise needs no narration span");
   assert.throws(()=>validateStructureBindsToScript({...declared,hook:{...declared.hook,promiseBindsTo:"thumbnail"}},titleText),/promiseBindsTo must be "title"/);
+}
+{
+  // A revision-invalidated stage gets a fresh workflow generation instead of reusing pre-revision COMPLETED orders.
+  const revised={revision:1,state:{status:"claimed",revisionInvalidatedStages:["S05","S06"],revision:{to:{audioSha256:"a".repeat(64)}},revisionAdoptedAt:"2026-09-26T10:00:00.000Z"}};
+  assert.equal(workflowRetryCauseForStage(revised,{id:"S05"})?.kind,"job-revision","an invalidated stage re-runs under a revision generation");
+  assert.equal(workflowRetryCauseForStage(revised,{id:"S07"}),null,"an unaffected stage keeps its completed generation");
+  assert.equal(workflowRetryCauseForStage(revised,{id:"S05"}).id,workflowRetryCauseForStage(revised,{id:"S05"}).id,"the revision generation id is stable (idempotent re-entry)");
 }
 const policy={schemaVersion:1,productionMode:"codex-only",intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed",retryLimit:3,noProgressLimit:2,leaseTimeoutSeconds:30,costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-model",allowHeavyEscalation:false}};
 function fixture({status="claimed",revision=0,lastProgressStage="S06",failure=null}={}){
