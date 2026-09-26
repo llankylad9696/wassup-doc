@@ -51,7 +51,9 @@
     "build/drafts/**",
     "production/inbox/*/**",
     "scripts/EP[0-9]*/**",
-    "videos/EP[0-9]*/**"
+    "videos/EP[0-9]*/**",
+    "build/config/provider_specs/**",
+    "build/doctor/**"
   ],
   "releaseArtifactPaths": [
     "build/releases/**"

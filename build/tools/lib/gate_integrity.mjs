@@ -467,10 +467,9 @@ export const GATE_FILES_HARDCODED = [
   "build/config/music_scoring_policy.json",
   "build/config/narration_profile.json",
   "build/config/skill_routing.json",
-  // Provider source specifications and channel schemas define evidence and
-  // runtime contracts; hardening enforcement and its local instructions stay pinned.
-  "build/config/provider_specs/nasa-svs.json",
-  "build/config/provider_specs/usgs-3dep.json",
+  // Channel schemas define runtime contracts; hardening enforcement and its local instructions stay pinned.
+  // build/config/provider_specs/* are upstream documentation SNAPSHOTS the provider contract watch refreshes
+  // (runtime state per engine_tree_policy), so they are observations, never pinned gate content.
   "build/schemas/channel_profile.schema.json",
   "build/tools/CLAUDE.md",
   "build/tools/verify_project_hardening.mjs",
