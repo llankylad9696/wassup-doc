@@ -6401,7 +6401,7 @@ export class AutopilotSupervisor {
             completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, result: stepOutcome.result || {ok: true}, evidence: []});
           } else {
             // The order keeps the generic classification (S15 exact-recovery reclaim keys on it); the message carries the real cause.
-            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, classification: "workflow-step-failed", message: stepOutcome?.error ? `${stepOutcome.classification || "failed"}: ${stepOutcome.error}` : "workflow step exited before durable completion", engineTreeHash: this.currentEngineTreeHash()});
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, classification: "workflow-step-failed", message: stepOutcome?.error ? `${stepOutcome.classification || "failed"}: ${stepOutcome.error}${stepOutcome.unauthorized?.length ? ` [${stepOutcome.unauthorized.slice(0, 12).join(", ")}]` : ""}` : "workflow step exited before durable completion", engineTreeHash: this.currentEngineTreeHash()});
           }
         }
       }
