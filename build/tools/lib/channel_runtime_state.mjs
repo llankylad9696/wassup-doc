@@ -167,15 +167,18 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
   let restored = false;
   const releaseOnce = () => { if (!restored) { restored = true; releaseLock(); } };
   try {
-  const initialStatus = statusEntries(root).filter(item => item.path !== "build/stage_journal.json.lock");
+  // Runtime = the channel's current policy OR the incoming release's policy (a release may reclassify paths).
+  const incomingRuntimePatterns = incomingRef ? loadEngineTreePolicy(root, incomingRef).runtimeStatePaths : [];
+  const isRuntime = relative => isRuntimeStatePath(relative, root) || incomingRuntimePatterns.some(pattern => globPathMatches(pattern, relative));
+  const initialStatus = statusEntries(root, {incomingRuntimePatterns}).filter(item => item.path !== "build/stage_journal.json.lock");
   const dirtyNonRuntime = initialStatus.filter(item => !item.runtime).map(item => item.path);
   if (dirtyNonRuntime.length) throw new Error(`channel tree has dirty channel-owned or engine files: ${[...new Set(dirtyNonRuntime)].join(", ")}`);
   const trackedInIndex = String(git(root, ["ls-files", "-z"]).stdout).split("\0").filter(Boolean)
     .map(relative => relative.replaceAll("\\", "/"))
-    .filter(relative => isRuntimeStatePath(relative, root));
+    .filter(relative => isRuntime(relative));
   const trackedAtHead = String(git(root, ["ls-tree", "-r", "-z", "--name-only", "HEAD"]).stdout).split("\0").filter(Boolean)
     .map(relative => relative.replaceAll("\\", "/"))
-    .filter(relative => isRuntimeStatePath(relative, root));
+    .filter(relative => isRuntime(relative));
   const tracked = [...new Set([...trackedInIndex, ...trackedAtHead])];
   const journalFile = safeRuntimePath(root, "build/stage_journal.json");
   if (fs.existsSync(journalFile)) {
@@ -205,13 +208,13 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
       if (fs.existsSync(lease) && supervisorLeaseLive(path.join(lease, "owner.json"))) throw new Error(`runtime sync refuses active supervisor lease: ${entry.name}`);
     }
   }
-  const runtimeRoots = loadEngineTreePolicy(root).runtimeStatePaths.map(pattern => String(pattern).replaceAll("\\", "/").replace(/\/\*\*$/, "").replace(/\/\*$/, ""));
+  const runtimeRoots = [...new Set([...loadEngineTreePolicy(root).runtimeStatePaths, ...incomingRuntimePatterns])].map(pattern => String(pattern).replaceAll("\\", "/").replace(/\/\*\*$/, "").replace(/\/\*$/, ""));
   const ignoredUntracked = String(git(root, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", ...runtimeRoots]).stdout).split("\0").filter(Boolean)
     .map(relative => relative.replaceAll("\\", "/"))
-    .filter(relative => isRuntimeStatePath(relative, root));
+    .filter(relative => isRuntime(relative));
   const incomingRuntime = incomingRef
     ? String(git(root, ["ls-tree", "-r", "-z", "--name-only", incomingRef]).stdout).split("\0").filter(Boolean)
-      .map(relative => relative.replaceAll("\\", "/")).filter(relative => isRuntimeStatePath(relative, root))
+      .map(relative => relative.replaceAll("\\", "/")).filter(relative => isRuntime(relative))
     : null;
   const overlapsIncoming = relative => !incomingRuntime || incomingRuntime.some(candidate => pathTreesOverlap(relative, candidate));
   const changedUntracked = [...new Set([
