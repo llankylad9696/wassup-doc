@@ -437,8 +437,6 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_wassupdoc_autonomous.mjs",
   "build/tools/wassupdoc_autonomous.mjs",
   "build/config/documentary_sourcing_policy.json",
-  "build/config/provider_docs_audit.json",
-  "build/config/provider_contracts.json",
   "build/config/designed_scene_kinds.json",
   "build/config/credited_excerpt_policy.json",
   "build/config/youtube_transformative_policy.json",
@@ -509,6 +507,11 @@ export const GATE_FILES_HARDCODED = [
 // silently. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  // Provider docs audit and contracts are MAINTAINED BY the provider contract watch (a degraded/healthy
+  // transition is a real-world observation). HARDCODED pinning made every legitimate transition a gate
+  // stop (2026-09-26, NOAA/USGS degraded); AUTO keeps them tracked and ledger-logged without blocking.
+  "build/config/provider_docs_audit.json",
+  "build/config/provider_contracts.json",
   // 2026-09-24 overnight integration: producer/retriever tools behind stage_runner package scripts.
   "build/tools/media_enhance.mjs",
   "build/tools/setup_media_tools.mjs",
