@@ -48,7 +48,8 @@
     "build/analysis/**",
     "build/analytics/**",
     "build/briefing_ack.json",
-    "build/drafts/**"
+    "build/drafts/**",
+    "production/inbox/*/**"
   ],
   "releaseArtifactPaths": [
     "build/releases/**"
