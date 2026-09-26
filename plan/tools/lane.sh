@@ -59,7 +59,7 @@ codex_quota_exhausted() {
 }
 # Agent.Space transport drop (websocket closed / reconnect exhausted) is usually transient (2026-09-26).
 agent_space_transient() {
-  grep -qE "Reconnecting... 5/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]" "$log"
+  grep -qE "Reconnecting... 5/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]|unexpected status 422 Unprocessable Entity: The request result could not be confirmed" "$log"
 }
 # Codex exhaustion marker (usage limit until a stated date): skip the Codex route until then.
 codex_marker="$root/.tmp/codex_quota_exhausted_until"
