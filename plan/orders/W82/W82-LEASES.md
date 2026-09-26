@@ -5,6 +5,9 @@ Director: Claude Opus 5.5. Worker: Codex gpt-6-luna xhigh. Repo: C:\Users\munya\
 ## Authorization
 Continuity satisfied — proceed; HEAD may advance while you work (bound to the work_orders entry, not a commit). Authorized (work_orders id "W82-LEASES" in .codex/control-packet.json; architectural permission record .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_ARCHITECTURE_99ba175.json). Local-only: no network, no paid calls, no git commits (director commits), do not edit the control packet, do not run the pipeline on real episodes. Tests fixture-only in os.tmpdir(). Concurrent: W81 (S06 structure binding + Video 1 voice) — don't edit S06 authoring files.
 
+## Relaunch note (2026-09-26 02:40)
+An engine build delegation is now ACTIVE for EP001 with protected-engineering-repair, protected-validation and protected-gate-repin (build/runtime/build_delegation.json), under the Video 1 and architecture amendments. The packet next_action authorizes every dispatched work order. A previous W82 attempt left partial lease and episode-arbitration helpers in the working tree — continue from them (review, complete, test), do not discard them.
+
 ## Input
 plan/orders/W79/W79-ARCHREVIEW.report.md (read the evidence for time-wasters 1, 3, 5).
 
