@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {reconcileWorkflowResumeCursor, workflowDependentOrderIds} from "./workflow_resume_cursor.mjs";
+import {jobWorkOrderFile} from "./job_store.mjs";
 
 const text = value => String(value ?? "").trim();
 const now = () => new Date().toISOString();
@@ -19,7 +20,7 @@ function context(root, snapshot) {
   const episode = text(job?.episode).toUpperCase();
   const jobId = text(job?.jobId);
   if (!/^EP\d{3}$/i.test(episode) || !/^[A-Za-z0-9._-]+$/.test(jobId)) return null;
-  const file = path.join(root, "production", "jobs", jobId, "work_orders.json");
+  const file = jobWorkOrderFile(root, jobId);
   return {episode, jobId, file, lock: `${file}.lock`};
 }
 

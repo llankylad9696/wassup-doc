@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import {isDeepStrictEqual} from "node:util";
+import {jobWorkOrderFile} from "./job_store.mjs";
 import {hashPath, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -2753,7 +2754,7 @@ export function workflowOrderClaimFailureEligibility({root, job, failure = job?.
     : null;
   if (!expectedToken) return null;
   try {
-    const workOrderFile = path.join(root, "production", "jobs", job.jobId, "work_orders.json");
+    const workOrderFile = jobWorkOrderFile(root, job.jobId);
     const store = readJson(workOrderFile);
     const order = store?.orders?.[match[1]];
     const maxAttempts = Math.max(1, Number(order?.attemptPolicy?.maxAttempts || 1));
@@ -5101,7 +5102,7 @@ export class AutopilotSupervisor {
       if(failureUnaffected)record.preservedFailure={stage:failureStage,classification:failed.classification};
       const ledger=[...(job.state.revisionLedger||[]),record].slice(-100);atomicJson(path.join(dir,"revision_ledger.json"),{schemaVersion:1,jobId:job.jobId,episode:job.episode,revisions:ledger,updatedAt:record.at});
       recordJobInputRevision(this.root,{episode:job.episode,jobId:job.jobId,revision,from:record.from,to:record.to,reason:manifest.reason,at:record.at,invalidatedStages:record.invalidatedStages,fingerprints:{before,after}});
-      atomicJson(path.join(publishedRevisionDir,"adoption.json"),{schemaVersion:1,jobId:job.jobId,episode:job.episode,revision,adoptedAt:record.at,ledger:`production/jobs/${job.jobId}/revision_ledger.json`,alignment:record.alignment});
+      atomicJson(path.join(publishedRevisionDir,"adoption.json"),{schemaVersion:1,jobId:job.jobId,episode:job.episode,revision,adoptedAt:record.at,ledger:path.relative(this.root,path.join(dir,"revision_ledger.json")).replaceAll("\\","/"),alignment:record.alignment});
       const nextInputs={...job.inputs};
       for(const key of ["audio","script","transcript","sot","structure"]){if(manifest.inputs[key])nextInputs[key]=path.relative(dir,path.join(revisionDir,manifest.inputs[key])).replaceAll("\\","/");else if(key==="sot"||key==="structure")delete nextInputs[key];}
       const sourceHashes={audio:validation.audioSha256,script:validation.scriptSha256,transcript:validation.transcriptSha256,...(validation.sotSha256?{sot:validation.sotSha256}:{}),...(validation.structureSha256?{structure:validation.structureSha256}:{})};
@@ -7671,7 +7672,7 @@ export class AutopilotSupervisor {
           freshCandidateCount: freshPairs.length,
           sourceRefreshFile: path.relative(this.root, sourceManifest).replaceAll("\\", "/"),
           sparseReviewFile: freshNames.length ? path.relative(this.root, sparseReviewFile).replaceAll("\\", "/") : null,
-          workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
+          workOrderFile: path.relative(this.root, jobWorkOrderFile(this.root, job.jobId)).replaceAll("\\", "/"),
           workOrderCount: Object.keys(freshWorkOrderStore.orders || {}).length,
           completedAt: this.timestamp(),
         };
@@ -8562,8 +8563,8 @@ export class AutopilotSupervisor {
           const fallbackStore = syncS15WorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: activeBatchHash, frontierPairs, queues: typedQueues});
           const fallbackToken = `s15-frontier-${crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), pairs: frontierPairs, reason: "typed-review-frontier-exhausted-v1"})).digest("hex").slice(0, 48)}`;
           const fallbackSealed = sealS15Frontier({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: activeBatchHash, frontierToken: fallbackToken, reason: "typed-review-frontier-exhausted-v1", at: this.now()});
-          atomicJson(recoveryPath, {schemaVersion: 1, episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), source: "supervisor-issued-typed-review-boundary", exhaustedAt: this.timestamp(), queues: typedQueues, workOrders: {path: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), orderCount: Object.keys(fallbackSealed.orders || fallbackStore.orders || {}).length, readyCount: 0, frontierToken: fallbackToken, seal: fallbackSealed.frontierSeals?.at(-1) || null}});
-          this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: activeBatchHash, gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"), recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), gapTaxonomy: taxonomy, recordedAt: this.timestamp(), engineContract: typedFailureAuthority?.manifest?.commit ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null} : null}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), gapTaxonomy: taxonomy, typedQueues, typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), recordedAt: this.timestamp()}, recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", terminalMissRecovery: null}});
+          atomicJson(recoveryPath, {schemaVersion: 1, episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), source: "supervisor-issued-typed-review-boundary", exhaustedAt: this.timestamp(), queues: typedQueues, workOrders: {path: path.relative(this.root, jobWorkOrderFile(this.root, job.jobId)).replaceAll("\\", "/"), orderCount: Object.keys(fallbackSealed.orders || fallbackStore.orders || {}).length, readyCount: 0, frontierToken: fallbackToken, seal: fallbackSealed.frontierSeals?.at(-1) || null}});
+          this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: activeBatchHash, gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"), recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), workOrderFile: path.relative(this.root, jobWorkOrderFile(this.root, job.jobId)).replaceAll("\\", "/"), gapTaxonomy: taxonomy, recordedAt: this.timestamp(), engineContract: typedFailureAuthority?.manifest?.commit ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null} : null}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), gapTaxonomy: taxonomy, typedQueues, typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), recordedAt: this.timestamp()}, recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", terminalMissRecovery: null}});
           const fallbackCursor = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: "typed S15 frontier exhaustion"});
           if (!fallbackCursor.ok) return {status: "failed-nonretryable", stage: before.id, reason: fallbackCursor.reason, primaryReason: "typed-review-frontier-exhausted"};
           return {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted", gapTaxonomy: taxonomy};
@@ -8573,7 +8574,7 @@ export class AutopilotSupervisor {
         const frontierToken = `s15-frontier-${crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: activeBatchHash, gapSha256: currentGapSha256, pairs: frontierPairs, queues: typedQueues, reason: "typed-review-frontier-exhausted-v1"})).digest("hex").slice(0, 48)}`;
         const sealed = sealS15Frontier({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: activeBatchHash, frontierToken, reason: "typed-review-frontier-exhausted-v1", at: this.now()});
         const recoveryFile = path.relative(this.root, recoveryPath).replaceAll("\\", "/");
-        const workOrderFile = path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/");
+        const workOrderFile = path.relative(this.root, jobWorkOrderFile(this.root, job.jobId)).replaceAll("\\", "/");
         atomicJson(recoveryPath, {schemaVersion: 1, episode: job.episode, batchHash: activeBatchHash, gapSha256: currentGapSha256, source: "supervisor-issued-typed-review-boundary", exhaustedAt: this.timestamp(), queues: typedQueues, workOrders: {path: workOrderFile, orderCount: Object.keys(sealed.orders || typedStore.orders || {}).length, readyCount: 0, frontierToken, seal: sealed.frontierSeals?.at(-1) || null}});
         this.persist(dir, job, {
           status: "failed-nonretryable",

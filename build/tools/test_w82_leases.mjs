@@ -17,6 +17,7 @@ import {episodeFrom} from "./lib/stage_journal.mjs";
 import {AutopilotSupervisor,packageFailure,startupFailureDisposition} from "./lib/autopilot_supervisor.mjs";
 import {runChannelDoctor} from "./channel_doctor.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
+import {jobWorkOrderFile} from "./lib/job_store.mjs";
 
 const roots=[];
 const temp=label=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),`w82-${label}-`));roots.push(root);return root;};
@@ -176,6 +177,12 @@ try {
     write(root,"production/inbox/short-folder/job.json",{jobId,episode:episodeId(1),inputs:{}});
     const claimed=new AutopilotSupervisor({root,executor:{},reasoningAdapter:{}}).claim(policy);
     assert.equal(path.basename(claimed),jobId,"the active job directory is named by the manifest jobId, not the inbox folder");
+  }
+  {
+    // Job stores resolve to the job's real folder (a legacy job may not be named by its jobId).
+    const root=temp("job-store");write(root,"production/jobs/legacy-folder/job.json",{jobId:"legacy-job",episode:episodeId(1)});
+    assert.equal(jobWorkOrderFile(root,"legacy-job"),path.join(root,"production/jobs/legacy-folder/work_orders.json"),"a legacy job's store lives in its own folder, never a second jobId folder");
+    assert.equal(jobWorkOrderFile(root,"unclaimed-job"),path.join(root,"production/jobs/unclaimed-job/work_orders.json"),"an unclaimed job's store uses its jobId folder");
   }
   {
     const root=temp("autopilot-allocate"),jobId="incoming-without-episode";

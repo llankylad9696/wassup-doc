@@ -5,6 +5,7 @@ import path from "node:path";
 import {computeBatchHash} from "./batch_hash.mjs";
 import {s15ExactCanonicalSha256, s15ExactParentAssignmentSha256} from "./s15_exact_assignment_merge.mjs";
 import {ensureWorkOrders, makeWorkOrder} from "./work_orders.mjs";
+import {jobWorkOrderFile} from "./job_store.mjs";
 
 /**
  * Provider-free continuation identity for a completed source successor whose parent
@@ -326,7 +327,7 @@ export function prepareS15CurrentBatchContinuation({
       sourceReplayForbidden: true,
     },
     workOrders: {
-      path: jobId ? relative(root, path.join(root, "production", "jobs", jobId, "work_orders.json")) : null,
+      path: jobId ? relative(root, jobWorkOrderFile(root, jobId)) : null,
       ids: orderIds,
       orderCount: orderIds.length,
       orderDigest,

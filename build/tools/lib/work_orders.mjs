@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { runWorkerDag } from "./worker_scheduler.mjs";
 import { selectFreeFirstRoute } from "./free_first_router.mjs";
+import { jobWorkOrderFile } from "./job_store.mjs";
 
 export const WORK_ORDER_SCHEMA_VERSION = 1;
 export const WorkOrderState = Object.freeze({
@@ -51,7 +52,7 @@ function assertPathInside(root, relative) {
 }
 function workOrderFile(root, jobId) {
   if (!jobId || safe(jobId) !== String(jobId)) throw new Error("work order requires a safe job id");
-  return path.join(root, "production", "jobs", jobId, "work_orders.json");
+  return jobWorkOrderFile(root, jobId);
 }
 function emptyStore(episode, jobId) {
   return {schemaVersion: WORK_ORDER_SCHEMA_VERSION, episode: assertEpisode(episode), jobId, updatedAt: now(), orders: {}, history: [], sourceStrategyRequeues: {}, workflowRetryCauses: {}};

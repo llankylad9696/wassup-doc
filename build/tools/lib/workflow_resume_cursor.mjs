@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {jobWorkOrderFile} from "./job_store.mjs";
 
 export const WORKFLOW_RESUME_CHECKPOINT_KIND = "workflow-resume-checkpoint-v1";
 export const WORKFLOW_RESUME_MIN_STAGE = 16;
@@ -430,7 +431,7 @@ function contextFor({root, supervisor, snapshot}) {
   if (!/^EP\d{3}$/i.test(episode) || !/^[A-Za-z0-9._-]+$/.test(jobId)) return null;
   const map = loadMap(root, current);
   if (!map?.stages) return null;
-  const storeFile = path.join(root, "production", "jobs", jobId, "work_orders.json");
+  const storeFile = jobWorkOrderFile(root, jobId);
   return {job, episode, jobId, map, storeFile, lockFile: `${storeFile}.lock`};
 }
 
