@@ -629,6 +629,13 @@
       ]
     },
     {
+      "path": "build/tools/lib/director_structure.mjs",
+      "tests": [
+        "build/tools/test_job_revision.mjs",
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/autopilot_supervisor.mjs",
       "tests": [
         "build/tools/test_job_revision.mjs",

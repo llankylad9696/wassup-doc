@@ -10,6 +10,7 @@ import {validateSpokenText} from "./lib/spoken_text.mjs";
 import {validateScriptStructure} from "./lib/claims_schema.mjs";
 import {loadChannelStandards, evaluateScriptStandards, auditScriptSimilarity} from "./lib/channel_standards.mjs";
 import {validateCurrentInputBinding} from "./lib/episode_intake.mjs";
+import {anchorTokens, promiseBindsToTitle} from "./lib/director_structure.mjs";
 
 const PLACEHOLDER_RE = /\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
 const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "pronunciations.json"];
@@ -100,10 +101,8 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
   const stakeBeat = exactAnchorBeat(beats, declaration.hook.stakePhrase, "hook stake");
   if (contradictionBeat.id !== stakeBeat.id) throw new Error("director structure hook contradiction and stake bind to different authored beats");
   const hookBeat = contradictionBeat;
-  // The promise is spoken by default; a director may bind it to the TITLE instead (the channel standard
-  // measures promise-to-title overlap), in which case no narration span is required.
-  const promiseToTitle = declaration.hook.promiseBindsTo === "title";
-  if (declaration.hook.promiseBindsTo && !promiseToTitle) throw new Error("director structure promiseBindsTo must be \"title\" when present");
+  const promiseToTitle = promiseBindsToTitle(declaration);
+  if (promiseToTitle && !anchorTokens(declaration.hook.promisePhrase).length) throw new Error("director structure title-bound hook promise phrase is empty");
   const promiseBeat = promiseToTitle ? {id: null} : exactAnchorBeat(beats, declaration.hook.promisePhrase, "hook promise");
   const payoff = exactAnchorBeat(beats, declaration.firstMechanismPayoff.anchor, "first mechanism payoff");
   const rehooks = declaration.rehooks.map((row, index) => ({anchor: row.anchor, beatId: exactAnchorBeat(beats, row.anchor, `re-hook ${index + 1}`).id}));

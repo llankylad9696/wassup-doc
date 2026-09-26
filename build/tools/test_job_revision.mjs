@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {spawnSync} from "node:child_process";
-import {publishJobRevision} from "./lib/job_revision.mjs";
+import {publishJobRevision,validateStructureBindsToScript} from "./lib/job_revision.mjs";
 import {AutopilotSupervisor,validateManifest} from "./lib/autopilot_supervisor.mjs";
 import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
 import {readStageJournal} from "./lib/stage_journal.mjs";
@@ -25,6 +25,14 @@ const phrase="The old harbour wall bent under the storm while the rescue crew wa
 const script=(tag="")=>`Title: ${tag}\n\n${paragraphs.join("\n\n")}`;
 const transcript=audio=>JSON.stringify({text:paragraphs.join(" "),words:[],audioSha256:hash(audio)});
 const structureFor=text=>{const spoken=text.split(/\n\n/).slice(1);return {hook:{physicalContradictionPhrase:"old harbour wall bent under the storm",stakePhrase:"rescue crew watched from the eastern pier",promisePhrase:"The old harbour wall bent under the storm while the rescue crew watched from the eastern pier"},firstMechanismPayoff:{anchor:spoken[3]},rehooks:[{anchor:spoken[2]}],openLoops:[{open:spoken[4],payoff:spoken[5]}]};};
+{
+  // Title-bound promise: the revision intake and S06's binder share lib/director_structure.mjs semantics.
+  const titleText=["# Title","The old harbour wall bent under the storm while the rescue crew watched from the eastern pier.","Second paragraph is here.","Third paragraph arrives now.","Fourth paragraph explains it.","Fifth paragraph opens a loop.","Sixth paragraph closes it."].join("\n\n");
+  const declared={...structureFor(titleText),hook:{...structureFor(titleText).hook,promisePhrase:"Harbour wall running out of time",promiseBindsTo:"title"}};
+  assert.throws(()=>validateStructureBindsToScript({...declared,hook:{...declared.hook,promiseBindsTo:undefined}},titleText),/hook promise anchor must bind/,"an unspoken promise fails when it is not declared title-bound");
+  assert.ok(validateStructureBindsToScript(declared,titleText).anchors>0,"a title-bound promise needs no narration span");
+  assert.throws(()=>validateStructureBindsToScript({...declared,hook:{...declared.hook,promiseBindsTo:"thumbnail"}},titleText),/promiseBindsTo must be "title"/);
+}
 const policy={schemaVersion:1,productionMode:"codex-only",intakeRoot:"production/inbox",activeRoot:"production/jobs",completedRoot:"production/completed",retryLimit:3,noProgressLimit:2,leaseTimeoutSeconds:30,costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-model",allowHeavyEscalation:false}};
 function fixture({status="claimed",revision=0,lastProgressStage="S06",failure=null}={}){
   const root=temp(),jobId="fixture-revision",episode="EP991",jobDir=path.join(root,"production/jobs",jobId),reservation=path.join(root,"production/reservations",episode,"reservation.json");

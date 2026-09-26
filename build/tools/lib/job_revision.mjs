@@ -6,6 +6,7 @@ import {toSpokenText, validateSpokenText} from "./spoken_text.mjs";
 import {normalizeToken} from "./lexical_normalization.mjs";
 import {normalizeSpokenWhitespace, spokenScriptParagraphs} from "./script_spoken_content.mjs";
 import {validateSotManifest} from "./sot_phase_b.mjs";
+import {anchorTokens, narrationAnchors, promiseBindsToTitle} from "./director_structure.mjs";
 
 export const JOB_REVISION_ALIGNMENT_FLOOR = 0.98;
 const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -65,17 +66,11 @@ export function validateTranscriptAudioBinding(document, {audioSha256, transcrip
 }
 
 export function validateStructureBindsToScript(declaration, scriptText) {
-  const paragraphs=spokenScriptParagraphs(scriptText).map(text=>text.toLocaleLowerCase("en-GB").replace(/[’]/g,"'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu)||[]);
-  const anchors=[
-    ["hook physical contradiction",declaration?.hook?.physicalContradictionPhrase],
-    ["hook stake",declaration?.hook?.stakePhrase],
-    ["hook promise",declaration?.hook?.promisePhrase],
-    ["first mechanism payoff",declaration?.firstMechanismPayoff?.anchor],
-    ...(Array.isArray(declaration?.rehooks)?declaration.rehooks.map((row,index)=>[`re-hook ${index+1}`,row?.anchor]):[]),
-    ...(Array.isArray(declaration?.openLoops)?declaration.openLoops.flatMap((row,index)=>[[`open loop ${index+1} opening`,row?.open],[`open loop ${index+1} payoff`,row?.payoff]]):[]),
-  ];
+  const paragraphs=spokenScriptParagraphs(scriptText).map(anchorTokens);
+  if(promiseBindsToTitle(declaration)&&!anchorTokens(declaration?.hook?.promisePhrase).length)throw new Error("director structure title-bound hook promise phrase is empty");
+  const anchors=narrationAnchors(declaration);
   for(const [label,anchor] of anchors){
-    const wanted=String(anchor||"").toLocaleLowerCase("en-GB").replace(/[’]/g,"'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu)||[];
+    const wanted=anchorTokens(anchor);
     if(!wanted.length)throw new Error(`director structure ${label} anchor is empty`);
     let matches=0;
     for(const tokens of paragraphs)for(let index=0;index+wanted.length<=tokens.length;index++)if(wanted.every((token,offset)=>tokens[index+offset]===token))matches++;
