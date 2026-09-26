@@ -12,7 +12,7 @@ if (inputIndex < 0 || !fs.existsSync(inputFile)) {
   throw new Error("usage: node build/tools/research_evidence_generic.mjs --input research/EP###/evidence_queries.json");
 }
 
-const input = JSON.parse(fs.readFileSync(inputFile, "utf8"));
+const input = JSON.parse(fs.readFileSync(inputFile, "utf8").replace(/^﻿/, ""));
 const episode = String(input.episode || "").toUpperCase();
 if (!/^EP\d{3}$/.test(episode) || !Array.isArray(input.items)) {
   throw new Error("generic evidence query input needs episode EP### and items[]");

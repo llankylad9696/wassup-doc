@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
-export const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
+// BOM-tolerant: agent-authored JSON written through PowerShell starts with U+FEFF.
+export const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, ""));
 
 // Windows refuses a rename (EPERM/EACCES/EBUSY) while another process or an AV/indexer scan briefly holds
 // the destination or temp file open. That is transient: retry with short backoff instead of failing a

@@ -1849,6 +1849,14 @@ for(const classification of ["credential-blocked","budget-blocked","engine-not-r
   assert.equal(result.ok,false,"an empty producer does not complete its step");assert.equal(result.classification,"episode-repairable");assert.match(result.error,/without writing its declared artifact.*I held the task/);
   fs.rmSync(r,{recursive:true,force:true});
 }
+{// A producer's declared JSON artifact written with a UTF-8 BOM (PowerShell) is normalized before downstream parsers read it.
+  const r=proofRoot(),policy=JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json"))),dir=path.join(r,"production/jobs","bom-producer");fs.mkdirSync(dir,{recursive:true});
+  const job={jobId:"bom-producer",episode:"EP777"},adapter={run:task=>{writeAt(r,task.allowedArtifacts[0],"﻿"+JSON.stringify({episode:"EP777",items:[]}));return {ok:true};}};
+  const workflow={persistentSupervisor:{workflow:[{id:"author-evidence-queries",kind:"author",artifact:"research/EP###/evidence_queries.json"}]}};
+  const result=new AutopilotSupervisor({root:r,executor:{runPackage:()=>({ok:true})},reasoningAdapter:adapter}).executeWorkflow(workflow,job,dir,policy);
+  assert.equal(result.ok,true,result.error);assert.equal(fs.readFileSync(path.join(r,"research/EP777/evidence_queries.json"),"utf8").charCodeAt(0),"{".charCodeAt(0),"the BOM is stripped from the producer's JSON artifact");
+  fs.rmSync(r,{recursive:true,force:true});
+}
 // 6: B observes EP001 as unused, A wins immediately before B mkdir, then B sees EEXIST and retries.
 {const r=proofRoot(),policy=JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json")));let observed=false,winner;const a=new AutopilotSupervisor({root:r,executor:{},reasoningAdapter:{},instanceId:"A"});const b=new AutopilotSupervisor({root:r,executor:{},reasoningAdapter:{},instanceId:"B",beforeReserveMkdir:({candidate})=>{if(candidate==="EP001"&&!observed){observed=true;winner=a.reserve(policy,{jobId:"A"});}}});assert.equal(b.reserve(policy,{jobId:"B"}),`EP${String(2).padStart(3,"0")}`,"EEXIST race retries next automatic candidate");assert.equal(winner,"EP001","A won between B availability check and mkdir");assert.throws(()=>b.reserve(policy,{jobId:"explicit",episode:"EP001"}),/collision/,"explicit race collision fails closed");fs.rmSync(r,{recursive:true,force:true});}
 

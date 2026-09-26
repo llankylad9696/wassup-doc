@@ -6336,6 +6336,12 @@ export class AutopilotSupervisor {
         };
       }
       if (!result?.ok && !deferredResult) return {ok:false,...result,changedFiles:changed};
+      // Workers on Windows may write JSON through PowerShell, which prepends a UTF-8 BOM that JSON.parse rejects
+      // downstream (S06 research:evidence, 2026-09-26). Normalize every declared JSON artifact the step wrote.
+      for (const file of changed) if (/.json$/i.test(file) && task.allowedArtifacts.map(norm).includes(norm(file))) {
+        const target = path.join(this.root, file);
+        try { const raw = fs.readFileSync(target, "utf8"); if (raw.charCodeAt(0) === 0xFEFF) fs.writeFileSync(target, raw.slice(1)); } catch {}
+      }
       // A producer that exits 0 but wrote none of its declared artifacts has not done the step (a worker
       // that held the task ended S06 one step later with a misleading downstream usage error, 2026-09-26).
       if (!deferredResult && Array.isArray(task.allowedArtifacts) && task.allowedArtifacts.length && !changed.length && task.allowedArtifacts.every(file => !fs.existsSync(path.join(this.root, file))))
