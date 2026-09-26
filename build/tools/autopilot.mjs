@@ -240,6 +240,9 @@ function maybeRunDailyMaintenance(root,now=new Date()){
 }
 export function watchDelayFor(result,{nowMs=Date.now()}={}) {
   if(result?.status==="progressed")return 0;
+  // Terminal-looking job states are re-checked slowly, not abandoned: a newly adopted engine release, a
+  // changed input or a timed maintenance probe reopens them without anyone restarting the watcher.
+  if(WATCH_SLOW_STATUSES.includes(result?.status))return 5*60*1000;
   const due=Date.parse(result?.nextEligibleAt||result?.result?.nextEligibleAt||"");
   return Number.isFinite(due)?Math.min(15*60*1000,Math.max(1000,due-nowMs)):15000;
 }
@@ -247,14 +250,18 @@ export function watchDelayFor(result,{nowMs=Date.now()}={}) {
 // boundaries are expected to become runnable later (often at nextEligibleAt), so keep the
 // watcher resident and let watchDelayFor provide the bounded sleep.  Only terminal or
 // ownership-transfer states stop the process.
-export const WATCH_STOP_STATUSES=["repair-required","failed-nonretryable","terminal-repair-ineligible","relinquished"];
+// Only an ownership transfer ends a watcher. Repair-required / failed-nonretryable / terminal states used to
+// exit the process, so every self-healable failure needed a manual restart (2026-09-26); they now poll slowly.
+export const WATCH_STOP_STATUSES=["relinquished"];
+export const WATCH_SLOW_STATUSES=["repair-required","failed-nonretryable","terminal-repair-ineligible","watch-error"];
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1]};
   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
-  let initialResult; do { initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}}); console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
-  if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{maybeRunDailyMaintenance(root);result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(WATCH_STOP_STATUSES.includes(result?.status))return;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
+  // An unexpected exception in one pass must never kill the unattended watcher; it is logged and retried slowly.
+  let initialResult; do { try{initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+  if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{maybeRunDailyMaintenance(root);result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error?.stack||error?.message||String(error));result={status:"watch-error",error:String(error?.message||error)};}if(WATCH_STOP_STATUSES.includes(result?.status))return;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
   }
 }

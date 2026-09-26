@@ -696,8 +696,25 @@ function prepareWorkflowSupersession(store, normalizedOrders) {
     const currentGeneration = workflowOrders.every(order => store.orders[order.id]);
     if (!currentGeneration || priorUse.successorOrderIds.some(id => !store.orders[id]))
       throw new Error(`workflow retry cause already consumed for ${stage}: ${cause.id}`);
-    const failed = priorUse.successorOrderIds.some(id => workflowTerminalStates.has(store.orders[id].status));
-    if (failed) throw new Error(`workflow retry cause already produced a terminal order for ${stage}: ${cause.id}`);
+    const terminalIds = priorUse.successorOrderIds.filter(id => workflowTerminalStates.has(store.orders[id].status));
+    if (terminalIds.length) {
+      // A step that failed within its attempt budget (e.g. its worker was interrupted by a host restart) is
+      // resumable: requeue it and its dependency-blocked successors instead of stranding the generation
+      // (Video 1 S06 after a laptop restart, 2026-09-26). Exhausted budgets and real blocks stay terminal.
+      const inBudget = order => order.status === WorkOrderState.FAILED && Number(order.attempts || 0) < Number(order.attemptPolicy?.maxAttempts || 1);
+      const dependencyBlocked = order => order.status === WorkOrderState.BLOCKED && order.failure?.classification === "dependency-blocked";
+      const terminal = terminalIds.map(id => store.orders[id]);
+      if (!terminal.some(inBudget) || !terminal.every(order => inBudget(order) || dependencyBlocked(order)))
+        throw new Error(`workflow retry cause already produced a terminal order for ${stage}: ${cause.id}`);
+      const at = now();
+      for (const order of terminal) {
+        const priorStatus = order.status;
+        order.status = inBudget(order) ? WorkOrderState.READY : WorkOrderState.PENDING;
+        order.claimedBy = null; order.claimedPid = null; order.claimedAt = null;
+        order.previousFailure = order.failure || null; order.failure = null; order.updatedAt = at;
+        store.history.push({at, event: "workflow-order-requeued-within-attempt-budget", stage, orderId: order.id, priorStatus, attempts: Number(order.attempts || 0), retryCauseId: cause.id});
+      }
+    }
     // A repeated supervisor pass for the same retry is a resume of the already-published DAG,
     // not permission to supersede its orders again.
     return {previousByStep: new Map(), cause, ledgerKey, existingGeneration: true};

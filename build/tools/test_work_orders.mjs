@@ -536,7 +536,12 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
 
   claimWorkOrder({root:retryRoot,episode,jobId:retryJob,id:newByStep.get("run").id,owner:"workflow-retry-run"});
   failWorkOrder({root:retryRoot,episode,jobId:retryJob,id:newByStep.get("run").id,owner:"workflow-retry-run",classification:"workflow-step-failed",message:"same retry cause failed again"});
-  assert.throws(()=>syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause}),/already produced a terminal order/ ,"the same cause cannot supersede its failed successor twice");
+  // Within its attempt budget the failed successor is requeued once; after the budget is spent the cause is terminal.
+  const requeued=syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause});
+  assert.equal(requeued.orders[newByStep.get("run").id].status,WorkOrderState.READY,"an in-budget failure of the same cause is requeued, not a second supersession");
+  claimWorkOrder({root:retryRoot,episode,jobId:retryJob,id:newByStep.get("run").id,owner:"workflow-retry-run-2"});
+  failWorkOrder({root:retryRoot,episode,jobId:retryJob,id:newByStep.get("run").id,owner:"workflow-retry-run-2",classification:"workflow-step-failed",message:"same retry cause failed again after its last attempt"});
+  assert.throws(()=>syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause}),/already produced a terminal order/ ,"the same cause cannot supersede its failed successor twice once the attempt budget is spent");
   fs.rmSync(retryRoot,{recursive:true,force:true});
 }
 
@@ -562,6 +567,19 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   const changedCause={id:"e".repeat(64),kind:"input-change",reason:"S06 input changed",details:{inputFingerprint:"f".repeat(64)}},changed=syncWorkflowWorkOrders({root:completedRoot,episode,jobId:completedJob,stage:"S06",workflow,retryCause:changedCause}),changedRows=Object.values(changed.orders).filter(order=>order.stage==="S06"&&order.inputs.workflowRetry?.id===changedCause.id);
   assert(changedRows.every(order=>order.status!==WorkOrderState.COMPLETED&&!order.reusedFromOrderId),"S06 input-change retry invalidates completed authoring and research work instead of copying stale completion");
   assert.equal(changed.history.filter(event=>event.event==="s06-completed-workflow-invalidated-by-input-change").length,2,"S06 invalidation is recorded for each completed predecessor");
+  {
+    // A retry generation whose step failed WITHIN its attempt budget (interrupted worker) is requeued on re-entry,
+    // with its dependency-blocked successors, instead of throwing and stranding the stage.
+    const rRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-requeue-")),rJob="requeue-job",wf=[{id:"a",kind:"author"},{id:"b",kind:"deterministic-validator",packageScript:"x",args:[]}];
+    const cause={id:"c".repeat(64),kind:"input-change",reason:"engine release",details:{}};
+    const gen=syncWorkflowWorkOrders({root:rRoot,episode,jobId:rJob,stage:"S06",workflow:wf,retryCause:cause});
+    const first=Object.values(gen.orders).find(order=>order.inputs.stepId==="a"&&order.inputs.workflowRetry?.id===cause.id);
+    claimWorkOrder({root:rRoot,episode,jobId:rJob,id:first.id,owner:"o"});failWorkOrder({root:rRoot,episode,jobId:rJob,id:first.id,owner:"o",classification:"workflow-step-failed",message:"workflow step exited before durable completion"});
+    const again=syncWorkflowWorkOrders({root:rRoot,episode,jobId:rJob,stage:"S06",workflow:wf,retryCause:cause});
+    assert.equal(again.orders[first.id].status,WorkOrderState.READY,"an in-budget failed step is requeued on re-entry");
+    assert(again.history.some(event=>event.event==="workflow-order-requeued-within-attempt-budget"));
+    fs.rmSync(rRoot,{recursive:true,force:true});
+  }
   {
     // A job input revision re-runs completed steps in ANY stage (e.g. S05 transcription), never copies them forward.
     const revRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-revision-")),revJob="revision-job",s05=[{id:"transcribe-narration",kind:"remote-producer",packageScript:"transcribe",args:[]}];
