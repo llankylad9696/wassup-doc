@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import {spawnSync} from "node:child_process";
+import {spawn, spawnSync} from "node:child_process";
+import os from "node:os";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests} from "./lib/hardening_test_catalog.mjs";
 
@@ -170,6 +171,52 @@ function runOne(name, round = null) {
   };
 }
 
+// The "all" suite ran strictly serially (~10 of a ~13 min release, 2026-09-26). It now runs in a bounded
+// pool with the SAME coverage: each child's output is captured and printed on completion, the source-
+// mutation check runs over the whole batch, and any mutation re-runs the suite serially so the mutating
+// test is still attributed exactly. Tests with shared heavy state stay serial. HARDENING_CONCURRENCY=1
+// restores the fully serial run.
+const ALL_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.HARDENING_CONCURRENCY || Math.max(1, Math.min(4, os.cpus().length - 2)))));
+const SERIAL_ONLY = new Set(["test_engine_release_train.mjs", "test_treatment_fixture_render.mjs"]);
+function runOneAsync(name) {
+  const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);
+  const started = performance.now();
+  return new Promise(resolve => {
+    const child = spawn(process.execPath, [file, ...testArgs(name)], {cwd: ROOT, env: {...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1"}, windowsHide: true, shell: false});
+    let output = "", timedOut = false;
+    child.stdout.on("data", chunk => { output += chunk; });
+    child.stderr.on("data", chunk => { output += chunk; });
+    const timer = setTimeout(() => { timedOut = true; child.kill("SIGTERM"); }, timeoutFor(name));
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      const seconds = (performance.now() - started) / 1000, status = timedOut ? 1 : Number.isInteger(code) ? code : 1;
+      process.stdout.write(output);
+      console.log(`${status === 0 ? "PASS" : "FAIL"} ${name} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
+      resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: timedOut ? "timeout" : null, mutation: null});
+    });
+    child.on("error", error => { clearTimeout(timer); resolve({name, round: null, seconds: (performance.now() - started) / 1000, status: 1, timedOut: false, signal: null, error: error.message, mutation: null}); });
+  });
+}
+async function runAllParallel(names) {
+  const beforeStatus = repositoryStatus(), parallel = names.filter(name => !SERIAL_ONLY.has(path.basename(name))), serial = names.filter(name => SERIAL_ONLY.has(path.basename(name)));
+  console.log(`HARDENING_PARALLEL concurrency=${ALL_CONCURRENCY} parallel=${parallel.length} serial=${serial.length}`);
+  const rows = [];
+  let next = 0;
+  await Promise.all(Array.from({length: Math.min(ALL_CONCURRENCY, parallel.length)}, async () => { while (next < parallel.length) rows.push(await runOneAsync(parallel[next++])); }));
+  const batchStatus = repositoryStatus();
+  if (batchStatus !== beforeStatus) {
+    console.error(`HARDENING_PARALLEL source mutation detected; re-running serially to attribute the mutating test
+${batchStatus}`);
+    const serialRows = [];
+    for (const name of names) { const row = runOne(name); serialRows.push(row); if (row.mutation) break; }
+    // Fail closed even when the serial re-run cannot reproduce the mutation (the tree is already dirty).
+    if (!serialRows.some(row => row.mutation)) serialRows.push({name: "parallel-batch", round: null, seconds: 0, status: 1, timedOut: false, signal: null, error: `parallel batch mutated repository source: ${batchStatus}`, mutation: batchStatus});
+    return serialRows;
+  }
+  for (const name of serial) { const row = runOne(name); rows.push(row); if (row.mutation) break; }
+  return rows;
+}
+
 let plan;
 let skippedLive = [];
 if (mode === "all") {
@@ -196,6 +243,8 @@ if (mode === "stress") {
     }
     if (results.at(-1)?.mutation) break;
   }
+} else if (mode === "all" && ALL_CONCURRENCY > 1) {
+  results.push(...await runAllParallel(plan));
 } else {
   for (const name of plan) {
     const row = runOne(name);
