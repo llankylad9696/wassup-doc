@@ -133,7 +133,11 @@ export function publishJobRevision({root = process.cwd(), jobId, episode, revisi
   if (!/^[a-z0-9][a-z0-9_-]{2,80}$/i.test(String(jobId || ""))) throw new Error("jobId must be a stable filesystem-safe identifier");
   if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("revision must be a positive integer");
   if (typeof reason !== "string" || !reason.trim() || reason.trim().length > 1000) throw new Error("revision reason is required (maximum 1000 characters)");
-  const jobs = path.join(root, "production", "jobs"), active = path.join(jobs, jobId), activeFile = path.join(active, "job.json");
+  // A job directory may be named differently from its manifest jobId (inbox contract); find it by jobId.
+  const jobs = path.join(root, "production", "jobs");
+  const matches = fs.existsSync(jobs) ? fs.readdirSync(jobs, {withFileTypes: true}).filter(entry => entry.isDirectory() && !entry.name.startsWith(".")).map(entry => path.join(jobs, entry.name)).filter(dir => { try { return JSON.parse(fs.readFileSync(path.join(dir, "job.json"), "utf8")).jobId === jobId; } catch { return false; } }) : [];
+  if (matches.length > 1) throw new Error(`more than one active job directory claims jobId ${jobId}`);
+  const active = matches[0] || path.join(jobs, jobId), activeFile = path.join(active, "job.json");
   if (!fs.existsSync(activeFile)) throw new Error(`active job does not exist: ${jobId}`);
   const current = JSON.parse(fs.readFileSync(activeFile, "utf8"));
   if (current.jobId !== jobId || !episode || !current.episode || String(episode).toUpperCase() !== String(current.episode).toUpperCase() || current.state?.status === "completed") throw new Error("revision target must be the matching in-flight active job and episode");
