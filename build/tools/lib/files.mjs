@@ -4,6 +4,20 @@ import crypto from "node:crypto";
 
 export const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 
+// Windows refuses a rename (EPERM/EACCES/EBUSY) while another process or an AV/indexer scan briefly holds
+// the destination or temp file open. That is transient: retry with short backoff instead of failing a
+// stage (Video 1's S02 cursor refresh died on exactly this, 2026-09-26). Other errors fail immediately.
+const TRANSIENT_RENAME = new Set(["EPERM", "EACCES", "EBUSY"]);
+export function renameWithRetry(from, to, {attempts = 8, baseDelayMs = 25} = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try { fs.renameSync(from, to); return; }
+    catch (error) {
+      if (!TRANSIENT_RENAME.has(error?.code) || attempt >= attempts) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, baseDelayMs * 2 ** (attempt - 1));
+    }
+  }
+}
+
 export function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   // FIX (2026-07-29): the tmp path used to be `${file}.${process.pid}.tmp` -- unique per PROCESS,
@@ -17,7 +31,7 @@ export function writeJson(file, value) {
   // per call means no two writes ever contend for the same path, regardless of timing.
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(tmp, file);
+  renameWithRetry(tmp, file);
 }
 
 export function safeName(value) {

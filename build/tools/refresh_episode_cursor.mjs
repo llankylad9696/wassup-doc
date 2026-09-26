@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Cursor is deliberately a projection of recovery_resolver, never a second pipeline inference.
 import { createHash } from "node:crypto";
+import {renameWithRetry} from "./lib/files.mjs";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { episodeFrom, readStageJournal } from "./lib/stage_journal.mjs";
@@ -28,7 +29,7 @@ if (!episode) {
   if (!process.argv.includes("--dry-run")) {
     const out = resolve(root, "build/episode_cursor.json"), tmp = `${out}.${process.pid}.tmp`;
     writeFileSync(tmp, `${JSON.stringify(idle, null, 2)}\n`);
-    renameSync(tmp, out);
+    renameWithRetry(tmp, out);
   }
   console.log("cursor idle: no active job, reservation, or authoritative episode");
   if (process.argv.includes("--json")) console.log(JSON.stringify(idle, null, 2));
@@ -52,6 +53,6 @@ const doc = {
   contextFiles: { startup: map.resumeReadOrder || [], requiredNow: stage?.evidence || [] },
   nextAction: current ? `${current.id}: ${current.reason}` : "Episode has no incomplete canonical stage.",
 };
-if (!process.argv.includes("--dry-run")) { const out=resolve(root,"build/episode_cursor.json"), tmp=`${out}.${process.pid}.tmp`;writeFileSync(tmp,`${JSON.stringify(doc,null,2)}\n`);renameSync(tmp,out); }
+if (!process.argv.includes("--dry-run")) { const out=resolve(root,"build/episode_cursor.json"), tmp=`${out}.${process.pid}.${Date.now()}.tmp`;writeFileSync(tmp,`${JSON.stringify(doc,null,2)}\n`);renameWithRetry(tmp,out); }
 console.log(`cursor ${episode}: last=${prior?.id || "none"}; next=${current?.id || "none"} (${current?.state || "COMPLETE"})`);
 if (process.argv.includes("--json")) console.log(JSON.stringify(doc,null,2));

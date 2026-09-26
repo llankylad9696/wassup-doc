@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {ownerProcessAlive, supervisorLeaseLive, statusEntries} from "./lib/channel_runtime_state.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-sync-liveness-"));
 try {
@@ -36,6 +37,17 @@ try {
   const pending = entries => entries.find(item => item.path === "production/inbox/job.rev-1/job.json");
   assert.equal(pending(statusEntries(repo)).runtime, false, "the old channel policy alone treats the inbox revision as dirty");
   assert.equal(pending(statusEntries(repo, {incomingRuntimePatterns: ["production/inbox/*/**"]})).runtime, true, "the incoming release policy classifies it as runtime");
+  // A transient Windows rename lock (EPERM) is retried; a persistent or non-transient error still fails.
+  {
+    const real = fs.renameSync, from = path.join(dir, "cursor.tmp"), to = path.join(dir, "cursor.json");
+    let failures = 2;
+    fs.writeFileSync(from, "{}");
+    fs.renameSync = (...args) => { if (failures-- > 0) throw Object.assign(new Error("locked"), {code: "EPERM"}); return real(...args); };
+    try { renameWithRetry(from, to, {baseDelayMs: 1}); } finally { fs.renameSync = real; }
+    assert.equal(fs.existsSync(to), true, "a transient EPERM rename lock is retried");
+    fs.renameSync = () => { throw Object.assign(new Error("gone"), {code: "ENOENT"}); };
+    try { assert.throws(() => renameWithRetry(from, to, {baseDelayMs: 1}), /gone/, "a non-transient rename error is not retried"); } finally { fs.renameSync = real; }
+  }
 } finally {
   fs.rmSync(dir, {recursive: true, force: true});
 }

@@ -3,7 +3,7 @@ import {isDeepStrictEqual} from "node:util";
 import {hashPath, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import {safeName} from "./files.mjs";
+import {safeName, renameWithRetry} from "./files.mjs";
 import { commandFor, resolveRecovery, RecoveryState } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
 import { consumeThenEvict, ensureDiskBudget, loadDiskBudgetConfig, recipeAwareHashStatus, recordDiskBudgetLedger } from "./disk_budget.mjs";
@@ -1314,7 +1314,7 @@ const atomicJson = (file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file);
 };
 
 // Rebind the exact targeted-source review frontier to the current projected candidate batch.
@@ -2067,7 +2067,7 @@ export function validateArtifactProposal({root,task,result}) {
   for (const artifact of proposal.artifacts) atomicText(path.join(root,artifact.path),artifact.content);
   return {ok:true};
 }
-function atomicText(file,value) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,value); fs.renameSync(tmp,file); }
+function atomicText(file,value) { fs.mkdirSync(path.dirname(file),{recursive:true}); const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,value); renameWithRetry(tmp,file); }
 // Generic package exit codes have no canonical provider-retry evidence path. Stage-runner
 // failures record an exit/error but no provider-specific authority, so they fail closed.
 const PROCESS_CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV"]);
