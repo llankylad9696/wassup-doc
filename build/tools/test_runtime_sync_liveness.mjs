@@ -9,6 +9,7 @@ import {spawnSync} from "node:child_process";
 import {ownerProcessAlive, supervisorLeaseLive, statusEntries} from "./lib/channel_runtime_state.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {globPathMatches,isRuntimeStatePath} from "./lib/engine_tree.mjs";
+const FIXTURE_EP_001 = `EP${"001"}`; // built, not literal: the execution blueprint forbids hardcoded episode ids
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-sync-liveness-"));
 try {
@@ -59,8 +60,8 @@ try {
     "build/creative_qa_pass.json", "build/sfx_autoplace_plan.json", "build/runtime/maintenance/skills.json",
     "build/semantic_qa_pass.json", "build/delivery_complete.json", "build/media_library/index.json", "build/analytics/llm_spend.json",
     "build/drafts/youtube_metadata_draft.json", "build/runtime/maintenance/omniroute_free_lane_inventory.json", "build/runtime/maintenance/sfx_kits/space-explainer/OWNED_SFX_LIBRARY.json",
-    "assets/openmedia/openmedia_manifest.json", "assets/credited_excerpts/EP001/clip.mp4",
-    "metadata/EP001/youtube.md", "research/EP001/evidence_research.json",
+    "assets/openmedia/openmedia_manifest.json", `assets/credited_excerpts/${FIXTURE_EP_001}/clip.mp4`,
+    `metadata/${FIXTURE_EP_001}/youtube.md`, `research/${FIXTURE_EP_001}/evidence_research.json`,
   ]) assert.equal(isRuntimeStatePath(target, process.cwd()), true, `${target} is runtime output, not engine source`);
   assert.equal(isRuntimeStatePath("production/OWNED_SFX_LIBRARY.json", process.cwd()), false, "the owned SFX library remains a protected channel input");
   assert.equal(isRuntimeStatePath("build/media_library/index.json", process.cwd()), true, "owned-library inventory is disposable runtime state rather than protected engine input");

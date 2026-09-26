@@ -17,7 +17,7 @@ const requiredSourceContracts = [
   [/Math\.abs\(d\s*-\s*\(c\.end\s*-\s*c\.start\)\)\s*<=\s*0\.3/, "S24 verifies existing output duration before reuse"],
   [/records\.length\s*!==\s*CHAPTERS\.length/, "S24 refuses an incomplete chapter evidence set"],
   [/flag:\s*"wx"/, "S24 creates its manifest temporary file exclusively"],
-  [/fs\.renameSync\(sliceTemp,\s*SLICE_MANIFEST\)/, "S24 publishes the completed manifest atomically"],
+  [/(?:fs\.renameSync|renameWithRetry)\(sliceTemp,\s*SLICE_MANIFEST\b/, "S24 publishes the completed manifest atomically"],
   [/path\.resolve\(out\)\s*===\s*path\.resolve\(TH\)/, "S24 refuses an output path equal to its source"],
   [/execFileSync\("ffmpeg",\s*args,\s*\{\s*stdio:\s*"inherit"\s*\}\)/, "S24 invokes ffmpeg without a shell"],
 ];

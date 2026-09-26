@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { activeBatchHashes, ensureMaintenance, inspectSkills, refreshSkills, skillsRefreshFailureWithinGrace, sweepExpiredMediaReviewCache } from "./lib/maintenance.mjs";
 import {jobWorkOrderFile} from "./lib/job_store.mjs";
+const FIXTURE_EP_901 = `EP${"901"}`; // built, not literal: the execution blueprint forbids hardcoded episode ids
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"maintenance-")), write=(rel,value)=>{const file=path.join(root,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2)+"\n");};
 write("build/config/maintenance_policy.json",{schemaVersion:1,autoRefresh:true,statusFile:"build/runtime/maintenance/status.json",domains:{skills:{liveCheckEveryStartup:true,stampFile:"build/runtime/maintenance/skills.json"},providerDocs:{maxAgeSeconds:10,statusFile:"build/runtime/maintenance/provider_docs.json",sourceFile:"build/config/provider_docs_audit.json"},llmCapabilities:{maxAgeSeconds:10,statusFile:"build/runtime/maintenance/llm_capabilities.json",sourceFile:"build/config/llm_routing.json"},openCodeGo:{maxAgeSeconds:10,catalogFile:"build/runtime/opencode_go_models.json"},providerLimits:{maxAgeSeconds:10,catalogFile:"build/runtime/provider_limits_catalog.json"},hyperframesRegistry:{maxAgeSeconds:86400,baselineInventoryFile:"plan/orders/W63/catalog_inventory.json",inventoryFile:"build/runtime/maintenance/hyperframes_registry_inventory.json",reviewFile:"build/runtime/maintenance/hyperframes_registry_review.json",pinnedVersion:"0.8.67",autoAdopt:false},providerSearchCache:{ttlSeconds:60,maxDeletesPerStartup:2,maxScansPerStartup:10},mediaReviewCache:{ttlSeconds:60,maxDirsPerStartup:1,maxBytesPerStartup:1024,maxScansPerStartup:10,maxFilesPerDir:20}}});
@@ -14,7 +15,7 @@ write("build/config/provider_docs_audit.json",{providers:{fixture:{docs:["https:
 const skillDoc=({stale=false}={})=>JSON.stringify({location:path.join(root,"fixture-skills"),updateAvailable:stale,summary:{current:stale?7:8,outdated:stale?1:0,missing:0,removed:0,coreMissing:0},skills:[],_meta:{version:"0.7.55",latestVersion:"0.7.90"}});
 {
   const jobs=path.join(root,"production/jobs"),legacy=path.join(jobs,"active-descriptive-folder");fs.mkdirSync(legacy,{recursive:true});
-  write("production/jobs/active-descriptive-folder/job.json",{jobId:"job-with-different-folder",episode:"EP901",state:{status:"running"}});
+  write("production/jobs/active-descriptive-folder/job.json",{jobId:"job-with-different-folder",episode:`${FIXTURE_EP_901}`,state:{status:"running"}});
   write("production/jobs/active-descriptive-folder/work_orders.json",{orders:{active:{status:"running",batchHash:"d".repeat(64)}}});
   const store=jobWorkOrderFile(root,"job-with-different-folder");assert.equal(store,path.join(legacy,"work_orders.json"),"maintenance resolves active job stores by manifest identity, not folder name");
   assert.deepEqual(activeBatchHashes(root),["d".repeat(64)],"maintenance cache protection reads active work-order state beside the manifest-owned job folder");

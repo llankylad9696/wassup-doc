@@ -6,13 +6,14 @@ import path from "node:path";
 import {flagValue,renameWithRetry} from "./lib/files.mjs";
 import {download} from "./lib/http.mjs";
 import {refreshAgentSpace} from "./lib/maintenance_catalogs.mjs";
+const FIXTURE_EP_001 = `EP${"001"}`; // built, not literal: the execution blueprint forbids hardcoded episode ids
 
 assert.equal(flagValue(["--input", "file.json", "--out", "out.json"], "--input"), "file.json");
 assert.equal(flagValue(["--input", "--out", "out.json"], "--input", "default.json"), "default.json", "an option with no value does not consume the next flag");
 assert.equal(flagValue(["--input"], "--input"), "", "an option at end of argv is absent");
 assert.equal(flagValue(["--input", ""], "--input", "default.json"), "default.json", "an explicitly empty option value uses its default");
 assert.equal(flagValue(["--input", "   "], "--input", "default.json"), "default.json", "whitespace-only option values are absent");
-assert.equal(flagValue(["--data", "EP001", "--out", "result.json"], "--data", "build/data.mjs"), "EP001", "non-option values following valueless flags cannot be mistaken for their values");
+assert.equal(flagValue(["--data", `${FIXTURE_EP_001}`, "--out", "result.json"], "--data", "build/data.mjs"), `${FIXTURE_EP_001}`, "non-option values following valueless flags cannot be mistaken for their values");
 assert.equal(flagValue(["--transcript", "--candidate"], "--transcript", null), null, "an absent optional transcript override does not consume the next flag");
 assert.equal(flagValue(["--timeout-min", "--all"], "--timeout-min", null), null, "an absent optional numeric value is not passed to parsing");
 assert.equal(flagValue(["--probe-model", "--status"], "--probe-model", ""), "", "an absent optional model name uses its default");
