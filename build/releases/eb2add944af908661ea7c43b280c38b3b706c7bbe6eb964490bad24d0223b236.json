@@ -1,0 +1,2683 @@
+{
+  "schemaVersion": 2,
+  "status": "passed",
+  "commit": "c19972aaabbb0a7bb96f00e4c1d36fd2cb601152",
+  "sourceCommit": "c19972aaabbb0a7bb96f00e4c1d36fd2cb601152",
+  "generatedAt": "2026-09-26T06:55:57.424Z",
+  "engineTreeHash": "eb2add944af908661ea7c43b280c38b3b706c7bbe6eb964490bad24d0223b236",
+  "engineTreeAlgorithm": "sha256(git-tree-content-v1)",
+  "protectedFiles": {
+    ".gitattributes": "fe3610daab5842eb1fcec7be7de92274992dd47d4736d8bdcc8957daf72a61ab",
+    "build/tools/maintenance_daily.mjs": "08d08d963359122083c7c15aaa3b8332112a8f0325a51d2a2e224e8e4499b0e7",
+    "build/tools/lib/maintenance_routes.mjs": "0f950e7eb4c535b70c6efdad61a785837a8e5e88d6d0d0395645dfaa82004761",
+    "package.json": "7885e3a20042d030ea6732392ae1b8c02f322393045a87541fc9dc748952c429",
+    "package-lock.json": "747d70d032f85555010923ae95fab5498ea804f458a8a1cca42a6bb49ad7ff6f",
+    "build/tools/lib/delivery_integrity.mjs": "8dbc9475b7d2e8c8966bd1ec40922300664fac8ad32d38e7d8951349108efa15",
+    "AGENTS.md": "3ada209a15e7fa3b27631714c8de00c7039c962b0cf72bdbfa22620b695b0395",
+    "CLAUDE.md": "210259438ed5343b265bfbb395abd3826f8f6c60c9b96b335b2af033f0c92979",
+    "PRODUCTION_MASTER.md": "996b92fa833c5eae4bf8de933b8f69218ae002ccfbafe905b7651cdb1a002007",
+    "frame.md": "77de9df276efaa911eb8ed94b9192003dca2b6c6d55ffe09a71917e4098e596a",
+    "SESSION_START_PROMPT.md": "eb01a0a3b72cf6323d3715c92374646c0ddb5e2e1ca0cbcc1a1b81487b2f96fd",
+    "BRIEF.md": "7c9ce490928781527497e11e0808c56d93d9ac5de9bdcd8eb17982601f1e29a2",
+    "RUN_FAILURE_PLAYBOOK.md": "06054598444d95084e2b2b3f6501e5bd3913cf3500794573928c10905322fb8d",
+    "SCRIPT_RESEARCH_CONTRACT.md": "635c97883c1070ece02c5a989a1b4ba6294754ce976abb24ef80e2b5e14fe0fd",
+    "CAPABILITIES_FOR_CLAUDE.md": "e7a8727974150a8150c68a3cb65d6d4474e67c7359bd32292f9a3e800e8b0fa3",
+    "STORYBOARD_WORKFLOW.md": "3a2037c562ea3df9fb699a63df7183a1a24e3d3683a6b83fafb5238a79ce57b6",
+    "build/approved_designed_assets.json": "3ff5f36c9d4b232659ddd88f4d22f3f01d313884e5a22190bda7a07a235333fa",
+    "build/tools/lib/gate_integrity.mjs": "93f4dba2dad070bef6d801e89d5b14317b571c350fe4ed39b2f6924ab0bda796",
+    "build/tools/lib/build_delegation.mjs": "4e5fd2b45f32c0a7bb892b24aeb24d315f4813b1804cd387547ae52fd12b50f8",
+    "build/tools/test_build_delegation.mjs": "6b19ed76c5e525f2cdb8a8f10c5ba540d0d5e4e64507da5c7422615a0e0da278",
+    "build/config/engine_tree_policy.json": "f76876639d8ca3f6a12cbfdf8770555754de84955143aa579d286203d59de1bc",
+    "build/config/engine_release_policy.json": "e268e795f7e5063c41c14dd80684e6642fb0347e9b9cd47b71dd94576aecea4a",
+    "build/config/affected_tests.json": "ebe274b04a1601d894843cc860cf49e8f8dbb779d0eaefea148fd5a993d8f546",
+    "build/tools/lib/engine_tree.mjs": "aec64201e4daa34284e08f7fe28483aecd4a93466662c426113316c3080df247",
+    "build/tools/lib/channel_runtime_state.mjs": "207d23a383644f289871f43012e51ebf5dbf3bcf8b90325980147d0b507c12ad",
+    "build/tools/protected_validation_evidence.mjs": "efd2b2c7382c01cfce919cdcf3f340e36a086bdd4e18a65440cd7c80084a5790",
+    "build/tools/engine_release.mjs": "b903ab8998452596f412ed2b08d3de6af8c5be745746d10eb528e504852273ae",
+    "build/tools/affected_tests.mjs": "672680dc031d9c7dff003314cd8a9356455ee11aa8afc147b2c79f4e5ba9073f",
+    "build/tools/test_engine_release_train.mjs": "be28f0fbff444dab9cca072e3ae5db705e479303b4a8e4b92b0381e46277ef93",
+    "build/tools/test_runtime_sync_liveness.mjs": "ca74ee3c4bc84a3f059adbea74f2786e2037ad890b91d92cca529be20fe738b3",
+    "build/config/worker_orchestration.json": "689ff4f0569507e1c2478e6f5b47b64fdc9df6076265863668cda7fa1e17f03b",
+    "build/config/omniroute_free_lane_sources.json": "69eb2147c9a92cbfe56c69570a08ee44bfa76f3dc98243f2ae14318e8afef6a5",
+    "build/tools/lib/model_worker_pool.mjs": "08b0d0b4edd6c11e03e1110f62b899b21b1a16ed5f53600620c3b3730a2aeca4",
+    "build/tools/lib/worker_scheduler.mjs": "86fe40b24687871ed9a393276c2cb5b36790d2a232f7e684952bedc4bfa4cc76",
+    "build/tools/test_worker_orchestration.mjs": "656096daf4ade8bc9e71aaf69fb98f12d909702c6b26b759c6dd7a91f4bdbebb",
+    "build/tools/lib/ox_engineering_writer.mjs": "2df8d6fbc47611e3ed5fafd641678ea63d273d2eb250753f33dbe7227412ba08",
+    "build/tools/test_ox_engineering_writer.mjs": "450d44c1b6bf6648df43aee7b7709c9657ee32dfc8331b5bf79835ee6135c4c9",
+    "build/tools/lib/work_orders.mjs": "b67c060ee98862f19c2a4acd502aac78706e01bbe36e562c5c69917cde90508f",
+    "build/tools/test_work_orders.mjs": "b450c323ebb04735baa3978525fd0f2e0a3c29b5a9ac70871b3d39739d7b98f1",
+    "build/tools/episode_diagnosis_bridge.mjs": "7174c1b443fee6c0063208a6052642b9faec0e2a4353c6cb242451fab31f069d",
+    "build/tools/episode_worker_bridge.mjs": "24b679060a61f723040677afa71de2ca9dd05957debc5b72a15aa49666f91ecc",
+    "build/tools/test_episode_worker_boundary.mjs": "e2f71bd67601bf516da4a653be7c22cc6de98dfb57eb1dbda345dbffce90fa81",
+    "build/config/maintenance_policy.json": "200650acf5796e840048ba5a48a76dad9250498be05140cf1a305e2f3e459a07",
+    "build/schemas/maintenance_policy.schema.json": "0ff6525ebdc28971dfe9a01eef56e40c9161d2fa3c7946c9921a59a456a53919",
+    "build/tools/lib/maintenance.mjs": "3e06853902beed05ffa1b1ec2c80bc5e5a37c5bf6024a7a737b9ec9a802e0fd7",
+    "build/tools/test_maintenance.mjs": "83204ecdd7ca158771f1f295ab0fe43f1933317d8125d2f9cdaa6a6ca1e7b67e",
+    "build/tools/lib/capability_lease.mjs": "15eafccf42dc02e48545061961a511c3ee18cd792dede6cb04bd4796b56f00b7",
+    "build/tools/lib/episode_arbitration.mjs": "8f65f51f9504121192f190d8da9f4c967e393131fc19a24e60ee71e7c5d4f047",
+    "build/tools/test_w82_leases.mjs": "4b5f12b947d34867e7f9edc00d6d5a97662ec2e7db4a5d123541c14c6f4774a9",
+    "build/config/media_toolchain.json": "6f3de829948483b2a95383e565207e3f1c79aae6d861d42bd9a30d4e1beabded",
+    "build/tools/lib/media_toolchain.mjs": "ba22af26e48a316f81ab4398c7dfcd7d5c5c58ebcd91b3cb7a0a74ba8f6a7ba4",
+    "build/tools/test_media_toolchain.mjs": "0cd6dd8e9ba4174d48b576409a92e950c82989604419c75c0d3c38ccfb96db31",
+    "build/config/provider_rate_limits.json": "5930aa1a958ae8fffa6ec147350bd60e26c43fbba825d2a802948a7ae46d18c8",
+    "build/tools/lib/provider_rate_limits.mjs": "290a134df70d9babfeeb2985aaacfdecd414ceebbadb37330f47f88b2ea6384f",
+    "build/tools/test_provider_rate_limits.mjs": "7b36a8a150f9e3526cf38d9576675889975d049b74d91d272edb61733ecc168a",
+    "build/tools/lib/recovery_resolver.mjs": "e3ac8ad550742d2e8ed12027ff8269daadc082ebe3ea68affa7bf8f36f6727be",
+    "build/tools/resume_episode.mjs": "99cafeebd6611e4f6f8fbeb308697e627dc05ca56e006704527a5e8593a75ef8",
+    "build/tools/test_recovery_resume.mjs": "f59442c383121e0201ce951232a3e405e8b8f12ec00468a16f82ba1a12af4892",
+    "build/tools/autopilot.mjs": "e2279f8d7ecfb3ecd6202eb50955be0b60b6e0cafe53e15cdca9b0e830894e31",
+    "build/tools/lib/autopilot_supervisor.mjs": "e9c60d8ecf4ab0d7c84a98de26e68daf6b374eec9bf57c0d898bf8d47e5269ce",
+    "build/tools/lib/stage_input_fingerprint.mjs": "dfb5b42896a6d5d42b6f650a919fd8645e5d5c156a0fc1ee0560f04075089140",
+    "build/tools/test_autopilot_supervisor.mjs": "5f44acd0674d7d1e9498341fc3f6781ea9318a5bf6d25f94b9cfce0e81b61e14",
+    "build/tools/test_stage_input_fingerprint.mjs": "541a501a65d735c2e91853ea05a392885bcce982c4384b562b6b76428aae97cb",
+    "build/tools/test_explicit_episode_reservation.mjs": "b33fd663792becc4e8f452594ed00438810716e43584e87a7a9fe3f2e8b93dd7",
+    "build/config/autonomous_recovery.json": "f82ffeff0e77ab8d0be7ac907078368b58c2f04ca1a2c3c2edaf6f8c9dd2297c",
+    "build/tools/lib/repair_brief.mjs": "bb42bc86ba29814d54a257e92016c133e02572b4c80e3fea925356800401b915",
+    "build/tools/lib/assemblyai_language.mjs": "55ca394421c5ead2993a55614ab29cc5b5535ee95a0cf887a419d76523cd93b6",
+    "build/tools/lib/invocation_log.mjs": "dd79828bd62b26fb3a224c1f73be794d98af29c07ad169c23375f47a2dca192c",
+    "build/tools/lib/action_intent.mjs": "781345da6308fab83ac0385660f2b902932f694e63378f8cf2c9758d039ae12d",
+    "build/tools/lib/review.mjs": "579b88ad3cded24684b83baa3d09ee98b66ed79cadf5f1d4a749ed44c12b0a9d",
+    "build/config/media_review_policy.json": "6d3e99ef2b7bcebcd8fedcf351340d901eba8b99e58984067b2220d5f67875fe",
+    "build/config/provider_capabilities.json": "58b10088bc7184071b9c3eef1c0a48e73ce3f52f9321b1a2a130f2908bbc5573",
+    "build/tools/lib/review_schema.mjs": "b6d71915778863f50dfce5a485252237b5146e15e20bac4aed72771d210a1c6d",
+    "build/tools/lib/selection_graph.mjs": "9b55e54f4cb9b3387bca1246bf8a34e507400a5688f4d2adf8b0da979f7b3205",
+    "build/tools/lib/selection_identity.mjs": "92f37ba295ff13838bb2b28832e1ab4f0ccc825afc9cef58e56067e7402bca74",
+    "build/tools/lib/editorial_scenes.mjs": "3ba1a6c728235a74a204d69b6108ce1052a9b3ca903f5d343c7f10cb7a300500",
+    "build/tools/lib/render_input.mjs": "c258c468215261d71f50fde6c0cb3b0c7d192e193f5c21955debe7545307e3ad",
+    "build/tools/lib/render_input_producer.mjs": "f2f68eb9722b93b3d83bdf4c4ef668c681d7169b0d7f75955ee952e2f3c6f8d2",
+    "build/tools/lib/timestamp_resolver.mjs": "b1bc9dd3a48479dfbf1fbc21cf48607d69f626de39b18c54c17789a9e453317c",
+    "build/tools/lib/legacy_data_serializer.mjs": "6924dee92d2440ad373658638e9ff47012cb37447085df2d23d85f45917a359a",
+    "build/tools/lib/item_structure.mjs": "2d4a1e529ae9df6fbc35ddf129ea2e1296c616d8e0cde6144609a10251a26025",
+    "build/tools/lib/review_frontier.mjs": "521ef58ad28510715048501441d62e74621f7bb2663be0a4879ab848795ea027",
+    "build/tools/lib/terminal_review_recovery.mjs": "e3d7a77c3af5066f276b2dab19fcf42d4b0e6ced2c961d301c639b1f1816c439",
+    "build/tools/test_terminal_review_recovery.mjs": "43e0d8da55597086df2f335b5ae9725e0520f9292533818d33f7f946547fc934",
+    "build/tools/lib/terminal_assignment.mjs": "c9bb63aa25f241d39777706998b3aa22e947d23d0e3a899f0937d6027a6f117e",
+    "build/tools/test_terminal_assignment.mjs": "4e32c3aa0e25c3992bfe85afadd548755ea85f6063e18c72fd3b0e7c8baa830b",
+    "build/tools/lib/candidate_eligibility.mjs": "57a9e3848f8b3eab1930dbd504ee6a8289bff9459cd7d2969bbb404f506e7be3",
+    "build/tools/lib/media_role.mjs": "ff0e73ebf31bfd134e5ee3d50fe920ac257b7aeb92aaf98f43fe61e6cd1e4d2b",
+    "build/tools/lib/lexical_normalization.mjs": "92e0211b90e192f2a76ed73732c3b8542357c917b2ad8c8d1d207600216d159b",
+    "build/tools/lib/relevance_derivation.mjs": "1d63dfe2bad81b5306e194c6a5a16a8175dc514c39023a323e83bf144002b154",
+    "build/tools/lib/lexical/en.mjs": "033902fe0da37e60cab5e4e583535aa602f488e9c8276ba8dc7dc2660f7bb812",
+    "build/tools/lib/media_review_ledger.mjs": "4efdf4b609d1497de4639863e2abdee4b9074a91abbb0cc717f0046493fb24d8",
+    "build/tools/lib/channel_framing.mjs": "66482587c2f6972cadfc649dd5d2fa4f1a072e1eb9328396e9a162e7e8afffb2",
+    "build/tools/lib/sourcing_policy.mjs": "85931dcb3cad1093c03935913c95c54dbe89c2b511a874b9774ad1c5149441f2",
+    "build/tools/lib/source_query_contract.mjs": "162648ed326746106b05d4666f71af03da86573b5960b66d70ce16363430f421",
+    "build/tools/lib/provider_essentiality.mjs": "7c253c8891a4f096ee3f6f40e74d2dcbadf77fcd8e2d8d96a8452a6a4f667d2c",
+    "build/tools/lib/render_fingerprint.mjs": "55d50ab3f661444e4ddf50ed9523045fae2ccb68b267256f6955709f3e479ce2",
+    "build/tools/lib/audio_timeline.mjs": "bab26ed35ee5df61f0155d92fbe42f682f32eb76b6db3825caa41bbbd41b20d3",
+    "build/tools/lib/episode_mode.mjs": "bf2dba7bb92e9d7430aff6e11b0d4b7ce23ad3379d76351a2c2a84805ebe8d5e",
+    "build/tools/state.mjs": "1eb7306f521f59b3c44572c1b55bcbffd897a7cde80a47d8dc982a4bde7bcf56",
+    "build/tools/final_acceptance.mjs": "9b62f6586d34eb3934fcc6a7aab4265f3d2ef8c0903a75028288e48a5b722411",
+    "build/tools/lib/handoff_guard.mjs": "0c7232ea0afd4cdcb8bcceb366d0676146c7739c2fb2645f18f8af238196209f",
+    "build/tools/verify_handoff_authorization.mjs": "f87bb9c93b647ca2954abc80819723e5256afdb7e335c86e8a979e374d6b4985",
+    "build/tools/production_mode.mjs": "e753cec9fe705807fe2bf51a3999b94e3b97198a3a0e6003719d1538b6bf825d",
+    "build/tools/lib/stage_journal.mjs": "3bb93eccc242d188641aebe3956718add36f59d649daa0596f9cece499254fb9",
+    "build/tools/lib/stage_context.mjs": "a3053379dbe65da4452b3763890124f98be0a78c46c7a7b43ea7dd62417439fb",
+    "build/tools/stage_runner.mjs": "d816ef2d068762f2a0a8476234a8f5d08aba51f348139f2f0813783cba149703",
+    "build/tools/stage_status.mjs": "9ffc981a8cdb850c828349cab655dd69367497683e5d18a53504461ae74671de",
+    "build/tools/run_episode.mjs": "6a9da92374a5e14326dd7f70c21863104f23c10f0ec126da0a0970626eee2f14",
+    "build/tools/delivery_verify.mjs": "028c1345b449fcd42baa6726ff53d3772f9b73176720cf30ddae0ee35d4f961b",
+    "build/tools/run_summary_router.mjs": "526041abda49d10f2fa0ad65d650f05f18b132a39561d0174dbf04b3206d6498",
+    "build/tools/delivery_finalize.mjs": "40505e5bd906c8da921f5d939d532d14bebc0a3776339dd932813df0f7ce6fb1",
+    "build/tools/project_close.mjs": "5bb04e474a8ce02c77682056732ff75c78406184031fe71ab30c12f49ff54108",
+    "build/tools/reset_episode.mjs": "a0e82fd987c48c7b2a06c419639506c7319f3c7d29c1f4975032a4aafd7fcdbe",
+    "build/tools/prepare_concat.mjs": "ddacd1630e5f72eb1755a0ca3381bf716b9f38b5dafa3b7ea4e555043166cad7",
+    "build/tools/verify_final_media.mjs": "43f937f60af58750f32439c6115045ee952285f1d5ed5cd7d8826d6d89b84a36",
+    "build/tools/mix_final_audio.mjs": "6f92051e9ef2c01527fc6579f02030cd78e78b87c18fd1d86daeeea3545d1293",
+    "build/tools/lib/clip_use_decision.mjs": "b1307df18cdc28fb4cfa0c2e8ad3e05bce05ccadad8873dbab852fad963f179a",
+    "build/tools/lib/clip_credit_binding.mjs": "da6b8337d75b0a2b0e8d024035fe9e6015399081b0b9e42c3f5a3c70efdf245b",
+    "build/tools/lib/sot_phase_b.mjs": "d83fac82ff41843e92ea3686e25eae569b3d90c121e498566eb2223bb1c8dc16",
+    "build/final_concat.sh": "2b69bdce9babda43962f81690a522f6cf6241aae7527bb8329bc30118579fa8f",
+    "build/tools/media_census.mjs": "779451c62ec7a4f91e7af922e3a3ca1fc98db427bc3e3d7d742210b4bb861179",
+    "build/tools/storyboard_cycle.mjs": "ac5d09b5421783fc4a2a6948d45bb151b917cf28667003f8d85221262cacaba5",
+    "build/tools/compile_storyboard.mjs": "4e0975e923c56b7cea3b3ad42a86af49792497c1c10fd6ed55a31d7b31a4e07c",
+    "build/tools/validate_media_plan.mjs": "72b9ba7f4629d478819794509e51c28f5a69f2bb10457a71dec07b94418b33f8",
+    "build/tools/validate_music_plan.mjs": "c15c2a63f628128ad058a48215b0f04f268b968bfd3cff677656388eabe1ad5b",
+    "build/tools/validate_sfx_plan.mjs": "5a8fd023920936bbbd6e19200c26ab56f2250243f6f101ec5011d11839f06c1e",
+    "build/tools/bind_media_plan_intent.mjs": "fffada10a63d1b0c08eeaedc590d65ff5dc529fcf124b5856e270d7c91c328a2",
+    "build/tools/creative_author_bridge.mjs": "6daa8634bda96a5487055c36025289230b059bca6d5fe8f7c1a804fc3c34b2b8",
+    "build/tools/creative_qa_verdict.mjs": "1752ca851cfe229eb88f1ec022ac056cf06997eb6540393f205d7d47c94db807",
+    "build/tools/test_creative_routing.mjs": "f36ae73a1b33e9f96a67927539fb87fd8a836b62a1d7d6cc8897749290ed7ae8",
+    "build/schemas/creative_author_policy.schema.json": "db3a4b372c42084d3e9b0f5664cd09e8da85f628f03325e61809042320eb9dde",
+    "build/tools/validate_script_package.mjs": "eb910f64d3d6fc6e37c77cbc56fee277cc7897b6a00b746bf85bb8dc21378c8b",
+    "build/tools/channel_standards.mjs": "8fe8e4a34a6be41243748416ed6c4c7221ea5072cd0d44f7a42472cf6032b8ad",
+    "build/tools/lib/channel_standards.mjs": "7d855fd1caebf8864482a0b01042c54d90d4311210061b732add61a964ad81d2",
+    "build/schemas/channel_standards.schema.json": "03d51ed5185fcf687542d50d337967d02ad979e06c10f4f179d232da32c13d03",
+    "build/tools/lib/adaptive_contract.mjs": "4a7d5500aea90358659422a1f8c03ab053ebc92f02cb2d69c192680033e72d02",
+    "build/tools/test_channel_standards.mjs": "758ab1e0484d1847a7b9ea0d5d7fa2c21b6e0123a6f67d7d28a0e895d0bfb7b9",
+    "build/tools/verify_library_review.mjs": "eb928ef6dbebefbc50b4255fc122937039b51ccb683630d4ffbddac7c6b42cf1",
+    "build/tools/verify_generated_media.mjs": "144dc7d7e169f5ebeed032b3f128af5360aa44ebbfe760478782be9190a58c91",
+    "build/tools/verify_media_review.mjs": "426411fd48b3e4b65ca55c898c3e5be8f03048c89d48842566bdb6267107b3aa",
+    "build/tools/validate_credited_excerpts.mjs": "c86fb459c52854288d737b9f8e123ff331592c3fc3e5425104ec0acda79f5310",
+    "build/tools/verify_music_review.mjs": "fdcf8ff2206965f1cd2054c3bf489d76777b3c8ede246252e8828323ff793ebb",
+    "build/tools/verify_narration_review.mjs": "1c3cc5c1460e646e6eaf175b1b6762da79a3d78360a3f189a37e2fe72387ed78",
+    "build/tools/verify_sfx_review.mjs": "351245e75d76a51c9487c9b7b013e83d463f311a43181bbbd65025c498ecb4a8",
+    "build/tools/audit_all.mjs": "fdff9bb54cfcf21254457f5ecb60c88a58a5fee66bf109fb8df31280ef785fa3",
+    "build/tools/audit_layout.mjs": "39176695d60a65def9448d19b18d28600c6e07faa6d083b7cdd3f26212a732f7",
+    "build/tools/audit_visual.mjs": "eb40d8ecb05b67d4c53c2cffd4733ab4c6384022e6285efafec8e047e36fc476",
+    "build/tools/audit_text.mjs": "994be77f48ddab3fca1425fa32ba21e5e1cf929bcccf8d31f6ebd10c203e35f5",
+    "build/tools/audit_readability.mjs": "5539374ed9f09e94066978130e9486e1915b84d0cc326494aeff1c1ffb0c8888",
+    "build/tools/audit_content_dupe.mjs": "09a74e6d5d2be4d154c4d8ee79944a499a507498a8b0f01fc253688b93ad552b",
+    "build/tools/audit_crossref.mjs": "31a534db82ba45290097bfa849dfe5f558a209d442dcba0a0fe0e1439163b002",
+    "build/tools/audit_css_risk.mjs": "e8396e83e62238c6af28bcc7c34d23748e174af9e914d4c98e6fc063d19b5f81",
+    "build/tools/audit_sequence.mjs": "129bf5fcf739030c08f81ac133808c3e62137c9afb063d88f7783fec868b5a34",
+    "build/tools/audit_prose.mjs": "612047ed19d9682168195fdbac829472d6f01733689c0ac8e20026b01277bc68",
+    "build/tools/audit_semantic_frames.mjs": "4aabe8aae253e0fe37f66172b40dded98c5651382ea805e84444015b6e6bf5db",
+    "build/tools/audit_gate_security.mjs": "df2d65c8e0ef3403be7c105c7bf523acb5eee6a5bdaa1083a22b552a8f9047a8",
+    "build/tools/audit_render_signature.mjs": "3b8858cb451be094e143d30f829237ff7b32484cfe1c3a2ce69e8b8e88468c05",
+    "build/tools/snapshot_regression.mjs": "6454dac4b81a7d44a0400344525d3743d30c7a9de0de82df50b337cd3e75ef0d",
+    "build/tools/selection_golden.mjs": "c813c329b9ad1fb7a7136a38a68f112e0d866ff81e62634720a0a785556198ce",
+    "build/tools/guard_snap.mjs": "4e943f46528a309e5495cc25c22e99d78aee84087f0f2f56312494b00e68e1f6",
+    "build/tools/verify_transcript_sync.mjs": "6993489824e7956e46cd295954d186268e16cae9d5fc485be33d16b03a0e3ccd",
+    "build/tools/lib/transcript_cue.mjs": "e09e9ec691a360aff0fb152dd07ac33b3fb82279c56b2d4d9f425a0cb912d2fc",
+    "build/tools/lib/transcript_path.mjs": "bc466b63b625c9e4dc34b44cf41a4a77b7bd148aebab9b27d06ed04a9a23a6cc",
+    "build/tools/lib/plan_binding.mjs": "bef6e770f9177c3207b3325d9f9a7481028e0cd8369dfb6f76d58d348383e60b",
+    "build/tools/lib/census_integrity.mjs": "858b91c20d8061548b46f31acfabdcd788e59ee1a384fab0a1946b3ee982730c",
+    "build/tools/lib/entity_manifest.mjs": "759b59a3b14707cbaa90d9d27ec65e04f1fbbfde440c735af92f3dd078d136db",
+    "build/tools/lib/scene_router.mjs": "738fc54ec9e78f05201c6e31a7412cc00c398b2a2dca5d81b00692537cc44afe",
+    "build/tools/lib/scene_bindings.mjs": "1a8cf8aa409d329c3c88c22900bb712e63f37b05631d8e047861ea5ff9baadba",
+    "build/tools/lib/claims_schema.mjs": "f09b867f08bf653093c73372e828d17aba0a1a036c85271143f0913234b9fa55",
+    "build/tools/lib/media_geometry.mjs": "75114a0cf82b680d8a618453876bc27d1aa05193e5e91272617e30287476d9fc",
+    "build/tools/lib/structure_envelope.mjs": "130dcfb0f22da2b2b90dc354481aa33e5fc238dafb31cebac5ab18356c902a4b",
+    "build/tools/lib/script_shape.mjs": "fcd2c6a446375aee05c5ae043a44334ad4c6b31496c8ef87ea6a56023302aefc",
+    "build/tools/plan_structure.mjs": "512e649723e3acdfd106de0b9f56a337f0929f218e28f1b8b506146dd7144e02",
+    "build/tools/measure_script_shape.mjs": "92379c238a17f45e7479c56d9a61713b79beddc6a1280bd51237ef6f0230aada",
+    "build/tools/test_sfx_library.mjs": "98069045c3ebcd28e2e9dc09b6e30fa052f5b04879755f2a1aa50ea72bb32a3b",
+    "build/tools/measure_media_geometry.mjs": "34be5205c20cdc31739616948d36e50e933e4a9a86c7ec8bd9b550e59c68f017",
+    "build/tools/author_render_input.mjs": "2d535d89127b32860bab21ffaf2e55421e5d488d95242e9e55eeb9f65bee8480",
+    "build/tools/serialize_data_module.mjs": "b3be37aa563cdd30de92ffe12faf7e093a9f22357d86f1efb0a8894c76f32763",
+    "build/tools/run_render_bridge.mjs": "55504af359a4e69e7567691acd29cacc2602b30b4e54e09293ec23776e90e98e",
+    "build/tools/author_media_shortlist.mjs": "2c28368d40f379b3bee7bb357a2277c4a79501070e56bdf379e20cafc97f3252",
+    "build/tools/author_storyboard_draft.mjs": "bbe148aa3527761e771f3ce172be811b4862b8cf8178fc4f56fac870b393317e",
+    "build/tools/author_library_review.mjs": "b9edaad5b6823ed50e176b36e94864d380445e376d1f77c10c34725ee9b2e9c8",
+    "build/tools/author_stock_shortlist.mjs": "8648b39c3b909800e1d474955c0a26db9067dd53d12e6a5e1782dd8592a3af2e",
+    "build/tools/lib/production_ready.mjs": "2176a1a0bab3865063d275a01158e9a0c04dee46e09b9f4d5d0f08f11a029ed6",
+    "build/tools/lib/host_capabilities.mjs": "cebadd2f754aff588ee84e2dec1d307c1e826b86e22b6b3a35156bb91ef6c2c0",
+    "build/tools/refresh_episode_cursor.mjs": "ed195d9d22879dad8a5d4e493909a14ea22ce7304b730ea3ed9ccfb6a7a5ef57",
+    "build/pipeline.contract.mjs": "d5d8cb07be9073527ffaf8443de26867730eea004f7b8edf1670935ae45d2d9f",
+    "build/tools/preflight_media_sources.mjs": "738a399665aa57d89e722d7a238ce20180827ad454c675feb7ee31062e77db67",
+    "build/tools/preflight_documentary.mjs": "2a2b52b853031ea47bd8f9cd4c31e9af0dc2da7c911ccffccab83be09eb0ba17",
+    "build/tools/preflight.mjs": "4ba3c6e48d4d2f0f6998dc21ac73bf78705a04631a98c1142e794371e8bf8469",
+    "build/tools/briefing.mjs": "f4a78ec2456ee7170b9ca800590bb0596da61cfd2f89c3b1395cd1b6e448f41c",
+    "build/tools/youtube_meta.mjs": "5237d4f4d9118bdac339ce7cc855721e3ac6e15164dabb5cb6b86c37c90440f2",
+    "build/tools/sync_suite.mjs": "a7c24195474f77add0c61b7be8a93f15c500774eb98c6e6792eac5b9c6c550b0",
+    "build/tools/test_provider_contracts.mjs": "dd7f0231d280a17ba59f64204fcdc54f4c6e369d57b18dee1e258e7936d69643",
+    "build/tools/test_source_query_contract.mjs": "a432e43f08aa2644bdbe15de647685c58e3a7b9edb81037e3b9dbc1529c4d281",
+    "build/tools/test_channel_neutral_engine_invariants.mjs": "5eb24d9422a9f0b3289b6311115bd16210157fdaeec53d508e1ca1970bbc03e4",
+    "build/tools/test_architecture_regressions.mjs": "59cb0bd0c718cb2cc9795991c48e5e6167028a4e18fb361e70541772ea0915a2",
+    "build/tools/test_zero_touch_delivery.mjs": "7e68ca1e6019ade166d6cac7e96fc6f640a09844de9f8e2d1072413419b14741",
+    "build/tools/test_music_plan.mjs": "bbcec005eebf353c4bf5e642ef2c309726b22bb6b4e494708b1004294178bb85",
+    "build/tools/test_audio_timeline.mjs": "0d8b98f6d2dd3cd1dadbf3e0e09824a245421bba4415a7e68ba00a7ebdc54f9f",
+    "build/tools/test_clip_use_decision.mjs": "7888b7440062debd81337a0c41a823950218d217f9f92e1a56efeab0c76bddd9",
+    "build/tools/test_clip_credit_binding.mjs": "79407e008be8f4b3bb0c8d5e4becb175ec1dbbf31aa4fa0a60da67479b39ea20",
+    "build/tools/test_sot_phase_b.mjs": "930485fcfea83fe432848655157dbfbd4ba2eae5b93311ba02b7015a939ec283",
+    "build/tools/test_execution_blueprint.mjs": "96522beb07653850222b7d615a43b7d9296199d528c25ae8ecb811a9efda9ee4",
+    "build/tools/test_transcript_path.mjs": "0279e63ccd9887ccac6ae9407b55f5375065c0d2200180cf4af791faeb1f25b0",
+    "build/tools/test_llm_cost.mjs": "18c2d9618de0570a89672917d447e81b3f224aa4747a77e06b68145be15511dc",
+    "build/tools/test_gemini_key_probe.mjs": "3dfe44c64e807ef81fa34816caf745e806a7bba76400ce6cd4f039c553a921a6",
+    "build/tools/test_sweep_bounds.mjs": "a08641c50eeabf8b69acacca8efa58a4cd0f06382e473c532a52c43f50dbfe3b",
+    "build/tools/test_schema_check.mjs": "e93cc4d75f70dc662ddefde9739e04f477d39584f7989884f06a8eb8737af7bc",
+    "build/tools/lib/schema_check.mjs": "0056011b1155df3985d1a413f2f540dc6149afa876cdfe8bb651a015f1f2b940",
+    "build/schemas/render_plan.schema.json": "35be52400485f512d08b47bd7d4206faf474bd1888fb641f1eceaa340c019591",
+    "build/tools/test_transcript_cue.mjs": "97246458f7480d94fdaf97235b1cff98a342b5bb365994f04ad8eecac5a7e213",
+    "build/tools/test_review_scoring.mjs": "c3d8074c2bb1110f72d06615b1c0d815253f818c5af66d813915d76a21e3d0bb",
+    "build/tools/test_corpus_identity.mjs": "7476b5a685fd6f73c4f3c0edc48d13929915bd53f3fbb7c1a251c038a7e88328",
+    "build/tools/test_review_frontier.mjs": "7c0f383bb37c5fa4f4d4021751f70cc839c65c461ee57a20f220b1632c75356e",
+    "build/tools/test_lexical_relevance.mjs": "3f750221dc936fb3e54d0e8f881f6b7f1d2037c40feecf2daa31ed102025d21d",
+    "build/tools/test_scene_router.mjs": "17ade24c387384c1970ef79cc5936623cf331094226f25b4bdc68f175a0dbdf5",
+    "build/tools/test_episode_flow.mjs": "fbf72c3222dfdfd69fbf9fce7445612d440024e64dc83642fc79d0026448e588",
+    "build/tools/test_editorial_scenes.mjs": "fae0a08249470d4b9147a3efd59f52452c2cbe4a46d590c87fa308e3b568226b",
+    "build/tools/test_render_input.mjs": "17980ee5af60c76d94de3f344ba32b304f83dc1ecfe7292c1debda8966a4a7a4",
+    "build/tools/test_render_bridge.mjs": "466808950dde42fa635ce5e23e1fd3795b2bc40b9db36e6d199b3ae284c3a130",
+    "build/tools/test_timestamp_authority.mjs": "13499f41db5c6b84a75a84b51142aa41e3dd53bf7e0297ffb5a2d76a8a181874",
+    "build/tools/test_script_beat_lineage.mjs": "653b90bc63c787ff57d4c0d4c2f654c7aa7b366c527352e1867c7490f2ee8a3d",
+    "build/tools/test_item_structure.mjs": "4257a7a026d866cc311eb3ab02a485f09b09d679b15f3083d10e23007a0da0b6",
+    "build/tools/lib/fixture_episode.mjs": "1ff4cb8523a6773fc1280fbcab7441b311b60dfb7692abc3f07e44bcd06dc968",
+    "build/tools/validate_architecture.mjs": "12e1783b7c67943d682863fa820a38fc24b6a7317e7cc078c6a21c72e7ccde57",
+    "build/tools/lib/episode_intake.mjs": "5171da64d0b6bb6fa60dc48087f59c0415e121520903b704697c7095554d2c77",
+    "build/tools/test_episode_intake.mjs": "49ccd44fb38f2a17a2d2e2e889ff6126c6e6d2e548e66c98e2aeadba4bd1b645",
+    "build/tools/test_startup_reconcile.mjs": "f439b3676c44dd1e78e9f3c201bba7a5b15024b424feb67770bdbe0d1a629cd1",
+    "build/config/image_treatment_policy.json": "ec48605502c9a538db411066466c017dd7e073d81050e6ff6e62603db19a7ce8",
+    "build/config/media_framing_policy.json": "48146781633f77f96a72517d26f28b71510788dbb26960de808fe02982d8dcad",
+    "build/config/media_library_roots.json": "8e8f81bfe0d6862a19b054e6999aea02fa3f7faa1ba0c4dce08d80230d75afc6",
+    "build/config/storyboard_intelligence.json": "1c38c5944cb89cc231a34c1cfec35591f37433d39bf22c0c6e43210a3f0ea787",
+    "build/config/legacy_data_contract.json": "4095e129eea77b37c1bf3656e9eb448f17f13ce27e7d37e64b56baeac5ed9e94",
+    "build/config/provider_registry.json": "80ec4005e061bf40c50a3fdfad14e38b65b80e503332a06be73a9cc5f71241d8",
+    "build/config/generated_image_profile.json": "7100eecba7c54b284bf6a6afa7a2aa93d7223fd8ecaabd1f19c273e5b1df2008",
+    "build/config/transparent_image_artifact.json": "a243663409b27d7996243e91e9cb2ec01e81f75225495607a04c96ce24e0c503",
+    "build/tools/lib/image_artifacts.mjs": "1b80af547087f9b9a29a01aff4f6412dc2818b569925096d656960e19105b8c6",
+    "build/tools/lib/image_work_orders.mjs": "4f6792bf0958dab2c192daccdd6d26c642bf09d24c67702f749ec122d5bd4d39",
+    "build/tools/test_transparent_image_artifacts.mjs": "a474c46882af0e111acf7ae0ad4c6c405947419689bafe81e23b6f4bc8b44d40",
+    "build/config/codex_image_routing.json": "f2343ee4e76363314a84c531913fc4f00064379e7696d381ace919c0c7f84fc8",
+    "build/tools/run_generated_residuals.mjs": "7b10ad4c7704facad0d5c641a770bb14f77ee7d1c5f6351aefefe7006c82df5c",
+    "build/tools/test_codex_image_route.mjs": "607aee8604bbbefed564cc049876fcc6cd62089fbd1f7a42cbf219df7db4b64b",
+    "build/tools/test_wassupdoc_autonomous.mjs": "16122ee3d6511b9a5e8172795875e35e148c6e0a776f80477c66084378fca566",
+    "build/tools/wassupdoc_autonomous.mjs": "8db955993df019c8b6c63a0463efbc0e56f34fbe9630bbd6f1c22b498ff5be70",
+    "build/config/documentary_sourcing_policy.json": "efa2fb8f598515671f711d1709d02dc5c2f808c164517707320df8e9e1f50bb4",
+    "build/config/provider_docs_audit.json": "73f7badf3922aa759d342ccf1389be74c51e5c3f02ee413d934823b1dc80031d",
+    "build/config/provider_contracts.json": "6e4ac9a7b008174c99f8e3eb89d942e287ea341e57bc7cdc4dcdb61cccc8d2c2",
+    "build/config/designed_scene_kinds.json": "12dde9d9ac0049d6192ab64b0df6973ae9522048b62a056cef2f24938e93d3fe",
+    "build/config/credited_excerpt_policy.json": "5713782d44c0924b5b535f2192a4346905d61ea74c5e9fb513910f14b2ef70d6",
+    "build/config/youtube_transformative_policy.json": "a2be27e79799196cc6e10ea5ebfcc074a41630936365afdbc90d58cfa2ac271f",
+    "build/config/sot_policy.json": "5e877bf940fddd9b742a84d6e7bcd26af3a350d7fff42e50f53b49087c7cc308",
+    "production/CHANNEL_PROFILE.md": "0b92b4ddca9a13daef7c455d8f2e0a15ef4245b767447df22ca0707e8c23e727",
+    "production/BRAND_SYSTEM.md": "6054fed8b3c1390e46e4d3bff00f36f070e895fd03d7bec746328c3f73a140bd",
+    "production/AUDIENCE_STYLE.md": "9edf45478b160844581e89ec2fac360b69aa326e0bf7f47d3aafaf19a4522e7d",
+    "production/DESIGN.md": "1173d83fbea14bca6e4f0da46877050232755d942768418f07fa8e5e20713c74",
+    "production/FORMAT_DNA.json": "b0e896ffba78900a2e124990021af9f90cf2d6ebcc11235365d40c3028bc4801",
+    "production/EXECUTION_MAP.json": "3b1f4faf7272e04de4c51b7b1adaa5900fd571f9551014de09692129229e4794",
+    "production/SUPERVISOR_POLICY.json": "84e5efd48b1673c4489bcd94d69272fa08f664b5f0a4dd4a981cf6464468c798",
+    "production/OWNED_SFX_LIBRARY.json": "cab6e57c5d6f4445d02b9d6cc9e1d9a0b3b0ef4ef2896beff958d079dc93d71a",
+    "production/OPERATIONAL_PLAN.md": "7e253a0df93748bb6a456d221155314f6e9624b5e5e63e4a6cc3605a834f70ba",
+    "production/KPI_MONITORING.md": "c5a648623ec6f84838ad4ebe3ab3253ce3b1b773eb2030ba24fc0d1a6a92dae2",
+    "production/API_OPTIMIZATION.md": "21829cd6613237e65ab0acecd87642c8965bcee231a57a16e10c67327ab1f607",
+    "production/API_STATUS.md": "f08fb1112d6ec27bea1d53c585ee82935ec25548d806942e1375458bd24106c4",
+    "build/style_profiles/listicle_senior.json": "1eb876ed04e09389e56d84d9553b56a415468214428cd09efcdcf866d8657546",
+    "build/style_profiles/documentary.json": "40f37dab7739ffdf1e7ce89452aac011476e7e93fa08faa364c0985e0331e0d8",
+    "build/style_profiles/true_crime.json": "0e511cb0d3ee4048af712d80d3b980e9793bc89964f7391145f184720edec946",
+    "build/style_profiles/explainer.json": "787e46f16ef1f2c4c8b3ea7a86ac318dc7e8fdae4c8c81d6376e5601b892ddb2",
+    "build/config/llm_routing.json": "a95e815801ac557a6e126f8eef31e4e06f6f9a6185f06e7a0fc868aea0e1de5f",
+    "build/config/music_scoring_policy.json": "5a49269ec2ac5c889caedb594287ab844574535eb3541a123e1e81dde162d61c",
+    "build/config/narration_profile.json": "275b16bef16d088cab74c0cdb6d8374ad7d99bd3884021a457b549da86553707",
+    "build/config/skill_routing.json": "30bf104e60c18034967d212ff1da187feeeabb5cb3450936f0fb07b026212d54",
+    "build/config/provider_specs/nasa-svs.json": "6e2d45813920725df6d0eceb5be0b55c8656a8243826e84cdb3d1b968464937d",
+    "build/config/provider_specs/usgs-3dep.json": "c3e9f33b8383e005b146dc867fde4581222982db73b81195c4905dd40867db0f",
+    "build/schemas/channel_profile.schema.json": "5dbdff2ad7a25a0fb837d8f381c5be6721a860afcc843202e06e08abe764f5c0",
+    "build/tools/CLAUDE.md": "245be35c59e1303770599b056d81dddbf48262861cef682cd983ff2f09677e8e",
+    "build/tools/verify_project_hardening.mjs": "9f9646106d5e0b3de2c7119d0d0444f6e84d75ebb29dc76c4b98843c250fa192",
+    "build/config/failure_policy.json": "4690a13c311920df48feec07e4356f87b479bc4028822168bde33d8d28bc4120",
+    "build/schemas/failure_policy.schema.json": "a80f348770da79594c58a25168ff33bfa4a82c32a9d23dc25d0fd21fcd14359e",
+    "build/tools/lib/failure_policy.mjs": "1c3e1288bb74c7c95a9b869136940383eea68fa925dab8bddf1a49228601843f",
+    "build/tools/lib/automatic_repair.mjs": "a2adbb5020255d7ba989e0744852ec6264e289a67ed3cfa61d9af7dd0b699f40",
+    "build/tools/autopilot_status.mjs": "82a536c9228cad26561457b5b47366ec9e4e2c362e9a0bbb95f8e45706696193",
+    "build/tools/test_failure_policy.mjs": "c70382d04018cc1c51c7605a735df758cbc6943c1f77c6e68c569c001c77919e",
+    "plan/tools/dispatch_auto_repair.mjs": "a848fd4b14a8f336829735d7ef88e774e423fe8148912f963905c1b1e4283a9c",
+    "plan/tools/lane.sh": "f2d25d5e04883dfcbe707e5d113df022354fb33dabebf465f02155999b84c412",
+    "build/config/channel_doctor_checks.json": "19777ab5294f67b56b24aca90347bf2212f17e183dd856dbf6024fec890b42f4",
+    "build/tools/channel_doctor.mjs": "772cade83d0e1935277768b4aa410f88a094990ff9b8ed54654c5db0a99af4ef",
+    "build/tools/test_channel_doctor.mjs": "292c9d0f2afcab45dadd4c2bc75e62f26f3c89272d4ff1f3f933daf9e7bd3edf",
+    "build/tools/lib/hyperframes_catalog.mjs": "3daf524446243c860ffb80fb83ba52629270c52f1c892970373a226ae8357b37",
+    "build/tools/lib/generic_catalog_emission.mjs": "2776f22a5c4096aa9b2665863cb410d9538e76cfa2b1d9137cc29f6cc8a3e757",
+    "build/tools/lib/hyperframes_render_wrapper.mjs": "2e9403a9c7fb5c6842b77168663b57cc6cb8da7f0dd68c39beb8892a1404316d",
+    "build/tools/lib/hyperframes_registry_watch.mjs": "72460ad67a53c008ef94f3e63be38e68a314cd4ffbae6a7ec8e291a14d9f7f9b",
+    "build/tools/lib/treatment_registry.mjs": "36ccfe348230c9a14eba9c1cfb7281a7e3240eb303517c7abbe670dbc6d7b35b",
+    "build/tools/test_catalog_adopted_treatments.mjs": "b795aeec8d4a4adf6ace5718239e894958cc62f0af1d25b3f3bc9b841631c1e3",
+    "build/tools/test_hyperframes_catalog.mjs": "8462ebbaf0d0df31d92ba1485cdba61c39e881dee00aee7169217bccc0039c13",
+    "build/tools/test_hyperframes_registry_watch.mjs": "fc7340312f7f40c4b392e55db42790f0f96b2589f584fe7587c50d1759d799f9",
+    "build/tools/test_treatment_fixture_render.mjs": "e721e8824823e45753c72c6b2ddbefd9f90650d00be7ee8d546d55448ec6ad98",
+    "build/tools/test_treatment_registry.mjs": "bcb2c569cd09bf0999657b3c34cbb0a97e08ffaf391038e5f800fc4f5a04c31d",
+    "build/tools/render_chapter.mjs": "d1f43e5d96757eb4d72aaa064ca9285263ec2ae227cdb18096db8e86b7a4c9c6",
+    "build/gen.mjs": "fd53d5d6c13d3a1346cbf5e02845addf886e79ad7e0f73f9fedab3daed8288dc",
+    "build/treatments/catalog_adopted.mjs": "7468326d222d5ffd4be5e7eebdc18c1fbbb49ff082b82090de81da127eae0681",
+    "build/config/hyperframes_registry_hashes.json": "f8b5f64f993cb6aa98eceebc35f2fa66a0c414af86f0cc6deee3ec573cbe65ff",
+    "build/schemas/hyperframes_registry_hashes.schema.json": "c50fe668186d817569c14a721f0777831bbdd58e98d9d1ca80212aeea6a34821",
+    "hyperframes.lock.json": "a94b270ccf46033e712f20788095e6b4d89d3f9d9c9d4608d1975ea321d88435"
+  },
+  "suites": [
+    {
+      "mode": "critical",
+      "status": "passed",
+      "failed": 0,
+      "failedTests": [],
+      "outputSha256": "f5e9f07aa9e6acfe2279ed9434626aea2fd728eaf71f47819175bc364373a8f5",
+      "outputLineCount": 37,
+      "outputRows": [
+        {
+          "status": "PASS",
+          "test": "test_provider_contracts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_source_query_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_architecture_regressions.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_creative_routing.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_hardening_harness.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_execution_blueprint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_production_readiness_registry.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_domain_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_init_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_language_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_creative_director.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_gateway_contracts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_gateway_qualification.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_provider_pool.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_worker_orchestration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_work_orders.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_worker_scheduler_failure.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_scoring.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_autopilot_supervisor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_stage_input_fingerprint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workflow_resume_cursor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workflow_resume_preflight.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_autopilot_workflow_resume_integration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_neutral_engine_invariants.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_semantic_frame_cache.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_semantic_frame_cache_entrypoint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_recovery_resume.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_bridge.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_input.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_output_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_zero_touch_delivery.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_vision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_vision_model_acquisition.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_use_decision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_credit_binding.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_credits.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_phase_b.mjs"
+        }
+      ],
+      "exitCode": 0,
+      "error": null,
+      "output": "ame id, different bytes is a different verdict\n  ok   ledger: a cached verdict carries the model that produced it\n  ok   ledger: an unattributable verdict is a miss, not cheap evidence\n  ok   ledger: different ids sharing bytes stay distinguishable\n  ok   ledger: action and allocation-duration context invalidate a verdict\n  ok   ledger: exact media with a different channel prompt is a cache miss\n  ok   ledger: prompt-hash recovery survives reviewer orchestration changes\n  ok   ledger: transport recovery may reuse only same-episode bytes and verbatim beat evidence\n  ok   ledger: legacy import preserves valid history but never promotes it to reusable evidence\n  ok   ledger: one global metadata store is readable across project roots\n  ok   ledger: corrupt storage is preserved and treated as a miss\n  ok   ledger: a newer shared schema is refused without downgrade or mutation\n  ok   action-required beat + no window -> FAIL\n  ok   action-required beat + valid window -> PASS\n  ok   contextual beat + no window -> PASS\n  ok   contextual beat + fabricated 0/0 window -> treated as no action, not as evidence\n  ok   an absent action decision fails closed\n  ok   a reported window must still be truthful on a contextual beat\n\nACTION INTENT CLASSIFICATION\n  ok   discriminates: asserted physical action -> required\n  ok   discriminates: trend/context narration -> contextual\n  ok   discriminates: document/statistic narration -> contextual\n  ok   non-video media carries no action requirement\n  ok   inflections match, and the noun/verb collision errs toward more evidence\n  ok   idiomatic hold-up and abstract do-that-test cues stay contextual\n  ok   only recognizable legacy cue-verb decisions are re-derived\n  ok   no consumer re-derives action-required status from mediaType\n\nMALFORMED REVIEWER OUTPUT\n  ok   ledger: concurrent project workers lose no verdict writes\n  ok   ledger: concurrent first-open imports one legacy source exactly once\n  ok   a well-formed verdict is accepted on the first attempt\n  ok   prose recovers on retry, and the model is told what was wrong\n  ok   a bare array is a schema failure, never unwrapped into the object it resembles\n  ok   persistently malformed output is bounded and classified, not retried forever\n  ok   null parses as JSON but is not a verdict\n  ok   a transport fallback is surfaced immediately, not burned through the schema retries\n\nGLOBAL SELECTION\n  ok   only reviewer-passed candidates enter the graph\n  ok   a beat with no verdicts at all is starved, not silently dropped\n  ok   a feasible graph yields an assignment honouring MAX_ASSET_REUSE and MIN_REUSE_GAP\n  ok   every final selection was passed by the reviewer -- the selector cannot promote a failure\n  ok   THE ADVERSARIAL CASE: one asset dominates every top-N list, yet a distributed assignment exists\n  ok   genuine oversubscription is reported as an exact conflict, not as a count\n  ok   selection is deterministic across runs\n  ok   a beat the greedy reviewer called un-sourceable is rescued by scheduling alone\n  ok   a starved beat never blocks the beats that ARE schedulable\n\nCONTENT IDENTITY\n  ok   two ids sharing one content hash count as ONE media for MAX_ASSET_REUSE\n  ok   aliased ids at too-close positions are caught by MIN_REUSE_GAP\n  ok   distinct bytes under similar ids remain independent\n  ok   a candidate with no content hash fails closed instead of falling back to its id\n  ok   cross-batch reuse cap is enforced before global assignment, with current rows replaceable\n  ok   the selected candidate's own tier is reported, not the beat pool's best\n\nDECISION-INPUT PROPAGATION: THE IMAGE RESOLUTION FLOOR\n  ok   THE REGRESSION: an undersized image is ineligible BEFORE any reviewer is paid\n  ok   a candidate that meets the floor stays eligible\n  ok   the same beat cannot select the undersized asset at review or apply either\n  ok   the floor is one definition, and an unrecognizable record fails closed on the strict default\n  ok   an authored per-item minWidth governs both eligibility and selection\n  ok   a width that is simply unknown is left to apply's post-download measurement\n  ok   the floor never touches video/audio, which have their own coverage rules\n  ok   an unsplash candidate with no download_location is ineligible before selection\n  ok   an authored minWidth invalidates the batch; the common no-override case does not\n\nREVIEW BUDGET: RESERVOIR WIDTH IS NOT PAID-REVIEW WIDTH\n  ok   the initial budget is policy-owned, not a literal in reviewer code\n  ok   THE REGRESSION: a 7-wide reservoir activates exactly the initial budget\n  ok   a cached verdict does NOT admit an unactivated candidate to the graph\n  ok   activating that same candidate makes its cached verdict usable immediately\n  ok   no activation filter means no filtering -- the helper cannot silently hide evidence\n\nTRUTHFUL COMPARATIVE EVIDENCE UNDER A BOUNDED BUDGET\n  ok   THE REGRESSION: a 3-review beat satisfies the floor with its 2 real losers\n  ok   the floor is not weakened -- a reviewed comparison that was made must be recorded\n  ok   a reported reviewed count can never buy a LOWER bar than the comparisons made\n  ok   deterministic rejections keep their own provenance and are never reviewer verdicts\n  ok   episode identity: the canonical path resolves without an explicit flag\n  ok   episode identity: an unresolvable episode yields no identity to write\n  ok   golden: identical inputs reproduce both identities exactly\n  ok   golden: the semantic identity tracks what the reviewer was actually asked and shown\n  ok   golden: an absent action decision is absent, not bound as null\n  ok   golden: minWidth is a selection input, and provably not a review input\n  ok   golden: the final-selection identity tracks the deterministic inputs\n  ok   golden: beat order is not part of the assignment's identity\n  ok   golden: policy fingerprints follow the rules in force, not a hand-maintained constant\n  ok   golden: a frozen golden outlives the run that produced it\n  ok   golden: the floors are read from one definition, not restated\n  ok   library role: a decorative backdrop cannot serve an evidence beat, deterministically\n  ok   library role: a role-compatible asset stays a candidate for the critic to judge\n  ok   library role: zero lexical overlap is not grounds for exclusion\n  ok   library role: an undeclared root fails closed rather than defaulting permissive\n  ok   library role: credited excerpts stay bound to items that ask for one\n  ok   library role: an unknown declared role is a config error, not a silent pass\n  ok   library role: the live fixture shape no longer offers backdrops to every video beat\n\nREVIEW SCORING TEST PASS: proprietary text can no longer read as CC-BY, one implementation of the composite serves producer and verifier, and the only floors are semantic>=8 / weighted>=75.\nPASS test_review_scoring.mjs 0.66s\ntest_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)\nPASS test_autopilot_supervisor.mjs 9.49s\ntest_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and retry limits)\nPASS test_stage_input_fingerprint.mjs 3.21s\nworkflow resume cursor: PASS\nPASS test_workflow_resume_cursor.mjs 0.13s\nworkflow resume preflight: PASS\nPASS test_workflow_resume_preflight.mjs 0.10s\ntest_autopilot_workflow_resume_integration: PASS (generic workflow cursor preflight, dry-run planning, supervisor order, and post-run sealing)\nPASS test_autopilot_workflow_resume_integration.mjs 0.25s\ntest_channel_neutral_engine_invariants: PASS (bounded recovery, typed transport, rights/provenance, review-contract identity)\nPASS test_channel_neutral_engine_invariants.mjs 0.99s\nsemantic frame cache: PASS\nPASS test_semantic_frame_cache.mjs 0.05s\nsemantic frame cache entrypoint: PASS\nPASS test_semantic_frame_cache_entrypoint.mjs 0.05s\ntest_recovery_resume: PASS\nPASS test_recovery_resume.mjs 0.46s\ntest_render_bridge: PASS (D/E producer + serializer)\nPASS test_render_bridge.mjs 0.07s\n  ✓ a complete contract-synthesized render input validates clean\n  ✓ the fixture does not impose a production episode or channel identity\n  ✓ every renderRequired item field is individually enforced\n  ✓ a missing creative-authored value fails closed and is never defaulted\n  ✓ an optional field may be absent, and an optional slot omitted entirely\n  ✓ a field the contract does not declare is refused everywhere\n  ✓ a legacy-compatibility-only row cannot be given invented content\n  ✓ a stat keeps its split ownership: label editorial, value sourced\n  ✓ placeholder copy does not satisfy an authored card\n  ✓ authored pacing is CREATIVE_AUTHORED, required, and never derived\n  ✓ the pacing envelope is RESOLVED from channel format data, not restated\n  ✓ a re-skinned channel moves the envelope without touching the validator\n  ✓ a pacing value that cannot fit its own item window is refused, never shortened\n  ✓ two different authored pacing values are two different render inputs\n  ✓ no legacy pacing heuristic survives in the generated path's producers\n  ✓ chapter membership partitions the items exactly once\n  ✓ chapter timing is contiguous and reaches the end of the episode\n  ✓ item windows are positive, in timeline order, and inside the episode\n  ✓ recap rows stagger inside the AUTHORED recap window\n  ✓ paths are portable: no absolute paths, no backslashes\n  ✓ episode identity and provenance are required and fail closed\n  ✓ a render input produced under different ownership rules is refused, not reused\n  ✓ the contract must declare its own render shapes, or the validator refuses to guess\n  ✓ validation refuses to run without the lock gate's own policy block\n  ✓ same material inputs give the same identity, regardless of key order\n  ✓ every material input moves the identity\n  ✓ runtime noise cannot enter the identity\n  ✓ serializer is projection-only for every timing-bearing legacy field\n  ✓ filesystem material bytes invalidate output while mtime and runtime logs do not\n  ✓ canonicalize preserves array order, because order is part of these values\n  ✓ a hand-edited render input is refused on read\n\n✓ render-input contract: 31/31 cases passed\nPASS test_render_input.mjs 0.15s\ntest_render_output_contract: PASS (single canonical render/provenance convention; legacy flat outputs fail closed)\nPASS test_render_output_contract.mjs 0.05s\ntest_zero_touch_delivery: PASS (executable synthetic S26-S30 integrity coverage)\nPASS test_zero_touch_delivery.mjs 1.45s\ntest_local_vision: PASS (canonical typed operations, identity/telemetry, fail-closed promotion, strict review validation)\nPASS test_local_vision.mjs 0.08s\ntest_local_vision_model_acquisition: PASS\nPASS test_local_vision_model_acquisition.mjs 0.06s\nclip use decision fixture tests passed\nPASS test_clip_use_decision.mjs 0.05s\nclip credit binding fixture tests passed\nPASS test_clip_credit_binding.mjs 0.07s\nclip credits and dispute packet fixture tests passed\nPASS test_clip_credits.mjs 0.06s\nSOT phase B fixture episode flow passed\nPASS test_sot_phase_b.mjs 3.39s\n\nHARDENING_TIMINGS_SLOWEST_FIRST\n9.49s test_autopilot_supervisor.mjs\n3.39s test_sot_phase_b.mjs\n3.21s test_stage_input_fingerprint.mjs\n2.09s test_channel_init_portability.mjs\n1.45s test_zero_touch_delivery.mjs\n1.38s test_creative_director.mjs\n0.99s test_channel_neutral_engine_invariants.mjs\n0.89s test_architecture_regressions.mjs\n0.86s test_work_orders.mjs\n0.66s test_review_scoring.mjs\n0.46s test_recovery_resume.mjs\n0.46s test_worker_orchestration.mjs\n0.41s test_creative_routing.mjs\n0.37s test_provider_contracts.mjs\n0.29s test_execution_blueprint.mjs\nHARDENING_SUMMARY mode=critical executions=37 passed=37 failed=0 timedOut=0 skippedLive=0 totalSeconds=28.75\n\nMEDIA KNOWLEDGE LEDGER DEGRADED: file is not a database; falling through to fresh review\nMEDIA KNOWLEDGE LEDGER DEGRADED: media knowledge schema 3 is newer than this engine supports (2); database was left unchanged; falling through to fresh review\n",
+      "startedAt": "2026-09-26T06:49:24.149Z",
+      "durationMs": 32919
+    },
+    {
+      "mode": "all",
+      "status": "passed",
+      "failed": 0,
+      "failedTests": [
+        "src/test_fixture.mjs"
+      ],
+      "outputSha256": "25aa605ec29a861403cc3d15d5b774bcc90108d5360bd99dc55938ff63d614b0",
+      "outputLineCount": 214,
+      "outputRows": [
+        {
+          "status": "PASS",
+          "test": "engine-tests/test_engine_foundation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine-tests/test_l3_ownership_guard.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_mappers_s01_s08.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_mappers_s10_s16.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_mappers_s17_s22.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_mappers_s23_s30.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_s05_edge_silence.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_a_resume_intake.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_b_narrative_evidence.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_c_media_planning.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_d_storyboard_audio_bridge.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_e_s23_s26.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_e_s27_s30.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_adaptive_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_ambience_generation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_analysis_envelope.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_architecture_regressions.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_archival_sources.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_atmosphere_look_layer.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_audio_sound_design.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_audio_timeline.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_autopilot_supervisor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_autopilot_workflow_resume_integration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_build_delegation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_catalog_adopted_treatments.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_doctor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_init_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_neutral_engine_invariants.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_projects.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_standards.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_credit_binding.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_credits.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_use_decision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_codex_image_route.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_comments_learn.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_comparative_media_review.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_contact_sheet_observation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_corpus_identity.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_creative_director.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_creative_routing.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_delivery_integrity_audio_qa.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_disk_budget_lifetime.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_disk_budget.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_domain_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_editorial_scenes.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_engine_gate.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "test_engine_release_train.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_episode_flow.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_episode_intake.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_episode_worker_boundary.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_evidence_card.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_execution_blueprint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_explicit_episode_reservation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_failure_policy.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_fetch_history_media_identity.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_free_first_routing.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_embedding.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_flash_temporal.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_key_probe.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_live_client.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_live_temporal.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_geodata.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_hardening_harness.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_host_rate_limiter.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_hyperframes_catalog.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_hyperframes_registry_watch.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_item_structure.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_job_revision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_language_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_lease_pid_reuse.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_lexical_relevance.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_llm_cost.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_llm_output_budget.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_candidate_analysis.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_vision_model_acquisition.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_vision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_maintenance_daily.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_maintenance.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_maps_globe_treatments.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_media_enhance_archival.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_media_toolchain.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_model3d_adapters.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_music_candidate_manifest.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_music_plan.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_ncei_access.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_niche_presets.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_object_3d.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_omniroute_client.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_omniroute_free_inventory.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_omniroute_free_lane_fixture_qualification.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_opencode_bridge_sidecar.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_openrouter_shadow.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_ox_engineering_writer.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_performance_metrics.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_production_readiness_registry.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_provider_cache_maintenance.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_provider_contract_watch.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_provider_contracts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_provider_rate_limits.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_quota_epoch.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_recovery_resume.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_bridge.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_input.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_output_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_retention_feedback.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_retention_thumbnail.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_contract_identity.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_frontier_scope.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_frontier.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_funnel.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_gateway_contracts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_gateway_qualification.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_provider_pool.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_scoring.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_runtime_sync_liveness.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s05_transcription_retry.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s06_authoring.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s09_terminal_recovery.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s11_bridge_recovery.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_evidence_repair.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_exact_assignment_merge.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_exact_review_scope.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_parent_assignment_snapshot.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_route_provenance.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_s30_handover_docs.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_s30_no_network_guard.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_successor_route_policy.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_verifier_exclusions.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s24_slice_resume_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_scene_router.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_schema_check.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_script_beat_lineage.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_semantic_frame_cache_entrypoint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_semantic_frame_cache.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_autoplace.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_generation_manifest.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_kit.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_library.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_mixed_plan.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_phase_a.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_phase_b.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_update.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_voice_isolation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_source_query_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_source_query_propagation_offline.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "spatial"
+        },
+        {
+          "status": "PASS",
+          "test": "test_spatial_visuals.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_spoken_text.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_stage_input_fingerprint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_staleness_reconciliation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_startup_reconcile.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_startup_zero_touch_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_still_motion.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_subject_tracking.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sweep_bounds.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_temporal_frame_packet.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_temporal_frame_verdict.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_terminal_assignment.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_terminal_review_recovery.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_timestamp_authority.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_transcript_cue.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_transcript_path.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_transparent_image_artifacts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_callout.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_carrythrough.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_chart.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_comparison.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_diagram.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_dispatch.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_fixture_render.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_hyperframes_binaries.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_planner.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_precompute.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_registry.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_stat_callout.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_tracked_annotation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_vo_master.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w22c_providers.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w23_cv.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w23_i_integration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w27_section_sound.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w27_sound_design.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w29_vis.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w82_leases.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_wassupdoc_autonomous.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_work_orders.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_worker_orchestration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_worker_scheduler_failure.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workflow_resume_cursor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workflow_resume_preflight.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workstation_acceptance_s15_s30.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_zero_touch_delivery.mjs"
+        }
+      ],
+      "exitCode": 0,
+      "error": null,
+      "output": "patial visual routing, provenance, novelty, and truth contracts\nPASS test_spatial_visuals.mjs 0.06s\ntest_spoken_text: PASS (conversion, validation, S06 exemptions, TTS guards, mocked AI33 dictionary)\nPASS test_spoken_text.mjs 0.27s\ntest_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and retry limits)\nPASS test_stage_input_fingerprint.mjs 3.42s\ntest_staleness_reconciliation: PASS\nPASS test_staleness_reconciliation.mjs 0.89s\nSTARTUP RECONCILE TEST PASS\nPASS test_startup_reconcile.mjs 2.27s\ntest_startup_zero_touch_contract: PASS (policy-owned startup, canonical profile authority, S07→S08 lifecycle)\nPASS test_startup_zero_touch_contract.mjs 0.06s\ntest_still_motion: PASS (focus proxy, cache identity, mask path, cover-scale extremes, deterministic pan, treatment contract and parallax fallback)\nPASS test_still_motion.mjs 2.19s\ntest_subject_tracking: PASS (synthetic FFmpeg tracking, lost-track guard, cache hit, deterministic interpolation, treatment contract)\nPASS test_subject_tracking.mjs 3.19s\nSWEEP BOUNDS\n  ok   defaults are finite -- an unflagged --loop is still bounded\n  ok   both --flag=value and --flag value forms parse\n  ok   a malformed ceiling throws instead of silently reverting to the default\n  ok   the iteration ceiling stops the loop with MAX_ITERATIONS\n  ok   the call ceiling stops mid-pass, not only between passes\n  ok   failed calls count against the ceiling too\n  ok   a priced sweep accumulates real spend and trips the cost ceiling\n  ok   --max-usd is REFUSED when any model in play has no known rate\n  ok   a cost ceiling is only checked when one was actually requested\n  ok   the exit line names the reason and the totals\n\nFINDING RECURRENCE\n  ok   one sighting is provisional, not confirmed\n  ok   a second INDEPENDENT review of the same bytes confirms it\n  ok   re-recording the SAME review cannot manufacture recurrence\n  ok   distinct claims about one file stay distinct\n  ok   editing the file discards its recurrence history\n  ok   passCountFor matches a rephrased line against the stored claim\n  ok   provisional claims put their file on the re-review list, confirmed ones do not\n  ok   the threshold is what both halves agree on\n  ok   a corrupt ledger resets instead of taking the sweep down\n  ok   pruning drops history for files that changed or vanished\n\nSWEEP BOUNDS TEST PASS: every loop terminates for a named reason, ceilings refuse rather than silently never fire, and a finding must recur across 2 independent reviews of the same bytes before it blocks.\nPASS test_sweep_bounds.mjs 0.22s\ntemporal frame packet: PASS\nPASS test_temporal_frame_packet.mjs 0.29s\ntemporal frame verdict tests: ok\nPASS test_temporal_frame_verdict.mjs 0.05s\nterminal assignment regressions: PASS\nPASS test_terminal_assignment.mjs 0.06s\ntest_terminal_review_recovery: PASS\nPASS test_terminal_review_recovery.mjs 0.06s\ntest_timestamp_authority: PASS\nPASS test_timestamp_authority.mjs 0.05s\nLOAD WORDS\n  ok   reads AssemblyAI word-level segments\n  ok   a segment-only transcript THROWS instead of degrading to segment timing\n  ok   the throw names the offending segment\n  ok   an unrecognised transcript shape throws rather than yielding zero words\n  ok   a well-formed but empty transcript throws\n  ok   the whisper-style transcription[] shape is read, and bracketed tokens dropped\n  ok   the hash is content-bound and stable\n\nCUE MATCHING\n  ok   an exact phrase resolves to the first word's start time\n  ok   punctuation and case are normalised away\n  ok   AN EMPTY CUE MATCHES NOTHING\n  ok   one skipped transcript word inside the phrase is tolerated\n  ok   two skipped words are NOT tolerated -- it fails instead of guessing\n  ok   a leading skip is not allowed -- the phrase must start where it says\n  ok   spoken numbers and digits are equivalent\n  ok   the round tens are covered\n  ok   possessive ASR spelling resolves without broad fuzzy matching\n  ok   COMPOUND numbers are deliberately NOT equivalent, and fail loudly\n  ok   search starts at fromIdx, so a later cue cannot match an earlier position\n\nRESOLUTION\n  ok   resolveCue THROWS on a missing cue rather than returning null\n  ok   the throw quotes the cue and the time it searched from\n  ok   the resolved start is the real word start, rounded to centiseconds\n  ok   matchedWords returns the transcript's own words, for eyeballing a suspect bind\n  ok   ordered cues each search after the previous match\n  ok   a cue that only appears BEFORE the previous one is a hard failure\n\nTIME WARP\n  ok   zero anchors is refused\n  ok   a single anchor maps everything to that anchor\n  ok   interpolation is linear between anchors\n  ok   times outside the anchor range clamp to the nearest anchor\n  ok   anchors given out of order are sorted, not rejected\n  ok   duplicate old-times are refused -- the mapping would be ambiguous\n  ok   a backwards new-time is refused -- warping must not reorder the timeline\n  ok   equal new-times are allowed -- a flat stretch is legitimate\n\nTRANSCRIPT CUE TEST PASS: an unresolvable cue fails loudly instead of guessing, segment-only transcripts are refused, and the warp cannot reorder a reviewed timeline.\nPASS test_transcript_cue.mjs 0.07s\nTRANSCRIPT RESOLVER\n  ok   canonical basename matches the producer's documented output\n  ok   the legacy list contains the dead filename, so migration is explicit\n  ok   transcriptDir and canonicalTranscriptPath agree\n  ok   resolves the file the producer writes\n  ok   canonical wins when a stale legacy file is also present\n  ok   falls back to a legacy transcript and flags it as legacy\n  ok   missing transcript throws, naming the episode and all attempted paths\n  ok   a blank episode id is refused rather than building videos//build/transcript\n  ok   an explicit path is honoured when it exists\n  ok   an explicit path that does not exist throws instead of silently falling back\n  ok   no tool constructs the legacy transcript filename any more\n\nTRANSCRIPT RESOLVER TEST PASS: canonical/legacy precedence, loud failure, explicit override, and repo-wide literal ban verified.\nPASS test_transcript_path.mjs 0.31s\ntest_transparent_image_artifacts: PASS (decoded alpha, checkerboard rejection, registration/compositor preservation, and durable typed work-order reconciliation)\nPASS test_transparent_image_artifacts.mjs 0.19s\ntest_treatment_callout: PASS (validation, five variants, deterministic output, look usage, timeline bounds)\nPASS test_treatment_callout.mjs 0.07s\ntest_treatment_carrythrough: PASS (S09 allocation metadata and typed S21->S22 source-side bridge seam are present; generic engine geometry contract remains unchanged)\nPASS test_treatment_carrythrough.mjs 0.23s\ntest_treatment_chart: PASS (validation, source guard, variants, deterministic output, d3 geometry, timeline bounds)\nPASS test_treatment_chart.mjs 0.45s\ncomparison treatment tests: all cases passed\nPASS test_treatment_comparison.mjs 0.06s\ntest_treatment_diagram: PASS (validation, variants, deterministic output, geometry, timeline bounds)\nPASS test_treatment_diagram.mjs 0.07s\ntest_treatment_dispatch: PASS (62 registry renderers; dynamic import, hard validation, fragment injection bindings, and S27 QA profiles)\nPASS test_treatment_dispatch.mjs 0.09s\ntest_treatment_fixture_render: PASS (18 legacy beats, two GPU renders; 46 approved catalog treatments, one GPU render, 46 small JPGs, S27 provider route not run)\nPASS test_treatment_fixture_render.mjs 57.14s\ntest_treatment_hyperframes_binaries: PASS (absolute bundled media/browser binaries, overrides, child env, render/check wiring, --gpu)\nPASS test_treatment_hyperframes_binaries.mjs 0.11s\ntest_treatment_planner: PASS (synthetic channel fixtures, space, landmark, evidence, pacing, domain deny)\nPASS test_treatment_planner.mjs 0.08s\ntest_treatment_precompute: PASS (focus, tracking fallback, geodata fallback, 3D attestation)\nPASS test_treatment_precompute.mjs 0.08s\ntest_treatment_registry: PASS (62 treatments; generic=14, space=15, landmark=14; three distinct looks)\nPASS test_treatment_registry.mjs 1.70s\ntest_treatment_stat_callout: PASS\nPASS test_treatment_stat_callout.mjs 0.07s\ntest_treatment_tracked_annotation: PASS (contain/cover mapping, direct SVG geometry, framework-owned media hoist, readiness, spotlight mask)\nPASS test_treatment_tracked_annotation.mjs 0.06s\ntest_vo_master: PASS before=-27.7 LUFS after=-28.9 LUFS, crest 5.935->5.951 dB, sibilance -48.893099->-49.476096 dB, noise -26.998242->-28.172633 dB\nPASS test_vo_master.mjs 0.67s\ntest_w22c_providers: PASS (Claude CLI, Agent.Space text/image, bounded script loop, deprecated-provider guard)\nPASS test_w22c_providers.mjs 0.22s\ntest_w23_cv: PASS (textured CSRT 0.785 IoU, flat 0.870 IoU, 52.444 ms/frame)\nPASS test_w23_cv.mjs 21.49s\ntest_w23_i_integration: PASS (automatic image route, Agent.Space PNG stub, geodata bundle, typed ambiguity)\nPASS test_w23_i_integration.mjs 0.39s\ntest_w27_section_sound: PASS (war SFX 1, sad SFX 0, VO dominance 39.4 dB, measured -27.7 LUFS)\nPASS test_w27_section_sound.mjs 0.34s\ntest_w27_sound_design: PASS (measured VO -32.50 LUFS, bed -70.00 LUFS, dominance 37.50 dB)\nPASS test_w27_sound_design.mjs 0.51s\n{\n  \"ok\": true,\n  \"realUpscaleRuntimeMs\": 10315,\n  \"depthRuntimeMs\": 1361,\n  \"depth\": {\n    \"width\": 128,\n    \"height\": 72,\n    \"depth\": \"ushort\"\n  },\n  \"restoreStatus\": \"rejected-not-better\",\n  \"restoreRuntimeMs\": 251,\n  \"evicted\": 2\n}\nPASS test_w29_vis.mjs 12.23s\n{\"measurement\":\"fixture restart startup-to-first-stage\",\"beforeMs\":97.5,\"afterMs\":4.5,\"savedMs\":93,\"injectedProbeCount\":3,\"injectedDelayMsPerProbe\":24,\"network\":false}\ntest_w82_leases: PASS (capability/provider leases, typed defers, exact episode arbitration, fixture restart measurement)\nPASS test_w82_leases.mjs 0.68s\ntest_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, S19 stop, 13-stage cap, pinning, delegated local-Luna re-pin, defer/resume, repair isolation/rollback, user authority, interrupted repair, Luna/Terra order)\nPASS test_wassupdoc_autonomous.mjs 2.96s\ntest_work_orders: PASS (durable typed DAG, immutable bindings, bounded transitions, redaction, and S15 plan sync)\nPASS test_work_orders.mjs 0.77s\ntest_worker_orchestration: PASS (direct Go API discovery/execution, cost routing, cache, cooldown, isolated packets, bounded DAG, deterministic reducer)\nPASS test_worker_orchestration.mjs 0.47s\ntest_worker_scheduler_failure: PASS (failures drain, cycles preflight, malformed quota fails closed, deferred branches do not idle independent work, cleanup errors are contained)\nPASS test_worker_scheduler_failure.mjs 0.05s\nworkflow resume cursor: PASS\nPASS test_workflow_resume_cursor.mjs 0.14s\nworkflow resume preflight: PASS\nPASS test_workflow_resume_preflight.mjs 0.11s\nworkstation S15-S30 acceptance contract: PASS\nPASS test_workstation_acceptance_s15_s30.mjs 0.06s\ntest_zero_touch_delivery: PASS (executable synthetic S26-S30 integrity coverage)\nPASS test_zero_touch_delivery.mjs 1.45s\n\nHARDENING_TIMINGS_SLOWEST_FIRST\n114.16s test_engine_release_train.mjs\n57.14s test_treatment_fixture_render.mjs\n21.49s test_w23_cv.mjs\n15.37s test_sot_voice_isolation.mjs\n12.23s test_w29_vis.mjs\n9.56s test_job_revision.mjs\n9.46s test_autopilot_supervisor.mjs\n8.31s test_adaptive_contract.mjs\n6.40s test_retention_thumbnail.mjs\n4.67s test_gemini_live_client.mjs\n3.70s test_channel_projects.mjs\n3.60s test_failure_policy.mjs\n3.42s test_stage_input_fingerprint.mjs\n3.41s test_sot_phase_b.mjs\n3.19s test_subject_tracking.mjs\nHARDENING_SUMMARY mode=all executions=192 passed=192 failed=0 timedOut=0 skippedLive=0 totalSeconds=338.43\n\nMEDIA KNOWLEDGE LEDGER DEGRADED: file is not a database; falling through to fresh review\nMEDIA KNOWLEDGE LEDGER DEGRADED: media knowledge schema 3 is newer than this engine supports (2); database was left unchanged; falling through to fresh review\nfinding_recurrence: build/audit/finding_recurrence.json is unreadable -- starting fresh. Claims will need to recur again before they are confirmed.\n",
+      "startedAt": "2026-09-26T06:49:57.068Z",
+      "durationMs": 360067
+    },
+    {
+      "mode": "stress",
+      "status": "not-required",
+      "failed": 0,
+      "reason": "no declared supervisor/concurrency/lease/journal path changed since the previous release",
+      "changedPaths": []
+    }
+  ],
+  "stressRequired": false,
+  "changedPaths": [
+    "build/config/affected_tests.json",
+    "build/tools/lib/director_structure.mjs",
+    "build/tools/lib/job_revision.mjs",
+    "build/tools/test_job_revision.mjs",
+    "build/tools/validate_script_package.mjs"
+  ],
+  "previousRelease": {
+    "tag": "engine-release-0f0a627abf5505ca6d51d864f3be1a9b417ce3ab64a4cad089d4f940a98d78e7",
+    "engineTreeHash": "0f0a627abf5505ca6d51d864f3be1a9b417ce3ab64a4cad089d4f940a98d78e7",
+    "commit": "78a18bde105d3719bfe5db8c1fe945b9edbbc9b6"
+  },
+  "suiteResultsHash": "f953950f4a06278111b90242ff8cd8270cba502238ddf35538f279634bd52393",
+  "releaseRecordVersion": 1,
+  "engineFileCount": 1150,
+  "branch": "",
+  "changedTargetedTests": [
+    "build/tools/test_architecture_regressions.mjs",
+    "build/tools/test_autopilot_supervisor.mjs",
+    "build/tools/test_autopilot_workflow_resume_integration.mjs",
+    "build/tools/test_channel_doctor.mjs",
+    "build/tools/test_creative_routing.mjs",
+    "build/tools/test_engine_release_train.mjs",
+    "build/tools/test_episode_intake.mjs",
+    "build/tools/test_episode_worker_boundary.mjs",
+    "build/tools/test_evidence_card.mjs",
+    "build/tools/test_explicit_episode_reservation.mjs",
+    "build/tools/test_failure_policy.mjs",
+    "build/tools/test_job_revision.mjs",
+    "build/tools/test_lease_pid_reuse.mjs",
+    "build/tools/test_opencode_bridge_sidecar.mjs",
+    "build/tools/test_recovery_resume.mjs",
+    "build/tools/test_s05_transcription_retry.mjs",
+    "build/tools/test_s06_authoring.mjs",
+    "build/tools/test_s09_terminal_recovery.mjs",
+    "build/tools/test_s11_bridge_recovery.mjs",
+    "build/tools/test_s15_successor_route_policy.mjs",
+    "build/tools/test_sot_phase_b.mjs",
+    "build/tools/test_spoken_text.mjs",
+    "build/tools/test_stage_input_fingerprint.mjs",
+    "build/tools/test_staleness_reconciliation.mjs",
+    "build/tools/test_startup_reconcile.mjs",
+    "build/tools/test_w22c_providers.mjs",
+    "build/tools/test_w82_leases.mjs",
+    "build/tools/test_wassupdoc_autonomous.mjs"
+  ],
+  "testFailures": {
+    "new": [],
+    "preExisting": []
+  },
+  "queuedRepairOrders": [],
+  "comparison": {
+    "kind": "previous-annotated-release",
+    "ref": "engine-release-0f0a627abf5505ca6d51d864f3be1a9b417ce3ab64a4cad089d4f940a98d78e7",
+    "commit": "78a18bde105d3719bfe5db8c1fe945b9edbbc9b6"
+  },
+  "unmappedEnginePaths": [],
+  "stressChangedPaths": [],
+  "releaseSteps": [
+    {
+      "step": "source-identity",
+      "status": "passed",
+      "sourceCommit": "c19972aaabbb0a7bb96f00e4c1d36fd2cb601152",
+      "branch": "",
+      "engineTreeHash": "eb2add944af908661ea7c43b280c38b3b706c7bbe6eb964490bad24d0223b236",
+      "engineFileCount": 1150
+    },
+    {
+      "step": "change-targeted-validation",
+      "status": "passed",
+      "tests": [
+        {
+          "test": "build/tools/test_architecture_regressions.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "TQP ARCHITECTURE REGRESSION PASS: 461 gate files, 30 provider contracts, 26 adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the sonnet-low production model ceiling verified.\n"
+        },
+        {
+          "test": "build/tools/test_autopilot_supervisor.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)\n"
+        },
+        {
+          "test": "build/tools/test_autopilot_workflow_resume_integration.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_autopilot_workflow_resume_integration: PASS (generic workflow cursor preflight, dry-run planning, supervisor order, and post-run sealing)\n"
+        },
+        {
+          "test": "build/tools/test_channel_doctor.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_channel_doctor: PASS (S01-S30 registry, channel checks, job inputs, credentials, visual labels, report safety, and pre-start supervisor block)\n"
+        },
+        {
+          "test": "build/tools/test_creative_routing.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_creative_routing: PASS (fixture-only; all LLM adapters mocked)\n"
+        },
+        {
+          "test": "build/tools/test_engine_release_train.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "PASS fixture-critical\nPASS fixture-all\nPASS fixture-stress\nPASS fixture-critical\nPASS fixture-all\nPASS fixture-critical\nPASS fixture-all\nPASS fixture-stress\nPASS fixture-critical\nPASS fixture-all\nPASS fixture-critical\nPASS fixture-all\nPASS fixture-stress\nPASS fixture-critical\nPASS fixture-all\nPASS fixture-stress\nPASS fixture-critical\nPASS fixture-all\nPASS fixture-stress\nPASS fixture-critical\nPASS fixture-all\nFAILED_TESTS=src/test_fixture.mjs\nFAILED_TESTS=src/test_fixture.mjs\ntest_engine_release_train: PASS (content-addressed reuse, stress gating, release tag sync, runtime isolation, affected tests)\n"
+        },
+        {
+          "test": "build/tools/test_episode_intake.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "SYMLINK ESCAPE TEST SKIPPED: Windows symlink privilege unavailable\nEPISODE INTAKE TEST PASS\n"
+        },
+        {
+          "test": "build/tools/test_episode_worker_boundary.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_episode_worker_boundary: PASS (identity, evidence, exact paths, traversal, atomic materialization)\n"
+        },
+        {
+          "test": "build/tools/test_evidence_card.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_evidence_card: PASS (eligibility, ladder, terminal routing, registration, renderer smoke)\n"
+        },
+        {
+          "test": "build/tools/test_explicit_episode_reservation.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_explicit_episode_reservation: PASS (fresh explicit episode reserved, resume untouched, foreign reservation collides, unnamed job advances)\n"
+        },
+        {
+          "test": "build/tools/test_failure_policy.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "W68 failure policy fixture tests passed (all writes were under os.tmpdir).\n\n"
+        },
+        {
+          "test": "build/tools/test_job_revision.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_job_revision: PASS\n"
+        },
+        {
+          "test": "build/tools/test_lease_pid_reuse.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_lease_pid_reuse: PASS (reused and definitely-dead lease owners are recoverable)\n"
+        },
+        {
+          "test": "build/tools/test_opencode_bridge_sidecar.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_opencode_bridge_sidecar: PASS (bridge launch failures retain a truthful result sidecar)\n"
+        },
+        {
+          "test": "build/tools/test_recovery_resume.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_recovery_resume: PASS\n"
+        },
+        {
+          "test": "build/tools/test_s05_transcription_retry.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_s05_transcription_retry: PASS (bounded external transcription retry)\n"
+        },
+        {
+          "test": "build/tools/test_s06_authoring.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "{\n  \"fixture\": {\n    \"episode\": \"EP777\",\n    \"source\": \"Titanic Works Video 1 copied to temp\",\n    \"spokenParagraphs\": 46,\n    \"verifiedClaimsAvailable\": 49,\n    \"claimsBound\": 41,\n    \"sourceRecordsBound\": 37,\n    \"unmatchedFactualSentences\": 188,\n    \"queryPlanOnly\": 188,\n    \"manifestInputs\": 9,\n    \"manifestOutputs\": 5\n  },\n  \"package\": {\n    \"ok\": false,\n    \"errors\": [\n      \"unmatched factual sentence in b_8b03181e7e20 (evidence query q_0001): Today, a pale bathtub ring climbs the rock behind it.\",\n      \"unmatched factual sentence in b_8b03181e7e20 (evidence query q_0002): The concrete still holds, but the lake that drives its power has retreated.\",\n      \"unmatched factual sentence in b_8b03181e7e20 (evidence query q_0003): The wall still fills the canyon.\",\n      \"unmatched factual sentence in b_8b03181e7e20 (evidence query q_0004): The missing water has left its mark on the rock.\",\n      \"unmatched factual sentence in b_4126d33cc3dc (evidence query q_0005): The water matters far beyond this canyon.\",\n      \"unmatched factual sentence in b_4126d33cc3dc (evidence query q_0006): The first question is simple.\",\n      \"unmatched factual sentence in b_ed0c7b9aa5df (evidence query q_0007): The answer begins at the river's edge, before the famous wall existed.\",\n      \"unmatched factual sentence in b_ed0c7b9aa5df (evidence query q_0008): The Colorado occupied the very space where crews needed to work.\",\n      \"unmatched factual sentence in b_ed0c7b9aa5df (evidence query q_0009): A dam could not rise while its foundation site remained a river channel.\",\n      \"unmatched factual sentence in b_ed0c7b9aa5df (evidence query q_0010): Builders had to give the water another route through Black Canyon.\",\n      \"unmatched factual sentence in b_ed0c7b9aa5df (evidence query q_0011): That detour became the project's first great piece of engineering, and its first promise of control.\",\n      \"unmatched factual sentence in b_ed0c7b9aa5df (evidence query q_0012): Moving a river sounds simple on paper.\",\n      \"unmatched factual sentence in b_ed0c7b9aa5df (evidence query q_0013): In Black Canyon, it meant carving through solid rock while the Colorado kept flowing.\",\n      \"unmatched factual sentence in b_f0386241d423 (evidence query q_0014): Picture the canyon before the wall.\",\n      \"unmatched factual sentence in b_f0386241d423 (evidence query q_0015): The river presses through a narrow opening between steep rock faces.\",\n      \"unmatched factual sentence in b_f0386241d423 (evidence query q_0016): Below them, crews attack the canyon walls.\",\n      \"unmatched factual sentence in b_1362137a53b0 (evidence query q_0017): There were four diversion tunnels.\",\n      \"unmatched factual sentence in b_1362137a53b0 (evidence query q_0018): Each was excavated fifty six feet across, then lined to a fifty foot opening.\"\n    ],\n    \"additionalErrorCount\": 191\n  },\n  \"channelStandards\": {\n    \"status\": \"FAIL\",\n    \"metrics\": {\n      \"script.hook.firstStakeWords\": \"soft-warn\",\n      \"script.hook.numberCount\": \"soft-warn\",\n      \"script.hook.anatomyPass\": \"pass\",\n      \"script.hook.titlePromiseOverlap\": \"hard-fail\",\n      \"script.firstMechanismPayoffSec\": \"soft-warn\",\n      \"script.rehookMaxGapSec\": \"hard-fail\",\n      \"script.openLoopCount\": \"pass\",\n      \"script.openLoopClosureRate\": \"pass\",\n      \"script.sectionCount\": \"pass\",\n      \"script.sectionMedianWords\": \"pass\",\n      \"script.sentenceLengthMedianWords\": \"pass\",\n      \"script.sentenceLengthMaxWords\": \"soft-warn\",\n      \"script.spokenWpm\": \"deferred\",\n      \"script.numbersAsNumerals\": \"pass\",\n      \"script.verifiedClaimCoverage\": \"hard-fail\",\n      \"script.endingTeasePresent\": \"pass\",\n      \"packaging.titleLengthChars\": \"pass\",\n      \"packaging.titleFormulaConformance\": \"pass\",\n      \"packaging.thumbnailConceptCoverage\": \"deferred\",\n      \"packaging.chaptersCoverage\": \"deferred\"\n    },\n    \"findings\": [\n      \"script.hook.titlePromiseOverlap: 0 outside channel hard/variation band\",\n      \"script.rehookMaxGapSec: 90.14200000000002 outside channel hard/variation band\",\n      \"script.verifiedClaimCoverage: 0.6086956521739131 outside channel hard/variation band\"\n    ],\n    \"warnings\": [\n      \"script.hook.firstStakeWords: soft-warn\",\n      \"script.hook.numberCount: soft-warn\",\n      \"script.firstMechanismPayoffSec: soft-warn\",\n      \"script.sentenceLengthMaxWords: soft-warn\",\n      \"script.spokenWpm: deferred\",\n      \"packaging.thumbnailConceptCoverage: deferred\",\n      \"packaging.chaptersCoverage: deferred\",\n      \"script.hook.firstStakeWords: soft-warn\",\n      \"script.hook.numberCount: soft-warn\",\n      \"script.firstMechanismPayoffSec: soft-warn\",\n      \"script.sentenceLengthMaxWords: soft-warn\",\n      \"script.spokenWpm: deferred\",\n      \"packaging.thumbnailConceptCoverage: deferred\",\n      \"packaging.chaptersCoverage: deferred\"\n    ]\n  }\n}\ntest_s06_authoring: PASS (Video 1 copied to temp, synthetic channel, bound manifest, no external sourcing)\n"
+        },
+        {
+          "test": "build/tools/test_s09_terminal_recovery.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_s09_terminal_recovery: PASS (known S09 media-plan failure eligibility is bounded)\n"
+        },
+        {
+          "test": "build/tools/test_s11_bridge_recovery.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_s11_bridge_recovery: PASS (known S11 bridge recovery is bounded)\n"
+        },
+        {
+          "test": "build/tools/test_s15_successor_route_policy.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_s15_successor_route_policy: PASS (configured bucket seal, explicit rotation, foreign/empty fail-closed, zero provider calls)\n"
+        },
+        {
+          "test": "build/tools/test_sot_phase_b.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "SOT phase B fixture episode flow passed\n"
+        },
+        {
+          "test": "build/tools/test_spoken_text.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_spoken_text: PASS (conversion, validation, S06 exemptions, TTS guards, mocked AI33 dictionary)\n"
+        },
+        {
+          "test": "build/tools/test_stage_input_fingerprint.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and retry limits)\n"
+        },
+        {
+          "test": "build/tools/test_staleness_reconciliation.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_staleness_reconciliation: PASS\n"
+        },
+        {
+          "test": "build/tools/test_startup_reconcile.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "STARTUP RECONCILE TEST PASS\n"
+        },
+        {
+          "test": "build/tools/test_w22c_providers.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_w22c_providers: PASS (Claude CLI, Agent.Space text/image, bounded script loop, deprecated-provider guard)\n"
+        },
+        {
+          "test": "build/tools/test_w82_leases.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "{\"measurement\":\"fixture restart startup-to-first-stage\",\"beforeMs\":90.1,\"afterMs\":2.8,\"savedMs\":87.3,\"injectedProbeCount\":3,\"injectedDelayMsPerProbe\":24,\"network\":false}\ntest_w82_leases: PASS (capability/provider leases, typed defers, exact episode arbitration, fixture restart measurement)\n"
+        },
+        {
+          "test": "build/tools/test_wassupdoc_autonomous.mjs",
+          "status": "passed",
+          "exitCode": 0,
+          "error": null,
+          "output": "test_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, S19 stop, 13-stage cap, pinning, delegated local-Luna re-pin, defer/resume, repair isolation/rollback, user authority, interrupted repair, Luna/Terra order)\n"
+        }
+      ],
+      "unmappedEnginePaths": [],
+      "newFailures": [],
+      "preExistingFailures": []
+    },
+    {
+      "step": "protected-suite:critical",
+      "mode": "critical",
+      "status": "passed",
+      "failed": 0,
+      "failedTests": [],
+      "outputSha256": "f5e9f07aa9e6acfe2279ed9434626aea2fd728eaf71f47819175bc364373a8f5",
+      "outputLineCount": 37,
+      "outputRows": [
+        {
+          "status": "PASS",
+          "test": "test_provider_contracts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_source_query_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_architecture_regressions.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_creative_routing.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_hardening_harness.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_execution_blueprint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_production_readiness_registry.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_domain_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_init_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_language_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_creative_director.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_gateway_contracts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_gateway_qualification.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_provider_pool.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_worker_orchestration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_work_orders.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_worker_scheduler_failure.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_scoring.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_autopilot_supervisor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_stage_input_fingerprint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workflow_resume_cursor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workflow_resume_preflight.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_autopilot_workflow_resume_integration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_neutral_engine_invariants.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_semantic_frame_cache.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_semantic_frame_cache_entrypoint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_recovery_resume.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_bridge.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_input.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_output_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_zero_touch_delivery.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_vision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_vision_model_acquisition.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_use_decision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_credit_binding.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_credits.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_phase_b.mjs"
+        }
+      ],
+      "exitCode": 0,
+      "error": null,
+      "output": "ame id, different bytes is a different verdict\n  ok   ledger: a cached verdict carries the model that produced it\n  ok   ledger: an unattributable verdict is a miss, not cheap evidence\n  ok   ledger: different ids sharing bytes stay distinguishable\n  ok   ledger: action and allocation-duration context invalidate a verdict\n  ok   ledger: exact media with a different channel prompt is a cache miss\n  ok   ledger: prompt-hash recovery survives reviewer orchestration changes\n  ok   ledger: transport recovery may reuse only same-episode bytes and verbatim beat evidence\n  ok   ledger: legacy import preserves valid history but never promotes it to reusable evidence\n  ok   ledger: one global metadata store is readable across project roots\n  ok   ledger: corrupt storage is preserved and treated as a miss\n  ok   ledger: a newer shared schema is refused without downgrade or mutation\n  ok   action-required beat + no window -> FAIL\n  ok   action-required beat + valid window -> PASS\n  ok   contextual beat + no window -> PASS\n  ok   contextual beat + fabricated 0/0 window -> treated as no action, not as evidence\n  ok   an absent action decision fails closed\n  ok   a reported window must still be truthful on a contextual beat\n\nACTION INTENT CLASSIFICATION\n  ok   discriminates: asserted physical action -> required\n  ok   discriminates: trend/context narration -> contextual\n  ok   discriminates: document/statistic narration -> contextual\n  ok   non-video media carries no action requirement\n  ok   inflections match, and the noun/verb collision errs toward more evidence\n  ok   idiomatic hold-up and abstract do-that-test cues stay contextual\n  ok   only recognizable legacy cue-verb decisions are re-derived\n  ok   no consumer re-derives action-required status from mediaType\n\nMALFORMED REVIEWER OUTPUT\n  ok   ledger: concurrent project workers lose no verdict writes\n  ok   ledger: concurrent first-open imports one legacy source exactly once\n  ok   a well-formed verdict is accepted on the first attempt\n  ok   prose recovers on retry, and the model is told what was wrong\n  ok   a bare array is a schema failure, never unwrapped into the object it resembles\n  ok   persistently malformed output is bounded and classified, not retried forever\n  ok   null parses as JSON but is not a verdict\n  ok   a transport fallback is surfaced immediately, not burned through the schema retries\n\nGLOBAL SELECTION\n  ok   only reviewer-passed candidates enter the graph\n  ok   a beat with no verdicts at all is starved, not silently dropped\n  ok   a feasible graph yields an assignment honouring MAX_ASSET_REUSE and MIN_REUSE_GAP\n  ok   every final selection was passed by the reviewer -- the selector cannot promote a failure\n  ok   THE ADVERSARIAL CASE: one asset dominates every top-N list, yet a distributed assignment exists\n  ok   genuine oversubscription is reported as an exact conflict, not as a count\n  ok   selection is deterministic across runs\n  ok   a beat the greedy reviewer called un-sourceable is rescued by scheduling alone\n  ok   a starved beat never blocks the beats that ARE schedulable\n\nCONTENT IDENTITY\n  ok   two ids sharing one content hash count as ONE media for MAX_ASSET_REUSE\n  ok   aliased ids at too-close positions are caught by MIN_REUSE_GAP\n  ok   distinct bytes under similar ids remain independent\n  ok   a candidate with no content hash fails closed instead of falling back to its id\n  ok   cross-batch reuse cap is enforced before global assignment, with current rows replaceable\n  ok   the selected candidate's own tier is reported, not the beat pool's best\n\nDECISION-INPUT PROPAGATION: THE IMAGE RESOLUTION FLOOR\n  ok   THE REGRESSION: an undersized image is ineligible BEFORE any reviewer is paid\n  ok   a candidate that meets the floor stays eligible\n  ok   the same beat cannot select the undersized asset at review or apply either\n  ok   the floor is one definition, and an unrecognizable record fails closed on the strict default\n  ok   an authored per-item minWidth governs both eligibility and selection\n  ok   a width that is simply unknown is left to apply's post-download measurement\n  ok   the floor never touches video/audio, which have their own coverage rules\n  ok   an unsplash candidate with no download_location is ineligible before selection\n  ok   an authored minWidth invalidates the batch; the common no-override case does not\n\nREVIEW BUDGET: RESERVOIR WIDTH IS NOT PAID-REVIEW WIDTH\n  ok   the initial budget is policy-owned, not a literal in reviewer code\n  ok   THE REGRESSION: a 7-wide reservoir activates exactly the initial budget\n  ok   a cached verdict does NOT admit an unactivated candidate to the graph\n  ok   activating that same candidate makes its cached verdict usable immediately\n  ok   no activation filter means no filtering -- the helper cannot silently hide evidence\n\nTRUTHFUL COMPARATIVE EVIDENCE UNDER A BOUNDED BUDGET\n  ok   THE REGRESSION: a 3-review beat satisfies the floor with its 2 real losers\n  ok   the floor is not weakened -- a reviewed comparison that was made must be recorded\n  ok   a reported reviewed count can never buy a LOWER bar than the comparisons made\n  ok   deterministic rejections keep their own provenance and are never reviewer verdicts\n  ok   episode identity: the canonical path resolves without an explicit flag\n  ok   episode identity: an unresolvable episode yields no identity to write\n  ok   golden: identical inputs reproduce both identities exactly\n  ok   golden: the semantic identity tracks what the reviewer was actually asked and shown\n  ok   golden: an absent action decision is absent, not bound as null\n  ok   golden: minWidth is a selection input, and provably not a review input\n  ok   golden: the final-selection identity tracks the deterministic inputs\n  ok   golden: beat order is not part of the assignment's identity\n  ok   golden: policy fingerprints follow the rules in force, not a hand-maintained constant\n  ok   golden: a frozen golden outlives the run that produced it\n  ok   golden: the floors are read from one definition, not restated\n  ok   library role: a decorative backdrop cannot serve an evidence beat, deterministically\n  ok   library role: a role-compatible asset stays a candidate for the critic to judge\n  ok   library role: zero lexical overlap is not grounds for exclusion\n  ok   library role: an undeclared root fails closed rather than defaulting permissive\n  ok   library role: credited excerpts stay bound to items that ask for one\n  ok   library role: an unknown declared role is a config error, not a silent pass\n  ok   library role: the live fixture shape no longer offers backdrops to every video beat\n\nREVIEW SCORING TEST PASS: proprietary text can no longer read as CC-BY, one implementation of the composite serves producer and verifier, and the only floors are semantic>=8 / weighted>=75.\nPASS test_review_scoring.mjs 0.66s\ntest_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)\nPASS test_autopilot_supervisor.mjs 9.49s\ntest_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and retry limits)\nPASS test_stage_input_fingerprint.mjs 3.21s\nworkflow resume cursor: PASS\nPASS test_workflow_resume_cursor.mjs 0.13s\nworkflow resume preflight: PASS\nPASS test_workflow_resume_preflight.mjs 0.10s\ntest_autopilot_workflow_resume_integration: PASS (generic workflow cursor preflight, dry-run planning, supervisor order, and post-run sealing)\nPASS test_autopilot_workflow_resume_integration.mjs 0.25s\ntest_channel_neutral_engine_invariants: PASS (bounded recovery, typed transport, rights/provenance, review-contract identity)\nPASS test_channel_neutral_engine_invariants.mjs 0.99s\nsemantic frame cache: PASS\nPASS test_semantic_frame_cache.mjs 0.05s\nsemantic frame cache entrypoint: PASS\nPASS test_semantic_frame_cache_entrypoint.mjs 0.05s\ntest_recovery_resume: PASS\nPASS test_recovery_resume.mjs 0.46s\ntest_render_bridge: PASS (D/E producer + serializer)\nPASS test_render_bridge.mjs 0.07s\n  ✓ a complete contract-synthesized render input validates clean\n  ✓ the fixture does not impose a production episode or channel identity\n  ✓ every renderRequired item field is individually enforced\n  ✓ a missing creative-authored value fails closed and is never defaulted\n  ✓ an optional field may be absent, and an optional slot omitted entirely\n  ✓ a field the contract does not declare is refused everywhere\n  ✓ a legacy-compatibility-only row cannot be given invented content\n  ✓ a stat keeps its split ownership: label editorial, value sourced\n  ✓ placeholder copy does not satisfy an authored card\n  ✓ authored pacing is CREATIVE_AUTHORED, required, and never derived\n  ✓ the pacing envelope is RESOLVED from channel format data, not restated\n  ✓ a re-skinned channel moves the envelope without touching the validator\n  ✓ a pacing value that cannot fit its own item window is refused, never shortened\n  ✓ two different authored pacing values are two different render inputs\n  ✓ no legacy pacing heuristic survives in the generated path's producers\n  ✓ chapter membership partitions the items exactly once\n  ✓ chapter timing is contiguous and reaches the end of the episode\n  ✓ item windows are positive, in timeline order, and inside the episode\n  ✓ recap rows stagger inside the AUTHORED recap window\n  ✓ paths are portable: no absolute paths, no backslashes\n  ✓ episode identity and provenance are required and fail closed\n  ✓ a render input produced under different ownership rules is refused, not reused\n  ✓ the contract must declare its own render shapes, or the validator refuses to guess\n  ✓ validation refuses to run without the lock gate's own policy block\n  ✓ same material inputs give the same identity, regardless of key order\n  ✓ every material input moves the identity\n  ✓ runtime noise cannot enter the identity\n  ✓ serializer is projection-only for every timing-bearing legacy field\n  ✓ filesystem material bytes invalidate output while mtime and runtime logs do not\n  ✓ canonicalize preserves array order, because order is part of these values\n  ✓ a hand-edited render input is refused on read\n\n✓ render-input contract: 31/31 cases passed\nPASS test_render_input.mjs 0.15s\ntest_render_output_contract: PASS (single canonical render/provenance convention; legacy flat outputs fail closed)\nPASS test_render_output_contract.mjs 0.05s\ntest_zero_touch_delivery: PASS (executable synthetic S26-S30 integrity coverage)\nPASS test_zero_touch_delivery.mjs 1.45s\ntest_local_vision: PASS (canonical typed operations, identity/telemetry, fail-closed promotion, strict review validation)\nPASS test_local_vision.mjs 0.08s\ntest_local_vision_model_acquisition: PASS\nPASS test_local_vision_model_acquisition.mjs 0.06s\nclip use decision fixture tests passed\nPASS test_clip_use_decision.mjs 0.05s\nclip credit binding fixture tests passed\nPASS test_clip_credit_binding.mjs 0.07s\nclip credits and dispute packet fixture tests passed\nPASS test_clip_credits.mjs 0.06s\nSOT phase B fixture episode flow passed\nPASS test_sot_phase_b.mjs 3.39s\n\nHARDENING_TIMINGS_SLOWEST_FIRST\n9.49s test_autopilot_supervisor.mjs\n3.39s test_sot_phase_b.mjs\n3.21s test_stage_input_fingerprint.mjs\n2.09s test_channel_init_portability.mjs\n1.45s test_zero_touch_delivery.mjs\n1.38s test_creative_director.mjs\n0.99s test_channel_neutral_engine_invariants.mjs\n0.89s test_architecture_regressions.mjs\n0.86s test_work_orders.mjs\n0.66s test_review_scoring.mjs\n0.46s test_recovery_resume.mjs\n0.46s test_worker_orchestration.mjs\n0.41s test_creative_routing.mjs\n0.37s test_provider_contracts.mjs\n0.29s test_execution_blueprint.mjs\nHARDENING_SUMMARY mode=critical executions=37 passed=37 failed=0 timedOut=0 skippedLive=0 totalSeconds=28.75\n\nMEDIA KNOWLEDGE LEDGER DEGRADED: file is not a database; falling through to fresh review\nMEDIA KNOWLEDGE LEDGER DEGRADED: media knowledge schema 3 is newer than this engine supports (2); database was left unchanged; falling through to fresh review\n",
+      "startedAt": "2026-09-26T06:49:24.149Z",
+      "durationMs": 32919
+    },
+    {
+      "step": "protected-suite:all",
+      "mode": "all",
+      "status": "passed",
+      "failed": 0,
+      "failedTests": [
+        "src/test_fixture.mjs"
+      ],
+      "outputSha256": "25aa605ec29a861403cc3d15d5b774bcc90108d5360bd99dc55938ff63d614b0",
+      "outputLineCount": 214,
+      "outputRows": [
+        {
+          "status": "PASS",
+          "test": "engine-tests/test_engine_foundation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine-tests/test_l3_ownership_guard.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_mappers_s01_s08.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_mappers_s10_s16.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_mappers_s17_s22.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_mappers_s23_s30.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_s05_edge_silence.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_a_resume_intake.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_b_narrative_evidence.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_c_media_planning.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_d_storyboard_audio_bridge.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_e_s23_s26.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "engine/tests/test_w07_e_s27_s30.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_adaptive_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_ambience_generation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_analysis_envelope.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_architecture_regressions.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_archival_sources.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_atmosphere_look_layer.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_audio_sound_design.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_audio_timeline.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_autopilot_supervisor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_autopilot_workflow_resume_integration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_build_delegation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_catalog_adopted_treatments.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_doctor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_init_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_neutral_engine_invariants.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_projects.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_channel_standards.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_credit_binding.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_credits.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_clip_use_decision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_codex_image_route.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_comments_learn.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_comparative_media_review.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_contact_sheet_observation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_corpus_identity.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_creative_director.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_creative_routing.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_delivery_integrity_audio_qa.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_disk_budget_lifetime.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_disk_budget.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_domain_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_editorial_scenes.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_engine_gate.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-stress"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-critical"
+        },
+        {
+          "status": "PASS",
+          "test": "fixture-all"
+        },
+        {
+          "status": "PASS",
+          "test": "test_engine_release_train.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_episode_flow.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_episode_intake.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_episode_worker_boundary.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_evidence_card.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_execution_blueprint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_explicit_episode_reservation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_failure_policy.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_fetch_history_media_identity.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_free_first_routing.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_embedding.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_flash_temporal.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_key_probe.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_live_client.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_gemini_live_temporal.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_geodata.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_hardening_harness.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_host_rate_limiter.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_hyperframes_catalog.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_hyperframes_registry_watch.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_item_structure.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_job_revision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_language_portability.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_lease_pid_reuse.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_lexical_relevance.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_llm_cost.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_llm_output_budget.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_candidate_analysis.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_vision_model_acquisition.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_local_vision.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_maintenance_daily.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_maintenance.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_maps_globe_treatments.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_media_enhance_archival.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_media_toolchain.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_model3d_adapters.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_music_candidate_manifest.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_music_plan.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_ncei_access.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_niche_presets.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_object_3d.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_omniroute_client.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_omniroute_free_inventory.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_omniroute_free_lane_fixture_qualification.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_opencode_bridge_sidecar.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_openrouter_shadow.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_ox_engineering_writer.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_performance_metrics.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_production_readiness_registry.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_provider_cache_maintenance.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_provider_contract_watch.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_provider_contracts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_provider_rate_limits.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_quota_epoch.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_recovery_resume.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_bridge.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_input.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_render_output_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_retention_feedback.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_retention_thumbnail.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_contract_identity.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_frontier_scope.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_frontier.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_funnel.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_gateway_contracts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_gateway_qualification.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_provider_pool.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_review_scoring.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_runtime_sync_liveness.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s05_transcription_retry.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s06_authoring.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s09_terminal_recovery.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s11_bridge_recovery.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_evidence_repair.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_exact_assignment_merge.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_exact_review_scope.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_parent_assignment_snapshot.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_route_provenance.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_s30_handover_docs.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_s30_no_network_guard.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_successor_route_policy.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s15_verifier_exclusions.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_s24_slice_resume_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_scene_router.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_schema_check.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_script_beat_lineage.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_semantic_frame_cache_entrypoint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_semantic_frame_cache.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_autoplace.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_generation_manifest.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_kit.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_library.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sfx_mixed_plan.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_phase_a.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_phase_b.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_update.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sot_voice_isolation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_source_query_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_source_query_propagation_offline.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "spatial"
+        },
+        {
+          "status": "PASS",
+          "test": "test_spatial_visuals.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_spoken_text.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_stage_input_fingerprint.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_staleness_reconciliation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_startup_reconcile.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_startup_zero_touch_contract.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_still_motion.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_subject_tracking.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_sweep_bounds.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_temporal_frame_packet.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_temporal_frame_verdict.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_terminal_assignment.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_terminal_review_recovery.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_timestamp_authority.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_transcript_cue.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_transcript_path.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_transparent_image_artifacts.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_callout.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_carrythrough.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_chart.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_comparison.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_diagram.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_dispatch.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_fixture_render.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_hyperframes_binaries.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_planner.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_precompute.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_registry.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_stat_callout.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_treatment_tracked_annotation.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_vo_master.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w22c_providers.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w23_cv.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w23_i_integration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w27_section_sound.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w27_sound_design.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w29_vis.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_w82_leases.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_wassupdoc_autonomous.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_work_orders.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_worker_orchestration.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_worker_scheduler_failure.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workflow_resume_cursor.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workflow_resume_preflight.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_workstation_acceptance_s15_s30.mjs"
+        },
+        {
+          "status": "PASS",
+          "test": "test_zero_touch_delivery.mjs"
+        }
+      ],
+      "exitCode": 0,
+      "error": null,
+      "output": "patial visual routing, provenance, novelty, and truth contracts\nPASS test_spatial_visuals.mjs 0.06s\ntest_spoken_text: PASS (conversion, validation, S06 exemptions, TTS guards, mocked AI33 dictionary)\nPASS test_spoken_text.mjs 0.27s\ntest_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and retry limits)\nPASS test_stage_input_fingerprint.mjs 3.42s\ntest_staleness_reconciliation: PASS\nPASS test_staleness_reconciliation.mjs 0.89s\nSTARTUP RECONCILE TEST PASS\nPASS test_startup_reconcile.mjs 2.27s\ntest_startup_zero_touch_contract: PASS (policy-owned startup, canonical profile authority, S07→S08 lifecycle)\nPASS test_startup_zero_touch_contract.mjs 0.06s\ntest_still_motion: PASS (focus proxy, cache identity, mask path, cover-scale extremes, deterministic pan, treatment contract and parallax fallback)\nPASS test_still_motion.mjs 2.19s\ntest_subject_tracking: PASS (synthetic FFmpeg tracking, lost-track guard, cache hit, deterministic interpolation, treatment contract)\nPASS test_subject_tracking.mjs 3.19s\nSWEEP BOUNDS\n  ok   defaults are finite -- an unflagged --loop is still bounded\n  ok   both --flag=value and --flag value forms parse\n  ok   a malformed ceiling throws instead of silently reverting to the default\n  ok   the iteration ceiling stops the loop with MAX_ITERATIONS\n  ok   the call ceiling stops mid-pass, not only between passes\n  ok   failed calls count against the ceiling too\n  ok   a priced sweep accumulates real spend and trips the cost ceiling\n  ok   --max-usd is REFUSED when any model in play has no known rate\n  ok   a cost ceiling is only checked when one was actually requested\n  ok   the exit line names the reason and the totals\n\nFINDING RECURRENCE\n  ok   one sighting is provisional, not confirmed\n  ok   a second INDEPENDENT review of the same bytes confirms it\n  ok   re-recording the SAME review cannot manufacture recurrence\n  ok   distinct claims about one file stay distinct\n  ok   editing the file discards its recurrence history\n  ok   passCountFor matches a rephrased line against the stored claim\n  ok   provisional claims put their file on the re-review list, confirmed ones do not\n  ok   the threshold is what both halves agree on\n  ok   a corrupt ledger resets instead of taking the sweep down\n  ok   pruning drops history for files that changed or vanished\n\nSWEEP BOUNDS TEST PASS: every loop terminates for a named reason, ceilings refuse rather than silently never fire, and a finding must recur across 2 independent reviews of the same bytes before it blocks.\nPASS test_sweep_bounds.mjs 0.22s\ntemporal frame packet: PASS\nPASS test_temporal_frame_packet.mjs 0.29s\ntemporal frame verdict tests: ok\nPASS test_temporal_frame_verdict.mjs 0.05s\nterminal assignment regressions: PASS\nPASS test_terminal_assignment.mjs 0.06s\ntest_terminal_review_recovery: PASS\nPASS test_terminal_review_recovery.mjs 0.06s\ntest_timestamp_authority: PASS\nPASS test_timestamp_authority.mjs 0.05s\nLOAD WORDS\n  ok   reads AssemblyAI word-level segments\n  ok   a segment-only transcript THROWS instead of degrading to segment timing\n  ok   the throw names the offending segment\n  ok   an unrecognised transcript shape throws rather than yielding zero words\n  ok   a well-formed but empty transcript throws\n  ok   the whisper-style transcription[] shape is read, and bracketed tokens dropped\n  ok   the hash is content-bound and stable\n\nCUE MATCHING\n  ok   an exact phrase resolves to the first word's start time\n  ok   punctuation and case are normalised away\n  ok   AN EMPTY CUE MATCHES NOTHING\n  ok   one skipped transcript word inside the phrase is tolerated\n  ok   two skipped words are NOT tolerated -- it fails instead of guessing\n  ok   a leading skip is not allowed -- the phrase must start where it says\n  ok   spoken numbers and digits are equivalent\n  ok   the round tens are covered\n  ok   possessive ASR spelling resolves without broad fuzzy matching\n  ok   COMPOUND numbers are deliberately NOT equivalent, and fail loudly\n  ok   search starts at fromIdx, so a later cue cannot match an earlier position\n\nRESOLUTION\n  ok   resolveCue THROWS on a missing cue rather than returning null\n  ok   the throw quotes the cue and the time it searched from\n  ok   the resolved start is the real word start, rounded to centiseconds\n  ok   matchedWords returns the transcript's own words, for eyeballing a suspect bind\n  ok   ordered cues each search after the previous match\n  ok   a cue that only appears BEFORE the previous one is a hard failure\n\nTIME WARP\n  ok   zero anchors is refused\n  ok   a single anchor maps everything to that anchor\n  ok   interpolation is linear between anchors\n  ok   times outside the anchor range clamp to the nearest anchor\n  ok   anchors given out of order are sorted, not rejected\n  ok   duplicate old-times are refused -- the mapping would be ambiguous\n  ok   a backwards new-time is refused -- warping must not reorder the timeline\n  ok   equal new-times are allowed -- a flat stretch is legitimate\n\nTRANSCRIPT CUE TEST PASS: an unresolvable cue fails loudly instead of guessing, segment-only transcripts are refused, and the warp cannot reorder a reviewed timeline.\nPASS test_transcript_cue.mjs 0.07s\nTRANSCRIPT RESOLVER\n  ok   canonical basename matches the producer's documented output\n  ok   the legacy list contains the dead filename, so migration is explicit\n  ok   transcriptDir and canonicalTranscriptPath agree\n  ok   resolves the file the producer writes\n  ok   canonical wins when a stale legacy file is also present\n  ok   falls back to a legacy transcript and flags it as legacy\n  ok   missing transcript throws, naming the episode and all attempted paths\n  ok   a blank episode id is refused rather than building videos//build/transcript\n  ok   an explicit path is honoured when it exists\n  ok   an explicit path that does not exist throws instead of silently falling back\n  ok   no tool constructs the legacy transcript filename any more\n\nTRANSCRIPT RESOLVER TEST PASS: canonical/legacy precedence, loud failure, explicit override, and repo-wide literal ban verified.\nPASS test_transcript_path.mjs 0.31s\ntest_transparent_image_artifacts: PASS (decoded alpha, checkerboard rejection, registration/compositor preservation, and durable typed work-order reconciliation)\nPASS test_transparent_image_artifacts.mjs 0.19s\ntest_treatment_callout: PASS (validation, five variants, deterministic output, look usage, timeline bounds)\nPASS test_treatment_callout.mjs 0.07s\ntest_treatment_carrythrough: PASS (S09 allocation metadata and typed S21->S22 source-side bridge seam are present; generic engine geometry contract remains unchanged)\nPASS test_treatment_carrythrough.mjs 0.23s\ntest_treatment_chart: PASS (validation, source guard, variants, deterministic output, d3 geometry, timeline bounds)\nPASS test_treatment_chart.mjs 0.45s\ncomparison treatment tests: all cases passed\nPASS test_treatment_comparison.mjs 0.06s\ntest_treatment_diagram: PASS (validation, variants, deterministic output, geometry, timeline bounds)\nPASS test_treatment_diagram.mjs 0.07s\ntest_treatment_dispatch: PASS (62 registry renderers; dynamic import, hard validation, fragment injection bindings, and S27 QA profiles)\nPASS test_treatment_dispatch.mjs 0.09s\ntest_treatment_fixture_render: PASS (18 legacy beats, two GPU renders; 46 approved catalog treatments, one GPU render, 46 small JPGs, S27 provider route not run)\nPASS test_treatment_fixture_render.mjs 57.14s\ntest_treatment_hyperframes_binaries: PASS (absolute bundled media/browser binaries, overrides, child env, render/check wiring, --gpu)\nPASS test_treatment_hyperframes_binaries.mjs 0.11s\ntest_treatment_planner: PASS (synthetic channel fixtures, space, landmark, evidence, pacing, domain deny)\nPASS test_treatment_planner.mjs 0.08s\ntest_treatment_precompute: PASS (focus, tracking fallback, geodata fallback, 3D attestation)\nPASS test_treatment_precompute.mjs 0.08s\ntest_treatment_registry: PASS (62 treatments; generic=14, space=15, landmark=14; three distinct looks)\nPASS test_treatment_registry.mjs 1.70s\ntest_treatment_stat_callout: PASS\nPASS test_treatment_stat_callout.mjs 0.07s\ntest_treatment_tracked_annotation: PASS (contain/cover mapping, direct SVG geometry, framework-owned media hoist, readiness, spotlight mask)\nPASS test_treatment_tracked_annotation.mjs 0.06s\ntest_vo_master: PASS before=-27.7 LUFS after=-28.9 LUFS, crest 5.935->5.951 dB, sibilance -48.893099->-49.476096 dB, noise -26.998242->-28.172633 dB\nPASS test_vo_master.mjs 0.67s\ntest_w22c_providers: PASS (Claude CLI, Agent.Space text/image, bounded script loop, deprecated-provider guard)\nPASS test_w22c_providers.mjs 0.22s\ntest_w23_cv: PASS (textured CSRT 0.785 IoU, flat 0.870 IoU, 52.444 ms/frame)\nPASS test_w23_cv.mjs 21.49s\ntest_w23_i_integration: PASS (automatic image route, Agent.Space PNG stub, geodata bundle, typed ambiguity)\nPASS test_w23_i_integration.mjs 0.39s\ntest_w27_section_sound: PASS (war SFX 1, sad SFX 0, VO dominance 39.4 dB, measured -27.7 LUFS)\nPASS test_w27_section_sound.mjs 0.34s\ntest_w27_sound_design: PASS (measured VO -32.50 LUFS, bed -70.00 LUFS, dominance 37.50 dB)\nPASS test_w27_sound_design.mjs 0.51s\n{\n  \"ok\": true,\n  \"realUpscaleRuntimeMs\": 10315,\n  \"depthRuntimeMs\": 1361,\n  \"depth\": {\n    \"width\": 128,\n    \"height\": 72,\n    \"depth\": \"ushort\"\n  },\n  \"restoreStatus\": \"rejected-not-better\",\n  \"restoreRuntimeMs\": 251,\n  \"evicted\": 2\n}\nPASS test_w29_vis.mjs 12.23s\n{\"measurement\":\"fixture restart startup-to-first-stage\",\"beforeMs\":97.5,\"afterMs\":4.5,\"savedMs\":93,\"injectedProbeCount\":3,\"injectedDelayMsPerProbe\":24,\"network\":false}\ntest_w82_leases: PASS (capability/provider leases, typed defers, exact episode arbitration, fixture restart measurement)\nPASS test_w82_leases.mjs 0.68s\ntest_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, S19 stop, 13-stage cap, pinning, delegated local-Luna re-pin, defer/resume, repair isolation/rollback, user authority, interrupted repair, Luna/Terra order)\nPASS test_wassupdoc_autonomous.mjs 2.96s\ntest_work_orders: PASS (durable typed DAG, immutable bindings, bounded transitions, redaction, and S15 plan sync)\nPASS test_work_orders.mjs 0.77s\ntest_worker_orchestration: PASS (direct Go API discovery/execution, cost routing, cache, cooldown, isolated packets, bounded DAG, deterministic reducer)\nPASS test_worker_orchestration.mjs 0.47s\ntest_worker_scheduler_failure: PASS (failures drain, cycles preflight, malformed quota fails closed, deferred branches do not idle independent work, cleanup errors are contained)\nPASS test_worker_scheduler_failure.mjs 0.05s\nworkflow resume cursor: PASS\nPASS test_workflow_resume_cursor.mjs 0.14s\nworkflow resume preflight: PASS\nPASS test_workflow_resume_preflight.mjs 0.11s\nworkstation S15-S30 acceptance contract: PASS\nPASS test_workstation_acceptance_s15_s30.mjs 0.06s\ntest_zero_touch_delivery: PASS (executable synthetic S26-S30 integrity coverage)\nPASS test_zero_touch_delivery.mjs 1.45s\n\nHARDENING_TIMINGS_SLOWEST_FIRST\n114.16s test_engine_release_train.mjs\n57.14s test_treatment_fixture_render.mjs\n21.49s test_w23_cv.mjs\n15.37s test_sot_voice_isolation.mjs\n12.23s test_w29_vis.mjs\n9.56s test_job_revision.mjs\n9.46s test_autopilot_supervisor.mjs\n8.31s test_adaptive_contract.mjs\n6.40s test_retention_thumbnail.mjs\n4.67s test_gemini_live_client.mjs\n3.70s test_channel_projects.mjs\n3.60s test_failure_policy.mjs\n3.42s test_stage_input_fingerprint.mjs\n3.41s test_sot_phase_b.mjs\n3.19s test_subject_tracking.mjs\nHARDENING_SUMMARY mode=all executions=192 passed=192 failed=0 timedOut=0 skippedLive=0 totalSeconds=338.43\n\nMEDIA KNOWLEDGE LEDGER DEGRADED: file is not a database; falling through to fresh review\nMEDIA KNOWLEDGE LEDGER DEGRADED: media knowledge schema 3 is newer than this engine supports (2); database was left unchanged; falling through to fresh review\nfinding_recurrence: build/audit/finding_recurrence.json is unreadable -- starting fresh. Claims will need to recur again before they are confirmed.\n",
+      "startedAt": "2026-09-26T06:49:57.068Z",
+      "durationMs": 360067
+    },
+    {
+      "step": "protected-suite:stress",
+      "mode": "stress",
+      "status": "not-required",
+      "failed": 0,
+      "reason": "no declared supervisor/concurrency/lease/journal path changed since the previous release",
+      "changedPaths": []
+    }
+  ],
+  "tagName": "engine-release-eb2add944af908661ea7c43b280c38b3b706c7bbe6eb964490bad24d0223b236",
+  "tagCommand": "git tag -a engine-release-eb2add944af908661ea7c43b280c38b3b706c7bbe6eb964490bad24d0223b236 -m \"engineTreeHash=eb2add944af908661ea7c43b280c38b3b706c7bbe6eb964490bad24d0223b236\""
+}
