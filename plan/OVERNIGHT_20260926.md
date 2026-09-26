@@ -52,5 +52,16 @@ Routing (user): Codex = Luna only (gpt-6-luna, priority). Agent.Space = any tier
 
 - 22:55 W90 (10 phases) integrated: 1 trivial conflict, preship 28/28, probe claimable, Video 1 resolves P3/S06 -> P4. In main as 9a6d572; ships after S06 completes (with 75ee008).
 
+- 22:46 S06 author (now on Codex Luna) refused: research:evidence is query-plan-only (no retrieval), 2 claims unresolved. Director researched: C57 (Reclamation table 2022 low 1,040.50 ft) + C58 (Reclamation 2026 shortage release, CAP impacts, SNWA) added to channel ledger (23d40c4).
+- 22:50 W92-LIVE-RESEARCH dispatched (Codex Luna): real evidence retrieval + verified ledger merge for every episode.
+- 22:50 shipping W90 + login fingerprint + probe (9a6d572..).
+
+- 22:57 S06 author COMPLETED on Codex Luna (package written). script:bind failed: literal EP### in the npm script became the episode -> fixed (793fc65) + regression forbidding literal EP### in any package-script command.
+- 23:00 dry validation of the live package with engine code: re-hook gap metric used beat starts (80.2 s) vs spoken 74.0 s -> spoken-time metric from the S05 transcript (lib/asr_timing.mjs); ending tease recognized from the spoken next-episode cue. Live package now passes everything except the manifest that bind writes. Shipping dae6c01.
+
+- 23:20 user flagged Opus usage: switched to outsourcing (blocker -> Codex lane; quiet monitor; Astra for reviews). W93 AUTO-REPAIR (self-repair loop), W94 (integrate W89, 28 conflicts), W95 (S06 section starts deterministic) dispatched on Codex.
+- 23:21 S06 bind: author omitted section starts ('8 headings but 0 section starts') -> W95.
+- 23:30 W92 live research integrated (2 small fixes; preship 40/40) into main d42586d; ships with W95.
+
 ## Morning report checklist
 Video 1 stage reached + artifacts; releases shipped; classes fixed; lanes integrated; open risks; what the user must do (if anything).
