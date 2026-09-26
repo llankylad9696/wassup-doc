@@ -3,7 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { channelBySlug, git, gitBranch, gitHead, readRegistry, resolveBranch, writeRegistry } from "./lib/channel_projects.mjs";
-import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
+import {computeEngineTreeHash, loadEngineTreePolicy} from "./lib/engine_tree.mjs";
 import {quiesceRuntimeState, statusEntries, untrackRuntimeState} from "./lib/channel_runtime_state.mjs";
 import {validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
 
@@ -83,7 +83,8 @@ try {
   report.release = release.released ? {tag: release.tag || null, engineTreeHash: release.engineTreeHash} : {status: "unreleased-opt-in", engineTreeHash: release.engineTreeHash};
   report.channelHead = gitHead(root);
   if (gitBranch(root) !== row.branch) throw new Error(`channel worktree is not checked out on ${row.branch}`);
-  const dirtyNonRuntime = statusEntries(root).filter(item => !item.runtime).map(item => item.path);
+  const incomingRuntimePatterns = loadEngineTreePolicy(engineRoot, release.commit).runtimeStatePaths;
+  const dirtyNonRuntime = statusEntries(root, {incomingRuntimePatterns}).filter(item => !item.runtime).map(item => item.path);
   if (dirtyNonRuntime.length) throw new Error(`channel tree has dirty channel-owned/engine files; commit or review before syncing: ${[...new Set(dirtyNonRuntime)].join(", ")}`);
   appendLedger("channel-state-checked", {slug: row.slug, channelHead: report.channelHead, runtimeChanges: statusEntries(root).filter(item => item.runtime).map(item => item.path)});
   runtimeSnapshot = quiesceRuntimeState(root, {incomingRef: release.sourceRef});

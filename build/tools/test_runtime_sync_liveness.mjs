@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {ownerProcessAlive, supervisorLeaseLive} from "./lib/channel_runtime_state.mjs";
+import {spawnSync} from "node:child_process";
+import {ownerProcessAlive, supervisorLeaseLive, statusEntries} from "./lib/channel_runtime_state.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-sync-liveness-"));
 try {
@@ -22,6 +23,19 @@ try {
   fs.writeFileSync(lease, "{not json");
   assert.equal(supervisorLeaseLive(lease), true, "an unreadable lease stays fail-closed");
   console.log("test_runtime_sync_liveness: PASS (dead owners and released leases do not block sync; unknown ownership stays fail-closed)");
+  // A path the INCOMING release classifies as runtime never blocks the sync delivering that policy.
+  const repo = path.join(dir, "repo");
+  fs.mkdirSync(path.join(repo, "production/inbox/job.rev-1"), {recursive: true});
+  fs.mkdirSync(path.join(repo, "build/config"), {recursive: true});
+  fs.copyFileSync(path.join(process.cwd(), "build/config/engine_tree_policy.json"), path.join(repo, "build/config/engine_tree_policy.json"));
+  const policyFile = path.join(repo, "build/config/engine_tree_policy.json"), policy = JSON.parse(fs.readFileSync(policyFile, "utf8"));
+  policy.runtimeStatePaths = policy.runtimeStatePaths.filter(pattern => !pattern.startsWith("production/inbox"));
+  fs.writeFileSync(policyFile, JSON.stringify(policy));
+  spawnSync("git", ["init", "-q", repo], {windowsHide: true});
+  fs.writeFileSync(path.join(repo, "production/inbox/job.rev-1/job.json"), "{}");
+  const pending = entries => entries.find(item => item.path === "production/inbox/job.rev-1/job.json");
+  assert.equal(pending(statusEntries(repo)).runtime, false, "the old channel policy alone treats the inbox revision as dirty");
+  assert.equal(pending(statusEntries(repo, {incomingRuntimePatterns: ["production/inbox/*/**"]})).runtime, true, "the incoming release policy classifies it as runtime");
 } finally {
   fs.rmSync(dir, {recursive: true, force: true});
 }

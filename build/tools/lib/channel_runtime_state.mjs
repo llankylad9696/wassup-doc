@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {loadEngineTreePolicy, isRuntimeStatePath} from "./engine_tree.mjs";
+import {loadEngineTreePolicy, isRuntimeStatePath, globPathMatches} from "./engine_tree.mjs";
 
 function git(root, args, options = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 32 * 1024 * 1024, ...options});
@@ -44,7 +44,9 @@ export function ensureRuntimeIgnored(root = process.cwd()) {
   return file;
 }
 
-export function statusEntries(root = process.cwd()) {
+// incomingRuntimePatterns: runtime-state globs from the release being synced, so a path the new policy
+// classifies as runtime (e.g. a pending inbox revision) never blocks the sync that delivers that policy.
+export function statusEntries(root = process.cwd(), {incomingRuntimePatterns = []} = {}) {
   const raw = String(git(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]).stdout);
   const fields = raw.split("\0").filter(Boolean);
   const result = [];
@@ -53,7 +55,7 @@ export function statusEntries(root = process.cwd()) {
     if (record.length < 4) continue;
     const status = record.slice(0, 2);
     const relative = record.slice(3).replaceAll("\\", "/");
-    result.push({status, path: relative, runtime: isRuntimeStatePath(relative, root)});
+    result.push({status, path: relative, runtime: isRuntimeStatePath(relative, root) || incomingRuntimePatterns.some(pattern => globPathMatches(pattern, relative))});
     if (/R|C/.test(status)) index += 1;
   }
   return result;
