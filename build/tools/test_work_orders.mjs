@@ -562,6 +562,17 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   const changedCause={id:"e".repeat(64),kind:"input-change",reason:"S06 input changed",details:{inputFingerprint:"f".repeat(64)}},changed=syncWorkflowWorkOrders({root:completedRoot,episode,jobId:completedJob,stage:"S06",workflow,retryCause:changedCause}),changedRows=Object.values(changed.orders).filter(order=>order.stage==="S06"&&order.inputs.workflowRetry?.id===changedCause.id);
   assert(changedRows.every(order=>order.status!==WorkOrderState.COMPLETED&&!order.reusedFromOrderId),"S06 input-change retry invalidates completed authoring and research work instead of copying stale completion");
   assert.equal(changed.history.filter(event=>event.event==="s06-completed-workflow-invalidated-by-input-change").length,2,"S06 invalidation is recorded for each completed predecessor");
+  {
+    // A job input revision re-runs completed steps in ANY stage (e.g. S05 transcription), never copies them forward.
+    const revRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-revision-")),revJob="revision-job",s05=[{id:"transcribe-narration",kind:"remote-producer",packageScript:"transcribe",args:[]}];
+    syncWorkflowWorkOrders({root:revRoot,episode,jobId:revJob,stage:"S05",workflow:s05});
+    const first=Object.values(loadWorkOrderStore({root:revRoot,episode,jobId:revJob}).orders).find(order=>order.stage==="S05");
+    claimWorkOrder({root:revRoot,episode,jobId:revJob,id:first.id,owner:"rev-owner"});completeWorkOrder({root:revRoot,episode,jobId:revJob,id:first.id,owner:"rev-owner",result:{value:"old transcript"}});
+    const revCause={id:"d".repeat(64),kind:"job-revision",reason:"job input revision 1 invalidated this stage",details:{revision:1}},revised=syncWorkflowWorkOrders({root:revRoot,episode,jobId:revJob,stage:"S05",workflow:s05,retryCause:revCause});
+    const revRow=Object.values(revised.orders).find(order=>order.stage==="S05"&&order.inputs.workflowRetry?.id===revCause.id);
+    assert.notEqual(revRow.status,WorkOrderState.COMPLETED,"a revision re-runs the completed S05 step");assert.equal(revRow.reusedFromOrderId,undefined);
+    fs.rmSync(revRoot,{recursive:true,force:true});
+  }
   fs.rmSync(completedRoot,{recursive:true,force:true});fs.rmSync(liveRoot,{recursive:true,force:true});fs.rmSync(retryRoot,{recursive:true,force:true});
 }
 

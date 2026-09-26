@@ -2666,6 +2666,8 @@ export function workflowRetryCauseForStage(job, stage) {
     add("job-revision", `job input revision ${Number(job.revision)} invalidated this stage`, {
       revision: Number(job.revision),
       to: state.revision?.to || null,
+      // generation policy 2: completed steps are re-run, not copied forward (bumping it mints a fresh generation).
+      generationPolicy: 2,
     }, state.revisionAdoptedAt);
 
   if (!candidates.length && failureMatches && state.status === "claimed" && failure.recordedAt) add("stage-resume", "stage resumed after its recorded failure", {

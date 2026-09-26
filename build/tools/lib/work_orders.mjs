@@ -755,15 +755,17 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
       }
       if (next.type === "RUN_STAGE_WORKFLOW" && workflowRetry.cause && !workflowRetry.existingGeneration) {
         const previous = workflowRetry.previousByStep.get(String(next.inputs?.stepId || ""));
-        const invalidateCompletedS06 = next.stage === "S06" && ["input-change", "s06-authoring-input-drift"].includes(workflowRetry.cause.kind);
-        if (previous?.status === WorkOrderState.COMPLETED && !invalidateCompletedS06) {
+        // A job input revision changed this stage's inputs: its completed steps must re-run in every stage,
+        // never be copied forward (Video 1 S05 reused a pre-revision transcription).
+        const invalidateCompletedSteps = (next.stage === "S06" && ["input-change", "s06-authoring-input-drift"].includes(workflowRetry.cause.kind)) || workflowRetry.cause.kind === "job-revision";
+        if (previous?.status === WorkOrderState.COMPLETED && !invalidateCompletedSteps) {
           next.status = WorkOrderState.COMPLETED;
           next.result = previous.result || null;
           next.attempts = previous.attempts || 0;
           next.reusedFromOrderId = previous.id;
           next.completedAt = previous.completedAt || previous.updatedAt || previous.createdAt;
           store.history.push({at: now(), event: "workflow-order-reused-after-retry", stage: next.stage, orderId: next.id, sourceOrderId: previous.id, retryCauseId: workflowRetry.cause.id});
-        } else if (previous?.status === WorkOrderState.COMPLETED && invalidateCompletedS06) {
+        } else if (previous?.status === WorkOrderState.COMPLETED && invalidateCompletedSteps) {
           next.supersedes = {predecessorId: previous.id, causeId: workflowRetry.cause.id, reason: workflowRetry.cause.reason};
           store.history.push({at: now(), event: "s06-completed-workflow-invalidated-by-input-change", stage: next.stage, predecessorId: previous.id, successorId: next.id, retryCauseId: workflowRetry.cause.id, retryCauseKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
         } else if (previous && workflowTerminalStates.has(previous.status)) {
