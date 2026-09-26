@@ -16,12 +16,34 @@ Routing (user): Codex = Luna only (gpt-6-luna, priority). Agent.Space = any tier
 - Keep this file current; it is the resume point after context compaction.
 
 ## Pending edits (apply when safe)
+- plan/tools/ship_release.sh: self-snapshot exec at start (editing a running script becomes harmless) + supervisor_probe block (patch in scratchpad ship_probe.patch). Apply when no ship runs.
+- plan/tools/lane.sh: same self-snapshot exec.
 - plan/tools/lane.sh: add "The model request could not be completed" to agent_space_transient (W89/W90 lanes are using it).
+
+## Refinement backlog (after Video 1, in priority order)
+1. Autonomous repair loop: supervisor dispatches engine-defect repair orders (dispatchAutomaticRepair exists, never called) to a Codex Luna lane, lane fixes in a worktree, preship + release + adopt run unattended. This is the core of set-and-forget.
+2. Integrate W90 (10 phases) + audio in parallel with P5-P6.
+3. Astra review route for creative/QA decisions in the supervisor (flagship per user).
+4. Preship live check: run the candidate engine's `autopilot.mjs --dry-run` against the live channel and print the job decision (would have caught the idle repair-pending miss before a 10-min release).
+5. Release time: stress suite only when stress paths change (already), consider running critical+all concurrently.
 
 ## State log
 - 21:01 release 11d9893 (W91 + Agent.Space transient retry) shipping; 2b16983 (Codex-direct Luna route) queued for the next release.
 - S06: queries+research complete; script author re-runs after the release.
 - Lanes running: W89 (S07-S30 readiness walk), W90 (30 stages -> 10 phases).
+
+- 21:19 release c7b2b16 (W91, Agent.Space transient retry) adopted via overlay sync.
+- 21:20 preship blocked the next release in 33 s (supervisor test assumed the dead Codex Router) -- fixed; the gate works.
+- 21:22 my concurrent channel:doctor run was charged to the S06 worker (scope violation) -> diagnostics excluded from worker scope; lesson: don't run channel tools during a live step anyway.
+- Release speed: affected-tests phase now parallel (was 6 min serial).
+- Channel doctor: all S01-S30 PASS statically.
+
+- 21:35 release d4655c6 adopted (Codex-direct Luna, parallel affected tests: release 9.6 min vs 15).
+- 21:36 S06 parked in blocked-engine-defect-repair-pending forever (queue 'pending', no dispatcher) -> fix: newer release retries a pending repair once. Shipping 66edd19.
+
+- 21:51 still idle: claim filter carried a 3rd copy of the repair rule -> one exported rule; shipping fa2b26d.
+
+- 22:05 still idle: adoptedEngineRelease compared channel-owned protected pins -> engine-owned only (3f6b8c7 shipping). Added isClaimable() + supervisor_probe.mjs (probe says claimable=true with candidate engine).
 
 ## Morning report checklist
 Video 1 stage reached + artifacts; releases shipped; classes fixed; lanes integrated; open risks; what the user must do (if anything).

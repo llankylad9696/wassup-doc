@@ -5790,6 +5790,65 @@ export class AutopilotSupervisor {
     });
     return json(path.join(dir, "job.json"));
   }
+  // The single claim rule (used by claim() and by the read-only supervisor probe that preship runs against a live
+  // channel with the candidate engine, so "the job stays idle after release" is caught before a release, 2026-09-26).
+  isClaimable(dir, policy) {
+    try {
+      let job = json(path.join(dir, "job.json"));
+      const state = job.state || {}, failure = state.failure || job.failure || {};
+      if (state.status === "blocked-unknown-failure-classification") return false;
+      if (state.status === "blocked-human-review") return this.hasPublishedRevision({job,policy});
+      if (state.status === "blocked-creative-author-decision") {
+        const decision = state.failureDisposition?.creativeAuthorDecision;
+        if (!decision?.queuePath) return false;
+        let request;
+        try { request = json(path.join(this.root, decision.queuePath)); } catch { return false; }
+        if (request?.status !== "pending") return false;
+        const nextAttempt = Date.parse(request.nextEligibleAt || "");
+        if (Number.isFinite(nextAttempt) && nextAttempt > this.now()) return false;
+        if (request.circuitOpen) {
+          try {
+            const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
+            if (currentHealth === request.circuitFingerprint) return false;
+          } catch { return false; }
+        }
+      }
+      if (state.status === "blocked-engine-defect-repair-pending") {
+        const queue = readRepairQueue(this.root).find(row => row.repairId === failure.repairId);
+        const release = repairRetryEligibleStatus(queue) ? adoptedEngineRelease(this.root) : null;
+        if (!release || release.engineTreeHash === queue.engineTreeHash) return false;
+      }
+      if (state.status === "blocked-transient-circuit") {
+        const nextProbe = Date.parse(state.failureDisposition?.nextEligibleAt || "");
+        if (Number.isFinite(nextProbe) && nextProbe > this.now()) return false;
+        if (!Number.isFinite(nextProbe)) {
+          try {
+            const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
+            if (currentHealth === state.failureDisposition?.circuitFingerprint) return false;
+          } catch { return false; }
+        }
+      }
+      if (state.status === "blocked-infrastructure") {
+        try {
+          const resolved = resolveFailureClassification(failure.classification, loadFailurePolicy(this.root));
+          if (resolved.class !== "infrastructure" || environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256 === state.failureDisposition?.environmentFingerprint) return false;
+        } catch { return false; }
+      }
+      if (state.status !== "blocked-infrastructure" && job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
+      if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
+      if (job.state?.status === "failed-nonretryable") {
+        const terminalFailure = job.state?.failure || job.failure || {};
+        if (this.hasPublishedRevision({job,policy})) return true;
+        if (terminalFailure.classification === "invalid-manifest") return false;
+        // Terminal reconciliation is deliberately deferred until after run() acquires
+        // the lease; claim() must not write cursor or job state while merely scanning.
+        return true;
+      }
+      return job.state?.status !== "completed";
+    } catch {
+      return true;
+    }
+  }
   claim(policy) {
     const p = this.paths(policy);
     for (const dir of [p.inbox, p.active])
@@ -5798,64 +5857,7 @@ export class AutopilotSupervisor {
       .readdirSync(p.active, { withFileTypes: true })
       .filter((x) => x.isDirectory())
       .sort((a, b) => a.name.localeCompare(b.name))
-      .find((x) => {
-        try {
-          const dir = path.join(p.active, x.name);
-          let job = json(path.join(dir, "job.json"));
-          const state = job.state || {}, failure = state.failure || job.failure || {};
-          if (state.status === "blocked-unknown-failure-classification") return false;
-          if (state.status === "blocked-human-review") return this.hasPublishedRevision({job,policy});
-          if (state.status === "blocked-creative-author-decision") {
-            const decision = state.failureDisposition?.creativeAuthorDecision;
-            if (!decision?.queuePath) return false;
-            let request;
-            try { request = json(path.join(this.root, decision.queuePath)); } catch { return false; }
-            if (request?.status !== "pending") return false;
-            const nextAttempt = Date.parse(request.nextEligibleAt || "");
-            if (Number.isFinite(nextAttempt) && nextAttempt > this.now()) return false;
-            if (request.circuitOpen) {
-              try {
-                const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
-                if (currentHealth === request.circuitFingerprint) return false;
-              } catch { return false; }
-            }
-          }
-          if (state.status === "blocked-engine-defect-repair-pending") {
-            const queue = readRepairQueue(this.root).find(row => row.repairId === failure.repairId);
-            const release = repairRetryEligibleStatus(queue) ? adoptedEngineRelease(this.root) : null;
-            if (!release || release.engineTreeHash === queue.engineTreeHash) return false;
-          }
-          if (state.status === "blocked-transient-circuit") {
-            const nextProbe = Date.parse(state.failureDisposition?.nextEligibleAt || "");
-            if (Number.isFinite(nextProbe) && nextProbe > this.now()) return false;
-            if (!Number.isFinite(nextProbe)) {
-              try {
-                const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
-                if (currentHealth === state.failureDisposition?.circuitFingerprint) return false;
-              } catch { return false; }
-            }
-          }
-          if (state.status === "blocked-infrastructure") {
-            try {
-              const resolved = resolveFailureClassification(failure.classification, loadFailurePolicy(this.root));
-              if (resolved.class !== "infrastructure" || environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256 === state.failureDisposition?.environmentFingerprint) return false;
-            } catch { return false; }
-          }
-          if (state.status !== "blocked-infrastructure" && job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
-          if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
-          if (job.state?.status === "failed-nonretryable") {
-            const terminalFailure = job.state?.failure || job.failure || {};
-            if (this.hasPublishedRevision({job,policy})) return true;
-            if (terminalFailure.classification === "invalid-manifest") return false;
-            // Terminal reconciliation is deliberately deferred until after run() acquires
-            // the lease; claim() must not write cursor or job state while merely scanning.
-            return true;
-          }
-          return job.state?.status !== "completed";
-        } catch {
-          return true;
-        }
-      });
+      .find((x) => this.isClaimable(path.join(p.active, x.name), policy));
     if (active) {
       const dir = path.join(p.active, active.name);
       let job;
