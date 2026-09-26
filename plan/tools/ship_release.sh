@@ -33,6 +33,10 @@ git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$head"
 hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 tag="engine-release-$hash"
+# Fail fast: a channel that the release's own policy still considers dirty would block the sync AFTER a
+# 10-17 minute release; check it first (runtime classification = channel policy + the release's policy).
+dirty="$(cd "$rel" && node -e 'Promise.all([import("./build/tools/lib/channel_runtime_state.mjs"),import("./build/tools/lib/engine_tree.mjs")]).then(([r,t])=>{const pats=t.loadEngineTreePolicy(process.cwd()).runtimeStatePaths;console.log(r.statusEntries(process.argv[1],{incomingRuntimePatterns:pats}).filter(i=>!i.runtime&&i.path!=="build/stage_journal.json.lock").map(i=>i.path).join(" "))})' "$channel")"
+[ -z "$dirty" ] || { say "channel has dirty non-runtime files (sync would block): $dirty"; exit 6; }
 th() { (cd "$1" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd(),process.argv[1]).hash))' "$2"); }
 if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   say "reusing existing release $tag"
