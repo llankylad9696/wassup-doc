@@ -90,8 +90,13 @@ function testArgs(name) {
   return [];
 }
 
+// The release-train test builds temporary git repos/worktrees and replays sync/adopt: ~130 s unloaded, so
+// the default 180 s bound timed it out whenever lanes ran tests concurrently (2026-09-26). Bounded at 8 min.
+const RELEASE_TRAIN_TIMEOUT_MS = 480_000;
 function timeoutFor(name) {
-  return name === "test_treatment_fixture_render.mjs" ? TREATMENT_FIXTURE_TIMEOUT_MS : DEFAULT_TEST_TIMEOUT_MS;
+  if (name === "test_treatment_fixture_render.mjs") return TREATMENT_FIXTURE_TIMEOUT_MS;
+  if (name === "test_engine_release_train.mjs") return Math.max(RELEASE_TRAIN_TIMEOUT_MS, DEFAULT_TEST_TIMEOUT_MS);
+  return DEFAULT_TEST_TIMEOUT_MS;
 }
 
 function discoverAll() {
