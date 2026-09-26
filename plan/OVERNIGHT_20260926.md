@@ -4,6 +4,27 @@ User mandate (verbatim, 2026-09-26 evening): "I now want to leave you working ov
 
 Routing (user): Codex = Luna only (gpt-6-luna, priority). Agent.Space = any tier; ASTRA is the flagship for decisions/reviews, Sol/Luna as useful; Agent.Space Luna also covers Codex quota exhaustion.
 
+## OPERATING PROCEDURE (read first after any compaction)
+1. Opus = director only. New blocker -> short order to a Codex Luna lane (plan/tools/prepare_lane_worktree.sh + plan/tools/lane.sh), I review the diff, commit in the worktree, run preship there (PRESHIP_ROOT=<wt> bash plan/tools/preship_check.sh <base>), cherry-pick, ship. Astra (Agent.Space gpt-6-astra) for independent reviews/decisions.
+2. Monitor = actionable events only (failures, stage advance, ship result, lane done). Re-arm at expiry with current lane names.
+3. Before ANY release: dry-check the live channel with the candidate engine (read-only: validateScriptPackage / supervisor_probe / bindDirectorStructure from the engine path, cwd = channel). Ship only when it would pass.
+4. Never ship while a live creative/author step runs unless the fix is for that step; batch fixes.
+5. Never run channel tools (doctor etc.) during a live step. Never edit a running bash script (ship_release.sh now self-snapshots; lane.sh does not yet).
+6. Scripted edits: use the Edit tool for anything with 
+, , 	, \d escapes (python heredocs corrupted files 5x tonight).
+7. Don't kill processes by command-line match that includes my own shell's text.
+8. Ship: nohup bash plan/tools/ship_release.sh titanic-works EP001 > .tmp/ship.log 2>&1 & (preship + probe + release ~10 min + overlay sync + adopt + autopilot restart).
+9. Fix the CLASS, not the instance; after a fix, check other copies of the same rule (grep) and consolidate into one lib helper.
+
+## Plan for the rest of the night (in order)
+A. Video 1 through S06 -> S07/S08 (should be automatic now). S09+ creative steps need the Claude CLI login (USER ACTION: run `claude`, then `/login`); after login the job resumes by itself.
+B. If S06/S07/S08 fail: Codex lane per blocker as above.
+C. Integrate W93 (engine self-repair loop) when done: review, preship, ship.
+D. Apply lane.sh self-snapshot + Agent.Space "model request could not be completed" transient when no lanes run.
+E. Astra review lane: independent review of tonight's engine changes (risk scan) -> fix list to Codex.
+F. Backlog: P7 audio in parallel with P5-P6 (W90 note); preship live dry-run automation; release time.
+G. Morning report in this file + chat.
+
 ## Goal
 1. Video 1 (Titanic Works EP001, job folder production/jobs/titanic-works-v1) through S30, delivered to videos/EP001 — no upload/publish.
 2. Engine set-and-forget: episode→episode, channel→channel, project→project.
