@@ -463,7 +463,8 @@
         "build/tools/test_autopilot_supervisor.mjs",
         "build/tools/test_channel_doctor.mjs",
         "build/tools/test_w82_leases.mjs",
-        "build/tools/test_job_revision.mjs"
+        "build/tools/test_job_revision.mjs",
+        "build/tools/test_agent_space_route.mjs"
       ]
     },
     {

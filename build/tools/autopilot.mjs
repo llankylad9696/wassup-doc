@@ -103,6 +103,12 @@ function agentSpaceFallback(root,env=process.env){
 // (authorized by the job lease and task contract) instead of holding for control-packet identity (S06, 2026-09-26).
 // The worker's own last ERROR line (a provider rejection such as "The model request could not be completed")
 // becomes the step's recorded cause instead of a generic exit (2026-09-26).
+// Agent.Space drops that a fresh session survives (lanes retry the same way, plan/tools/lane.sh). "The model request
+// could not be completed" (invalid_request) hit a lane at 24K tokens and the S06 author twice (2026-09-26): it is a
+// service drop, not a bad request, so the step is deferred and re-run in a fresh session instead of failing S06.
+export function agentSpaceTransient(stderr){
+  return /Reconnecting\.\.\. 5\/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]|The request result could not be confirmed|The model request could not be completed/.test(String(stderr||""));
+}
 export function workerErrorLine(stderr,status){
   const last=String(stderr||"").split(/\r?\n/).map(line=>line.trim()).filter(line=>/^ERROR:/i.test(line)).at(-1)||"";
   let detail=last;
@@ -168,7 +174,7 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   // The task is fed on stdin ("-"): a 400 KB task as one argv element hit Windows ENAMETOOLONG (S06, 2026-09-26).
   const argv=agentSpace?[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec",...agentSpaceArgs,"--model","gpt-6-luna","-"]:[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...routeOverrides,"exec","--model",task.model.model,"-"];
   const child=spawn(codex.executable,argv,{cwd:root,encoding:"utf8",env:agentSpace?{...env,AGENT_SPACE_API_KEY:agentSpace.key}:env,input:supervisorTaskPrompt(task),maxBuffer:64*1024*1024});
-  const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:agentSpace?"agent-space/gpt-6-luna":codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:child.status!==0?workerErrorLine(child.stderr,child.status):undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
+  const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:agentSpace?"agent-space/gpt-6-luna":codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:child.status!==0?workerErrorLine(child.stderr,child.status):undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};if(!result.ok&&!launchError&&agentSpace&&agentSpaceTransient(child.stderr)){result.classification="provider-retryable";result.status="deferred-rate-limit";result.provider="agent-space";result.nextEligibleAt=new Date(Date.now()+2*60*1000).toISOString();result.reason=`Agent.Space transient drop; a fresh session retries: ${result.error}`;}fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
 } }; }
 function workflowCursorReceipt(cursor) {
   return {
