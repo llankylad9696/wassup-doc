@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
+import {computeEngineTreeHash, isRuntimeStatePath} from "./lib/engine_tree.mjs";
 
 const SHA1 = /^[0-9a-f]{40}$/i;
 const SHA256 = /^[0-9a-f]{64}$/i;
@@ -27,7 +28,59 @@ export function protectedSuiteOutputEvidence(output) {
 
 // Release tags are content labels, not signatures. Adoption replays this protected suite on the
 // channel checkout and checks its stable PASS/FAIL ledger against the release evidence.
-export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync} = {}) {
+// The replay runs in an isolated temporary checkout of the committed HEAD, never the live channel:
+// the adopt command itself holds an active stage there, and tests that touch stage context/locks
+// intermittently collided with it (2026-09-26). Toolchains are linked in and unlinked (never
+// recursively deleted through a link) before the checkout is removed.
+const REPLAY_LINKS = ["node_modules", "build/runtime/tools", "build/runtime/venv-cv", "build/runtime/bin"];
+function linkDirectory(target, link) {
+  fs.mkdirSync(path.dirname(link), {recursive: true});
+  if (process.platform === "win32") {
+    const made = spawnSync("cmd.exe", ["/d", "/c", "mklink", "/J", link, target], {encoding: "utf8", windowsHide: true, shell: false});
+    if (made.status !== 0) throw new Error(`replay could not link ${link}`);
+  } else fs.symlinkSync(target, link, "dir");
+}
+function unlinkDirectory(link) {
+  if (!fs.existsSync(link)) return;
+  const stat = fs.lstatSync(link);
+  if (process.platform === "win32") {
+    const removed = spawnSync("cmd.exe", ["/d", "/c", "rmdir", link], {encoding: "utf8", windowsHide: true, shell: false});
+    if (removed.status !== 0) throw new Error(`replay could not unlink ${link}`);
+  } else if (stat.isSymbolicLink()) fs.unlinkSync(link);
+}
+export function isolatedReplayCheckout(root, {git = spawnSync, sourceCommit = null} = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adopt-replay-"));
+  fs.rmdirSync(dir);
+  const added = git("git", ["worktree", "add", "--detach", dir, "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  if (added.status !== 0) throw new Error(`replay checkout failed: ${added.stderr || added.stdout}`);
+  // Channels keep runtime state out of git; the release validated with the engine's committed idle
+  // runtime files, so materialize exactly those from the release source commit when absent.
+  if (sourceCommit) {
+    const listed = git("git", ["ls-tree", "-r", "--name-only", sourceCommit], {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
+    for (const relative of String(listed.stdout || "").split(String.fromCharCode(10)).map(line => line.trim()).filter(Boolean)) {
+      if (!isRuntimeStatePath(relative, root) || fs.existsSync(path.join(dir, relative))) continue;
+      const shown = git("git", ["show", `${sourceCommit}:${relative}`], {cwd: root, encoding: "buffer", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
+      if (shown.status === 0) { fs.mkdirSync(path.dirname(path.join(dir, relative)), {recursive: true}); fs.writeFileSync(path.join(dir, relative), shown.stdout); }
+    }
+  }
+  const links = [];
+  try {
+    for (const relative of REPLAY_LINKS) {
+      const source = path.join(root, relative);
+      if (fs.existsSync(source) && !fs.existsSync(path.join(dir, relative))) { linkDirectory(source, path.join(dir, relative)); links.push(path.join(dir, relative)); }
+    }
+  } catch (error) { for (const link of links) unlinkDirectory(link); git("git", ["worktree", "remove", "--force", dir], {cwd: root, encoding: "utf8", windowsHide: true, shell: false}); throw error; }
+  const cleanup = () => {
+    for (const link of links) unlinkDirectory(link);
+    const remaining = links.filter(link => fs.existsSync(link));
+    if (remaining.length) throw new Error(`replay left links in place: ${remaining.join(", ")}`);
+    git("git", ["worktree", "remove", "--force", dir], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+    git("git", ["worktree", "prune"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  };
+  return {dir, cleanup};
+}
+
+export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync, isolate = isolatedReplayCheckout} = {}) {
   const policy = JSON.parse(fs.readFileSync(path.join(root, "build/config/engine_release_policy.json"), "utf8"));
   const args = policy?.suites?.critical;
   if (!Array.isArray(args) || !args.includes("--critical")) throw new Error("release adoption cannot resolve the protected critical suite policy");
@@ -35,8 +88,11 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync} =
   if (!expected || !SHA256.test(String(expected.outputSha256 || "")) || !Number.isInteger(expected.outputLineCount) || expected.outputLineCount < 1) {
     throw new Error("release evidence has no critical-suite output digest to verify");
   }
-  const result = run(process.execPath, [path.join(root, "build/tools/verify_project_hardening.mjs"), ...args], {
-    cwd: root,
+  const checkout = isolate ? isolate(root, {sourceCommit: evidence?.sourceCommit || evidence?.commit || null}) : {dir: root, cleanup() {}};
+  let result;
+  try {
+  result = run(process.execPath, [path.join(checkout.dir, "build/tools/verify_project_hardening.mjs"), ...args], {
+    cwd: checkout.dir,
     // Replay in the same neutral context engine:release used: the adopt command itself runs inside a
     // stage-runner wrapper, whose run/ownership variables would otherwise leak into the tests.
     env: Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"})
@@ -56,6 +112,9 @@ export function verifyProtectedCriticalSuite(root, evidence, {run = spawnSync} =
     throw new Error("protected critical suite output digest does not match the release evidence");
   }
   return {status: "passed", outputSha256: actual.outputSha256, outputLineCount: actual.outputLineCount};
+  } finally {
+    checkout.cleanup();
+  }
 }
 
 export function createProtectedValidationEvidence({

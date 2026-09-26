@@ -74,7 +74,7 @@ function seedEngineRepo(root = engineRoot, {testPath = "build/tools/test_fixture
     'import fs from "node:fs";',
     'import path from "node:path";',
     'const mode = process.argv.includes("--critical") ? "critical" : process.argv.includes("--stress") ? "stress" : "all";',
-    'if (mode === "critical") { const file = path.join(process.cwd(), "build/runtime/critical-runs.txt"); fs.mkdirSync(path.dirname(file), {recursive:true}); fs.appendFileSync(file, "run\\n"); }',
+    'if (mode === "critical") { const file = process.env.CRITICAL_RUN_MARKER || path.join(process.cwd(), "build/runtime/critical-runs.txt"); fs.mkdirSync(path.dirname(file), {recursive:true}); fs.appendFileSync(file, "run\\n"); }',
     'console.log(`PASS fixture-${mode}`);',
     "",
   ].join("\n"));
@@ -337,7 +337,7 @@ try {
   tagRelease(engineRoot, first);
   const criticalRunMarker = path.join(engineRoot, "build/runtime/critical-runs.txt");
   const criticalRunsBeforeAdopt = fs.readFileSync(criticalRunMarker, "utf8").trim().split(/\r?\n/).filter(Boolean).length;
-  const adoption = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/production_mode.mjs"), "--adopt-release", "--episode", fixtureEpisode], {cwd: engineRoot, encoding: "utf8", windowsHide: true, shell: false, env: {...process.env, PRODUCTION_AGENT: "agent", CI: "1", NODE_NO_WARNINGS: "1"}});
+  const adoption = spawnSync(process.execPath, [path.join(repoRoot, "build/tools/production_mode.mjs"), "--adopt-release", "--episode", fixtureEpisode], {cwd: engineRoot, encoding: "utf8", windowsHide: true, shell: false, env: {...process.env, CRITICAL_RUN_MARKER: criticalRunMarker, PRODUCTION_AGENT: "agent", CI: "1", NODE_NO_WARNINGS: "1"}});
   assert.equal(adoption.status, 0, `${adoption.stdout}\n${adoption.stderr}`);
   assert.match(adoption.stdout, /no re-pin needed/, "an already-pinned fixture release uses delegated adoption after independently replaying the critical suite");
   assert.equal(fs.readFileSync(criticalRunMarker, "utf8").trim().split(/\r?\n/).filter(Boolean).length, criticalRunsBeforeAdopt + 1, "release adoption independently reruns the protected critical suite");
