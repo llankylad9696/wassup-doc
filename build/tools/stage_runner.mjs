@@ -13,7 +13,9 @@ const meta=args.slice(0,separator),childArgv=args.slice(separator+1),stage=meta[
 const values=flag=>meta.flatMap((value,index)=>value===flag ? [meta[index+1]] : []).filter(Boolean);
 const next=values("--next").at(-1) || "Read build/STAGE_STATUS.md and continue the next incomplete pipeline stage.";
 const explicitEpisode=childArgv.find(value=>/^EP\d{3}$/i.test(value));
-const evidence=values("--evidence").map(value=>value.replaceAll("EP###",episodeFrom(process.cwd(),explicitEpisode)||"EP###"));
+const environmentEpisode=process.env.EPISODE_ID||"";
+const resolveRunnerEpisode=()=>episodeFrom(process.cwd(),explicitEpisode||"",environmentEpisode);
+const evidence=values("--evidence").map(value=>value.replaceAll("EP###",resolveRunnerEpisode()||"EP###"));
 if (!childArgv.length) throw new Error("No child command supplied");
 
 function tokenize(command){
@@ -46,6 +48,7 @@ function approvedInvocation(){
   return lifecycle;
 }
 const approvedScript=approvedInvocation();
+const runnerEpisode=resolveRunnerEpisode();
 const diskStage = approvedScript === "history:strips" ? "S14" : approvedScript === "gen" ? "S23" : approvedScript === "run:episode" ? "S25" : null;
 
 const lifetimeAfterSuccess = {
@@ -88,7 +91,7 @@ function evictAfterSuccess(script, episode) {
 }
 if (diskStage) {
   try {
-    const episode = (childArgv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase() || null;
+    const episode = runnerEpisode;
     const config = loadDiskBudgetConfig(process.cwd());
     const budget = ensureStageDiskBudget({root: process.cwd(), stage: diskStage, episode, config});
     if (budget.evicted?.length || budget.freedBytes) recordDiskBudgetLedger(process.cwd(), {operation: "pre-stage-eviction", stage: diskStage, episode, projectedBytes: budget.projectedBytes, targetBytes: budget.targetBytes, availableBytes: budget.availableBytes, freedBytes: budget.freedBytes, evicted: budget.evicted});
@@ -175,9 +178,9 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
     const root=process.cwd(),stageId=engineStageForRunner(root,stage),mode=stageId ? readEngineGateMode(root) : "off";
     if (stageId&&mode!=="off"){
       const git=spawnSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}),head=String(git.stdout||"").trim();
-      const verdict=await evaluateEngineGate({root,episode:episodeFrom(root,explicitEpisode),stageId,head}),decision=applyEngineGateDecision({mode,verdict,code});
+      const verdict=await evaluateEngineGate({root,episode:runnerEpisode,stageId,head}),decision=applyEngineGateDecision({mode,verdict,code});
       if (decision.shouldFail) tracker.fail(decision.message,{details:{engineGate:verdict}});
-      else { const lifetimeEviction = evictAfterSuccess(approvedScript, (childArgv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase() || null); tracker.complete({evidence,summary:`command exited 0`,details:{engineGate:verdict, ...(lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : {})}}); }
+      else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`,details:{engineGate:verdict, ...(lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : {})}}); }
       process.exitCode=decision.exitCode;
-    } else { const lifetimeEviction = evictAfterSuccess(approvedScript, (childArgv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase() || null); tracker.complete({evidence,summary:`command exited 0`, details: lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : undefined}); process.exitCode=code ?? 1; }
+    } else { const lifetimeEviction = evictAfterSuccess(approvedScript, runnerEpisode); tracker.complete({evidence,summary:`command exited 0`, details: lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : undefined}); process.exitCode=code ?? 1; }
   } else {tracker.fail(`command exited ${code}`); process.exitCode=code ?? 1;} });

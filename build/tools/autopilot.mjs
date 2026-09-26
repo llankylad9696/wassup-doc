@@ -13,27 +13,40 @@ import { writeRepairBrief } from "./lib/repair_brief.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import {prepareWorkflowResumeCursor, sealCurrentWorkflowResumeCursor} from "./lib/workflow_resume_preflight.mjs";
 import {channelDoctorIdentity} from "./channel_doctor.mjs";
+import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
   const episode=job.episode;
   let doctorFingerprint="unavailable";
   try { doctorFingerprint=doctorIdentity({root,jobDir,job})?.fingerprint||doctorFingerprint; } catch (error) { doctorFingerprint=`error:${String(error?.message||error)}`; }
-  const evidence={route:"prepare:episode",episode,jobId:job.jobId,productionMode:policy.productionMode,sourceAudio:fileHash(path.join(jobDir,job.inputs.audio)),sourceScript:fileHash(path.join(jobDir,job.inputs.script)),sourceSot:job.inputs.sot?fileHash(path.join(jobDir,job.inputs.sot)):null,channelDoctorFingerprint:doctorFingerprint,destinationAudio:fileHash(path.join(root,"assets","TH_Converted.mp3")),destinationScript:fileHash(path.join(root,"scripts",episode,"script.md")),destinationNarration:fileHash(path.join(root,"scripts",episode,"narration.txt")),destinationSot:fileHash(path.join(root,"scripts",episode,"sot.json")),intake:fileHash(path.join(root,"build","intake",`${episode}.json`)),binding:fileHash(path.join(root,"build","intake","current_input_binding.json")),bindingOwner:currentBindingOwnerEvidence(root),reservation:fileHash(path.join(root,"production","reservations",episode,"reservation.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
+  const evidence={route:"prepare:episode",episode,jobId:job.jobId,productionMode:policy.productionMode,revision:job.revision||0,sourceAudio:fileHash(path.join(jobDir,job.inputs.audio)),sourceScript:fileHash(path.join(jobDir,job.inputs.script)),sourceSot:job.inputs.sot?fileHash(path.join(jobDir,job.inputs.sot)):null,sourceStructure:job.inputs.structure?fileHash(path.join(jobDir,job.inputs.structure)):null,sourceTranscript:job.inputs.transcript?fileHash(path.join(jobDir,job.inputs.transcript)):null,channelDoctorFingerprint:doctorFingerprint,destinationAudio:fileHash(path.join(root,"assets","TH_Converted.mp3")),destinationScript:fileHash(path.join(root,"scripts",episode,"script.md")),destinationNarration:fileHash(path.join(root,"scripts",episode,"narration.txt")),destinationSot:fileHash(path.join(root,"scripts",episode,"sot.json")),destinationStructure:fileHash(path.join(root,"scripts",episode,"structure.json")),intake:fileHash(path.join(root,"build","intake",`${episode}.json`)),binding:fileHash(path.join(root,"build","intake","current_input_binding.json")),bindingOwner:currentBindingOwnerEvidence(root),reservation:fileHash(path.join(root,"production","reservations",episode,"reservation.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
   return {fingerprint:crypto.createHash("sha256").update(JSON.stringify(evidence)).digest("hex"),evidence};
 }
-export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal,doctorIdentity=channelDoctorIdentity}={}) {
+export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal,doctorIdentity=channelDoctorIdentity,arbitrateEpisode=resolveEpisodeAuthority}={}) {
 const npmLauncher=createNpmPackageLauncher({root,env,spawn,npmExecPath});
-const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({packageScript:script,argv,env:extraEnv});const failure=packageFailure(result,script,step);return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};};
+const runPackage=(script,argv,step,extraEnv={})=>{const providerPreflight=["preflight","providers","media:preflight","media:preflight:s08","media:preflight:s12-refresh","media:preflight:s14-refresh"].includes(script);const invocationId=providerPreflight?crypto.randomUUID():null;const result=npmLauncher.run({packageScript:script,argv,env:{...extraEnv, ...(invocationId?{PREFLIGHT_INVOCATION_ID:invocationId}:{})}});const failure=packageFailure(result,script,step,{root,invocationId});return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};};
   return {
    startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root),doctorIdentity}),
+   reviseIntake: ({jobDir,job,revision}) => {
+     const inputs=job.state?.pendingRevision?.inputs;if(!inputs)return {ok:false,error:"supervisor revision checkpoint has no published inputs"};
+     const revisionRoot=path.join(jobDir,"revisions",`r${revision}`),source=relative=>relative?path.join(revisionRoot,relative):null,sourceRelative=relative=>relative?path.relative(jobDir,source(relative)).replaceAll("\\","/"):null;
+     const args=[job.episode,"--audio",source(inputs.audio),"--script",source(inputs.script),"--transcript",source(inputs.transcript),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",sourceRelative(inputs.audio),"--supervisor-source-script",sourceRelative(inputs.script),"--supervisor-source-transcript",sourceRelative(inputs.transcript),"--supervisor-revision","--supervisor-revision-number",String(revision),"--replace","--engine-identity",fileHash(path.join(root,"build","gate_manifest.json"))||"unavailable"];
+     if(inputs.sot)args.push("--sot",source(inputs.sot),"--supervisor-source-sot",sourceRelative(inputs.sot));
+     if(inputs.structure)args.push("--structure",source(inputs.structure),"--supervisor-source-structure",sourceRelative(inputs.structure));
+     return runPackage("prepare:episode",args,{kind:"deterministic-validator"});
+   },
    startup: ({jobDir,job,policy}) => {
+     try { arbitrateEpisode(root,{explicit:job?.episode||"",additionalExplicit:process.env.EPISODE_ID||"",jobId:job?.jobId||null,source:"claim"}); }
+     catch(error) { return {ok:false,classification:"engine-not-ready",error:`autopilot startup episode arbitration refused the job: ${error.message}`}; }
      const gate=inspectGate(root),startup=startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity});
      if (!gate.ok) return {ok:false,classification:"engine-not-ready",error:"gate integrity is not ready; autonomous production cannot start",...startup};
      const doctor=runPackage("channel:doctor",[job.episode,"--job",jobDir],{kind:"deterministic-validator"});
      if (!doctor.ok) return {ok:false,classification:"engine-not-ready",error:`channel doctor blocked startup; see build/doctor/report.json and build/doctor/summary.txt. ${doctor.error||"doctor route failed"}`,...startup};
      const prepareArgs=[job.episode,"--audio",path.join(jobDir,job.inputs.audio),"--script",path.join(jobDir,job.inputs.script),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",job.inputs.audio,"--supervisor-source-script",job.inputs.script,"--engine-identity",startup.evidence.gateManifest||"unavailable"];
      if(job.inputs.sot)prepareArgs.push("--sot",path.join(jobDir,job.inputs.sot),"--supervisor-source-sot",job.inputs.sot);
+     if(job.inputs.structure)prepareArgs.push("--structure",path.join(jobDir,job.inputs.structure),"--supervisor-source-structure",job.inputs.structure);
+     if(job.inputs.transcript)prepareArgs.push("--transcript",path.join(jobDir,job.inputs.transcript),"--supervisor-source-transcript",job.inputs.transcript);
      const prepare = runPackage("prepare:episode",prepareArgs,{kind:"deterministic-validator"});
      if (!prepare.ok) return {...prepare,...startup};
      const mode = runPackage("mode",[policy.productionMode,"--episode",job.episode],{kind:"startup-mode"});

@@ -14,8 +14,26 @@ if (process.argv.includes("--resume")) {
 
 const root = resolve(import.meta.dirname, "../..");
 const requested = process.argv.find(value => /^EP\d{3}$/i.test(value));
-const episode = episodeFrom(root, requested || "");
-if (!episode) throw new Error("Episode is not declared. Run production mode for EP### or pass EP### explicitly.");
+const episode = episodeFrom(root, requested || "", process.env.EPISODE_ID || "");
+if (!episode) {
+  const idle = {
+    schemaVersion: 2, generatedAt: new Date().toISOString(), episode: null,
+    stage: {id: null, name: null, status: "IDLE", exactCommand: null, nextStageId: null},
+    recovery: {lastValidCompleted: null, firstRequired: null, episodeEvidenceValid: false, engineGateReady: null},
+    itemCursor: {completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: []},
+    acquisitionBudget: {planIsGapFree: false, autonomousRecovery: {}},
+    contextFiles: {startup: [], requiredNow: []},
+    nextAction: "awaiting first episode intake",
+  };
+  if (!process.argv.includes("--dry-run")) {
+    const out = resolve(root, "build/episode_cursor.json"), tmp = `${out}.${process.pid}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(idle, null, 2)}\n`);
+    renameSync(tmp, out);
+  }
+  console.log("cursor idle: no active job, reservation, or authoritative episode");
+  if (process.argv.includes("--json")) console.log(JSON.stringify(idle, null, 2));
+  process.exit(0);
+}
 const mapText = readFileSync(resolve(root, "production/EXECUTION_MAP.json"), "utf8");
 const map = JSON.parse(mapText);
 const gateState = inspectGateIntegrity(root);

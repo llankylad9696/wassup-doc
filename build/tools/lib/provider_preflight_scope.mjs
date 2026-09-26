@@ -170,6 +170,8 @@ export function makeScopedHealthStamp({
     episode, planSha256, registrySha256, contractsSha256, providerDocsAuditSha256, selection,
   });
   const ok = probe.ok === true;
+  const deferClass = new Set(["rate-limit", "quota", "transport"]).has(probe.deferClass) ? probe.deferClass : null;
+  const deferred = !ok && deferClass !== null && Number.isFinite(Date.parse(probe.eligibleAt || ""));
   const responseShape = probe.shape || selection.responseShape || null;
   const providerEntry = {
     id: selection.providerId,
@@ -180,11 +182,12 @@ export function makeScopedHealthStamp({
     credentialKeys: selection.credentialKeys || [],
     credentialProjectId: selection.credentialProjectId || null,
     liveProbe: ok,
-    status: ok ? "pass" : "fail",
+    status: ok ? "pass" : deferred ? "deferred" : "fail",
     validatedShape: responseShape,
     responseShape,
     responseShapeValid: ok,
     error: probe.error || null,
+    ...(deferred ? {deferClass, eligibleAt: probe.eligibleAt} : {}),
     route: selection.route,
     operation: selection.operation,
     endpoint: selection.endpoint,
@@ -192,7 +195,7 @@ export function makeScopedHealthStamp({
   return {
     schemaVersion: 1,
     kind: "provider-scoped-health-v1",
-    status: ok ? "PASS" : "FAIL",
+    status: ok ? "PASS" : deferred ? "DEFERRED" : "FAIL",
     episode: text(episode).toUpperCase(),
     at,
     expiresAt: expiry,
@@ -217,7 +220,7 @@ export function makeScopedHealthStamp({
     responseShape,
     responseShapeValid: ok,
     probe: {
-      status: ok ? "pass" : "fail",
+      status: ok ? "pass" : deferred ? "deferred" : "fail",
       liveProbe: ok,
       credentialPresent: credentialPresent === true,
       responseShape,
@@ -226,6 +229,7 @@ export function makeScopedHealthStamp({
       operation: selection.operation,
       endpoint: selection.endpoint,
       error: probe.error || null,
+      ...(deferred ? {deferClass, eligibleAt: probe.eligibleAt} : {}),
     },
     providers: [providerEntry],
     // This is health evidence only.  Keeping the negative assertion explicit

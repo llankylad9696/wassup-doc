@@ -303,6 +303,9 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_source_query_propagation_offline.mjs", // isolated offline source-query fixture
   "build/tools/test_catalog_adopted_treatments.mjs", // EP999 is a synthetic isolated storyboard identity, never a production default
   "build/tools/test_channel_doctor.mjs", // EP991 is a synthetic doctor fixture in a temporary project root
+  "build/tools/test_job_revision.mjs", // EP991 is a synthetic active-job fixture under os.tmpdir; no channel job is read or mutated
+  "build/tools/test_w82_leases.mjs", // temporary-root lease, arbitration, and restart timing fixtures
+  "build/tools/test_s06_authoring.mjs", // synthetic S06 authoring fixture identities are not production defaults
   "build/tools/test_failure_policy.mjs", // EP901 is a synthetic retry-policy fixture, never a live episode
   "build/tools/test_hyperframes_catalog.mjs", // EP900 is used only by the temporary catalog ranking/binding fixture
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,

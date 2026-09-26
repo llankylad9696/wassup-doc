@@ -98,7 +98,10 @@
     {
       "path": "build/tools/lib/stage_journal.mjs",
       "tests": [
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_autopilot_supervisor.mjs",
+        "build/tools/test_engine_release_train.mjs",
+        "build/tools/test_recovery_resume.mjs",
+        "build/tools/test_w82_leases.mjs"
       ]
     },
     {
@@ -119,7 +122,8 @@
       "path": "build/tools/autopilot.mjs",
       "tests": [
         "build/tools/test_autopilot_supervisor.mjs",
-        "build/tools/test_channel_doctor.mjs"
+        "build/tools/test_channel_doctor.mjs",
+        "build/tools/test_w82_leases.mjs"
       ]
     },
     {
@@ -131,7 +135,8 @@
     {
       "path": "build/tools/channel_doctor.mjs",
       "tests": [
-        "build/tools/test_channel_doctor.mjs"
+        "build/tools/test_channel_doctor.mjs",
+        "build/tools/test_w82_leases.mjs"
       ]
     },
     {
@@ -177,6 +182,24 @@
       ]
     },
     {
+      "path": "build/tools/lib/autopilot_supervisor.mjs",
+      "tests": [
+        "build/tools/test_autopilot_supervisor.mjs",
+        "build/tools/test_failure_policy.mjs",
+        "build/tools/test_s06_authoring.mjs",
+        "build/tools/test_stage_input_fingerprint.mjs",
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_work_orders.mjs"
+      ]
+    },
+    {
+      "path": "build/schemas/channel_profile.schema.json",
+      "tests": [
+        "build/tools/test_s06_authoring.mjs",
+        "build/tools/test_channel_init_portability.mjs"
+      ]
+    },
+    {
       "path": "build/tools/research_evidence_generic.mjs",
       "tests": [
         "build/tools/test_domain_portability.mjs",
@@ -187,8 +210,9 @@
     {
       "path": "build/config/failure_policy.json",
       "tests": [
+        "build/tools/test_autopilot_supervisor.mjs",
         "build/tools/test_failure_policy.mjs",
-        "build/tools/test_autopilot_supervisor.mjs"
+        "build/tools/test_w82_leases.mjs"
       ]
     },
     {
@@ -234,15 +258,17 @@
       "path": "build/tools/lib/autopilot_supervisor.mjs",
       "tests": [
         "build/tools/test_autopilot_supervisor.mjs",
-        "build/tools/test_work_orders.mjs",
+        "build/tools/test_failure_policy.mjs",
         "build/tools/test_stage_input_fingerprint.mjs",
-        "build/tools/test_failure_policy.mjs"
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_work_orders.mjs"
       ]
     },
     {
       "path": "PRODUCTION_EXECUTION_BLUEPRINT.md",
       "tests": [
-        "build/tools/test_execution_blueprint.mjs"
+        "build/tools/test_execution_blueprint.mjs",
+        "build/tools/test_w82_leases.mjs"
       ]
     },
     {
@@ -258,14 +284,17 @@
     {
       "path": "build/tools/resume_episode.mjs",
       "tests": [
-        "build/tools/test_recovery_resume.mjs"
+        "build/tools/test_recovery_resume.mjs",
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_workflow_resume_preflight.mjs"
       ]
     },
     {
       "path": "build/tools/stage_runner.mjs",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_recovery_resume.mjs"
+        "build/tools/test_recovery_resume.mjs",
+        "build/tools/test_w82_leases.mjs"
       ]
     },
     {
@@ -508,6 +537,166 @@
       "path": "engine-tests-archive/**",
       "tests": [
         "build/tools/test_engine_release_train.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/capability_lease.mjs",
+      "tests": [
+        "build/tools/test_channel_doctor.mjs",
+        "build/tools/test_maintenance.mjs",
+        "build/tools/test_provider_contracts.mjs",
+        "build/tools/test_w82_leases.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/episode_arbitration.mjs",
+      "tests": [
+        "build/tools/test_autopilot_supervisor.mjs",
+        "build/tools/test_build_delegation.mjs",
+        "build/tools/test_recovery_resume.mjs",
+        "build/tools/test_review_scoring.mjs",
+        "build/tools/test_w82_leases.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/maintenance.mjs",
+      "tests": [
+        "build/tools/test_maintenance.mjs",
+        "build/tools/test_w82_leases.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/provider_preflight_scope.mjs",
+      "tests": [
+        "build/tools/test_provider_contracts.mjs",
+        "build/tools/test_w82_leases.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/preflight.mjs",
+      "tests": [
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_workflow_resume_preflight.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/preflight_media_sources.mjs",
+      "tests": [
+        "build/tools/test_provider_contracts.mjs",
+        "build/tools/test_w82_leases.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/episode_worker_bridge.mjs",
+      "tests": [
+        "build/tools/test_episode_worker_boundary.mjs",
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_worker_orchestration.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/refresh_episode_cursor.mjs",
+      "tests": [
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "path": "build/config/maintenance_policy.json",
+      "tests": [
+        "build/tools/test_maintenance.mjs",
+        "build/tools/test_w82_leases.mjs"
+      ]
+    },
+    {
+      "path": "build/schemas/maintenance_policy.schema.json",
+      "tests": [
+        "build/tools/test_maintenance.mjs",
+        "build/tools/test_w82_leases.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_w82_leases.mjs",
+      "tests": [
+        "build/tools/test_w82_leases.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/job_revision.mjs",
+      "tests": [
+        "build/tools/test_job_revision.mjs",
+        "build/tools/test_spoken_text.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/autopilot_supervisor.mjs",
+      "tests": [
+        "build/tools/test_job_revision.mjs",
+        "build/tools/test_autopilot_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/episode_intake.mjs",
+      "tests": [
+        "build/tools/test_episode_intake.mjs",
+        "build/tools/test_job_revision.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/prepare_episode.mjs",
+      "tests": [
+        "build/tools/test_episode_intake.mjs",
+        "build/tools/test_job_revision.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/validate_script_package.mjs",
+      "tests": [
+        "build/tools/test_s06_authoring.mjs",
+        "build/tools/test_job_revision.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/autopilot.mjs",
+      "tests": [
+        "build/tools/test_job_revision.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/stage_journal.mjs",
+      "tests": [
+        "build/tools/test_job_revision.mjs"
+      ]
+    },
+    {
+      "path": "production/inbox/README.md",
+      "tests": [
+        "build/tools/test_job_revision.mjs"
+      ]
+    },
+    {
+      "path": "build/config/affected_tests.json",
+      "tests": [
+        "build/tools/test_job_revision.mjs",
+        "build/tools/test_engine_release_train.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/script_spoken_content.mjs",
+      "tests": [
+        "build/tools/test_job_revision.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/publish_job_revision.mjs",
+      "tests": [
+        "build/tools/test_job_revision.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_job_revision.mjs",
+      "tests": [
+        "build/tools/test_job_revision.mjs"
       ]
     }
   ],

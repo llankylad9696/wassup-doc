@@ -108,8 +108,14 @@ export const GATE_FILES_HARDCODED = [
   // Startup maintenance decides which external-state refreshes may run automatically. The policy,
   // controller, and proof are trust-bearing; their runtime stamps/catalogs remain outside the gate.
   "build/config/maintenance_policy.json",
+  "build/schemas/maintenance_policy.schema.json",
   "build/tools/lib/maintenance.mjs",
   "build/tools/test_maintenance.mjs",
+  // Startup/preflight/provider leases and the shared exact-episode resolver decide whether
+  // production work may be reused, probed, or attributed. Keep their implementation and proof pinned.
+  "build/tools/lib/capability_lease.mjs",
+  "build/tools/lib/episode_arbitration.mjs",
+  "build/tools/test_w82_leases.mjs",
   // External media executables are runtime bytes, but their source, version, checksum and
   // bootstrap authority are protected. A provider cannot silently replace the executable.
   "build/config/media_toolchain.json",

@@ -13,6 +13,8 @@ import {validateSotManifest} from "./lib/sot_phase_b.mjs";
 import {validateSpokenText} from "./lib/spoken_text.mjs";
 import {resolveClaudeCli} from "./lib/claude_local_client.mjs";
 import {validateCreativeAuthorPolicy} from "./lib/autopilot_supervisor.mjs";
+import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./lib/capability_lease.mjs";
+import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
 
 const DOCTOR_CONFIG = "build/config/channel_doctor_checks.json";
 const EXECUTION_MAP = "production/EXECUTION_MAP.json";
@@ -682,9 +684,37 @@ function parseArgs(argv) {
   return {jobDir};
 }
 
+export function runChannelDoctor({argv = process.argv.slice(2), root = process.cwd(), now = new Date(), buildReport = buildChannelDoctorReport, fingerprint = capabilityFingerprint, readLease = readCapabilityLease, writeLease = writeCapabilityLease, ttlSeconds} = {}) {
+  const channelRoot = path.resolve(root), options = parseArgs(argv), context = getJob({root: channelRoot, jobDir: options.jobDir});
+  if (context.job) resolveEpisodeAuthority(channelRoot, {explicit: context.job.episode, jobId: context.job.jobId, source: "claim"});
+  const identity = channelDoctorIdentity({root: channelRoot, jobDir: context.jobDir, job: context.job, probes: {probeDurationMs: () => { throw new Error("doctor lease identity uses bound input hashes"); }}});
+  const fingerprintInput = {purpose: "channel-doctor-v1", doctorIdentity: identity.fingerprint};
+  const leaseFingerprint = fingerprint({root: channelRoot, extra: fingerprintInput}).fingerprint;
+  const leaseTtl = ttlSeconds ?? capabilityLeasePolicy(resolveEngineRoot(channelRoot)).capabilityTtlSeconds;
+  const cached = readLease(channelRoot, "channel-doctor", leaseFingerprint, now);
+  let report;
+  if (cached.status === "current") {
+    const result = cached.lease.result;
+    if (result.status !== "PASS" || result.identityFingerprint !== identity.fingerprint || result.report?.status !== "PASS")
+      throw new Error("channel-doctor lease result is malformed; refusing cached result");
+    report = {...structuredClone(result.report), generatedAt: now.toISOString(), lease: {status: "reused", expiresAt: cached.lease.expiresAt}};
+    report.summary = summarize(report);
+  } else {
+    report = buildReport({root: channelRoot, ...options});
+    if (report.status === "PASS") {
+      const identityAfter = channelDoctorIdentity({root: channelRoot, jobDir: context.jobDir, job: context.job, probes: {probeDurationMs: () => { throw new Error("doctor lease identity uses bound input hashes"); }}});
+      if (identityAfter.fingerprint !== identity.fingerprint || fingerprint({root: channelRoot, extra: fingerprintInput}).fingerprint !== leaseFingerprint)
+        throw new Error("channel-doctor dependencies changed during checks; refusing to lease stale results");
+      writeLease(channelRoot, "channel-doctor", leaseFingerprint, {status: "PASS", identityFingerprint: identity.fingerprint, report}, leaseTtl, now);
+      report.lease = {status: "probed"};
+    }
+  }
+  writeChannelDoctorReport(report, channelRoot);
+  return report;
+}
+
 export function main(argv = process.argv.slice(2), root = process.cwd()) {
-  const options = parseArgs(argv), report = buildChannelDoctorReport({root, ...options});
-  writeChannelDoctorReport(report, root);
+  const report = runChannelDoctor({argv, root});
   console.log(report.summary);
   return report.status === "PASS" ? 0 : 1;
 }

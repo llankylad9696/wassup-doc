@@ -11,6 +11,7 @@ import { run as refreshLlmCapabilities } from "../refresh_capabilities.mjs";
 import { sweepExpiredProviderSearchCache } from "./provider_clients.mjs";
 import { resolveEngineRoot } from "./env.mjs";
 import { checkHyperFramesRegistry, inspectHyperFramesRegistryWatch } from "./hyperframes_registry_watch.mjs";
+import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./capability_lease.mjs";
 
 const readJson=(file,fallback=null)=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return fallback;}};
 const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`);fs.renameSync(temp,file);};
@@ -20,6 +21,7 @@ const ageSeconds=(value,now)=>{const parsed=Date.parse(value||0);return Number.i
 export function loadMaintenancePolicy(root=process.cwd()){
   const file=path.join(root,"build/config/maintenance_policy.json"), policy=readJson(file);
   if(!policy||policy.schemaVersion!==1||!policy.domains||!policy.domains.hyperframesRegistry)throw new Error("maintenance_policy.json is missing or invalid; daily HyperFrames registry watch is required");
+  capabilityLeasePolicy(root);
   return policy;
 }
 
@@ -211,10 +213,23 @@ export function inspectMaintenance({root=process.cwd(),now=new Date(),policy=loa
   return{skills,providerDocs:docs,llmCapabilities:llm,openCodeGo:openCode,providerLimits,hyperframesRegistry};
 }
 
-export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,sweepProviderSearchCache=sweepExpiredProviderSearchCache,sweepMediaReviewCache=sweepExpiredMediaReviewCache,checkRegistry=checkHyperFramesRegistry,inspectGate=inspectGateIntegrity}={}){
+export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,sweepProviderSearchCache=sweepExpiredProviderSearchCache,sweepMediaReviewCache=sweepExpiredMediaReviewCache,checkRegistry=checkHyperFramesRegistry,inspectGate=inspectGateIntegrity,fingerprintCapabilities=capabilityFingerprint,loadCapabilityLease=readCapabilityLease,saveCapabilityLease=writeCapabilityLease}={}){
   if(process.env.PRODUCTION_AGENT==="user")throw new Error("maintenance refuses inherited PRODUCTION_AGENT=user authority");
   const gateBefore=inspectGate(root);if(!gateBefore.ok)throw new Error(`maintenance requires a clean gate baseline: ${gateBefore.reason||"gate not ready"}`);
-  const initial=inspectMaintenance({root,now,policy,runHyperframes}), actions=[], d=policy.domains;
+  const d=policy.domains, leasePolicy=policy.leases;
+  if(leasePolicy?.schemaVersion!==1||!Number.isSafeInteger(leasePolicy.capabilityTtlSeconds)||leasePolicy.capabilityTtlSeconds<=0)throw new Error("maintenance capability lease policy is missing or malformed");
+  const fingerprint=fingerprintCapabilities({root}).fingerprint;
+  const cached=loadCapabilityLease(root,"startup-maintenance",fingerprint,now);
+  if(cached.status==="current"&&(cached.lease.result.status!=="PASS"||!cached.lease.result.statusReport||cached.lease.result.statusReport.status!=="PASS"))throw new Error("startup-maintenance lease result is malformed; refusing cached result");
+  if(cached.status==="current"){
+    const cachePolicy=d.providerSearchCache||{},mediaCachePolicy=d.mediaReviewCache||{};
+    const cacheSweep=sweepProviderSearchCache({root,now,ttlMs:Math.max(0,Number(cachePolicy.ttlSeconds??86400)*1000),maxDeletes:boundedInteger(cachePolicy.maxDeletesPerStartup,100),maxScans:boundedInteger(cachePolicy.maxScansPerStartup,1000)});
+    const mediaCacheSweep=sweepMediaReviewCache({root,now,ttlMs:Math.max(0,Number(mediaCachePolicy.ttlSeconds??86400)*1000),maxDirs:boundedInteger(mediaCachePolicy.maxDirsPerStartup,1),maxBytes:Math.max(0,Number(mediaCachePolicy.maxBytesPerStartup??(2*1024*1024*1024))),maxScans:boundedInteger(mediaCachePolicy.maxScansPerStartup,64),maxFilesPerDir:boundedInteger(mediaCachePolicy.maxFilesPerDir,20_000)});
+    const status={...structuredClone(cached.lease.result.statusReport),checkedAt:now.toISOString(),lease:{status:"reused",expiresAt:cached.lease.expiresAt},cacheSweep:{scanned:cacheSweep.scanned,deleted:cacheSweep.deleted},mediaCacheSweep:{scanned:mediaCacheSweep.scanned,deleted:mediaCacheSweep.deleted}};
+    atomic(path.join(root,policy.statusFile),status);
+    return status;
+  }
+  const initial=inspectMaintenance({root,now,policy,runHyperframes}), actions=[];
   if(initial.skills.stale){const value=refreshSkills({root,runHyperframes});atomic(path.join(root,d.skills.stampFile),{schemaVersion:1,checkedAt:now.toISOString(),status:"current",version:value.after.version,latestVersion:value.after.latestVersion,summary:value.after.summary});actions.push({domain:"skills",action:"refreshed",summary:value.after.summary});}
   else atomic(path.join(root,d.skills.stampFile),{schemaVersion:1,checkedAt:now.toISOString(),status:"current",version:initial.skills.version,latestVersion:initial.skills.latestVersion,summary:initial.skills.summary});
   if(!initial.providerDocs.fresh){
@@ -258,5 +273,8 @@ export async function ensureMaintenance({root=process.cwd(),now=new Date(),polic
   const gateAfter=inspectGate(root);if(!gateAfter.ok)throw new Error(`maintenance changed protected control-plane bytes: ${gateAfter.reason||"gate drift"}`);
   const final=inspectMaintenance({root,now,policy,runHyperframes}), failed=Object.entries(final).filter(([key,value])=>key==="skills"?value.stale:value.fresh===false);
   if(failed.length)throw new Error(`maintenance validation failed: ${failed.map(([key])=>key).join(", ")}`);
-  const status={schemaVersion:1,status:"PASS",checkedAt:now.toISOString(),actions,domains:final,gateCommit:gateAfter.manifest?.commit||null};atomic(path.join(root,policy.statusFile),status);return status;
+  const status={schemaVersion:1,status:"PASS",checkedAt:now.toISOString(),actions,domains:final,gateCommit:gateAfter.manifest?.commit||null,lease:{status:"probed"}};
+  if(fingerprintCapabilities({root}).fingerprint!==fingerprint)throw new Error("startup-maintenance dependencies changed during refresh; refusing to lease stale results");
+  saveCapabilityLease(root,"startup-maintenance",fingerprint,{status:"PASS",statusReport:{...status,lease:undefined}},leasePolicy.capabilityTtlSeconds,now);
+  atomic(path.join(root,policy.statusFile),status);return status;
 }

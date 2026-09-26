@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
-import {validateScriptPackage, writeScriptAuthoringManifest, scriptAuthoringIdentityStatus} from "./validate_script_package.mjs";
+import {validateScriptPackage, writeScriptAuthoringManifest, scriptAuthoringIdentityStatus, bindDirectorStructure, scriptAuthoringPaths} from "./validate_script_package.mjs";
 
   // Committed Video 1 fixture (build/fixtures/video1_s06): the test never reads a live channel.
   const fixtureDir=path.resolve(process.cwd(),"build","fixtures","video1_s06"),
@@ -57,8 +57,11 @@ function nearestTimes(rows,transcript){
 
 try{
   assert(fs.existsSync(fixtureDir),`Video 1 S06 fixture missing at ${fixtureDir}`);
-  const scriptFile=copy(path.join(fixtureDir,"script.md"),`scripts/${episode}/script.md`);
-  copy(path.join(fixtureDir,"final_v7_engine.md"),`${researchRel}/script/final_v7_engine.md`);
+  const scriptFile=copy(path.resolve("research/channels/engineering-megaprojects/video1/script/v9/final_v9_engine.md"),`scripts/${episode}/script.md`);
+  copy(path.resolve("research/channels/engineering-megaprojects/video1/script/v9/final_v9_engine.md"),`${researchRel}/script/final_v9_engine.md`);
+  const directorStructure=JSON.parse(fs.readFileSync(path.resolve("research/channels/engineering-megaprojects/video1/script/v9/structure.json"),"utf8"));
+  directorStructure.hook.promisePhrase="The lake that drives its power has retreated";
+  const directorStructureFile=put(`${researchRel}/script/structure.json`,directorStructure);
   const transcriptFile=copy(path.join(fixtureDir,"audio.json"),`videos/${episode}/build/transcript/audio.json`);
   copy(path.join(fixtureDir,"claims.json"),`${researchRel}/claims.json`);
   copy(path.join(fixtureDir,"sources.json"),`${researchRel}/sources.json`);
@@ -67,7 +70,7 @@ try{
   sourceProfile.channel_id="s06-video1-fixture";
   sourceProfile.channel_name="S06 Video 1 fixture";
   sourceProfile.channel_standards_file=path.relative(tempRoot,standardsFile).replaceAll("\\","/");
-  sourceProfile.research={claimsFile:`${researchRel}/claims.json`,sourcesFile:`${researchRel}/sources.json`};
+  sourceProfile.research={claimsFile:`${researchRel}/claims.json`,sourcesFile:`${researchRel}/sources.json`,structureFile:`${researchRel}/script/structure.json`};
   put("build/intelligence/channel_profile.json",sourceProfile);
   copy(path.join(process.cwd(),"build","config","domain_strategies.json"),"build/config/domain_strategies.json");
   copy(path.join(process.cwd(),"build","tools","lib","domain_strategy.mjs"),"build/tools/lib/domain_strategy.mjs");
@@ -117,12 +120,44 @@ try{
   assert.equal(emptyResearchRun.status,0,`empty S06 query-plan fixture: ${emptyResearchRun.stderr||emptyResearchRun.stdout}`);
   assert.equal(JSON.parse(fs.readFileSync(path.join(tempRoot,"research",emptyEpisode,"evidence_research.json"),"utf8")).requiresLiveWebResearch,false,"no unmatched factual query does not require network research");
   put(`scripts/${episode}/narration.txt`,rows.map(row=>row.narration).join("\n\n")+"\n");
-  put(`scripts/${episode}/beats.json`,{schemaVersion:1,episode,beats:beatRows,channelStandards:{hook:{physicalContradictionPhrase:"The concrete still holds",stakePhrase:"the lake that drives its power has retreated",promisePhrase:"Hoover Dam and water"},promisePhrase:"Hoover Dam and water",firstMechanismPayoffBeatId:beatRows[mechanismIndex]?.id,openLoops,rehooks,ending:{nextEpisodeTeaseBeatId:beatRows.at(-1)?.id}}});
+  put(`scripts/${episode}/beats.json`,{schemaVersion:1,episode,beats:beatRows,channelStandards:{ending:{nextEpisodeTeaseBeatId:beatRows.at(-1)?.id}}});
   put(`scripts/${episode}/sources.json`,{schemaVersion:1,episode,sources,claims,claimBindings,unmatchedFactualSentences:unmatched});
   put(`scripts/${episode}/pronunciations.json`,{schemaVersion:1,locale:"en-GB",entries:[{term:"Hoover Dam",pronunciation:"HOO-ver dam",locale:"en-GB"},{term:"Hualapai",pronunciation:"wah-lah-pie",locale:"en-GB"},{term:"Atchafalaya",pronunciation:"uh-CHAFF-uh-LIE-uh",locale:"en-GB"},{term:"NASA",pronunciation:"NASS-uh",locale:"en-GB"},{term:"USGS",pronunciation:"U S G S",locale:"en-GB"}]});
   const title=(scriptText.match(/^#\s+(.+)$/m)||[])[1]||"How America Built Hoover Dam";
   put(`metadata/${episode}/youtube.md`,`# ${title}\n\nA sourced history of Hoover Dam, Lake Mead, and the Colorado River.\n`);
   const manifest=writeScriptAuthoringManifest({root:tempRoot,episode});
+  const boundBeats=JSON.parse(fs.readFileSync(path.join(tempRoot,"scripts",episode,"beats.json"),"utf8")), declared=JSON.parse(fs.readFileSync(directorStructureFile,"utf8"));
+  assert.equal(boundBeats.directorStructure.path,`${researchRel}/script/structure.json`,"director declaration is hash-bound into S06 beat output");
+  assert.equal(boundBeats.channelStandards.rehooks.length,declared.rehooks.length,"all director re-hooks bind exactly");
+  assert.equal(boundBeats.channelStandards.openLoops.length,declared.openLoops.length,"all director open-loop pairs bind exactly");
+  assert.equal(boundBeats.channelStandards.hook.promisePhrase,declared.hook.promisePhrase,"director promise phrase is copied without rewriting");
+  assert.equal(boundBeats.channelStandards.promiseBeatId,boundBeats.beats[0].id,"director promise binds to its authored beat");
+  assert.equal(boundBeats.channelStandards.firstMechanismPayoffAnchor,declared.firstMechanismPayoff.anchor,"director payoff anchor is retained");
+  assert.deepEqual(boundBeats.channelStandards.rehooks.map(row=>row.anchor),declared.rehooks.map(row=>row.anchor),"director re-hook anchors are retained verbatim");
+  assert.deepEqual(boundBeats.channelStandards.openLoops.map(({open,payoff})=>({open,payoff})),declared.openLoops,"director open-loop anchors are retained verbatim");
+  const promiseConflict=JSON.parse(JSON.stringify(boundBeats));promiseConflict.channelStandards.promiseBeatId=boundBeats.beats.at(-1).id;
+  assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:promiseConflict,profile:sourceProfile}),/promise beat contradicts/,"a conflicting authored promise beat fails closed");
+  const payoffConflict=JSON.parse(JSON.stringify(boundBeats));payoffConflict.channelStandards.firstMechanismPayoffAnchor="another anchor";
+  assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:payoffConflict,profile:sourceProfile}),/payoff anchor contradicts/,"a conflicting authored payoff anchor fails closed");
+  const broken=JSON.parse(JSON.stringify(boundBeats));broken.beats[0].narration="An unbound fixture sentence.";
+  assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:broken,profile:sourceProfile}),/anchor must bind to exactly one authored narration span/,"an unbound director anchor fails closed");
+  const missingPromise=JSON.parse(JSON.stringify(declared));missingPromise.hook.promisePhrase="A promise the script never speaks";
+  fs.writeFileSync(directorStructureFile,JSON.stringify(missingPromise,null,2));
+  assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:boundBeats,profile:sourceProfile}),/hook promise anchor must bind to exactly one authored narration span/,"an unbound director promise fails closed");
+  fs.writeFileSync(directorStructureFile,JSON.stringify(declared,null,2));
+  const contradictory=JSON.parse(JSON.stringify(boundBeats));contradictory.channelStandards.rehooks.reverse();
+  assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:contradictory,profile:sourceProfile}),/re-hook anchors contradict/,"contradictory authored re-hook metadata fails closed");
+  const loopConflict=JSON.parse(JSON.stringify(boundBeats));loopConflict.channelStandards.openLoops[0].payoff="a different payoff";
+  assert.throws(()=>bindDirectorStructure({root:tempRoot,episode,beatsDoc:loopConflict,profile:sourceProfile}),/open-loop anchors contradict/,"contradictory authored open-loop anchor fails closed");
+  const jobStructureEpisode="EP778",jobStructureDir=path.join(tempRoot,"production","jobs","structure-fixture");
+  copy(directorStructureFile,"production/jobs/structure-fixture/structure.json");
+  put("production/reservations/EP778/reservation.json",{jobId:"structure-fixture"});
+  put("production/jobs/structure-fixture/job.json",{episode:jobStructureEpisode,inputs:{structure:"structure.json"}});
+  put(`scripts/${jobStructureEpisode}/script.md`,fs.readFileSync(scriptFile,"utf8"));
+  put("build/intelligence/channel_profile.json",{...sourceProfile,research:{claimsFile:`${researchRel}/claims.json`,sourcesFile:`${researchRel}/sources.json`}});
+  assert.equal(scriptAuthoringPaths({root:tempRoot,episode:jobStructureEpisode}).inputs.includes("production/jobs/structure-fixture/structure.json"),true,"job-level director structure joins S06 identity inputs");
+  assert.equal(bindDirectorStructure({root:tempRoot,episode:jobStructureEpisode,beatsDoc:boundBeats}).declarationPath,"production/jobs/structure-fixture/structure.json","job-level director structure binds when profile has no declaration");
+  put("build/intelligence/channel_profile.json",sourceProfile);
   assert.equal(scriptAuthoringIdentityStatus({root:tempRoot,episode}).current,true,"fixture manifest binds the copied script, transcript, profile, channel research, standards, and authored files");
   put("build/config/llm_routing.json",{ceilings:{productionCeiling:"cheap"}});
   const routeCalls=[],policy={costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-luna",allowHeavyEscalation:false}},

@@ -4,7 +4,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {loadEnv, credential, validateWikimediaAccessToken} from "./lib/env.mjs";
+import {loadEnv, credential, resolveEngineRoot, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {asUrl, requestJson, withRequestPolicy, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
 import {assessProviderCoverage,computeEssentialProviders,coverageStampBinding,mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
@@ -12,10 +12,11 @@ import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
 import {isBotChallengeResponse} from "./lib/providers/archival_sources.mjs";
+import {capabilityFingerprint,capabilityLeasePolicy,getOrProbeProviderLease} from "./lib/capability_lease.mjs";
 
 const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json"),SCOPED_STAMP=path.join(ROOT,"build","media_preflight_scoped_pass.json"),RESULT=path.join(ROOT,"build","media_preflight_result.json");
-// Resolved the same way every other stage resolves it (episodeFrom reads production_mode.json),
-// so a fixture run cannot be induced by an env var the rest of the pipeline does not honour.
+// Resolve through the active-job/reservation/cursor authority; environment values
+// can select an episode only when they agree with that authority.
 const EPISODE=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"";
 const REGISTRY=path.join(ROOT,"build","config","provider_registry.json");
 const CONTRACTS=path.join(ROOT,"build","config","provider_contracts.json");
@@ -63,6 +64,15 @@ const {essential:essentialIds,blockedBy}=scoped
   ? {essential:new Set([providerScope.providerId]),blockedBy:new Map()}
   : computeEssentialProviders({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256});
 const planSha256=planFileSha256, priorCandidatesSha256=priorCandidates&&fs.existsSync(PRIOR_CANDIDATES)?sha(PRIOR_CANDIDATES):null;
+const providerLeasePolicy=capabilityLeasePolicy(resolveEngineRoot(ROOT));
+let providerLeaseBaseFingerprint=null;
+const providerLeaseFingerprint=provider=>{
+  providerLeaseBaseFingerprint ||= capabilityFingerprint({root:ROOT,extra:{purpose:"media-provider-health-v1"}}).fingerprint;
+  return crypto.createHash("sha256").update(JSON.stringify({
+    base:providerLeaseBaseFingerprint,
+    provider,contract:contracts.providers[provider.id]||null,
+  })).digest("hex");
+};
 if(!keysOnly&&!scoped){
   // P5 EFFICIENCY FIX (2026-07-27): this used to unconditionally delete the stamp and re-probe
   // all required providers LIVE on every single invocation, even seconds after a clean PASS --
@@ -212,7 +222,24 @@ const probeOne=async(provider)=>{
   else if(missing.length)probe.error=`missing credentials: ${missing.join(",")}`;
   else if(keysOnly)probe={ok:true,shape:"not-probed",error:null};
   else if(!probes[provider.id])probe.error="enabled required provider has no live probe adapter";
-  else try{const totalDeadlineMs=provider.id==="loc"?LOC_PROBE_DEADLINE_MS:DEFAULT_PROBE_DEADLINE_MS;probe={ok:true,shape:await withRequestPolicy({totalDeadlineMs},()=>probes[provider.id]()),error:null};}catch(error){probe.error=isBotChallengeResponse(error)?"provider-blocked-bot-challenge":String(error.message||error).replace(/([?&](?:api[_-]?key|key|token|wskey)=[^&\s]+)/gi,"$1[REDACTED]").slice(0,500);probe.code=isBotChallengeResponse(error)?"provider-blocked-bot-challenge":(error?.code||null);}
+  else {
+    const lease=await getOrProbeProviderLease({
+      root:ROOT,provider:provider.id,fingerprint:providerLeaseFingerprint(provider),
+      ttlSeconds:providerLeasePolicy.providerHealthTtlSeconds,maxRetryMs:providerLeasePolicy.maxProviderRetryMs,
+      probe:async()=>{
+        try{
+          const totalDeadlineMs=provider.id==="loc"?LOC_PROBE_DEADLINE_MS:DEFAULT_PROBE_DEADLINE_MS;
+          return {ok:true,shape:await withRequestPolicy({totalDeadlineMs},()=>probes[provider.id]())};
+        }catch(error){
+          const blocked=isBotChallengeResponse(error),message=blocked?"provider-blocked-bot-challenge":String(error.message||error).replace(/([?&](?:api[_-]?key|key|token|wskey)=[^&\s]+)/gi,"$1[REDACTED]").slice(0,500);
+          return {ok:false,error:message,code:blocked?"provider-blocked-bot-challenge":(error?.code||null),status:error?.status||error?.statusCode||null,retryAfterMs:error?.retryAfterMs||null,deferClass:error?.deferClass||null};
+        }
+      },
+    });
+    if(lease.status==="reused"||lease.status==="probed")probe={ok:true,shape:lease.result.shape||null,error:null,leaseStatus:lease.status,leaseExpiresAt:lease.expiresAt};
+    else if(lease.status==="deferred")probe={ok:false,shape:null,error:lease.result.error,code:"provider-deferred",deferClass:lease.result.deferClass,eligibleAt:lease.result.eligibleAt,leaseStatus:lease.reused?"deferred-reused":"deferred-cached",leaseExpiresAt:lease.expiresAt};
+    else probe={ok:false,shape:null,error:lease.result?.error||"provider probe failed",code:lease.result?.code||null,leaseStatus:"unavailable"};
+  }
   return {provider,missing,probe};
 };
 if(scoped){
@@ -233,26 +260,33 @@ if(scoped){
     credentialPresent:missing.length===0,
     probe,
     at,
+    ...(probe.leaseExpiresAt?{expiresAt:probe.leaseExpiresAt}:{}),
   });
   writeResult(scopedStamp);
   const temp=`${SCOPED_STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   fs.writeFileSync(temp,`${JSON.stringify(scopedStamp,null,2)}\n`,{flag:"wx"});
   fs.renameSync(temp,SCOPED_STAMP);
   if(!probe.ok){
-    console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: scoped ${provider.name} health/response-shape probe failed (${probe.error||"unknown error"}); no candidate acquisition or broad coverage was attempted.`);
-    process.exitCode=1;
+    if(probe.deferClass){
+      console.error(`\nMEDIA SOURCE PREFLIGHT DEFERRED: scoped ${provider.name} ${probe.deferClass} until ${probe.eligibleAt}; no candidate acquisition or broad coverage was attempted.`);
+      process.exitCode=75;
+    }else{
+      console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: scoped ${provider.name} health/response-shape probe failed (${probe.error||"unknown error"}); no candidate acquisition or broad coverage was attempted.`);
+      process.exitCode=1;
+    }
   }else{
     console.log(`\nMEDIA SOURCE PREFLIGHT PASS: scoped ${provider.name} health/response-shape route only (ITEM10 targeted-source-replenishment); no candidate acquisition or collective provider coverage claimed. Stamp expires in 4 hours.`);
   }
-  process.exit(probe.ok ? 0 : 1);
+  process.exit(probe.ok ? 0 : probe.deferClass ? 75 : 1);
 }
 const probed=await Promise.all(enabled.map(probeOne));
-const results=[];const degraded=[];let failures=0;
+const results=[];const degraded=[];const essentialDeferrals=[];let failures=0;
 for(const {provider,missing,probe} of probed){
   const isEssential=essentialIds.has(provider.id);
-  if(!probe.ok&&isEssential&&!missing.length&&probe.code!=="provider-blocked-bot-challenge"&&probe.error!=="provider-blocked-bot-challenge")failures++;
+  if(!probe.ok&&isEssential&&probe.deferClass)essentialDeferrals.push({provider:provider.id,deferClass:probe.deferClass,eligibleAt:probe.eligibleAt,error:probe.error});
+  else if(!probe.ok&&isEssential&&!missing.length&&probe.code!=="provider-blocked-bot-challenge"&&probe.error!=="provider-blocked-bot-challenge")failures++;
   const blocked=probe.code==="provider-blocked-bot-challenge"||probe.error==="provider-blocked-bot-challenge";
-  const entry={id:provider.id,name:provider.name,required:true,credentialsReady:missing.length===0,liveProbe:probe.ok,validatedShape:probe.shape,error:probe.error,code:probe.code||null,route:provider.route,status:probe.ok?"pass":missing.length||blocked?"skipped":"fail"};
+  const entry={id:provider.id,name:provider.name,required:true,credentialsReady:missing.length===0,liveProbe:probe.ok,validatedShape:probe.shape,error:probe.error,code:probe.code||null,route:provider.route,status:probe.ok?"pass":probe.deferClass?"deferred":missing.length||blocked?"skipped":"fail",...(probe.deferClass?{deferClass:probe.deferClass,eligibleAt:probe.eligibleAt}:{}),...(probe.leaseStatus?{leaseStatus:probe.leaseStatus,leaseExpiresAt:probe.leaseExpiresAt}: {})};
   if(probe.ok){
     results.push(entry);
     console.log(`PASS ${provider.name.padEnd(30)} shape=${probe.shape}`);
@@ -262,6 +296,9 @@ for(const {provider,missing,probe} of probed){
   }else if(blocked){
     degraded.push({...entry,essential:false,skipReason:"provider-blocked-bot-challenge"});
     console.log(`SKIPPED ${provider.name.padEnd(27)} provider-blocked-bot-challenge -- ladder fallback required; no bypass attempted`);
+  }else if(probe.deferClass){
+    if(isEssential)results.push(entry);else degraded.push({...entry,essential:false});
+    console.log(`DEFERRED ${provider.name.padEnd(26)} ${probe.deferClass} until ${probe.eligibleAt} -- provider health lease suppresses repeated probes`);
   }else if(isEssential){
     results.push(entry);
     const blockedItems=(blockedBy.get(provider.id)||[]).slice(0,5);
@@ -273,6 +310,15 @@ for(const {provider,missing,probe} of probed){
 }
 const liveProviderIds=new Set(probed.filter(({probe})=>probe.ok).map(({provider})=>provider.id));
 const coverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds});
+if(essentialDeferrals.length){
+  const eligibleAt=new Date(Math.max(...essentialDeferrals.map(row=>Date.parse(row.eligibleAt)).filter(Number.isFinite))).toISOString();
+  const classes=[...new Set(essentialDeferrals.map(row=>row.deferClass))];
+  const deferClass=classes.length===1?classes[0]:"mixed-provider";
+  const payload={schemaVersion:1,status:"DEFERRED",classification:"provider-retryable",invocationId:process.env.PREFLIGHT_INVOCATION_ID||null,deferClass,deferClasses:classes.sort(),provider:essentialDeferrals.length===1?essentialDeferrals[0].provider:null,nextEligibleAt:eligibleAt,reason:`essential provider preflight deferred (${essentialDeferrals.length} provider(s))`,episode:EPISODE,at:new Date().toISOString(),providers:[...results,...degraded].map(provider=>({id:provider.id,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),deferClass:provider.deferClass||null,eligibleAt:provider.eligibleAt||null,error:provider.error||null})),failures,uncovered:coverage.uncovered.length};
+  writeResult(payload);
+  console.error(`\nMEDIA SOURCE PREFLIGHT DEFERRED: ${essentialDeferrals.length} essential provider probe(s) await ${deferClass}; eligible after ${eligibleAt}. No semantic coverage miss was recorded.`);
+  process.exit(75);
+}
 if(failures||!coverage.ok){
   const uncovered=coverage.uncovered.slice(0,5).map(item=>`${item.name} (needs ${item.floor}; prior ${item.priorCount}; routes ${item.providers.join(",")})`).join("; ");
   writeResult({schemaVersion:1,status:"FAIL",episode:EPISODE,at:new Date().toISOString(),failures,uncovered:coverage.uncovered.length,providers:[...results,...degraded].map(provider=>({id:provider.id,name:provider.name,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),error:provider.error}))});

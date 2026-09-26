@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schemaVersion", "autoRefresh", "statusFile", "leases", "domains"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "autoRefresh": {"type": "boolean"},
+    "statusFile": {"type": "string", "minLength": 1},
+    "leases": {
+      "type": "object",
+      "required": ["schemaVersion", "capabilityTtlSeconds", "providerHealthTtlSeconds", "maxProviderRetryMs"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "capabilityTtlSeconds": {"type": "integer", "minimum": 1, "maximum": 604800},
+        "providerHealthTtlSeconds": {"type": "integer", "minimum": 1, "maximum": 86400},
+        "maxProviderRetryMs": {"type": "integer", "minimum": 1000, "maximum": 3600000}
+      },
+      "additionalProperties": false
+    },
+    "domains": {"type": "object", "minProperties": 1}
+  },
+  "additionalProperties": true
+}

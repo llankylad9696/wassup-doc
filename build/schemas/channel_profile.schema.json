@@ -15,7 +15,8 @@
       "description": "Optional channel-owned verified research inputs consumed by S06. Paths are relative to the channel project root and their current hashes are bound into the S06 authoring manifest.",
       "properties": {
         "claimsFile": {"type": "string", "minLength": 1},
-        "sourcesFile": {"type": "string", "minLength": 1}
+        "sourcesFile": {"type": "string", "minLength": 1},
+        "structureFile": {"type": "string", "minLength": 1, "description": "Optional channel-owned director structure declaration for S06 hook, promise, payoff, re-hooks, and open-loop bindings."}
       },
       "additionalProperties": false
     },

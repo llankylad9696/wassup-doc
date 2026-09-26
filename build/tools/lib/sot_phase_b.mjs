@@ -148,7 +148,7 @@ export function buildSotMixCues(manifest, { root = process.cwd(), episode = mani
   });
 }
 
-export function stageJobSotManifest({ root, episode, jobDir, sourceRelative, targetFile }) {
+export function stageJobSotManifest({ root, episode, jobDir, sourceRelative, targetFile, assetPrefix = null, replace = false }) {
   if (!safeRelative(sourceRelative)) throw new Error("job SOT input must be a safe relative path");
   const jobRoot = fs.realpathSync.native(jobDir), source = fs.realpathSync.native(path.resolve(jobDir, sourceRelative));
   if (!inside(jobRoot, source) || !fs.statSync(source).isFile()) throw new Error("job sot.json escapes the active job or is not a file");
@@ -159,18 +159,18 @@ export function stageJobSotManifest({ root, episode, jobDir, sourceRelative, tar
     const clipPath = fs.realpathSync.native(path.resolve(jobRoot, clip.file));
     if (!inside(jobRoot, clipPath) || !fs.statSync(clipPath).isFile()) throw new Error(`job SOT ${clip.id} file escapes the active job`);
     const ext = path.extname(clipPath).toLowerCase().replace(/[^a-z0-9.]/g, "") || ".bin";
-    const relative = `assets/sot/${episode}/${clip.id}${ext}`;
+    const relative = `${assetPrefix || `assets/sot/${episode}`}/${clip.id}${ext}`;
     const destination = path.join(root, relative);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
-    if (fs.existsSync(destination) && sha(destination) !== sha(clipPath)) throw new Error(`SOT intake hash-conflict: ${relative}`);
-    if (!fs.existsSync(destination)) fs.copyFileSync(clipPath, destination, fs.constants.COPYFILE_EXCL);
+    if (fs.existsSync(destination) && sha(destination) !== sha(clipPath) && !replace) throw new Error(`SOT intake hash-conflict: ${relative}`);
+    if (!fs.existsSync(destination) || replace && sha(destination) !== sha(clipPath)) fs.copyFileSync(clipPath, destination);
     stagedClips.push({ ...clip, file: relative, fileSha256: sha(destination) });
   }
   const normalized = { ...input, episode: String(episode).toUpperCase(), clips: stagedClips, sourceInput: { file: sourceRelative, sha256: sha(source) } };
   const destination = path.resolve(root, targetFile);
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   const bytes = `${JSON.stringify(normalized, null, 2)}\n`;
-  if (fs.existsSync(destination) && fs.readFileSync(destination, "utf8") !== bytes) throw new Error(`SOT intake hash-conflict: ${targetFile}`);
-  if (!fs.existsSync(destination)) fs.writeFileSync(destination, bytes, { flag: "wx" });
+  if (fs.existsSync(destination) && fs.readFileSync(destination, "utf8") !== bytes && !replace) throw new Error(`SOT intake hash-conflict: ${targetFile}`);
+  if (!fs.existsSync(destination) || replace && fs.readFileSync(destination, "utf8") !== bytes) fs.writeFileSync(destination, bytes);
   return { file: targetFile, sha256: sha(destination), sourceSha256: sha(source), clips: stagedClips };
 }

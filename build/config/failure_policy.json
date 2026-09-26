@@ -56,7 +56,7 @@
     }
   },
   "classifications": {
-    "provider-retryable": {"class": "transient", "source": ["build/tools/creative_author_bridge.mjs","build/tools/lib/autopilot_supervisor.mjs"]},
+    "provider-retryable": {"class": "transient", "source": ["build/tools/creative_author_bridge.mjs","build/tools/lib/autopilot_supervisor.mjs","build/tools/preflight_media_sources.mjs"]},
     "agent-space-unavailable": {"class": "transient", "source": ["build/tools/lib/agent_space_client.mjs"]},
     "agent-space-rate-limit": {"class": "transient", "source": ["build/tools/lib/agent_space_client.mjs"]},
     "claude-timeout": {"class": "transient", "source": ["build/tools/lib/claude_local_client.mjs"]},
@@ -237,6 +237,7 @@
     "build/tools/llm_review_media.mjs",
     "build/tools/opencode_sweep.mjs",
     "build/tools/preflight.mjs",
+    "build/tools/preflight_media_sources.mjs",
     "build/tools/probe_gemini_keys.mjs",
     "build/tools/qualify_gemini_flash_temporal.mjs",
     "build/tools/qualify_gemini_live.mjs",

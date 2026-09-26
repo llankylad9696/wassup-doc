@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "autoRefresh": true,
   "statusFile": "build/runtime/maintenance/status.json",
+  "leases": {
+    "schemaVersion": 1,
+    "capabilityTtlSeconds": 21600,
+    "providerHealthTtlSeconds": 14400,
+    "maxProviderRetryMs": 900000
+  },
   "domains": {
     "skills": {
       "liveCheckEveryStartup": true,

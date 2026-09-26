@@ -1273,25 +1273,27 @@ const anEpisode = (n) => `EP${String(n).padStart(3, "0")}`;
 
 check("episode identity: the canonical path resolves without an explicit flag", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "episode-provenance-"));
-  fs.mkdirSync(path.join(root, "build"), { recursive: true });
   const declared = anEpisode(742);
-  fs.writeFileSync(path.join(root, "build", "production_mode.json"),
-    JSON.stringify({ mode: "claude-only", episode: declared, declaredAt: new Date().toISOString(), agent: "test" }));
+  const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify(value)); };
+  write("build/episode_cursor.json", {schemaVersion: 2, episode: declared});
+  write(`production/reservations/${declared}/reservation.json`, {episode: declared, jobId: "job-742", status: "active"});
+  write("production/jobs/job-742/job.json", {jobId: "job-742", episode: declared, state: {status: "running"}});
+  write("build/production_mode.json", {mode: "claude-only", episode: anEpisode(2)});
 
-  // THE ACTUAL BUG: no flag, no env var -- exactly how the stage runs under stage_runner.
-  assert.equal(episodeFrom(root, ""), declared,
-    "a canonical run with no --episode must still resolve the declared episode, not fall through to a blank");
+  assert.equal(episodeFrom(root, ""), declared, "a canonical run resolves from active job/reservation/cursor");
   assert.equal(episodeFrom(root, declared.toLowerCase()), declared, "an explicit episode is normalized, not passed through raw");
-  assert.equal(episodeFrom(root, anEpisode(1)), anEpisode(1), "an explicit episode still wins over the declared mode");
+  assert.throws(() => episodeFrom(root, anEpisode(1)), /does not match/, "an explicit ID cannot override current authority");
+  fs.rmSync(root, {recursive: true, force: true});
 });
 
 check("episode identity: an unresolvable episode yields no identity to write", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "episode-unresolved-"));
-  fs.mkdirSync(path.join(root, "build"), { recursive: true });
-  // No production_mode.json, and nothing explicit: the producer must fail closed on this rather
-  // than stamp an artifact with a blank episode that can never be bound to a golden.
+  fs.mkdirSync(path.join(root, "build"), {recursive: true});
+  fs.writeFileSync(path.join(root, "build", "episode_cursor.json"), JSON.stringify({schemaVersion: 2, episode: null}));
+  fs.writeFileSync(path.join(root, "build", "production_mode.json"), JSON.stringify({mode: "codex-only", episode: anEpisode(2)}));
   assert.equal(episodeFrom(root, ""), null, "an unresolved episode must be null, never an empty string");
-  assert.equal(episodeFrom(root, "not-an-episode"), null, "a malformed explicit episode must not be accepted");
+  assert.throws(() => episodeFrom(root, "not-an-episode"), /malformed/, "a malformed explicit episode is rejected");
+  fs.rmSync(root, {recursive: true, force: true});
 });
 
 // GOLDEN IDENTITY SEPARATION. The two hashes exist so that a change invalidates what genuinely

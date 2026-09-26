@@ -5,11 +5,20 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createReviewPacket, runModelTask } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
+import { resolveLaneEpisodeAuthority } from "./lib/episode_arbitration.mjs";
 
 const args=process.argv.slice(2), value=n=>{const i=args.indexOf(n);return i<0?null:args[i+1]}, taskFile=value("--task"), output=value("--output");
 if(!taskFile||!output) throw new Error("episode_worker_bridge requires --task and --output");
 const task=JSON.parse(fs.readFileSync(taskFile,"utf8"));
 const root=process.cwd(), workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"),"utf8"));
+try { resolveLaneEpisodeAuthority(root,task); }
+catch (error) {
+  const episode=String(task.episode||"").toUpperCase();
+  fs.mkdirSync(path.dirname(output),{recursive:true});
+  fs.writeFileSync(output,`${JSON.stringify({ok:false,classification:"engine-not-ready",error:`episode lane arbitration refused startup: ${error.message}`,runId:task.runId||null,episode,stage:task.stage||null,workflowStep:task.workflowStep||null},null,2)}\n`);
+  console.error(`episode lane arbitration refused startup: ${error.message}`);
+  process.exit(1);
+}
 const digest=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const runtimeSnapshot=()=>{const out=new Map(),add=file=>{if(fs.existsSync(file)&&fs.statSync(file).isFile())out.set(path.relative(root,file).replaceAll("\\","/"),digest(file));},walk=dir=>{if(!fs.existsSync(dir))return;for(const ent of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,ent.name);if(ent.isDirectory())walk(file);else if(ent.isFile())add(file);}};add(path.join(root,workerPolicy.stateFile));add(path.join(root,workerPolicy.rateLimitStateFile));walk(path.join(root,workerPolicy.cacheRoot));return out;};
 const infrastructureBefore=runtimeSnapshot();

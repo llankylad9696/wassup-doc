@@ -19,6 +19,8 @@ import {probeHostCapabilities} from "./lib/host_capabilities.mjs";
 import {diskBudgetPreflight, formatDiskBudgetReport, parseBytes} from "./lib/disk_budget.mjs";
 import {credentialStatuses, loadEnv, resolveEngineRoot, resolveEnvFile, resolveSkillsRoot} from "./lib/env.mjs";
 import {mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
+import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./lib/capability_lease.mjs";
+import {assertProductionModeMatchesEpisode, resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
 
 const ROOT = process.cwd();
 const results = [];
@@ -29,6 +31,38 @@ const finalProduction = process.argv.includes("--final");
 if (finalProduction) {
   try { assertNoActiveBuildDelegation(ROOT, "final production preflight"); check("build delegation revoked before final production", true, "no temporary build authority remains active"); }
   catch (error) { check("build delegation revoked before final production", false, error.message); }
+}
+const episodeAuthority = resolveEpisodeAuthority(ROOT, {explicit: process.env.EPISODE_ID || "", source: "preflight"});
+const preflightNow = new Date();
+const productionModeFile = path.join(ROOT, "build", "production_mode.json");
+const productionModeSha256 = fs.existsSync(productionModeFile) ? crypto.createHash("sha256").update(fs.readFileSync(productionModeFile)).digest("hex") : null;
+let liveProductionMode = null;
+if (productionModeSha256) {
+  try { liveProductionMode = JSON.parse(fs.readFileSync(productionModeFile, "utf8")); }
+  catch (error) { throw new Error(`production mode is unreadable during preflight: ${error.message}`); }
+}
+assertProductionModeMatchesEpisode(episodeAuthority.episode, liveProductionMode);
+const preflightFingerprintInput = {purpose: "production-preflight-v1", episode: episodeAuthority.episode, productionModeSha256};
+const preflightFingerprintIdentity = finalProduction ? null : capabilityFingerprint({root: ROOT, extra: preflightFingerprintInput});
+const preflightFingerprint = preflightFingerprintIdentity?.fingerprint || null;
+const startupFingerprint = preflightFingerprintIdentity?.baseFingerprint || null;
+const preflightLeaseTtl = finalProduction ? null : capabilityLeasePolicy(resolveEngineRoot(ROOT)).capabilityTtlSeconds;
+if (!finalProduction) {
+  const startupLease = readCapabilityLease(ROOT, "startup-maintenance", startupFingerprint, preflightNow);
+  const cached = readCapabilityLease(ROOT, "production-preflight", preflightFingerprint, preflightNow);
+  if (startupLease.status === "current" && (startupLease.lease.result.status !== "PASS" || startupLease.lease.result.statusReport?.status !== "PASS"))
+    throw new Error("startup-maintenance lease result is malformed; refusing cached result");
+  if (startupLease.status === "current" && cached.status === "current") {
+    const result = cached.lease.result;
+    if (result.status !== "PASS" || result.preflightResult?.schemaVersion !== 2 || result.preflightResult.status !== "PASS" || result.preflightResult.episode !== episodeAuthority.episode || result.preflightResult.productionMode !== (liveProductionMode?.mode || undefined))
+      throw new Error("production-preflight lease result is malformed; refusing cached result");
+    const reused = {...structuredClone(result.preflightResult), checkedAt: preflightNow.toISOString(), episode: episodeAuthority.episode, lease: {status: "reused", expiresAt: cached.lease.expiresAt}};
+    const resultBytes = `${JSON.stringify(reused, null, 2)}\n`;
+    fs.writeFileSync(path.join(ROOT, "build", "preflight_result.json"), resultBytes);
+    fs.writeFileSync(path.join(ROOT, "build", "preflight_pass.json"), `${JSON.stringify({schemaVersion: 2, episode: episodeAuthority.episode, productionMode: reused.productionMode || null, passedAt: preflightNow.toISOString(), checks: Object.values(reused.checks || {}).reduce((sum, row) => sum + (row.checks?.length || 0), 0), preflightResultSha256: crypto.createHash("sha256").update(resultBytes).digest("hex"), productionModeSha256}, null, 2)}\n`);
+    console.log(`✓ PREFLIGHT PASS — reused current dependency lease (expires ${cached.lease.expiresAt}).`);
+    process.exit(0);
+  }
 }
 let maintenanceError = null;
 try { await ensureMaintenance({ root: ROOT }); }
@@ -45,7 +79,7 @@ check("shared production state writable+lockable", hostCapabilities.ok,
 // first pass so sibling closed-episode caches are reclaimed before touching its cache.
 let diskBudget = null;
 try {
-  const currentEpisode = String(process.env.EPISODE_ID || "").toUpperCase() || null;
+  const currentEpisode = episodeAuthority.episode;
   diskBudget = diskBudgetPreflight({
     root: ROOT,
     projectedBytes: parseBytes(process.env.DISK_BUDGET_PROJECTED_BYTES || 0),
@@ -240,9 +274,13 @@ try{fs.rmSync(mediaPreflightResultFile,{force:true});}catch{}
 const mediaPreflightStartedAt=Date.now();
 const mediaPreflight = runDirect(process.execPath, [path.join(ROOT, "build/tools/preflight_media_sources.mjs")]);
 let mediaFailureDetail="";
+let mediaPreflightDefer=null;
 try{
   const report=JSON.parse(fs.readFileSync(mediaPreflightResultFile,"utf8"));
-  if(report.status==="FAIL"&&Date.parse(report.at)>=mediaPreflightStartedAt){
+  if(report.status==="DEFERRED"&&report.classification==="provider-retryable"&&report.invocationId===process.env.PREFLIGHT_INVOCATION_ID&&Date.parse(report.at)>=mediaPreflightStartedAt&&Number.isFinite(Date.parse(report.nextEligibleAt))){
+    mediaPreflightDefer={provider:report.provider||null,deferClass:report.deferClass||null,deferClasses:report.deferClasses||[],nextEligibleAt:report.nextEligibleAt,reason:report.reason||"essential media provider deferred"};
+    mediaFailureDetail=`provider deferred${mediaPreflightDefer.provider?` (${mediaPreflightDefer.provider})`:""}: ${mediaPreflightDefer.deferClass||"provider cooldown"} until ${mediaPreflightDefer.nextEligibleAt}`;
+  }else if(report.status==="FAIL"&&Date.parse(report.at)>=mediaPreflightStartedAt){
     const failed=(report.providers||[]).filter(provider=>provider.status==="fail"&&provider.essential!==false).map(provider=>`${provider.id}: ${provider.error||"failed"}`);
     mediaFailureDetail=`${failed.join("; ")||"provider coverage failure"}${report.uncovered?`; uncovered=${report.uncovered}`:""}`;
   }
@@ -364,8 +402,9 @@ const preflightChecks = Object.fromEntries(Object.entries(checkGroups).map(([cat
   return [category, { status, detail, checks }];
 }));
 let modeEvidence=null;
-try { modeEvidence=JSON.parse(fs.readFileSync(path.join(ROOT,"build","production_mode.json"),"utf8")); } catch {}
-const preflightResult={schemaVersion:2,status:fail?"FAIL":"PASS",classification:fail?failureClassification:null,failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checks:preflightChecks,diskBudget:diskBudget?.result ? formatDiskBudgetReport(diskBudget.result) : diskBudget,checkedAt:new Date().toISOString(),...(modeEvidence?.episode?{episode:modeEvidence.episode,productionMode:modeEvidence.mode}:{} )};
+try { modeEvidence=liveProductionMode; } catch {}
+const startupProviderDeferred=Boolean(mediaPreflightDefer&&failedChecks.length===1&&failedChecks[0].name==="full media provider suite reachable");
+const preflightResult={schemaVersion:2,status:startupProviderDeferred?"DEFERRED":fail?"FAIL":"PASS",classification:startupProviderDeferred?"provider-retryable":fail?failureClassification:null,...(startupProviderDeferred?{...mediaPreflightDefer,invocationId:process.env.PREFLIGHT_INVOCATION_ID||null}:{}),failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checks:preflightChecks,diskBudget:diskBudget?.result ? formatDiskBudgetReport(diskBudget.result) : diskBudget,checkedAt:preflightNow.toISOString(),episode:episodeAuthority.episode,...(modeEvidence?.mode?{productionMode:modeEvidence.mode}:{} )};
 try { fs.writeFileSync(path.join(ROOT, "build", "preflight_result.json"), `${JSON.stringify(preflightResult, null, 2)}\n`); } catch {}
 console.log(fail ? `\n✘ PREFLIGHT FAILED (${fail}) — fix before ANY episode work; first-choice config is mandatory (master §14).`
                  : "\n✔ PREFLIGHT PASS — first-choice configuration confirmed; proceed.");
@@ -379,4 +418,9 @@ if (!fail) {
       `${JSON.stringify({schemaVersion:2,episode:modeEvidence?.episode||null,productionMode:modeEvidence?.mode||null,passedAt:new Date().toISOString(),checks:results.length,preflightResultSha256:crypto.createHash("sha256").update(resultBytes).digest("hex"),productionModeSha256:fs.existsSync(path.join(ROOT,"build","production_mode.json"))?crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT,"build","production_mode.json"))).digest("hex"):null}, null, 2)}\n`);
   } catch {}
 }
-process.exit(fail ? 1 : 0);
+if (!fail && !finalProduction) {
+  if (capabilityFingerprint({root: ROOT, extra: preflightFingerprintInput}).fingerprint !== preflightFingerprint)
+    throw new Error("production-preflight dependencies changed during checks; refusing to lease stale results");
+  writeCapabilityLease(ROOT, "production-preflight", preflightFingerprint, {status: "PASS", preflightResult}, preflightLeaseTtl, preflightNow);
+}
+process.exit(startupProviderDeferred?75:fail ? 1 : 0);

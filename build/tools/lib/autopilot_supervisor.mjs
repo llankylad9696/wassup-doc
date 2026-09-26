@@ -1,15 +1,17 @@
 import crypto from "node:crypto";
 import {isDeepStrictEqual} from "node:util";
-import {hashPath, readStageJournal, recordAutoReconciled, renderStageStatus} from "./stage_journal.mjs";
+import {hashPath, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {safeName} from "./files.mjs";
-import { commandFor } from "./recovery_resolver.mjs";
+import { commandFor, resolveRecovery, RecoveryState } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
 import { consumeThenEvict, ensureDiskBudget, loadDiskBudgetConfig, recipeAwareHashStatus, recordDiskBudgetLedger } from "./disk_budget.mjs";
 import { spawnSync } from "node:child_process";
 import { inspectGateIntegrity, GATE_FILES, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import {changedFingerprintPaths, committedInputChangesAfterFailure, computeStageInputFingerprint, lastCommittedChangeAt} from "./stage_input_fingerprint.mjs";
+import {validateJobRevisionInputs, validateStructureDeclarationFile, validateTranscriptAudioBinding, revisionSpeechConfig} from "./job_revision.mjs";
+import {validateSotManifest} from "./sot_phase_b.mjs";
 import {dependencyFingerprint, environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError} from "./failure_policy.mjs";
 import {adoptedEngineRelease, markRepairRetry, readRepairQueue, writeAutomaticRepairOrder} from "./automatic_repair.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
@@ -25,6 +27,7 @@ import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from
 import {scriptAuthoringIdentityStatus} from "../validate_script_package.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { loadEnv } from "./env.mjs";
+import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
 import { geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_client.mjs";
 import {
   buildReviewAdmissibilityManifest,
@@ -122,6 +125,7 @@ export const readJson = (file) => {
 const json = readJson;
 const sha = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const fileDigest = sha;
 
 const STALENESS_CONFIG_RELATIVE = "build/config/staleness_reconciliation.json";
 const DETERMINISTIC_STALENESS_KINDS = new Set([
@@ -1087,10 +1091,33 @@ export function resolveWorkflowInputs(root,inputs,episode) {
   const fields={
     "{channelProfile.research.claimsFile}":profile?.research?.claimsFile,
     "{channelProfile.research.sourcesFile}":profile?.research?.sourcesFile,
+    "{channelProfile.research.structureFile}":profile?.research?.structureFile,
     "{channelProfile.channel_standards_file}":profile?.channel_standards_file || profile?.channelStandardsFile,
+  };
+  const structureInput = () => {
+    const configured=String(profile?.research?.structureFile||"").trim().replaceAll("\\","/");
+    if(configured)return configured;
+    const reservationFile=path.join(root,"production","reservations",String(episode||""),"reservation.json");
+    if(!fs.existsSync(reservationFile))return "";
+    const reservation=json(reservationFile),jobId=String(reservation.jobId||"");
+    if(!jobId||/[\\/:]/.test(jobId)||jobId==="."||jobId==="..")throw new Error("unsafe reserved job id while resolving director structure");
+    const jobDir=path.join(root,"production","jobs",jobId),job=json(path.join(jobDir,"job.json")),relative=String(job.inputs?.structure||job.inputs?.structureFile||"").trim().replaceAll("\\","/");
+    if(!relative)return "";
+    if(path.isAbsolute(relative)||relative.includes(":")||relative.split("/").some(part=>!part||part==="."||part===".."))throw new Error("job structure input must be a safe relative path");
+    const file=path.resolve(jobDir,relative),base=path.resolve(root);
+    if(!file.startsWith(`${path.resolve(jobDir)}${path.sep}`)||!file.startsWith(`${base}${path.sep}`))throw new Error("job structure input escapes the project");
+    return norm(path.relative(root,file));
   };
   return (inputs||[]).flatMap(value=>{
     const raw=String(value);
+    if(raw==="{channelProfile.research.structureFile}") {
+      const candidate=structureInput();
+      if(!candidate)return [];
+      if(path.isAbsolute(candidate)||candidate.includes(":")||candidate.split("/").some(part=>!part||part==="."||part===".."))throw new Error(`unsafe S06 structure input path ${candidate}`);
+      const target=path.resolve(root,candidate),base=path.resolve(root);
+      if(target!==base&&!target.startsWith(`${base}${path.sep}`))throw new Error(`S06 structure input escapes channel project: ${candidate}`);
+      return [candidate];
+    }
     if(Object.hasOwn(fields,raw)) {
       const candidate=String(fields[raw]||"").trim().replaceAll("\\","/");
       if(!candidate)return [];
@@ -1713,6 +1740,8 @@ export function validateManifest(root, jobDir) {
     const input = path.join(jobDir, rel);
     if (!fs.existsSync(input) || !fs.statSync(input).isFile()) throw new Error(`inputs.sot is missing: ${rel}`);
   }
+  if(job.inputs.transcript!==undefined){const relative=job.inputs.transcript;if(typeof relative!=="string"||!relative||path.isAbsolute(relative)||path.win32.isAbsolute(relative)||relative.includes("..")||relative.includes("\0"))throw new Error("inputs.transcript must be a relative file inside the job");const transcript=path.resolve(jobDir,relative);if(!transcript.startsWith(`${path.resolve(jobDir)}${path.sep}`)||!fs.existsSync(transcript)||!fs.statSync(transcript).isFile())throw new Error(`inputs.transcript is missing: ${relative}`);}
+  for(const key of ["structure","transcript"]) if(job.inputs[key]!==undefined){const rel=job.inputs[key];if(typeof rel!=="string"||!rel||path.isAbsolute(rel)||path.win32.isAbsolute(rel)||rel.includes("..")||rel.includes("\0"))throw new Error(`inputs.${key} must be a relative file inside the job`);const input=path.resolve(jobDir,rel);if(!input.startsWith(`${path.resolve(jobDir)}${path.sep}`)||!fs.existsSync(input)||!fs.statSync(input).isFile())throw new Error(`inputs.${key} is missing: ${rel}`);}
   if (job.episode && !/^EP\d{3,}$/i.test(job.episode))
     throw new Error("episode must match EP### when supplied");
   return job;
@@ -2057,7 +2086,7 @@ export function classifyPackageFailure(result, step) {
   if (result?.status === 74 && step?.packageScript === "media:review:llm") return "quota-blocked";
   if (result?.status === 76 && step?.packageScript === "media:review:llm") return "transmission-authorization-required";
   if (result?.status === 78) return "disk_budget_insufficient";
-  if (result?.status === 75 && step?.packageScript === "media:review:llm") return "provider-retryable";
+  if (result?.status === 75 && (step?.packageScript === "media:review:llm" || step?.packageScript === "preflight" || step?.kind === "provider-preflight")) return "provider-retryable";
   if (step?.kind === "startup-mode") return "engine-not-ready";
   if (step?.kind === "provider-preflight") return "provider-retryable";
   let typedClassification = result?.failureClassification || String(result?.stdout || result?.stderr || "").match(/(?:^|\r?\n)FAILURE_CLASSIFICATION=([a-z0-9_-]+)(?:\r?\n|$)/i)?.[1];
@@ -2106,19 +2135,34 @@ export function createNpmPackageLauncher({
     },
   };
 }
-export function packageFailure(result, packageScript, step) {
+function providerDeferEvidence(root, packageScript, expectedInvocationId) {
+  if (!root || !["preflight", "providers", "media:preflight", "media:preflight:s08", "media:preflight:s12-refresh", "media:preflight:s14-refresh"].includes(packageScript)) return null;
+  if (!/^[a-f0-9-]{36}$/i.test(String(expectedInvocationId || ""))) return null;
+  const file = path.join(root, "build", packageScript === "preflight" ? "preflight_result.json" : "media_preflight_result.json");
+  try {
+    const value = json(file), eligibleAt = Date.parse(value?.nextEligibleAt || "");
+    if (value?.status !== "DEFERRED" || value?.classification !== "provider-retryable" || value?.invocationId !== expectedInvocationId || !Number.isFinite(eligibleAt)) return null;
+    const deferClasses = Array.isArray(value.deferClasses) ? value.deferClasses : [value.deferClass];
+    if (!deferClasses.length || deferClasses.some(item => !["rate-limit", "quota", "transport"].includes(item)) || (value.deferClass === "mixed-provider" && deferClasses.length < 2) || (value.deferClass && value.deferClass !== "mixed-provider" && (deferClasses.length !== 1 || deferClasses[0] !== value.deferClass))) return null;
+    return {provider: value.provider || null, deferClass: value.deferClass || deferClasses[0], deferClasses: [...new Set(deferClasses)], nextEligibleAt: new Date(eligibleAt).toISOString(), reason: String(value.reason || "provider preflight deferred").slice(0, 500)};
+  } catch { return null; }
+}
+
+export function packageFailure(result, packageScript, step, {root = null, invocationId = null} = {}) {
   const classification = classifyPackageFailure(result, step);
   if (!classification) return null;
   const error = result?.error;
   const code = error?.code ? ` [${error.code}]` : "";
   const detail = error?.message || `exit ${result?.status}`;
+  const providerDefer = classification === "provider-retryable" && result?.status === 75 ? providerDeferEvidence(root, packageScript, invocationId) : null;
   return {
     classification,
     error: `${packageScript}${result?.status === null && error ? " launch failed" : " exit"}${code}: ${detail}`,
     // Exit 75 is the canonical provider-deferred result for media review. Preserve the
     // distinction through the package boundary so the supervisor can wait without consuming
     // the finite engineering retry budget.
-    providerDeferred: classification === "provider-retryable" && result?.status === 75,
+    providerDeferred: classification === "provider-retryable" && result?.status === 75 && (packageScript === "media:review:llm" || Boolean(providerDefer)),
+    ...(providerDefer || {}),
     quotaBlocked: classification === "quota-blocked" && result?.status === 74,
     transmissionAuthorizationRequired: classification === "transmission-authorization-required" && result?.status === 76,
     exitCode: result?.status ?? null,
@@ -2131,6 +2175,44 @@ export function packageFailure(result, packageScript, step) {
           packageScript,
         }
       : null,
+  };
+}
+
+export function startupFailureDisposition(start, startupEvidence, nowMs = Date.now()) {
+  const eligibleAt = Date.parse(start?.nextEligibleAt || "");
+  const deferred = start?.classification === "provider-retryable" && start?.providerDeferred === true && Number.isFinite(eligibleAt) && eligibleAt > nowMs;
+  if (deferred) {
+    const deferClasses = Array.isArray(start.deferClasses) ? [...new Set(start.deferClasses)] : [];
+    if (deferClasses.some(value => !["rate-limit", "quota", "transport"].includes(value)) || (start.deferClass === "mixed-provider" && deferClasses.length < 2)) throw new Error("startup provider defer class is malformed");
+    const deferClass = start.deferClass === "mixed-provider" ? "mixed-provider" : (start.deferClass || deferClasses[0] || "rate-limit");
+    if (!new Set(["rate-limit", "quota", "transport", ...(deferClasses.length > 1 ? ["mixed-provider"] : [])]).has(deferClass)) throw new Error("startup provider defer class is malformed");
+    return {
+      status: "deferred-rate-limit",
+      patch: {
+        status: "claimed",
+        failure: null,
+        startupFailure: null,
+        deferredWorker: {
+          status: "deferred-rate-limit",
+          nextEligibleAt: new Date(eligibleAt).toISOString(),
+          provider: start.provider || null,
+          deferClass,
+          ...(deferClasses.length ? {deferClasses} : {}),
+          reason: start.reason || start.error || "provider startup preflight deferred",
+          recordedAt: new Date(nowMs).toISOString(),
+        },
+      },
+    };
+  }
+  const classification = start?.classification || "engine-not-ready";
+  return {
+    status: statusForFailure(classification),
+    patch: {
+      status: statusForFailure(classification),
+      failure: {classification, message: start?.error || "startup failed", launcher: start?.launcher || null},
+      startupFailure: {fingerprint: start?.fingerprint || startupEvidence?.fingerprint || null, evidence: start?.evidence || startupEvidence?.evidence || null, classification, recordedAt: new Date(nowMs).toISOString()},
+      deferredWorker: null,
+    },
   };
 }
 const INFRASTRUCTURE_FAILURE_CLASSIFICATIONS = new Set([
@@ -4945,6 +5027,97 @@ export class AutopilotSupervisor {
     };
     atomicJson(path.join(dir, "job.json"), job);
   }
+  adoptPublishedRevision({dir, job, policy} = {}) {
+    const leaseFile=path.join(dir,".supervisor-lease","owner.json");
+    let lease;try{lease=json(leaseFile);}catch{return {ok:false,reason:"job revision adoption requires a valid supervisor lease"};}
+    if(lease.released||lease.instanceId!==this.instanceId||lease.pid!==this.processId)return {ok:false,reason:"job revision adoption refused: current process does not own the job lease"};
+    const inbox=path.join(this.root,policy.intakeRoot||"production/inbox"),revisions=[],escapedId=String(job.jobId).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    if(fs.existsSync(inbox)) for(const entry of fs.readdirSync(inbox,{withFileTypes:true})){
+      if(!entry.isDirectory()||entry.name.startsWith("."))continue;
+      const match=new RegExp(`^${escapedId}\\.rev-(\\d+)$`).exec(entry.name);
+      if(!match)continue;
+      const revisionDir=path.join(inbox,entry.name);
+      const revision=Number(match[1]);
+      try{const manifest=json(path.join(revisionDir,"job.json"));revisions.push({revision,revisionDir,manifest});}catch(error){revisions.push({revision,revisionDir,error});}
+    }
+    const pending=job.state?.pendingRevision,expectedRevision=pending?.revision??Number(job.revision||0)+1;
+    const candidate=revisions.find(row=>row.revision===expectedRevision);
+    if(!candidate){if(pending)return {ok:false,reason:`pending job revision ${expectedRevision} has no published revision directory`};const higher=revisions.filter(row=>row.revision>expectedRevision).sort((a,b)=>a.revision-b.revision)[0];if(higher)return {ok:false,reason:`published job revision sequence has a gap: expected revision ${expectedRevision} before ${higher.revision}`};return {ok:true,adopted:false};}
+    if(candidate.error)return {ok:false,reason:`published job revision ${expectedRevision} has an unreadable job.json: ${candidate.error.message}`};
+    if(revisions.filter(row=>row.revision===expectedRevision).length!==1)return {ok:false,reason:`published job revision ${expectedRevision} is ambiguous`};
+    let map=json(path.join(this.root,"production","EXECUTION_MAP.json"));
+    if(!pending){
+      const intakeStage=stageTrustworthy("episode-intake",{root:this.root,episode:job.episode});
+      if(!intakeStage.ok)return {ok:false,reason:`job revision adoption requires current S04 intake: ${intakeStage.reason}`};
+      const s04=resolveRecovery({root:this.root,episode:job.episode,map,journal:readStageJournal(this.root),gateState:{ok:true}}).stages.find(stage=>stage.id==="S04");
+      if(s04?.state!==RecoveryState.COMPLETED_VALID)return {ok:false,reason:`job revision adoption requires current completed S04 intake: ${s04?.reason||"S04 stage is not declared"}`};
+    }
+    const intakeFile=path.join(this.root,"build","intake",`${job.episode}.json`),bindingFile=path.join(this.root,"build","intake","current_input_binding.json"),reservationFile=path.join(this.root,"production","reservations",job.episode,"reservation.json");
+    try{const intake=json(intakeFile),binding=json(bindingFile),reservation=json(reservationFile),audio=path.join(dir,job.inputs.audio),script=path.join(dir,job.inputs.script),sameFile=(left,right)=>fs.realpathSync.native(left)===fs.realpathSync.native(right),revisionAudio=path.join(dir,"revisions",`r${expectedRevision}`,candidate.manifest.inputs.audio),revisionScript=path.join(dir,"revisions",`r${expectedRevision}`,candidate.manifest.inputs.script),revisionAudioValid=pending&&(fs.existsSync(revisionAudio)&&sameFile(intake.inputs.audio.originalPath,revisionAudio)||intake.inputs.transcript?.audioSha256===binding.audio.sha256&&intake.inputs.transcript?.file===path.relative(this.root,path.join(dir,"revisions",`r${expectedRevision}`,candidate.manifest.inputs.transcript)).replaceAll("\\","/")),originalSourcesValid=pending&&binding.status==="bound"&&binding.audio.sha256===pending.from.audioSha256&&binding.script.sha256===pending.from.scriptSha256&&intake.inputs.audio.sha256===binding.audio.sha256&&intake.inputs.script.sha256===binding.script.sha256&&sameFile(intake.inputs.audio.originalPath,audio)&&sameFile(intake.inputs.script.originalPath,script);if(intake.schemaVersion!==2||intake.episode!==job.episode||intake.supervisor?.jobId!==job.jobId||binding.episode!==job.episode||binding.jobId!==job.jobId||reservation.episode!==job.episode||reservation.jobId!==job.jobId||fileDigest(path.join(this.root,binding.audio.path))!==binding.audio.sha256||fileDigest(path.join(this.root,binding.script.path))!==binding.script.sha256||intake.inputs.audio.sha256!==binding.audio.sha256||intake.inputs.script.sha256!==binding.script.sha256||(intake.inputs.structure?.sha256||null)!==(binding.structure?.sha256||null))throw new Error("S04 intake, reservation, and canonical destinations do not agree");if(pending){const revisionSourcesValid=binding.audio.sha256===pending.to.audioSha256&&binding.script.sha256===pending.to.scriptSha256&&revisionAudioValid&&sameFile(intake.inputs.script.originalPath,revisionScript);if(!originalSourcesValid&&!revisionSourcesValid)throw new Error("pending revision intake does not bind either the prior active sources or the exact revision staged for adoption");}else if(binding.status!=="bound"||binding.audio.sha256!==fileDigest(audio)||binding.script.sha256!==fileDigest(script)||!sameFile(intake.inputs.audio.originalPath,audio)||!sameFile(intake.inputs.script.originalPath,script))throw new Error("S04 intake is not bound to the current active job sources");}catch(error){return {ok:false,reason:`job revision adoption requires valid S04 intake evidence: ${error.message}`};}
+    let {manifest,revisionDir,revision}=candidate;
+    try{
+      if(manifest.jobId!==job.jobId||manifest.episode!==job.episode||!job.episode)throw new Error("revision jobId or episode does not match the active job");
+      if(revision!==Number(job.revision||0)+1||manifest.revision!==revision)throw new Error(`revision must be the next monotonically increasing revision (${Number(job.revision||0)+1})`);
+      if(typeof manifest.reason!=="string"||!manifest.reason.trim())throw new Error("revision reason is required");
+      const sourceManifestSha=fileDigest(path.join(revisionDir,"job.json")),publishedRevisionDir=revisionDir,targetRoot=path.join(dir,"revisions",`r${revision}`),scriptLocale=revisionSpeechConfig(this.root);
+      const pending=job.state?.pendingRevision;
+      if(pending && (pending.revision!==revision || JSON.stringify(pending.inputs)!==JSON.stringify(manifest.inputs)))throw new Error("pending revision checkpoint does not match the published manifest");
+      if(pending?.manifestSha256&&pending.manifestSha256!==sourceManifestSha)throw new Error("published revision manifest changed while adoption was pending");
+      let validation;
+      if(!pending){
+        const from={revision:Number(job.revision||0),audioSha256:job.sourceHashes?.audio||fileDigest(path.join(dir,job.inputs.audio)),scriptSha256:job.sourceHashes?.script||fileDigest(path.join(dir,job.inputs.script)),sotSha256:job.sourceHashes?.sot||null,structureSha256:job.sourceHashes?.structure||null,transcriptSha256:job.sourceHashes?.transcript||null};
+        const priorFingerprints={};
+        for(const stage of map.stages||[])try{const fp=computeStageInputFingerprint({root:this.root,episode:job.episode,stage:stage.id,gitHead:this.gitHead});priorFingerprints[stage.id]={sha256:fp.sha256,files:fp.files,declaredInputPaths:fp.declaredInputPaths};}catch{}
+        const atomicCopy=(source,target)=>{fs.mkdirSync(path.dirname(target),{recursive:true});const temp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`;try{fs.copyFileSync(source,temp,fs.constants.COPYFILE_EXCL);if(fileDigest(source)!==fileDigest(temp))throw new Error(`revision staging copy hash mismatch: ${path.relative(dir,target)}`);if(!fs.existsSync(target))fs.renameSync(temp,target);else if(fileDigest(source)!==fileDigest(target))throw new Error(`revision staging hash conflict: ${path.relative(dir,target)}`);}catch(error){try{fs.rmSync(temp,{force:true});}catch{}throw error;}};
+        const copyTree=(source,dest)=>{fs.mkdirSync(dest,{recursive:true});for(const child of fs.readdirSync(source,{withFileTypes:true})){if(child.name==="job.json"||child.name==="adoption.json")continue;const src=path.join(source,child.name),target=path.join(dest,child.name);if(child.isSymbolicLink())throw new Error(`revision input contains a symbolic link: ${child.name}`);if(child.isDirectory())copyTree(src,target);else if(child.isFile())atomicCopy(src,target);else throw new Error("revision input contains an unsupported filesystem object");}};
+        copyTree(revisionDir,targetRoot);
+        if(fileDigest(path.join(revisionDir,"job.json"))!==sourceManifestSha)throw new Error("published revision manifest changed while staging");
+        if(!manifest||typeof manifest!=="object"||Array.isArray(manifest))throw new Error("published revision job.json is missing or malformed");
+        validation=validateJobRevisionInputs({jobDir:targetRoot,inputs:manifest.inputs,...scriptLocale,requireTranscript:true});
+        validateTranscriptAudioBinding(json(path.join(targetRoot,manifest.inputs.transcript)),{audioSha256:validation.audioSha256,transcriptSha256:validation.transcriptSha256});
+        if(manifest.validation?.sourceHashes?.audio!==validation.audioSha256||manifest.validation?.sourceHashes?.script!==validation.scriptSha256||manifest.validation?.sourceHashes?.transcript!==validation.transcriptSha256)throw new Error("published revision inputs changed after atomic publication");
+        if(manifest.inputs.structure){validateStructureDeclarationFile(path.join(targetRoot,manifest.inputs.structure),fs.readFileSync(path.join(targetRoot,manifest.inputs.script),"utf8"));if(manifest.validation?.sourceHashes?.structure!==validation.structureSha256)throw new Error("published revision structure hash changed after publication");}
+        if(manifest.inputs.sot){validateSotManifest(json(path.join(targetRoot,manifest.inputs.sot)),{root:this.root,episode:job.episode,sourceRoot:targetRoot});if(manifest.validation?.sourceHashes?.sot!==validation.sotSha256)throw new Error("published revision SOT hash changed after publication");}
+        job.state={...(job.state||{}),pendingRevision:{revision,inputs:manifest.inputs,manifestSha256:sourceManifestSha,from,to:{audioSha256:validation.audioSha256,scriptSha256:validation.scriptSha256,sotSha256:validation.sotSha256,structureSha256:validation.structureSha256,transcriptSha256:validation.transcriptSha256},reason:manifest.reason,sourceDirectory:path.relative(this.root,revisionDir).replaceAll("\\","/"),alignment:validation.alignment,stageFingerprintsBefore:priorFingerprints,startedAt:this.timestamp()}};
+        atomicJson(path.join(dir,"job.json"),job);
+      }
+      revisionDir=targetRoot;
+      if(!manifest||typeof manifest!=="object"||Array.isArray(manifest))throw new Error("published revision job.json is missing or malformed");
+      validation ||= validateJobRevisionInputs({jobDir:revisionDir,inputs:manifest.inputs,...scriptLocale,requireTranscript:true});
+      validateTranscriptAudioBinding(json(path.join(revisionDir,manifest.inputs.transcript)),{audioSha256:validation.audioSha256,transcriptSha256:validation.transcriptSha256});
+      if(fileDigest(path.join(publishedRevisionDir,"job.json"))!==sourceManifestSha)throw new Error("published revision manifest changed during adoption");
+      if(manifest.validation?.sourceHashes?.audio!==validation.audioSha256||manifest.validation?.sourceHashes?.script!==validation.scriptSha256||manifest.validation?.sourceHashes?.transcript!==validation.transcriptSha256)throw new Error("published revision inputs changed after atomic publication");
+      if(manifest.inputs.structure){validateStructureDeclarationFile(path.join(revisionDir,manifest.inputs.structure),fs.readFileSync(path.join(revisionDir,manifest.inputs.script),"utf8"));if(manifest.validation?.sourceHashes?.structure!==validation.structureSha256)throw new Error("published revision structure hash changed after publication");}
+      if(manifest.inputs.sot){validateSotManifest(json(path.join(revisionDir,manifest.inputs.sot)),{root:this.root,episode:job.episode,sourceRoot:revisionDir});if(manifest.validation?.sourceHashes?.sot!==validation.sotSha256)throw new Error("published revision SOT hash changed after publication");}
+      const current=json(path.join(dir,"job.json")),intake=this.executor.reviseIntake?.({root:this.root,jobDir:dir,job:current,policy,revision,candidate,validation});
+      if(!intake?.ok)throw new Error(intake?.error||"supervisor revision intake route is unavailable");
+      map=json(path.join(this.root,"production","EXECUTION_MAP.json"));const before=current.state.pendingRevision.stageFingerprintsBefore||{},after={},invalidated=[];
+      for(const stage of map.stages||[])try{const fp=computeStageInputFingerprint({root:this.root,episode:job.episode,stage:stage.id,gitHead:this.gitHead});after[stage.id]={sha256:fp.sha256,files:fp.files,declaredInputPaths:fp.declaredInputPaths};const prior=before[stage.id];if(prior&&prior.sha256!==fp.sha256)invalidated.push({id:stage.id,name:stage.name,stageRunnerName:stage.stageRunnerName||null,fromFingerprint:prior.sha256,toFingerprint:fp.sha256,changedPaths:changedFingerprintPaths(prior,fp),evidence:stage.evidence||[]});}catch{}
+      const failed=job.state.failure||job.failure||{},failureStage=String(failed.stage||""),failureDisposition=job.state.failureDisposition?.class||null,terminalFailure=["failed-nonretryable","blocked-human-review"].includes(job.state.status)&&Boolean(failed.stage||failed.classification||failureDisposition),failureChanged=Boolean(failureStage)&&invalidated.some(row=>row.id===failureStage||row.name===failureStage||row.stageRunnerName===failureStage),failureUnaffected=Boolean(terminalFailure&&!failureChanged),record={revision,from:current.state.pendingRevision.from,to:current.state.pendingRevision.to,reason:manifest.reason,at:this.timestamp(),alignment:current.state.pendingRevision.alignment,changedStageFingerprints:invalidated.map(row=>({id:row.id,fromFingerprint:row.fromFingerprint,toFingerprint:row.toFingerprint,changedPaths:row.changedPaths})),invalidatedStages:invalidated.filter(row=>row.id!=="S04").map(row=>({id:row.id,fromFingerprint:row.fromFingerprint,toFingerprint:row.toFingerprint,changedPaths:row.changedPaths}))};
+      if(failureUnaffected)record.preservedFailure={stage:failureStage,classification:failed.classification};
+      const ledger=[...(job.state.revisionLedger||[]),record].slice(-100);atomicJson(path.join(dir,"revision_ledger.json"),{schemaVersion:1,jobId:job.jobId,episode:job.episode,revisions:ledger,updatedAt:record.at});
+      recordJobInputRevision(this.root,{episode:job.episode,jobId:job.jobId,revision,from:record.from,to:record.to,reason:manifest.reason,at:record.at,invalidatedStages:record.invalidatedStages,fingerprints:{before,after}});
+      atomicJson(path.join(publishedRevisionDir,"adoption.json"),{schemaVersion:1,jobId:job.jobId,episode:job.episode,revision,adoptedAt:record.at,ledger:`production/jobs/${job.jobId}/revision_ledger.json`,alignment:record.alignment});
+      const nextInputs={...job.inputs};
+      for(const key of ["audio","script","transcript","sot","structure"]){if(manifest.inputs[key])nextInputs[key]=path.relative(dir,path.join(revisionDir,manifest.inputs[key])).replaceAll("\\","/");else if(key==="sot"||key==="structure")delete nextInputs[key];}
+      const sourceHashes={audio:validation.audioSha256,script:validation.scriptSha256,transcript:validation.transcriptSha256,...(validation.sotSha256?{sot:validation.sotSha256}:{}),...(validation.structureSha256?{structure:validation.structureSha256}:{})};
+      const invalidatedIds=record.invalidatedStages.map(row=>row.id),resumeStage=invalidatedIds[0]||job.state?.lastProgressStage||"S04";
+      const adopted={...job,revision,inputs:nextInputs,sourceHashes,state:{...(job.state||{}),pendingRevision:null,revision:record,revisionLedger:ledger,revisionInvalidatedStages:invalidatedIds,revisionAdoptedAt:record.at,...(failureUnaffected?{}:{status:"claimed",failure:null,failureDisposition:null,deferredWorker:null,blockedExternal:null,terminalRecoveryProgress:null,lastProgressStage:resumeStage})}};
+      adopted.sourceHashes=sourceHashes;
+      if(failureChanged){adopted.state.counters={...(job.state?.counters||{}),[failureStage]:{retries:0,noProgress:0}};adopted.state.inputChangeRetryCounts={...(job.state?.inputChangeRetryCounts||{}),[failureStage]:0};}
+      atomicJson(path.join(dir,"job.json"),adopted);
+      return {ok:true,adopted:true,record,preservedFailure:failureUnaffected,failureStage};
+    }catch(error){
+      if(job.state?.pendingRevision)this.persist(dir,job,{status:"repair-required",revisionAdoptionFailure:{revision,reason:String(error.message||error),at:this.timestamp()}});
+      return {ok:false,reason:error.message,revision};
+    }
+  }
+  hasPublishedRevision({job,policy}={}) {
+    if(!job?.jobId)return false;
+    const inbox=path.join(this.root,policy?.intakeRoot||"production/inbox"),expected=Number(job.state?.pendingRevision?.revision??Number(job.revision||0)+1),prefix=`${job.jobId}.rev-`;
+    if(!fs.existsSync(inbox))return false;
+    return fs.readdirSync(inbox,{withFileTypes:true}).some(entry=>{if(!entry.isDirectory()||!entry.name.startsWith(prefix)||entry.name.startsWith("."))return false;const match=new RegExp(`^${String(job.jobId).replace(/[.*+?^${}()|[\\]\\]/g,"\\$&")}\\.rev-(\\d+)$`).exec(entry.name);return Boolean(match&&(Number(match[1])===expected||Number(match[1])>expected));});
+  }
   resumeEnvironmentBlockedFailure({dir, job} = {}) {
     const state = job?.state || {}, failure = state.failure || job?.failure || {};
     const startupFailure = state.startupFailure && !state.startupComplete;
@@ -5585,7 +5758,8 @@ export class AutopilotSupervisor {
           const dir = path.join(p.active, x.name);
           let job = json(path.join(dir, "job.json"));
           const state = job.state || {}, failure = state.failure || job.failure || {};
-          if (["blocked-unknown-failure-classification", "blocked-human-review"].includes(state.status)) return false;
+          if (state.status === "blocked-unknown-failure-classification") return false;
+          if (state.status === "blocked-human-review") return this.hasPublishedRevision({job,policy});
           if (state.status === "blocked-creative-author-decision") {
             const decision = state.failureDisposition?.creativeAuthorDecision;
             if (!decision?.queuePath) return false;
@@ -5626,6 +5800,7 @@ export class AutopilotSupervisor {
           if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
           if (job.state?.status === "failed-nonretryable") {
             const terminalFailure = job.state?.failure || job.failure || {};
+            if (this.hasPublishedRevision({job,policy})) return true;
             if (terminalFailure.classification === "invalid-manifest") return false;
             // Terminal reconciliation is deliberately deferred until after run() acquires
             // the lease; claim() must not write cursor or job state while merely scanning.
@@ -5636,7 +5811,19 @@ export class AutopilotSupervisor {
           return true;
         }
       });
-    if (active) return path.join(p.active, active.name);
+    if (active) {
+      const dir = path.join(p.active, active.name);
+      let job;
+      try { job = json(path.join(dir, "job.json")); }
+      catch { return dir; } // let the supervisor persist its established invalid-manifest disposition
+      const authority = resolveEpisodeAuthority(this.root, {explicit: job.episode, additionalExplicit: process.env.EPISODE_ID || "", jobId: job.jobId, source: "claim"});
+      if (job.episode && authority.episode !== String(job.episode).toUpperCase()) throw new Error("autopilot claim episode does not match its active-job authority");
+      if (!job.episode && authority.authority.startsWith("reservation")) {
+        job.episode = authority.episode;
+        atomicJson(path.join(dir, "job.json"), job);
+      } else if (!job.episode && authority.authority !== "idle") throw new Error("episode-less active job conflicts with current episode authority");
+      return dir;
+    }
     const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
       try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.released) owner=null; if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.blockedExternal?.nextProbeAt && Date.parse(state.blockedExternal.nextProbeAt)>this.now()) return {status:"blocked-infrastructure",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextProbeAt:state.blockedExternal.nextProbeAt,reason:state.blockedExternal.remediation||state.blockedExternal.reason||"host capability blocker"}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead}),{root:this.root}); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
     }).find(Boolean);
@@ -5648,11 +5835,12 @@ export class AutopilotSupervisor {
             x.isDirectory() && x.name !== ".gitkeep" && !x.name.startsWith("."),
         )
         .sort((a, b) => a.name.localeCompare(b.name)),
-      ready = incoming.filter((x) =>
-        fs.existsSync(path.join(p.inbox, x.name, "job.json")),
-      ),
+      ready = incoming.filter((x) => {
+        if(!fs.existsSync(path.join(p.inbox,x.name,"job.json")))return false;
+        try{return !Number.isSafeInteger(json(path.join(p.inbox,x.name,"job.json")).revision);}catch{return true;}
+      }),
       incomplete = incoming.filter(
-        (x) => !fs.existsSync(path.join(p.inbox, x.name, "job.json")),
+        (x) => !fs.existsSync(path.join(p.inbox, x.name, "job.json")) && !x.name.includes(".rev-"),
       );
     if (!ready.length) {
       if (incomplete.length)
@@ -5665,6 +5853,16 @@ export class AutopilotSupervisor {
     const next = ready[0],
       source = path.join(p.inbox, next.name),
       target = path.join(p.active, next.name);
+    let incomingJob = null;
+    try { incomingJob = json(path.join(source, "job.json")); } catch { /* move it so the supervisor can record invalid-manifest evidence */ }
+    if (incomingJob) {
+      const authority = resolveEpisodeAuthority(this.root, {explicit: incomingJob.episode, additionalExplicit: process.env.EPISODE_ID || "", jobId: incomingJob.jobId, source: "claim"});
+      if (incomingJob.episode && authority.episode !== String(incomingJob.episode).toUpperCase()) throw new Error("autopilot intake episode does not match its claim authority");
+      if (!incomingJob.episode && authority.authority.startsWith("reservation")) {
+        incomingJob.episode = authority.episode;
+        atomicJson(path.join(source, "job.json"), incomingJob);
+      } else if (!incomingJob.episode && authority.authority !== "idle") throw new Error("episode-less intake conflicts with current episode authority");
+    }
     try {
       fs.renameSync(source, target);
       return target;
@@ -6219,10 +6417,11 @@ export class AutopilotSupervisor {
     if (typeof claim !== "string") return claim;
     const dir = claim;
     if (!this.acquireLease(dir, null, policy)) return { status: "leased" };
-    let job;
+    let job, revisionPending=false;
     let exactSuccessorProjection = null;
     try {
       job = json(path.join(dir, "job.json"));
+      revisionPending=this.hasPublishedRevision({job,policy})||Boolean(job.state?.pendingRevision);
       if (isLegacyStartupInfrastructureFailure(job)) {
         this.persist(dir, job, {
           status: "blocked-infrastructure",
@@ -6234,17 +6433,17 @@ export class AutopilotSupervisor {
         });
         job = json(path.join(dir, "job.json"));
       }
-      if (job.state?.status === "failed-nonretryable") {
+      if (job.state?.status === "failed-nonretryable"&&!revisionPending) {
         const reopened = this.reopenInputChangedFailure({dir, job, policy});
         if (reopened) job = json(path.join(dir, "job.json"));
       }
-      const classDisposition = this.parkClassDisposition({dir, job});
+      const classDisposition = revisionPending ? null : this.parkClassDisposition({dir, job});
       if (classDisposition) {
         this.releaseLease(dir, classDisposition.status || "failure-policy-blocked");
         return classDisposition;
       }
       job = json(path.join(dir, "job.json"));
-      if (job.state?.status === "failed-nonretryable") {
+      if (job.state?.status === "failed-nonretryable"&&!revisionPending) {
         const cursorProjection = this.refreshCursorBeforeTerminalEligibility({dir, job});
         if (!cursorProjection.ok) {
           this.releaseLease(dir, "cursor-refresh-before-terminal-recovery");
@@ -6375,6 +6574,10 @@ export class AutopilotSupervisor {
       this.recordManifestFailure(dir, error);
       return { status: "failed-nonretryable", error: error.message };
     }
+    const revisionAdoption=this.adoptPublishedRevision({dir,job,policy});
+    if(!revisionAdoption.ok){this.releaseLease(dir,"job-revision-adoption-failed");return {status:"repair-required",reason:revisionAdoption.reason,revision:revisionAdoption.revision||null};}
+    if(revisionAdoption.adopted)job=json(path.join(dir,"job.json"));
+    if(revisionAdoption.preservedFailure){const failure=job.state?.failure||job.failure||{};this.releaseLease(dir,"job-revision-preserved-unaffected-terminal-failure");return {status:"failed-nonretryable",stage:revisionAdoption.failureStage||failure.stage||null,reason:"published revision preserves the unaffected terminal stage failure",revisionAdoption:revisionAdoption.record};}
     if (staleUnknownProviderDefer(this.root, job.state, this.now())) {
       const previous = job.state.deferredWorker;
       this.persist(dir, job, {
@@ -6427,25 +6630,9 @@ export class AutopilotSupervisor {
           policy,
         });
         if (!start?.ok) {
-          const classification = start?.classification || "engine-not-ready",
-            status = statusForFailure(classification),
-            fingerprint =
-              start?.fingerprint || startupEvidence?.fingerprint || null;
-          this.persist(dir, job, {
-            status,
-            failure: {
-              classification,
-              message: start?.error || "startup failed",
-              launcher: start?.launcher || null,
-            },
-            startupFailure: {
-              fingerprint,
-              evidence: start?.evidence || startupEvidence?.evidence || null,
-              classification,
-              recordedAt: this.timestamp(),
-            },
-          });
-          return { status };
+          const disposition = startupFailureDisposition(start, startupEvidence, this.now());
+          this.persist(dir, job, disposition.patch);
+          return {status: disposition.status, ...(disposition.status === "deferred-rate-limit" ? {nextEligibleAt: disposition.patch.deferredWorker.nextEligibleAt, provider: disposition.patch.deferredWorker.provider, deferClass: disposition.patch.deferredWorker.deferClass, reason: disposition.patch.deferredWorker.reason} : {})};
         }
         this.persist(dir, job, {
           startupComplete: true,
@@ -6727,7 +6914,7 @@ export class AutopilotSupervisor {
         }
       }
       if (stopBefore && before.id === stopBefore)
-        return { status: "stopped", stage: before.id, reason: "stop-before" };
+        return { status: revisionAdoption.adopted ? "progressed" : "stopped", stage: before.id, reason: "stop-before", revisionAdoption: revisionAdoption.adopted ? revisionAdoption.record : null };
       // A prior startup/preflight failure can outlive the successful startup that followed it
       // (the live canary migration shape has startupComplete=true).  Post-startup failures always carry
       // their required stage, so clear only an explicitly startup-shaped, stage-less residue.

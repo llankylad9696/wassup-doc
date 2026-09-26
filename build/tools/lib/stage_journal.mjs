@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
@@ -54,17 +55,20 @@ export function hashPath(target) {
   return hash.digest("hex");
 }
 
-// Exported as the single episode resolver (2026-07-26): tools that need "which episode is declared"
-// must call this rather than hardcoding a literal or re-implementing the lookup. Two independent
-// copies of a check drifting apart is this project's recurring failure mode (see episode_mode.mjs's
-// header for the last two instances).
-export function episodeFrom(root,explicit="") {
-  if (/^EP\d{3}$/i.test(explicit)) return explicit.toUpperCase();
-  for (const relative of ["build/production_mode.json","build/storyboard/final.json"]) {
-    const file=path.join(root,relative);
-    try { const value=JSON.parse(fs.readFileSync(file,"utf8")); if (/^EP\d{3}$/i.test(value.episode || "")) return value.episode.toUpperCase(); } catch {}
-  }
-  return null;
+// Exported as the shared episode resolver; explicit IDs remain selectors and are
+// checked against the active-job/reservation/cursor authority.
+export function episodeFrom(root,explicit="",additionalExplicit=[]) {
+  return resolveEpisodeAuthority(root,{explicit,additionalExplicit:[...(Array.isArray(additionalExplicit)?additionalExplicit:[additionalExplicit]),process.env.EPISODE_ID||""],source:"stage"}).episode;
+}
+
+function journalEpisodeAuthority(root,episode) {
+  const normalized=String(episode||"").toUpperCase();
+  try {
+    const reservation=JSON.parse(fs.readFileSync(path.join(root,"production","reservations",normalized,"reservation.json"),"utf8"));
+    const owner=JSON.parse(fs.readFileSync(path.join(root,"production","jobs",reservation.jobId,"job.json"),"utf8"));
+    if(reservation.episode===normalized&&owner.episode===normalized&&owner.jobId===reservation.jobId)return normalized;
+  } catch {}
+  return episodeFrom(root,normalized);
 }
 
 function initial(root) {
@@ -178,7 +182,7 @@ function mutate(root,fn) {
     // is trimmed again. Already-evicted proof is recovered only by map-declared validators.
     backfillTerminalIndex(journal);
     journal=fn(journal) || journal;
-    journal.updatedAt=now(); journal.episode=episodeFrom(root,journal.episode || "");
+    journal.updatedAt=now(); journal.episode=journalEpisodeAuthority(root,journal.episode || "");
     journal.history=(journal.history || []).slice(-499);
     const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,`${JSON.stringify(journal,null,2)}\n`); replaceWithRetry(tmp,file);
     renderStatus(root,journal);
@@ -214,7 +218,7 @@ export function recordAutoReconciled(root=process.cwd(), {
       cause: String(cause),
       costClass: String(costClass || "unknown"),
       reason: String(reason || ""),
-      episode: episodeFrom(root, episode) || String(episode || "").toUpperCase() || null,
+      episode: journalEpisodeAuthority(root, episode) || String(episode || "").toUpperCase() || null,
       runId: runId || null,
       supervisorRunId: supervisorRunId || null,
       beforeHashes: {...beforeHashes},
@@ -224,6 +228,25 @@ export function recordAutoReconciled(root=process.cwd(), {
       updatedAt: now(),
     };
     journal.history.push(event);
+    return journal;
+  });
+}
+
+export function recordJobInputRevision(root=process.cwd(), {episode, jobId, revision, from, to, reason, at = now(), invalidatedStages = [], fingerprints = {}} = {}) {
+  if (!jobId || !Number.isSafeInteger(revision) || revision < 1 || !reason || !Number.isFinite(Date.parse(at))) throw new Error("job input revision journal event is malformed");
+  return mutate(root, journal => {
+    journal.jobInputRevisions ||= [];
+    const existing = journal.jobInputRevisions.find(row => row.jobId === jobId && row.episode === String(episode).toUpperCase() && row.revision === revision);
+    if (existing) return journal;
+    const event = {event: "input-revision", stage: "__JOB_REVISION__", episode: String(episode).toUpperCase(), jobId, revision, from, to, reason, at, invalidatedStages: [...invalidatedStages], fingerprints, updatedAt: at};
+    journal.jobInputRevisions.push(event);
+    journal.jobInputRevisions = journal.jobInputRevisions.slice(-100);
+    for (const stage of invalidatedStages) {
+      const identity = stage.stageRunnerName || stage.name || stage.id;
+      const superseded = {event: "superseded", stage: identity, episode: String(episode).toUpperCase(), jobId, revision, updatedAt: at, reason: "job-input-revision-changed-stage-fingerprint", fromFingerprint: stage.fromFingerprint, toFingerprint: stage.toFingerprint, changedPaths: stage.changedPaths || []};
+      journal.history.push(superseded);
+      indexTerminal(journal, superseded);
+    }
     return journal;
   });
 }

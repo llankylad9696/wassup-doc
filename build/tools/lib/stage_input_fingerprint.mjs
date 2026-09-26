@@ -83,7 +83,20 @@ function collectStagePaths(map, stageId, episode, projectRoot) {
     if (relative) paths.add(relative);
   };
   const addStageInputs = stage => {
-    for (const value of stage?.inputs || []) add(value);
+    for (const value of stage?.inputs || []) {
+      if (value === "{channelProfile.research.structureFile}") {
+        const local = `scripts/${episode}/structure.json`;
+        if (fs.existsSync(path.join(projectRoot, local))) add(local);
+        else {
+          try {
+            const reservation = readJson(path.join(projectRoot, "production", "reservations", episode, "reservation.json")), job = readJson(path.join(projectRoot, "production", "jobs", reservation.jobId, "job.json")), declared = job.state?.pendingRevision?.inputs?.structure || job.inputs?.structure;
+            const pending = job.state?.pendingRevision?.inputs?.structure;
+            if (typeof pending === "string") add(`production/jobs/${reservation.jobId}/revisions/r${job.state.pendingRevision.revision}/${pending}`);
+            else if (typeof declared === "string") add(`production/jobs/${reservation.jobId}/${declared}`);
+          } catch {}
+        }
+      } else add(value);
+    }
     for (const value of stage?.evidenceDependencies || []) add(value);
     for (const workflow of [stage?.persistentSupervisor?.workflow, stage?.outerSupervisor?.workflow])
       for (const step of workflow || []) {
@@ -98,14 +111,18 @@ function collectStagePaths(map, stageId, episode, projectRoot) {
     visited.add(dependencyId);
     const dependency = byId.get(dependencyId);
     if (!dependency) return;
-    for (const evidence of dependency.evidence || []) add(evidence);
-    addStageInputs(dependency);
+    const stageFiveAudioOnly = stageId === "S05" && dependencyId === "S04";
+    if (!stageFiveAudioOnly) {
+      for (const evidence of dependency.evidence || []) add(evidence);
+      addStageInputs(dependency);
+    }
     for (const required of dependency.requires || []) visitDependency(required);
   };
 
   const stage = byId.get(stageId);
   if (stage) {
     addStageInputs(stage);
+    if (stageId === "S05") add("assets/TH_Converted.mp3");
     for (const required of stage.requires || []) visitDependency(required);
   }
 

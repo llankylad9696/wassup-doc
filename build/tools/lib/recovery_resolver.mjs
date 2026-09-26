@@ -390,7 +390,7 @@ function intakeStartupValidator(root, episode, evidence) {
   const intakeFile = path.join(root, evidence[0]), bindingFile = path.join(root, evidence[1]);
   try {
     const intake = json(intakeFile), binding = validateCurrentInputBinding(json(bindingFile));
-    if (String(intake.episode).toUpperCase() !== episode || intake.schemaVersion !== 2 || !intake.supervisor?.jobId || intake.supervisor.binding !== "build/intake/current_input_binding.json" || binding.episode !== episode || binding.jobId !== intake.supervisor.jobId || binding.audio.sha256 !== intake.inputs?.audio?.sha256 || binding.script.sha256 !== intake.inputs?.script?.sha256)
+    if (String(intake.episode).toUpperCase() !== episode || intake.schemaVersion !== 2 || !intake.supervisor?.jobId || intake.supervisor.binding !== "build/intake/current_input_binding.json" || binding.episode !== episode || binding.jobId !== intake.supervisor.jobId || binding.audio.sha256 !== intake.inputs?.audio?.sha256 || binding.script.sha256 !== intake.inputs?.script?.sha256 || (intake.inputs?.structure?.sha256||null)!==(binding.structure?.sha256||null))
       return { ok: false, reason: "intake episode, supervisor job, or input binding mismatch" };
     const jobsRoot = path.join(root, "production", "jobs"), matches = fs.existsSync(jobsRoot) ? fs.readdirSync(jobsRoot, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => path.join(jobsRoot, x.name)).filter(dir => { try { return json(path.join(dir, "job.json")).jobId === binding.jobId; } catch { return false; } }) : [];
     if (matches.length !== 1) return { ok: false, reason: "intake supervisor job identity is missing or ambiguous" };
@@ -610,10 +610,26 @@ export function resolveRecovery({
 }) {
   if (!episode) throw new Error("recovery resolver requires an episode");
   const rows = [];
+  const activeRevision = (() => {
+    try {
+      const jobsRoot=path.join(root,"production","jobs");
+      const matches=fs.existsSync(jobsRoot)?fs.readdirSync(jobsRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>path.join(jobsRoot,entry.name)).filter(dir=>{
+        try { const job=json(path.join(dir,"job.json"));return job.episode===episode&&(Number(job.revision)||0)>0; } catch { return false; }
+      }):[];
+      if(matches.length!==1)return null;
+      const job=json(path.join(matches[0],"job.json")),record=job.state?.revision;
+      if(!record||!Array.isArray(record.changedStageFingerprints))return null;
+      return {jobId:job.jobId,invalidated:new Set((record.invalidatedStages||[]).map(row=>String(row.id))),changed:new Set(record.changedStageFingerprints.map(row=>String(row.id)))};
+    } catch { return null; }
+  })();
   for (const stage of map.stages || []) {
     if (stage.recoveryExcluded === true) continue;
-    const event = eventFor(stage, journal, episode, authoritativeJobFailureEvent(root, episode, stage)),
-      active = Object.values(journal.active || {}).find(
+    let event = eventFor(stage, journal, episode, authoritativeJobFailureEvent(root, episode, stage));
+    if(activeRevision?.invalidated.has(stage.id)){
+      const names=journalNames(stage),revised=(journal.jobInputRevisions||[]).filter(row=>row.episode===episode&&row.jobId===activeRevision.jobId).at(-1),at=revised?.at||revised?.updatedAt||new Date(0).toISOString();
+      if(!event||!Date.parse(event.updatedAt||"")||Date.parse(event.updatedAt||"")<Date.parse(at))event={event:"superseded",stage:names[0]||stage.id,episode,updatedAt:at,revision:revised?.revision||null};
+    }
+    const active = Object.values(journal.active || {}).find(
         (x) => x.episode === episode && journalNames(stage).includes(x.stage) && journalEventEligible(stage,x),
       );
     let state = RecoveryState.NOT_STARTED,
@@ -654,6 +670,9 @@ export function resolveRecovery({
           .filter(Boolean)
           .join("; ");
       }
+    } else if (event?.event === "superseded") {
+      state = RecoveryState.NOT_STARTED;
+      reason = `stage input fingerprint changed in adopted job revision ${event.revision || ""}`.trim();
     } else if (event?.event === "failed" || event?.event === "interrupted") {
       state = event.nonretryable
         ? RecoveryState.FAILED_NONRETRYABLE

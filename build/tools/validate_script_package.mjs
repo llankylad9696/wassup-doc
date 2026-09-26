@@ -9,6 +9,7 @@ import {checkRetention} from "./lib/retention_check.mjs";
 import {validateSpokenText} from "./lib/spoken_text.mjs";
 import {validateScriptStructure} from "./lib/claims_schema.mjs";
 import {loadChannelStandards, evaluateScriptStandards, auditScriptSimilarity} from "./lib/channel_standards.mjs";
+import {validateCurrentInputBinding} from "./lib/episode_intake.mjs";
 
 const PLACEHOLDER_RE = /\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
 const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "pronunciations.json"];
@@ -40,6 +41,119 @@ function safeProfileResearchPath(root, value, label) {
   return normalized;
 }
 
+function structureDeclarationPath({root, episode, profile = null} = {}) {
+  let source = "";
+  const jobStructure=path.join(root,"scripts",episode,"structure.json");
+  try {
+    const binding=validateCurrentInputBinding(readJson(path.join(root,"build","intake","current_input_binding.json")));
+    if(binding.episode===episode&&binding.structure?.path===`scripts/${episode}/structure.json`&&fs.existsSync(jobStructure)&&sha256File(jobStructure)===binding.structure.sha256)return `scripts/${episode}/structure.json`;
+  } catch { /* Intake validation reports a missing or malformed canonical binding separately. */ }
+  const research = profile?.research || {};
+  if (research.structureFile) source = safeProfileResearchPath(root, research.structureFile, "research.structureFile");
+  if (!source) {
+    const reservationFile = path.join(root, "production", "reservations", episode, "reservation.json");
+    if (fs.existsSync(reservationFile)) {
+      const reservation = readJson(reservationFile), jobId = String(reservation.jobId || "");
+      if (jobId && !/[\\/:]/.test(jobId) && jobId !== "." && jobId !== "..") {
+        const jobDir = path.join(root, "production", "jobs", jobId), jobFile = path.join(jobDir, "job.json");
+        if (fs.existsSync(jobFile)) {
+          const job = readJson(jobFile), declared = job.inputs?.structure || job.inputs?.structureFile;
+          if (declared) {
+            const normalized = String(declared).trim().replaceAll("\\", "/");
+            if (!normalized || path.isAbsolute(normalized) || normalized.includes(":") || normalized.split("/").some(part => !part || part === "." || part === "..")) throw new Error("job.inputs.structure must be a safe path inside its job directory");
+            const absolute = path.resolve(jobDir, normalized);
+            if (!absolute.startsWith(`${path.resolve(jobDir)}${path.sep}`)) throw new Error("job structure declaration escapes its job directory");
+            if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) throw new Error(`job structure declaration is missing: ${normalized}`);
+            source = path.relative(root, absolute).replaceAll("\\", "/");
+          }
+        }
+      }
+    }
+  }
+  if (!source) return null;
+  const absolute = path.resolve(root, source);
+  if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) throw new Error(`director structure declaration is missing: ${source}`);
+  return source;
+}
+
+function exactAnchorBeat(beats, anchor, label) {
+  const tokens = value => String(value || "").toLocaleLowerCase("en-GB").replace(/[’]/g, "'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || [];
+  const wanted = tokens(anchor);
+  if (!wanted.length) throw new Error(`director structure ${label} anchor is empty`);
+  const matches = [];
+  for (const beat of beats) {
+    const narration = tokens(beat?.narration);
+    for (let index = 0; index + wanted.length <= narration.length; index++)
+      if (wanted.every((token, offset) => narration[index + offset] === token)) matches.push({beat, index});
+  }
+  if (matches.length !== 1) throw new Error(`director structure ${label} anchor must bind to exactly one authored narration span; found ${matches.length}: ${anchor}`);
+  return matches[0].beat;
+}
+
+export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, profile = null} = {}) {
+  const declarationPath = structureDeclarationPath({root, episode, profile});
+  if (!declarationPath) return {beatsDoc, declarationPath: null, sha256: null};
+  const file = path.join(root, declarationPath), declaration = readJson(file);
+  const beats = Array.isArray(beatsDoc?.beats) ? beatsDoc.beats : [];
+  if (!beats.length || !declaration?.hook || !declaration?.firstMechanismPayoff?.anchor || !Array.isArray(declaration.rehooks) || !Array.isArray(declaration.openLoops)) throw new Error(`director structure declaration has an invalid shape: ${declarationPath}`);
+  const contradictionBeat = exactAnchorBeat(beats, declaration.hook.physicalContradictionPhrase, "hook physical contradiction");
+  const stakeBeat = exactAnchorBeat(beats, declaration.hook.stakePhrase, "hook stake");
+  if (contradictionBeat.id !== stakeBeat.id) throw new Error("director structure hook contradiction and stake bind to different authored beats");
+  const hookBeat = contradictionBeat;
+  const promiseBeat = exactAnchorBeat(beats, declaration.hook.promisePhrase, "hook promise");
+  const payoff = exactAnchorBeat(beats, declaration.firstMechanismPayoff.anchor, "first mechanism payoff");
+  const rehooks = declaration.rehooks.map((row, index) => ({anchor: row.anchor, beatId: exactAnchorBeat(beats, row.anchor, `re-hook ${index + 1}`).id}));
+  const openLoops = declaration.openLoops.map((row, index) => ({
+    open: row.open,
+    payoff: row.payoff,
+    openBeatId: exactAnchorBeat(beats, row.open, `open loop ${index + 1} opening`).id,
+    payoffBeatId: exactAnchorBeat(beats, row.payoff, `open loop ${index + 1} payoff`).id,
+  }));
+  const priorStandards = beatsDoc.channelStandards || beatsDoc.standards || {}, priorHook = priorStandards.hook || beatsDoc.hook || {};
+  const sameAnchor = (a, b) => JSON.stringify(String(a || "").toLocaleLowerCase("en-GB").replace(/[’]/g, "'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || []) === JSON.stringify(String(b || "").toLocaleLowerCase("en-GB").replace(/[’]/g, "'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || []);
+  if (priorHook.physicalContradictionPhrase && !sameAnchor(priorHook.physicalContradictionPhrase, declaration.hook.physicalContradictionPhrase)) throw new Error("authored hook contradiction contradicts director structure declaration");
+  if (priorHook.stakePhrase && !sameAnchor(priorHook.stakePhrase, declaration.hook.stakePhrase)) throw new Error("authored hook stake contradicts director structure declaration");
+  if (priorHook.promisePhrase && !sameAnchor(priorHook.promisePhrase, declaration.hook.promisePhrase)) throw new Error("authored hook promise contradicts director structure declaration");
+  if (priorHook.beatId && priorHook.beatId !== hookBeat.id) throw new Error("authored hook beat contradicts director structure declaration");
+  if (priorStandards.promisePhrase && !sameAnchor(priorStandards.promisePhrase, declaration.hook.promisePhrase)) throw new Error("authored promisePhrase contradicts director structure declaration");
+  if (priorStandards.promiseBeatId && priorStandards.promiseBeatId !== promiseBeat.id) throw new Error("authored promise beat contradicts director structure declaration");
+  if (priorStandards.firstMechanismPayoffAnchor && !sameAnchor(priorStandards.firstMechanismPayoffAnchor, declaration.firstMechanismPayoff.anchor)) throw new Error("authored first mechanism payoff anchor contradicts director structure declaration");
+  if (priorStandards.firstMechanismPayoffBeatId && priorStandards.firstMechanismPayoffBeatId !== payoff.id) throw new Error("authored first mechanism payoff contradicts director structure declaration");
+  const priorRehooks = priorStandards.rehooks;
+  if (Array.isArray(priorRehooks) && priorRehooks.length && (priorRehooks.length !== rehooks.length || priorRehooks.some((row, index) => row.beatId !== rehooks[index].beatId || (row.anchor && !sameAnchor(row.anchor, rehooks[index].anchor))))) throw new Error("authored re-hook anchors contradict director structure declaration");
+  const priorLoops = priorStandards.openLoops;
+  if (Array.isArray(priorLoops) && priorLoops.length && (priorLoops.length !== openLoops.length || priorLoops.some((row, index) =>
+    (row.openBeatId || row.openedAtBeatId) !== openLoops[index].openBeatId
+    || (row.payoffBeatId || row.closedAtBeatId) !== openLoops[index].payoffBeatId
+    || (row.open && !sameAnchor(row.open, openLoops[index].open))
+    || (row.payoff && !sameAnchor(row.payoff, openLoops[index].payoff))))) throw new Error("authored open-loop anchors contradict director structure declaration");
+  const sectionStarts = beats.filter(beat => beat.sectionStart === true || beat.chapterStart === true || beat.isSectionStart === true);
+  const headings = String(fs.readFileSync(path.join(root, "scripts", episode, "script.md"), "utf8")).split(/\r?\n/).filter(line => /^#{2,6}\s/.test(line));
+  if (sectionStarts.length !== headings.length) throw new Error(`director structure section binding contradicts authored beats: ${headings.length} headings but ${sectionStarts.length} section starts`);
+  const anchorBeatIds = [hookBeat.id, promiseBeat.id, payoff.id, ...rehooks.map(row => row.beatId), ...openLoops.flatMap(row => [row.openBeatId, row.payoffBeatId])];
+  if (anchorBeatIds.some(id => !id)) throw new Error("director structure could not bind all anchors to authored beat IDs");
+  const channelStandards = {
+    ...(beatsDoc.channelStandards || beatsDoc.standards || {}),
+    hook: {
+      ...(beatsDoc.channelStandards?.hook || beatsDoc.standards?.hook || {}),
+      physicalContradictionPhrase: declaration.hook.physicalContradictionPhrase,
+      stakePhrase: declaration.hook.stakePhrase,
+      promisePhrase: declaration.hook.promisePhrase,
+      beatId: hookBeat.id,
+    },
+    promisePhrase: declaration.hook.promisePhrase,
+    promiseBeatId: promiseBeat.id,
+    firstMechanismPayoffAnchor: declaration.firstMechanismPayoff.anchor,
+    firstMechanismPayoffBeatId: payoff.id,
+    rehooks,
+    openLoops,
+  };
+  const result = {...beatsDoc, channelStandards, directorStructure: {path: declarationPath, sha256: sha256File(file), anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}}};
+  const declared = new Set(anchorBeatIds);
+  for (const beat of beats) if ((beat.rehook === true) && !declared.has(beat.id)) throw new Error(`authored beat ${beat.id} declares an undeclared re-hook`);
+  return {beatsDoc: result, declarationPath, sha256: sha256File(file), anchorBindings: {hook: hookBeat.id, promise: promiseBeat.id, firstMechanismPayoff: payoff.id, rehooks: rehooks.length, openLoops: openLoops.length}};
+}
+
 export function scriptAuthoringPaths({root = process.cwd(), episode} = {}) {
   const normalizedEpisode = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode)) throw new Error("episode must match EP###");
@@ -55,6 +169,8 @@ export function scriptAuthoringPaths({root = process.cwd(), episode} = {}) {
   }
   const standardsFile = safeProfileResearchPath(root, profile?.channel_standards_file || profile?.channelStandardsFile, "channel_standards_file");
   if (standardsFile) inputs.push(standardsFile);
+  const structureFile = structureDeclarationPath({root, episode: normalizedEpisode, profile});
+  if (structureFile) inputs.push(structureFile);
   return {episode: normalizedEpisode, inputs: [...new Set(inputs)].sort(), outputs: AUTHORING_OUTPUTS(normalizedEpisode)};
 }
 
@@ -84,7 +200,11 @@ export function scriptAuthoringIdentityStatus({root = process.cwd(), episode} = 
 }
 
 export function writeScriptAuthoringManifest({root = process.cwd(), episode} = {}) {
-  const paths = scriptAuthoringPaths({root, episode}), hashFiles = relatives => Object.fromEntries(relatives.map(relative => {
+  const paths = scriptAuthoringPaths({root, episode});
+  const profileFile = path.join(root, "build", "intelligence", "channel_profile.json"), profile = fs.existsSync(profileFile) ? readJson(profileFile) : {};
+  const beatsFile = path.join(root, "scripts", paths.episode, "beats.json"), beats = readJson(beatsFile), binding = bindDirectorStructure({root, episode: paths.episode, beatsDoc: beats, profile});
+  if (binding.declarationPath) fs.writeFileSync(beatsFile, `${JSON.stringify(binding.beatsDoc, null, 2)}\n`);
+  const hashFiles = relatives => Object.fromEntries(relatives.map(relative => {
     const file = path.join(root, relative);
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`cannot bind missing S06 authoring file ${relative}`);
     return [relative, sha256File(file)];
@@ -254,6 +374,11 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
   try {
     const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
     const profile = fs.existsSync(profileFile) ? readJson(profileFile) : {};
+    const declaration = bindDirectorStructure({root, episode: normalizedEpisode, beatsDoc: beats, profile});
+    if (declaration.declarationPath) {
+      if (declaration.declarationPath !== beats.directorStructure?.path || declaration.sha256 !== beats.directorStructure?.sha256 || JSON.stringify(declaration.anchorBindings) !== JSON.stringify(beats.directorStructure?.anchorBindings)) errors.push("beats.json director structure binding is stale or contradicts the current declaration; rerun S06 authoring");
+      beats = declaration.beatsDoc;
+    } else if (beats.directorStructure) errors.push("beats.json declares director structure but no current declaration is configured");
     const standards = loadChannelStandards(root, profile, {required: Boolean(profile.channel_id)});
     if (standards) {
       const title = (scriptText.match(/^\s*(?:video\s+)?title\s*:\s*(.+)$/im) || scriptText.match(/^#\s+(.+)$/m) || [])[1]?.trim() || "";

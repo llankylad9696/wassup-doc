@@ -22,8 +22,16 @@ fs.writeFileSync(path.join(root,"build/config/engine_tree_policy.json"),JSON.str
 fs.writeFileSync(path.join(root,"engine.mjs"),"export const value = 1;\n");
 git(root,"init","-b","fixture"); git(root,"config","user.name","Fixture"); git(root,"config","user.email","fixture@example.invalid"); git(root,"add","build/config/engine_tree_policy.json","engine.mjs"); git(root,"commit","-m","fixture engine tree");
 const targetCommit=git(root,"rev-parse","HEAD"),engineTreeHash=computeEngineTreeHash(root,"HEAD").hash;
-fs.writeFileSync(path.join(root,"build","production_mode.json"),JSON.stringify({episode:["EP",String(2).padStart(3,"0")].join("")}));
+const activeEpisode=["EP",String(2).padStart(3,"0")].join(""),activeJobId="job-002";
+fs.writeFileSync(path.join(root,"build","production_mode.json"),JSON.stringify({episode:["EP",String(999).padStart(3,"0")].join("")}));
+fs.mkdirSync(path.join(root,"build"),{recursive:true});
+fs.writeFileSync(path.join(root,"build","episode_cursor.json"),JSON.stringify({schemaVersion:2,episode:activeEpisode}));
+fs.mkdirSync(path.join(root,"production","reservations",activeEpisode),{recursive:true});
+fs.writeFileSync(path.join(root,"production","reservations",activeEpisode,"reservation.json"),JSON.stringify({episode:activeEpisode,jobId:activeJobId,status:"active"}));
+fs.mkdirSync(path.join(root,"production","jobs",activeJobId),{recursive:true});
+fs.writeFileSync(path.join(root,"production","jobs",activeJobId,"job.json"),JSON.stringify({episode:activeEpisode,jobId:activeJobId,state:{status:"running"}}));
 const episode=episodeFrom(root);
+assert.equal(episode,activeEpisode,"build delegation tests resolve the active reservation, not stale production_mode metadata");
 const otherEpisode=["EP",String(Number(episode.slice(2))+1).padStart(3,"0")].join("");
 try {
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/no active user-delegated build authority/,"agent approval fails without delegation");
