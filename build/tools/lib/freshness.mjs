@@ -6,6 +6,7 @@
 // belong in lib/, not copied per-tool.
 import fs from "node:fs";
 import crypto from "node:crypto";
+import {renameWithRetry} from "./files.mjs";
 
 export const DEFAULT_WARN_DAYS = 7;
 export const DEFAULT_FAIL_DAYS = 30;
@@ -40,6 +41,6 @@ export function stampFreshness(file, { dateField = "reviewedAt", extra = {} } = 
   Object.assign(doc, extra);
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`);
-  fs.renameSync(tmp, file);
+  renameWithRetry(tmp, file, {removeSourceOnFailure: true});
   return doc;
 }

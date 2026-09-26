@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { readJson, writeJson } from "./lib/files.mjs";
+import { readJson, writeJson, flagValue } from "./lib/files.mjs";
 import { validateMusicPlan } from "./validate_music_plan.mjs";
 import { resolveSonicIdentity } from "./lib/ambience_planner.mjs";
 import { loadPersistedAdaptiveContract } from "./lib/adaptive_contract.mjs";
@@ -169,7 +169,7 @@ export function authorMusicPlan({ episode = ["EP", "000"].join(""), sections = [
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  const args = process.argv.slice(2), value = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : ""; };
+  const args = process.argv.slice(2), value = flag => flagValue(args, flag);
   const input = value("--sections") || value("--input"), output = value("--out") || "build/music_plan.json";
   if (!input) throw new Error("Usage: node build/tools/author_music_plan.mjs --episode EP### --sections build/sections.json --out build/music_plan.json");
   const sections = readJson(path.resolve(ROOT, input));

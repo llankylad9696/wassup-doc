@@ -7,14 +7,16 @@ import sharp from "sharp";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
 import {rootDeclarations, assetRole, roleServesItem} from "./lib/media_role.mjs";
+import {flagValue, renameWithRetry} from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
 const value = flag => {
   const index = args.indexOf(flag);
   if (index < 0) return "";
-  if (index + 1 >= args.length) throw new Error(`missing value for ${flag}`); // don't silently fall back to a default plan
-  return args[index + 1];
+  const result = flagValue(args, flag);
+  if (!result) throw new Error(`missing value for ${flag}`); // don't silently fall back to a default plan
+  return result;
 };
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const CONFIG = path.join(ROOT, "build", "config", "media_library_roots.json");
@@ -194,5 +196,5 @@ document.batchHash = hash({schemaVersion: document.schemaVersion, episode: docum
 fs.mkdirSync(path.dirname(OUT), {recursive: true});
 const temporary = `${OUT}.${process.pid}.tmp`;
 fs.writeFileSync(temporary, `${JSON.stringify(document, null, 2)}\n`, {flag: "wx"});
-fs.renameSync(temporary, OUT);
+renameWithRetry(temporary, OUT, {removeSourceOnFailure: true});
 console.log(`OWNED LIBRARY INVENTORY: ${inventory.length} media files across ${searchedRoots.length} configured roots -> ${path.relative(ROOT, OUT)}`);

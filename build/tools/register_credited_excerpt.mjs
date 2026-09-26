@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {renameWithRetry,writeJson} from "./lib/files.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2);
 const value=flag=>{const index=args.indexOf(flag);return index>=0?String(args[index+1]||""):"";};
@@ -50,7 +51,7 @@ const probe=spawnSync(FFPROBE,["-v","error","-show_entries","format=duration:str
 let info={};try{info=JSON.parse(probe.stdout||"{}");}catch{}
 const actualDuration=Number(info.format?.duration||0),video=(info.streams||[]).find(stream=>stream.codec_type==="video"),audio=(info.streams||[]).find(stream=>stream.codec_type==="audio");
 if(probe.status!==0||!video||video.width!==1920||video.height!==1080||actualDuration<=0||actualDuration>Number(policy.maximumClipSeconds)+0.25||Boolean(audio)!==retainSourceAudio){fs.rmSync(temporary,{force:true});throw new Error("encoded excerpt failed duration, frame-size, video, or audio-policy verification");}
-fs.rmSync(output,{force:true});fs.renameSync(temporary,output);
+fs.rmSync(output,{force:true});renameWithRetry(temporary,output,{removeSourceOnFailure:true});
 const entry={
   schemaVersion:1,episode,id,file:path.relative(ROOT,output).replaceAll("\\","/"),fileSha256:sha(output),bytes:fs.statSync(output).size,durationSec:actualDuration,
   sourceUrl,sourceVideoId,sourceTitle,sourceChannel,sourceChannelHandle,sourceStartSec,sourceEndSec,commentaryPurpose,claimSupported,
@@ -60,8 +61,6 @@ const entry={
 };
 const existing=fs.existsSync(MANIFEST)?JSON.parse(fs.readFileSync(MANIFEST,"utf8")):{schemaVersion:1,assets:[]};
 const manifest={schemaVersion:1,policy:path.relative(ROOT,POLICY_FILE).replaceAll("\\","/"),policySha256:sha(POLICY_FILE),assets:[...(existing.assets||[]).filter(row=>!(row.episode===episode&&row.id===id)),entry]};
-fs.mkdirSync(path.dirname(MANIFEST),{recursive:true});// Random suffix as well as the pid (mirrors lib/llm_client.mjs's ledger writes): 'wx' makes a
-// leftover manifest.<pid>.tmp from an earlier crashed run hard-fail the registration once the OS
-// recycles that pid, and two concurrent runs would collide on the same name outright.
-const manifestTemp=`${MANIFEST}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;fs.writeFileSync(manifestTemp,`${JSON.stringify(manifest,null,2)}\n`,{flag:"wx"});fs.renameSync(manifestTemp,MANIFEST);
+fs.mkdirSync(path.dirname(MANIFEST),{recursive:true});
+writeJson(MANIFEST,manifest);
 console.log(`CREDITED EXCERPT REGISTERED: ${episode}/${id}, ${actualDuration.toFixed(3)}s, ${retainSourceAudio?"source audio retained":"muted"} -> ${path.relative(ROOT,output)}`);

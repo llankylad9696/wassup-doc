@@ -5,6 +5,15 @@ import crypto from "node:crypto";
 // BOM-tolerant: agent-authored JSON written through PowerShell starts with U+FEFF.
 export const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, ""));
 
+// CLI values are absent when the option is missing, has no following token, or is followed by
+// another option. This keeps `--input --out ...` from turning `--out` into an input filename.
+export function flagValue(argv, flag, fallback = "") {
+  const values = Array.isArray(argv) ? argv : [];
+  const index = values.indexOf(flag);
+  const next = index >= 0 ? values[index + 1] : undefined;
+  return index >= 0 && typeof next === "string" && next.trim().length > 0 && !next.startsWith("--") ? next : fallback;
+}
+
 // Windows refuses a rename (EPERM/EACCES/EBUSY) while another process or an AV/indexer scan briefly holds
 // the destination or temp file open. That is transient: retry with short backoff instead of failing a
 // stage (Video 1's S02 cursor refresh died on exactly this, 2026-09-26). Other errors fail immediately.

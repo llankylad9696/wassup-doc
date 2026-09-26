@@ -6,7 +6,11 @@ import path from "node:path";
 import { stockSfxKit, normalizeAudio } from "./stock_sfx_kit.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "sfx-kit-test-"));
-const libraryFile = path.join(root, "production", "OWNED_SFX_LIBRARY.json");
+const libraryFile = path.join(root, "build", "runtime", "maintenance", "sfx_kits", "space-explainer", "OWNED_SFX_LIBRARY.json");
+const canonicalLibraryFile = path.join(root, "production", "OWNED_SFX_LIBRARY.json");
+fs.mkdirSync(path.dirname(canonicalLibraryFile), { recursive: true });
+fs.writeFileSync(canonicalLibraryFile, `${JSON.stringify({ schemaVersion: 1, cues: [], review: { reviewedCueNames: [] } }, null, 2)}\n`);
+const canonicalBytesBefore = fs.readFileSync(canonicalLibraryFile);
 const source = path.join(root, "fixture.wav");
 fs.writeFileSync(source, Buffer.from("RIFFfixtureWAVE"));
 const candidates = {
@@ -28,7 +32,6 @@ const result = await stockSfxKit({
   look: { brand: "Space Explainer", sfxPalette: ["hit", "whoosh"] },
   kinds: "hit,whoosh",
   variants: 2,
-  libraryFile,
   search: async query => ({ candidates: candidates[query.split(" ")[0]] || [] }),
   fetchAsset: async (url, destination) => { downloaded.push(url); fs.copyFileSync(source, destination); },
   normalize: ({ source: input, destination }) => { normalized.push({ input, destination }); fs.copyFileSync(input, destination); },
@@ -41,6 +44,11 @@ const library = JSON.parse(fs.readFileSync(libraryFile, "utf8"));
 assert(library.cues.every(row => row.status === "pending-review"));
 assert(library.cues.every(row => row.license === "cc0"));
 assert(library.cues.every(row => row.channelId === "space-explainer"));
+assert(library.cues.every(row => row.file && fs.existsSync(path.join(root, row.file))), "pending kit audio remains available for independent audition");
+assert(!libraryFile.includes(`${path.sep}production${path.sep}`), "pending kit candidates are kept out of the durable owned library");
+await assert.rejects(() => stockSfxKit({ root, libraryFile: canonicalLibraryFile, look: { sfxPalette: ["hit"] }, kinds: "hit", dryRun: false, search: async () => ({ candidates: [] }) }), /protected channel input/);
+assert(library.cues.every(row => row.file && fs.existsSync(path.join(root, row.file))), "pending kit audio remains available for audition beside its runtime manifest");
+assert.deepEqual(fs.readFileSync(canonicalLibraryFile), canonicalBytesBefore, "stocked candidates never mutate the pinned owned SFX library");
 assert.equal((await stockSfxKit({ root, look: { sfxPalette: ["hit"] }, kinds: "hit", dryRun: true })).dryRun, true);
 fs.rmSync(root, { recursive: true, force: true });
 console.log("test_sfx_kit: PASS");

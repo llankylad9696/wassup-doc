@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, resolveEngineRoot, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {asUrl, requestJson, withRequestPolicy, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
@@ -205,7 +206,7 @@ if(exactCurrentBatch){
   const skipped=enabled.map(provider=>({id:provider.id,name:provider.name,required:true,credentialsReady:(provider.keys||[]).every(present),liveProbe:false,validatedShape:"covered-by-current-batch",error:null,route:provider.route,status:"skipped",coveredByCurrentBatch:true}));
   const TTL_MS=4*60*60*1000;
   const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"current-batch",coverageBasis:"current-plan-candidates",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:skipped,degraded:[],coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:currentBatchCoverage,liveProviderIds:new Set()})};
-  const temp=`${STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,STAMP);
+  const temp=`${STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,STAMP,{removeSourceOnFailure:true});
   console.log(`\nMEDIA SOURCE PREFLIGHT PASS: exact current candidate batch covers every selected item; skipped ${skipped.length} live probes and stamped covered-by-current-batch evidence.`);
   process.exit(0);
 }
@@ -265,7 +266,7 @@ if(scoped){
   writeResult(scopedStamp);
   const temp=`${SCOPED_STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   fs.writeFileSync(temp,`${JSON.stringify(scopedStamp,null,2)}\n`,{flag:"wx"});
-  fs.renameSync(temp,SCOPED_STAMP);
+  renameWithRetry(temp,SCOPED_STAMP,{removeSourceOnFailure:true});
   if(!probe.ok){
     if(probe.deferClass){
       console.error(`\nMEDIA SOURCE PREFLIGHT DEFERRED: scoped ${provider.name} ${probe.deferClass} until ${probe.eligibleAt}; no candidate acquisition or broad coverage was attempted.`);
@@ -341,6 +342,6 @@ else{
   // next run that the OS happens to hand the same pid dies on an unhandled EEXIST from "wx" --
   // permanently unable to stamp. "wx" is kept (it is what makes a concurrent writer collide loudly
   // instead of interleaving); randomness just makes the name genuinely unique per attempt.
-  const temp=`${STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,STAMP);
+  const temp=`${STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,STAMP,{removeSourceOnFailure:true});
   console.log(`\nMEDIA SOURCE PREFLIGHT PASS: ${results.length}/${enabled.length} routes authenticated with expected response shapes${degraded.length?`, ${degraded.length} degraded-and-non-essential provider(s) excluded (see DEGRADED lines above)`:""}. Stamp expires in 4 hours.`);
 }

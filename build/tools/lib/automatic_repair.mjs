@@ -5,6 +5,7 @@ import {spawnSync} from "node:child_process";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "../protected_validation_evidence.mjs";
 import {resolveFailureClassification} from "./failure_policy.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 const QUEUE_ROOT = "build/runtime/repair_queue";
 const ORDER_ROOT = "plan/orders/auto";
@@ -23,7 +24,7 @@ function atomicWrite(file, text) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, text, {flag: "wx"});
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure:true});
 }
 
 function readJson(file, fallback = null) {

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {applyGenericCatalogBindings, resolveGenericCatalogEmission, verifyCatalogRegistryFiles} from "./hyperframes_catalog.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const normalize = value => String(value).replaceAll("\\", "/");
@@ -65,7 +66,7 @@ function atomicWrite(file, contents) {
   }
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, contents, {flag: "wx"});
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
 }
 
 function verifiedSourceFiles(root, media) {

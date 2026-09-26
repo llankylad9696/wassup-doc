@@ -160,6 +160,17 @@ const locMediaResponse = await fetchLocMedia("https://tile.loc.gov/storage-servi
 });
 assert.equal(locMediaResponse.status, 200);
 assert.equal(locMediaCalls, 1, "tile media request goes through loc-media limiter");
+const locRetryStateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-media-retry-"));
+let locRetryCalls = 0;
+await fetchLocMedia("https://tile.loc.gov/storage-services/service/pnp/test/retry_v.jpg", {
+  stateDir: locRetryStateDir,
+  fetchImpl: async () => {
+    locRetryCalls++;
+    if (locRetryCalls === 1) throw Object.assign(new Error("socket hang up"), {code: "ECONNRESET"});
+    return new Response(new Uint8Array([1, 2, 3]), {status: 200, headers: {"content-type": "image/jpeg"}});
+  },
+});
+assert.equal(locRetryCalls, 2, "transient LoC media transport failure gets a bounded retry through the host limiter");
 await assert.rejects(fetchLocMedia("https://example.test/image.jpg", {stateDir: locMediaDir, fetchImpl: async () => { throw new Error("must not request other hosts"); }}), error => error.code === "invalid-media-host");
 const locLabsRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loc-labs-index-"));
 const locLabsNow = Date.parse("2026-09-24T00:00:00.000Z");
@@ -171,10 +182,11 @@ const locLabsData = {
 let initialLocLabsFetches = 0;
 const initialLocLabs = await refreshLocLabsIndex({root: locLabsRoot, now: locLabsNow, fetchImpl: async (url) => {
   initialLocLabsFetches++;
+  if (initialLocLabsFetches === 1) throw Object.assign(new Error("temporary TLS socket failure"), {code: "ECONNRESET"});
   const id = url.includes("free-to-use") ? "free-to-use" : url.includes("stereographs") ? "stereographs" : "sanborn";
   return new Response(JSON.stringify(locLabsData[id]), {status: 200, headers: {etag: `\"${id}-v1\"`, "last-modified": "Thu, 24 Sep 2026 00:00:00 GMT"}});
 }});
-assert.equal(initialLocLabsFetches, 3, "the offline index refreshes all three configured package metadata sets once");
+assert.equal(initialLocLabsFetches, 4, "the offline index retries one transient transport failure and refreshes all three configured package metadata sets");
 assert.equal(initialLocLabs.recordCount, 3);
 const labsSearch = await searchLocLabs("bridge construction", {records: initialLocLabs.records, limit: 5, location: "Detroit", dates: "1900-1940"});
 assert.equal(labsSearch.candidates.length, 1, "local keyword/date/location filters combine without a provider query");

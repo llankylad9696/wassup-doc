@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {renameWithRetry} from "./files.mjs";
 import { acquireMapTileBundle } from "./map_tiles.mjs";
 import {
   GeodataError,
@@ -31,7 +32,7 @@ const atomicWrite = (file, bytes) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(temporary, bytes);
-  fs.renameSync(temporary, file);
+  renameWithRetry(temporary, file, {removeSourceOnFailure: true});
 };
 
 function coordinateOf(place) {

@@ -23,6 +23,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {flagValue} from "./lib/files.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
@@ -35,7 +36,7 @@ verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
-const arg = (flag, def) => { const i = argv.indexOf(flag); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : def; };
+const arg = (flag, def) => flagValue(argv, flag, def);
 const TERMINAL_MODE = argv.includes("--terminal");
 const TERMINAL_ATTESTATION = arg("--attestation", null);
 // SMALL-GAP THRESHOLD: deliberately conservative -- a handful of stragglers is normal attrition at this

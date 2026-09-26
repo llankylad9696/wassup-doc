@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 import {validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
 import {model3dReviewArtifact} from "./lib/model3d_asset_class.mjs";
@@ -261,5 +262,5 @@ const doc = {
 };
 const temporary = `${OUT}.${process.pid}.tmp`;
 fs.writeFileSync(temporary, `${JSON.stringify(doc, null, 2)}\n`, {flag: "wx"});
-fs.renameSync(temporary, OUT);
+renameWithRetry(temporary, OUT, {removeSourceOnFailure: true});
 console.log(`INDEPENDENT MEDIA REVIEW ATTESTED ${sheet.batchHash}: ${doc.selectedCount} selections, ${doc.missCount} misses -> ${path.relative(ROOT, OUT)}`);

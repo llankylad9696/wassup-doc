@@ -36,6 +36,7 @@ import {requireStageContext} from "./stage_context.mjs";
 import {logInvocation} from "./invocation_log.mjs";
 import {appendDelegatedApproval,GATE_REPIN_CAPABILITY,PRODUCTION_RECOVERY_CAPABILITY,requireActiveBuildDelegation,validateDelegatedValidationEvidence} from "./build_delegation.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 // HARDCODED: the mechanisms that make it possible to ever find out something went wrong. Edits
 // require the existing approval flow. Direct user approval remains interactive; the only agent
@@ -45,8 +46,8 @@ import {computeEngineTreeHash} from "./engine_tree.mjs";
 export const GATE_FILES_HARDCODED = [
   // Attribute rules control checkout byte normalization used by engine identity checks.
   ".gitattributes",
-  // Daily maintenance applies qualified free routing replacements to llm_routing.json and judges
-  // route health, so both the tool and its route policy are change-controlled.
+  // Daily maintenance diagnoses routes and records runtime recommendations; the approved routing
+  // policy remains read-only during maintenance.
   "build/tools/maintenance_daily.mjs",
   "build/tools/lib/maintenance_routes.mjs",
   "package.json",
@@ -83,6 +84,9 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/affected_tests.mjs",
   "build/tools/test_engine_release_train.mjs",
   "build/tools/test_runtime_sync_liveness.mjs",
+  "build/tools/test_shared_rename_retry.mjs",
+  "build/tools/test_w87_runtime_write_inventory.mjs",
+  "build/tools/test_s05_transcription_retry.mjs",
   // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
   // trust-bearing control-plane rules. Runtime catalogs and metrics remain outside this tier.
   "build/config/worker_orchestration.json",
@@ -134,6 +138,13 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/autopilot.mjs",
   "build/tools/lib/autopilot_supervisor.mjs",
   "build/tools/lib/stage_input_fingerprint.mjs",
+  "build/tools/lib/job_store.mjs",
+  "build/tools/lib/disk_budget.mjs",
+  "build/tools/test_disk_budget_lifetime.mjs",
+  "build/tools/lib/job_revision.mjs",
+  "build/tools/test_job_revision.mjs",
+  "build/tools/test_maintenance_daily.mjs",
+  "build/tools/lib/workflow_resume_cursor.mjs",
   "build/tools/test_autopilot_supervisor.mjs",
   "build/tools/test_stage_input_fingerprint.mjs",
   "build/tools/test_explicit_episode_reservation.mjs",
@@ -466,8 +477,8 @@ export const GATE_FILES_HARDCODED = [
   "build/config/narration_profile.json",
   "build/config/skill_routing.json",
   // Channel schemas define runtime contracts; hardening enforcement and its local instructions stay pinned.
-  // build/config/provider_specs/* are upstream documentation SNAPSHOTS the provider contract watch refreshes
-  // (runtime state per engine_tree_policy), so they are observations, never pinned gate content.
+  // build/config/provider_specs/* are the approved first comparison baseline for provider docs.
+  // The watcher reads them but stores all current snapshots under build/runtime/provider_specs.
   "build/schemas/channel_profile.schema.json",
   "build/tools/CLAUDE.md",
   "build/tools/verify_project_hardening.mjs",
@@ -538,8 +549,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/channel_sync.mjs",
   "build/tools/channel_status.mjs",
   "build/tools/channel_init.mjs",
-  // W30-PROV: provider contract watch (docs/spec drift → classify, auto-apply allow-listed config
-  // fixes behind a passing canary, repair orders, degraded marking) and OmniRoute on-demand lifecycle.
+  // W30-PROV: provider contract watch (docs/spec drift diagnostics and runtime recommendations;
+  // approved provider contracts and baseline snapshots are read-only) and OmniRoute lifecycle.
   "build/tools/provider_contract_watch.mjs",
   "build/tools/lib/provider_contract_watch.mjs",
   // W33-ARCH: provider cooldown state, bounded LoC/Labs acquisition, and data-only NCEI adapter.
@@ -770,7 +781,7 @@ function writeManifestAtomic(doc) {
   const tmp = `${dest}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(tmp, JSON.stringify(doc, null, 2) + "\n");
-  fs.renameSync(tmp, dest);
+  renameWithRetry(tmp, dest, {removeSourceOnFailure: true});
 }
 
 // The pipeline runs multiple gated tools concurrently (parallel render/producer workers). A plain

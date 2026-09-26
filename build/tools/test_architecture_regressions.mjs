@@ -93,7 +93,7 @@ for(const runtimeMaintenance of ["build/runtime/maintenance/status.json","build/
 const maintenanceSource=read("build/tools/lib/maintenance.mjs"),providerDocsRefresh=read("build/tools/refresh_provider_docs.mjs"),preflightSource=read("build/tools/preflight.mjs");
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/host_capabilities.mjs"),"shared host capability probe must remain HARDCODED");
 const hostCapabilitySource=read("build/tools/lib/host_capabilities.mjs"),reviewSource=read("build/tools/llm_review_media.mjs");
-assert(/probeHostCapabilities/.test(hostCapabilitySource)&&/fs\.renameSync/.test(hostCapabilitySource)&&/host-capability/.test(hostCapabilitySource),"host capability probe must verify write/rename and emit a stable blocker identity");
+assert(/probeHostCapabilities/.test(hostCapabilitySource)&&/(?:fs\.renameSync|renameWithRetry)/.test(hostCapabilitySource)&&/host-capability/.test(hostCapabilitySource),"host capability probe must verify write/rename and emit a stable blocker identity");
 assert(/probeHostCapabilities/.test(preflightSource)&&/shared production state writable\+lockable/.test(preflightSource),"startup preflight must catch shared-state ACL blockers before provider fan-out");
 assert(/probeHostCapabilities/.test(reviewSource)&&/quota-state-unavailable/.test(reviewSource),"S15 must use the same single host capability contract");
 assert(/assertNoActiveBuildDelegation/.test(preflightSource)&&/process\.argv\.includes\("--final"\)/.test(preflightSource),"final preflight must refuse an active temporary build delegation");

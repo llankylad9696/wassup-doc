@@ -4,6 +4,7 @@ import path from "node:path";
 import { once } from "node:events";
 import sharp from "sharp";
 import { hyperframesBrowserLaunchArgs, resolveHyperframesBinaries } from "./hyperframes_binaries.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 const ROOT = path.resolve(process.cwd());
 const MAX_TRIANGLES = 300_000;
@@ -230,7 +231,7 @@ export async function renderTurntableContactSheet({
     const metadata = await sharp(temporary).metadata();
     if (metadata.width !== width || metadata.height !== height) throw typedError("MODEL3D_CONTACT_DIMENSIONS_INVALID", `contact sheet dimensions ${metadata.width}x${metadata.height} do not match ${width}x${height}`);
     fs.rmSync(target, { force: true });
-    fs.renameSync(temporary, target);
+    renameWithRetry(temporary, target, {removeSourceOnFailure: true});
     return { file: target, width, height, angles: count, columns: cols, triangles: state.triangles, maxTextureDimension: state.maxTextureDimension, browser: browser.source };
   } catch (error) {
     fs.rmSync(temporary, { force: true });

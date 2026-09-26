@@ -12,9 +12,11 @@ import { sweepExpiredProviderSearchCache } from "./provider_clients.mjs";
 import { resolveEngineRoot } from "./env.mjs";
 import { checkHyperFramesRegistry, inspectHyperFramesRegistryWatch } from "./hyperframes_registry_watch.mjs";
 import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./capability_lease.mjs";
+import {renameWithRetry} from "./files.mjs";
+import {jobWorkOrderFile} from "./job_store.mjs";
 
 const readJson=(file,fallback=null)=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return fallback;}};
-const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`);fs.renameSync(temp,file);};
+const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`);renameWithRetry(temp,file,{removeSourceOnFailure:true});};
 const shaFile=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const ageSeconds=(value,now)=>{const parsed=Date.parse(value||0);return Number.isFinite(parsed)?Math.max(0,(now.getTime()-parsed)/1000):Number.POSITIVE_INFINITY;};
 
@@ -41,6 +43,13 @@ function hyperframes(root,args){
   // mid-transfer on 2026-09-26 and blocked preflight); other subcommands keep the short bound.
   const timeout=args[0]==="skills"&&args[1]==="update"?600000:180000;
   return spawnSync(process.execPath,[cli.bin,...args],{cwd,shell:false,encoding:"utf8",timeout,maxBuffer:32*1024*1024,stdio:["ignore","pipe","pipe"]});
+}
+
+const RETRYABLE_SKILLS_TRANSPORT_CODES=new Set(["ETIMEDOUT","ECONNRESET","ECONNREFUSED","EHOSTUNREACH","ENETUNREACH","EAI_AGAIN"]);
+function retryableSkillsUpdateFailure(result){
+  if(RETRYABLE_SKILLS_TRANSPORT_CODES.has(result?.error?.code))return true;
+  if(result?.status===null&&Boolean(result?.signal))return true;
+  return result?.status!==0&&/network (?:timeout|unreachable)|connection reset|connection refused|temporary failure in name resolution|could not resolve host|timed out/i.test(`${result?.stderr||""}\n${result?.stdout||""}`);
 }
 
 function firstEmbeddedJson(raw){
@@ -76,18 +85,21 @@ function activeBatchHashes(root){
   const jobsRoot=path.join(root,"production","jobs");
   if(!fs.existsSync(jobsRoot))return hashes;
   let jobEntries=[];
-  try{jobEntries=fs.readdirSync(jobsRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,64);}catch{return hashes;}
+  try{jobEntries=fs.readdirSync(jobsRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name));}catch{return hashes;}
   for(const entry of jobEntries){
     const job=readJson(path.join(jobsRoot,entry.name,"job.json"));
+    if(!job?.jobId)continue;
     const status=String(job?.state?.status||"").toLowerCase();
     if(!["running","claimed","active","in-progress","in_progress"].includes(status))continue;
-    const orders=readJson(path.join(jobsRoot,entry.name,"work_orders.json"));
+    const orders=readJson(jobWorkOrderFile(root,job.jobId));
     for(const order of Object.values(orders?.orders||{})){
       if(order?.claimedBy||["running","claimed","active","in-progress","in_progress"].includes(String(order?.status||"").toLowerCase()))add(order.batchHash);
     }
   }
   return hashes;
 }
+
+export {activeBatchHashes};
 
 // REVIEW CACHE MAINTENANCE (2026-08-23): materialized source/review objects are disposable
 // derivatives, not S15 evidence. Keep cleanup at the batch-directory boundary so a stale
@@ -198,9 +210,8 @@ export function skillsRefreshFailureWithinGrace({stamp,now=new Date(),graceHours
 export function refreshSkills({root=process.cwd(),runHyperframes=hyperframes,syncRoots=syncRequiredSkillRoots}={}){
   const before=inspectSkills({root,runHyperframes});
   if(!before.stale)return{refreshed:false,before,after:before,syncedRoots:[]};
-  // One retry: the update is a network clone, and a transient transfer failure must not block production.
   let update=runHyperframes(root,["skills","update","--json"]);
-  if(update.status!==0)update=runHyperframes(root,["skills","update","--json"]);
+  if(update.status!==0&&retryableSkillsUpdateFailure(update))update=runHyperframes(root,["skills","update","--json"]);
   if(update.status!==0)throw new Error(`HyperFrames skills update failed: ${(update.stderr||update.stdout||`exit ${update.status}`).trim().slice(-600)}`);
   const updated=parseJsonStdout(update,"HyperFrames skills update"), sourceLocation=updated.location||before.location||null, syncedRoots=syncRoots({sourceLocation});
   const after=inspectSkills({root,runHyperframes});

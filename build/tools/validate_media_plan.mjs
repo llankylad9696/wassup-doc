@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import {flagValue} from "./lib/files.mjs";
 import { pathToFileURL } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {flattenedQueries, validateSearchPasses, apiTiers, sourcingTierOrder} from "./lib/sourcing_policy.mjs";
@@ -9,7 +10,7 @@ import {loadChannelStandards, evaluateVisualStandards} from "./lib/channel_stand
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
-const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : ""; };
+const value = flag => flagValue(args, flag);
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const REGISTRY = path.join(ROOT, "build", "config", "provider_registry.json");
 const API_TIERS = apiTiers(ROOT);

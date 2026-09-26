@@ -33,6 +33,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {flagValue} from "./lib/files.mjs";
 import { dominantStyleProfile } from "./lib/channel_framing.mjs";
 import { readItemStructure, legacyItemNumbers, ItemStructureError } from "./lib/item_structure.mjs";
 import {
@@ -49,7 +50,7 @@ import { chooseAdaptiveTransition } from "./lib/adaptive_contract.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
-const value = (flag, fallback) => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : fallback; };
+const value = (flag, fallback) => flagValue(args, flag, fallback);
 const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 
 const censusPath = path.resolve(ROOT, value("--census", "build/storyboard/media_census.json"));

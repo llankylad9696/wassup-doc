@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
 import {Readable, Transform} from "node:stream";
 import {pipeline} from "node:stream/promises";
+import {renameWithRetry} from "./files.mjs";
 
 const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
@@ -56,7 +57,7 @@ export async function ensureYtDlp(root,{fetchImpl=globalThis.fetch,...options}={
     if(actual!==spec.sha256)throw new Error(`yt-dlp checksum mismatch (${actual} != ${spec.sha256})`);
     if(process.platform!=="win32")fs.chmodSync(temporary,0o755);
     fs.rmSync(spec.executable,{force:true});
-    fs.renameSync(temporary,spec.executable);
+    renameWithRetry(temporary,spec.executable,{removeSourceOnFailure:true});
   }finally{
     clearTimeout(timer);
     fs.rmSync(temporary,{force:true});
@@ -78,10 +79,13 @@ function officialReleaseAsset(release,name){
   return {...asset,url:expected};
 }
 
-async function fetchText(fetchImpl,url,headers={}){
-  const response=await fetchImpl(url,{headers:{accept:"application/vnd.github+json",...headers},redirect:"follow"});
-  if(!response.ok)throw new Error("official yt-dlp metadata returned HTTP "+response.status);
-  return response.text();
+async function fetchText(fetchImpl,url,headers={},timeoutMs=120_000){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+    const response=await fetchImpl(url,{headers:{accept:"application/vnd.github+json",...headers},redirect:"follow",signal:controller.signal});
+    if(!response.ok)throw new Error("official yt-dlp metadata returned HTTP "+response.status);
+    return await response.text();
+  }finally{clearTimeout(timer);}
 }
 
 export function parseYtDlpSha256Sums(text){
@@ -108,14 +112,18 @@ export async function resolveLatestYtDlpRelease({fetchImpl=globalThis.fetch,vers
   return {version:tag,releaseUrl:doc.html_url,executable:{...executable,sha256:checksum},checksums:sums};
 }
 
-async function downloadBounded(fetchImpl,url,file,maxBytes){
-  const response=await fetchImpl(url,{redirect:"follow"});
-  if(!response.ok||!response.body)throw new Error("official yt-dlp download returned HTTP "+response.status);
+async function downloadBounded(fetchImpl,url,file,maxBytes,timeoutMs=600_000){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+  let response;
+  try{response=await fetchImpl(url,{redirect:"follow",signal:controller.signal});}
+  catch(error){clearTimeout(timer);throw error;}
+  if(!response.ok||!response.body){clearTimeout(timer);throw new Error("official yt-dlp download returned HTTP "+response.status);}
   const declared=Number(response.headers?.get?.("content-length")||0);
-  if(declared>maxBytes)throw new Error("official yt-dlp asset exceeds "+maxBytes+" bytes");
+  if(declared>maxBytes){clearTimeout(timer);throw new Error("official yt-dlp asset exceeds "+maxBytes+" bytes");}
   let bytes=0;
   const bound=new Transform({transform(chunk,_encoding,callback){bytes+=chunk.length;if(bytes>maxBytes)callback(new Error("official yt-dlp asset exceeds "+maxBytes+" bytes"));else callback(null,chunk);}});
-  await pipeline(Readable.fromWeb(response.body),bound,fs.createWriteStream(file,{flags:"wx"}));
+  try{await pipeline(Readable.fromWeb(response.body),bound,fs.createWriteStream(file,{flags:"wx"}));}
+  finally{clearTimeout(timer);}
   return bytes;
 }
 
@@ -137,7 +145,7 @@ function writeActiveRelease(root,release){
   fs.mkdirSync(path.dirname(file),{recursive:true});
   const temporary=file+"."+process.pid+".tmp";
   fs.writeFileSync(temporary,JSON.stringify({schemaVersion:1,version:release.version,sha256:release.executable.sha256,url:release.executable.url,file:"yt-dlp.exe",releaseUrl:release.releaseUrl,updatedAt:new Date().toISOString()},null,2)+"\n");
-  fs.renameSync(temporary,file);
+  renameWithRetry(temporary,file,{removeSourceOnFailure:true});
 }
 
 export async function updateYtDlp(root,{
@@ -165,7 +173,7 @@ export async function updateYtDlp(root,{
       fs.copyFileSync(executable,previous,fs.constants.COPYFILE_EXCL);
     }
     try{
-      fs.renameSync(temporary,executable);
+      renameWithRetry(temporary,executable,{removeSourceOnFailure:true});
       const installedSmoke=smokeImpl(executable,{version:release.version,smokeUrl,spawn:runner});
       if(!installedSmoke.ok)throw new Error("installed yt-dlp failed smoke at "+installedSmoke.stage+": "+(installedSmoke.error||"unknown"));
       writeActiveRelease(root,release);

@@ -6,8 +6,9 @@ import crypto from "node:crypto";
 import { createReviewPacket, runModelTask } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { resolveLaneEpisodeAuthority } from "./lib/episode_arbitration.mjs";
+import {flagValue} from "./lib/files.mjs";
 
-const args=process.argv.slice(2), value=n=>{const i=args.indexOf(n);return i<0?null:args[i+1]}, taskFile=value("--task"), output=value("--output");
+const args=process.argv.slice(2), value=n=>flagValue(args,n,null), taskFile=value("--task"), output=value("--output");
 if(!taskFile||!output) throw new Error("episode_worker_bridge requires --task and --output");
 const task=JSON.parse(fs.readFileSync(taskFile,"utf8"));
 const root=process.cwd(), workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"),"utf8"));

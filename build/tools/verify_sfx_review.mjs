@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import {readJson,writeJson,sha256File,timestamp} from "./lib/files.mjs";
+import {readJson,writeJson,sha256File,timestamp,flagValue} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {
   sfxGenerationContractSha256,
@@ -12,7 +12,7 @@ import {
 
 const ROOT=process.cwd();
 const args=process.argv.slice(2);
-const value=flag=>{const index=args.indexOf(flag);return index>=0?args[index+1]:"";};
+const value=flag=>flagValue(args,flag);
 const manifestFile=path.resolve(ROOT,value("--manifest")||"assets/audio/sfx/generated_sfx_manifest.json");
 const reviewArg=value("--review");
 const reviewFile=reviewArg?path.resolve(ROOT,reviewArg):"";

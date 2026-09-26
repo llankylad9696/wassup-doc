@@ -14,6 +14,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
+import {extractAsrText} from "./lib/job_revision.mjs";
 verifyGateIntegrity("audit_crossref.mjs");
 
 const ROOT = process.cwd();
@@ -57,7 +58,7 @@ let transcriptPath;
 try { transcriptPath = resolveTranscript(ROOT, EP).path; }
 catch (error) { console.error(`FAIL: ${error.message}`); process.exit(2); }
 const transcript = JSON.parse(fs.readFileSync(transcriptPath, "utf8"));
-const transcriptText = (transcript.segments || []).map(s => s.text).join(" ");
+const transcriptText = extractAsrText(transcript);
 
 const sourceNumbers = new Set([...extractNumbers(scriptText), ...extractNumbers(transcriptText)]);
 // Also index the sources NUMERICALLY. String equality alone treats "1.5" and "1.50" (or "0.5"

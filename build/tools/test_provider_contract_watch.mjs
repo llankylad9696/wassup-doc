@@ -22,8 +22,10 @@ assert.equal(validateCanaryShape({results: []}, {assertions: [{path: "results", 
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-"));
 const write = (file, value) => { const target = path.join(root, file); fs.mkdirSync(path.dirname(target), {recursive: true}); fs.writeFileSync(target, `${JSON.stringify(value)}\n`); };
-write("build/config/provider_contracts.json", {schemaVersion: 1, providers: {fixture: {endpoint: "https://fixture.test/v1", officialDocs: ["https://fixture.test/docs"], auth: "none"}}});
-write("build/config/provider_docs_audit.json", {schemaVersion: 1, providers: {fixture: {docs: ["https://fixture.test/docs"], rules: ["rights remain CC0"]}}});
+const trackedContracts = {schemaVersion: 1, providers: {fixture: {endpoint: "https://fixture.test/v1", officialDocs: ["https://fixture.test/docs"], auth: "none"}}};
+const trackedAudit = {schemaVersion: 1, providers: {fixture: {docs: ["https://fixture.test/docs"], rules: ["rights remain CC0"]}}};
+write("build/config/provider_contracts.json", trackedContracts);
+write("build/config/provider_docs_audit.json", trackedAudit);
 const response = await runProviderContractWatch({
   root,
   now: new Date("2026-09-24T00:00:00Z"),
@@ -31,7 +33,7 @@ const response = await runProviderContractWatch({
   requestJson: async () => ({results: []}),
 });
 assert.ok(response.providers.length >= 1);
-const fixtureSpecPath = path.join(root, "build/config/provider_specs/fixture.json");
+const fixtureSpecPath = path.join(root, "build/runtime/provider_specs/snapshots/fixture.json");
 const fixtureSpecBytes = fs.readFileSync(fixtureSpecPath, "utf8");
 assert.equal(JSON.parse(fixtureSpecBytes).fetchedAt, undefined, "volatile fetch times stay out of the tracked provider specification");
 const fixtureRuntimeSpecPath = path.join(root, "build/runtime/provider_specs/fixture.json");
@@ -40,9 +42,11 @@ const auditBytesBeforeRerun = fs.readFileSync(path.join(root, "build/config/prov
 await runProviderContractWatch({root, now: new Date("2026-09-25T00:00:00Z"), fetchImpl: async () => new Response(JSON.stringify({endpoint: "/v2", optional: true}), {status: 200, headers: {"content-type": "application/json"}}), requestJson: async () => ({results: []})});
 assert.equal(fs.readFileSync(fixtureSpecPath, "utf8"), fixtureSpecBytes, "an unchanged provider spec does not churn when only fetchedAt changes");
 assert.equal(fs.readFileSync(path.join(root, "build/config/provider_docs_audit.json"), "utf8"), auditBytesBeforeRerun, "a re-run with no contract change leaves the pinned audit byte-identical");
-assert.equal(JSON.parse(fs.readFileSync(path.join(root, "build/runtime/maintenance/provider_contract_observations.json"), "utf8")).providers.fixture.verifiedAt, "2026-09-25T00:00:00.000Z", "verification time advances in the runtime observations sidecar");
+assert.equal(JSON.parse(fs.readFileSync(path.join(root, "build/runtime/maintenance/provider_contract_observations.json"), "utf8")).providers.fixture.checkedAt, "2026-09-25T00:00:00.000Z", "verification time advances in the runtime observations sidecar");
 assert.equal(JSON.parse(fs.readFileSync(fixtureRuntimeSpecPath, "utf8")).fetchedAt, "2026-09-25T00:00:00.000Z", "runtime freshness metadata advances independently");
-assert.ok(JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_docs_audit.json"))).providers.fixture.docsUrls);
+assert.deepEqual(fs.readFileSync(path.join(root, "build/config/provider_docs_audit.json"), "utf8"), `${JSON.stringify(trackedAudit)}\n`, "provider watch does not stamp the approved docs audit");
+assert.deepEqual(fs.readFileSync(path.join(root, "build/config/provider_contracts.json"), "utf8"), `${JSON.stringify(trackedContracts)}\n`, "provider watch does not change the approved provider contract");
+assert.equal(fs.existsSync(path.join(root, "build/config/provider_specs/fixture.json")), false, "runtime spec snapshots never appear under pinned config");
 
 const writeAt = (caseRoot, file, value) => {
   const target = path.join(caseRoot, file);
@@ -56,7 +60,7 @@ const fixtureAudit = canary => ({schemaVersion: 1, providers: {fixture: {
 const fixtureContract = endpoint => ({schemaVersion: 1, providers: {fixture: {
   endpoint, officialDocs: ["https://fixture.test/docs"], auth: "none", rightsPolicy: "CC0",
 }}});
-const seedSources = (caseRoot, sources) => writeAt(caseRoot, "build/config/provider_specs/fixture.json", {schemaVersion: 2, provider: "fixture", sources});
+const seedSources = (caseRoot, sources) => writeAt(caseRoot, "build/runtime/provider_specs/snapshots/fixture.json", {schemaVersion: 2, provider: "fixture", sources});
 const canary = {request: {method: "GET", url: "https://fixture.test/canary"}, assertions: [{path: "results", type: "array"}]};
 
 const applyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-apply-"));
@@ -73,8 +77,10 @@ const appliedReport = await runProviderContractWatch({root: applyRoot, now: new 
 }, requestJson: async () => ({results: []})});
 const appliedFixture = appliedReport.providers.find(row => row.provider === "fixture");
 assert.deepEqual(fetchedUrls.filter(url => /fixture\.test\/(spec|changelog)$/.test(url)).sort(), ["https://fixture.test/changelog", "https://fixture.test/spec"]);
-assert.deepEqual(appliedFixture.autoApplied, ["endpoint"]);
-assert.equal(JSON.parse(fs.readFileSync(path.join(applyRoot, "build/config/provider_contracts.json"))).providers.fixture.endpoint, "/v2");
+assert.deepEqual(appliedFixture.autoApplied, []);
+assert.equal(JSON.parse(fs.readFileSync(path.join(applyRoot, "build/config/provider_contracts.json"))).providers.fixture.endpoint, "/v1", "observed endpoint changes remain recommendations until reviewed config is updated");
+assert.equal(JSON.parse(fs.readFileSync(path.join(applyRoot, "build/runtime/maintenance/provider_contract_observations.json"))).providers.fixture.changes[0].path, "endpoint");
+assert.equal(fs.existsSync(path.join(applyRoot, "plan/orders/auto/2026-09-24-fixture.md")), false, "provider watch leaves repair order generation in runtime diagnostics");
 
 const revertRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-revert-"));
 writeAt(revertRoot, "build/config/provider_contracts.json", fixtureContract("/v1"));
@@ -86,9 +92,9 @@ const revertedReport = await runProviderContractWatch({root: revertRoot, now: ne
   return fixtureCanaryCalls === 1 ? {results: []} : {wrong: []};
 }});
 const revertedFixture = revertedReport.providers.find(row => row.provider === "fixture");
-assert.deepEqual(revertedFixture.autoApplyReverted, ["endpoint"]);
-assert.equal(revertedFixture.type, "breaking");
-assert.equal(revertedFixture.degraded, true);
+assert.deepEqual(revertedFixture.autoApplyReverted, []);
+assert.equal(revertedFixture.type, "config-fixable");
+assert.equal(revertedFixture.degraded, false, "a passing API canary keeps the current route available while its documentation diff is reviewed");
 assert.equal(JSON.parse(fs.readFileSync(path.join(revertRoot, "build/config/provider_contracts.json"))).providers.fixture.endpoint, "/v1");
 
 {
@@ -101,21 +107,23 @@ assert.equal(JSON.parse(fs.readFileSync(path.join(revertRoot, "build/config/prov
   const before = ["provider_contracts.json", "provider_docs_audit.json"].map(name => fs.readFileSync(path.join(channelRoot, "build/config", name), "utf8"));
   await runProviderContractWatch({root: channelRoot, now: new Date("2026-09-24T00:00:00Z"), fetchImpl: async () => new Response(JSON.stringify({required: "changed"}), {status: 200, headers: {"content-type": "application/json"}}), requestJson: async () => ({results: []})});
   assert.deepEqual(["provider_contracts.json", "provider_docs_audit.json"].map(name => fs.readFileSync(path.join(channelRoot, "build/config", name), "utf8")), before, "a channel's tracked provider config is untouched by its watch");
-  assert.ok(fs.existsSync(path.join(channelRoot, "build/runtime/provider_watch/proposed/provider_docs_audit.json")), "the channel's audit update is written as a runtime proposal");
+  assert.ok(fs.existsSync(path.join(channelRoot, "build/runtime/maintenance/provider_contract_observations.json")), "the channel's watch records its findings as runtime observations");
   fs.rmSync(channelRoot, {recursive: true, force: true}); fs.rmSync(engineDir, {recursive: true, force: true});
 }
 const breakingRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-breaking-"));
 writeAt(breakingRoot, "build/config/provider_contracts.json", {schemaVersion: 1, providers: {breaking: {endpoint: "https://fixture.test/v1", auth: "none"}}});
 writeAt(breakingRoot, "build/config/provider_docs_audit.json", {schemaVersion: 1, providers: {breaking: {specUrl: "https://breaking.test/spec", canary}}});
 seedSources(breakingRoot, []);
-const breakingReport = await runProviderContractWatch({root: breakingRoot, now: new Date("2026-09-24T00:00:00Z"), fetchImpl: async () => new Response(JSON.stringify({required: "changed"}), {status: 200, headers: {"content-type": "application/json"}}), requestJson: async () => ({results: []})});
+const breakingReport = await runProviderContractWatch({root: breakingRoot, providerIds:["breaking"], now: new Date("2026-09-24T00:00:00Z"), fetchImpl: async () => new Response(JSON.stringify({required: "changed"}), {status: 200, headers: {"content-type": "application/json"}}), requestJson: async () => ({results: []})});
 const breakingFixture = breakingReport.providers.find(row => row.provider === "breaking");
 assert.equal(breakingFixture.type, "compatible-change", "a first observation is a baseline, not a fabricated breaking change");
 writeAt(breakingRoot, "build/config/provider_specs/breaking.json", {schemaVersion: 2, provider: "breaking", sources: [{url: "https://breaking.test/spec", kind: "spec", contentHash: "old", snapshot: {required: "old"}}]});
-const breakingSecond = await runProviderContractWatch({root: breakingRoot, now: new Date("2026-09-24T00:00:00Z"), fetchImpl: async () => new Response(JSON.stringify({required: "changed"}), {status: 200, headers: {"content-type": "application/json"}}), requestJson: async () => ({results: []})});
+writeAt(breakingRoot, "build/runtime/provider_specs/snapshots/breaking.json", {schemaVersion: 2, provider: "breaking", sources: [{url: "https://breaking.test/spec", kind: "spec", contentHash: "old", snapshot: {required: "old"}}]});
+const breakingSecond = await runProviderContractWatch({root: breakingRoot, providerIds:["breaking"], now: new Date("2026-09-24T00:00:00Z"), fetchImpl: async () => new Response(JSON.stringify({required: "changed"}), {status: 200, headers: {"content-type": "application/json"}}), requestJson: async () => ({results: []})});
 const breakingSecondFixture = breakingSecond.providers.find(row => row.provider === "breaking");
 assert.equal(breakingSecondFixture.type, "breaking");
-assert.equal(fs.existsSync(path.join(breakingRoot, "plan/orders/auto/2026-09-24-breaking.md")), true);
+assert.equal(fs.existsSync(path.join(breakingRoot, "plan/orders/auto/2026-09-24-breaking.md")), false);
+assert.equal(JSON.parse(fs.readFileSync(path.join(breakingRoot, "build/runtime/maintenance/provider_repair_orders.json"))).orders[0].provider, "breaking");
 
 const blockedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-blocked-"));
 writeAt(blockedRoot, "build/config/provider_contracts.json", {schemaVersion: 1, providers: {blocked: {endpoint: "https://blocked.test/v1", auth: "none"}}});
@@ -124,11 +132,14 @@ const blockedReport = await runProviderContractWatch({root: blockedRoot, now: ne
 const blockedFixture = blockedReport.providers.find(row => row.provider === "blocked");
 assert.equal(blockedFixture.type, "docs-blocked-canary-passed", "a bot-challenged docs page with a passing live canary is not a provider fault");
 assert.equal(blockedFixture.degraded, false);
-assert.equal(JSON.parse(fs.readFileSync(path.join(blockedRoot, "build/config/provider_docs_audit.json"))).providers.blocked.status, "healthy");
+const blockedAuditBytes=fs.readFileSync(path.join(blockedRoot, "build/config/provider_docs_audit.json"),"utf8");
+assert.equal(blockedAuditBytes, `${JSON.stringify({schemaVersion:1,providers:{blocked:{specUrl:"https://blocked.test/spec",canary}}})}\n`, "a canary result does not rewrite approved audit data");
+assert.equal(JSON.parse(fs.readFileSync(path.join(blockedRoot, "build/runtime/maintenance/provider_contract_observations.json"))).providers.blocked.degraded, false);
 const blockedFailing = await runProviderContractWatch({root: blockedRoot, now: new Date("2026-09-24T00:00:00Z"), fetchImpl: async () => new Response("<html>Just a moment...</html>", {status: 403, headers: {"content-type": "text/html"}}), requestJson: async () => ({unexpected: true})});
 const blockedFailingRow = blockedFailing.providers.find(row => row.provider === "blocked");
 assert.equal(blockedFailingRow.degraded, true, "blocked docs without a passing canary stays degraded");
-assert.equal(JSON.parse(fs.readFileSync(path.join(blockedRoot, "build/config/provider_docs_audit.json"))).providers.blocked.status, "degraded");
+assert.equal(fs.readFileSync(path.join(blockedRoot, "build/config/provider_docs_audit.json"),"utf8"),blockedAuditBytes);
+assert.equal(JSON.parse(fs.readFileSync(path.join(blockedRoot, "build/runtime/maintenance/provider_contract_observations.json"))).providers.blocked.degraded, true);
 
 const locCooldownRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-loc-cooldown-"));
 writeAt(locCooldownRoot, "build/config/provider_contracts.json", {schemaVersion: 1, providers: {loc: {endpoint: "https://www.loc.gov/photos/", auth: "none"}}});
@@ -157,7 +168,8 @@ assert.equal(locCooldownRow.degraded, false, "a documented transient throttle do
 assert.equal(locCooldownRow.canary.status, "cooldown");
 assert.equal(locCooldownRow.cooldown.reason, "http-429");
 assert.equal(Date.parse(locCooldownRow.until), Date.parse("2026-09-24T00:00:00Z") + 60 * 60 * 1000);
-assert.equal(JSON.parse(fs.readFileSync(path.join(locCooldownRoot, "build/config/provider_docs_audit.json"))).providers.loc.status, "cooldown");
+assert.equal(JSON.parse(fs.readFileSync(path.join(locCooldownRoot, "build/config/provider_docs_audit.json"))).providers.loc.canary.request.url, JSON.parse(fs.readFileSync(path.join(locCooldownRoot, "build/config/provider_docs_audit.json"))).providers.loc.canary.request.url, "cooldown observation leaves the configured canary unchanged");
+assert.equal(JSON.parse(fs.readFileSync(path.join(locCooldownRoot, "build/runtime/maintenance/provider_contract_observations.json"))).providers.loc.status, "cooldown");
 assert.equal(locCooldownReport.cooldowns.some(row => row.provider === "loc"), true);
 fs.rmSync(locCooldownRoot, {recursive: true, force: true});
 

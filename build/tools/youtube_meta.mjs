@@ -13,6 +13,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import { transcriptCandidates } from "./lib/transcript_path.mjs";
 import { collectStoryboardClipUse } from "./lib/clip_credit_binding.mjs";
 import { buildSourcesCreditsSection, writeDisputePacket } from "./lib/clip_credits.mjs";
+import {flagValue,renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("youtube_meta.mjs");
 
 const ROOT = process.cwd();
@@ -115,7 +116,7 @@ fs.writeFileSync(path.join(BASE, "YOUTUBE.md"),
 console.log(`YOUTUBE.md written (${lines.length} chapters, total ${hhmmss(t)})`);
 
 // SRT from the attested AssemblyAI transcript
-const tPathArg = argv.includes("--transcript") ? argv[argv.indexOf("--transcript") + 1] : null;
+const tPathArg = flagValue(argv, "--transcript", null);
 // CANDIDATE SELECTION vs ATTESTATION (2026-08-06). This used to take the FIRST candidate path that
 // merely EXISTS and then hard-fail if it did not attest engine=assemblyai-v2 -- so a stale
 // non-AssemblyAI file earlier in the list (e.g. a leftover build/th_audio.wav.json from the retired
@@ -172,7 +173,7 @@ const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest
 if(!fs.existsSync(finalFile)||!fs.existsSync(youtubeFile)||!fs.existsSync(srtFile)){console.error("HARD FAIL: final MP4, YOUTUBE.md, and SRT must all exist before packaging can pass");process.exit(1);}
 const disputeJsonFile=path.join(disputePacket.directory,"dispute_packet.json"),disputeMarkdownFile=path.join(disputePacket.directory,"dispute_packet.md");
 const pass={schemaVersion:1,episode:EP,finalSha256:sha(finalFile),transcript:path.relative(ROOT,tPath),transcriptSha256:sha(tPath),youtubeSha256:sha(youtubeFile),srtSha256:sha(srtFile),disputePacket:{json:{path:path.relative(ROOT,disputeJsonFile).replaceAll("\\","/"),sha256:sha(disputeJsonFile)},markdown:{path:path.relative(ROOT,disputeMarkdownFile).replaceAll("\\","/"),sha256:sha(disputeMarkdownFile)},clipCount:disputePacket.json.clips.length},createdAt:new Date().toISOString()};
-const passFile=path.join(ROOT,"build","youtube_meta_pass.json"),passTemp=`${passFile}.${process.pid}.tmp`;fs.writeFileSync(passTemp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});fs.renameSync(passTemp,passFile);
+const passFile=path.join(ROOT,"build","youtube_meta_pass.json"),passTemp=`${passFile}.${process.pid}.tmp`;fs.writeFileSync(passTemp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});renameWithRetry(passTemp,passFile,{removeSourceOnFailure:true});
 // auto-record in pipeline state and fail if the state write itself fails
 const stateResult=spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "state.mjs"),
   "step", `ytmeta ${EP}`, "--status", "done", "--auto"],

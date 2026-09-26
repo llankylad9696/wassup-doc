@@ -10,8 +10,9 @@ import {validateSpokenText} from "./lib/spoken_text.mjs";
 import {validateScriptStructure} from "./lib/claims_schema.mjs";
 import {loadChannelStandards, evaluateScriptStandards, auditScriptSimilarity} from "./lib/channel_standards.mjs";
 import {validateCurrentInputBinding} from "./lib/episode_intake.mjs";
-import {anchorTokens, promiseBindsToTitle} from "./lib/director_structure.mjs";
-import {jobStoreDirectory} from "./lib/job_store.mjs";
+import {anchorTokens, narrationAnchors, promiseBindsToTitle} from "./lib/director_structure.mjs";
+import {jobStructureFile} from "./lib/job_store.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 
 const PLACEHOLDER_RE = /\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
 const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "pronunciations.json"];
@@ -57,18 +58,8 @@ function structureDeclarationPath({root, episode, profile = null} = {}) {
     if (fs.existsSync(reservationFile)) {
       const reservation = readJson(reservationFile), jobId = String(reservation.jobId || "");
       if (jobId && !/[\\/:]/.test(jobId) && jobId !== "." && jobId !== "..") {
-        const jobDir = jobStoreDirectory(root, jobId), jobFile = path.join(jobDir, "job.json");
-        if (fs.existsSync(jobFile)) {
-          const job = readJson(jobFile), declared = job.inputs?.structure || job.inputs?.structureFile;
-          if (declared) {
-            const normalized = String(declared).trim().replaceAll("\\", "/");
-            if (!normalized || path.isAbsolute(normalized) || normalized.includes(":") || normalized.split("/").some(part => !part || part === "." || part === "..")) throw new Error("job.inputs.structure must be a safe path inside its job directory");
-            const absolute = path.resolve(jobDir, normalized);
-            if (!absolute.startsWith(`${path.resolve(jobDir)}${path.sep}`)) throw new Error("job structure declaration escapes its job directory");
-            if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) throw new Error(`job structure declaration is missing: ${normalized}`);
-            source = path.relative(root, absolute).replaceAll("\\", "/");
-          }
-        }
+        const absolute = jobStructureFile(root, episode, jobId);
+        if (absolute) source = path.relative(root, absolute).replaceAll("\\", "/");
       }
     }
   }
@@ -79,7 +70,7 @@ function structureDeclarationPath({root, episode, profile = null} = {}) {
 }
 
 function exactAnchorBeat(beats, anchor, label) {
-  const tokens = value => String(value || "").toLocaleLowerCase("en-GB").replace(/[’]/g, "'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || [];
+  const tokens = anchorTokens;
   const wanted = tokens(anchor);
   if (!wanted.length) throw new Error(`director structure ${label} anchor is empty`);
   const matches = [];
@@ -98,23 +89,24 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
   const file = path.join(root, declarationPath), declaration = readJson(file);
   const beats = Array.isArray(beatsDoc?.beats) ? beatsDoc.beats : [];
   if (!beats.length || !declaration?.hook || !declaration?.firstMechanismPayoff?.anchor || !Array.isArray(declaration.rehooks) || !Array.isArray(declaration.openLoops)) throw new Error(`director structure declaration has an invalid shape: ${declarationPath}`);
-  const contradictionBeat = exactAnchorBeat(beats, declaration.hook.physicalContradictionPhrase, "hook physical contradiction");
-  const stakeBeat = exactAnchorBeat(beats, declaration.hook.stakePhrase, "hook stake");
+  const anchors = Object.fromEntries(narrationAnchors(declaration).map(([label, anchor]) => [label, exactAnchorBeat(beats, anchor, label)]));
+  const contradictionBeat = anchors["hook physical contradiction"];
+  const stakeBeat = anchors["hook stake"];
   if (contradictionBeat.id !== stakeBeat.id) throw new Error("director structure hook contradiction and stake bind to different authored beats");
   const hookBeat = contradictionBeat;
   const promiseToTitle = promiseBindsToTitle(declaration);
   if (promiseToTitle && !anchorTokens(declaration.hook.promisePhrase).length) throw new Error("director structure title-bound hook promise phrase is empty");
-  const promiseBeat = promiseToTitle ? {id: null} : exactAnchorBeat(beats, declaration.hook.promisePhrase, "hook promise");
-  const payoff = exactAnchorBeat(beats, declaration.firstMechanismPayoff.anchor, "first mechanism payoff");
-  const rehooks = declaration.rehooks.map((row, index) => ({anchor: row.anchor, beatId: exactAnchorBeat(beats, row.anchor, `re-hook ${index + 1}`).id}));
+  const promiseBeat = promiseToTitle ? {id: null} : anchors["hook promise"];
+  const payoff = anchors["first mechanism payoff"];
+  const rehooks = declaration.rehooks.map((row, index) => ({anchor: row.anchor, beatId: anchors[`re-hook ${index + 1}`].id}));
   const openLoops = declaration.openLoops.map((row, index) => ({
     open: row.open,
     payoff: row.payoff,
-    openBeatId: exactAnchorBeat(beats, row.open, `open loop ${index + 1} opening`).id,
-    payoffBeatId: exactAnchorBeat(beats, row.payoff, `open loop ${index + 1} payoff`).id,
+    openBeatId: anchors[`open loop ${index + 1} opening`].id,
+    payoffBeatId: anchors[`open loop ${index + 1} payoff`].id,
   }));
   const priorStandards = beatsDoc.channelStandards || beatsDoc.standards || {}, priorHook = priorStandards.hook || beatsDoc.hook || {};
-  const sameAnchor = (a, b) => JSON.stringify(String(a || "").toLocaleLowerCase("en-GB").replace(/[’]/g, "'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || []) === JSON.stringify(String(b || "").toLocaleLowerCase("en-GB").replace(/[’]/g, "'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || []);
+  const sameAnchor = (a, b) => JSON.stringify(anchorTokens(a)) === JSON.stringify(anchorTokens(b));
   if (priorHook.physicalContradictionPhrase && !sameAnchor(priorHook.physicalContradictionPhrase, declaration.hook.physicalContradictionPhrase)) throw new Error("authored hook contradiction contradicts director structure declaration");
   if (priorHook.stakePhrase && !sameAnchor(priorHook.stakePhrase, declaration.hook.stakePhrase)) throw new Error("authored hook stake contradicts director structure declaration");
   if (priorHook.promisePhrase && !sameAnchor(priorHook.promisePhrase, declaration.hook.promisePhrase)) throw new Error("authored hook promise contradicts director structure declaration");
@@ -225,7 +217,7 @@ export function writeScriptAuthoringManifest({root = process.cwd(), episode} = {
   const output = path.join(root, "scripts", paths.episode, AUTHORING_MANIFEST), temporary = `${output}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.mkdirSync(path.dirname(output), {recursive: true});
   fs.writeFileSync(temporary, `${JSON.stringify(manifest, null, 2)}\n`, {flag: "wx"});
-  fs.renameSync(temporary, output);
+  renameWithRetry(temporary, output, {removeSourceOnFailure: true});
   return manifest;
 }
 
@@ -405,7 +397,7 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
   }
   if(standardsAudit){
     const output=path.join(dir,"standards_preflight.json"),temporary=`${output}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    try{fs.writeFileSync(temporary,`${JSON.stringify(standardsAudit,null,2)}\n`,{flag:"wx"});fs.renameSync(temporary,output);}
+    try{fs.writeFileSync(temporary,`${JSON.stringify(standardsAudit,null,2)}\n`,{flag:"wx"});renameWithRetry(temporary,output,{removeSourceOnFailure:true});}
     catch(error){errors.push(`could not persist channel standards preflight: ${error.message}`);}
   }
   let retention;

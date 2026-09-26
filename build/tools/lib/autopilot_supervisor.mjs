@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import {isDeepStrictEqual} from "node:util";
-import {jobStoreDirectory, jobWorkOrderFile} from "./job_store.mjs";
+import {jobDirectoryForEpisode, jobStructureFile, jobWorkOrderFile, completedJobDirectoryForEpisode} from "./job_store.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {hashPath, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
@@ -1103,11 +1103,13 @@ export function resolveWorkflowInputs(root,inputs,episode) {
     if(!fs.existsSync(reservationFile))return "";
     const reservation=json(reservationFile),jobId=String(reservation.jobId||"");
     if(!jobId||/[\\/:]/.test(jobId)||jobId==="."||jobId==="..")throw new Error("unsafe reserved job id while resolving director structure");
-    const jobDir=jobStoreDirectory(root,jobId),job=json(path.join(jobDir,"job.json")),relative=String(job.inputs?.structure||job.inputs?.structureFile||"").trim().replaceAll("\\","/");
+    const jobDir=jobDirectoryForEpisode(root,episode,jobId),job=json(path.join(jobDir,"job.json"));
+    const pendingRevision=job.state?.pendingRevision, pendingStructure=pendingRevision?.inputs?.structure;
+    const relative=String(pendingStructure || job.inputs?.structure || job.inputs?.structureFile || "").trim().replaceAll("\\","/");
     if(!relative)return "";
     if(path.isAbsolute(relative)||relative.includes(":")||relative.split("/").some(part=>!part||part==="."||part===".."))throw new Error("job structure input must be a safe relative path");
-    const file=path.resolve(jobDir,relative),base=path.resolve(root);
-    if(!file.startsWith(`${path.resolve(jobDir)}${path.sep}`)||!file.startsWith(`${base}${path.sep}`))throw new Error("job structure input escapes the project");
+    const file=jobStructureFile(root,episode,jobId,{revision:typeof pendingStructure==="string"?pendingRevision.revision:null,relativePath:relative}),base=path.resolve(root);
+    if(!file.startsWith(`${base}${path.sep}`))throw new Error("job structure input escapes the project");
     return norm(path.relative(root,file));
   };
   return (inputs||[]).flatMap(value=>{
@@ -1249,7 +1251,7 @@ export function restoreMediaReviewTransportFrontier(root, {episode = null, defer
     fs.mkdirSync(path.dirname(markerFile), {recursive: true});
     const temp = `${markerFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(marker, null, 2)}\n`);
-    fs.renameSync(temp, markerFile);
+    renameWithRetry(temp, markerFile, {removeSourceOnFailure: true});
     return mediaReviewDeferEvidence(root, {episode, batchHash: currentBatchHash});
   } catch { return null; }
 }
@@ -5088,7 +5090,7 @@ export class AutopilotSupervisor {
         const from={revision:Number(job.revision||0),audioSha256:job.sourceHashes?.audio||fileDigest(path.join(dir,job.inputs.audio)),scriptSha256:job.sourceHashes?.script||fileDigest(path.join(dir,job.inputs.script)),sotSha256:job.sourceHashes?.sot||null,structureSha256:job.sourceHashes?.structure||null,transcriptSha256:job.sourceHashes?.transcript||null};
         const priorFingerprints={};
         for(const stage of map.stages||[])try{const fp=computeStageInputFingerprint({root:this.root,episode:job.episode,stage:stage.id,gitHead:this.gitHead});priorFingerprints[stage.id]={sha256:fp.sha256,files:fp.files,declaredInputPaths:fp.declaredInputPaths};}catch{}
-        const atomicCopy=(source,target)=>{fs.mkdirSync(path.dirname(target),{recursive:true});const temp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`;try{fs.copyFileSync(source,temp,fs.constants.COPYFILE_EXCL);if(fileDigest(source)!==fileDigest(temp))throw new Error(`revision staging copy hash mismatch: ${path.relative(dir,target)}`);if(!fs.existsSync(target))fs.renameSync(temp,target);else if(fileDigest(source)!==fileDigest(target))throw new Error(`revision staging hash conflict: ${path.relative(dir,target)}`);}catch(error){try{fs.rmSync(temp,{force:true});}catch{}throw error;}};
+        const atomicCopy=(source,target)=>{fs.mkdirSync(path.dirname(target),{recursive:true});const temp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`;try{fs.copyFileSync(source,temp,fs.constants.COPYFILE_EXCL);if(fileDigest(source)!==fileDigest(temp))throw new Error(`revision staging copy hash mismatch: ${path.relative(dir,target)}`);if(!fs.existsSync(target))renameWithRetry(temp,target);else if(fileDigest(source)!==fileDigest(target))throw new Error(`revision staging hash conflict: ${path.relative(dir,target)}`);}catch(error){try{fs.rmSync(temp,{force:true});}catch{}throw error;}};
         const copyTree=(source,dest)=>{fs.mkdirSync(dest,{recursive:true});for(const child of fs.readdirSync(source,{withFileTypes:true})){if(child.name==="job.json"||child.name==="adoption.json")continue;const src=path.join(source,child.name),target=path.join(dest,child.name);if(child.isSymbolicLink())throw new Error(`revision input contains a symbolic link: ${child.name}`);if(child.isDirectory())copyTree(src,target);else if(child.isFile())atomicCopy(src,target);else throw new Error("revision input contains an unsupported filesystem object");}};
         copyTree(revisionDir,targetRoot);
         if(fileDigest(path.join(revisionDir,"job.json"))!==sourceManifestSha)throw new Error("published revision manifest changed while staging");
@@ -5905,7 +5907,7 @@ export class AutopilotSupervisor {
       } else if (!incomingJob.episode && authority.authority !== "idle") throw new Error("episode-less intake conflicts with current episode authority");
     }
     try {
-      fs.renameSync(source, target);
+      renameWithRetry(source, target);
       return target;
     } catch (error) {
       if (fs.existsSync(target)) return null;
@@ -5995,7 +5997,7 @@ export class AutopilotSupervisor {
         try {
           const archive = `${lease}.released.${owner.instanceId}`;
           if (fs.existsSync(archive)) return false;
-          fs.renameSync(lease, archive);
+          renameWithRetry(lease, archive);
           fs.mkdirSync(lease);
           writeOwner(true);
           return true;
@@ -6456,9 +6458,11 @@ export class AutopilotSupervisor {
       diskBudget = {evictedBytes: 0, error: String(error?.message || error).slice(0, 500)};
     }
     this.persist(dir, job, { status: "completed", completion: {...completion, diskBudget} });
-    const target = path.join(this.paths(policy).completed, path.basename(dir));
+    const target = job.jobId
+      ? completedJobDirectoryForEpisode(this.root, job.episode, job.jobId)
+      : path.join(this.paths(policy).completed, path.basename(dir));
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    if (!fs.existsSync(target)) fs.renameSync(dir, target);
+    if (!fs.existsSync(target)) renameWithRetry(dir, target);
     return { ok: true, completion };
   }
   inspectBoundary() {

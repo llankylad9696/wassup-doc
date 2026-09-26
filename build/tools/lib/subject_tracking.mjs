@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {renameWithRetry} from "./files.mjs";
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.resolve(MODULE_DIR, "..", "track_subject.py");
@@ -121,7 +122,7 @@ function ensureCacheDir(root, cacheDir) {
 function writeJsonAtomic(file, value) {
   const temp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
 }
 
 function readError(result) {

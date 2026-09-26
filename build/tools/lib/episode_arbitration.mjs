@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import {jobStoreDirectory} from "./job_store.mjs";
+import {completedJobDirectoryForEpisode, jobDirectoryForEpisode} from "./job_store.mjs";
 
 // Every stage, resume, autopilot claim, and artifact lane uses this resolver. A
 // unique active job is primary; its reservation and any non-terminal cursor agree.
@@ -39,7 +39,10 @@ function retired(root, episode) {
     }
   }
   if (reservedJobId) for (const base of ["production/jobs", "production/completed"]) {
-    const jobFile = path.join(jobStoreDirectory(root, reservedJobId, {base}), "job.json");
+    const directory = base === "production/jobs"
+      ? jobDirectoryForEpisode(root, episode, reservedJobId)
+      : completedJobDirectoryForEpisode(root, episode, reservedJobId);
+    const jobFile = path.join(directory, "job.json");
     if (!fs.existsSync(jobFile)) continue;
     const job = read(jobFile);
     if (String(job.episode || "").toUpperCase() !== episode) throw new Error(`episode ${episode} reservation job identity mismatch`);

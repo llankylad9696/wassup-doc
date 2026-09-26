@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import {renameWithRetry} from "./files.mjs";
 
 export const RPM_WINDOW_MS = 60 * 1000;
 export const RPD_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -119,7 +120,7 @@ function writeUsageUnlocked(file, doc) {
   fs.writeFileSync(temp, `${JSON.stringify(normalizeDoc(doc), null, 2)}\n`);
   let last;
   for (let attempt = 0; attempt < 6; attempt++) {
-    try { fs.renameSync(temp, file); last = null; break; }
+    try { renameWithRetry(temp, file, {attempts: 6, baseDelayMs: 20, removeSourceOnFailure: true}); last = null; break; }
     catch (error) { last = error; if (!/EPERM|EACCES|EBUSY/i.test(String(error.code || ""))) break; sleepSync(20 * (attempt + 1)); }
   }
   if (last) { try { fs.rmSync(temp, { force: true }); } catch {} throw last; }
@@ -153,7 +154,7 @@ export function writeQuotaBaseline(root, { provider, model, bucketId, baselineAt
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(doc, null, 2)}\n`);
-    fs.renameSync(temp, file);
+    renameWithRetry(temp, file, {removeSourceOnFailure: true});
     return { ...doc.entries[key], path: file };
   });
 }

@@ -7,6 +7,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {renameWithRetry} from "./files.mjs";
 
 export const ANALYSIS_ENVELOPE_SCHEMA_VERSION = 1;
 export const ANALYSIS_REDUCER_VERSION = "analysis-envelope-reducer-v1";
@@ -96,7 +97,7 @@ export function writeAnalysisCache(file, envelope) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temporary = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temporary, `${JSON.stringify(envelope)}\n`);
-  fs.renameSync(temporary, file);
+  renameWithRetry(temporary, file, {removeSourceOnFailure: true});
   return file;
 }
 

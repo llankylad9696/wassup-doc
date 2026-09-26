@@ -6,8 +6,9 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {loadChannelStandards, evaluateVisualStandards} from "./lib/channel_standards.mjs";
 import {buildSotStoryboardBeats, readSotManifest} from "./lib/sot_phase_b.mjs";
 import {buildStoryboardClipUseDecisions} from "./lib/clip_credit_binding.mjs";
+import {flagValue} from "./lib/files.mjs";
 
-const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i>=0?args[i+1]:"";};verifyGateIntegrity("storyboard_cycle.mjs");
+const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>flagValue(args,flag);verifyGateIntegrity("storyboard_cycle.mjs");
 const SB=path.join(ROOT,"build","storyboard"),REV=path.join(SB,"revisions"),REVIEWS=path.join(SB,"reviews"),CENSUS=path.join(SB,"media_census.json"),FINAL=path.join(SB,"final.json"),LOCK=path.join(ROOT,"build","storyboard_cycle_lock.json"),POLICY=path.join(ROOT,"build","config","storyboard_intelligence.json");
 const read=file=>JSON.parse(fs.readFileSync(file,"utf8")),sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),hash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex"),sub=(v,n=24)=>typeof v==="string"&&v.trim().length>=n;
 const numbered=dir=>fs.existsSync(dir)?fs.readdirSync(dir).filter(name=>/^\d{3}\.json$/.test(name)).sort().map(name=>path.join(dir,name)):[];

@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import {readJson, safeName, writeJson} from "./lib/files.mjs";
+import {readJson, safeName, writeJson, flagValue} from "./lib/files.mjs";
 import { assertApprovedImageRoute, recordApprovedImageRouteFailure, selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
 
 const ROOT = process.cwd();
@@ -12,7 +12,7 @@ const requiredEvidence = ["factualConstraints", "sourceNotes", "priorMissEvidenc
 const clean = value => String(value ?? "").trim();
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const rel = (root, file) => path.relative(root, file).replaceAll("\\", "/");
-const flag = (argv, name) => { const i = argv.indexOf(name); return i >= 0 ? String(argv[i + 1] || "") : ""; };
+const flag = (argv, name) => flagValue(argv, name);
 
 export class GeneratedResidualRouteError extends Error {
   constructor(code, message, details = {}) {

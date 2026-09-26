@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import {renameWithRetry} from "./files.mjs";
 
 const text = (value) => String(value ?? "").trim();
 const sha256File = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -43,7 +44,7 @@ function run(command, args, options = {}, runner = spawnSync) { return runner(co
 
 function derivativeSidecar(root, output, record) {
   const file = `${output}.provenance.json`, temporary = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`, "utf8"); fs.renameSync(temporary, file); return rel(root, file);
+  fs.writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`, "utf8"); renameWithRetry(temporary, file, {removeSourceOnFailure: true}); return rel(root, file);
 }
 
 export function enhanceStillSync({
@@ -316,7 +317,7 @@ export function enhanceArchivalVideo({
   try {
     const result = run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", source, "-vf", filterParts.join(","), "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-y", temporary], {}, runner);
     if (result.status !== 0 || !fs.existsSync(temporary)) throw new MediaEnhancementError("RESTORE_RENDER_FAILED", text(result.stderr || result.error?.message || "ffmpeg failed"));
-    fs.renameSync(temporary, destination);
+    renameWithRetry(temporary, destination, {removeSourceOnFailure: true});
   } finally { fs.rmSync(temporary, { force: true }); }
   const originalSha256 = sha256File(source), derivativeSha256 = sha256File(destination);
   const provenance = {

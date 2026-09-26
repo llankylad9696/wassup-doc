@@ -22,3 +22,59 @@ export function jobStoreDirectory(root, jobId, {base = "production/jobs"} = {}) 
 export function jobWorkOrderFile(root, jobId) {
   return path.join(jobStoreDirectory(root, jobId), "work_orders.json");
 }
+
+export function jobDirectoryForEpisode(root, episode, jobId, {requireMatch = false} = {}) {
+  return resolveJobDirectory(root, "production/jobs", episode, jobId, jobStoreDirectory(root, jobId), {requireMatch});
+}
+
+export function completedJobDirectoryForEpisode(root, episode, jobId, {requireMatch = false} = {}) {
+  return resolveJobDirectory(root, "production/completed", episode, jobId, path.join(root, "production", "completed", String(jobId)), {requireEpisode: false, requireMatch});
+}
+
+function resolveJobDirectory(root, relativeRoot, episode, jobId, direct, {requireEpisode = true, requireMatch = false} = {}) {
+  const jobsRoot = path.join(root, ...relativeRoot.split("/"));
+  const candidates = [direct, ...(() => {
+    try { return fs.readdirSync(jobsRoot, {withFileTypes: true}).filter(entry => entry.isDirectory()).map(entry => path.join(jobsRoot, entry.name)); }
+    catch { return []; }
+  })()];
+  const matches = [...new Set(candidates)].filter(directory => {
+    try {
+      const job = JSON.parse(fs.readFileSync(path.join(directory, "job.json"), "utf8"));
+      return job.jobId === jobId && (!requireEpisode || String(job.episode || "").toUpperCase() === String(episode || "").toUpperCase());
+    } catch { return false; }
+  });
+  if (matches.length > 1 && requireEpisode) throw new Error(`more than one job directory claims jobId ${jobId} and episode ${episode}`);
+  if (matches.length > 1 && !requireEpisode) {
+    const completed = matches.filter(directory => {
+      try { return String(JSON.parse(fs.readFileSync(path.join(directory, "job.json"), "utf8")).state?.status || "").toLowerCase() === "completed"; }
+      catch { return false; }
+    });
+    if (completed.length === 1) return completed[0];
+    throw new Error(`completed job ${jobId} has ambiguous matching directories`);
+  }
+  if (!matches.length && requireMatch) throw new Error(`job ${jobId} has no matching directory for episode ${episode}`);
+  if (!matches.length && requireEpisode) {
+    try {
+      const declared = JSON.parse(fs.readFileSync(path.join(direct, "job.json"), "utf8"));
+      if (declared.jobId === jobId) throw new Error(`job ${jobId} belongs to episode ${declared.episode || "<unassigned>"}, not ${episode}`);
+    } catch (error) {
+      if (/^job .* belongs to episode/.test(String(error?.message || ""))) throw error;
+    }
+  }
+  return matches[0] || direct;
+}
+
+export function jobStructureFile(root, episode, jobId, {revision = null, relativePath = null} = {}) {
+  const directory = jobDirectoryForEpisode(root, episode, jobId, {requireMatch: true});
+  const job = JSON.parse(fs.readFileSync(path.join(directory, "job.json"), "utf8"));
+  const declared = relativePath || (revision == null
+    ? job.inputs?.structure || job.inputs?.structureFile
+    : job.state?.pendingRevision?.inputs?.structure || job.inputs?.structure || job.inputs?.structureFile);
+  if (typeof declared !== "string" || !declared.trim()) return null;
+  const normalized = declared.trim().replaceAll("\\", "/");
+  if (path.isAbsolute(normalized) || normalized.includes(":") || normalized.split("/").some(part => !part || part === "." || part === "..")) throw new Error("job structure input must be a safe relative path");
+  const revisionDirectory = revision == null ? directory : path.join(directory, "revisions", `r${revision}`);
+  const file = path.resolve(revisionDirectory, normalized);
+  if (!file.startsWith(`${path.resolve(revisionDirectory)}${path.sep}`) || !fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`job structure declaration is missing or escapes its owner directory: ${normalized}`);
+  return file;
+}

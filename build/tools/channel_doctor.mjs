@@ -16,6 +16,7 @@ import {validateCreativeAuthorPolicy} from "./lib/autopilot_supervisor.mjs";
 import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./lib/capability_lease.mjs";
 import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
 import {extractAsrText} from "./lib/job_revision.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 
 const DOCTOR_CONFIG = "build/config/channel_doctor_checks.json";
 const EXECUTION_MAP = "production/EXECUTION_MAP.json";
@@ -657,7 +658,7 @@ function atomicWrite(file, bytes) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temp = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
   fs.writeFileSync(temp, bytes, {flag: "wx"});
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
 }
 
 export function writeChannelDoctorReport(report, root = process.cwd()) {

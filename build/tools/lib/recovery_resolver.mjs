@@ -6,6 +6,7 @@ import { computeBatchHash } from "./batch_hash.mjs";
 import { validateCurrentInputBinding } from "./episode_intake.mjs";
 import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
 import { resolveActiveTargetedSourceReviewOperation } from "./targeted_source_replenishment_recovery.mjs";
+import {jobDirectoryForEpisode} from "./job_store.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -392,9 +393,7 @@ function intakeStartupValidator(root, episode, evidence) {
     const intake = json(intakeFile), binding = validateCurrentInputBinding(json(bindingFile));
     if (String(intake.episode).toUpperCase() !== episode || intake.schemaVersion !== 2 || !intake.supervisor?.jobId || intake.supervisor.binding !== "build/intake/current_input_binding.json" || binding.episode !== episode || binding.jobId !== intake.supervisor.jobId || binding.audio.sha256 !== intake.inputs?.audio?.sha256 || binding.script.sha256 !== intake.inputs?.script?.sha256 || (intake.inputs?.structure?.sha256||null)!==(binding.structure?.sha256||null))
       return { ok: false, reason: "intake episode, supervisor job, or input binding mismatch" };
-    const jobsRoot = path.join(root, "production", "jobs"), matches = fs.existsSync(jobsRoot) ? fs.readdirSync(jobsRoot, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => path.join(jobsRoot, x.name)).filter(dir => { try { return json(path.join(dir, "job.json")).jobId === binding.jobId; } catch { return false; } }) : [];
-    if (matches.length !== 1) return { ok: false, reason: "intake supervisor job identity is missing or ambiguous" };
-    const job = json(path.join(matches[0], "job.json")), audioSource = path.join(matches[0], job.inputs?.audio || ""), scriptSource = path.join(matches[0], job.inputs?.script || ""), reservationFile = path.join(root, binding.reservation), reservation = json(reservationFile);
+    const jobDirectory = jobDirectoryForEpisode(root, episode, binding.jobId), job = json(path.join(jobDirectory, "job.json")), audioSource = path.join(jobDirectory, job.inputs?.audio || ""), scriptSource = path.join(jobDirectory, job.inputs?.script || ""), reservationFile = path.join(root, binding.reservation), reservation = json(reservationFile);
     if (job.episode !== episode || job.inputs?.audio !== binding.audio.source || job.inputs?.script !== binding.script.source || reservation.episode !== episode || reservation.jobId !== binding.jobId || !fs.existsSync(audioSource) || !fs.existsSync(scriptSource) || sha(audioSource) !== binding.audio.sha256 || sha(scriptSource) !== binding.script.sha256 || !sameFile(intake.inputs.audio.originalPath, audioSource) || !sameFile(intake.inputs.script.originalPath, scriptSource) || sha(path.join(root, binding.audio.path)) !== binding.audio.sha256 || sha(path.join(root, binding.script.path)) !== binding.script.sha256)
       return { ok: false, reason: "intake source, reservation, job, or destination binding is stale or foreign" };
     return { ok: true, reason: "episode intake, supervisor job/input, reservation, and canonical destinations validate" };

@@ -6,6 +6,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {renameWithRetry} from "./lib/files.mjs";
+import {flagValue} from "./lib/files.mjs";
 import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { download } from "./lib/http.mjs";
@@ -78,7 +80,7 @@ export async function materializeSfxAutoplace({ root = ROOT, episode, planFile, 
       if (sha256(file) !== expected) throw new Error(`${cue.name}: JIT SFX hash mismatch`);
       cue.file = path.relative(root, file).replaceAll("\\", "/"); cue.fileSha256 = expected; materialized.push(file);
     }
-    const temp = `${planPath}.${process.pid}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" }); fs.renameSync(temp, planPath);
+    const temp = `${planPath}.${process.pid}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" }); renameWithRetry(temp, planPath, {removeSourceOnFailure: true});
     return { plan, files: materialized };
   } catch (error) { for (const file of materialized) fs.rmSync(file, { force: true }); throw error; }
 }
@@ -133,12 +135,12 @@ export function authorSfxAutoplace({ root = ROOT, episode = "", renderInput, sto
   plan.source = { renderInput: input.renderInputFile || null, storyboardLock: input.storyboardLockFile || null, library: "production/OWNED_SFX_LIBRARY.json", sectionSoundPolicy: "build/config/section_sound_policy.json", audioEventPolicy: "build/config/audio_event_policy.json", sotMixDirective: "beat.mixDirective.narrationGap (leadInMs/leadOutMs)" };
   plan.libraryBindings = plan.cues.map(cue => ({ name: cue.name, libraryCueName: cue.libraryCueName, file: cue.file, fileSha256: cue.fileSha256 }));
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
-  const temp = `${outFile}.${process.pid}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" }); fs.renameSync(temp, outFile);
+  const temp = `${outFile}.${process.pid}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" }); renameWithRetry(temp, outFile, {removeSourceOnFailure: true});
   return plan;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2); const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : ""; };
+  const args = process.argv.slice(2); const value = flag => flagValue(args, flag);
   const plan = authorSfxAutoplace({ root: ROOT, episode: value("--episode"), renderInput: value("--render-input") || "build/render_input.json", storyboard: value("--storyboard") || null, transcript: value("--transcript"), outFile: path.resolve(ROOT, value("--out") || "build/sfx_autoplace_plan.json"), sfxEnabled: args.includes("--disable-sfx") ? false : undefined });
   console.log(`SFX AUTOPLACE PASS: ${plan.cues.length} approved owned cue(s), ${plan.dropped?.length || 0} dropped -> ${rel(path.resolve(ROOT, value("--out") || "build/sfx_autoplace_plan.json"))}`);
 }

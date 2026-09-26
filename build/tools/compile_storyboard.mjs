@@ -5,6 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {pathToFileURL} from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 
 verifyGateIntegrity("compile_storyboard.mjs");
 const ROOT=process.cwd(),SB=path.join(ROOT,"build","storyboard"),FINAL=path.join(SB,"final.json"),LOCK=path.join(ROOT,"build","storyboard_lock.json"),OUT=path.join(ROOT,"build","storyboard_compiled.json"),DATA=path.join(ROOT,"build","data.mjs");
@@ -17,7 +18,7 @@ const norm=value=>String(value||"").replaceAll("\\","/");
 // OS hands that recycled pid dies on an unhandled EEXIST from "wx" -- permanently unable to
 // compile. "wx" is kept (it is what makes a genuinely concurrent writer collide loudly instead of
 // interleaving); the randomness only makes the name unique per attempt.
-const atomic=(file,value)=>{const temp=`${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);};
+const atomic=(file,value)=>{const temp=`${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});};
 
 if(!fs.existsSync(FINAL)||!fs.existsSync(LOCK))die("final storyboard and schema-v2 lock are required");
 const final=read(FINAL),lock=read(LOCK),finalSha256=sha(FINAL),lockSha256=sha(LOCK);

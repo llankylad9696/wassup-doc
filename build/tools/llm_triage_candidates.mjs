@@ -15,6 +15,7 @@
 // Usage: node build/tools/llm_triage_candidates.mjs [--name <allocationName>] [--episode EPxxx]
 import fs from "node:fs";
 import path from "node:path";
+import {flagValue} from "./lib/files.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_triage_candidates.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
@@ -22,7 +23,7 @@ import { GEMINI_MAX_PREVIEW_BYTES, fetchWithSizeCap, VISUAL_TRIAGE_MAX_CANDIDATE
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
-const arg = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : ""; };
+const arg = (flag) => flagValue(argv,flag);
 const ONLY_NAME = arg("--name");
 const EP = (arg("--episode") || process.env.EPISODE_ID || "").toUpperCase();
 

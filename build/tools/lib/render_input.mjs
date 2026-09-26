@@ -39,6 +39,7 @@
 // with the same hashJson primitive lib/selection_identity.mjs uses.
 import fs from "node:fs";
 import path from "node:path";
+import {renameWithRetry} from "./files.mjs";
 import { hashJson } from "./batch_hash.mjs";
 import {
   ContractError, loadEditorialContract, makeCardCheckers, hasSubstance,
@@ -523,7 +524,7 @@ export function writeRenderInput(file, doc) {
   const tmp = `${file}.tmp`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(tmp, body);
-  fs.renameSync(tmp, file);
+  renameWithRetry(tmp, file, {removeSourceOnFailure: true});
   return identity;
 }
 

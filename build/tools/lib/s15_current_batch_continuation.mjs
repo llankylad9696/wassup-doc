@@ -6,6 +6,7 @@ import {computeBatchHash} from "./batch_hash.mjs";
 import {s15ExactCanonicalSha256, s15ExactParentAssignmentSha256} from "./s15_exact_assignment_merge.mjs";
 import {ensureWorkOrders, makeWorkOrder} from "./work_orders.mjs";
 import {jobWorkOrderFile} from "./job_store.mjs";
+import {writeJson} from "./files.mjs";
 
 /**
  * Provider-free continuation identity for a completed source successor whose parent
@@ -160,11 +161,8 @@ function validateCurrentState({root, sourceManifest, candidatesPath, selectionsP
 }
 
 function writeAtomic(file, value) {
-  fs.mkdirSync(path.dirname(file), {recursive: true});
   const bytes = `${JSON.stringify(canonical(value), null, 2)}\n`;
-  const temporary = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temporary, bytes);
-  fs.renameSync(temporary, file);
+  writeJson(file, canonical(value));
   return {path: file, sha256: digestBytes(bytes)};
 }
 

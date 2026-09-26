@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {flagValue,renameWithRetry} from "./lib/files.mjs";
 import {buildAudioMixPlan,buildAudioStemPlan,validateMusicTimeline,validateSfxOverlays,validateSfxAutoplace,validateAmbienceBeds} from "./lib/audio_timeline.mjs";
 import {validateAudioMetrics, measureRenderedAudio, measureSpeechBandWindow, remediateVoiceFirst} from "./lib/audio_qa.mjs";
 import {materializeSfxAutoplace} from "./author_sfx_autoplace.mjs";
@@ -14,7 +15,7 @@ import {loadVoMasterPolicy} from "./lib/vo_master.mjs";
 import {buildSotMixCues,readSotManifest} from "./lib/sot_phase_b.mjs";
 
 verifyGateIntegrity("mix_final_audio.mjs");
-const root=process.cwd(),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i>=0?args[i+1]:"";};
+const root=process.cwd(),args=process.argv.slice(2),value=flag=>flagValue(args,flag);
 const adaptiveContract=loadPersistedAdaptiveContract(root);
 const baseVoPolicy=loadVoMasterPolicy(root);
 const bodyVoice=adaptiveContract?.values?.sections?.body?.voice;
@@ -118,5 +119,5 @@ if (ambience.files?.length) {
 }
 const evictedAmbience = new Map(ambienceEviction.evicted.map(row => [row.path, row]));
 const doc={schemaVersion:1,episode,runId,mixedAt:new Date().toISOString(),adaptiveContractSha256:adaptiveContract?.contractSha256||null,musicManifest:path.relative(root,timeline.manifestFile).replaceAll("\\","/"),musicManifestSha256:timeline.manifestSha256,sfxManifest:path.relative(root,sfx.manifestFile).replaceAll("\\","/"),sfxManifestSha256:sfx.manifestSha256,...(sotBinding?{sotManifest:sotBinding.file,sotManifestSha256:sotBinding.sha256,sotClips:voiceClips.map(cue=>({id:cue.id,path:path.relative(root,cue.path).replaceAll("\\","/"),sha256:cue.fileSha256,startSec:cue.startSec,endSec:cue.endSec,audioMode:cue.audioMode}))}:{}),...(ambienceManifest?{ambienceManifest:path.relative(root,ambience.manifestFile).replaceAll("\\","/"),ambienceManifestSha256:ambience.manifestSha256,ambienceFiles:ambience.files.map(({relative,sha256,cueId,source})=>({cueId,path:relative,sha256,source,retentionState:source==="ai33-reviewed-generated"?(evictedAmbience.has(relative)?"evicted-after-mix":"eviction-not-required"):"retained-fallback"}))}:{}),...(audioQaBinding?{audioQa:audioQaBinding,audioQaStatus:audioQa.status}:{}),...(ownedSfx.autoplaceFile?{sfxAutoplace:path.relative(root,ownedSfx.autoplaceFile).replaceAll("\\","/"),sfxAutoplaceSha256:ownedSfx.autoplaceSha256,sfxAutoplaceLibrary:path.relative(root,ownedSfx.libraryFile).replaceAll("\\","/")}:{}),input:path.relative(root,input).replaceAll("\\","/"),inputSha256:sha(input),outputSha256:sha(output),durationSec:timeline.durationSec,passthrough:plan.passthrough,mastering:plan.mastering||null,ducking:plan.ducking||null,files:[...timeline.files,...sfx.files,...(sotBinding?.document.clips||[]).map(clip=>({cueId:clip.id,path:clip.file,sha256:clip.fileSha256||sha(projectFile(clip.file,"SOT audio"))}))].map(({relative,sha256,cueId,path:rel})=>({cueId,path:relative||rel,sha256}))};
-const temp=`${attestationFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,attestationFile);console.log(`AUDIO MIX PASS ${episode}: ${timeline.cues.length} timed cue(s), ${timeline.files.length} audio file(s)`);
+const temp=`${attestationFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,attestationFile,{removeSourceOnFailure:true});console.log(`AUDIO MIX PASS ${episode}: ${timeline.cues.length} timed cue(s), ${timeline.files.length} audio file(s)`);
 for (const file of [...(ownedSfx.files || [])]) { try { fs.rmSync(file.path || file, {force:true}); } catch {} }

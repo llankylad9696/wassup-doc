@@ -2,13 +2,14 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {renameWithRetry} from "./files.mjs";
 import { loadEnv, credential } from "./env.mjs";
 import { requestJson } from "./http.mjs";
 import { fallbackEligibility, loadLimitState, observeProviderResponse, recordLimitObservation, matchingObservations, canonicalScopeKey, reapExpiredReservations, reserveQuota, releaseQuota, saveLimitState, sanitizeSerialized } from "./provider_rate_limits.mjs";
 
 const sha=v=>crypto.createHash("sha256").update(typeof v==="string"?v:JSON.stringify(v)).digest("hex");
 const readJson=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,"utf8"));}catch{return d;}};
-const atomic=(f,v)=>{fs.mkdirSync(path.dirname(f),{recursive:true});const t=`${f}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(t,JSON.stringify(v,null,2)+"\n");fs.renameSync(t,f);};
+const atomic=(f,v)=>{fs.mkdirSync(path.dirname(f),{recursive:true});const t=`${f}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(t,JSON.stringify(v,null,2)+"\n");renameWithRetry(t,f,{removeSourceOnFailure:true});};
 const safeId=v=>String(v).replace(/[^a-z0-9._-]+/gi,"_").slice(0,120), now=()=>Date.now();
 export function loadWorkerPolicy(root=process.cwd()){return readJson(path.join(root,"build/config/worker_orchestration.json"),null)||(()=>{throw new Error("worker_orchestration.json is missing");})();}
 export function modelFamily(id){return String(id||"").toLowerCase().replace(/^opencode-go\//,"").split(/[-.]/)[0];}

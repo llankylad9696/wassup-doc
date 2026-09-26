@@ -17,7 +17,7 @@ import {episodeFrom} from "./lib/stage_journal.mjs";
 import {AutopilotSupervisor,packageFailure,startupFailureDisposition} from "./lib/autopilot_supervisor.mjs";
 import {runChannelDoctor} from "./channel_doctor.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
-import {jobStoreDirectory, jobWorkOrderFile} from "./lib/job_store.mjs";
+import {jobStoreDirectory,jobDirectoryForEpisode,jobStructureFile,completedJobDirectoryForEpisode,jobWorkOrderFile} from "./lib/job_store.mjs";
 import {resolveWorkflowInputs} from "./lib/autopilot_supervisor.mjs";
 import {environmentFingerprint} from "./lib/failure_policy.mjs";
 
@@ -195,11 +195,17 @@ try {
   }
   {
     // Job stores resolve to the job's real folder (a legacy job may not be named by its jobId).
-    const root=temp("job-store");write(root,"production/jobs/legacy-folder/job.json",{jobId:"legacy-job",episode:episodeId(1)});
+    const root=temp("job-store");write(root,"production/jobs/legacy-folder/job.json",{jobId:"legacy-job",episode:episodeId(1),inputs:{structure:"structure.json"}});
     assert.equal(jobWorkOrderFile(root,"legacy-job"),path.join(root,"production/jobs/legacy-folder/work_orders.json"),"a legacy job's store lives in its own folder, never a second jobId folder");
     assert.equal(jobWorkOrderFile(root,"unclaimed-job"),path.join(root,"production/jobs/unclaimed-job/work_orders.json"),"an unclaimed job's store uses its jobId folder");
-    write(root,"production/completed/done-folder/job.json",{jobId:"done-job",episode:episodeId(2)});
-    assert.equal(jobStoreDirectory(root,"done-job",{base:"production/completed"}),path.join(root,"production/completed/done-folder"),"completed jobs resolve by manifest jobId too");
+    write(root,"production/jobs/legacy-folder/structure.json",{hook:{}});
+    assert.equal(jobDirectoryForEpisode(root,episodeId(1),"legacy-job"),path.join(root,"production/jobs/legacy-folder"),"episode owner resolution uses the manifest folder, not the jobId folder");
+    assert.equal(jobStructureFile(root,episodeId(1),"legacy-job"),path.join(root,"production/jobs/legacy-folder/structure.json"),"S06 resolves a legacy structure declaration from its true job folder");
+    assert.throws(()=>jobDirectoryForEpisode(root,episodeId(2),"legacy-job"),/belongs to episode EP001/,"a different episode cannot borrow this job's folder");
+    write(root,"production/completed/archived-folder/job.json",{jobId:"done-job",episode:episodeId(3),state:{status:"completed"}});
+    assert.equal(completedJobDirectoryForEpisode(root,episodeId(3),"done-job"),path.join(root,"production/completed/archived-folder"),"retired-job lookup resolves a completed legacy folder");
+    write(root,"production/completed/done-folder/job.json",{jobId:"done-job-2",episode:episodeId(2)});
+    assert.equal(jobStoreDirectory(root,"done-job-2",{base:"production/completed"}),path.join(root,"production/completed/done-folder"),"completed jobs resolve by manifest jobId too");
     // Reservation -> job manifest readers (S06 director structure, stage fingerprint) find a legacy-named folder
     // (Video 1: folder titanic-works-v1, jobId titanic-works-v1-hoover-dam; S06 author step crashed, 2026-09-26).
     const ep=episodeId(1);

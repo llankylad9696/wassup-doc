@@ -6,12 +6,13 @@
 // Usage: npm run transcribe -- <audio.mp3> --language de --output_dir videos/EpXXX/build/transcript/
 import fs from "node:fs";
 import path from "node:path";
-import https from "node:https";
 import { spawnSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {normalizeAssemblyAiLanguage} from "./lib/assemblyai_language.mjs";
 import {probeDurationMs} from "./lib/media_duration.mjs";
+import {flagValue, renameWithRetry} from "./lib/files.mjs";
+import {assemblyAiRequest} from "./lib/assemblyai_http.mjs";
 import {loadEnv as loadResolvedEnv, credential} from "./lib/env.mjs";
 verifyGateIntegrity("transcribe_aai.mjs");
 
@@ -37,7 +38,7 @@ for (let i = 0; i < argv.length; i++) {
   audioPath = argv[i];
   break;
 }
-const flag = (name, dflt = null) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
+const flag = (name, dflt = null) => flagValue(argv, `--${name}`, dflt);
 const sourceInterviewNavigation = argv.includes("--source-interview-navigation");
 const navigationFlags = {speaker_labels: argv.includes("--speaker-labels"), entity_detection: argv.includes("--entity-detection"), auto_highlights: argv.includes("--key-phrases")};
 const requestedNavigationFlags = Object.values(navigationFlags).some(Boolean);
@@ -93,32 +94,13 @@ function quotaFail(status, body = "") {
   process.exit(1);
 }
 
-// All HTTP via node:https — Node 24 built-in fetch has a 10s headers timeout that fires
-// before large audio files finish uploading. node:https has no such limit.
-function httpsPost(hostname, urlPath, headers, body) {
-  return new Promise((resolve, reject) => {
-    const req = https.request({ hostname, path: urlPath, method: "POST", headers }, res => {
-      const chunks = [];
-      res.on("data", c => chunks.push(c));
-      res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
-    });
-    req.on("error", reject);
-    if (body) req.write(body);
-    req.end();
-  });
-}
-
-function httpsGet(hostname, urlPath, headers) {
-  return new Promise((resolve, reject) => {
-    const req = https.request({ hostname, path: urlPath, method: "GET", headers }, res => {
-      const chunks = [];
-      res.on("data", c => chunks.push(c));
-      res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
-    });
-    req.on("error", reject);
-    req.end();
-  });
-}
+// Uploads can be large, so allow 15 minutes for the full exchange. Submission and polling
+// requests get two minutes. POSTs are deliberately not retried: their remote outcome can be
+// ambiguous after a transport failure and replaying them may create duplicate transcription jobs.
+const UPLOAD_TIMEOUT_MS = 15 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 2 * 60 * 1000;
+const httpsPost = (hostname, urlPath, headers, body, timeoutMs = REQUEST_TIMEOUT_MS) => assemblyAiRequest({hostname, path: urlPath, method: "POST", headers, body, timeoutMs});
+const httpsGet = (hostname, urlPath, headers) => assemblyAiRequest({hostname, path: urlPath, method: "GET", headers, timeoutMs: REQUEST_TIMEOUT_MS});
 
 async function upload(filePath) {
   const data = fs.readFileSync(filePath);
@@ -127,7 +109,7 @@ async function upload(filePath) {
   const t = Date.now();
   const { status, body } = await httpsPost("api.assemblyai.com", "/v2/upload",
     { authorization: KEY, "content-type": "application/octet-stream", "content-length": data.length },
-    data);
+    data, UPLOAD_TIMEOUT_MS);
   if (status !== 200) quotaFail(status, body);
   console.log(`  upload done in ${((Date.now() - t) / 1000).toFixed(1)}s`);
   const uploadUrl = JSON.parse(body).upload_url;
@@ -214,7 +196,7 @@ if (sourceInterviewNavigation) {
   const outputPath = path.join(outputDir, `${name}.navigation.json`);
   const temporary = `${outputPath}.${process.pid}.tmp`;
   fs.writeFileSync(temporary, JSON.stringify(navigation, null, 2), {flag: "wx"});
-  fs.renameSync(temporary, outputPath);
+  renameWithRetry(temporary, outputPath, {removeSourceOnFailure: true});
   console.log(`✔ transcribe_aai: source navigation metadata only → ${outputPath}`);
   process.exit(0);
 }

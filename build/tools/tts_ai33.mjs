@@ -9,7 +9,7 @@ import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {assertSpokenTextAllowed} from "./lib/spoken_text.mjs";
 
 const ROOT=process.cwd();
-const args=process.argv.slice(2);const value=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:"";};
+const args=process.argv.slice(2);const value=name=>{const i=args.indexOf(name),next=args[i+1];return i>=0&&next!==undefined&&!next.startsWith("--")?next:"";};
 const client=createAi33Client(ROOT);
 if(args.includes("--list-voices")) {
   const query=new URLSearchParams();for(const key of ["provider","language","gender"]) if(value(`--${key}`)) query.set(key,value(`--${key}`));

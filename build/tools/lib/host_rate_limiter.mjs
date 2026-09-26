@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {renameWithRetry} from "./files.mjs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -55,7 +56,7 @@ function loadState(file, hostClass) {
 function writeAtomic(file, value) {
   const temporary = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   fs.writeFileSync(temporary, `${JSON.stringify(value)}\n`, {flag: "wx"});
-  try { fs.renameSync(temporary, file); }
+  try { renameWithRetry(temporary, file, {removeSourceOnFailure: true}); }
   catch (error) { fs.rmSync(temporary, {force: true}); throw error; }
 }
 

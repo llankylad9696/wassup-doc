@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {createAi33MusicClient} from "./lib/ai33_music_client.mjs";
-import {readJson, writeJson, safeName, timestamp, sha256File} from "./lib/files.mjs";
+import {readJson, writeJson, safeName, timestamp, sha256File, flagValue} from "./lib/files.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {validateMusicPlan} from "./validate_music_plan.mjs";
 import {channelFraming} from "./lib/channel_framing.mjs";
@@ -15,7 +15,7 @@ import {
 const ROOT = process.cwd();
 const FRAMING = channelFraming(ROOT);
 const args = process.argv.slice(2);
-const value = name => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : ""; };
+const value = name => flagValue(args, name);
 const applying = args.includes("--apply-selections");
 const planValue = value("--plan");
 if (!planValue || !fs.existsSync(path.resolve(ROOT, planValue))) throw new Error("Usage: npm run music -- --plan build/music_plan.json [--candidates-per-cue 2] OR npm run music:apply -- --plan build/music_plan.json");

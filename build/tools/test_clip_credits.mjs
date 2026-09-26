@@ -34,7 +34,17 @@ assert.match(packet.markdown, /does not grant permission/);
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "clip-dispute-packet-"));
 try {
-  const written = writeDisputePacket({ root, episode: fixtureEpisode, records: [licensed, fair] });
+  const rename = fs.renameSync;
+  let attempts = 0;
+  fs.renameSync = (...args) => {
+    attempts += 1;
+    if (attempts === 1) throw Object.assign(new Error("transient Windows lock"), {code: "EPERM"});
+    return rename(...args);
+  };
+  let written;
+  try { written = writeDisputePacket({ root, episode: fixtureEpisode, records: [licensed, fair] }); }
+  finally { fs.renameSync = rename; }
+  assert.equal(attempts, 3, "dispute packet publication retries a transient rename lock through the shared helper");
   const jsonFile = path.join(written.directory, "dispute_packet.json"), mdFile = path.join(written.directory, "dispute_packet.md");
   assert.deepEqual(JSON.parse(fs.readFileSync(jsonFile, "utf8")).clips.map(row => row.id), [licensed.id, fair.id]);
   assert.match(fs.readFileSync(mdFile, "utf8"), /Source interval: 00:00:15\.000–00:00:23\.000/);

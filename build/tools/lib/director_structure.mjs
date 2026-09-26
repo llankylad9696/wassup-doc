@@ -1,9 +1,12 @@
+import {normalizeToken} from "./lexical_normalization.mjs";
+import {toSpokenText} from "./spoken_text.mjs";
+
 // Shared director structure-declaration semantics. S06's binder (validate_script_package.mjs) and the
 // job-revision intake (lib/job_revision.mjs) both check that every declared anchor binds to exactly one
 // authored narration span; two private copies drifted once (title-bound promise), so both import this.
 
 export function anchorTokens(value) {
-  return String(value || "").toLocaleLowerCase("en-GB").replace(/[’]/g, "'").match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || [];
+  return toSpokenText(String(value || ""), {locale: "en-GB"}).toLocaleLowerCase("en-GB").match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)?.map(token => normalizeToken(token.replaceAll("’", "'"), {language: "en-GB"})) || [];
 }
 
 // The promise is spoken by default; a director may bind it to the TITLE instead (the channel standard

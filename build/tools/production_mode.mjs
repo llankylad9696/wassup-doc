@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
+import {flagValue,renameWithRetry} from "./lib/files.mjs";
 import { GATE_FILES_HARDCODED, hashGateFiles, pinGateManifest, resolveGateAuthority, verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
 import {computeEngineTreeHash, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, verifyProtectedCriticalSuite} from "./protected_validation_evidence.mjs";
@@ -21,7 +22,7 @@ import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotate
 const ROOT = process.cwd();
 const finishInvocation=autoLogInvocation("production_mode.mjs", process.argv.slice(2));
 const argv = process.argv.slice(2);
-const get = (f, d) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : d; };
+const get = (f, d) => flagValue(argv,f,d);
 const MODES = ["claude-only", "codex-only", "claude+codex"];
 const mode = argv.find(a => MODES.includes(a));
 const episode = (get("--episode", "") || "").toUpperCase();
@@ -182,7 +183,7 @@ if (!baselineExists) pinGateManifest({ reason: `initial user baseline before ${m
 fs.mkdirSync(path.dirname(P), { recursive: true });
 const temp = `${P}.${process.pid}.tmp`;
 fs.writeFileSync(temp, JSON.stringify(doc, null, 2) + "\n", { flag: "wx" });
-fs.renameSync(temp, P);
+renameWithRetry(temp, P, {removeSourceOnFailure: true});
 console.log("✔ gate baseline verified and preserved; mode declaration cannot re-pin it.");
 console.log(`✔ production mode for ${episode}: ${mode}${doc.switchedFrom ? ` (switched from ${doc.switchedFrom}: ${doc.switchReason})` : ""}`);
 if (mode === "claude-only") {

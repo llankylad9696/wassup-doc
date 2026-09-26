@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {renderHyperFramesGpu} from "./hyperframes_render_wrapper.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const text = value => String(value ?? "").trim();
@@ -13,7 +14,7 @@ const atomicJson = (file, value) => {
   fs.mkdirSync(path.dirname(file), {recursive:true});
   const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, {flag:"wx"});
-  fs.renameSync(tmp, file);
+  renameWithRetry(tmp, file, {removeSourceOnFailure: true});
 };
 
 function metadataFor(id, inventoryRecords) {

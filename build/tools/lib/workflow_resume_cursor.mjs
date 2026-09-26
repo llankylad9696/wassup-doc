@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {jobWorkOrderFile} from "./job_store.mjs";
+import {writeJson} from "./files.mjs";
 
 export const WORKFLOW_RESUME_CHECKPOINT_KIND = "workflow-resume-checkpoint-v1";
 export const WORKFLOW_RESUME_MIN_STAGE = 16;
@@ -452,10 +453,7 @@ function acquireLock(lockFile) {
 }
 
 function atomicWrite(file, value) {
-  fs.mkdirSync(path.dirname(file), {recursive: true});
-  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(temp, file);
+  writeJson(file, value);
 }
 
 export function reconcileWorkflowResumeCursor({root = process.cwd(), supervisor = null, snapshot = null, mutate = true} = {}) {

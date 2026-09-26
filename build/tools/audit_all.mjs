@@ -20,6 +20,7 @@ import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { verifyInvocationLedger } from "./lib/invocation_log.mjs";
 import { transcriptCandidates, findTranscript, canonicalTranscriptPath } from "./lib/transcript_path.mjs";
 import { validate } from "./lib/schema_check.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("audit_all.mjs");
 try{verifyInvocationLedger();}catch(error){console.error(`TOOL LEDGER FAIL: ${error.message}`);process.exit(1);}
 
@@ -807,7 +808,7 @@ if (!ok && strict) { console.error("--strict: exiting 1 on any FAIL"); }
 // PIPELINE CONTRACT stamp (overhaul 2026-07-12): render_chapter refuses to run without a
 // current PASS stamp for this episode — audits cannot be skipped or go stale unnoticed.
 const auditPassFile=path.join(ROOT_DIR,"build","audit_pass.json");
-const writeAuditStamp=()=>{const temp=`${auditPassFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify({episode:epMatch?epMatch[1]:null,status:ok?"PASS":"FAIL",at:new Date().toISOString(),chaptersDir},null,2)}\n`,{flag:"wx"});fs.renameSync(temp,auditPassFile);};
+const writeAuditStamp=()=>{const temp=`${auditPassFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify({episode:epMatch?epMatch[1]:null,status:ok?"PASS":"FAIL",at:new Date().toISOString(),chaptersDir},null,2)}\n`,{flag:"wx"});renameWithRetry(temp,auditPassFile,{removeSourceOnFailure:true});};
 writeAuditStamp();
 // Record state only after the exact audit stamp exists. A state failure makes the stage fail too.
 const stateResult=spawnSync(process.execPath,[path.join(here,"state.mjs"),"step",`audit ${chaptersDir}`,"--status",ok?"done":"fail",...(ok?["--auto"]:["--note","one or more audit gates failed"])],{shell:false,stdio:"pipe",env:{...process.env,PIPELINE_INTERNAL_CALL:"1"}});

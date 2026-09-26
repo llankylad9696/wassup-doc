@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {GATE_FILES} from "./gate_integrity.mjs";
-import {jobStoreDirectory} from "./job_store.mjs";
+import {jobDirectoryForEpisode, jobStructureFile} from "./job_store.mjs";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const slash = value => String(value || "").replaceAll("\\", "/");
@@ -90,10 +90,10 @@ function collectStagePaths(map, stageId, episode, projectRoot) {
         if (fs.existsSync(path.join(projectRoot, local))) add(local);
         else {
           try {
-            const reservation = readJson(path.join(projectRoot, "production", "reservations", episode, "reservation.json")), jobDir = path.relative(projectRoot, jobStoreDirectory(projectRoot, reservation.jobId)).replaceAll("\\", "/"), job = readJson(path.join(projectRoot, jobDir, "job.json")), declared = job.state?.pendingRevision?.inputs?.structure || job.inputs?.structure;
+            const reservation = readJson(path.join(projectRoot, "production", "reservations", episode, "reservation.json")), jobDirectory = jobDirectoryForEpisode(projectRoot, episode, reservation.jobId), job = readJson(path.join(jobDirectory, "job.json")), declared = job.state?.pendingRevision?.inputs?.structure || job.inputs?.structure;
             const pending = job.state?.pendingRevision?.inputs?.structure;
-            if (typeof pending === "string") add(`${jobDir}/revisions/r${job.state.pendingRevision.revision}/${pending}`);
-            else if (typeof declared === "string") add(`${jobDir}/${declared}`);
+            const structure = jobStructureFile(projectRoot, episode, reservation.jobId, {revision:typeof pending==="string"?job.state.pendingRevision.revision:null,relativePath:declared});
+            if (structure) add(slash(path.relative(projectRoot, structure)));
           } catch {}
         }
       } else add(value);

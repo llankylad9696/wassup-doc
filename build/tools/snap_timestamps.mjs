@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { flagValue } from "./lib/files.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { loadWords } from "./lib/transcript_cue.mjs";
 import { verifyResolvedItemTimestamps, timingReport } from "./lib/timestamp_resolver.mjs";
@@ -12,7 +13,7 @@ import { verifyResolvedItemTimestamps, timingReport } from "./lib/timestamp_reso
 verifyGateIntegrity("snap_timestamps.mjs");
 const ROOT = process.cwd(), args = process.argv.slice(2);
 const epArg = args.find(arg => /^EP\d+$/i.test(arg));
-const dataPath = path.resolve(ROOT, args.includes("--data") ? args[args.indexOf("--data") + 1] : "build/data.mjs");
+const dataPath = path.resolve(ROOT, flagValue(args, "--data", "build/data.mjs"));
 if (!fs.existsSync(dataPath)) throw new Error(`snap: missing ${path.relative(ROOT, dataPath)}`);
 const before = fs.readFileSync(dataPath);
 const source = before.toString("utf8");

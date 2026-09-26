@@ -3,10 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
 import { prepareEpisodeIntake } from "./lib/episode_intake.mjs";
+import {flagValue} from "./lib/files.mjs";
 
 verifyGateIntegrityForMode("prepare_episode.mjs");
 const ROOT=process.cwd(),args=process.argv.slice(2);
-const value=name=>{const i=args.indexOf(name),next=args[i+1];return i<0||next===undefined||next.startsWith("--")?"":next;};
+const value=name=>flagValue(args,name);
 const fail=(message,code=2)=>{console.error(`PREPARE FAILED: ${message}`);process.exit(code);};
 function channelName(){const file=path.join(ROOT,"production","CHANNEL_PROFILE.md");let text="";try{text=fs.readFileSync(file,"utf8");}catch(error){fail(`cannot read production/CHANNEL_PROFILE.md for the channel name (${error.message})`);}const match=text.match(/^[-*]\s*Name:\s*(.+?)\s*$/m);if(!match)fail('production/CHANNEL_PROFILE.md has no "- Name: <channel>" line -- the intake record must record a real channel');return match[1];}
 const episode=String(args.find(entry=>/^EP\d{3}$/i.test(entry))||"").toUpperCase(),audioInput=value("--audio"),scriptInput=value("--script"),sotInput=value("--sot"),structureInput=value("--structure"),transcriptInput=value("--transcript");

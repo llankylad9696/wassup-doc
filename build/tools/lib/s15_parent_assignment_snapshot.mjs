@@ -6,6 +6,7 @@ import {mergeS15ParentSnapshotDelta, s15ExactCanonicalSha256} from "./s15_exact_
 import {assessS15StoredVerdict} from "./s15_exact_review_scope.mjs";
 import {assignPartial, buildReservedReuseOwners, semanticPassGraph} from "./selection_graph.mjs";
 import {hydrateStoredSelectionEvidence} from "./terminal_assignment.mjs";
+import {writeJson} from "./files.mjs";
 
 export const S15_PARENT_ASSIGNMENT_SNAPSHOT_SCHEMA_VERSION = 1;
 export const S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND = "s15-parent-assignment-snapshot-v1";
@@ -456,8 +457,6 @@ export function persistS15ParentAssignmentSnapshot({root, snapshotPath, snapshot
     return {path: relative(path.resolve(root), file), sha256: sha256Bytes(bytes), reused: true};
   }
   fs.mkdirSync(path.dirname(file), {recursive: true});
-  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, bytes);
-  fs.renameSync(temp, file);
+  writeJson(file, JSON.parse(bytes));
   return {path: relative(path.resolve(root), file), sha256: sha256Bytes(bytes), reused: false};
 }

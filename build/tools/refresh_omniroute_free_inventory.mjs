@@ -4,6 +4,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {credential, loadEnv} from "./lib/env.mjs";
+import {writeJson} from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const BASE = "http://localhost:20128";
@@ -30,16 +31,20 @@ function redactConnection(row = {}) {
 
 async function getJson(pathname, fetchImpl = globalThis.fetch) {
   const url = `${BASE}${pathname}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 120_000);
   try {
     const headers = {accept: "application/json"};
     if (OMNIROUTE_KEY) headers.authorization = `Bearer ${OMNIROUTE_KEY}`;
-    const response = await fetchImpl(url, {headers});
+    const response = await fetchImpl(url, {headers, signal: controller.signal});
     const body = await response.text();
     let payload = null;
     try { payload = body ? JSON.parse(body) : null; } catch { payload = null; }
     return {ok: response.ok, status: response.status, payload, error: response.ok ? null : `HTTP ${response.status}`};
   } catch (error) {
     return {ok: false, status: 0, payload: null, error: text(error?.message || error)};
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -118,10 +123,7 @@ export async function buildInventory({fetchImpl = globalThis.fetch, now = new Da
 }
 
 function writeAtomic(file, value) {
-  fs.mkdirSync(path.dirname(file), {recursive: true});
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(temp, file);
+  writeJson(file, value);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

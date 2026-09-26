@@ -74,6 +74,7 @@ try{
   put("build/intelligence/channel_profile.json",sourceProfile);
   copy(path.join(process.cwd(),"build","config","domain_strategies.json"),"build/config/domain_strategies.json");
   copy(path.join(process.cwd(),"build","tools","lib","domain_strategy.mjs"),"build/tools/lib/domain_strategy.mjs");
+  copy(path.join(process.cwd(),"build","tools","lib","files.mjs"),"build/tools/lib/files.mjs");
   const researcherFile=copy(path.join(process.cwd(),"build","tools","research_evidence_generic.mjs"),"build/tools/research_evidence_generic.mjs");
   const standards=JSON.parse(fs.readFileSync(standardsFile,"utf8"));
   standards.channel.channelId=sourceProfile.channel_id;
@@ -155,7 +156,7 @@ try{
   const jobStructureEpisode="EP778",jobStructureDir=path.join(tempRoot,"production","jobs","structure-fixture");
   copy(directorStructureFile,"production/jobs/structure-fixture/structure.json");
   put("production/reservations/EP778/reservation.json",{jobId:"structure-fixture"});
-  put("production/jobs/structure-fixture/job.json",{episode:jobStructureEpisode,inputs:{structure:"structure.json"}});
+  put("production/jobs/structure-fixture/job.json",{jobId:"structure-fixture",episode:jobStructureEpisode,inputs:{structure:"structure.json"}});
   put(`scripts/${jobStructureEpisode}/script.md`,fs.readFileSync(scriptFile,"utf8"));
   put("build/intelligence/channel_profile.json",{...sourceProfile,research:{claimsFile:`${researchRel}/claims.json`,sourcesFile:`${researchRel}/sources.json`}});
   assert.equal(scriptAuthoringPaths({root:tempRoot,episode:jobStructureEpisode}).inputs.includes("production/jobs/structure-fixture/structure.json"),true,"job-level director structure joins S06 identity inputs");

@@ -24,7 +24,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadEnv, credential } from "./lib/env.mjs";
-import { readJson, writeJson, sha256File, timestamp } from "./lib/files.mjs";
+import { readJson, writeJson, sha256File, timestamp, flagValue } from "./lib/files.mjs";
 import { setDefaultUserAgent } from "./lib/http.mjs";
 import { searchProvider } from "./lib/provider_clients.mjs";
 import { relevantProviders as sharedRelevantProviders, shortQuery } from "./lib/sourcing_policy.mjs";
@@ -42,7 +42,7 @@ verifyGateIntegrity("fetch_entity_inventory.mjs");
 autoLogInvocation("fetch_entity_inventory.mjs", process.argv.slice(2));
 
 const args = process.argv.slice(2);
-const argValue = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ""; };
+const argValue = name => flagValue(args, name);
 const limit = Math.max(12, Math.min(40, Number(argValue("--limit") || 20)));
 const MIN_CANDIDATES_BEFORE_BROADENING = 6;
 

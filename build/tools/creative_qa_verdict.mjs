@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const filesFor = episode => ["build/semantic_qa_pass.json", `build/semantic_qa/${episode}/review_sheet.json`, "build/storyboard/final.json", `videos/${episode}/standards_audit.json`];
@@ -22,7 +23,7 @@ export function verifyCreativeQaVerdict({root = process.cwd(), episode, draftFil
   if (JSON.stringify(draft.inputBindings) !== JSON.stringify(inputBindings)) throw new Error("creative QA verdict is stale against current semantic, storyboard, or standards evidence");
   const out = {schemaVersion: 1, episode: ep, verdict: "accept", summary: draft.summary, draftFile, draftSha256: sha(draftPath), inputBindings, verifiedAt: new Date().toISOString()};
   const target = path.join(root, passFile), temporary = `${target}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(out, null, 2)}\n`, {flag: "wx"}); fs.renameSync(temporary, target);
+  fs.writeFileSync(temporary, `${JSON.stringify(out, null, 2)}\n`, {flag: "wx"}); renameWithRetry(temporary, target, {removeSourceOnFailure:true});
   return out;
 }
 

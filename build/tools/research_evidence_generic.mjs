@@ -3,12 +3,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
+import {flagValue,renameWithRetry} from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
-const inputIndex = args.indexOf("--input");
-const inputFile = path.resolve(ROOT, inputIndex >= 0 ? args[inputIndex + 1] || "" : "");
-if (inputIndex < 0 || !fs.existsSync(inputFile)) {
+const inputPath = flagValue(args, "--input");
+const inputFile = path.resolve(ROOT, inputPath);
+if (!inputPath || !fs.existsSync(inputFile)) {
   throw new Error("usage: node build/tools/research_evidence_generic.mjs --input research/EP###/evidence_queries.json");
 }
 
@@ -66,9 +67,9 @@ const payload = {
 const dir = path.join(ROOT, "research", episode);
 fs.mkdirSync(dir, {recursive:true});
 const writeAtomic = (file, value) => {
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  fs.renameSync(tmp, file);
+  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, {flag:"wx"});
+  renameWithRetry(tmp, file, {removeSourceOnFailure:true});
 };
 writeAtomic(path.join(dir, "evidence_queries.json"), {schemaVersion:1, episode, domainStrategy:strategy.id, items:normalized});
 writeAtomic(path.join(dir, "evidence_research.json"), payload);

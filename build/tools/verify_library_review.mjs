@@ -3,12 +3,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {flagValue,renameWithRetry} from "./lib/files.mjs";
 import {validateSelection} from "./lib/review.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
-const value = flag => { const index = args.indexOf(flag); const next = index >= 0 ? args[index + 1] : ""; return next && !next.startsWith("--") ? next : ""; };
+const value = flag => flagValue(args,flag);
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const REVIEW_ROOT = path.join(ROOT, "assets", "history", "_review");
 const INVENTORY = path.join(REVIEW_ROOT, "library_inventory.json");
@@ -91,5 +92,5 @@ const writes = [...evidenceWrites, ...(selectedEntries.length || manifestChanged
 for (const write of writes) fs.mkdirSync(path.dirname(write.file), {recursive: true});
 for (const write of writes) fs.rmSync(`${write.file}.${process.pid}.tmp`, {force: true});
 for (const write of writes) fs.writeFileSync(`${write.file}.${process.pid}.tmp`, `${JSON.stringify(write.document, null, 2)}\n`, {flag: "wx"});
-for (const write of writes) fs.renameSync(`${write.file}.${process.pid}.tmp`, write.file);
+for (const write of writes) renameWithRetry(`${write.file}.${process.pid}.tmp`, write.file, {removeSourceOnFailure: true});
 console.log(`OWNED LIBRARY REVIEW PASS: ${evidenceWrites.length} verified misses, ${selectedEntries.length} selected assets -> ${path.relative(ROOT, OUT)}`);

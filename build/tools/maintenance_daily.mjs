@@ -9,6 +9,7 @@ import { collectDependencies, rankUpgradeProposals } from "./lib/maintenance_dep
 import { inspectRateLimits } from "./lib/maintenance_rate_limits.mjs";
 import { runProviderContractWatch } from "./lib/provider_contract_watch.mjs";
 import { prepareOmniRouteRequest } from "./lib/omniroute_lifecycle.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
@@ -26,7 +27,7 @@ export function writeJsonAtomic(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  fs.renameSync(tmp, file);
+  renameWithRetry(tmp, file, {removeSourceOnFailure: true});
 }
 
 function activeRender(root) {
@@ -116,32 +117,14 @@ function catalogSummary(catalogs) {
 }
 
 /**
- * Apply qualified FREE routing replacements (a routed model vanished from the live catalog and a
- * same-family free model passed the one-request fixture) to llm_routing.json in place, editing only
- * the affected task line so the file keeps its one-task-per-line layout. Paid or unqualified changes
- * are never applied. Every applied change is appended to the routing change ledger.
+ * Persist qualified free-route replacement recommendations outside pinned routing policy.
+ * Route changes are integrated through the owner-controlled policy path.
  */
 export function applyRoutingChanges(root, changes = [], { now = new Date() } = {}) {
-  const file = path.join(root, "build", "config", "llm_routing.json");
-  let raw = fs.readFileSync(file, "utf8");
-  const applied = [];
-  for (const change of changes) {
-    if (change?.paid || change?.qualification?.ok !== true || !change.task || !change.fromModel || !change.toModel) continue;
-    const parts = raw.split(/(\r?\n)/);
-    const index = parts.findIndex((line) => line.trimStart().startsWith(JSON.stringify(change.task) + ":"));
-    const from = JSON.stringify(change.fromModel);
-    if (index < 0 || !parts[index].includes(from)) continue;
-    parts[index] = parts[index].split(from).join(JSON.stringify(change.toModel));
-    raw = parts.join("");
-    applied.push({ ...change, autoApplied: true, appliedAt: now.toISOString() });
-  }
-  if (!applied.length) return applied;
-  JSON.parse(raw);
-  fs.writeFileSync(file, raw);
-  const ledger = path.join(root, "build", "runtime", "maintenance", "routing_changes.jsonl");
-  fs.mkdirSync(path.dirname(ledger), { recursive: true });
-  fs.appendFileSync(ledger, applied.map((row) => JSON.stringify(row)).join("\n") + "\n");
-  return applied;
+  const recommendations = changes.filter(change => !change?.paid && change?.qualification?.ok === true && change.task && change.fromModel && change.toModel)
+    .map(change => ({...change, autoApplied:false, recommendedAt:now.toISOString()}));
+  if (recommendations.length) writeJsonAtomic(path.join(root,"build","runtime","maintenance","routing_changes.json"), {schemaVersion:1,checkedAt:now.toISOString(),changes:recommendations});
+  return [];
 }
 
 export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch } = {}) {
@@ -185,7 +168,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   const report = {
     schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
     status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), providerDocsWatch, routeHealth, dependencies, rateLimits, findings,
-    policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: autoApply, noPackageInstalls: true },
+    policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: false, noPackageInstalls: true },
   };
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");
   writeJsonAtomic(path.join(maintenanceDir, "daily_report.json"), report);

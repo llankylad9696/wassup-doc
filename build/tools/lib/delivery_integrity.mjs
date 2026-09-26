@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { validateAudioMetrics } from "./audio_qa.mjs";
 import { loadChannelStandards, evaluatePackagingStandards } from "./channel_standards.mjs";
+import {writeJson} from "./files.mjs";
 
 export const DELIVERY_FILES = Object.freeze({
   summary:"build/RUN_SUMMARY.md", identity:"build/run_summary_identity.json", route:"build/run_summary_route.json",
@@ -26,8 +27,8 @@ export function assertBinding(root, value, label) {
   if(sha256File(root,value.path)!==value.sha256) throw new Error(`${label} changed after it was bound`);
 }
 export function atomicJson(root, relative, doc) {
-  const output=fullPath(root,relative), temporary=`${output}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs.mkdirSync(path.dirname(output),{recursive:true}); fs.writeFileSync(temporary,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"}); fs.renameSync(temporary,output);
+  const output=fullPath(root,relative);
+  writeJson(output,doc);
 }
 
 // JSON.parse intentionally permits a duplicate object member. This parser rejects that ambiguity.

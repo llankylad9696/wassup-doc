@@ -3,9 +3,9 @@
  * Channel-scoped SFX kit stocking.
  *
  * Discovery is deliberately kept on the existing provider adapter path
- * (searchProvider -> requestJson/download), while the output is a durable
- * channel-tagged extension of OWNED_SFX_LIBRARY.json.  Kit rows start at
- * pending-review; only the independent SFX verifier may promote them.
+ * (searchProvider -> requestJson/download). Candidates and audition audio are
+ * staged under runtime paths; only a separately reviewed channel update may
+ * promote approved cues into OWNED_SFX_LIBRARY.json.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -18,18 +18,15 @@ import { download } from "./lib/http.mjs";
 import { normalizeLicense } from "./lib/review.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { CUE_KINDS } from "./lib/sfx_cues.mjs";
+import { writeJson as atomicWriteJson } from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const text = value => String(value ?? "").trim();
 const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const safe = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sfx";
 const json = file => JSON.parse(fs.readFileSync(file, "utf8"));
-const writeJson = (file, value) => {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" });
-  fs.renameSync(temp, file);
-};
+const rel = (root, file) => path.relative(root, file).replaceAll("\\", "/");
+const writeJson = atomicWriteJson;
 
 function profileFor(root, explicit) {
   if (explicit && typeof explicit === "object") return explicit;
@@ -92,7 +89,7 @@ export async function stockSfxKit({
   kinds = "",
   allowCcBy = false,
   dryRun = false,
-  libraryFile = path.join(root, "production", "OWNED_SFX_LIBRARY.json"),
+  libraryFile = null,
   search = (query, options) => searchProvider("freesound", query, options),
   fetchAsset = (url, destination) => download(url, destination, { expectedKind: "audio", maxBytes: 80_000_000 }),
   normalize = normalizeAudio,
@@ -104,15 +101,19 @@ export async function stockSfxKit({
     try { return resolveLookProfile(root, channelProfile); } catch { return { sfxPalette: [] }; }
   })();
   const resolvedChannel = safe(channelId || channelProfile.domain_strategy || channelProfile.niche_id || resolvedLook.brand || "channel");
+  const manifestFile = libraryFile || path.join(root, "build", "runtime", "maintenance", "sfx_kits", resolvedChannel, "OWNED_SFX_LIBRARY.json");
+  const canonicalLibraryFile = path.resolve(root, "production", "OWNED_SFX_LIBRARY.json");
+  if (path.resolve(manifestFile) === canonicalLibraryFile) throw new Error("SFX kit candidates must be staged under build/runtime; the owned SFX library is a protected channel input");
+  const outputDir = path.join(root, "build", "runtime", "maintenance", "sfx_kits", resolvedChannel);
   const resolvedVariants = Math.max(2, Math.min(4, Number(variants) || 2));
   const resolvedKinds = resolveKinds(resolvedLook, kinds);
   const queries = resolvedKinds.flatMap(kind => Array.from({ length: resolvedVariants }, (_, index) => ({
     kind, variant: index + 1, query: `${kind} clean documentary sound effect CC0`,
   })));
   const requestPlan = { channelId: resolvedChannel, variants: resolvedVariants, kinds: resolvedKinds, licensePolicy: allowCcBy ? "CC0-or-CC-BY-with-attribution" : "CC0-only", requests: queries };
-  if (dryRun) return { dryRun: true, requestPlan, cues: [], libraryFile: path.relative(root, libraryFile).replaceAll("\\", "/") };
+  if (dryRun) return { dryRun: true, requestPlan, cues: [], libraryFile: path.relative(root, manifestFile).replaceAll("\\", "/") };
 
-  const library = fs.existsSync(libraryFile) ? json(libraryFile) : { schemaVersion: 1, cues: [], review: { reviewedCueNames: [] } };
+  const library = fs.existsSync(manifestFile) ? json(manifestFile) : { schemaVersion: 1, cues: [], review: { reviewedCueNames: [] } };
   if (!Array.isArray(library.cues)) library.cues = [];
   if (!library.review || typeof library.review !== "object") library.review = { reviewedCueNames: [] };
   if (!Array.isArray(library.review.reviewedCueNames)) library.review.reviewedCueNames = [];
@@ -135,7 +136,6 @@ export async function stockSfxKit({
       const providerId = text(candidate.providerId || candidate.id).replace(/[^a-zA-Z0-9_-]/g, "-");
       const name = `${resolvedChannel}-${request.kind}-${providerId}`;
       const source = path.join(tempRoot, `${safe(name)}.source`);
-      const outputDir = path.join(root, "assets", "sfx", "kit", resolvedChannel);
       const output = path.join(outputDir, `${safe(name)}.wav`);
       await fetchAsset(candidate.downloadUrl || candidate.previewUrl, source);
       fs.mkdirSync(outputDir, { recursive: true });
@@ -143,9 +143,8 @@ export async function stockSfxKit({
       const fileSha256 = sha256File(output);
       const row = {
         name, channelId: resolvedChannel, kind: request.kind, roles: [request.kind === "whoosh" || request.kind === "riser" || request.kind === "swell" ? "transition" : request.kind === "impact" ? "impact" : "reveal-stamp"],
-        // The reviewed bytes are a remote manifest entry, not a permanent local asset. The
-        // normalized file is consumed only for hashing/probing and is evicted before return.
-        file: null, fileSha256: null, sha256: null, reviewedSha256: fileSha256, bytes: fs.statSync(output).size,
+        // Candidate audio stays beside its runtime staging manifest for independent audition.
+        file: path.relative(root, output).replaceAll("\\", "/"), fileSha256, sha256: fileSha256, reviewedSha256: fileSha256, bytes: fs.statSync(output).size,
         durationSec: probeDuration(output), provider: "freesound", providerId: text(candidate.providerId || candidate.id), license: rights.license,
         sourceUrl: candidate.sourceUrl || candidate.downloadUrl || candidate.previewUrl || null,
         rights: { basis: "freesound", license: rights.license, attribution: rights.attribution || null, recordUrl: candidate.recordUrl || null },
@@ -153,13 +152,12 @@ export async function stockSfxKit({
         status: "pending-review",
       };
       library.cues.push(row); kit.cueNames.push(name); seen.add(`${request.kind}:${row.providerId}`); added.push(row);
-      fs.rmSync(output, { force: true });
     }
-    kit.cueNames = [...new Set(kit.cueNames)].sort(); kit.misses = kit.misses.slice(-resolvedKinds.length * resolvedVariants); kit.kinds = resolvedKinds; kit.variants = resolvedVariants; kit.librarySource = "production/OWNED_SFX_LIBRARY.json"; kit.producerRunId = runId; library.channelKits[resolvedChannel] = kit;
+    kit.cueNames = [...new Set(kit.cueNames)].sort(); kit.misses = kit.misses.slice(-resolvedKinds.length * resolvedVariants); kit.kinds = resolvedKinds; kit.variants = resolvedVariants; kit.librarySource = path.relative(root, manifestFile).replaceAll("\\", "/"); kit.producerRunId = runId; library.channelKits[resolvedChannel] = kit;
     library.kitProducerRunId = runId;
-    writeJson(libraryFile, library);
+    writeJson(manifestFile, library);
   } finally { fs.rmSync(tempRoot, { recursive: true, force: true }); }
-  return { dryRun: false, requestPlan, channelId: resolvedChannel, added, libraryFile: path.relative(root, libraryFile).replaceAll("\\", "/") };
+  return { dryRun: false, requestPlan, channelId: resolvedChannel, added, libraryFile: path.relative(root, manifestFile).replaceAll("\\", "/") };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

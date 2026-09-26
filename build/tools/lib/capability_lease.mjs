@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {resolveEngineRoot, resolveEnvFile, resolveSkillsRoot} from "./env.mjs";
+import {renameWithRetry} from "./files.mjs";
 import {computeEngineTreeHash, isEngineOwnedPath} from "./engine_tree.mjs";
 import {assertValid} from "./schema_check.mjs";
 
@@ -199,7 +200,7 @@ export function writeCapabilityLease(root, kind, fingerprint, result, ttlSeconds
   const lease = {schemaVersion: 1, kind, fingerprint, resultSha256: hash(serializedResult), createdAt: at.toISOString(), ttlSeconds: Number(ttlSeconds), expiresAt: new Date(at.getTime() + Number(ttlSeconds) * 1000).toISOString(), result};
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(lease, null, 2)}\n`, {flag: "wx"});
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
   return lease;
 }
 

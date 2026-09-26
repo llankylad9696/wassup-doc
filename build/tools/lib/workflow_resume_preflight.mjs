@@ -4,6 +4,7 @@ import path from "node:path";
 
 import {reconcileWorkflowResumeCursor, workflowDependentOrderIds} from "./workflow_resume_cursor.mjs";
 import {jobWorkOrderFile} from "./job_store.mjs";
+import {writeJson} from "./files.mjs";
 
 const text = value => String(value ?? "").trim();
 const now = () => new Date().toISOString();
@@ -41,9 +42,7 @@ function acquire(lock) {
 }
 
 function atomicJson(file, value) {
-  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(temp, file);
+  writeJson(file, value);
 }
 
 function reset(order) {

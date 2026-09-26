@@ -122,13 +122,14 @@ function kindAllowed(actual, expected) {
   return actual === expected;
 }
 
-async function beginRequest(url, options = {}, timeoutMs = 20000) {
+async function beginRequest(url, options = {}, timeoutMs = 20000, fetchImpl = globalThis.fetch, acceptedStatuses = []) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const headers = {...(defaultUserAgent ? {"user-agent": defaultUserAgent} : {}), ...(options.headers || {})};
-    const response = await fetch(url, {...options, headers, signal: controller.signal, redirect: "follow"});
-    if (!response.ok) {
+    const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
+    const response = await fetchImpl(url, {...options, headers, signal, redirect: "follow"});
+    if (!response.ok && !acceptedStatuses.includes(response.status)) {
       const rawBody = await response.text();
       const body = redactSensitiveText(rawBody.slice(0, 500));
       const error = new Error(`${response.status} ${response.statusText} for ${safeUrl(url)}${body ? `: ${body}` : ""}`);
@@ -150,10 +151,34 @@ async function beginRequest(url, options = {}, timeoutMs = 20000) {
   }
 }
 
-export async function request(url, options = {}, timeoutMs = 20000) {
-  const lease = await beginRequest(url, options, timeoutMs);
+export async function request(url, options = {}, timeoutMs = 20000, fetchImpl = globalThis.fetch, acceptedStatuses = []) {
+  const lease = await beginRequest(url, options, timeoutMs, fetchImpl, acceptedStatuses);
   lease.clearDeadline();
   return lease.response;
+}
+
+function retryableTransportError(error) {
+  if (error?.code && /^(?:provider-cooldown|provider-rate-deferred|provider-blocked-bot-challenge)$/.test(error.code)) return false;
+  const status = Number(error?.status || 0);
+  return error?.name === "AbortError" || status === 429 || status >= 500
+    || /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH/i.test(String(error?.message || error));
+}
+
+export async function withTransientRetry(task, {attempts = 3, baseDelayMs = 1200, maxDelayMs = 6000, shouldRetry = retryableTransportError} = {}) {
+  if (typeof task !== "function") throw new TypeError("retry task must be a function");
+  const ceiling = Math.max(1, Math.min(5, Number(attempts) || 1));
+  let lastError;
+  for (let attempt = 1; attempt <= ceiling; attempt++) {
+    try { return await task(); }
+    catch (error) {
+      lastError = error;
+      if (attempt === ceiling || !shouldRetry(error)) throw error;
+      const retryAfter = Math.max(0, Number(error?.retryAfterMs || 0));
+      const delay = Math.min(maxDelayMs, Math.max(retryAfter, attempt * baseDelayMs));
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  throw lastError;
 }
 
 export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttemptsOverride = 0) {
@@ -174,7 +199,7 @@ export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttem
       // typed source-query dispatcher; cache hits and typed pre-adapter
       // rejections must never inflate this counter.
       if (telemetry) telemetry.networkRequests = Number(telemetry.networkRequests || 0) + 1;
-      lease = await beginRequest(url, options, Math.max(1, Math.min(timeoutMs, remainingMs)));
+      lease = await beginRequest(url, options, Math.max(1, Math.min(timeoutMs, remainingMs)), options.fetchImpl || globalThis.fetch);
       const body = await lease.response.text();
       try { return JSON.parse(body); }
       catch { throw new Error(`Non-JSON response from ${safeUrl(url)} (content-type ${lease.response.headers.get("content-type") || "missing"}): ${redactSensitiveText(body.slice(0, 160)).replace(/\s+/g, " ")}`); }
@@ -220,7 +245,7 @@ export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttem
   throw lastError;
 }
 
-export async function download(url, dest, {headers = {}, maxBytes = 800_000_000, timeoutMs = 60000, expectedKind = ""} = {}) {
+export async function download(url, dest, {headers = {}, maxBytes = 800_000_000, timeoutMs = 60000, expectedKind = "", fetchImpl = globalThis.fetch} = {}) {
   fs.mkdirSync(path.dirname(dest), {recursive: true});
   let total = 0;
   let lastError;
@@ -231,8 +256,10 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
   // because only the initial request() call was inside the retry loop.
   for (let attempt = 1; attempt <= 3; attempt++) {
     total = 0;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await request(url, {headers}, timeoutMs);
+      const response = await request(url, {headers, signal: controller.signal}, timeoutMs, fetchImpl);
       const length = Number(response.headers.get("content-length") || 0);
       if (length && length > maxBytes) throw new Error(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`);
       const stream = fs.createWriteStream(dest);
@@ -272,10 +299,12 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
     } catch (error) {
       lastError = error;
       const message = String(error?.message || error);
-      const transient = error?.name === "AbortError" || error?.status === 429 || /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|other side closed|\(truncated\)/i.test(message);
+      const transient = controller.signal.aborted || error?.name === "AbortError" || error?.status === 429 || /terminated|fetch failed|socket|ECONNRESET|ETIMEDOUT|EAI_AGAIN|other side closed|\(truncated\)/i.test(message);
       fs.rmSync(dest, {force: true}); // never leave a truncated partial file behind on a retry or final failure
       if (!transient || attempt === 3) throw error;
       await new Promise(resolve => setTimeout(resolve, Math.max(error?.retryAfterMs || 0, attempt * 1500)));
+    } finally {
+      clearTimeout(timer);
     }
   }
   if (lastError) throw lastError;

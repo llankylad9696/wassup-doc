@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import {asUrl, requestJson} from "../http.mjs";
+import {asUrl, request, requestJson, withTransientRetry} from "../http.mjs";
 import {credential} from "../env.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "../lexical_normalization.mjs";
 import {HostRateLimiterError, requestWithHostRateLimit} from "../host_rate_limiter.mjs";
+import {renameWithRetry} from "../files.mjs";
 
 const MEDIA_EXTENSIONS = Object.freeze({
   image: /\.(?:jpe?g|png|gif|webp|tiff?|bmp)(?:[?#].*)?$/i,
@@ -515,7 +516,7 @@ function atomicLocWrite(file, data) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temporary = `${file}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
   fs.writeFileSync(temporary, data, {flag: "wx"});
-  try { fs.renameSync(temporary, file); }
+  try { renameWithRetry(temporary, file, {removeSourceOnFailure: true}); }
   catch (error) { fs.rmSync(temporary, {force: true}); throw error; }
 }
 
@@ -570,7 +571,9 @@ export async function refreshLocLabsIndex({root = process.cwd(), now = Date.now(
     if (cached?.state?.etag) headers["If-None-Match"] = cached.state.etag;
     if (cached?.state?.lastModified) headers["If-Modified-Since"] = cached.state.lastModified;
     try {
-      const response = await fetchImpl(pkg.url, {method: "GET", headers, redirect: "follow"});
+      const response = await withTransientRetry(
+        () => request(pkg.url, {method: "GET", headers, redirect: "follow"}, 120_000, fetchImpl, [304]),
+      );
       const checkedAt = new Date(at).toISOString();
       if (response.status === 304 && cached) {
         const state = {...cached.state, schemaVersion: 1, id: pkg.id, sourceUrl: pkg.url, status: "ready", checkedAt, lastAttemptAt: checkedAt, error: null};
@@ -749,7 +752,9 @@ export async function fetchLocMedia(url, {fetchImpl = globalThis.fetch, stateDir
       url: fullUrl,
       stateDir,
       now,
-      request: () => fetchImpl(fullUrl, {method: "GET", headers}),
+      request: () => withTransientRetry(
+        () => request(fullUrl, {method: "GET", headers}, 120_000, fetchImpl),
+      ),
     });
   } catch (error) {
     if (error instanceof HostRateLimiterError) {

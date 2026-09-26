@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {spawnSync} from "node:child_process";
+import {isRuntimeStatePath} from "./engine_tree.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const DEFAULT_CONFIG = path.resolve(process.cwd(), "build/config/disk_budget.json");
@@ -93,6 +95,17 @@ export function ensureStageDiskBudget({ root = process.cwd(), stage, episode = n
 
 function rootPath(root) { return path.resolve(root || process.cwd()); }
 function relPath(root, file) { return path.relative(rootPath(root), path.resolve(file)).replaceAll(path.sep, "/"); }
+const trackedPathCache = new Map();
+function trackedPathSet(root) {
+  const base = rootPath(root);
+  if (trackedPathCache.has(base)) return trackedPathCache.get(base);
+  const result = spawnSync("git", ["ls-files", "-z"], {cwd: base, encoding: "buffer", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024});
+  const paths = result.status === 0 && !result.error
+    ? new Set(String(result.stdout || "", "utf8").split("\0").filter(Boolean).map(value => value.replaceAll("\\", "/")))
+    : new Set();
+  trackedPathCache.set(base, paths);
+  return paths;
+}
 function inside(root, file) {
   const base = rootPath(root), candidate = path.resolve(file);
   return candidate === base || candidate.startsWith(`${base}${path.sep}`);
@@ -261,6 +274,8 @@ export function recipeAwareHashStatus({ root = process.cwd(), file, expectedSha2
 export function classifyLifetime(file, { root = process.cwd(), config = loadDiskBudgetConfig(root), selected = null } = {}) {
   const absolute = path.resolve(file), relative = normalizeRel(relPath(root, absolute));
   if (!inside(root, absolute)) return { class: "unknown", reason: "outside-root", absolute, relative };
+  if (trackedPathSet(root).has(relative)) return { class: "persistent-input", reason: "tracked-by-git", absolute, relative, episode: episodeFromRelative(relative) };
+  if (!isRuntimeStatePath(relative, root)) return { class: "unknown", reason: "not-runtime-state", absolute, relative, episode: episodeFromRelative(relative) };
   if (isDeliverablePath(relative, config)) return { class: "deliverable", reason: "configured-deliverable", absolute, relative, episode: episodeFromRelative(relative) };
   const selectedPathsForRoot = selected ?? selectedPaths(root);
   if (selectedPathsForRoot.has(relative) || patternMatch(relative, config, "selectedAssetPathPatterns")) return { class: "selected-asset", reason: "selected-asset-binding", absolute, relative, episode: episodeFromRelative(relative) };

@@ -4,6 +4,7 @@ import path from "node:path";
 import { runWorkerDag } from "./worker_scheduler.mjs";
 import { selectFreeFirstRoute } from "./free_first_router.mjs";
 import { jobWorkOrderFile } from "./job_store.mjs";
+import {writeJson} from "./files.mjs";
 
 export const WORK_ORDER_SCHEMA_VERSION = 1;
 export const WorkOrderState = Object.freeze({
@@ -101,10 +102,7 @@ function loadUnlocked(root, episode, jobId) {
   return validateStore(readJson(file), episode, jobId);
 }
 function writeAtomic(file, value) {
-  fs.mkdirSync(path.dirname(file), {recursive: true});
-  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(tmp, file);
+  writeJson(file, value);
 }
 function withStoreLock(root, episode, jobId, mutate) {
   const file = workOrderFile(root, jobId), lock = `${file}.lock`;

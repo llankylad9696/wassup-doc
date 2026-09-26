@@ -6,8 +6,9 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {runLlmTask} from "./lib/llm_client.mjs";
 import {runWithConcurrency} from "./lib/llm_limits.mjs";
 import {planBindingValid} from "./lib/plan_binding.mjs";
+import {flagValue,renameWithRetry} from "./lib/files.mjs";
 
-const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i>=0?args[i+1]:"";};
+const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>flagValue(args,flag);
 const PLAN=path.resolve(ROOT,value("--plan")||"build/media_plan.json"),MANIFEST=path.join(ROOT,"assets/generated/generated_image_manifest.json"),POLICY=path.join(ROOT,"build/config/generated_image_profile.json"),OUT=path.resolve(ROOT,value("--out")||"assets/generated/_review/generated_review.json"),runId=String(process.env.STAGE_RUN_ID||"");
 const read=file=>JSON.parse(fs.readFileSync(file,"utf8")),sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),sub=(v,n)=>typeof v==="string"&&v.trim().length>=n;
 const inside=file=>{const resolved=path.resolve(ROOT,file);if(resolved===ROOT||!resolved.startsWith(`${ROOT}${path.sep}`))throw new Error(`generated review path escapes project: ${file}`);return resolved;};
@@ -32,4 +33,4 @@ const reviews=await runWithConcurrency(items,async item=>{
 },Math.min(3,items.length));
 
 const doc={schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,PLAN).replaceAll("\\","/"),manifest:path.relative(ROOT,MANIFEST).replaceAll("\\","/"),manifestSha256:sha(MANIFEST),reviewerRunId:runId,reviewerRole:"independent-generated-media-critic",reviews,reviewedAt:new Date().toISOString()};
-fs.mkdirSync(path.dirname(OUT),{recursive:true});const temp=`${OUT}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,OUT);console.log(`GENERATED MEDIA REVIEW DRAFT: ${reviews.length} item(s) -> ${path.relative(ROOT,OUT)}`);
+fs.mkdirSync(path.dirname(OUT),{recursive:true});const temp=`${OUT}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,OUT,{removeSourceOnFailure:true});console.log(`GENERATED MEDIA REVIEW DRAFT: ${reviews.length} item(s) -> ${path.relative(ROOT,OUT)}`);

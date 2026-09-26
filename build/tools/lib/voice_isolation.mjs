@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {renameWithRetry} from "./files.mjs";
 
 const MODEL_REPO = "StemSplitio/htdemucs-ft-vocals-onnx";
 const MODEL_REVISION = "7e980e0032d9f70bfb7c436ddf8ac8eaffc62bfe";
@@ -55,7 +56,7 @@ export async function ensureSotVoiceModel({ root = process.cwd(), fetchImpl = gl
       const response = await fetchImpl(base + name, { redirect: "follow" });
       if (!response.ok || !response.body) throw new Error("voice model download failed for " + name + " (HTTP " + response.status + ")");
       await writeResponseStream(response, temporary);
-      fs.renameSync(temporary, file);
+      renameWithRetry(temporary, file, {removeSourceOnFailure: true});
     } finally { fs.rmSync(temporary, { force: true }); }
   }
   return { modelId: MODEL_ID, modelPath, inferencePath, modelSha256: sha256File(modelPath), modelLicense: MODEL_LICENSE, revision: MODEL_REVISION };

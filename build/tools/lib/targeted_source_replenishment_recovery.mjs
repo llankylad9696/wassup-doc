@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {renameWithRetry} from "./files.mjs";
 
 export const TARGETED_SOURCE_REPLENISHMENT_RECOVERY_SCHEMA_VERSION = 1;
 export const TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE = "assets/history/_review/targeted_source_replenishment_recovery.json";
@@ -13,7 +14,7 @@ function atomicJson(file, value) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temporary = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  fs.renameSync(temporary, file);
+  renameWithRetry(temporary, file, {removeSourceOnFailure: true});
 }
 
 function cleanRows(rows) {

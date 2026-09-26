@@ -11,6 +11,7 @@ import { CHAPTERS } from "../data.mjs";
 import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 
 verifyGateIntegrity("slice_episode.mjs");
 const handoff=requireHandoffOrDeclare("slice_episode.mjs", process.argv.slice(2));
@@ -114,7 +115,7 @@ for (const c of CHAPTERS) {
 
 if(records.length!==CHAPTERS.length){console.error(`ERROR: slice evidence covers ${records.length}/${CHAPTERS.length} chapters`);process.exit(1);}
 const sliceDoc={schemaVersion:1,episode:EPISODE_ID.toUpperCase(),createdAt:new Date().toISOString(),runId:handoff.runId,source:path.relative(ROOT,TH).replaceAll("\\","/"),sourceSha256,mode,entries:records};
-const sliceTemp=`${SLICE_MANIFEST}.${process.pid}.tmp`;fs.writeFileSync(sliceTemp,`${JSON.stringify(sliceDoc,null,2)}\n`,{flag:"wx"});fs.renameSync(sliceTemp,SLICE_MANIFEST);
+const sliceTemp=`${SLICE_MANIFEST}.${process.pid}.tmp`;fs.writeFileSync(sliceTemp,`${JSON.stringify(sliceDoc,null,2)}\n`,{flag:"wx"});renameWithRetry(sliceTemp,SLICE_MANIFEST,{removeSourceOnFailure:true});
 
 console.log(`=== All slices done for ${EPISODE_ID} ===`);
 // AUTO-LOG (2026-07-12): step logs itself — see transcribe_aai.mjs for doctrine note. Slice was

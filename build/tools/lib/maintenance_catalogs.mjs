@@ -37,9 +37,13 @@ function safeHeaders(headers) {
 async function getJson(url, { headers = {}, timeoutMs = 12000, fetchImpl = globalThis.fetch, secrets = [] } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let bodyTimer = null;
   try {
     const response = await fetchImpl(url, { method: "GET", headers, signal: controller.signal });
-    const bodyText = await response.text();
+    const bodyText = await Promise.race([
+      response.text(),
+      new Promise((_, reject) => { bodyTimer = setTimeout(() => { controller.abort(); reject(Object.assign(new Error(`catalog response body exceeded ${timeoutMs}ms`), {name: "AbortError"})); }, timeoutMs); }),
+    ]);
     let payload = null;
     try { payload = bodyText ? JSON.parse(bodyText) : null; } catch { payload = null; }
     return {
@@ -51,7 +55,7 @@ async function getJson(url, { headers = {}, timeoutMs = 12000, fetchImpl = globa
     };
   } catch (error) {
     return { ok: false, status: 0, payload: null, headers: {}, error: redact(error?.message || error, secrets) };
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); if (bodyTimer) clearTimeout(bodyTimer); }
 }
 
 function modelIds(payload) {

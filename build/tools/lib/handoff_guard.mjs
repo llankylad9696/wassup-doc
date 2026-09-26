@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {renameWithRetry} from "./files.mjs";
 
 function sameHash(left,right){
   if(!/^[a-f0-9]{64}$/i.test(left)||!/^[a-f0-9]{64}$/i.test(right))return false;
@@ -70,7 +71,7 @@ function consumeGrant(scriptName, grantFile, token) {
     grant.usedTools=[...usedTools,scriptName];
     const temp=`${grantFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(temp,`${JSON.stringify(grant,null,2)}\n`,{flag:"wx"});
-    fs.renameSync(temp,grantFile);
+    renameWithRetry(temp,grantFile,{removeSourceOnFailure:true});
     return grant;
   }
   return null;

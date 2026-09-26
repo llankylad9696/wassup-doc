@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import sharp from "sharp";
 import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
-import {readJson, writeJson, safeName, sha256File, timestamp} from "./lib/files.mjs";
+import {readJson, writeJson, safeName, sha256File, timestamp, flagValue, renameWithRetry} from "./lib/files.mjs";
 import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
@@ -277,7 +277,7 @@ const error = (...values) => report("error", ...values);
 const REVIEW = path.join(ROOT, "assets", "history", "_review");
 const OUT = path.join(ROOT, "assets", "history");
 const args = process.argv.slice(2);
-const argValue = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ""; };
+const argValue = name => flagValue(args,name);
 const selectedModes=[["--candidates","candidates"],["--strips","strips"],["--apply-selections","apply"]].filter(([flag])=>args.includes(flag));if(selectedModes.length!==1)throw new Error("choose exactly one mode: --candidates, --strips, or --apply-selections");const mode=selectedModes[0][1];
 const planFile = path.resolve(ROOT, argValue("--plan") || "build/media_plan.json");
 const limit = Math.max(12, Math.min(80, Number(argValue("--limit") || 40)));
@@ -1327,7 +1327,7 @@ function linkOrCopyAtomic(source,dest) {
   fs.mkdirSync(path.dirname(dest),{recursive:true});
   const tmp=`${dest}.${process.pid}.${crypto.randomUUID()}.tmp`;
   try { fs.linkSync(source,tmp); } catch { fs.copyFileSync(source,tmp); }
-  fs.rmSync(dest,{force:true});fs.renameSync(tmp,dest);
+  fs.rmSync(dest,{force:true});renameWithRetry(tmp,dest,{removeSourceOnFailure:true});
 }
 async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=selected.mediaType}) {
   // Preview endpoints are preferred for review cost, but a provider may publish a valid
@@ -1358,7 +1358,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
         if(memoizedSha256File(file)!==mediaSha256||!(await verifyMaterializedKind(file,transfer.detectedKind||expectedKind)))fs.rmSync(file,{force:true});
         else { fs.rmSync(temp,{force:true});writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType}; }
       }
-      fs.renameSync(temp,file);
+      renameWithRetry(temp,file,{removeSourceOnFailure:true});
       writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});
       return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType};
     } catch(error) { fs.rmSync(temp,{force:true}); lastError = error; }
@@ -1408,7 +1408,7 @@ async function reviewArtifactObject(selected,shared) {
       if (!(await verifyMaterializedKind(temp, "image"))) throw new Error("canonical turntable contact sheet failed image verification");
       const artifactSha256=memoizedSha256File(temp);
       if (fs.existsSync(file) && memoizedSha256File(file)===artifactSha256 && await verifyMaterializedKind(file,"image")) fs.rmSync(temp,{force:true});
-      else { fs.rmSync(file,{force:true}); fs.renameSync(temp,file); }
+      else { fs.rmSync(file,{force:true}); renameWithRetry(temp,file,{removeSourceOnFailure:true}); }
       writeJson(metadataFile,artifactMeta(file,artifactSha256,{contactSheet:{width:contact.width,height:contact.height,angles:contact.angles,columns:contact.columns,triangles:contact.triangles,maxTextureDimension:contact.maxTextureDimension,browser:contact.browser}}));
       return {file,artifactSha256,artifactType,faceCheck};
     } catch(error) { fs.rmSync(temp,{force:true}); throw error; }
@@ -1426,7 +1426,7 @@ async function reviewArtifactObject(selected,shared) {
     if(!(await verifyMaterializedKind(temp,"image")))throw new Error(`canonical ${artifactType} failed image verification`);
     const artifactSha256=memoizedSha256File(temp);
     if(fs.existsSync(file)&&memoizedSha256File(file)===artifactSha256&&await verifyMaterializedKind(file,"image"))fs.rmSync(temp,{force:true});
-    else { fs.rmSync(file,{force:true});fs.renameSync(temp,file); }
+    else { fs.rmSync(file,{force:true});renameWithRetry(temp,file,{removeSourceOnFailure:true}); }
     writeJson(metadataFile,artifactMeta(file,artifactSha256));
     return {file,artifactSha256,artifactType,faceCheck};
   } catch(error) { fs.rmSync(temp,{force:true});throw error; }
@@ -1865,7 +1865,7 @@ async function applySelections() {
           ? await materializeYoutubeSource(downloadUrl,temp,{maxDurationSec:Number(job.item.youtubeMaxDurationSec)||YOUTUBE_POLICY.maximumSourceDurationSec})
           : await materializeSource(downloadUrl,temp,{maxBytes:1_200_000_000,timeoutMs:240000,expectedKind:job.selected.mediaType});
         if(!(await verifyMaterializedKind(temp,transfer.detectedKind||job.selected.mediaType)))throw new Error(`${job.item.name}: downloaded source failed ${transfer.detectedKind||job.selected.mediaType} verification`);
-        fs.renameSync(temp,file);
+        renameWithRetry(temp,file,{removeSourceOnFailure:true});
         return {file,transfer,sourceKey,mediaSha256:sha256File(file)};
       } catch(error) { fs.rmSync(temp,{force:true});throw error; }
     })();
@@ -1926,7 +1926,7 @@ async function applySelections() {
           const segmented = `${staged}.segments.mp4`;
           extractVideoSegments(staged, job.selection.segments, segmented);
           fs.rmSync(staged, {force:true});
-          fs.renameSync(segmented, staged);
+          renameWithRetry(segmented, staged,{removeSourceOnFailure:true});
           const segmentedProbe = spawnSync("ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",staged], {encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
           if (segmentedProbe.status !== 0) throw new Error(`${job.item.name}: ffprobe rejected the segmented video: ${(segmentedProbe.stderr || segmentedProbe.error?.message || "").slice(-400)}`);
           actualMedia.segmented = true;
@@ -1945,7 +1945,7 @@ async function applySelections() {
   const evidenceSnapshots=new Map([manifestFile,terminalAttestationFile].map(file=>[file,fs.existsSync(file)?fs.readFileSync(file):null]));
   const restoreEvidenceSnapshot=(file,bytes)=>{
     if(bytes===null){fs.rmSync(file,{force:true});return;}
-    const temp=`${file}.${process.pid}.${crypto.randomUUID()}.restore.tmp`;fs.writeFileSync(temp,bytes);fs.rmSync(file,{force:true});fs.renameSync(temp,file);
+    const temp=`${file}.${process.pid}.${crypto.randomUUID()}.restore.tmp`;fs.writeFileSync(temp,bytes);fs.rmSync(file,{force:true});renameWithRetry(temp,file,{removeSourceOnFailure:true});
   };
 
   try {
@@ -1955,9 +1955,9 @@ async function applySelections() {
 
     for (const job of prepared) {
       const backup = `${job.dest}.pre-apply-${process.pid}`;
-      if (fs.existsSync(job.dest)) fs.renameSync(job.dest,backup);
-      try { fs.renameSync(job.staged,job.dest); }
-      catch (error) { if (fs.existsSync(backup)) fs.renameSync(backup,job.dest); throw error; }
+      if (fs.existsSync(job.dest)) renameWithRetry(job.dest,backup);
+      try { renameWithRetry(job.staged,job.dest); }
+      catch (error) { if (fs.existsSync(backup)) renameWithRetry(backup,job.dest); throw error; }
       committed.push({dest:job.dest,backup});
     }
     // 2026-07-21 (incident remediation): apply used to keep every prior manifest entry whose
@@ -2011,7 +2011,7 @@ async function applySelections() {
   } catch (error) {
     for (const item of committed.reverse()) {
       if (fs.existsSync(item.dest)) fs.rmSync(item.dest,{force:true});
-      if (fs.existsSync(item.backup)) fs.renameSync(item.backup,item.dest);
+      if (fs.existsSync(item.backup)) renameWithRetry(item.backup,item.dest);
     }
     for(const [file,bytes] of evidenceSnapshots)restoreEvidenceSnapshot(file,bytes);
     throw error;

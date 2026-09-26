@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { validateClipUseDecision } from "./clip_use_decision.mjs";
+import { renameWithRetry } from "./files.mjs";
 
 const oneLine = value => String(value ?? "").replace(/[\r\n]+/g, " ").trim();
 const time = seconds => {
@@ -90,7 +91,7 @@ export function writeDisputePacket({ root, episode, records }) {
   for (const [name, bytes] of [["dispute_packet.json", `${JSON.stringify(json, null, 2)}\n`], ["dispute_packet.md", markdown]]) {
     const target = path.join(directory, name), temporary = `${target}.${process.pid}.tmp`;
     fs.writeFileSync(temporary, bytes, { flag: "wx" });
-    fs.renameSync(temporary, target);
+    renameWithRetry(temporary, target, {removeSourceOnFailure: true});
   }
   return { directory, json, markdown };
 }

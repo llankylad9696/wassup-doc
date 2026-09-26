@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {request, requestJson} from "./http.mjs";
+import {renameWithRetry} from "./files.mjs";
 import {loadEnv, credential} from "./env.mjs";
 import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
 import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
@@ -309,7 +310,7 @@ function writeCache(file, result) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify({ schemaVersion: CACHE_SCHEMA_VERSION, cachedAt: new Date().toISOString(), result })}\n`);
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
   // Keep the shared cache bounded without putting a directory scan on every model call. Expired
   // entries are never used, and the periodic sweep only removes files older than the same TTL;
   // it cannot invalidate a still-fresh exact response or touch project artifacts.

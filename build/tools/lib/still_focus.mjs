@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {renameWithRetry} from "./files.mjs";
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.resolve(MODULE_DIR, "..", "still_focus.py");
@@ -82,7 +83,7 @@ function readJson(file) {
 function writeJsonAtomic(file, value) {
   const temporary = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  fs.renameSync(temporary, file);
+  renameWithRetry(temporary, file, {removeSourceOnFailure: true});
 }
 
 function validResult(value) {

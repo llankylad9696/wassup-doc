@@ -6,6 +6,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {validateProtectedValidationEvidence} from "../protected_validation_evidence.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 const STATE_RELATIVE = "build/runtime/build_delegation.json";
 export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
@@ -59,7 +60,7 @@ function atomicWrite(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
 }
 
 function withLock(root, fn) {

@@ -5,17 +5,14 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {episodeFrom} from "./lib/stage_journal.mjs";
+import {writeJson} from "./lib/files.mjs";
 import {isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, reconcileS15VerifierSummary} from "./lib/s15_verifier_exclusions.mjs";
 
 const ROOT = process.cwd();
 const REVIEW = path.join(ROOT, "assets", "history", "_review");
 const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const arg = flag => { const i = process.argv.indexOf(flag); return i >= 0 ? process.argv[i + 1] : ""; };
-const writeAtomic = (file, value) => {
-  const temporary = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(temporary, file);
-};
+const writeAtomic = writeJson;
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) throw new Error("cannot resolve episode identity");
 const summaryPath = path.resolve(ROOT, arg("--summary") || "build/runtime/maintenance/s15_verifier_repair_dispatch_summary.json");

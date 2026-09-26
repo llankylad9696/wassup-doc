@@ -10,6 +10,7 @@ import {
   scopeIdHash,
 } from "./provider_rate_limits.mjs";
 import { logInvocation } from "./invocation_log.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 export const PROTOMAPS_RIGHTS = Object.freeze({
   license: "ODbL (OpenStreetMap contributors) via Protomaps",
@@ -405,7 +406,7 @@ export async function acquireMapTileBundle({
     };
     manifest.registrationSha256 = sha256(JSON.stringify(manifest));
     fs.writeFileSync(path.join(staging, "manifest.json"), jsonBytes(manifest));
-    fs.renameSync(staging, finalDir);
+    renameWithRetry(staging, finalDir, {removeSourceOnFailure: true});
     if (recordInvocation) logInvocation({ tool: "map_tiles", args: [episodeId, safeBundle, source.id, plan.planSha256], exitCode: 0, outputSummary: `registered ${plan.tiles.length} offline map tiles`, metadata: { planSha256: plan.planSha256, registrationSha256: manifest.registrationSha256 } });
     return { directory: finalPrefix, manifestFile: `${finalPrefix}/manifest.json`, manifest };
   } catch (error) {

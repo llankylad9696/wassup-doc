@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import {readJson,writeJson,sha256File,timestamp} from "./lib/files.mjs";
+import {readJson,writeJson,sha256File,timestamp,flagValue} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {
   musicProducerRunIds,
   validateMusicCandidateManifest,
 } from "./lib/music_candidate_manifest.mjs";
 
-const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i>=0?args[i+1]:"";},planFile=path.resolve(ROOT,value("--plan")||"build/music_plan.json"),reviewDir=path.join(ROOT,"assets","audio","music","_review"),candidatesFile=path.join(reviewDir,"candidates.json"),selectionsFile=path.join(reviewDir,"selections.json"),out=path.join(reviewDir,"review_attestation.json"),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();
+const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>flagValue(args,flag),planFile=path.resolve(ROOT,value("--plan")||"build/music_plan.json"),reviewDir=path.join(ROOT,"assets","audio","music","_review"),candidatesFile=path.join(reviewDir,"candidates.json"),selectionsFile=path.join(reviewDir,"selections.json"),out=path.join(reviewDir,"review_attestation.json"),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();
 verifyGateIntegrity("verify_music_review.mjs");
 if(!runId)throw new Error("music review requires a machine-issued stage run");
 for(const file of [planFile,candidatesFile,selectionsFile])if(!fs.existsSync(file))throw new Error(`missing ${path.relative(ROOT,file)}`);

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {spawn} from "node:child_process";
+import {renameWithRetry} from "./files.mjs";
 
 const DEFAULT_BASE = "http://localhost:20128/v1";
 const text = value => String(value ?? "").trim();
@@ -76,7 +77,7 @@ export function touchOmniRouteLease(root = process.cwd(), {now = new Date()} = {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temp = `${file}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value)}\n`, {flag: "wx"});
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
   return {file, ...value};
 }
 

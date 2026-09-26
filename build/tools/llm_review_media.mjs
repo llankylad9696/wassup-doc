@@ -22,6 +22,9 @@ import crypto from "node:crypto";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {renameWithRetry} from "./lib/files.mjs";
+import {flagValue} from "./lib/files.mjs";
+import {download} from "./lib/http.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
@@ -204,7 +207,7 @@ const REVIEW_CONTRACT_SHA256=crypto.createHash("sha256").update(JSON.stringify([
 ].map(file=>[path.relative(ROOT,file),sha256File(file)]))).digest("hex");
 const FRAMING = channelFraming(ROOT);
 const argv = process.argv.slice(2);
-const arg = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : ""; };
+const arg = (flag) => flagValue(argv, flag);
 const cleanText = value => String(value || "").trim();
 const lowerText = value => cleanText(value).toLowerCase();
 const NAME = arg("--name");
@@ -339,7 +342,7 @@ if (PARENT_ASSIGNMENT_RESTORE_ARG) {
     });
     const temp = `${selectionsFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
     fs.writeFileSync(temp, `${JSON.stringify(canonical.selectionDoc, null, 2)}\n`);
-    fs.renameSync(temp, selectionsFile);
+    renameWithRetry(temp, selectionsFile,{removeSourceOnFailure:true});
     console.log(`llm_review_media: restored parent assignment provider-free; compatible=${built.summary.currentCompatible}; drift=${built.summary.dependencyDrift}; delta=${built.summary.admittedDelta}; canonical=${canonical.summary.provisional}; unresolved=${canonical.summary.unresolved}; snapshot=${snapshotReceipt.path}@${snapshotReceipt.sha256}`);
     process.exit(0);
   } catch (error) {
@@ -1581,9 +1584,18 @@ export async function rematerializeRecipeArtifact({ root = ROOT, candidate, fetc
   else if (!/^https?:\/\//i.test(sourceUrl) && fs.existsSync(path.resolve(root, sourceUrl))) bytes = fs.readFileSync(path.resolve(root, sourceUrl));
   else {
     if (typeof fetchImpl !== "function") throw new Error("recipe_rematerialization_fetch_unavailable: no fetch implementation");
-    const response = await fetchImpl(sourceUrl);
-    if (!response?.ok) throw new Error(`recipe_rematerialization_fetch_failed: HTTP ${response?.status || "unknown"}`);
-    bytes = Buffer.from(await response.arrayBuffer());
+    const downloadDir = fs.mkdtempSync(path.join(os.tmpdir(), "s14-re-fetch-"));
+    const sourceFile = path.join(downloadDir, "source");
+    const type = ["image", "video", "audio", "model3d"].includes(candidate.mediaType) ? candidate.mediaType : "";
+    const maxBytes = {image: 40_000_000, video: 150_000_000, audio: 250_000_000, model3d: 250_000_000}[type] || 40_000_000;
+    try {
+      await download(sourceUrl, sourceFile, {maxBytes, timeoutMs: 240_000, expectedKind: type, fetchImpl});
+      bytes = fs.readFileSync(sourceFile);
+    } catch (error) {
+      throw new Error(`recipe_rematerialization_fetch_failed: ${error.message || error}`, {cause: error});
+    } finally {
+      fs.rmSync(downloadDir, {recursive: true, force: true});
+    }
   }
   const sourceSha = crypto.createHash("sha256").update(bytes).digest("hex");
   if (sourceExpectedSha && sourceSha !== sourceExpectedSha) throw new Error(`recipe_rematerialization_source_hash_mismatch: expected ${sourceExpectedSha}, got ${sourceSha}`);
@@ -1614,7 +1626,7 @@ export async function rematerializeRecipeArtifact({ root = ROOT, candidate, fetc
     if (actualArtifactSha !== expectedArtifactSha) throw new Error(`recipe_rematerialization_artifact_hash_mismatch: expected ${expectedArtifactSha}, got ${actualArtifactSha}`);
     const committed = `${absolute}.${process.pid}.tmp`;
     fs.copyFileSync(outputFile, committed);
-    fs.renameSync(committed, absolute);
+    renameWithRetry(committed, absolute,{removeSourceOnFailure:true});
     return { ok: true, status: "present", artifactSha256: actualArtifactSha, sourceSha256: sourceSha, path: relative };
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
@@ -2951,17 +2963,7 @@ const flush = () => {
   const temp = `${SELECTIONS}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.mkdirSync(path.dirname(SELECTIONS), { recursive: true });
   fs.writeFileSync(temp, `${JSON.stringify(selectionDoc, null, 2)}\n`);
-  let lastError = null;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try { fs.renameSync(temp, SELECTIONS); return; }
-    catch (error) {
-      lastError = error;
-      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error?.code) || attempt === 4) break;
-      sleep(25 * (attempt + 1));
-    }
-  }
-  try { fs.rmSync(temp, { force: true }); } catch {}
-  throw lastError;
+  renameWithRetry(temp, SELECTIONS,{removeSourceOnFailure:true});
 };
 
 // A semantic miss is durable negative evidence for one exact assignment edge.  Exact
@@ -3046,7 +3048,7 @@ const persistTransportRetry = () => {
   fs.mkdirSync(path.dirname(TRANSPORT_FRONTIER_MARKER), {recursive: true});
   const temp = `${TRANSPORT_FRONTIER_MARKER}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(marker, null, 2)}\n`);
-  fs.renameSync(temp, TRANSPORT_FRONTIER_MARKER);
+  renameWithRetry(temp, TRANSPORT_FRONTIER_MARKER,{removeSourceOnFailure:true});
   console.error(`llm_review_media: deferred ${rows.length} transport/rate-limit allocation(s) as a sparse ${deferClass} retry frontier; semantic widening is frozen.`);
   return marker;
 };

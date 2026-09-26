@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
+import {renameWithRetry} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {requireHandoffOrDeclare} from "./lib/handoff_guard.mjs";
 import {chapterFingerprint} from "./lib/render_fingerprint.mjs";
@@ -57,5 +58,5 @@ fs.writeFileSync(listFile,`${lines.join("\n")}\n`);
 const manifest={schemaVersion:1,episode:EP,createdAt:new Date().toISOString(),createdAtMs:Date.now(),runId:grant.runId,orderedChapterIds:entries.map(entry=>entry.id),totalExpectedSeconds:entries.reduce((sum,entry)=>sum+entry.expectedSeconds,0),totalRenderedSeconds:entries.reduce((sum,entry)=>sum+entry.durationSeconds,0),concatListSha256:sha(listFile),entries};
 // Random suffix as well as the pid: a pid-only temp left behind by a killed run makes the next run
 // that reuses that pid die on an unhandled EEXIST from "wx" (same fix applied across the tree).
-const temp=`${manifestFile}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(manifest,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,manifestFile);
+const temp=`${manifestFile}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(manifest,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,manifestFile,{removeSourceOnFailure:true});
 console.log(`concat manifest ready: ${entries.length} ordered chapters -> ${path.relative(ROOT,manifestFile)}`);

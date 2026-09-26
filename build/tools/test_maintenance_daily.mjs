@@ -67,7 +67,7 @@ assert.equal(fs.readFileSync(path.join(root, "build/runtime/maintenance/daily_re
 assert.equal(report2.routeHealth.changes.length, report.routeHealth.changes.length, "re-running is idempotent for the same catalog");
 assert.notEqual(first.length, 0);
 fs.rmSync(root, { recursive: true, force: true });
-// Qualified free replacements are applied in place (one task line); paid/unqualified never are.
+// Qualified free replacements are recommendations only; maintenance never edits the approved policy.
 const applyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "maint-apply-"));
 fs.mkdirSync(path.join(applyRoot, "build", "config"), { recursive: true });
 const routingText = ["{", "  \"tasks\": {", "    \"media-review\": {\"provider\": \"gemini\", \"model\": \"gone-model\", \"fallbackModels\": [\"lite-b\"]},", "    \"script-critique\": {\"provider\": \"agent-space\", \"model\": \"old-paid\"}", "  }", "}", ""].join("\r\n");
@@ -77,13 +77,16 @@ const applied = applyRoutingChanges(applyRoot, [
   { task: "script-critique", fromModel: "old-paid", toModel: "new-paid", paid: true, qualification: { ok: true } },
   { task: "media-review", fromModel: "lite-b", toModel: "unqualified", paid: false, qualification: { ok: false } },
 ], { now: new Date("2026-09-23T04:10:00Z") });
-assert.equal(applied.length, 1);
+assert.equal(applied.length, 0);
 const appliedText = fs.readFileSync(path.join(applyRoot, "build", "config", "llm_routing.json"), "utf8");
-assert.match(appliedText, /"model": "new-model"/);
+assert.match(appliedText, /"model": "gone-model"/);
 assert.match(appliedText, /"old-paid"/);
 assert.match(appliedText, /"lite-b"/);
 assert.ok(appliedText.includes("\r\n"), "line endings preserved");
-assert.equal(JSON.parse(appliedText).tasks["media-review"].model, "new-model");
-assert.equal(fs.readFileSync(path.join(applyRoot, "build", "runtime", "maintenance", "routing_changes.jsonl"), "utf8").trim().split("\n").length, 1);
+assert.equal(JSON.parse(appliedText).tasks["media-review"].model, "gone-model");
+const recommendation=JSON.parse(fs.readFileSync(path.join(applyRoot,"build","runtime","maintenance","routing_changes.json"),"utf8"));
+assert.equal(recommendation.changes.length,1);
+assert.equal(recommendation.changes[0].toModel,"new-model");
+assert.equal(recommendation.changes[0].autoApplied,false);
 fs.rmSync(applyRoot, { recursive: true, force: true });
-console.log("test_maintenance_daily: PASS (mocked catalogs, key status, route replacement, paid-route hold, deprecated providers, dependency proposal, idempotence, redaction, qualified free auto-apply)");
+console.log("test_maintenance_daily: PASS (mocked catalogs, key status, route recommendation, paid-route hold, deprecated providers, dependency proposal, idempotence, redaction, approved policy remains unchanged)");

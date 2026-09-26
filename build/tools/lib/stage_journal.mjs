@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
-import {jobStoreDirectory} from "./job_store.mjs";
+import {jobDirectoryForEpisode} from "./job_store.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
@@ -66,7 +67,7 @@ function journalEpisodeAuthority(root,episode) {
   const normalized=String(episode||"").toUpperCase();
   try {
     const reservation=JSON.parse(fs.readFileSync(path.join(root,"production","reservations",normalized,"reservation.json"),"utf8"));
-    const owner=JSON.parse(fs.readFileSync(path.join(jobStoreDirectory(root,reservation.jobId),"job.json"),"utf8"));
+    const owner=JSON.parse(fs.readFileSync(path.join(jobDirectoryForEpisode(root,normalized,reservation.jobId),"job.json"),"utf8"));
     if(reservation.episode===normalized&&owner.episode===normalized&&owner.jobId===reservation.jobId)return normalized;
   } catch {}
   return episodeFrom(root,normalized);
@@ -144,19 +145,7 @@ function renderStatus(root,journal) {
 // antivirus/indexer or a concurrent reader has the destination open. Keep
 // the journal mutation fail-closed, but absorb only this transient collision
 // inside a short bounded window; never fall back to a non-atomic write.
-function replaceWithRetry(tmp,file) {
-  let last=null;
-  for (let attempt=0; attempt<5; attempt++) {
-    try { fs.renameSync(tmp,file); return; }
-    catch (error) {
-      last=error;
-      if (!['EPERM','EACCES','EBUSY'].includes(error?.code) || attempt===4) break;
-      sleep(25 * (attempt + 1));
-    }
-  }
-  try { fs.rmSync(tmp,{force:true}); } catch {}
-  throw last;
-}
+function replaceWithRetry(tmp,file) { renameWithRetry(tmp,file,{attempts:5,baseDelayMs:25,removeSourceOnFailure:true}); }
 
 function mutate(root,fn) {
   const build=path.join(root,"build"),file=path.join(build,"stage_journal.json"),lock=`${file}.lock`;

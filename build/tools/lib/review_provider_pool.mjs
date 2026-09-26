@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import {renameWithRetry} from "./files.mjs";
 import path from "node:path";
 import {callReviewGateway, classifyGatewayError, isOpaqueModelId} from "./openai_review_gateway.mjs";
 import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLlmCompletion} from "./llm_limits.mjs";
@@ -43,7 +44,7 @@ function atomicWrite(file, value) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temp = `${file}.${process.pid}.${cryptoRandom()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, {encoding: "utf8"});
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure:true});
 }
 
 function cryptoRandom() {

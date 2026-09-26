@@ -10,10 +10,11 @@ import { loadEntities } from "./lib/entity_manifest.mjs";
 import { loadRenderContract, writeRenderInput, REQUIRED_SOURCE_KINDS } from "./lib/render_input.mjs";
 import { produceRenderInput } from "./lib/render_input_producer.mjs";
 import { loadWords } from "./lib/transcript_cue.mjs";
+import {flagValue} from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
-const value = (flag, fallback = "") => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : fallback; };
+const value = (flag, fallback = "") => flagValue(args,flag,fallback);
 const readJson = (file, label) => {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); }
   catch (error) { throw new Error(`${label} (${path.relative(ROOT, file).replaceAll("\\", "/")}) is unreadable: ${error.message}`); }

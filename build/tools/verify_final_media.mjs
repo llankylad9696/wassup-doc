@@ -5,6 +5,7 @@ import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {requireHandoffOrDeclare} from "./lib/handoff_guard.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 
 verifyGateIntegrity("verify_final_media.mjs");
 const ROOT=process.cwd(),EP=(process.argv.find(value=>/^EP\d{3}$/i.test(value))||"").toUpperCase();
@@ -38,5 +39,5 @@ if(audioMix.schemaVersion!==1||audioMix.episode!==EP||audioMix.runId!==grant.run
 for(const row of audioMix.files||[]){const file=safeRelative(row.path||"","audio source");if(!fs.existsSync(file)||row.sha256!==sha256(file))throw new Error(`audio mix source changed: ${row.path||"unknown"}`);}
 if(candidate){console.log(`FINAL CANDIDATE VALID ${EP}: ${duration.toFixed(3)}s, ${video.codec_name} ${video.width}x${video.height}, ${audio.codec_name}`);process.exit(0);}
 const pass={schemaVersion:1,episode:EP,verifiedAt:new Date().toISOString(),runId:grant.runId,final:path.relative(ROOT,finalFile).replaceAll("\\","/"),finalSha256:sha256(finalFile),bytes:fs.statSync(finalFile).size,mtimeMs:fs.statSync(finalFile).mtimeMs,durationSeconds:duration,video:{codec:video.codec_name,width:video.width,height:video.height},audio:{codec:audio.codec_name,mixAttestation:path.relative(ROOT,audioMixFile).replaceAll("\\","/"),mixAttestationSha256:sha256(audioMixFile),musicManifest:audioMix.musicManifest,musicManifestSha256:audioMix.musicManifestSha256,sfxManifest:audioMix.sfxManifest,sfxManifestSha256:audioMix.sfxManifestSha256},concatManifest:path.relative(ROOT,manifestFile).replaceAll("\\","/"),concatManifestSha256:sha256(manifestFile)};
-const temp=`${passFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,passFile);
+const temp=`${passFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,passFile,{removeSourceOnFailure:true});
 console.log(`FINAL MEDIA PASS ${EP}: ${duration.toFixed(3)}s, ${video.codec_name} ${video.width}x${video.height}, ${audio.codec_name}, sha256=${pass.finalSha256}`);

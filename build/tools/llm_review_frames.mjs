@@ -12,6 +12,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("llm_review_frames.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
@@ -108,7 +109,7 @@ const run = async () => {
   const flush = () => {
     const temp=`${PASS}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
     fs.writeFileSync(temp,`${JSON.stringify({episode:EP,at:new Date().toISOString(),reviewerRunId,reviewSheetSha256,routingSha256,verdicts:verdicts.filter(Boolean)},null,2)}\n`);
-    fs.renameSync(temp,PASS);
+    renameWithRetry(temp,PASS,{removeSourceOnFailure:true});
   };
   const pending=(sheet.frames||[]).map((frame,index)=>({frame,index})).filter(({index})=>!verdicts[index]);
   if(verdicts.some(Boolean))console.log(`  ↻ reused ${verdicts.filter(Boolean).length} exact frame/input verdict(s); ${pending.length} remain`);

@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {flagValue,renameWithRetry} from "./lib/files.mjs";
 import {fileURLToPath} from "node:url";
 import {runLlmTask} from "./lib/llm_client.mjs";
 import {validateCatalogAdoptedParams} from "../treatments/catalog_adopted.mjs";
@@ -353,7 +354,7 @@ function writeAtomic(file, content) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temporary = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temporary, content, {flag: "wx"});
-  fs.renameSync(temporary, file);
+  renameWithRetry(temporary, file, {removeSourceOnFailure:true});
 }
 
 export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = runLlmTask, installCatalogItem, verifyCatalogFixture} = {}) {
@@ -466,7 +467,7 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  const args = process.argv.slice(2), value = flag => { const i = args.indexOf(flag); return i < 0 ? "" : args[i + 1]; };
+  const args = process.argv.slice(2), value = flag => flagValue(args, flag);
   const taskFile = value("--task"), resultFile = value("--output");
   if (!taskFile || !resultFile) throw new Error("usage: creative_author_bridge.mjs --task <file> --output <file>");
   const task = readJson(taskFile);

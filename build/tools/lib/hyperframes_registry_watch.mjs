@@ -3,11 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { buildHyperFramesCatalogIndex } from "./hyperframes_catalog.mjs";
+import {renameWithRetry} from "./files.mjs";
 
 const PIN = "0.8.67";
 const json = (file, fallback = null) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
-const atomic = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" }); fs.renameSync(tmp, file); };
+const atomic = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" }); renameWithRetry(tmp, file, {removeSourceOnFailure: true}); };
 const identity = item => `${String(item.type || item.sourceRecordType || "").toLowerCase()}:${String(item.name || "").toLowerCase()}`;
 
 function pinnedHyperFrames(root) {

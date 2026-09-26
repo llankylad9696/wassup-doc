@@ -6,6 +6,7 @@ import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 import {readItemStructure} from "./lib/item_structure.mjs";
 import {loadChannelStandards, auditEpisodeStandards} from "./lib/channel_standards.mjs";
 import {
@@ -40,7 +41,7 @@ const atomicJson = (file, value) => {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  fs.renameSync(temp, file);
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
 };
 
 function assertCore() {

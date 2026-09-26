@@ -18,6 +18,7 @@ import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
 import {createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
 import {verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
@@ -228,7 +229,7 @@ function renderOne(chDir) {
   const provenancePath=path.join(chDir,"render_provenance.json"),inputFingerprint=chapterFingerprint(ROOT,chDir);
   if(!inputFingerprint){state("render",key,"fail","could not fingerprint render inputs");return false;}
   const provenance={schemaVersion:1,episode:epOf(chDir).toUpperCase(),chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256(out),bytes:size,durationSeconds:dur,quality,fps:Number(fps)};
-  const provenanceTemp=`${provenancePath}.${process.pid}.tmp`;fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});fs.renameSync(provenanceTemp,provenancePath);
+  const provenanceTemp=`${provenancePath}.${process.pid}.tmp`;fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});renameWithRetry(provenanceTemp,provenancePath,{removeSourceOnFailure:true});
   state("render", key, "done", `${(size / 1e6).toFixed(0)}MB ${dur.toFixed(1)}s ${path.basename(out)}`);
   console.log(`✔ ${chId} rendered + verified (${dur.toFixed(1)}s, ${(size / 1e6).toFixed(0)}MB)`);
   return true;

@@ -80,11 +80,21 @@ function supervisor(fx,{lease=true,leaseOwnerId="fixture-owner",reviseIntake=nul
   const journal=readStageJournal(fx.root);assert.equal(journal.jobInputRevisions.at(-1).revision,1);assert(journal.history.some(row=>row.event==="superseded"&&row.stage==="S05"));assert(JSON.parse(fs.readFileSync(path.join(dir,"revision_ledger.json"),"utf8")).revisions.length===1);fs.rmSync(fx.root,{recursive:true,force:true});
 }
 {
+  const fx=fixture(),legacyDir=path.join(fx.root,"production/jobs","active-video-one"),directDir=path.join(fx.root,"production/jobs",fx.jobId);
+  fs.renameSync(directDir,legacyDir);
+  fx.jobDir=legacyDir;
+  const published=publish(fx,{withStructure:true});
+  assert.equal(fs.existsSync(path.join(legacyDir,"job.json")),true,"job identity resolution preserves the manifest-owned descriptive directory");
+  assert.equal(fs.existsSync(path.join(fx.root,"production/jobs",fx.jobId,"job.json")),false,"no duplicate folder keyed only by jobId is created");
+  assert.equal(path.basename(published.directory),`${fx.jobId}.rev-1`);
+  fs.rmSync(fx.root,{recursive:true,force:true});
+}
+{
   const fx=fixture(),published=publish(fx,{text:script("script-only"),audio:fs.readFileSync(path.join(fx.jobDir,"r0/narration.mp3")),withStructure:true}),before05=computeStageInputFingerprint({root:fx.root,episode:fx.episode,stage:"S05",gitHead:"fixture-head"});const owner=supervisor(fx),job=JSON.parse(fs.readFileSync(path.join(fx.jobDir,"job.json"),"utf8")),result=owner.adoptPublishedRevision({dir:fx.jobDir,job,policy});assert.equal(result.ok,true,result.reason);const after05=computeStageInputFingerprint({root:fx.root,episode:fx.episode,stage:"S05",gitHead:"fixture-head"});assert.equal(after05.sha256,before05.sha256,"script-only revision preserves the transcription fingerprint");assert(!result.record.invalidatedStages.some(stage=>stage.id==="S05"));assert(result.record.invalidatedStages.some(stage=>stage.id==="S06"));fs.rmSync(fx.root,{recursive:true,force:true});
 }
 for(const invalid of [
   {name:"wrong job id",options:{jobId:"other-job"},pattern:/active job does not exist/},
-  {name:"wrong episode",options:{episode:"EP992"},pattern:/matching in-flight active job/},
+  {name:"wrong episode",options:{episode:"EP992"},pattern:/belongs to episode EP991, not EP992/},
   {name:"lower revision",baseRevision:1,options:{revision:1},pattern:/monotonically next/},
   {name:"misaligned script",options:{text:`Title: mismatch\n\n${Array.from({length:12},()=>"Completely unrelated railway engineers described a remote mountain tunnel while technicians examined a broken electric generator beside the western station.").join("\n\n")}`},pattern:/alignment is/},
   {name:"spoken digits",options:{text:script().replace(phrase,`In 2026 ${phrase}`)},pattern:/spoken text is invalid/},

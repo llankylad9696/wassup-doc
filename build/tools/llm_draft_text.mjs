@@ -15,10 +15,11 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_draft_text.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
+import {flagValue} from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
-const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback; };
+const arg = (flag, fallback = "") => flagValue(argv, flag, fallback);
 const TYPE = arg("--type");
 
 const callDraft = async (taskName, promptText, episode) => {

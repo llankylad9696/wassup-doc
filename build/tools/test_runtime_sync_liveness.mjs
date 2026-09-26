@@ -8,7 +8,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {ownerProcessAlive, supervisorLeaseLive, statusEntries} from "./lib/channel_runtime_state.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
-import {globPathMatches} from "./lib/engine_tree.mjs";
+import {globPathMatches,isRuntimeStatePath} from "./lib/engine_tree.mjs";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-sync-liveness-"));
 try {
@@ -52,6 +52,24 @@ try {
   // Episode folders are runtime state; [0-9] keeps EPISODE_TEMPLATE engine-owned.
   assert.equal(globPathMatches("scripts/EP[0-9]*/**", `scripts/EP${"7".repeat(3)}/script.md`), true);
   assert.equal(globPathMatches("scripts/EP[0-9]*/**", "scripts/EPISODE_TEMPLATE/README.md"), false);
+  for (const target of [
+    "assets/TH_Converted.mp3", "assets/history/_review/selections.json", "assets/generated/generated_image_manifest.json",
+    "assets/audio/music/music_manifest.json", "build/media_plan.json", "build/storyboard/final.json", "build/data.mjs",
+    "build/media_plan_creative_intent.json", "build/generated_residual_plan.json", "build/creative_qa_verdict_draft.json",
+    "build/creative_qa_pass.json", "build/sfx_autoplace_plan.json", "build/runtime/maintenance/skills.json",
+    "build/semantic_qa_pass.json", "build/delivery_complete.json", "build/media_library/index.json", "build/analytics/llm_spend.json",
+    "build/drafts/youtube_metadata_draft.json", "build/runtime/maintenance/omniroute_free_lane_inventory.json", "build/runtime/maintenance/sfx_kits/space-explainer/OWNED_SFX_LIBRARY.json",
+    "assets/openmedia/openmedia_manifest.json", "assets/credited_excerpts/EP001/clip.mp4",
+    "metadata/EP001/youtube.md", "research/EP001/evidence_research.json",
+  ]) assert.equal(isRuntimeStatePath(target, process.cwd()), true, `${target} is runtime output, not engine source`);
+  assert.equal(isRuntimeStatePath("production/OWNED_SFX_LIBRARY.json", process.cwd()), false, "the owned SFX library remains a protected channel input");
+  assert.equal(isRuntimeStatePath("build/media_library/index.json", process.cwd()), true, "owned-library inventory is disposable runtime state rather than protected engine input");
+  assert.equal(isRuntimeStatePath("build/config/provider_specs/approved-baseline.json", process.cwd()), false, "approved provider spec baselines are persistent inputs");
+  assert.equal(isRuntimeStatePath("assets/stock/stock_manifest.json", process.cwd()), false, "owned stock library is not active runtime-state storage");
+  assert.equal(isRuntimeStatePath("assets/archive/archive_manifest.json", process.cwd()), false, "legacy archive library is not active runtime-state storage");
+  assert.equal(isRuntimeStatePath("assets/nasa/nasa_manifest.json", process.cwd()), false, "legacy NASA library is not active runtime-state storage");
+  for (const input of ["assets/sfx/evidence-tick.mp3", "assets/fixtures/corpus/index.json", "assets/vendor/gsap.min.js"])
+    assert.equal(isRuntimeStatePath(input, process.cwd()), false, `${input} remains a durable/pinned input`);
   {
     const real = fs.renameSync, from = path.join(dir, "leak.tmp");
     fs.writeFileSync(from, "{}");

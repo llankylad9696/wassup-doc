@@ -7,6 +7,8 @@ import {normalizeToken} from "./lexical_normalization.mjs";
 import {normalizeSpokenWhitespace, spokenScriptParagraphs} from "./script_spoken_content.mjs";
 import {validateSotManifest} from "./sot_phase_b.mjs";
 import {anchorTokens, narrationAnchors, promiseBindsToTitle} from "./director_structure.mjs";
+import {renameWithRetry} from "./files.mjs";
+import {jobDirectoryForEpisode} from "./job_store.mjs";
 
 export const JOB_REVISION_ALIGNMENT_FLOOR = 0.98;
 const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -130,10 +132,7 @@ export function publishJobRevision({root = process.cwd(), jobId, episode, revisi
   if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("revision must be a positive integer");
   if (typeof reason !== "string" || !reason.trim() || reason.trim().length > 1000) throw new Error("revision reason is required (maximum 1000 characters)");
   // A job directory may be named differently from its manifest jobId (inbox contract); find it by jobId.
-  const jobs = path.join(root, "production", "jobs");
-  const matches = fs.existsSync(jobs) ? fs.readdirSync(jobs, {withFileTypes: true}).filter(entry => entry.isDirectory() && !entry.name.startsWith(".")).map(entry => path.join(jobs, entry.name)).filter(dir => { try { return JSON.parse(fs.readFileSync(path.join(dir, "job.json"), "utf8")).jobId === jobId; } catch { return false; } }) : [];
-  if (matches.length > 1) throw new Error(`more than one active job directory claims jobId ${jobId}`);
-  const active = matches[0] || path.join(jobs, jobId), activeFile = path.join(active, "job.json");
+  const active = jobDirectoryForEpisode(root, episode, jobId), activeFile = path.join(active, "job.json");
   if (!fs.existsSync(activeFile)) throw new Error(`active job does not exist: ${jobId}`);
   const current = JSON.parse(fs.readFileSync(activeFile, "utf8"));
   if (current.jobId !== jobId || !episode || !current.episode || String(episode).toUpperCase() !== String(current.episode).toUpperCase() || current.state?.status === "completed") throw new Error("revision target must be the matching in-flight active job and episode");
@@ -186,7 +185,7 @@ export function publishJobRevision({root = process.cwd(), jobId, episode, revisi
     if(inputs.structure)validateStructureDeclarationFile(path.join(stagedDir,inputs.structure),scriptText);
     const manifest = {jobId, episode: String(current.episode).toUpperCase(), revision, reason: reason.trim(), inputs, publishedAt: now(), validation:{alignment:identity.alignment,sourceHashes:{audio:identity.audioSha256,script:identity.scriptSha256,transcript:identity.transcriptSha256,...(identity.sotSha256?{sot:identity.sotSha256}:{}),...(identity.structureSha256?{structure:identity.structureSha256}:{})}}};
     fs.writeFileSync(path.join(stagedDir, "job.json"), `${JSON.stringify(manifest, null, 2)}\n`, {flag: "wx"});
-    fs.renameSync(stagedDir, finalDir);
+    renameWithRetry(stagedDir, finalDir);
     return {directory: path.relative(root, finalDir).replaceAll("\\", "/"), manifest, validation: identity};
   } catch (error) {
     try { fs.rmSync(stagedDir, {recursive: true, force: true}); } catch {}

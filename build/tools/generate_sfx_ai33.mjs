@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {createAi33Client} from "./lib/ai33_client.mjs";
-import {readJson,writeJson,safeName,timestamp,sha256File} from "./lib/files.mjs";
+import {readJson,writeJson,safeName,timestamp,sha256File,flagValue} from "./lib/files.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {validateSfxPlan} from "./validate_sfx_plan.mjs";
 import {
@@ -12,7 +12,7 @@ import {
   validateSfxGenerationManifest,
 } from "./lib/sfx_generation_manifest.mjs";
 
-const ROOT=process.cwd(),args=process.argv.slice(2),value=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:"";};
+const ROOT=process.cwd(),args=process.argv.slice(2),value=name=>flagValue(args,name);
 const planFile=path.resolve(ROOT,value("--plan"));
 if(!value("--plan")||!fs.existsSync(planFile))throw new Error("Usage: npm run sfx:generate -- --plan build/sfx_generation_plan.json");
 const plan=readJson(planFile),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();

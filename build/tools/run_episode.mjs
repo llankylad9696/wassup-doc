@@ -25,7 +25,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { beginStage, REVIEW_YIELD_EXIT_CODE } from "./lib/stage_journal.mjs";
 import { requireStageContext } from "./lib/stage_context.mjs";
 // Chunked hasher: bounded memory on a multi-GB final MP4, same digest as a whole-file read.
-import { sha256File } from "./lib/files.mjs";
+import { sha256File, renameWithRetry } from "./lib/files.mjs";
 verifyGateIntegrity("run_episode.mjs");
 // S25 is callable only through the integrity-pinned npm route's stage_runner.  The
 // runner's random, live capability is the narrow outer-supervisor authority; the
@@ -74,7 +74,7 @@ function writeHandoffGrant(token,stageRunId,allowedTools){
   const temp=`${HANDOFF_GRANT}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.rmSync(HANDOFF_GRANT,{force:true});
   fs.writeFileSync(temp,`${JSON.stringify(grant,null,2)}\n`,{flag:"wx"});
-  fs.renameSync(temp,HANDOFF_GRANT);
+  renameWithRetry(temp,HANDOFF_GRANT,{removeSourceOnFailure:true});
 }
 process.once("exit",()=>fs.rmSync(HANDOFF_GRANT,{force:true}));
 
@@ -93,7 +93,7 @@ function writeSummaryIdentity(classification, completedAt = new Date().toISOStri
     runSummary: {path: "build/RUN_SUMMARY.md", sha256: crypto.createHash("sha256").update(bytes).digest("hex")}
   };
   const temporary = `${summaryIdentityPath}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(identity, null, 2)}\n`, {flag:"wx"}); fs.renameSync(temporary, summaryIdentityPath);
+  fs.writeFileSync(temporary, `${JSON.stringify(identity, null, 2)}\n`, {flag:"wx"}); renameWithRetry(temporary, summaryIdentityPath, {removeSourceOnFailure:true});
 }
 
 // CLEANUP (per-episode): archive/clear any stale run artifacts from a PREVIOUS episode so

@@ -24,6 +24,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {loadEnv} from "./lib/env.mjs";
 import {chapterFingerprint,sha256File} from "./lib/render_fingerprint.mjs";
 import {resolveEpisodeMode,sliceBasename} from "./lib/episode_mode.mjs";
+import {flagValue,renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("ec2_render.mjs");
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
@@ -60,7 +61,7 @@ if (!doAll && !chapterFilter) {
 // headless Chrome (~300MB) fresh every boot (no prebaked AMI yet) — 15min undershot this on the
 // first live test with zero visibility into why. See userData()'s `stage` breadcrumbs for what's
 // actually slow; a future prebaked AMI would remove this cold-start cost entirely.
-const timeoutMinRaw = argv.includes("--timeout-min") ? argv[argv.indexOf("--timeout-min") + 1] : null;
+const timeoutMinRaw = flagValue(argv, "--timeout-min", null);
 const timeoutMin = timeoutMinRaw == null ? 35 : parseInt(timeoutMinRaw, 10);
 if (!Number.isFinite(timeoutMin) || timeoutMin <= 0) {
   console.error(`usage: --timeout-min must be a positive number, got "${timeoutMinRaw}"`);
@@ -82,7 +83,7 @@ function verifyCloudRender(chDir,chId){
   const info=JSON.parse(execFileSync("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,width,height","-of","json",out],{encoding:"utf8"}));const duration=Number(info.format?.duration||0),video=(info.streams||[]).find(x=>x.codec_type==="video"),audio=(info.streams||[]).find(x=>x.codec_type==="audio"),bytes=fs.statSync(out).size;
   if(!Number.isFinite(expected)||!Number.isFinite(duration)||Math.abs(duration-expected)>.5||video?.width!==1920||video?.height!==1080||!audio||bytes<Math.max(200000,expected*30000))throw new Error(`${chId}: downloaded EC2 render failed duration/1920x1080/audio/size verification`);
   const episode=(chDir.match(/[\\/](EP\d{3})[\\/]/i)||[])[1]?.toUpperCase(),inputFingerprint=chapterFingerprint(ROOT,chDir);if(!episode||!inputFingerprint)throw new Error(`${chId}: cannot fingerprint EC2 render inputs`);
-  const provenance={schemaVersion:1,episode,chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256File(out),bytes,durationSeconds:duration,quality:"standard",fps,renderer:"hyperframes-ec2-spot"},file=path.join(chDir,"render_provenance.json"),temp=`${file}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,file);
+const provenance={schemaVersion:1,episode,chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256File(out),bytes,durationSeconds:duration,quality:"standard",fps,renderer:"hyperframes-ec2-spot"},file=path.join(chDir,"render_provenance.json"),temp=`${file}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,file,{removeSourceOnFailure:true});
   const state=spawnSync(process.execPath,[path.join(__dir,"state.mjs"),"render",`${episode}/${chId}`,"--status","done","--auto"],{cwd:ROOT,encoding:"utf8",env:{...process.env,PIPELINE_INTERNAL_CALL:"1"}});if(state.status!==0)throw new Error(`${chId}: state rejected EC2 render completion`);return true;
 }
 

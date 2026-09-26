@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import {loadEnv, credential, resolveEngineRoot} from "./env.mjs";
 import {requestJson as httpRequestJson} from "./http.mjs";
 import {requestWithHostRateLimit} from "./host_rate_limiter.mjs";
+import {writeJson} from "./files.mjs";
 
 const text = value => String(value ?? "").trim();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -224,20 +225,10 @@ function auditEntry(providerId, entry, contract, env) {
   };
 }
 
-function writeJsonAtomic(file, value) {
-  fs.mkdirSync(path.dirname(file), {recursive: true});
-  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, {flag: "wx"});
-  fs.renameSync(tmp, file);
-}
-
 function writeJsonAtomicIfChanged(file, value) {
   const next = `${JSON.stringify(value, null, 2)}\n`;
   try { if (fs.readFileSync(file, "utf8") === next) return false; } catch {}
-  fs.mkdirSync(path.dirname(file), {recursive: true});
-  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, next, {flag: "wx"});
-  fs.renameSync(temp, file);
+  writeJson(file, value);
   return true;
 }
 
@@ -381,7 +372,7 @@ async function runCanary({providerId, root = process.cwd(), rateStateDir = path.
   }
 }
 
-export async function runProviderContractWatch({root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, requestJson = httpRequestJson, auditFile = path.join(root, "build/config/provider_docs_audit.json"), contractsFile = path.join(root, "build/config/provider_contracts.json"), snapshotDir = path.join(root, "build/config/provider_specs"), runtimeStateDir = path.join(root, "build/runtime/provider_specs"), reportDir = path.join(root, "build/runtime/provider_watch"), rateStateDir = path.join(root, "build/runtime/loc-cache/limiter"), providerIds = null, allowNetwork = true, prepareOmniRoute = null} = {}) {
+export async function runProviderContractWatch({root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, requestJson = httpRequestJson, auditFile = path.join(root, "build/config/provider_docs_audit.json"), contractsFile = path.join(root, "build/config/provider_contracts.json"), snapshotDir = path.join(root, "build/runtime/provider_specs/snapshots"), baselineSnapshotDir = path.join(root, "build/config/provider_specs"), runtimeStateDir = path.join(root, "build/runtime/provider_specs"), reportDir = path.join(root, "build/runtime/provider_watch"), rateStateDir = path.join(root, "build/runtime/loc-cache/limiter"), providerIds = null, allowNetwork = true, prepareOmniRoute = null} = {}) {
   const env = {...loadEnv(root), ...process.env};
   const audit = JSON.parse(fs.readFileSync(auditFile, "utf8"));
   const contractsDoc = JSON.parse(fs.readFileSync(contractsFile, "utf8"));
@@ -396,18 +387,23 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
     const contract = providers[providerId] || supplementalContracts[providerId] || {};
     const metadata = PRODUCTION_PROVIDER_METADATA[providerId] || {};
     const entry = auditEntry(providerId, {...metadata, ...(auditProviders[providerId] || {})}, {...metadata, ...contract}, env);
-    auditProviders[providerId] = entry;
     // LoC's documentation lives on the same challenged host as its JSON API. The bounded daily
     // recheck is the single rate-limited JSON canary below; fetching several docs pages first
     // would both consume the budget and potentially request again during a challenge window.
     const urls = providerId === "loc" ? [] : sourceUrls(entry);
     const previousFile = path.join(snapshotDir, `${providerId}.json`);
-    let previous = null; try { previous = JSON.parse(fs.readFileSync(previousFile, "utf8")); } catch {}
+    const baselineFile = path.join(baselineSnapshotDir, `${providerId}.json`);
+    let previous = null;
+    try { previous = JSON.parse(fs.readFileSync(previousFile, "utf8")); }
+    catch { try { previous = JSON.parse(fs.readFileSync(baselineFile, "utf8")); } catch {} }
     const fetchedSources = [], fetchErrors = [];
     if (allowNetwork && typeof fetchImpl === "function" && urls.length) {
       for (const url of urls) {
+        let requestTimer = null;
         try {
-          const requestDocs = () => fetchImpl(url, {method: "GET", redirect: "follow", headers: {accept: "application/json,text/html;q=0.9"}});
+          const controller = new AbortController();
+          requestTimer = setTimeout(() => controller.abort(), 120_000);
+          const requestDocs = () => fetchImpl(url, {method: "GET", redirect: "follow", headers: {accept: "application/json,text/html;q=0.9"}, signal: controller.signal});
           const response = providerId === "loc" && new URL(url).hostname === "www.loc.gov"
             ? await requestWithHostRateLimit({hostClass: "loc-json", url, stateDir: rateStateDir, now, request: requestDocs})
             : await requestDocs();
@@ -427,6 +423,8 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
             fetchedSources.push({url, kind: sourceKind(url, entry), status: "blocked", error: message});
             if (providerId === "loc") break;
           }
+        } finally {
+          if (requestTimer) clearTimeout(requestTimer);
         }
       }
     }
@@ -447,19 +445,8 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
     canary = serviceStartError ? {status: "failed", ok: false, error: `on-demand start failed: ${serviceStartError}`} : canaryCredentialMissing ? {status: "skipped", ok: false, reason: "missing-credential"} : canaryDef.enabled === false ? {status: "skipped", ok: false, reason: canaryDef.reason || "canary-disabled"} : await runCanary({providerId, root, rateStateDir, now, requestJson, canary: canaryDef, env});
     let autoApplied = [];
     let autoApplyReverted = [];
-    if (classification.type === "config-fixable" && canary.status === "passed" && canary.ok === true && providers[providerId]) {
-      const fixed = applyConfigFixableChanges(providers[providerId], classification.changes);
-      if (fixed.applied.length) {
-        const postApplyCanary = await runCanary({providerId, root, rateStateDir, now, requestJson, canary: entry.canary || defaultCanary(providerId, fixed.contract, env), env});
-        canary.postApply = postApplyCanary;
-        if (postApplyCanary.status === "passed" && postApplyCanary.ok === true) {
-          providers[providerId] = fixed.contract;
-          autoApplied = fixed.applied;
-        } else {
-          autoApplyReverted = fixed.applied;
-        }
-      }
-    }
+    // Provider contract files are approved gate data. Runtime documentation drift is diagnostic
+    // evidence only; changing the route contract requires the ordinary reviewed engine update.
     const transientCooldown = canary.status === "cooldown" && canary.cooldown?.until;
     const rateDeferred = canary.status === "deferred" && canary.nextEligibleAt;
     const noAlternativeChallenge = ["usgs", "noaa-photo"].includes(providerId) && (classification.type === "blocked" || canary.status === "blocked");
@@ -484,7 +471,7 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
       // Provider page fetch times are volatile runtime observations. Keep content-addressed source
       // material in provider_specs and put freshness metadata in the runtime sidecar.
       writeJsonAtomicIfChanged(previousFile, {schemaVersion: 2, provider: providerId, sources: currentSources});
-      writeJsonAtomic(path.join(runtimeStateDir, `${providerId}.json`), {
+      writeJson(path.join(runtimeStateDir, `${providerId}.json`), {
         schemaVersion: 1,
         provider: providerId,
         fetchedAt: nowIso(now),
@@ -495,70 +482,32 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
       entry.specSha256 = specSource?.contentHash || entry.specSha256 || previous?.specSha256 || null;
       entry.sourceHashes = currentSources.map(source => ({url: source.url, kind: source.kind, sha256: source.contentHash || null, status: source.status || "fetched"}));
     }
-    entry.verifiedAt = nowIso(now);
-    entry.status = transientCooldown ? "cooldown" : rateDeferred ? "deferred" : noAlternativeChallenge ? "challenge-no-documented-alternative" : degraded ? "degraded" : "healthy";
-    if (transientCooldown) entry.cooldown = canary.cooldown;
-    else delete entry.cooldown;
-    if (rateDeferred) entry.nextEligibleAt = canary.nextEligibleAt;
-    else delete entry.nextEligibleAt;
-    if (noAlternativeChallenge) entry.routeAlternative = "commons-agency";
-    if (blockedSources.length && !transientCooldown) entry.knownBlocks = [...new Set([...(entry.knownBlocks || []), noAlternativeChallenge ? "challenge-no-documented-alternative" : "provider-blocked-bot-challenge"])]
-    results.push({provider: providerId, type: docsBlockedOnly ? "docs-blocked-canary-passed" : finalType, docsChecked: urls, specSha256: entry.specSha256 || null, sourceHashes: entry.sourceHashes || [], canary, cooldown: transientCooldown ? canary.cooldown : null, until: transientCooldown ? canary.cooldown.until : rateDeferred ? canary.nextEligibleAt : null, routeAlternative: entry.routeAlternative || null, degraded, autoApplied, autoApplyReverted, error: fetchErrors.length ? fetchErrors.join("; ") : null, changes: classification.changes || []});
+    const status = transientCooldown ? "cooldown" : rateDeferred ? "deferred" : noAlternativeChallenge ? "challenge-no-documented-alternative" : degraded ? "degraded" : "healthy";
+    results.push({provider: providerId, type: docsBlockedOnly ? "docs-blocked-canary-passed" : finalType, docsChecked: urls, specSha256: entry.specSha256 || null, sourceHashes: entry.sourceHashes || [], canary, cooldown: transientCooldown ? canary.cooldown : null, until: transientCooldown ? canary.cooldown.until : rateDeferred ? canary.nextEligibleAt : null, routeAlternative: noAlternativeChallenge ? "commons-agency" : null, status, degraded, autoApplied, autoApplyReverted, error: fetchErrors.length ? fetchErrors.join("; ") : null, changes: classification.changes || []});
   }
-  const contractsBefore = JSON.stringify(contractsDoc.providers || {});
-  contractsDoc.providers = providers;
-  // A repair order is only live while its provider is degraded: remove this watch's own orders for
-  // providers that now pass, so plan/orders/auto/ never accumulates stale work.
-  const autoDir = path.join(root, "plan", "orders", "auto");
-  if (fs.existsSync(autoDir)) {
-    for (const row of results.filter(value => !value.degraded)) {
-      const suffix = `-${row.provider.replace(/[^a-z0-9._-]+/gi, "-")}.md`;
-      for (const name of fs.readdirSync(autoDir)) {
-        if (!/^\d{4}-\d{2}-\d{2}-/.test(name) || name.slice(10) !== suffix) continue;
-        const file = path.join(autoDir, name);
-        if (/^# Provider repair: /.test(fs.readFileSync(file, "utf8"))) fs.rmSync(file);
-      }
-    }
-  }
-  for (const row of results.filter(value => value.degraded)) {
-    const safe = row.provider.replace(/[^a-z0-9._-]+/gi, "-");
-    const orderFile = path.join(root, "plan", "orders", "auto", `${nowIso(now).slice(0, 10)}-${safe}.md`);
-    const lines = [
-      `# Provider repair: ${row.provider}`, "", `- Classification: ${row.type}`, `- Checked: ${nowIso(now)}`,
-      `- Canary: ${row.canary?.status || "unknown"}${row.canary?.error ? ` (${row.canary.error})` : ""}`,
-      `- Documentation: ${(row.docsChecked || []).join(", ") || "none"}`, "", "## Structural diff", "",
-      "```json", JSON.stringify(row.changes || [], null, 2), "```", "", "Repair the adapter or provider contract, re-run the free canary, and clear degradation only from passing current evidence.", "",
-    ];
-    fs.mkdirSync(path.dirname(orderFile), {recursive: true});
-    if (!fs.existsSync(orderFile)) fs.writeFileSync(orderFile, lines.join("\n"));
-  }
-  const updatedAudit = {...audit, schemaVersion: Math.max(2, Number(audit.schemaVersion || 1)), reviewedAt: nowIso(now).slice(0, 10), providers: auditProviders};
-  // A channel project never rewrites the engine's tracked provider config at runtime: those files are
-  // engine-owned (sync) and pinned (gate). Its watch writes the same updates as runtime PROPOSALS for the
-  // engine to adopt; routing already reads degradation from the runtime watch report (latest.json).
-  const channelProject = path.resolve(resolveEngineRoot(root)) !== path.resolve(root);
-  const proposalDir = path.join(root, "build", "runtime", "provider_watch", "proposed");
-  const writeConfig = (file, doc) => channelProject ? writeJsonAtomic(path.join(proposalDir, path.basename(file)), doc) : writeJsonAtomic(file, doc);
-  if (JSON.stringify(contractsDoc.providers || {}) !== contractsBefore) writeConfig(contractsFile, contractsDoc);
-  // The audit is pinned gate DATA: rewrite it only when a provider's contract state changes (status,
-  // known blocks, route alternative...). Per-run observations (verification time, source hashes,
-  // cooldown windows) go to a runtime sidecar -- stamping them into the pinned file drifted the gate on
-  // every maintenance run and changed the audit hash that acquisition proofs bind to (2026-09-26).
+  // Audits, contracts, and saved specs are approved input data. Runtime status, source observations,
+  // proposed configuration changes, and repair work orders remain disposable diagnostics.
   const observations = {schemaVersion: 1, checkedAt: nowIso(now), providers: {}};
-  const stable = document => JSON.stringify({...document, reviewedAt: undefined, providers: Object.fromEntries(Object.entries(document.providers || {}).map(([id, row]) => {
-    const {verifiedAt, sourceHashes, specSha256, cooldown, nextEligibleAt, ...rest} = row || {};
-    if (document === updatedAudit) observations.providers[id] = {verifiedAt, sourceHashes, specSha256, cooldown, nextEligibleAt};
-    return [id, rest];
-  }))});
-  const auditChanged = stable(updatedAudit) !== stable(audit);
-  writeJsonAtomic(path.join(root, "build", "runtime", "maintenance", "provider_contract_observations.json"), observations);
-  if (auditChanged) writeConfig(auditFile, updatedAudit);
+  for (const row of results) observations.providers[row.provider] = {
+    checkedAt: nowIso(now), status: row.status, classification: row.type, degraded: row.degraded,
+    sourceHashes: row.sourceHashes || [], canary: row.canary,
+    cooldown: row.cooldown || null, nextEligibleAt: row.until || null,
+    changes: row.changes || [], autoApplied: [],
+  };
+  writeJson(path.join(root, "build", "runtime", "maintenance", "provider_contract_observations.json"), observations);
+  const repairOrders = results.filter(row => row.degraded).map(row => ({
+    provider: row.provider, classification: row.type, checkedAt: nowIso(now),
+    canary: row.canary?.status || "unknown", error: row.canary?.error || null,
+    docsChecked: row.docsChecked || [], changes: row.changes || [],
+    nextAction: "Review the provider contract changes and update approved config through the normal engine release route.",
+  }));
+  writeJson(path.join(root, "build", "runtime", "maintenance", "provider_repair_orders.json"), {schemaVersion:1,checkedAt:nowIso(now),orders:repairOrders});
   const degraded = results.filter(row => row.degraded).map(row => row.provider);
   const cooldowns = results.filter(row => row.cooldown && typeof row.cooldown === "object").map(row => ({provider: row.provider, ...row.cooldown}));
   const deferred = results.filter(row => row.type === "rate-deferred").map(row => ({provider: row.provider, nextEligibleAt: row.until}));
   const report = {schemaVersion: 1, checkedAt: nowIso(now), freshnessMaxAgeSeconds: 86400, providers: results, degraded, cooldowns, deferred, status: degraded.length ? "DEGRADED" : cooldowns.length || deferred.length ? "COOLDOWN" : "PASS"};
   fs.mkdirSync(reportDir, {recursive: true});
-  writeJsonAtomic(path.join(reportDir, `${nowIso(now).slice(0, 10)}.json`), report);
-  writeJsonAtomic(path.join(reportDir, "latest.json"), report);
+  writeJson(path.join(reportDir, `${nowIso(now).slice(0, 10)}.json`), report);
+  writeJson(path.join(reportDir, "latest.json"), report);
   return report;
 }

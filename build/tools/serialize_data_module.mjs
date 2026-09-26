@@ -5,10 +5,11 @@ import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadRenderContract, readRenderInput } from "./lib/render_input.mjs";
 import { serializeLegacyDataModule } from "./lib/legacy_data_serializer.mjs";
+import { flagValue, renameWithRetry } from "./lib/files.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
-const value = (flag, fallback) => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : fallback; };
+const value = (flag, fallback) => flagValue(args,flag,fallback);
 verifyGateIntegrity("serialize-data-module");
 const policy = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/storyboard_intelligence.json"), "utf8")).editorialScenes;
 const contract = loadRenderContract(ROOT, policy.contractFile);
@@ -19,7 +20,7 @@ try {
   fs.mkdirSync(path.dirname(output), { recursive: true });
   const tmp = `${output}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, body);
-  fs.renameSync(tmp, output);
+  renameWithRetry(tmp, output, {removeSourceOnFailure: true});
   console.log(`serialize_data_module: wrote ${path.relative(ROOT, output).replaceAll("\\", "/")}`);
 } catch (error) {
   console.error(`serialize_data_module: ${error.message}`);

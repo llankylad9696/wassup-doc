@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import {renameWithRetry} from "./files.mjs";
 
 const sha = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 
@@ -30,7 +31,7 @@ function probeWritableFile(file, label) {
     const temp = path.join(parent, `.capability-${process.pid}-${crypto.randomUUID()}.tmp`);
     fs.writeFileSync(temp, "host-capability-probe\n", { flag: "wx" });
     const renamed = `${temp}.renamed`;
-    fs.renameSync(temp, renamed);
+    renameWithRetry(temp, renamed, {removeSourceOnFailure: true});
     fs.rmSync(renamed, { force: true });
     return { name: label, ok: true, path: parent };
   } catch (error) {
@@ -86,4 +87,3 @@ export function probeHostCapabilities({ paths = sharedCapabilityPaths() } = {}) 
     } : null,
   };
 }
-

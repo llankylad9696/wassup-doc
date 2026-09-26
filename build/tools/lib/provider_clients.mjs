@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import {renameWithRetry} from "./files.mjs";
 import path from "node:path";
 import os from "node:os";
 import {spawn, spawnSync} from "node:child_process";
@@ -150,7 +151,7 @@ function writeProviderCache(file, result) {
   fs.mkdirSync(path.dirname(file), {recursive:true});
   const temporary = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
   fs.writeFileSync(temporary, `${JSON.stringify({schemaVersion:1,cachedAt:new Date().toISOString(),result})}\n`);
-  fs.renameSync(temporary, file);
+  renameWithRetry(temporary, file, {removeSourceOnFailure:true});
 }
 
 export function providerSearchIsCacheable(providerId, options = {}) {

@@ -4,6 +4,8 @@ import path from "node:path";
 import { probeDurationMs } from "./media_duration.mjs";
 import { stageJobSotManifest } from "./sot_phase_b.mjs";
 import {validateScriptAudioAlignment, extractAsrText, validateTranscriptAudioBinding, validateStructureDeclarationFile, revisionSpeechConfig} from "./job_revision.mjs";
+import {renameWithRetry} from "./files.mjs";
+import {jobDirectoryForEpisode} from "./job_store.mjs";
 
 export const CURRENT_INPUT_BINDING = "build/intake/current_input_binding.json";
 const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -18,7 +20,7 @@ const validEpisode = value => /^EP\d{3,}$/i.test(value||"");
 const validJobId = value => /^[a-z0-9][a-z0-9_-]{2,80}$/i.test(value||"");
 const validHash = value => /^[a-f0-9]{64}$/i.test(value||"");
 export const isPathDescendant = (parent,child) => { const relative=path.relative(parent,child); return relative!=="" && !relative.startsWith(".."+path.sep) && relative!==".." && !path.isAbsolute(relative); };
-const atomicWrite = (file, bytes) => { fs.mkdirSync(path.dirname(file),{recursive:true}); const temp=`${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString("hex")}`; fs.writeFileSync(temp,bytes,{flag:"wx"}); fs.renameSync(temp,file); };
+const atomicWrite = (file, bytes) => { fs.mkdirSync(path.dirname(file),{recursive:true}); const temp=`${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString("hex")}`; fs.writeFileSync(temp,bytes,{flag:"wx"}); renameWithRetry(temp,file,{removeSourceOnFailure:true}); };
 const atomicCopy = (source,destination) => atomicWrite(destination,fs.readFileSync(source));
 const readJson = file => JSON.parse(fs.readFileSync(file,"utf8").replace(/^\uFEFF/,""));
 
@@ -50,7 +52,7 @@ function atomicJson(file,value,validator) {
     temp=`${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
     fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`,{flag:"wx"});
     validator(readJson(temp));
-    fs.renameSync(temp,file);
+    renameWithRetry(temp,file,{removeSourceOnFailure:true});
   } catch (error) { if(temp)try{fs.rmSync(temp,{force:true});}catch{} throw error; }
 }
 export function writeValidatedCurrentInputBinding(root,binding) { atomicJson(path.join(root,CURRENT_INPUT_BINDING),binding,validateCurrentInputBinding); }
@@ -76,11 +78,10 @@ function validateSupervisor(root,episode,supervisor) {
   if(!supervisor)return null;
   if(!/^[a-z0-9][a-z0-9_-]{2,80}$/i.test(supervisor.jobId||""))throw new Error("supervisor intake requires a stable jobId");
   if(!safeRelative(supervisor.sourceAudio) || !safeRelative(supervisor.sourceScript))throw new Error("supervisor intake provenance must be job-relative");
-  const jobs=path.join(root,"production","jobs");
-  if(!fs.existsSync(jobs))throw new Error("supervisor intake requires an active job manifest");
-  const matches=fs.readdirSync(jobs,{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>path.join(jobs,entry.name)).filter(dir=>{try{return readJson(path.join(dir,"job.json")).jobId===supervisor.jobId;}catch{return false;}});
-  if(matches.length!==1)throw new Error("supervisor intake job identity is missing or ambiguous");
-  const jobDir=matches[0],job=readJson(path.join(jobDir,"job.json"));
+  let jobDir;
+  try { jobDir=jobDirectoryForEpisode(root,episode,supervisor.jobId,{requireMatch:true}); }
+  catch(error) { throw new Error(`supervisor intake job identity is missing, ambiguous, or mismatched: ${error.message}`); }
+  const job=readJson(path.join(jobDir,"job.json"));
   const pendingRevision=job.state?.pendingRevision,revisionSource=(key,source)=>!source?null:`revisions/r${supervisor.revisionNumber}/${pendingRevision?.inputs?.[key]||""}`,legacyRevisionSource=(key,source)=>!source?null:`revisions/r${supervisor.revisionNumber}/${source}`,matchesRevisionSource=(key,source)=>source===revisionSource(key,source)||Boolean(pendingRevision?.manifestSha256&&source===legacyRevisionSource(key,source)),manifestMatches=supervisor.revision===true ? pendingRevision?.revision===supervisor.revisionNumber && Number(job.revision||0)+1===supervisor.revisionNumber && matchesRevisionSource("audio",supervisor.sourceAudio) && matchesRevisionSource("script",supervisor.sourceScript) && (supervisor.sourceSot||null)===(pendingRevision.inputs.sot?revisionSource("sot",supervisor.sourceSot):legacyRevisionSource("sot",supervisor.sourceSot)) && (supervisor.sourceStructure||null)===(pendingRevision.inputs.structure?revisionSource("structure",supervisor.sourceStructure):legacyRevisionSource("structure",supervisor.sourceStructure)) && (supervisor.sourceTranscript||null)===(pendingRevision.inputs.transcript?revisionSource("transcript",supervisor.sourceTranscript):legacyRevisionSource("transcript",supervisor.sourceTranscript)) : job.inputs?.audio===supervisor.sourceAudio && job.inputs?.script===supervisor.sourceScript && (job.inputs?.sot||null)===(supervisor.sourceSot||null) && (job.inputs?.structure||null)===(supervisor.sourceStructure||null) && (job.inputs?.transcript||null)===(supervisor.sourceTranscript||null);
   if(job.episode!==episode || !manifestMatches)throw new Error("supervisor intake manifest provenance does not match the requested sources");
   const canonical=file=>fs.realpathSync.native(path.resolve(file)),canonicalSourceRoot=canonical(jobDir);

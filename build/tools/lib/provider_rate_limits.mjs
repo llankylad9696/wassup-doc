@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {writeJson} from "./files.mjs";
 
 const sha = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 const asObject = value => value && typeof value === "object" ? value : {};
@@ -245,7 +246,7 @@ function finalize(observation, nowMs) {
 export function observeProviderResponse(input={}) { const provider=String(input.provider||"generic").toLowerCase(); if(provider==="openai") return parseOpenAI(input.headers,input); if(provider==="assemblyai") return parseAssemblyAI(input.headers,input); if(provider==="gemini" && input.body) return parseGemini(input.body,input); if(provider==="opencode-go" && input.usage) return parseOpenCodeGoUsage(input.usage,input); return parseGenericResponse(input); }
 export function fallbackEligibility(attempt, nowMs=Date.now(), policy=DEFAULT_FALLBACK, random=Math.random) { policy={...DEFAULT_FALLBACK,...policy,baseMs:policy.baseMs??policy.fallbackBackoffBaseMs,maxMs:policy.maxMs??policy.fallbackBackoffMaxMs,maxAttempts:policy.maxAttempts??policy.fallbackMaxAttempts}; const p=Math.max(1,Number(attempt)||1); if(p>Number(policy.maxAttempts)) return {eligibleAt:null,source:"fallback-backoff-exhausted",providerResetAt:null,attempt:p,terminal:true,status:"retry-budget-exhausted"}; const raw=Math.min(policy.maxMs,policy.baseMs*2**(p-1)), jitter=raw*Number(policy.jitterRatio||0)*((random()*2)-1); return {eligibleAt:new Date(nowMs+Math.max(0,raw+jitter)).toISOString(),source:"fallback-backoff",providerResetAt:null,attempt:p,terminal:false}; }
 export function loadLimitState(root, file="build/runtime/provider_rate_limit_state.json") { try{return JSON.parse(fs.readFileSync(path.join(root,file),"utf8"));}catch{return {schemaVersion:1,observations:{},reservations:{}};} }
-export function saveLimitState(root,state,file="build/runtime/provider_rate_limit_state.json") { const target=path.join(root,file); fs.mkdirSync(path.dirname(target),{recursive:true}); const safe=sanitizeSerialized(state); const tmp=`${target}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,JSON.stringify(safe,null,2)+"\n"); fs.renameSync(tmp,target); return safe; }
+export function saveLimitState(root,state,file="build/runtime/provider_rate_limit_state.json") { const target=path.join(root,file), safe=sanitizeSerialized(state); writeJson(target,safe); return safe; }
 const stateSleep = ms => { const signal = new Int32Array(new SharedArrayBuffer(4)); Atomics.wait(signal, 0, 0, ms); };
 function withStateLock(target, fn) {
   const lock = `${target}.lock`;

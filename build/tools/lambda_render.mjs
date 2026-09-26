@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {loadEnv} from "./lib/env.mjs";
 import {chapterFingerprint,sha256File} from "./lib/render_fingerprint.mjs";
-import {assertInside} from "./lib/files.mjs";
+import {assertInside,renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("lambda_render.mjs");
 
 const ROOT = process.cwd();
@@ -198,7 +198,7 @@ console.log(`✔ verified: ${got.toFixed(2)}s${expected ? ` (expected ${expected
 
 const episode=(chapterDir.match(/[\\/](EP\d{3})[\\/]/i)||[])[1]?.toUpperCase();const inputFingerprint=chapterFingerprint(ROOT,chapterDir);if(!episode||!inputFingerprint){console.error("HARD FAIL: cannot bind Lambda render to episode inputs");process.exit(1);}
 const provenance={schemaVersion:1,episode,chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256File(dest),bytes:fs.statSync(dest).size,durationSeconds:got,quality:"high",fps:30,renderer:"hyperframes-lambda"};
-const provenanceFile=path.join(chapterDir,"render_provenance.json"),provenanceTemp=`${provenanceFile}.${process.pid}.tmp`;fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});fs.renameSync(provenanceTemp,provenanceFile);
+const provenanceFile=path.join(chapterDir,"render_provenance.json"),provenanceTemp=`${provenanceFile}.${process.pid}.tmp`;fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});renameWithRetry(provenanceTemp,provenanceFile,{removeSourceOnFailure:true});
 
 // 5. record + surface cost
 const stateDone=stateLog(["render", `${chId} (lambda)`, "--status", "done", "--auto"]);if(stateDone.status!==0){console.error("HARD FAIL: could not record verified Lambda render completion");process.exit(1);}

@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {renameWithRetry} from "./lib/files.mjs";
 import { loadWords } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { applicableTiersFor, shortQuery, sourcingTierOrder } from "./lib/sourcing_policy.mjs";
@@ -341,7 +342,7 @@ const plan = {
 };
 const tmp = `${OUT}.${process.pid}.tmp`;
 fs.writeFileSync(tmp, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
-fs.renameSync(tmp, OUT);
+renameWithRetry(tmp, OUT, {removeSourceOnFailure: true});
 const terminalOutcomes = new Set(["selected", "generated-selected", "designed-selected", "owned-selected"]);
 const terminals = items.filter(item => terminalOutcomes.has(item.outcome));
 console.log(`GENERIC MEDIA PLAN AUTHORED: ${items.length} rungs across ${terminals.length} allocations, ${plan.durationSec}s, strategy=${strategy.id}, style=${styleProfile}`);

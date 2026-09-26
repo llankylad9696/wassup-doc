@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {episodeFrom} from "./lib/stage_journal.mjs";
+import {writeJson} from "./lib/files.mjs";
 import {classifyS15SelectedWinner, buildS15VerifierRepairWorkOrder} from "./lib/s15_evidence_repair.mjs";
 
 const ROOT = process.cwd();
@@ -15,7 +16,7 @@ const REPAIR_SUMMARY = path.join(ROOT, "build", "runtime", "maintenance", "s15_v
 const OUTPUT = path.join(REVIEW, "s15_verifier_repair_work_order.json");
 const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
-const writeAtomic = (file, value) => { const temporary = `${file}.${process.pid}.tmp`; fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, {flag: "wx"}); fs.renameSync(temporary, file); };
+const writeAtomic = (file, value) => writeJson(file, value);
 const arg = flag => { const i = process.argv.indexOf(flag); return i >= 0 ? process.argv[i + 1] : ""; };
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) throw new Error("cannot resolve episode identity");

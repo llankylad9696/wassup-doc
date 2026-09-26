@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {renameWithRetry} from "./lib/files.mjs";
 
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "build/media_plan.json", intentFile = "build/media_plan_creative_intent.json", beatsFile = null} = {}) {
@@ -43,7 +44,7 @@ export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "
     item.creativeIntent = {evidenceIntent: row.evidenceIntent, rationale: row.rationale, inputHash, authoredInputBindings: intent.inputBindings || {}};
   }
   const out = path.join(root, planFile), temporary = `${out}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(plan, null, 2)}\n`, {flag: "wx"}); fs.renameSync(temporary, out);
+  fs.writeFileSync(temporary, `${JSON.stringify(plan, null, 2)}\n`, {flag: "wx"}); renameWithRetry(temporary, out, {removeSourceOnFailure: true});
   return {episode: ep, boundItems: (plan.items || []).length, scriptBeatIds: [...neededIds], intentSha256: hash(fs.readFileSync(path.join(root, intentFile)))};
 }
 
