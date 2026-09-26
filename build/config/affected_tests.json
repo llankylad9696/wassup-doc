@@ -45,6 +45,13 @@
       ]
     },
     {
+      "path": "build/config/autonomous_recovery.json",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_wassupdoc_autonomous.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/gate_integrity.mjs",
       "tests": [
         "build/tools/test_build_delegation.mjs",
@@ -461,6 +468,8 @@
     {
       "path": "build/tools/autopilot.mjs",
       "tests": [
+        "build/tools/test_wassupdoc_autonomous.mjs",
+        "build/tools/test_architecture_regressions.mjs",
         "build/tools/test_autopilot_supervisor.mjs",
         "build/tools/test_channel_doctor.mjs",
         "build/tools/test_w82_leases.mjs",
@@ -596,6 +605,7 @@
         "build/tools/test_execution_blueprint.mjs",
         "build/tools/test_failure_policy.mjs",
         "build/tools/test_creative_routing.mjs",
+        "build/tools/test_architecture_regressions.mjs",
         "build/tools/test_recovery_resume.mjs",
         "build/tools/test_s06_authoring.mjs"
       ]
@@ -760,6 +770,19 @@
       ]
     },
     {
+      "path": "build/tools/wassupdoc_autonomous.mjs",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_wassupdoc_autonomous.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_wassupdoc_autonomous.mjs",
+      "tests": [
+        "build/tools/test_wassupdoc_autonomous.mjs"
+      ]
+    },
+    {
       "path": "build/tools/test_channel_doctor.mjs",
       "tests": [
         "build/tools/test_channel_doctor.mjs"
@@ -775,6 +798,12 @@
       "path": "build/tools/test_execution_blueprint.mjs",
       "tests": [
         "build/tools/test_execution_blueprint.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_architecture_regressions.mjs",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs"
       ]
     },
     {
@@ -974,7 +1003,10 @@
     {
       "path": "build/tools/maintenance_daily.mjs",
       "tests": [
-        "build/tools/test_maintenance_daily.mjs"
+        "build/tools/test_maintenance_daily.mjs",
+        "build/tools/test_wassupdoc_autonomous.mjs",
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_job_revision.mjs"
       ]
     },
     {
@@ -1144,6 +1176,56 @@
       "tests": [
         "build/tools/test_shared_rename_retry.mjs",
         "build/tools/test_sfx_autoplace.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/recovery_resolver.mjs",
+      "tests": [
+        "build/tools/test_recovery_resume.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_recovery_resume.mjs",
+      "tests": [
+        "build/tools/test_recovery_resume.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_autopilot_supervisor.mjs",
+      "tests": [
+        "build/tools/test_autopilot_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_stage_input_fingerprint.mjs",
+      "tests": [
+        "build/tools/test_stage_input_fingerprint.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_channel_doctor.mjs",
+      "tests": [
+        "build/tools/test_channel_doctor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_execution_blueprint.mjs",
+      "tests": [
+        "build/tools/test_execution_blueprint.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/refresh_episode_cursor.mjs",
+      "tests": [
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "path": "PRODUCTION_EXECUTION_BLUEPRINT.md",
+      "tests": [
+        "build/tools/test_execution_blueprint.mjs",
+        "build/tools/test_w82_leases.mjs"
       ]
     }
   ],

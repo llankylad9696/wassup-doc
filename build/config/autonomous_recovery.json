@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "stateFile": "build/runtime/autonomous_recovery.json",
   "canary": {
-    "stopBefore": "S19",
-    "maxStages": 13
+    "stopBefore": "P7",
+    "maxPhases": 6
   },
   "repair": {
     "primaryModel": "gpt-5.6-luna",

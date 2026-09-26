@@ -4,9 +4,10 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {commandFor,decideResumeAction,invocationFor,RecoveryState,ResumeAction,resolveRecovery,runRecoveryController,validateOutcomeRebindCheckpoint} from "./lib/recovery_resolver.mjs";
+import {commandFor,decideResumeAction,invocationFor,phasePosition,RecoveryState,ResumeAction,resolveRecovery,runRecoveryController,validateOutcomeRebindCheckpoint} from "./lib/recovery_resolver.mjs";
 import {beginStage,readStageJournal,stageTrustworthy} from "./lib/stage_journal.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {workflowWorkOrderPlan} from "./lib/work_orders.mjs";
 import {TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,createOrResumeTargetedSourceReplenishmentRecovery,updateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
 const ROOT=process.cwd();
 const FIXTURE_EPISODE = `EP${123}`;
@@ -19,6 +20,108 @@ const objectHash=value=>crypto.createHash("sha256").update(JSON.stringify(value)
 const stage=(id,name,evidence,extra={})=>({id,name,stageRunnerName:name,script:`fixture:${id}`,evidence,unattended:{safe:true,reason:"local deterministic"},...extra});
 const done=(name,evidence=[])=>journal.history.push({stage:name,event:"completed",episode:ep,updatedAt:new Date(Date.now()+journal.history.length).toISOString(),evidence});
 const map={stages:[stage("S01","one",["a.json"]),stage("S02","two",["b.json"]),stage("S18","census",["build/storyboard/media_census.json"],{recoveryAuthoritativeCheckpoint:true,recoveryValidator:"media-census-current-v1"}),stage("S22","bridge",["build/storyboard/final.json","build/storyboard_lock.json","build/storyboard_compiled.json","build/media_geometry.json","build/render_input.json","build/data.mjs","build/snap_report.json"],{recoveryValidator:"aggregate-bridge-v1",script:"storyboard:bridge"})]};
+
+// Titanic Works Video 1 was already inside S06 when the execution boundary changed. Keep the
+// original thirty ordered journal rows and five-step S06 work-order DAG; only its supervisor
+// projection moves to P3/S06. These literal IDs are the already-issued production order IDs.
+{
+  const canonicalMap = JSON.parse(fs.readFileSync(path.join(ROOT, "production/EXECUTION_MAP.json"), "utf8"));
+  const video1Episode = "EP001", jobId = "titanic-works-video-1";
+  const startupStage = canonicalMap.stages.find(row => row.id === "S01");
+  const prefix = canonicalMap.stages.filter(row => /^S0[2-5]$/.test(row.id));
+  const s06 = canonicalMap.stages.find(row => row.id === "S06");
+  const journalHistory = [];
+  const stageProof = new Map();
+  const proofFiles = new Map();
+  const writeProof = (relative, value) => {
+    const target = path.join(root, relative);
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    const bytes = Buffer.isBuffer(value) ? value : Buffer.from(typeof value === "string" ? value : JSON.stringify(value));
+    fs.writeFileSync(target, bytes);
+    proofFiles.set(relative, bytes);
+    return crypto.createHash("sha256").update(bytes).digest("hex");
+  };
+  const mode = {schemaVersion: 1, episode: video1Episode, mode: "codex-only", declaredAt: "2026-09-25T00:00:01.000Z"};
+  writeProof("build/production_mode.json", mode);
+  writeProof("production/SUPERVISOR_POLICY.json", {productionMode: mode.mode});
+  const preflightResult = {schemaVersion: 2, episode: video1Episode, productionMode: mode.mode, status: "PASS", failedChecks: [], checkedAt: "2026-09-25T00:00:02.000Z"};
+  const preflightResultSha256 = writeProof("build/preflight_result.json", preflightResult);
+  const productionModeSha256 = crypto.createHash("sha256").update(proofFiles.get("build/production_mode.json")).digest("hex");
+  writeProof("build/preflight_pass.json", {schemaVersion: 2, episode: video1Episode, productionMode: mode.mode, preflightResultSha256, productionModeSha256, passedAt: "2026-09-25T00:00:03.000Z"});
+
+  const jobDirectory = path.join(root, "production/jobs", jobId);
+  fs.mkdirSync(jobDirectory, {recursive: true});
+  const audioSource = path.join(jobDirectory, "audio.mp3"), scriptSource = path.join(jobDirectory, "script.md");
+  fs.writeFileSync(audioSource, "fixture audio source");
+  fs.writeFileSync(scriptSource, "# Titanic Works Video 1\nFixture source script.\n");
+  const audioSha256 = crypto.createHash("sha256").update(fs.readFileSync(audioSource)).digest("hex");
+  const scriptSha256 = crypto.createHash("sha256").update(fs.readFileSync(scriptSource)).digest("hex");
+  const reservation = `production/reservations/${video1Episode}/reservation.json`;
+  writeProof(reservation, {schemaVersion: 1, episode: video1Episode, jobId});
+  writeProof("assets/TH_Converted.mp3", fs.readFileSync(audioSource));
+  writeProof(`scripts/${video1Episode}/script.md`, fs.readFileSync(scriptSource));
+  const inputBinding = {
+    schemaVersion: 1, status: "bound", episode: video1Episode, jobId,
+    audio: {path: "assets/TH_Converted.mp3", sha256: audioSha256, source: "audio.mp3"},
+    script: {path: `scripts/${video1Episode}/script.md`, sha256: scriptSha256, source: "script.md"},
+    reservation, preparedAt: "2026-09-25T00:00:04.000Z", engineIdentity: null,
+  };
+  writeProof("build/intake/current_input_binding.json", inputBinding);
+  writeProof(`build/intake/${video1Episode}.json`, {
+    schemaVersion: 2, episode: video1Episode, channel: "Titanic Works",
+    inputs: {audio: {sha256: audioSha256, originalPath: audioSource}, script: {sha256: scriptSha256, originalPath: scriptSource}},
+    supervisor: {jobId, binding: "build/intake/current_input_binding.json"},
+  });
+  const transcriptRelative = `videos/${video1Episode}/build/transcript/audio.json`;
+  writeProof(transcriptRelative, {schemaVersion: 1, episode: video1Episode, words: []});
+
+  for (const row of prefix) for (const value of row.evidence || []) {
+    const relative = value.replaceAll("EP###", video1Episode);
+    if (!proofFiles.has(relative)) writeProof(relative, `Video 1 evidence for ${relative}`);
+    const bytes = proofFiles.get(relative);
+    stageProof.set(relative, {path: relative, exists: true, sha256: crypto.createHash("sha256").update(bytes).digest("hex")});
+  }
+  const journalStages = [startupStage, ...prefix];
+  for (const row of journalStages) {
+    if (row.id === "S01") {
+      journalHistory.push({stage: row.stageRunnerName || row.name, event: "completed", episode: video1Episode, updatedAt: "2026-09-25T00:00:00.000Z", evidence: []});
+      continue;
+    }
+    const evidence = (row.evidence || []).map(value => stageProof.get(value.replaceAll("EP###", video1Episode)));
+    journalHistory.push({stage: row.stageRunnerName || row.name, event: "completed", episode: video1Episode, updatedAt: new Date(Date.parse("2026-09-25T00:00:00.000Z") + journalHistory.length * 1000).toISOString(), evidence});
+  }
+  const activeS06 = {stage: s06.stageRunnerName, episode: video1Episode, status: "running", runId: "video1-s06-active", startedAt: "2026-09-25T00:00:10.000Z", updatedAt: "2026-09-25T00:00:11.000Z"};
+  const journal = {schemaVersion: 1, active: {"video1-s06-active": activeS06}, history: journalHistory, terminalIndex: {[video1Episode]: Object.fromEntries(journalHistory.map(event => [event.stage, event]))}};
+  const job = {jobId, episode: video1Episode, inputs: {audio: "audio.mp3", script: "script.md"}, state: {status: "claimed", startupComplete: true, lastProgressStage: "S05", activeStage: "S06"}};
+  fs.writeFileSync(path.join(jobDirectory, "job.json"), JSON.stringify(job));
+  fs.mkdirSync(path.join(root, "build"), {recursive: true});
+  fs.writeFileSync(path.join(root, "build/stage_journal.json"), JSON.stringify(journal));
+  const loadedJob = JSON.parse(fs.readFileSync(path.join(jobDirectory, "job.json"), "utf8"));
+  const loadedJournal = readStageJournal(root);
+  const resolved = resolveRecovery({root, episode: loadedJob.episode, map: canonicalMap, journal: loadedJournal, gateState: {ok: true}});
+  assert.equal(resolved.firstRequired.id, "S06", "Video 1 journal/job shape resolves S06 without replaying S01-S05");
+  assert.equal(resolved.firstRequired.state, RecoveryState.RUNNING, "the in-progress S06 journal owner remains the current resume unit");
+  assert.deepEqual(resolved.stages.filter(row => /^S0[2-5]$/.test(row.id)).map(row => row.state), Array(4).fill(RecoveryState.COMPLETED_VALID), "canonical startup validators and transcript evidence accept S02-S05 without being bypassed");
+  assert.equal(resolved.lastValidCompleted.id, "S05", "Video 1 keeps the current valid completion frontier at S05");
+  assert.equal(resolved.stages.find(row => row.id === "S05").phase.id, "P2", "the previous transcript frontier stays in P2");
+  assert.equal(resolved.stages.find(row => row.id === "S06").phase.id, "P3", "the live S06 frontier stays in P3");
+  assert.deepEqual(phasePosition(canonicalMap, resolved.firstRequired.id), {id: "P3", name: "script + evidence", index: 2, stepIndex: 0, stepCount: 1, stepId: "S06", nextStepId: "S07", nextPhaseId: "P4"}, "the live S06 frontier resolves to phase P3, step S06");
+  assert.deepEqual(resolved.phaseStep, {phaseId: "P3", stepId: "S06", stage: resolved.firstRequired}, "recovery exposes S06 as the current phase step");
+  assert.deepEqual(resolved.stages.find(row => row.id === "S06").phase, phasePosition(canonicalMap, "S06"), "the live S06 row in the cursor projection carries P3/S06 identity");
+  assert.deepEqual(journalHistory.map(event => event.stage), ["recovery-resume", "production-mode", "production-preflight", "episode-intake", "transcription"], "the fixture journal keeps S01-S05 terminal evidence in order");
+  const workflow = s06.persistentSupervisor.workflow;
+  assert.deepEqual(workflow.map(row => row.id), ["author-evidence-queries", "research-evidence", "author-script-evidence", "bind-script-authoring-identity", "validate-script-evidence"], "S06 workflow step identities and order are unchanged");
+  assert.deepEqual(workflowWorkOrderPlan({episode: video1Episode, jobId, stage: "S06", workflow}).map(order => order.id), [
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-34396017fd17652c",
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-1707e7c77ce0d319",
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-afcffd2b6fb18397",
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-cca53819ff616cc6",
+    "WO-EP001-S06-RUN_STAGE_WORKFLOW-3d4902b02364176f",
+  ], "S06 work-order identities remain byte-stable across phase consolidation");
+  const cursorStep = phasePosition(canonicalMap, resolved.firstRequired.id);
+  assert.equal(cursorStep.stepId, "S06", "the cursor projection retains the legacy S06 step id");
+  assert.equal(cursorStep.id, "P3", "the live S06 cursor resolves through its new P3 phase projection");
+}
 
 // Rolling heartbeat history is diagnostic only. A compacted journal retains the latest terminal
 // authority in terminalIndex, and a newer raw failure still supersedes the indexed PASS.

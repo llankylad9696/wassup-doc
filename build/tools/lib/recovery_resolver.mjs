@@ -22,6 +22,21 @@ export const ResumeAction = Object.freeze({
   SKIP: "SKIP",
   STOP: "STOP",
 });
+export function phasePosition(map, stepId) {
+  const phases = Array.isArray(map?.phases) ? map.phases : [];
+  const phaseIndex = phases.findIndex(phase => Array.isArray(phase?.steps) && phase.steps.includes(stepId));
+  if (phaseIndex < 0) return null;
+  const phase = phases[phaseIndex], stepIndex = phase.steps.indexOf(stepId), stage = (map.stages || []).find(row => row.id === stepId),
+    nextStepId = /^S\d{2}$/.test(String(stage?.next || "")) ? stage.next : null,
+    nextPhaseId = nextStepId ? phases.find(phaseRow => phaseRow.steps?.includes(nextStepId))?.id || null : null;
+  return {id: phase.id, name: phase.name, index: phaseIndex, stepIndex, stepCount: phase.steps.length, stepId, nextStepId, nextPhaseId: nextPhaseId !== phase.id ? nextPhaseId : null};
+}
+function annotatePhaseRows(map, rows) {
+  return (rows || []).map(row => {
+    const phase = phasePosition(map, row?.id);
+    return phase ? {...row, phase} : row;
+  });
+}
 const sha = (file) => hashPath(file);
 const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const normal = (value) => String(value || "").replaceAll("\\", "/");
@@ -865,9 +880,11 @@ export function resolveRecovery({
   }
   return {
     episode,
-    stages: rows,
+    stages: annotatePhaseRows(map, rows),
     lastValidCompleted: last,
     firstRequired: first,
+    phase: phasePosition(map, first?.id),
+    phaseStep: first?.id ? {phaseId: phasePosition(map, first.id)?.id || null, stepId: first.id, stage: first} : null,
     episodeEvidenceValid,
     engineGateReady: gateState.ok === true,
     gateState,

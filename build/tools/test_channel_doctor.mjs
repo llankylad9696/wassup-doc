@@ -171,9 +171,19 @@ let f;
 try {
   f = fixture();
   let report = run(f);
-  assert.equal(report.stageCount, 30, "doctor reports every canonical stage");
+  assert.equal(report.stageCount, 30, "doctor reports every canonical execution step");
+  assert.equal(report.phaseCount, 10, "doctor reports the ten supervision phases");
   assert.equal(report.status, "PASS", report.summary);
   assert.deepEqual(report.stages.map(stage => stage.id), Array.from({length: 30}, (_v, i) => `S${String(i + 1).padStart(2, "0")}`));
+  assert.match(check(report, "S01", "stage-check-registry").message, /ten ordered supervision phases/, "doctor validates the ten ordered boundaries while keeping per-step registrations");
+  const executionMapFile = path.join(f.engine, "production/EXECUTION_MAP.json"), executionMap = JSON.parse(fs.readFileSync(executionMapFile, "utf8"));
+  executionMap.phases[4].steps.reverse();
+  write(f.engine, "production/EXECUTION_MAP.json", executionMap);
+  report = run(f);
+  assert.equal(check(report, "S01", "stage-check-registry").status, "FAIL", "phase reordering is rejected even when step coverage remains complete");
+  executionMap.phases[4].steps.reverse();
+  write(f.engine, "production/EXECUTION_MAP.json", executionMap);
+  report = run(f);
   assert.equal(check(report, "S05", "locales").status, "PASS", "both locale normalizers pass before S05");
   assert.equal(check(report, "S05", "audio-transcript-duration").status, "PASS", "audio duration matches transcript length");
   assert.equal(check(report, "S05", "spoken-script").status, "PASS", "VISUAL and ON-SCREEN digits are excluded from spoken text");
@@ -287,7 +297,7 @@ try {
   assert.match(startup.error, /build\/doctor\/report.json/, "supervisor failure includes the durable report path");
   assert.deepEqual(startupCalls, ["channel:doctor"], "no prepare, mode, preflight, or stage is attempted after doctor failure");
 
-  console.log("test_channel_doctor: PASS (S01-S30 registry, channel checks, job inputs, credentials, visual labels, report safety, and pre-start supervisor block)");
+  console.log("test_channel_doctor: PASS (P1-P10 phase map, S01-S30 registry, channel checks, job inputs, credentials, visual labels, report safety, and pre-start supervisor block)");
 } finally {
   if (priorEngineEnvFile === undefined) delete process.env.ENGINE_ENV_FILE; else process.env.ENGINE_ENV_FILE = priorEngineEnvFile;
   if (priorAssemblyKey === undefined) delete process.env.ASSEMBLYAI_API_KEY; else process.env.ASSEMBLYAI_API_KEY = priorAssemblyKey;

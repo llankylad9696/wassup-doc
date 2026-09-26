@@ -14,6 +14,18 @@ const write = (root, relative, value) => {
   return file;
 };
 
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-phase-fingerprint-"));
+  try {
+    write(root, "production/EXECUTION_MAP.json", {stages: [{id: "S05"}, {id: "S06"}], phases: [{id: "P2", name: "transcript", steps: ["S05"]}, {id: "P3", name: "script + evidence", steps: ["S06"]}]});
+    const transcript = computeStageInputFingerprint({root, episode: "EP001", stage: "S05", gitHead: "fixture-head"});
+    const script = computeStageInputFingerprint({root, episode: "EP001", stage: "S06", gitHead: "fixture-head"});
+    assert.equal(transcript.stage, "S05", "phase projection does not replace the transcript stage identity");
+    assert.equal(script.stage, "S06", "phase projection does not replace the S06 stage identity");
+    assert.equal(script.sha256, computeStageInputFingerprint({root, episode: "EP001", stage: {id: "S06"}, gitHead: "fixture-head"}).sha256, "phase grouping does not change the S06 input fingerprint or step identity");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+}
+
 function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:00.000Z", retries = 0, inputRetries = 0} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-input-retry-"));
   const jobId = "input-retry-fixture";
@@ -67,6 +79,8 @@ function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:
   });
 
   const priorFingerprint = computeStageInputFingerprint({root, episode, stage: "S05", gitHead: "fixture-commit"});
+  assert.equal(priorFingerprint.stage, "S05", "fingerprint identity stays keyed to the original step id");
+  assert.equal(Object.hasOwn(priorFingerprint, "phase"), false, "legacy and phase-aware maps keep the original stage-only fingerprint output shape");
   const jobDir = path.join(root, "production/jobs", jobId);
   fs.mkdirSync(jobDir, {recursive: true});
   const priorFailure = {

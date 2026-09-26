@@ -5,10 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {runBoundedCanary} from "./autopilot.mjs";
-import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,REPAIR_CONTRACTS,classifyRepair,commitAcceptedRepair,createAutonomousSupervisor,runAutonomous,repairSourceIsolated,runEngineeringRepair} from "./wassupdoc_autonomous.mjs";
+import {MAX_CANARY_PHASES,STOP_BEFORE,REPAIR_MODELS,REPAIR_CONTRACTS,classifyRepair,commitAcceptedRepair,createAutonomousSupervisor,runAutonomous,repairSourceIsolated,runEngineeringRepair} from "./wassupdoc_autonomous.mjs";
 
 const root=process.cwd(), episode="EP742";
-assert.equal(MAX_CANARY_STAGES,13); assert.equal(STOP_BEFORE,"S19");
+assert.equal(MAX_CANARY_PHASES,6); assert.equal(STOP_BEFORE,"P7");
 assert.deepEqual(REPAIR_MODELS,["gpt-5.6-luna","gpt-5.6-terra"],"automatic repair has no Sol route");
 const controllerSource=fs.readFileSync(path.join(root,"build/tools/wassupdoc_autonomous.mjs"),"utf8");
 assert.match(controllerSource,/episode_diagnosis_bridge\.mjs/,"repair diagnosis uses the canonical OpenCode Go bridge");
@@ -19,7 +19,7 @@ assert.equal(typeof wiredSupervisor.executor?.runPackage,"function","default aut
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-auto-test-"));
 process.on("exit",()=>fs.rmSync(temp,{recursive:true,force:true}));
 const write=(rel,value)=>{const file=path.join(temp,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
-write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"S19",maxStages:13},repair:{primaryModel:"gpt-5.6-luna",primaryWriter:"canonical-checkout",specialistModels:REPAIR_MODELS,models:REPAIR_MODELS}}));
+write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"P7",maxPhases:6},repair:{primaryModel:"gpt-5.6-luna",primaryWriter:"canonical-checkout",specialistModels:REPAIR_MODELS,models:REPAIR_MODELS}}));
 write("build/tools/sample.mjs","old\n"); write("build/tools/wassupdoc_autonomous.mjs","old controller\n"); write("build/tools/test_wassupdoc_autonomous.mjs","old test\n");
 write("build/config/worker_orchestration.json", fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"),"utf8"));
 write("build/runtime/protected.json","runtime\n"); write("production/jobs/existing.json","job\n"); write("production/reservations/existing.json","reservation\n");
@@ -29,19 +29,43 @@ const committed=async()=>({commit:"synthetic-commit",clean:true});
 const gitCalls=[];const committedViaGit=commitAcceptedRepair({root:temp,files:["build/tools/sample.mjs"],runGit:(_root,args)=>{gitCalls.push(args);if(args[0]==="rev-parse")return"synthetic-commit";if(args[0]==="status"||args[0]==="diff")return"";return"";}});
 assert.equal(committedViaGit.commit,"synthetic-commit");assert.deepEqual(gitCalls.map(x=>x[0]),["diff","add","commit","rev-parse","status","push"],"accepted repair commits and cleans its exact slice before a gate can be requested");
 
-// The real bounded-canary loop, not a parameter-only mock, must stop at S19 and honor a cap.
+// The bounded supervisor loop stops before P7 and counts consolidated production phases.
 const makeCanarySupervisor=(start="S06")=>{
-  const stages=Array.from({length:14},(_,i)=>({id:`S${String(i+6).padStart(2,"0")}`})); let cursor=start, calls=[];
-  return {root:temp,calls,inspectBoundary:()=>({boundary:{id:cursor},stage:{id:cursor},map:{stages}}),run:()=>{calls.push(cursor);const i=stages.findIndex(x=>x.id===cursor);cursor=stages[i+1]?.id||cursor;return {status:"progressed"};}};
+  const stages=Array.from({length:14},(_,i)=>({id:`S${String(i+6).padStart(2,"0")}`})),phases=[
+    {id:"P3",steps:["S06"]},{id:"P4",steps:["S07","S08","S09"]},{id:"P5",steps:["S10","S11","S12","S13","S14"]},
+    {id:"P6",steps:["S15","S16","S17","S18"]},{id:"P7",steps:["S19","S20"]},{id:"P8",steps:["S21","S22"]},
+  ];let cursor=start,calls=[];
+  return {root:temp,calls,inspectBoundary:()=>({boundary:{id:cursor},stage:{id:cursor},map:{stages,phases}}),run:()=>{calls.push(cursor);const phase=phases.find(x=>x.steps.includes(cursor));const rows=phase.steps.map((stage,i)=>({stage,nextStage:phase.steps[i+1]||null}));const nextPhase=phases[phases.indexOf(phase)+1];cursor=nextPhase?.steps[0]||cursor;return {status:"progressed",phaseSteps:rows,phaseCompleted:phase.id};}};
 };
-let bounded=makeCanarySupervisor("S06"); let result=runBoundedCanary({supervisor:bounded,stopBefore:"S19",maxStages:13});
-assert.deepEqual(result.stagesProgressed,["S06","S07","S08","S09","S10","S11","S12","S13","S14","S15","S16","S17","S18"]);
-assert.equal(result.reason,"stop-before"); assert(!bounded.calls.includes("S19"),"S19 must never execute");
-bounded=makeCanarySupervisor("S06"); result=runBoundedCanary({supervisor:bounded,maxStages:13});
-assert.equal(result.reason,"max-stages"); assert.equal(result.stagesProgressed.length,13,"13-stage cap is hard");
+let bounded=makeCanarySupervisor("S06"); let result=runBoundedCanary({supervisor:bounded,stopBefore:"P7",maxPhases:6});
+assert.deepEqual(result.phasesProgressed,["P3","P4","P5","P6"]);
+assert.deepEqual(result.stagesProgressed,["S06","S07","S08","S09","S10","S11","S12","S13","S14","S15","S16","S17","S18"],"each supervisor dispatch drains all ordered steps in its phase");
+assert.equal(result.reason,"stop-before"); assert(!bounded.calls.some(id=>["S19","S20"].includes(id)),"P7 steps must not execute before its stop boundary");
+bounded=makeCanarySupervisor("S06"); result=runBoundedCanary({supervisor:bounded,maxPhases:3});
+assert.equal(result.reason,"max-phases"); assert.equal(result.phasesProgressed.length,3,"three-phase cap is hard");
+// P1 is a startup-owned phase and may be reported only by the phaseCompleted result.
+let startupStep="S04";
+const startupMap={stages:[{id:"S04"},{id:"S05"}],phases:[{id:"P1",steps:["S01","S02","S03","S04"]},{id:"P2",steps:["S05"]}]};
+const startupCanary={root:temp,calls:0,inspectBoundary:()=>({boundary:{id:startupStep},stage:{id:startupStep},map:startupMap}),run(){this.calls++;startupStep="S05";return {status:"progressed",stage:"S04",nextStage:"S05",phaseCompleted:"P1"};}};
+result=runBoundedCanary({supervisor:startupCanary,maxPhases:1,runBoundary:({supervisor})=>supervisor.run()});
+assert.equal(result.phasesProgressed[0],"P1","startup P1 completion counts against the phase cap");
+assert.equal(result.reason,"max-phases");
+assert.equal(startupCanary.calls,1,"startup boundary runs once, then the fixture stops at its next boundary");
+let partialStep="S07";
+const partialPhase={root:temp,calls:0,inspectBoundary:()=>({boundary:{id:partialStep},stage:{id:partialStep},map:{stages:[{id:"S07"},{id:"S08"}],phases:[{id:"P4",steps:["S07","S08"]}]}}),run(){this.calls++;partialStep="S08";return {status:"stopped",stage:"S07",nextStage:"S08",phaseSteps:[{stage:"S07",nextStage:"S08"}]};}};
+result=runBoundedCanary({supervisor:partialPhase,stopBefore:"S08",maxPhases:1,runBoundary:({supervisor})=>supervisor.run()});
+assert.equal(result.reason,"stop-before","a move between steps in the same phase is real progress");
+assert.deepEqual(result.stagesProgressed,["S07"],"partial phase reports its completed step");
+assert.deepEqual(result.phasesProgressed,[],"an incomplete P4 phase does not consume the completed-phase cap");
+let deferredStep="S07";
+const deferredPhase={root:temp,inspectBoundary:()=>({boundary:{id:deferredStep},stage:{id:deferredStep},map:{stages:[{id:"S07"},{id:"S08"}],phases:[{id:"P4",steps:["S07","S08"]}]}}),run(){deferredStep="S08";return {status:"deferred-rate-limit",stage:"S08",reason:"provider cooldown",phaseSteps:[{stage:"S07",nextStage:"S08"}]};}};
+result=runBoundedCanary({supervisor:deferredPhase,maxPhases:1,runBoundary:({supervisor})=>supervisor.run()});
+assert.equal(result.status,"deferred-rate-limit","phase canary propagates a typed defer without converting it into no-progress repair");
+assert.deepEqual(result.stagesProgressed,["S07"],"steps completed before a defer remain visible in the canary result");
+assert.equal(result.phasesProgressed.length,0,"a partial deferred phase does not consume the phase cap");
 
 let maintenanceCalls=0,preflightCalls=0,canaryCalls=0;
-const normal=await runAutonomous({root:temp,episode,maintenance:async()=>{maintenanceCalls++;return{status:"PASS"};},preflight:async()=>{preflightCalls++;return{ok:true};},supervisor:{inspectBoundary:()=>({job:{episode}})},canary:args=>{canaryCalls++;assert.equal(args.stopBefore,"S19");assert.equal(args.maxStages,13);return{status:"stopped",reason:"stop-before",stagesProgressed:[]};}});
+const normal=await runAutonomous({root:temp,episode,maintenance:async()=>{maintenanceCalls++;return{status:"PASS"};},preflight:async()=>{preflightCalls++;return{ok:true};},supervisor:{inspectBoundary:()=>({job:{episode}})},canary:args=>{canaryCalls++;assert.equal(args.stopBefore,"P7");assert.equal(args.maxPhases,6);return{status:"stopped",reason:"stop-before",stagesProgressed:[]};}});
 assert.equal(normal.repairClass,"normal-recovery");assert.equal(maintenanceCalls,1);assert.equal(preflightCalls,1);assert.equal(canaryCalls,1,"maintenance then preflight must precede production");
 let forbidden=0; await assert.rejects(()=>runAutonomous({root:temp,episode:"EP900",maintenance:async()=>{forbidden++;},preflight:async()=>{forbidden++;}}),/EP900/);assert.equal(forbidden,0,"EP900 rejects before maintenance/preflight/runtime writes");
 await assert.rejects(()=>runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>({job:{episode:"EP003"}})}}),/does not match active job/,"requested episode stays pinned");
@@ -53,7 +77,7 @@ const resumed=await runAutonomous({root:temp,episode,maintenance:async()=>({}),p
 let boundedCanaryCalls=0;
 const explicitLease=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode},activeLease:true})},canary:()=>{boundedCanaryCalls++;return{status:"unexpected"};}});
 assert.equal(explicitLease.status,"waiting-active-lease","explicit active leases wait");assert.equal(boundedCanaryCalls,0,"explicit active leases must not call the bounded canary");
-const leaseMetadata=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode},leaseOwner:{pid:123}})},canary:args=>{boundedCanaryCalls++;assert.equal(args.stopBefore,"S19");assert.equal(args.maxStages,13);return{status:"stopped"};}});
+const leaseMetadata=await runAutonomous({root:temp,episode,maintenance:async()=>({}),preflight:async()=>({ok:true}),supervisor:{inspectBoundary:()=>({job:{episode},leaseOwner:{pid:123}})},canary:args=>{boundedCanaryCalls++;assert.equal(args.stopBefore,"P7");assert.equal(args.maxPhases,6);return{status:"stopped"};}});
 assert.equal(leaseMetadata.status,"stopped","lease-owner metadata alone must flow to bounded supervisor arbitration");assert.equal(boundedCanaryCalls,1,"lease-owner metadata must not short-circuit the bounded canary");assert(fs.existsSync(path.join(temp,"production/reservations/existing.json")),"lease/reservation state is preserved");
 
 assert.equal(classifyRepair({episodeRepair:true}),"episode-repair");assert.equal(classifyRepair({engineeringRepair:true}),"engineering-source-repair");assert.equal(classifyRepair({gateChanged:true}),"awaiting-user-gate");
@@ -91,6 +115,6 @@ const old=process.env.PRODUCTION_AGENT;process.env.PRODUCTION_AGENT="user";await
 
 const child=spawnSync(process.execPath,[path.join(root,"build/tools/wassupdoc_autonomous.mjs"),"--episode","EP900"],{cwd:root,encoding:"utf8",env:{...process.env,PRODUCTION_AGENT:"codex"}});
 assert.notEqual(child.status,0,"real CLI entrypoint must execute and reject EP900");assert.match(child.stderr,/EP900 is not an allowed live canary/);assert(!/maintenance|preflight|autonomous_recovery\.json/i.test(child.stdout+child.stderr.replace(/EP900[^\n]*/,"")),"EP900 rejection precedes maintenance/preflight/production");
-console.log("test_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, S19 stop, 13-stage cap, pinning, delegated local-Luna re-pin, defer/resume, repair isolation/rollback, user authority, interrupted repair, Luna/Terra order)");
+console.log("test_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, P7 stop, six-phase cap, pinning, delegated local-Luna re-pin, defer/resume, repair isolation/rollback, user authority, interrupted repair, Luna/Terra order)");
 
 function writeFile(workspace,relative,value){const file=path.join(workspace,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);}

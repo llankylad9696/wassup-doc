@@ -11,8 +11,26 @@ const read = (rel) => readFileSync(resolve(root, rel), "utf8");
 const fail = [];
 const mapText = read("production/EXECUTION_MAP.json");
 const map = JSON.parse(mapText);
+const expectedPhases = [
+  ["P1", ["S01", "S02", "S03", "S04"]], ["P2", ["S05"]], ["P3", ["S06"]],
+  ["P4", ["S07", "S08", "S09"]], ["P5", ["S10", "S11", "S12", "S13", "S14"]],
+  ["P6", ["S15", "S16", "S17", "S18"]], ["P7", ["S19", "S20"]],
+  ["P8", ["S21", "S22"]], ["P9", ["S23", "S24", "S25", "S26"]],
+  ["P10", ["S27", "S28", "S29", "S30"]],
+];
 const pkg = JSON.parse(read("package.json"));
 const mapSha = createHash("sha256").update(mapText).digest("hex");
+if (JSON.stringify((map.phases || []).map(phase => [phase.id, phase.steps])) !== JSON.stringify(expectedPhases)) fail.push("phase map must supervise the exact ordered P1-P10 step groups");
+const flattenedPhaseSteps = (map.phases || []).flatMap(phase => phase.steps || []);
+if (flattenedPhaseSteps.length !== map.stages.length || new Set(flattenedPhaseSteps).size !== flattenedPhaseSteps.length || map.stages.some(stage => !flattenedPhaseSteps.includes(stage.id))) fail.push("phases must cover every S01-S30 step exactly once");
+for (const stage of map.stages || []) {
+  const workflow = stage.persistentSupervisor?.workflow || stage.outerSupervisor?.workflow || [];
+  if (workflow.some(step => typeof step.id !== "string" || !step.id)) fail.push(`${stage.id} workflow step identities must remain explicitly declared`);
+}
+const audioConcurrency = map.phaseConcurrency?.afterVideo1;
+const musicInputs = (map.stages.find(stage => stage.id === "S19")?.persistentSupervisor?.workflow || map.stages.find(stage => stage.id === "S19")?.outerSupervisor?.workflow || []).find(step => step.id === "author-music-plan")?.inputs || [];
+const sfxInputs = (map.stages.find(stage => stage.id === "S20")?.persistentSupervisor?.workflow || map.stages.find(stage => stage.id === "S20")?.outerSupervisor?.workflow || []).find(step => step.id === "author-generated-sfx-plan-if-needed")?.inputs || [];
+if (audioConcurrency?.phase !== "P7" || JSON.stringify(audioConcurrency.mayRunWith) !== JSON.stringify(["P5", "P6"]) || JSON.stringify(audioConcurrency.targetDependencies) !== JSON.stringify(["scripts/EP###/script.md", "scripts/EP###/beats.json", "videos/EP###/build/transcript/audio.json", "build/media_plan.json"]) || JSON.stringify(audioConcurrency.targetPlanArtifacts) !== JSON.stringify(["build/music_plan.json", "build/sfx_generation_plan.json"]) || JSON.stringify(audioConcurrency.currentDependenciesToDecouple) !== JSON.stringify(["build/storyboard/media_census.json", "assets/history/_review/review_attestation.json"]) || audioConcurrency.status !== "recorded-not-implemented" || !audioConcurrency.followUp?.includes("after Video 1") || !musicInputs.includes("build/storyboard/media_census.json") || !sfxInputs.includes("build/storyboard/media_census.json") || !sfxInputs.includes("assets/history/_review/review_attestation.json")) fail.push("P7 concurrency must remain a recorded, unimplemented post-Video-1 follow-up that identifies script/plan targets and the current census/review dependencies to decouple");
 // Cursor contract checks use temporary fixtures only; qualification never depends on the
 // currently active channel's episode cursor or production mode.
 let episodeCursor = null;
@@ -355,6 +373,6 @@ if (fail.length) {
   process.exit(1);
 }
 console.log(
-  `EXECUTION BLUEPRINT TEST PASS: ${map.stages.length} linked stages, idle cursor schema and fixture episode/map hash, ` +
+  `EXECUTION BLUEPRINT TEST PASS: ${map.phases.length} supervised phases covering ${map.stages.length} ordered steps, idle cursor schema and fixture episode/map hash, ` +
     "episode-neutral entry files, acquisition budget, and recovery policy verified.",
 );

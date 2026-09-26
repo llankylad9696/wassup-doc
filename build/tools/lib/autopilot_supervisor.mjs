@@ -5456,6 +5456,7 @@ export class AutopilotSupervisor {
     return {stage: stageId, fingerprint: current.sha256, changedPaths};
   }
   refreshCursorAfterTerminalFailure({dir, job, boundary, reason = "terminal failure"} = {}) {
+    if (boundary?.phaseSteps) return {ok: true};
     if (typeof this.executor.refreshCursor !== "function") return {ok: true};
     const refreshed = this.executor.refreshCursor({
       root: this.root,
@@ -5536,7 +5537,7 @@ export class AutopilotSupervisor {
       });
       return {status: statusForFailure(classification), stage: before.id, reason: "terminal-review-quality-verification-failed"};
     }
-    if (typeof this.executor.refreshCursor === "function") {
+    if (!before.phaseSteps && typeof this.executor.refreshCursor === "function") {
       const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: before});
       if (!cursorAfterRecovery?.ok) {
         this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: before.id, message: cursorAfterRecovery?.error || "cursor refresh after terminal review-quality recovery failed", recordedAt: this.timestamp()}});
@@ -6496,6 +6497,28 @@ export class AutopilotSupervisor {
     return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
   }
   run({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false } = {}) {
+    if (!fs.existsSync(path.join(this.root, "production", "EXECUTION_MAP.json")))
+      return this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
+    const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json"),
+      phases = fs.existsSync(mapFile) ? json(mapFile).phases : null;
+    if (!Array.isArray(phases) || !phases.length)
+      return this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
+    const phaseSteps = [];
+    let refreshCursorBefore = true;
+    for (;;) {
+      const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady, refreshCursorBefore});
+      if (result?.status !== "progressed" || dryRun) return phaseSteps.length ? {...result, phaseSteps} : result;
+      if (result.phaseId) phaseSteps.push({stage: result.stage || null, nextStage: result.nextStage || null});
+      else if (result.phaseCompleted) phaseSteps.push({stage: result.stage || null, nextStage: result.nextStage || null});
+      else return phaseSteps.length ? {...result, phaseSteps} : result;
+      if (result.phaseContinues === true) {
+        refreshCursorBefore = false;
+        continue;
+      }
+      return {...result, ...(phaseSteps.length > 1 ? {phaseSteps} : {})};
+    }
+  }
+  runStageBoundary({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false, refreshCursorBefore = true } = {}) {
     const policy = readPolicy(this.root),
       claim = this.claim(policy);
     if (!claim) return { status: "idle" };
@@ -6724,6 +6747,22 @@ export class AutopilotSupervisor {
           startupFailure: null,
           failure: null,
         });
+        const startupMap = json(path.join(this.root, "production/EXECUTION_MAP.json"));
+        const setupPhase = startupMap.phases?.find(phase => phase.steps?.includes("S04"));
+        if (setupPhase) {
+          const nextBoundary = this.executor.resolve({root: this.root, episode: job.episode, map: startupMap});
+          if (nextBoundary?.engineGate) return {status: "repair-required", stage: setupPhase.id, reason: "engine-gate-after-setup-phase"};
+          if (nextBoundary && !setupPhase.steps.includes(nextBoundary.id)) {
+            if (typeof this.executor.refreshCursor === "function") {
+              const cursorAfterSetup = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: nextBoundary || null});
+              if (!cursorAfterSetup?.ok) {
+                this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterSetup?.classification || "engine-not-ready", stage: setupPhase.id, message: cursorAfterSetup?.error || "episode cursor refresh failed after setup phase", recordedAt: this.timestamp()}});
+                return {status: "repair-required", reason: "cursor-refresh-after-setup-phase"};
+              }
+            }
+            return {status: "progressed", stage: "S04", nextStage: nextBoundary?.id || null, phaseCompleted: setupPhase.id};
+          }
+        }
       }
       const map = json(path.join(this.root, "production/EXECUTION_MAP.json"));
       let before = this.executor.resolve({
@@ -6731,6 +6770,8 @@ export class AutopilotSupervisor {
           episode: job.episode,
           map,
         });
+      const stepPhase = map.phases?.find(phase => phase.steps?.includes(before?.id));
+      if (before && stepPhase) before = {...before, phaseId: stepPhase.id, phaseName: stepPhase.name, phaseIndex: map.phases.indexOf(stepPhase), phaseSteps: stepPhase.steps};
       if (!before)
         return this.complete(dir, job, policy).ok
           ? { status: "completed", episode: job.episode }
@@ -6976,7 +7017,7 @@ export class AutopilotSupervisor {
           }
           completed.add(stageId);
           this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: recoveryStage.id, terminalRecoveryProgress: {...terminalRecoveryProgress, completedStageIds: [...completed]}});
-          if (typeof this.executor.refreshCursor === "function") {
+          if (!before.phaseSteps && typeof this.executor.refreshCursor === "function") {
             const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
             if (!cursorAfterRecovery?.ok) {
               this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: recoveryStage.id, message: cursorAfterRecovery?.error || "cursor refresh failed after terminal review-quality recovery", recordedAt: this.timestamp()}});
@@ -6991,7 +7032,7 @@ export class AutopilotSupervisor {
       // Synchronize it on both sides of every executable boundary so an interrupted live run
       // cannot continue advertising an unrelated episode's stage. The package route keeps this write
       // under the canonical stage-runner authority; injected test executors may omit the hook.
-      if (!dryRun && !exactReviewContinuationRebound && typeof this.executor.refreshCursor === "function") {
+      if (!dryRun && refreshCursorBefore && !exactReviewContinuationRebound && typeof this.executor.refreshCursor === "function") {
         const cursorBefore = this.executor.refreshCursor({
           root: this.root,
           episode: job.episode,
@@ -7316,7 +7357,7 @@ export class AutopilotSupervisor {
             return {status: statusForFailure(classification), stage: stageId, reason: "sparse-coverage-repair-failed"};
           }
           completed.add(stageId);
-          if (typeof this.executor.refreshCursor === "function") {
+          if (!before.phaseSteps && typeof this.executor.refreshCursor === "function") {
             const refreshed = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
             if (!refreshed?.ok) {
               this.persist(dir, job, {status: "repair-required", failure: {classification: refreshed?.classification || "engine-not-ready", stage: stageId, message: refreshed?.error || "cursor refresh failed during sparse coverage repair", recordedAt: this.timestamp()}});
@@ -7411,7 +7452,7 @@ export class AutopilotSupervisor {
            completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, result: {status: "materialized", batchHash: followup.batchHash, candidateId: order.inputs.candidateId}, evidence: [artifact, "assets/history/_review/shortlist.json", "assets/history/_review/candidates.json"]});
          }
         this.persist(dir, job, {status: "claimed", deferredWorker: null, failure: null, lastProgressStage: "S14", terminalRecoveryProgress: {completedStageIds: ["S12", "S13", "S14"], completedAt: this.timestamp(), targetedSourceRefresh: true, sourceNames: followup.names, freshNames: followup.names}});
-        if (typeof this.executor.refreshCursor === "function") {
+        if (!before.phaseSteps && typeof this.executor.refreshCursor === "function") {
           const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: before});
           if (!cursorAfterRecovery?.ok) {
             this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: "S14", message: cursorAfterRecovery?.error || "cursor refresh after targeted source-refresh artifact follow-up failed", recordedAt: this.timestamp()}});
@@ -7598,7 +7639,7 @@ export class AutopilotSupervisor {
             }});
           }
           this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: null, lastProgressStage: stageId, terminalRecoveryProgress: {completedStageIds: [...completed]}});
-          if (typeof this.executor.refreshCursor === "function") {
+          if (!before.phaseSteps && typeof this.executor.refreshCursor === "function") {
             const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
             if (!cursorAfterRecovery?.ok) {
                this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: stageId, message: cursorAfterRecovery?.error || `cursor refresh failed after ${sourceLabel}`, recordedAt: this.timestamp()}});
@@ -8554,7 +8595,7 @@ export class AutopilotSupervisor {
             };
           }
           if (materialized?.ok) {
-            if (typeof this.executor.refreshCursor === "function") {
+            if (!before.phaseSteps && typeof this.executor.refreshCursor === "function") {
               const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
               if (!cursorAfterRecovery?.ok) {
                 this.persist(dir, job, {
@@ -8904,7 +8945,7 @@ export class AutopilotSupervisor {
               lastProgressStage: recoveryStage.id,
               qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed]},
             });
-            if (typeof this.executor.refreshCursor === "function") {
+            if (!before.phaseSteps && typeof this.executor.refreshCursor === "function") {
               const cursorAfterRecovery = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: recoveryStage});
               if (!cursorAfterRecovery?.ok) {
                 this.persist(dir, job, {status: "repair-required", failure: {classification: cursorAfterRecovery?.classification || "engine-not-ready", stage: recoveryStage.id, message: cursorAfterRecovery?.error || "cursor-refresh-after-quality-gap-recovery failed", recordedAt: this.timestamp()}});
@@ -8966,6 +9007,7 @@ export class AutopilotSupervisor {
           Boolean(result?.progressed) ||
           after?.id !== before.id ||
           after?.state !== before.state;
+      const nextPhaseId = map.phases?.find(phase => phase.steps?.includes(after?.id))?.id || null;
       if (!result?.ok) {
         const classification = result.classification || "nonretryable";
         let resolvedFailure;
@@ -9092,7 +9134,7 @@ export class AutopilotSupervisor {
         });
         return { status: "repair-required", reason: "no-progress-limit" };
       }
-      if (advanced && typeof this.executor.refreshCursor === "function") {
+      if (advanced && (!before.phaseSteps || !before.phaseSteps.includes(after?.id)) && typeof this.executor.refreshCursor === "function") {
         const cursorAfter = this.executor.refreshCursor({
           root: this.root,
           episode: job.episode,
@@ -9134,6 +9176,8 @@ export class AutopilotSupervisor {
       return {
         status: advanced ? "progressed" : "no-progress",
         stage: before.id,
+        nextStage: after?.id || null,
+        ...(advanced && before.phaseId ? {phaseId: before.phaseId, phaseContinues: nextPhaseId === before.phaseId, phaseCompleted: nextPhaseId !== before.phaseId ? before.phaseId : null} : {}),
       };
     } finally {
       this.heartbeat(dir);

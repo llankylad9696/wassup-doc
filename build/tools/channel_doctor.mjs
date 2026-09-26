@@ -528,9 +528,20 @@ function checkSkills(data, stage, id) {
 
 function validateStageRegistry(data, map, {commonChecks, commonJobChecks}) {
   const stages = Array.isArray(map?.stages) ? map.stages : [];
+  const phases = Array.isArray(map?.phases) ? map.phases : [];
   const ids = stages.map(stage => stage?.id), expected = Array.from({length: 30}, (_value, index) => `S${String(index + 1).padStart(2, "0")}`);
+  const expectedGroups = [
+    ["S01", "S02", "S03", "S04"], ["S05"], ["S06"], ["S07", "S08", "S09"],
+    ["S10", "S11", "S12", "S13", "S14"], ["S15", "S16", "S17", "S18"],
+    ["S19", "S20"], ["S21", "S22"], ["S23", "S24", "S25", "S26"], ["S27", "S28", "S29", "S30"],
+  ];
   const mapErrors = [];
   if (stages.length !== 30 || new Set(ids).size !== ids.length || expected.some(id => !ids.includes(id))) mapErrors.push("execution map must declare each unique S01-S30 stage");
+  const phaseSteps = phases.flatMap(phase => Array.isArray(phase?.steps) ? phase.steps : []);
+  const expectedPhases = Array.from({length: 10}, (_value, index) => `P${index + 1}`);
+  if (phases.length !== 10 || phases.some((phase, index) => phase?.id !== expectedPhases[index] || !phase.name || !Array.isArray(phase.steps) || !phase.steps.length)) mapErrors.push("execution map must declare ordered non-empty phases P1-P10");
+  if (JSON.stringify(phases.map(phase => phase.steps || [])) !== JSON.stringify(expectedGroups)) mapErrors.push("execution phases must preserve the authorized ordered P1-P10 stage groups");
+  if (phaseSteps.length !== stages.length || new Set(phaseSteps).size !== phaseSteps.length || expected.some(id => !phaseSteps.includes(id))) mapErrors.push("execution phases must cover each S01-S30 step exactly once");
   const configuredIds = Object.keys(data.requirements).sort(), expectedIds = expected.slice().sort();
   const missing = expectedIds.filter(id => !configuredIds.includes(id)), extra = configuredIds.filter(id => !expectedIds.includes(id));
   if (missing.length) mapErrors.push(`doctor registry is missing ${missing.join(", ")}`);
@@ -549,8 +560,8 @@ function validateStageRegistry(data, map, {commonChecks, commonJobChecks}) {
   for (const [id, row] of Object.entries(data.requirements)) {
     if (!Array.isArray(row?.llmTasks) || !Array.isArray(row?.providerGroups) || !Array.isArray(row?.providers) || !Array.isArray(row?.credentials)) mapErrors.push(`${id} requires llmTasks/providerGroups/providers/credentials arrays`);
   }
-  if (mapErrors.length) return fail("stage-check-registry", mapErrors.join("; "), "Add or correct the stage entry in build/config/channel_doctor_checks.json alongside the canonical S01-S30 execution-map stage. Unknown stages fail closed.");
-  return pass("stage-check-registry", "Doctor check metadata covers every unique execution-map stage S01-S30.");
+  if (mapErrors.length) return fail("stage-check-registry", mapErrors.join("; "), "Correct the P1-P10 phase map or add/correct the S01-S30 per-step entry in build/config/channel_doctor_checks.json. Unknown phases or stages fail closed.");
+  return pass("stage-check-registry", "Doctor metadata covers the ten ordered supervision phases and every unique S01-S30 step.");
 }
 
 function summarize(report) {
@@ -646,6 +657,7 @@ export function buildChannelDoctorReport({root = process.cwd(), jobDir = null, p
     credentialNames: data.credentials,
     envSourceResolved: Boolean(data.envFile && fs.existsSync(data.envFile)),
     stageCount: stages.length,
+    phaseCount: Array.isArray(data.mapRead.value?.phases) ? data.mapRead.value.phases.length : 0,
     stages,
     reportPath: "build/doctor/report.json",
     summaryPath: "build/doctor/summary.txt",

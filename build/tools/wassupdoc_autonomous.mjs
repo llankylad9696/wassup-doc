@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bounded, non-destructive Phase 3.5 recovery controller.  It owns no creative stage past S18.
+// Bounded, non-destructive phase recovery controller. It owns P1-P6 only.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -14,8 +14,8 @@ import { requireActiveBuildDelegation, validateDelegatedValidationEvidence } fro
 // Active repair authority is the local Codex Router/Luna executor.  The former Ox
 // writer remains available only as historical evidence and is never imported here.
 
-export const MAX_CANARY_STAGES = 13;
-export const STOP_BEFORE = "S19";
+export const MAX_CANARY_PHASES = 6;
+export const STOP_BEFORE = "P7";
 export const PRIMARY_REPAIR_MODEL = "gpt-5.6-luna";
 export const REPAIR_MODELS = Object.freeze(["gpt-5.6-luna", "gpt-5.6-terra"]);
 // Repair is deliberately opt-in and narrowly scoped.  A production failure may enter this
@@ -102,7 +102,7 @@ export function validateControllerRequest(episode) { if(!/^EP\d{3,}$/.test(Strin
 export function loadPolicy(root=process.cwd()) {
   const file=path.join(root,"build/config/autonomous_recovery.json");
   const policy=JSON.parse(fs.readFileSync(file,"utf8"));
-  if(policy.schemaVersion!==1 || policy.stateFile!=="build/runtime/autonomous_recovery.json" || policy.canary?.stopBefore!==STOP_BEFORE || policy.canary?.maxStages!==MAX_CANARY_STAGES || policy.repair?.primaryModel!==PRIMARY_REPAIR_MODEL || policy.repair?.primaryWriter!=="canonical-checkout" || JSON.stringify(policy.repair?.models)!==JSON.stringify(REPAIR_MODELS)) throw new Error("autonomous_recovery policy is invalid or unsafe");
+  if(policy.schemaVersion!==1 || policy.stateFile!=="build/runtime/autonomous_recovery.json" || policy.canary?.stopBefore!==STOP_BEFORE || policy.canary?.maxPhases!==MAX_CANARY_PHASES || policy.repair?.primaryModel!==PRIMARY_REPAIR_MODEL || policy.repair?.primaryWriter!=="canonical-checkout" || JSON.stringify(policy.repair?.models)!==JSON.stringify(REPAIR_MODELS)) throw new Error("autonomous_recovery policy is invalid or unsafe");
   const workerPolicyFile=path.join(root,"build/config/worker_orchestration.json");
   if(fs.existsSync(workerPolicyFile)) {
     const workerPolicy=JSON.parse(fs.readFileSync(workerPolicyFile,"utf8")), director=workerPolicy.director||{};
@@ -265,23 +265,23 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
   }
   const deferred=nextEligible(boundary,now());
   const stateFile=path.join(root,policy.stateFile);
-  if(deferred) { const result={schemaVersion:1,episode:requested,status:"deferred-rate-limit",nextEligibleAt:deferred,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained}; atomicJson(stateFile,result); return result; }
-  if(activeLease(boundary)) { const result={schemaVersion:1,episode:requested,status:"waiting-active-lease",stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained}; atomicJson(stateFile,result); return result; }
-  const result=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES});
+  if(deferred) { const result={schemaVersion:1,episode:requested,status:"deferred-rate-limit",nextEligibleAt:deferred,stoppedBefore:STOP_BEFORE,maxPhases:MAX_CANARY_PHASES,maintenance:maintained}; atomicJson(stateFile,result); return result; }
+  if(activeLease(boundary)) { const result={schemaVersion:1,episode:requested,status:"waiting-active-lease",stoppedBefore:STOP_BEFORE,maxPhases:MAX_CANARY_PHASES,maintenance:maintained}; atomicJson(stateFile,result); return result; }
+  const result=canary({supervisor:active,stopBefore:STOP_BEFORE,maxPhases:MAX_CANARY_PHASES});
   const failure=result?.status === "failed" || result?.status === "no-progress";
   let repairResult=null;
   if(failure) repairResult=await engineeringCaller({root,boundary,result,repair,edit,validate,commit});
-  if(repairResult?.status === "deferred-rate-limit") { const out={schemaVersion:1,episode:requested,status:"deferred-rate-limit",nextEligibleAt:repairResult.nextEligibleAt||null,canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained}; atomicJson(stateFile,out); return out; }
-  if(repairResult?.ok && repairResult.status === "awaiting-user-gate") { const out={schemaVersion:1,episode:requested,status:"awaiting-user-gate",canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:"awaiting-user-gate"}; atomicJson(stateFile,out); return out; }
+  if(repairResult?.status === "deferred-rate-limit") { const out={schemaVersion:1,episode:requested,status:"deferred-rate-limit",nextEligibleAt:repairResult.nextEligibleAt||null,canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxPhases:MAX_CANARY_PHASES,maintenance:maintained}; atomicJson(stateFile,out); return out; }
+  if(repairResult?.ok && repairResult.status === "awaiting-user-gate") { const out={schemaVersion:1,episode:requested,status:"awaiting-user-gate",canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxPhases:MAX_CANARY_PHASES,maintenance:maintained,repairClass:"awaiting-user-gate"}; atomicJson(stateFile,out); return out; }
   if(repairResult?.ok && repairResult.status === "accepted-engineering-repair") {
     const checked=repairResult.hardcoded?.length
       ? await (repin||revalidateAndRepinProtectedBaseline)({root,episode:requested,boundary,repair:repairResult})
       : await (revalidate||revalidateEngineeringRepair)({root,episode:requested,boundary,repair:repairResult});
     if(checked?.ok===false) throw new Error(checked.error||"post-repair deterministic revalidation failed");
-    const resumed=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES});
-    const out={schemaVersion:1,episode:requested,status:resumed?.status||"failed",canary:resumed,repair:repairResult,repin:checked,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:"engineering-source-repair"}; atomicJson(stateFile,out); return out;
+    const resumed=canary({supervisor:active,stopBefore:STOP_BEFORE,maxPhases:MAX_CANARY_PHASES});
+    const out={schemaVersion:1,episode:requested,status:resumed?.status||"failed",canary:resumed,repair:repairResult,repin:checked,stoppedBefore:STOP_BEFORE,maxPhases:MAX_CANARY_PHASES,maintenance:maintained,repairClass:"engineering-source-repair"}; atomicJson(stateFile,out); return out;
   }
-  const out={schemaVersion:1,episode:requested,status:result?.status||"failed",canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:classifyRepair({episodeRepair:failure,engineeringRepair:Boolean(repairResult?.engineeringRepair),gateChanged:Boolean(boundary?.gateChanged)})};
+  const out={schemaVersion:1,episode:requested,status:result?.status||"failed",canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxPhases:MAX_CANARY_PHASES,maintenance:maintained,repairClass:classifyRepair({episodeRepair:failure,engineeringRepair:Boolean(repairResult?.engineeringRepair),gateChanged:Boolean(boundary?.gateChanged)})};
   atomicJson(stateFile,out); return out;
 }
 

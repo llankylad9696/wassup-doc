@@ -6,7 +6,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { episodeFrom, readStageJournal } from "./lib/stage_journal.mjs";
 import { inspectGateIntegrity } from "./lib/gate_integrity.mjs";
-import { commandFor, resolveRecovery } from "./lib/recovery_resolver.mjs";
+import { commandFor, phasePosition, resolveRecovery } from "./lib/recovery_resolver.mjs";
 
 if (process.argv.includes("--resume")) {
   await import("./resume_episode.mjs");
@@ -20,6 +20,7 @@ if (!episode) {
   const idle = {
     schemaVersion: 2, generatedAt: new Date().toISOString(), episode: null,
     stage: {id: null, name: null, status: "IDLE", exactCommand: null, nextStageId: null},
+    phase: null,
     recovery: {lastValidCompleted: null, firstRequired: null, episodeEvidenceValid: false, engineGateReady: null},
     itemCursor: {completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: []},
     acquisitionBudget: {planIsGapFree: false, autonomousRecovery: {}},
@@ -47,6 +48,8 @@ const doc = {
   executionMapSha256: createHash("sha256").update(mapText).digest("hex"),
   planSha256: existsSync(resolve(root, "build/media_plan.json")) ? createHash("sha256").update(readFileSync(resolve(root, "build/media_plan.json"))).digest("hex") : null,
   stage: { id: current?.id || null, name: stage?.name || null, status: current?.state || "COMPLETED", exactCommand: commandFor(stage, episode), nextStageId: stage?.next || null },
+  phase: recovery.phase || null,
+  phaseStep: recovery.phaseStep || null,
   recovery: { lastValidCompleted: prior ? { id: prior.id, name: prior.name, reason: prior.reason } : null, firstRequired: current ? { id: current.id, name: current.name, state: current.state, reason: current.reason } : null, episodeEvidenceValid: recovery.episodeEvidenceValid, engineGateReady: recovery.engineGateReady, gateState },
   itemCursor: { completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: [] },
   acquisitionBudget: { planIsGapFree: recovery.stages?.find(row => row.id === "S18")?.state === "COMPLETED_VALID", autonomousRecovery: map.recovery || {} },

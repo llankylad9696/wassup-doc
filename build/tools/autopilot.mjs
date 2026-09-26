@@ -235,30 +235,60 @@ export function runWithWorkflowPreflight({supervisor, options = {}, prepareWorkf
 export function runAutopilotWithPreflight({supervisor, options = {}} = {}) {
   return runWithWorkflowPreflight({supervisor, options});
 }
-export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.MAX_SAFE_INTEGER, dryRun=false}={}) {
-  const progressed = [], limit = Math.max(1, Number(maxStages) || 1);
+export function runBoundedCanary({supervisor, stopBefore=null, maxPhases=Number.MAX_SAFE_INTEGER, dryRun=false, runBoundary=runAutopilotWithPreflight}={}) {
+  const progressed = [], phasesProgressed = [], limit = Math.max(1, Number(maxPhases) || 1);
   let lastProgressStage = null, last = null;
   const brief = (kind, before, result, extra={}) => {
     const source = before || {}, stage = source.stage || source.boundary || null;
     try { return writeRepairBrief({root:supervisor.root, episode:source.job?.episode, jobId:source.job?.jobId, stage, recovery:source.boundary, workflowStep:null, journal:readStageJournal(supervisor.root), currentFailure:{kind,result,...extra}, counters:source.job?.state?.counters, gateReadiness:source.boundary?.engineGate ? "not-ready" : "ready", expectedNextStage:source.boundary?.next, packageScript:stage?.script, args:[]}); } catch { return null; }
   };
   const boundary = () => typeof supervisor.inspectBoundary === "function" ? supervisor.inspectBoundary() : null;
-  const order = (snapshot) => { const stages=snapshot?.map?.stages||[]; const id=snapshot?.boundary?.id||snapshot?.stage?.id; return stages.findIndex(x=>x.id===id); };
-  const output = (status, before, reason, result=null, extra={}) => ({status, stagesProgressed:progressed, lastProgressStage, nextStage:before?.boundary?.id||null, stopBefore, reason, repairBrief:extra.repairBrief||null, ...extra, result});
+  const position = (snapshot, stepId = snapshot?.boundary?.id || snapshot?.stage?.id) => {
+    const phases = snapshot?.map?.phases || [], phaseIndex = phases.findIndex(phase => phase.id === stepId || phase.steps?.includes(stepId));
+    if (phaseIndex >= 0) {
+      const phase = phases[phaseIndex], phaseBoundary = phase.id === stepId;
+      return {index: phaseIndex, id: phase.id, stepId, stepIndex: phaseBoundary ? 0 : phase.steps.indexOf(stepId), phaseBoundary, phaseAware: true};
+    }
+    const stages = snapshot?.map?.stages || [];
+    return {index: stages.findIndex(stage => stage.id === stepId), id: stepId, stepId, stepIndex: 0, phaseBoundary: false, phaseAware: false};
+  };
+  const output = (status, before, reason, result=null, extra={}) => ({status, stagesProgressed:progressed, phasesProgressed, lastProgressStage, nextStage:before?.boundary?.id||null, stopBefore, reason, repairBrief:extra.repairBrief||null, ...extra, result});
   for (;;) {
     const before = boundary();
     if (!before) return output("failed", before, "unsupported-supervisor-boundary", null, {repairBrief:brief("unsupported-supervisor-boundary", before, null)});
     if (before.boundary?.engineGate) return output("failed", before, "blocked-engine", null, {repairBrief:brief("blocked-engine", before, null)});
-    const beforeIndex = order(before), stopIndex = before.map?.stages?.findIndex(x=>x.id===stopBefore) ?? -1;
-    if (stopBefore && beforeIndex >= 0 && stopIndex >= 0 && beforeIndex >= stopIndex) return output("stopped", before, "stop-before");
-    if (progressed.length >= limit) return output("stopped", before, "max-stages");
-    const result = runAutopilotWithPreflight({supervisor, options:{dryRun, stopBefore}}); last = result;
+    const beforePosition = position(before), stopPosition = position(before, stopBefore);
+    const beforeIndex = beforePosition.index, stopIndex = stopPosition.index;
+    const reachedStop = beforePosition.phaseAware && stopPosition.phaseAware && beforeIndex === stopIndex
+      ? stopPosition.phaseBoundary || beforePosition.stepIndex >= stopPosition.stepIndex
+      : beforeIndex >= 0 && stopIndex >= 0 && beforeIndex >= stopIndex;
+    if (stopBefore && beforeIndex >= 0 && stopIndex >= 0 && reachedStop) return output("stopped", before, "stop-before");
+    if (phasesProgressed.length >= limit) return output("stopped", before, "max-phases");
+    const result = runBoundary({supervisor, options:{dryRun, stopBefore}}); last = result;
     const after = boundary();
-    if (["failed","failed-nonretryable","blocked-infrastructure","repair-required"].includes(result.status)) return output("failed", after || before, result.reason||result.status, result, {repairBrief:brief(result.status, before, result)});
+    const partialPhaseSteps = Array.isArray(result.phaseSteps) ? result.phaseSteps.map(row => row.stage).filter(Boolean) : [];
+    if (["failed","failed-nonretryable","blocked-infrastructure","repair-required"].includes(result.status)) {
+      progressed.push(...partialPhaseSteps);
+      lastProgressStage = partialPhaseSteps.at(-1) || lastProgressStage;
+      return output("failed", after || before, result.reason||result.status, result, {repairBrief:brief(result.status, before, result)});
+    }
+    if (["deferred-rate-limit","deferred-transmission-authorization","waiting-active-lease","leased"].includes(result.status)) {
+      progressed.push(...partialPhaseSteps);
+      lastProgressStage = partialPhaseSteps.at(-1) || lastProgressStage;
+      return output(result.status, after || before, result.reason||result.status, result);
+    }
     if (["complete","completed","idle"].includes(result.status)) return output("complete-to-boundary", after || before, result.status, result);
-    const afterIndex = order(after), advanced = after && after.boundary && (after.boundary.id !== before.boundary.id || afterIndex > beforeIndex);
+    const afterPosition = position(after), afterIndex = afterPosition.index,
+      advanced = after && after.boundary && (afterPosition.id !== beforePosition.id || afterIndex > beforeIndex || afterPosition.stepId !== beforePosition.stepId);
     if (!advanced) return output("no-progress", after || before, "unchanged-boundary", result, {repairBrief:brief("unchanged-boundary", before, result, {afterBoundary:after?.boundary||null})});
-    progressed.push(before.boundary.id); lastProgressStage=before.boundary.id;
+    const completedSteps = Array.isArray(result.phaseSteps) ? result.phaseSteps.map(row => row.stage).filter(Boolean) : [result.stage || before.boundary.id];
+    progressed.push(...completedSteps);
+    // Startup can complete P1 in one handoff before the current resolver exposes an
+    // in-phase identity. Prefer the supervisor's explicit completed phase when present.
+    const completedPhase = result.phaseCompleted || result.phaseId;
+    if (completedPhase) phasesProgressed.push(completedPhase);
+    else if (!beforePosition.phaseAware || afterPosition.id !== beforePosition.id) phasesProgressed.push(beforePosition.id);
+    lastProgressStage = completedSteps.at(-1) || before.boundary.id;
   }
 }
 // DAILY MAINTENANCE (2026-09-23, user-directed automatic daily model/API/routing updates): the
@@ -298,7 +328,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>flagValue(args,name,null);
   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
-  if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
+  if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxPhases:value("--max-phases")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
   // An unexpected exception in one pass must never kill the unattended watcher; it is logged and retried slowly.
   let initialResult; do { try{initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
