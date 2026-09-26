@@ -61,9 +61,27 @@ codex_quota_exhausted() {
 agent_space_transient() {
   grep -qE "Reconnecting... 5/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]" "$log"
 }
+# Codex exhaustion marker (usage limit until a stated date): skip the Codex route until then.
+codex_marker="$root/.tmp/codex_quota_exhausted_until"
+codex_available() {
+  [ -f "$codex_marker" ] || return 0
+  local until_epoch; until_epoch="$(date -d "$(cat "$codex_marker")" +%s 2>/dev/null || echo 0)"
+  [ "$(date +%s)" -ge "$until_epoch" ]
+}
+note_codex_exhausted() {
+  local when
+  when="$(grep -oE 'try again at [A-Z][a-z]+ [0-9]+(st|nd|rd|th)?, [0-9]{4} [0-9:]+ ?[AP]M' "$log" | tail -1 | sed -E 's/try again at //; s/([0-9]+)(st|nd|rd|th)/\1/')"
+  if [ -n "$when" ]; then echo "$when" > "$codex_marker"; else date -d "+6 hours" > "$codex_marker"; fi
+}
 run_codex_or_agent_space() {
-  run_codex_subscription; local rc=$?
-  if [ $rc -ne 0 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ] && codex_quota_exhausted; then
+  local rc=1
+  if codex_available; then
+    run_codex_subscription; rc=$?
+    if [ $rc -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; fi
+  else
+    echo "[lane] Codex subscription marked exhausted until $(cat "$codex_marker")" >> "$log"
+  fi
+  if [ $rc -ne 0 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ] && { ! codex_available || codex_quota_exhausted; }; then
     echo "[lane] Codex subscription quota exhausted; continuing on Agent.Space" >> "$log"
     route=agent-space; run_agent_space; rc=$?
   fi
@@ -97,14 +115,23 @@ if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
     echo "[lane] agent-space dropped mid-run; one fresh Agent.Space session continues the order in 120s" >> "$log"
     sleep 120; run_agent_space; status=$?
   fi
-  if [ $status -ne 0 ] && agent_space_unavailable; then
+  if [ $status -ne 0 ] && agent_space_unavailable && codex_available; then
     echo "[lane] agent-space unavailable before any work; falling back to the Codex subscription" >> "$log"
     route=codex-subscription; run_codex_subscription; status=$?
+    if [ $status -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; fi
   elif [ $status -ne 0 ] && grep -q '"code":"invalid_request"' "$log"; then
     # Agent.Space rejects some long sessions mid-run (2026-09-25, W71). Orders tolerate partial tree
-    # state, so a fresh Codex-subscription run continues from what is already on disk.
-    echo "[lane] agent-space rejected the session mid-run (invalid_request); continuing on the Codex subscription" >> "$log"
-    route=codex-subscription; run_codex_subscription; status=$?
+    # state, so a fresh run continues from what is already on disk: Codex when available, else a fresh
+    # Agent.Space session (Codex usage limit, 2026-09-26).
+    if codex_available; then
+      echo "[lane] agent-space rejected the session mid-run (invalid_request); continuing on the Codex subscription" >> "$log"
+      route=codex-subscription; run_codex_subscription; status=$?
+      if [ $status -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; fi
+    fi
+    if [ $status -ne 0 ]; then
+      echo "[lane] continuing the order in a fresh Agent.Space session" >> "$log"
+      route=agent-space; run_agent_space; status=$?
+    fi
   fi
 else
   echo "[lane] AGENT_SPACE_API_KEY not set; using the Codex subscription" >> "$log"
