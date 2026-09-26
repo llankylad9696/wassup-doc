@@ -17,7 +17,8 @@ import {episodeFrom} from "./lib/stage_journal.mjs";
 import {AutopilotSupervisor,packageFailure,startupFailureDisposition} from "./lib/autopilot_supervisor.mjs";
 import {runChannelDoctor} from "./channel_doctor.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
-import {jobWorkOrderFile} from "./lib/job_store.mjs";
+import {jobStoreDirectory, jobWorkOrderFile} from "./lib/job_store.mjs";
+import {resolveWorkflowInputs} from "./lib/autopilot_supervisor.mjs";
 import {environmentFingerprint} from "./lib/failure_policy.mjs";
 
 const roots=[];
@@ -197,6 +198,16 @@ try {
     const root=temp("job-store");write(root,"production/jobs/legacy-folder/job.json",{jobId:"legacy-job",episode:episodeId(1)});
     assert.equal(jobWorkOrderFile(root,"legacy-job"),path.join(root,"production/jobs/legacy-folder/work_orders.json"),"a legacy job's store lives in its own folder, never a second jobId folder");
     assert.equal(jobWorkOrderFile(root,"unclaimed-job"),path.join(root,"production/jobs/unclaimed-job/work_orders.json"),"an unclaimed job's store uses its jobId folder");
+    write(root,"production/completed/done-folder/job.json",{jobId:"done-job",episode:episodeId(2)});
+    assert.equal(jobStoreDirectory(root,"done-job",{base:"production/completed"}),path.join(root,"production/completed/done-folder"),"completed jobs resolve by manifest jobId too");
+    // Reservation -> job manifest readers (S06 director structure, stage fingerprint) find a legacy-named folder
+    // (Video 1: folder titanic-works-v1, jobId titanic-works-v1-hoover-dam; S06 author step crashed, 2026-09-26).
+    const ep=episodeId(1);
+    write(root,`production/reservations/${ep}/reservation.json`,{episode:ep,jobId:"legacy-job"});
+    write(root,"production/jobs/legacy-folder/job.json",{jobId:"legacy-job",episode:ep,inputs:{structure:"structure.json"}});
+    write(root,"production/jobs/legacy-folder/structure.json",{hook:{}});
+    write(root,"build/intelligence/channel_profile.json",{research:{}});
+    assert.deepEqual(resolveWorkflowInputs(root,["{channelProfile.research.structureFile}"],ep),["production/jobs/legacy-folder/structure.json"],"the director structure input resolves inside the job's real folder");
   }
   {
     const root=temp("autopilot-allocate"),jobId="incoming-without-episode";

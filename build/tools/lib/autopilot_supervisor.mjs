@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import {isDeepStrictEqual} from "node:util";
-import {jobWorkOrderFile} from "./job_store.mjs";
+import {jobStoreDirectory, jobWorkOrderFile} from "./job_store.mjs";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {hashPath, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
@@ -1103,7 +1103,7 @@ export function resolveWorkflowInputs(root,inputs,episode) {
     if(!fs.existsSync(reservationFile))return "";
     const reservation=json(reservationFile),jobId=String(reservation.jobId||"");
     if(!jobId||/[\\/:]/.test(jobId)||jobId==="."||jobId==="..")throw new Error("unsafe reserved job id while resolving director structure");
-    const jobDir=path.join(root,"production","jobs",jobId),job=json(path.join(jobDir,"job.json")),relative=String(job.inputs?.structure||job.inputs?.structureFile||"").trim().replaceAll("\\","/");
+    const jobDir=jobStoreDirectory(root,jobId),job=json(path.join(jobDir,"job.json")),relative=String(job.inputs?.structure||job.inputs?.structureFile||"").trim().replaceAll("\\","/");
     if(!relative)return "";
     if(path.isAbsolute(relative)||relative.includes(":")||relative.split("/").some(part=>!part||part==="."||part===".."))throw new Error("job structure input must be a safe relative path");
     const file=path.resolve(jobDir,relative),base=path.resolve(root);
@@ -6095,6 +6095,14 @@ export class AutopilotSupervisor {
       }
     }
   }
+  // The adopted engine tree, computed once per supervisor process (a release restarts the process).
+  // Null when it cannot be computed (fixtures without git): callers then keep the pre-release behavior.
+  currentEngineTreeHash() {
+    if (this._engineTreeHash !== undefined) return this._engineTreeHash;
+    try { this._engineTreeHash = (this.getEngineTreeHash ? this.getEngineTreeHash(this.root) : computeEngineTreeHash(this.root, "HEAD").hash) || null; }
+    catch { this._engineTreeHash = null; }
+    return this._engineTreeHash;
+  }
   executeWorkflow(stage, job, dir, policy, {workflowRetry: workflowRetryOverride = null} = {}) {
     const model = resolveReasoningModel(this.root, policy),
       runs = [],
@@ -6156,6 +6164,7 @@ export class AutopilotSupervisor {
       workflow: contract.workflow,
       recoveryToken,
       retryCause,
+      engineTreeHash: this.currentEngineTreeHash(),
       at: this.now(),
     });
     const workflowOrders = new Map(Object.values(workflowStore.orders)
@@ -6187,6 +6196,9 @@ export class AutopilotSupervisor {
         return {ok: false, classification: "workflow-order-claim-failed", error: error.message};
       }
       let stepOutcome = null;
+      // Every early failure return records its real error on the work order (a routing/input error used to
+      // surface only as "workflow step exited before durable completion", hiding the S06 job-path defect).
+      const stepFail = outcome => { if (outcome && !outcome.ok && outcome.status !== "deferred-rate-limit" && !stepOutcome) stepOutcome = outcome; return outcome; };
       try {
       this.heartbeat(dir);
       let args, stepEnv;
@@ -6208,11 +6220,11 @@ export class AutopilotSupervisor {
         if (Object.values(stepEnv).some((value) => value === ""))
           throw new Error("workflow environment contains an unresolved value");
       } catch (error) {
-        return {
+        return stepFail({
           ok: false,
           classification: "engine-not-ready",
           error: error.message,
-        };
+        });
       }
       if (step.packageScript) {
         if (step.packageScript === "media:review:llm") {
@@ -6222,7 +6234,7 @@ export class AutopilotSupervisor {
             : null;
           const exactTargetedFrontier = reconcileTargetedSourceReviewFrontier({root: this.root, episode: job.episode, recovery: continuationRecovery || undefined});
           if (exactTargetedFrontier?.blocked) {
-            return {ok: false, classification: "blocked-recovery-evidence", error: exactTargetedFrontier.reason};
+            return stepFail({ok: false, classification: "blocked-recovery-evidence", error: exactTargetedFrontier.reason});
           }
           if (exactTargetedFrontier?.active) {
             exactTargetedFrontierActive = true;
@@ -6238,7 +6250,7 @@ export class AutopilotSupervisor {
           // otherwise an eligible provider defer would fall back to an ordinary --all review.
           const restored = restoreMediaReviewTransportFrontier(this.root, {episode: job.episode, deferredAt: job.state.deferredWorker.recordedAt, nowMs: this.now()});
           if (!restored && !mediaReviewDeferEvidence(this.root, {episode: job.episode})) {
-            return {ok: false, classification: "blocked-recovery-evidence", error: "S15 transport defer has no reconstructable current-batch sparse frontier; refusing ordinary review replay"};
+            return stepFail({ok: false, classification: "blocked-recovery-evidence", error: "S15 transport defer has no reconstructable current-batch sparse frontier; refusing ordinary review replay"});
           }
         }
         let result = this.executor.runPackage({
@@ -6269,22 +6281,22 @@ export class AutopilotSupervisor {
             {persistentSupervisor: {workflow: [repairStep]}}, job, dir, policy,
           );
           if (repair?.status === "deferred-rate-limit") return repair;
-          if (!repair?.ok) return {ok: false, ...repair};
+          if (!repair?.ok) return stepFail({ok: false, ...repair});
           const changed = repair.reasoningRuns?.flatMap(run => run.changedFiles || []) || [];
           if (!changed.length) {
-            return {ok: false, classification: "episode-repairable", error: "validator repair made no declared artifact change"};
+            return stepFail({ok: false, classification: "episode-repairable", error: "validator repair made no declared artifact change"});
           }
           const retry = this.executor.runPackage({
             root: this.root, episode: job.episode, stage, step, script: step.packageScript, args, env: stepEnv,
           });
-           if (!retry?.ok) return {ok: false, ...retry};
+           if (!retry?.ok) return stepFail({ok: false, ...retry});
            runs.push({kind: "episode-artifact-repair", step: step.id, validator: step.packageScript, reasoningRuns: repair.reasoningRuns, changedFiles: changed});
            stepOutcome = {ok: true, result: {kind: "episode-artifact-repair", step: stepId, packageScript: step.packageScript, changedFiles: changed}};
            continue;
          }
          if (!result?.ok) {
            if (result?.status === "deferred-rate-limit" || result?.classification === "provider-retryable") stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || result.error};
-           return { ok: false, ...result, targetedSourceFrontierActive: exactTargetedFrontierActive };
+           return stepFail({ ok: false, ...result, targetedSourceFrontierActive: exactTargetedFrontierActive });
          }
          runs.push({
           kind: "package",
@@ -6296,14 +6308,14 @@ export class AutopilotSupervisor {
          stepOutcome = {ok: true, result: {kind: "workflow-package", step: stepId, packageScript: step.packageScript}};
          continue;
       }
-      if (step.owner === "creative-author" && !step.creativeAuthorTask) return {ok: false, classification: "routing-policy-violation", error: `creative-author step ${step.id} has no explicit creativeAuthorTask`};
+      if (step.owner === "creative-author" && !step.creativeAuthorTask) return stepFail({ok: false, classification: "routing-policy-violation", error: `creative-author step ${step.id} has no explicit creativeAuthorTask`});
       const taskModel = step.creativeAuthorTask
         ? resolveCreativeAuthorModel(this.root, policy, step)
         : model;
       if (step.owner === "implementation-lane") {
         const route = step.implementationRoute;
         if (!route || route.adapter !== taskModel?.adapter || route.model !== taskModel?.model || route.adapter !== "codex-router" || route.model !== "gpt-5.6-luna")
-          return {ok: false, classification: "routing-policy-violation", error: `implementation-lane step ${step.id} must match the configured local Codex Router/Luna route`};
+          return stepFail({ok: false, classification: "routing-policy-violation", error: `implementation-lane step ${step.id} must match the configured local Codex Router/Luna route`});
       }
       const resolvedInputs = resolveWorkflowInputs(this.root, step.inputs || [], job.episode);
       const task = taskFor({...step, inputs: resolvedInputs}, stage, job, dir, taskModel, this.root);
@@ -6314,29 +6326,29 @@ export class AutopilotSupervisor {
       const currentStageRunId = process.env.STAGE_RUN_ID,
         isolateParentHeartbeat = validStageRunId(currentStageRunId),
         controlBefore = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
-      if (isolateParentHeartbeat && !controlBefore) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:[]};
+      if (isolateParentHeartbeat && !controlBefore) return stepFail({ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:[]});
       const beforeObserved = this.observeChanges ? this.observeChanges("before", task) : snapshotFiles(this.root),
         before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved,
         result = this.reasoningAdapter.run(task);
       const deferredResult = result?.status === "deferred-rate-limit";
       const proposalCheck = deferredResult ? {ok:true} : (result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true});
-      if (!proposalCheck.ok) return {ok:false,classification:"episode-repairable",error:proposalCheck.error,changedFiles:[]};
+      if (!proposalCheck.ok) return stepFail({ok:false,classification:"episode-repairable",error:proposalCheck.error,changedFiles:[]});
       let controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
-      if (isolateParentHeartbeat && !controlAfter) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:changedFiles(before,snapshotFiles(this.root))};
+      if (isolateParentHeartbeat && !controlAfter) return stepFail({ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:changedFiles(before,snapshotFiles(this.root))});
       const afterObserved = this.observeChanges ? this.observeChanges("after", task) : snapshotFiles(this.root),
         after = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlAfter,afterObserved) : afterObserved;
       let changed = changedFiles(before, after);
       const sidecars = validateReasoningSidecars({root: this.root, task, result, changedFiles: changed});
-      if (!sidecars.ok) return {ok: false, classification: "engineering-repair-required", error: "reasoning sidecar provenance is invalid", changedFiles: changed};
+      if (!sidecars.ok) return stepFail({ok: false, classification: "engineering-repair-required", error: "reasoning sidecar provenance is invalid", changedFiles: changed});
       changed = changed.filter(file => !sidecars.paths.includes(norm(file)));
       if (isolateParentHeartbeat) changed = removeVerifiedCurrentStageHeartbeat({root:this.root,runId:currentStageRunId,before:controlBefore,after:controlAfter,changed});
       const infrastructure=removeVerifiedWorkerInfrastructure({root:this.root,result,before:beforeObserved,after:afterObserved,changed});
-      if(!infrastructure.ok) return {ok:false,classification:"engineering-repair-required",error:infrastructure.error,changedFiles:changed};
+      if(!infrastructure.ok) return stepFail({ok:false,classification:"engineering-repair-required",error:infrastructure.error,changedFiles:changed});
       changed=infrastructure.changed;
       const allowed = new Set(task.allowedArtifacts.map(norm));
       const forbidden = changed.filter((file) => !allowed.has(norm(file)));
       if (forbidden.length) {
-        return {
+        return stepFail({
           ok: false,
           classification: forbidden.some(isProtectedPath)
             ? "engineering-repair-required"
@@ -6345,9 +6357,9 @@ export class AutopilotSupervisor {
             "reasoning changed files outside its declared writable artifact scope",
           changedFiles: changed,
           unauthorized: forbidden,
-        };
+        });
       }
-      if (!result?.ok && !deferredResult) return {ok:false,...result,changedFiles:changed};
+      if (!result?.ok && !deferredResult) return stepFail({ok:false,...result,changedFiles:changed});
       // Workers on Windows may write JSON through PowerShell, which prepends a UTF-8 BOM that JSON.parse rejects
       // downstream (S06 research:evidence, 2026-09-26). Normalize every declared JSON artifact the step wrote.
       for (const file of changed) if (/.json$/i.test(file) && task.allowedArtifacts.map(norm).includes(norm(file))) {
@@ -6357,7 +6369,7 @@ export class AutopilotSupervisor {
       // A producer that exits 0 but wrote none of its declared artifacts has not done the step (a worker
       // that held the task ended S06 one step later with a misleading downstream usage error, 2026-09-26).
       if (!deferredResult && Array.isArray(task.allowedArtifacts) && task.allowedArtifacts.length && !changed.length && task.allowedArtifacts.every(file => !fs.existsSync(path.join(this.root, file))))
-        return {ok: false, classification: "episode-repairable", error: `producer returned success without writing its declared artifact (${task.allowedArtifacts.join(", ")})${result?.stdout ? `: ${String(result.stdout).trim().slice(-400)}` : ""}`, changedFiles: changed};
+        return stepFail({ok: false, classification: "episode-repairable", error: `producer returned success without writing its declared artifact (${task.allowedArtifacts.join(", ")})${result?.stdout ? `: ${String(result.stdout).trim().slice(-400)}` : ""}`, changedFiles: changed});
        if (deferredResult) {
          stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || "workflow reasoning deferred"};
          return result;
@@ -6373,6 +6385,9 @@ export class AutopilotSupervisor {
       });
       if (task.kind === "producer" && task.allowedArtifacts.length) lastArtifactAuthor = step;
       stepOutcome = {ok: true, result: {kind: "reasoning", step: stepId, runId: task.runId, changedFiles: changed}};
+    } catch (error) {
+      stepOutcome = stepOutcome || {ok: false, classification: "workflow-step-failed", error: `workflow step threw: ${error.message}`};
+      throw error;
     } finally {
         const current = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders[workflowOrder.id];
         if (current?.status === WorkOrderState.CLAIMED) {
@@ -6381,7 +6396,8 @@ export class AutopilotSupervisor {
           } else if (stepOutcome?.ok) {
             completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, result: stepOutcome.result || {ok: true}, evidence: []});
           } else {
-            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, classification: stepOutcome?.classification || "workflow-step-failed", message: stepOutcome?.error || "workflow step exited before durable completion"});
+            // The order keeps the generic classification (S15 exact-recovery reclaim keys on it); the message carries the real cause.
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, classification: "workflow-step-failed", message: stepOutcome?.error ? `${stepOutcome.classification || "failed"}: ${stepOutcome.error}` : "workflow step exited before durable completion", engineTreeHash: this.currentEngineTreeHash()});
           }
         }
       }

@@ -11,6 +11,7 @@ import {validateScriptStructure} from "./lib/claims_schema.mjs";
 import {loadChannelStandards, evaluateScriptStandards, auditScriptSimilarity} from "./lib/channel_standards.mjs";
 import {validateCurrentInputBinding} from "./lib/episode_intake.mjs";
 import {anchorTokens, promiseBindsToTitle} from "./lib/director_structure.mjs";
+import {jobStoreDirectory} from "./lib/job_store.mjs";
 
 const PLACEHOLDER_RE = /\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
 const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "pronunciations.json"];
@@ -56,7 +57,7 @@ function structureDeclarationPath({root, episode, profile = null} = {}) {
     if (fs.existsSync(reservationFile)) {
       const reservation = readJson(reservationFile), jobId = String(reservation.jobId || "");
       if (jobId && !/[\\/:]/.test(jobId) && jobId !== "." && jobId !== "..") {
-        const jobDir = path.join(root, "production", "jobs", jobId), jobFile = path.join(jobDir, "job.json");
+        const jobDir = jobStoreDirectory(root, jobId), jobFile = path.join(jobDir, "job.json");
         if (fs.existsSync(jobFile)) {
           const job = readJson(jobFile), declared = job.inputs?.structure || job.inputs?.structureFile;
           if (declared) {

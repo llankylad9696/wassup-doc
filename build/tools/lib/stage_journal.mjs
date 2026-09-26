@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
+import {jobStoreDirectory} from "./job_store.mjs";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
@@ -65,7 +66,7 @@ function journalEpisodeAuthority(root,episode) {
   const normalized=String(episode||"").toUpperCase();
   try {
     const reservation=JSON.parse(fs.readFileSync(path.join(root,"production","reservations",normalized,"reservation.json"),"utf8"));
-    const owner=JSON.parse(fs.readFileSync(path.join(root,"production","jobs",reservation.jobId,"job.json"),"utf8"));
+    const owner=JSON.parse(fs.readFileSync(path.join(jobStoreDirectory(root,reservation.jobId),"job.json"),"utf8"));
     if(reservation.episode===normalized&&owner.episode===normalized&&owner.jobId===reservation.jobId)return normalized;
   } catch {}
   return episodeFrom(root,normalized);

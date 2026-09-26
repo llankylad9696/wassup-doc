@@ -252,7 +252,9 @@ const terminalWorkOrderStates = new Set([WorkOrderState.COMPLETED, WorkOrderStat
 const preSealWorkflowStage = /^(?:S12|S13|S14)(?:-|$)/i;
 function maxAttemptsForOrder(order = {}) {
   const declared = Number(order?.attemptPolicy?.maxAttempts);
-  if (Number.isFinite(declared) && declared >= 1) return Math.floor(declared);
+  // Engine-release grants (see prepareWorkflowSupersession) extend the declared budget without touching identity.
+  const granted = Array.isArray(order?.attemptBudgetGrants) ? order.attemptBudgetGrants.reduce((sum, grant) => sum + Math.max(0, Number(grant?.attempts) || 0), 0) : 0;
+  if (Number.isFinite(declared) && declared >= 1) return Math.floor(declared) + granted;
   // Older exact-review rows predate an explicit attempt policy. Preserve their immutable
   // identity while granting the same bounded second claim as newly created exact rows.
   if (order?.stage === "S15" && order?.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && order?.inputs?.newOnly === true) return 2;
@@ -656,7 +658,7 @@ const workflowTerminalStates = new Set([WorkOrderState.FAILED, WorkOrderState.BL
 
 function workflowRetryKey(stage, causeId) { return digest({stage, causeId}); }
 
-function prepareWorkflowSupersession(store, normalizedOrders) {
+function prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash = null} = {}) {
   const workflowOrders = normalizedOrders.filter(order => order.type === "RUN_STAGE_WORKFLOW");
   if (!workflowOrders.length) return {previousByStep: new Map(), cause: null, ledgerKey: null};
 
@@ -701,9 +703,22 @@ function prepareWorkflowSupersession(store, normalizedOrders) {
       // A step that failed within its attempt budget (e.g. its worker was interrupted by a host restart) is
       // resumable: requeue it and its dependency-blocked successors instead of stranding the generation
       // (Video 1 S06 after a laptop restart, 2026-09-26). Exhausted budgets and real blocks stay terminal.
-      const inBudget = order => order.status === WorkOrderState.FAILED && Number(order.attempts || 0) < Number(order.attemptPolicy?.maxAttempts || 1);
       const dependencyBlocked = order => order.status === WorkOrderState.BLOCKED && order.failure?.classification === "dependency-blocked";
       const terminal = terminalIds.map(id => store.orders[id]);
+      // A step that exhausted its attempts on one engine build gets ONE fresh budget per newly adopted engine
+      // tree (same rule as the input-change retry budget): the release may be the fix for what failed it
+      // (Video 1 S06 author step exhausted both attempts on a job-path defect, 2026-09-26). Never twice per build.
+      const failedExhausted = order => order.status === WorkOrderState.FAILED && order.failure?.classification === "workflow-step-failed" && Number(order.attempts || 0) >= maxAttemptsForOrder(order);
+      const grantable = order => engineTreeHash && failedExhausted(order) && !(order.attemptBudgetGrants || []).some(grant => grant?.engineTreeHash === engineTreeHash)
+        && order.failure?.engineTreeHash !== engineTreeHash;
+      if (terminal.some(grantable) && terminal.every(order => grantable(order) || dependencyBlocked(order) || !failedExhausted(order))) {
+        const grantedAt = now();
+        for (const order of terminal.filter(grantable)) {
+          order.attemptBudgetGrants = [...(order.attemptBudgetGrants || []), {engineTreeHash, attempts: 1, at: grantedAt}];
+          store.history.push({at: grantedAt, event: "workflow-order-attempt-budget-granted-for-engine-release", stage, orderId: order.id, engineTreeHash, attempts: Number(order.attempts || 0)});
+        }
+      }
+      const inBudget = order => order.status === WorkOrderState.FAILED && Number(order.attempts || 0) < maxAttemptsForOrder(order);
       if (!terminal.some(inBudget) || !terminal.every(order => inBudget(order) || dependencyBlocked(order)))
         throw new Error(`workflow retry cause already produced a terminal order for ${stage}: ${cause.id}`);
       const at = now();
@@ -730,7 +745,7 @@ function prepareWorkflowSupersession(store, normalizedOrders) {
   return {previousByStep, cause, ledgerKey};
 }
 
-export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders = [], activeBatchHash = null, recoveryToken = null, at = Date.now()} = {}) {
+export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders = [], activeBatchHash = null, recoveryToken = null, engineTreeHash = null, at = Date.now()} = {}) {
   return withStoreLock(root, episode, jobId, store => {
     const sealed = activeBatchHash && Array.isArray(store.frontierSeals)
       ? store.frontierSeals.find(row => row?.episode === assertEpisode(episode) && row?.batchHash === activeBatchHash)
@@ -743,7 +758,7 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
     if (recoveryToken && !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recoveryToken))) throw new Error("S15 recovery token is malformed");
     if (sealed && recoveryToken && String(recoveryToken) === sealed.token) throw new Error("S15 reactivation requires a new recovery token");
     const normalizedOrders = orders.map(raw => normalizeOrder(root, raw));
-    const workflowRetry = prepareWorkflowSupersession(store, normalizedOrders);
+    const workflowRetry = prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash});
     // Synchronizing a replacement exact continuation is the sole operation allowed to reopen a
     // sealed batch. Before adding it, retire only prior orders with the same exact identity and
     // a different token; generic S15 orders and completed historical evidence remain untouched.
@@ -880,8 +895,8 @@ export function completeWorkOrder({root = process.cwd(), episode, jobId, id, own
 export function deferWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, nextEligibleAt, reason} = {}) {
   return transition({root, episode, jobId, id, owner, recoveryToken, next: {from: WorkOrderState.CLAIMED, event: "deferred"}, mutate: (order) => { if (!Number.isFinite(Date.parse(nextEligibleAt || ""))) throw new Error("deferred work order requires nextEligibleAt"); order.status = WorkOrderState.DEFERRED; order.nextEligibleAt = nextEligibleAt; order.failure = {classification: "deferred", message: redact(String(reason || "worker deferred"))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
-export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, classification = "worker-failure", message = "work order failed"} = {}) {
-  return transition({root, episode, jobId, id, owner, recoveryToken, next: {from: WorkOrderState.CLAIMED, event: "failed"}, mutate: (order) => { order.status = WorkOrderState.FAILED; order.failure = {classification, message: redact(String(message))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
+export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, classification = "worker-failure", message = "work order failed", engineTreeHash = null} = {}) {
+  return transition({root, episode, jobId, id, owner, recoveryToken, next: {from: WorkOrderState.CLAIMED, event: "failed"}, mutate: (order) => { order.status = WorkOrderState.FAILED; order.failure = {classification, message: redact(String(message)), ...(engineTreeHash ? {engineTreeHash} : {})}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
 
 // A package launcher/validator can fail before a provider call or external side effect.  That
@@ -1351,8 +1366,8 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], rec
   }
   return orders;
 }
-export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, recoveryIdentity = null, retryCause = null, at = Date.now()} = {}) {
-  return ensureWorkOrders({root, episode, jobId, at, recoveryToken, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken, recoveryIdentity, retryCause})});
+export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, recoveryIdentity = null, retryCause = null, engineTreeHash = null, at = Date.now()} = {}) {
+  return ensureWorkOrders({root, episode, jobId, at, recoveryToken, engineTreeHash, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken, recoveryIdentity, retryCause})});
 }
 export async function runReadyWorkOrders({root = process.cwd(), episode, jobId, policy, resourceClass = "cheap-llm-text", owner = `worker-${process.pid}`, worker, availableLanes = [], laneResolver, routeNow = Date.now, activeBatchHash = null} = {}) {
   if (typeof worker !== "function") throw new Error("runReadyWorkOrders requires a worker callback");

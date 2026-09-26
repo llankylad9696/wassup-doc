@@ -542,6 +542,17 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   claimWorkOrder({root:retryRoot,episode,jobId:retryJob,id:newByStep.get("run").id,owner:"workflow-retry-run-2"});
   failWorkOrder({root:retryRoot,episode,jobId:retryJob,id:newByStep.get("run").id,owner:"workflow-retry-run-2",classification:"workflow-step-failed",message:"same retry cause failed again after its last attempt"});
   assert.throws(()=>syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause}),/already produced a terminal order/ ,"the same cause cannot supersede its failed successor twice once the attempt budget is spent");
+  // A newly adopted engine tree grants the exhausted step ONE fresh attempt (the release may fix what failed it);
+  // the same engine tree never grants twice, and a failure recorded on the current engine gets no grant.
+  const runId=newByStep.get("run").id;
+  const granted=syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause,engineTreeHash:"1".repeat(64)});
+  assert.equal(granted.orders[runId].status,WorkOrderState.READY,"an exhausted step is requeued once after a new engine release");
+  assert(granted.history.some(event=>event.event==="workflow-order-attempt-budget-granted-for-engine-release"&&event.orderId===runId));
+  claimWorkOrder({root:retryRoot,episode,jobId:retryJob,id:runId,owner:"workflow-retry-run-3"});
+  failWorkOrder({root:retryRoot,episode,jobId:retryJob,id:runId,owner:"workflow-retry-run-3",classification:"workflow-step-failed",message:"still failing on the new engine",engineTreeHash:"1".repeat(64)});
+  assert.throws(()=>syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause,engineTreeHash:"1".repeat(64)}),/already produced a terminal order/,"one engine tree grants at most one fresh budget");
+  const regranted=syncWorkflowWorkOrders({root:retryRoot,episode,jobId:retryJob,stage:"S05",workflow,retryCause,engineTreeHash:"2".repeat(64)});
+  assert.equal(regranted.orders[runId].status,WorkOrderState.READY,"the next engine release grants again");
   fs.rmSync(retryRoot,{recursive:true,force:true});
 }
 
