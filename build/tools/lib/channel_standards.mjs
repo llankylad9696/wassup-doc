@@ -260,7 +260,7 @@ export function evaluateScriptStandards({standards,scriptText="",narrationText="
   const sourceIds=new Set((sourcesDoc.sources||[]).map(row=>row.id)),covered=factual.filter(row=>row.sourceIds?.length&&row.sourceIds.every(id=>sourceIds.has(id)));
   const loops=meta.openLoops||beatsDoc.openLoops||[],index=new Map(beats.map((row,i)=>[String(row.id),i]));
   const closed=loops.filter(row=>{const from=index.get(String(row.openBeatId||row.openedAtBeatId)),to=index.get(String(row.payoffBeatId||row.closedAtBeatId));return Number.isInteger(from)&&Number.isInteger(to)&&to>from;});
-  const times=(meta.rehooks||beats.filter(row=>row.rehook).map(row=>({beatId:row.id}))).map(row=>Number.isFinite(Number(row.timeSec))?Number(row.timeSec):index.has(String(row.beatId))?beats.slice(0,index.get(String(row.beatId))).reduce((sum,item)=>sum+Number(item.approxDurationSec||0),0):null).filter(Number.isFinite);
+  const times=(meta.rehooks||beats.filter(row=>row.rehook).map(row=>({beatId:row.id}))).map(row=>Number.isFinite(Number(row.timeSec))?Number(row.timeSec):index.has(String(row.beatId))?beats.slice(0,index.get(String(row.beatId))).reduce((sum,item)=>sum+Number(item.approxDurationSec||0),0):null).filter(Number.isFinite).sort((a,b)=>a-b); // declaration order must not change the measured gap
   const gap=times.length>1?Math.max(...times.slice(1).map((value,i)=>value-times[i])):null;
   const payoffId=meta.firstMechanismPayoffBeatId||beatsDoc.firstMechanismPayoffBeatId,payoffIndex=index.get(String(payoffId||""));
   const payoff=Number.isInteger(payoffIndex)?beats.slice(0,payoffIndex).reduce((sum,row)=>sum+Number(row.approxDurationSec||0),0):Number(beatsDoc.firstMechanismPayoffSec);

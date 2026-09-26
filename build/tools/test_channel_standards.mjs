@@ -56,6 +56,7 @@ try{
   const title="How engineers built a bridge under the river nobody can cross";
   const clean=evaluateScriptStandards({standards:source,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title});
   assert.equal(clean.ok,true,"script standards synthetic PASS: "+clean.errors.join("; "));
+// Re-hook gap is measured on time order, not declaration order (2026-09-26: reversed declarations once reported a phantom gap).  const reversedHooks=JSON.parse(JSON.stringify(beats));reversedHooks.channelStandards.rehooks=[...(beats.channelStandards.rehooks||[])].reverse();  const reversed=evaluateScriptStandards({standards:source,scriptText,narrationText:narration,beatsDoc:reversedHooks,sourcesDoc:sources,title});  assert.equal(reversed.metrics["script.rehookMaxGapSec"].value,clean.metrics["script.rehookMaxGapSec"].value,"re-hook declaration order must not change the measured gap");
 
   const softStandards=structuredClone(source);
   softStandards.metrics["script.spokenWpm"].target={range:[145,146]};
