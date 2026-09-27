@@ -83,6 +83,12 @@ fi
 say "stopping autopilot for $slug"
 stop_autopilot
 sleep 2
+# Stopping the autopilot can kill a writer mid-lock (2026-09-27: a dead-owner stage_journal.json.lock, 3 s old,
+# blocked sync). The sweeper only clears dead-owner locks >= 30 s old, so wait that out once and sweep before sync.
+if ls "$channel"/build/*.lock "$channel"/build/runtime/*.lock >/dev/null 2>&1; then
+  say "waiting 31 s for dead-owner locks to become sweepable"; sleep 31
+  node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-after-autopilot-stop > /dev/null || true
+fi
 git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$relcommit"
 say "sync $slug to $tag"
