@@ -450,6 +450,13 @@ try {
   assert.equal(pendingRetry.ok, true, "a newer adopted release retries a pending repair once");
   assert.equal(pendingRetry.queue.retry.basis, "adopted-release-without-lane-report");
   assert.equal(markRepairRetry({root: tempRoot, job: retryJob, queue: pendingRetry.queue, adoptedRelease: {engineTreeHash: "e".repeat(64)}, now: new Date(nowMs)}).ok, false, "never a second release retry for the same repair");
+  // Lane rejected its own run (stale source: the director shipped the fix first): a newer release still retries once.
+  const staleLaneQueue = {...retryQueue, status: "report-invalid", blocker: {kind: "repair-source-stale"}, retry: {maxAttempts: 1, attempted: false}};
+  writeJson(retryQueueFile, staleLaneQueue);
+  const staleLaneRetry = markRepairRetry({root: tempRoot, job: retryJob, queue: staleLaneQueue, adoptedRelease: {engineTreeHash: "d".repeat(64)}, now: new Date(nowMs)});
+  assert.equal(staleLaneRetry.ok, true, "a report-invalid lane does not park the job past a newer adopted release");
+  assert.equal(staleLaneRetry.queue.retry.laneStatus, "report-invalid");
+  assert.equal(markRepairRetry({root: tempRoot, job: retryJob, queue: staleLaneRetry.queue, adoptedRelease: {engineTreeHash: "e".repeat(64)}, now: new Date(nowMs)}).ok, false);
 
   const statusRoot = path.join(tempRoot, "status-fixture");
   fs.mkdirSync(path.join(statusRoot, "production/jobs/status-job"), {recursive: true});

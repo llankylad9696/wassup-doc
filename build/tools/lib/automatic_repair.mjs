@@ -224,7 +224,10 @@ export function validateRepairReport(report) {
 
 // One eligibility rule for the adopted-release retry (claim filter, resume path and markRepairRetry use this).
 // A shipped auto-repair carries its report into the queue before its isolated lane is removed.
-export const repairRetryEligibleStatus = queue => ["awaiting-engine-release", "pending", "shipped"].includes(queue?.status) && !queue?.retry?.attempted;
+// A lane that never produced a usable report (report-invalid, blocked: e.g. the director shipped the fix first and the
+// lane saw a stale source revision) must not park the job forever: a newer adopted release still earns the one retry.
+const NO_REPORT_STATUSES = ["pending", "report-invalid", "blocked"];
+export const repairRetryEligibleStatus = queue => ["awaiting-engine-release", "shipped", ...NO_REPORT_STATUSES].includes(queue?.status) && !queue?.retry?.attempted;
 
 export function markRepairRetry({root = process.cwd(), job, queue, adoptedRelease, now = new Date()} = {}) {
   if (!job?.episode || !queue?.repairId || !adoptedRelease?.engineTreeHash) return {ok: false, reason: "repair retry identity is incomplete"};
@@ -234,8 +237,8 @@ export function markRepairRetry({root = process.cwd(), job, queue, adoptedReleas
   if (adoptedRelease.engineTreeHash === queue.engineTreeHash || (queue.shippedEngineTreeHash && adoptedRelease.engineTreeHash !== repairedEngineTreeHash)) return {ok: false, reason: "engine release tree hash is unchanged or differs from the shipped repair"};
   // A newer validated release adopted after the failure is the retry trigger. A shipped auto-repair has already
   // proved its source report and release hash; director-shipped pending repairs retain the same one-shot behavior.
-  if (queue.status === "pending") {
-    const updated = {...queue, status: "retry-authorized", retry: {maxAttempts: 1, attempted: true, basis: "adopted-release-without-lane-report", previousEngineTreeHash: queue.engineTreeHash, adoptedEngineTreeHash: adoptedRelease.engineTreeHash, authorizedAt: now.toISOString()}};
+  if (NO_REPORT_STATUSES.includes(queue.status)) {
+    const updated = {...queue, status: "retry-authorized", retry: {maxAttempts: 1, attempted: true, basis: "adopted-release-without-lane-report", laneStatus: queue.status, previousEngineTreeHash: queue.engineTreeHash, adoptedEngineTreeHash: adoptedRelease.engineTreeHash, authorizedAt: now.toISOString()}};
     atomicWrite(path.join(root, `${QUEUE_ROOT}/${queue.repairId}.json`), `${JSON.stringify(updated, null, 2)}\n`);
     return {ok: true, repairId: queue.repairId, stage: queue.stage, adoptedEngineTreeHash: adoptedRelease.engineTreeHash, queue: updated};
   }
