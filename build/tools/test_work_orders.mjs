@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,requeueExactMaterializationWorkOrder,requeuePreEgressSourceWorkOrder,runReadyWorkOrders,sealS15Frontier,s15WorkOrderPlan,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
+import {liveWorkflowRetryCause,workflowRetryCauseSpent,WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,requeueExactMaterializationWorkOrder,requeuePreEgressSourceWorkOrder,runReadyWorkOrders,sealS15Frontier,s15WorkOrderPlan,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-")),episode="EP742",jobId="fixture-job";
 fs.mkdirSync(path.join(root,"build","config"),{recursive:true});
@@ -606,6 +606,15 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
 }
 
 fs.rmSync(workflowRoot,{recursive:true,force:true});
+// Spent one-shot causes (all orders terminal) are skipped; the newest live ledgered generation is resumable (S09 crash loop, 2026-09-27).
+{
+  const store={orders:{a:{status:WorkOrderState.FAILED},b:{status:WorkOrderState.BLOCKED},c:{status:WorkOrderState.READY},d:{status:WorkOrderState.PENDING}},workflowRetryCauses:{}};
+  store.workflowRetryCauses.spent={stage:"S09",causeId:"budget",causeKind:"creative-budget-restored",successorOrderIds:["a","b"]};
+  store.workflowRetryCauses.live={stage:"S09",causeId:"input",causeKind:"input-change",reason:"inputs changed",causeDetails:{to:"x"},successorOrderIds:["c","d"]};
+  assert.equal(liveWorkflowRetryCause(store,"S09").id,"input");
+  assert.equal(liveWorkflowRetryCause(store,"S10"),null);
+  assert.equal(typeof workflowRetryCauseSpent(store,"S09","budget"),"boolean");
+}
 fs.rmSync(s15Root,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});
 console.log("test_work_orders: PASS (durable typed DAG, immutable bindings, bounded transitions, redaction, and S15 plan sync)");

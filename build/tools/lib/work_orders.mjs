@@ -655,6 +655,19 @@ const liveWorkflowStates = new Set([WorkOrderState.PENDING, WorkOrderState.READY
 const workflowTerminalStates = new Set([WorkOrderState.FAILED, WorkOrderState.BLOCKED]);
 
 function workflowRetryKey(stage, causeId) { return digest({stage, causeId}); }
+// The newest ledgered retry cause for a stage whose generation still has a live (non-terminal) order, or null.
+// Job-state cause markers can be cleared (input-change pending) or spent while their generation still runs.
+export function liveWorkflowRetryCause(store, stage) {
+  const live = Object.values(store?.workflowRetryCauses || {}).filter(use => use?.stage === stage && use.causeId && use.successorOrderIds?.length
+    && use.successorOrderIds.some(id => store.orders?.[id] && !workflowTerminalStates.has(store.orders[id].status)));
+  const newest = live.at(-1);
+  return newest ? {id: newest.causeId, kind: newest.causeKind, reason: newest.reason, details: newest.causeDetails} : null;
+}
+// True when a retry cause already minted a generation and every order of it is terminal (the cause is spent).
+export function workflowRetryCauseSpent(store, stage, causeId) {
+  const use = store?.workflowRetryCauses?.[workflowRetryKey(stage, causeId)];
+  return Boolean(use?.successorOrderIds?.length) && use.successorOrderIds.every(id => workflowTerminalStates.has(store.orders?.[id]?.status));
+}
 
 function prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash = null, supersedeLivePriorGeneration = false} = {}) {
   const workflowOrders = normalizedOrders.filter(order => order.type === "RUN_STAGE_WORKFLOW");

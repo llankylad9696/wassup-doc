@@ -25,7 +25,7 @@ import { EVIDENCE_CARD_TIER, evidenceCardEligibility } from "./evidence_card.mjs
 import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
-import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, reconcileWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
+import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, reconcileWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, liveWorkflowRetryCause, workflowRetryCauseSpent, WorkOrderState } from "./work_orders.mjs";
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import {scriptAuthoringIdentityStatus} from "../validate_script_package.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
@@ -2611,7 +2611,7 @@ export function inputChangeRetriesUsed({engineTreeHash = null, lastRetryEngine =
   return engineTreeHash && lastRetryEngine !== engineTreeHash ? 0 : Math.max(Number(stageRetries) || 0, Number(priorInputRetries) || 0);
 }
 
-export function workflowRetryCauseForStage(job, stage) {
+export function workflowRetryCauseForStage(job, stage, {isSpent = null} = {}) {
   const state = job?.state || {},
     stageId = String(stage?.id || stage?.stageRunnerName || "");
   if (!stageId) return null;
@@ -2705,7 +2705,8 @@ export function workflowRetryCauseForStage(job, stage) {
   }, failure.recordedAt);
 
   candidates.sort((a, b) => b.at - a.at);
-  return candidates[0] ? {id: candidates[0].id, kind: candidates[0].kind, reason: candidates[0].reason, details: candidates[0].details} : null;
+  const live = typeof isSpent === "function" ? candidates.filter(cause => !isSpent(cause)) : candidates;
+  return live[0] ? {id: live[0].id, kind: live[0].kind, reason: live[0].reason, details: live[0].details} : null;
 }
 
 // A typed frontier compiler creates a fresh continuation identity.  Keep the prior
@@ -6185,7 +6186,13 @@ export class AutopilotSupervisor {
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
       : null);
     const workflowStage = stage.id || stage.stageRunnerName || "workflow";
-    let retryCause = workflowRetryOverride || workflowRetryCauseForStage(job, stage);
+    // A cause whose generation is already all-terminal is spent: one-shot markers (creativeBudgetRetry,
+    // adoptedRepairRetry) stay in job state and otherwise outrank the live generation forever, crash-looping the
+    // stage on "already produced a terminal order" (Video 1 S09, 2026-09-27).
+    const spentStore = workflowRetryOverride ? null : loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}),
+      spentStage = stage.id || stage.stageRunnerName || "workflow";
+    let retryCause = workflowRetryOverride || workflowRetryCauseForStage(job, stage, {isSpent: cause => workflowRetryCauseSpent(spentStore, spentStage, cause.id)})
+      || (spentStore ? liveWorkflowRetryCause(spentStore, spentStage) : null);
     const priorWorkflowStore = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}),
       priorStageOrders = Object.values(priorWorkflowStore.orders).filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage),
       activeStageOrders = priorStageOrders.filter(order => [WorkOrderState.PENDING, WorkOrderState.READY, WorkOrderState.CLAIMED, WorkOrderState.DEFERRED].includes(order.status));
