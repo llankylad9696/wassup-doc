@@ -30,7 +30,7 @@ function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-input-retry-"));
   const jobId = "input-retry-fixture";
   const episode = "EP742";
-  const creativeAuthor = {schemaVersion: 1, provider: "claude-local", model: "claude-opus-5-5", adapter: "llm-client", implementationAdapter: "codex-router", maxCallsPerEpisode: {"creative-storyboard-intent-draft": 1}, failClosed: true, cacheByInputHash: true};
+  const creativeAuthor = {schemaVersion: 1, adapter: "llm-client", implementationAdapter: "codex-router", maxCallsPerEpisode: {"creative-storyboard-intent-draft": 1}, failClosed: true, cacheByInputHash: true};
   write(root, "production/SUPERVISOR_POLICY.json", {
     schemaVersion: 1,
     productionMode: "codex-only",
@@ -44,7 +44,7 @@ function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:
     reasoning: {tier: "cheap", codexModel: "fixture", allowHeavyEscalation: false},
     creativeAuthor,
   });
-  write(root, "build/config/llm_routing.json", {ceilings: {productionCeiling: "cheap"}, tasks: {"creative-storyboard-intent-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 4000}}});
+  write(root, "build/config/llm_routing.json", {ceilings: {productionCeiling: "cheap"}, creativeAuthorRouteAllowlist: ["claude-local/claude-opus-5-5", "agent-space/gpt-6-astra"], tasks: {"creative-storyboard-intent-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 4000}}});
   fs.mkdirSync(path.join(root, "build/schemas"), {recursive: true});
   fs.copyFileSync(path.join(process.cwd(), "build/schemas/creative_author_policy.schema.json"), path.join(root, "build/schemas/creative_author_policy.schema.json"));
   fs.copyFileSync(path.join(process.cwd(), "build/config/failure_policy.json"), path.join(root, "build/config/failure_policy.json"));

@@ -21,8 +21,6 @@
   },
   "creativeAuthor": {
     "schemaVersion": 1,
-    "provider": "claude-local",
-    "model": "claude-opus-5-5",
     "adapter": "llm-client",
     "implementationAdapter": "codex-router",
     "maxCallsPerEpisode": {

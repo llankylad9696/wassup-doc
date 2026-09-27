@@ -505,13 +505,22 @@ function checkCreativeAuthor(data, stage, id) {
   if (!author) return notApplicable(id, "This execution-map stage declares no creative-author route.");
   const policyFile = [path.join(data.channelRoot, "production/SUPERVISOR_POLICY.json"), path.join(data.engineRoot, "production/SUPERVISOR_POLICY.json")].find(file => fs.existsSync(file));
   let policy;
-  try { policy = jsonRead(policyFile); } catch (error) { return fail(id, `Creative-author supervisor policy is missing or invalid: ${error.message}`, "Restore production/SUPERVISOR_POLICY.json and pin the channel creative-author route to claude-local/claude-opus-5-5 through codex-router."); }
-  const route = policy?.creativeAuthor;
-  if (author.provider !== "claude-local" || author.model !== "claude-opus-5-5" || route?.provider !== "claude-local" || route?.model !== "claude-opus-5-5" || route?.adapter !== "llm-client" || route?.implementationAdapter !== "codex-router" || route?.failClosed !== true)
-    return fail(id, `Execution map and supervisor policy do not agree on the required claude-local/claude-opus-5-5 route (${author.provider || "missing"}/${author.model || "missing"}).`, "Declare claude-local/claude-opus-5-5, adapter=llm-client, implementationAdapter=codex-router, and failClosed=true in the channel supervisor policy and execution map.");
+  try { policy = jsonRead(policyFile); } catch (error) { return fail(id, `Creative-author supervisor policy is missing or invalid: ${error.message}`, "Restore production/SUPERVISOR_POLICY.json and configure creative routes by task in build/config/llm_routing.json."); }
   try { validateCreativeAuthorPolicy(policy, data.engineRoot); }
-  catch (error) { return fail(id, String(error?.message || error), "Repair the creative-author policy schema and ensure every maxCallsPerEpisode task routes to claude-local/claude-opus-5-5 in engine llm_routing.json."); }
-  return providerReady(data, "claude-local", id);
+  catch (error) { return fail(id, String(error?.message || error), "Repair the creative-author policy schema and ensure each creative task uses a configured allowlisted route in engine llm_routing.json."); }
+  const workflow = stage.persistentSupervisor?.workflow || stage.outerSupervisor?.workflow || [];
+  const taskNames = [...new Set(workflow.filter(step => step.owner === "creative-author" || step.creativeAuthorTask).map(step => step.creativeAuthorTask).filter(Boolean))];
+  if (!taskNames.length) return fail(id, "Execution-map creative-author stage has no explicit creativeAuthorTask.", "Add the per-task creativeAuthorTask name to its creative-author workflow step.");
+  const routes = [];
+  for (const taskName of taskNames) {
+    if (!Number.isInteger(policy.creativeAuthor.maxCallsPerEpisode?.[taskName])) return fail(id, `Creative-author task ${taskName} has no configured per-episode call ceiling.`, "Add the task to creativeAuthor.maxCallsPerEpisode after configuring its allowlisted route.");
+    const task = data.routingRead.value?.tasks?.[taskName];
+    if (!task?.provider || !task?.model) return fail(id, `build/config/llm_routing.json has no valid route for creative task ${taskName}.`, "Declare its provider and model in build/config/llm_routing.json.");
+    const ready = providerReady(data, task.provider, id, task.model);
+    if (ready.status !== "PASS") return ready;
+    routes.push(`${taskName}=${task.provider}/${task.model}`);
+  }
+  return pass(id, `Creative-author task routes are configured and reachable: ${routes.join(", ")}.`);
 }
 
 function checkSkills(data, stage, id) {

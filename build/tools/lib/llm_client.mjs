@@ -48,6 +48,16 @@ function resolveTask(root, taskName) {
   return { routing, spec };
 }
 
+export function isCreativeAuthorRouteAllowed(routing, {provider, model} = {}) {
+  const routeId = `${String(provider || "").trim()}/${String(model || "").trim()}`;
+  return Array.isArray(routing?.creativeAuthorRouteAllowlist) && routing.creativeAuthorRouteAllowlist.includes(routeId);
+}
+
+export function creativeAuthorTaskRoute(root, taskName) {
+  const {routing, spec} = resolveTask(root, taskName);
+  return {provider: spec.provider, model: spec.model, maxTokens: spec.maxTokens, allowlisted: isCreativeAuthorRouteAllowed(routing, spec)};
+}
+
 // A task name is only a capability request.  For an authoritative media call the concrete
 // provider/model/contract selected by the dispatch summary must travel with the request and the
 // response.  Historically runLlmTask() silently expanded a Gemini task into Gemma + Flash
@@ -477,7 +487,7 @@ export function releaseCreativeCall(root, reservationId, reason) {
   appendSpendLedger(root, {at: new Date().toISOString(), creativeCallRelease: true, reservationId, task: reservation.task || "creative-call-release", episode: reservation.episode || null, provider: reservation.provider || "claude-local", model: reservation.model || "claude-opus-5-5", reason: String(reason || "not-dispatched")});
 }
 
-export function reserveCreativeCall(root, {episode, taskName, maxCalls} = {}) {
+export function reserveCreativeCall(root, {episode, taskName, maxCalls, provider = "claude-local", model = "claude-opus-5-5"} = {}) {
   const key = String(episode || "").trim().toUpperCase();
   const task = String(taskName || "").trim();
   const ceiling = Number(maxCalls);
@@ -488,11 +498,11 @@ export function reserveCreativeCall(root, {episode, taskName, maxCalls} = {}) {
     const entries = readSpendEntriesLocked(root);
     const released = new Set(entries.filter(row => row?.creativeCallRelease === true).map(row => row.reservationId));
     const used = entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task && !released.has(row.reservationId)).length;
-    if (used >= ceiling) return {ok: false, errorClass: "creative-call-ceiling", reason: `${task} used ${used}/${ceiling} authorized Opus calls for ${key}`};
+    if (used >= ceiling) return {ok: false, errorClass: "creative-call-ceiling", reason: `${task} used ${used}/${ceiling} authorized creative calls for ${key}`};
     const reservationId = crypto.randomUUID();
     const {dir, journal} = spendLedgerFiles(root);
     fs.mkdirSync(dir, {recursive: true});
-    fs.appendFileSync(journal, `${JSON.stringify({at: new Date().toISOString(), task, episode: key, provider: "claude-local", model: "claude-opus-5-5", creativeCallReservation: true, reservationId, maxCalls: ceiling, outcome: "reserved"})}\n`, "utf8");
+    fs.appendFileSync(journal, `${JSON.stringify({at: new Date().toISOString(), task, episode: key, provider, model, creativeCallReservation: true, reservationId, maxCalls: ceiling, outcome: "reserved"})}\n`, "utf8");
     spendLedgerCache.delete(root);
     return {ok: true, reservationId, used: used + 1, maxCalls: ceiling};
   });
@@ -1669,7 +1679,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   }
 
   const creativeBudget = input.creativeCallBudget;
-  if (creativeBudget && (String(creativeBudget.taskName || taskName) !== taskName || resolvedRoute.requestedProvider !== "claude-local" || resolvedRoute.requestedModel !== "claude-opus-5-5")) return typedFailure({errorClass: "creative-call-budget-invalid", reason: "creative call budget must match the policy-pinned Claude Opus task route", completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
+  if (creativeBudget && (String(creativeBudget.taskName || taskName) !== taskName || resolvedRoute.requestedProvider !== spec.provider || resolvedRoute.requestedModel !== spec.model || !isCreativeAuthorRouteAllowed(routing, {provider: spec.provider, model: spec.model}))) return typedFailure({errorClass: "routing-policy-violation", reason: "creative call budget must match the configured allowlisted creative-author route", completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
 
   const episode = input.episode || "";
   const ceilingUsd = Number(routing.ceilings?.perEpisodeUsd || 0);
@@ -1758,7 +1768,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   // rejected dispatch spends no slot; a crash after transport cannot erase a sent attempt.
   let creativeReservation = null;
   if (creativeBudget) {
-    const reservation = reserveCreativeCall(root, {episode, taskName, maxCalls: creativeBudget.maxCalls});
+    const reservation = reserveCreativeCall(root, {episode, taskName, maxCalls: creativeBudget.maxCalls, provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel});
     creativeReservation = reservation;
     if (!reservation.ok) return typedFailure({errorClass: reservation.errorClass, reason: reservation.reason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
   }
@@ -1870,9 +1880,9 @@ export async function runLlmTask(root, taskName, input = {}) {
       });
     }
   } catch (error) {
-    // A creative call the model never received (CLI not logged in / missing / usage-limited before dispatch) must not
-    // consume the episode's authorized Opus calls: three login failures exhausted S09's budget (2026-09-27).
-    if (creativeReservation?.ok && ["claude-auth-required", "claude-cli-missing", "claude-usage-limit"].includes(error?.errorClass || error?.code)) releaseCreativeCall(root, creativeReservation.reservationId, error?.errorClass || error?.code);
+    // A creative call the model never received (credential missing / provider rate-limited before dispatch) must not
+    // consume the episode's authorized calls: pre-dispatch failures are released for every allowlisted route.
+    if (creativeReservation?.ok && ["claude-auth-required", "claude-cli-missing", "claude-usage-limit", "agent-space-auth-required", "agent-space-rate-limit"].includes(error?.errorClass || error?.code)) releaseCreativeCall(root, creativeReservation.reservationId, error?.errorClass || error?.code);
     // FAILURES ARE LEDGERED TOO (2026-08-07, Phase 2.3). A failed call still consumed quota, still
     // took wall-clock time, and is the single most useful thing to count when asking why a run was
     // slow or why a key is exhausted -- and until now it left no trace in llm_spend.json at all, so

@@ -21,7 +21,7 @@ const rootFixture = (id, stages) => {
   write(root, "production/SUPERVISOR_POLICY.json", {schemaVersion: 1, productionMode: "codex-only", intakeRoot: "production/inbox", activeRoot: "production/jobs", completedRoot: "production/completed", retryLimit: 3, noProgressLimit: 2, leaseTimeoutSeconds: 30, creativeAuthor: REAL_POLICY.creativeAuthor});
   // The supervisor validates the creative-author route (W62) against its schema and routing table.
   write(root, "build/schemas/creative_author_policy.schema.json", fs.readFileSync(path.resolve("build/schemas/creative_author_policy.schema.json")));
-  write(root, "build/config/llm_routing.json", {tasks: REAL_ROUTING.tasks});
+  write(root, "build/config/llm_routing.json", {creativeAuthorRouteAllowlist: REAL_ROUTING.creativeAuthorRouteAllowlist, tasks: REAL_ROUTING.tasks});
   write(root, "production/EXECUTION_MAP.json", {stages});
   write(root, `production/inbox/${id}/job.json`, {jobId: id, episode: EPISODE, inputs: {audio: "n.mp3", script: "s.md"}});
   write(root, `production/inbox/${id}/n.mp3`, "audio");

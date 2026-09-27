@@ -422,7 +422,7 @@
       "requires": [
         "S08"
       ],
-      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-media-plan-intent"], "implementation": "deterministic media-plan generator and census/source validators"},
+      "creativeAuthor": {"decisionSteps": ["author-media-plan-intent"], "implementation": "deterministic media-plan generator and census/source validators"},
       "evidence": [
         "build/media_plan.json"
       ],
@@ -439,9 +439,7 @@
             "creativeAuthorTask": "creative-media-plan-intent-draft",
             "artifact": "build/media_plan_creative_intent.json",
             "inputs": [
-              "scripts/EP###/script.md",
               "scripts/EP###/beats.json",
-              "videos/EP###/build/transcript/audio.json",
               "build/config/domain_strategies.json",
               "build/intelligence/channel_profile.json"
             ],
@@ -932,7 +930,7 @@
       ],
       "next": "S20",
       "independentReview": true,
-      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-music-plan"], "implementation": "Codex/deterministic plan validation, generation routing, and attested application"},
+      "creativeAuthor": {"decisionSteps": ["author-music-plan"], "implementation": "Codex/deterministic plan validation, generation routing, and attested application"},
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
@@ -1022,7 +1020,7 @@
       ],
       "next": "S21",
       "independentReview": true,
-      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-generated-sfx-plan-if-needed"], "implementation": "Codex/deterministic plan validation and conditional generation"},
+      "creativeAuthor": {"decisionSteps": ["author-generated-sfx-plan-if-needed"], "implementation": "Codex/deterministic plan validation and conditional generation"},
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
@@ -1115,7 +1113,7 @@
         "hyperframes-creative"
       ],
       "requiredSkillsNote": "Enforced (not advisory) via build/config/storyboard_intelligence.json workflow.requiredRevisionSkills/requiredReviewSkills -- storyboard_cycle.mjs hard-refuses a revision/review whose skillsInvoked[] omits either. 2026-07-19 hardening: this was previously an empty-array no-op.",
-      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-storyboard-revision"], "implementation": "Luna/deterministic census binder, revision envelope, cycle submission, and lock", "independentReviewer": "fresh claude-local storyboard-review-draft run; storyboard_cycle enforces authorRunId != reviewerRunId"},
+      "creativeAuthor": {"decisionSteps": ["author-storyboard-revision"], "implementation": "Luna/deterministic census binder, revision envelope, cycle submission, and lock", "independentReviewer": "fresh claude-local storyboard-review-draft run; storyboard_cycle enforces authorRunId != reviewerRunId"},
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",
@@ -1391,7 +1389,7 @@
       "nextMeaning": "rerun guarded assembly; slice/render reuse valid fingerprints, visual QA verifies semantic evidence, then concat and ytmeta continue",
       "independentReview": true,
       "owner": "independent-outer-supervisor-reviewer",
-      "creativeAuthor": {"provider": "claude-local", "model": "claude-opus-5-5", "decisionSteps": ["author-final-creative-qa-verdict"], "implementation": "Gemini independently judges frames; deterministic verifier hash-binds accept/reject before S25"},
+      "creativeAuthor": {"decisionSteps": ["author-final-creative-qa-verdict"], "implementation": "Gemini independently judges frames; deterministic verifier hash-binds accept/reject before S25"},
       "outerSupervisor": {
         "owner": "outer-supervisor",
         "classification": "agent-owned-outer-supervisor-stage",

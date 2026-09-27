@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {flagValue,renameWithRetry} from "./lib/files.mjs";
 import {fileURLToPath} from "node:url";
-import {runLlmTask} from "./lib/llm_client.mjs";
+import {runLlmTask, isCreativeAuthorRouteAllowed} from "./lib/llm_client.mjs";
 import {validateCatalogAdoptedParams} from "../treatments/catalog_adopted.mjs";
 import {
   bindOrFallbackCatalogItem, catalogEvidenceForBeat, createGenericCatalogBindingRecord, rankCatalogForBeat,
@@ -327,9 +327,44 @@ export function bindStoryboardIntent({intent, scaffold, census, editorialScaffol
   return {ok: true, revision: {revisionSummary, resolvesFindingIds: intent.resolvesFindingIds || [], skillsInvoked: ["hyperframes-core", "hyperframes-creative"], storyboard}, intent};
 }
 
+function compactMediaPlanInputs(task, inputs) {
+  const byPath = new Map(inputs.map(row => [row.path, row]));
+  const beatsPath = `scripts/${task.episode}/beats.json`;
+  const beatsInput = byPath.get(beatsPath), domainInput = byPath.get("build/config/domain_strategies.json"), profileInput = byPath.get("build/intelligence/channel_profile.json");
+  if (!beatsInput || !domainInput || !profileInput) throw new Error("S09 requires bound beats, domain strategies, and channel profile inputs");
+  const beatDocument = JSON.parse(beatsInput.content), domainDocument = JSON.parse(domainInput.content), profile = JSON.parse(profileInput.content);
+  const declaredStrategy = String(profile.domain_strategy || "").trim();
+  const nicheStrategy = String(profile.niche_id || profile.nicheId || "").trim();
+  const strategyId = declaredStrategy || nicheStrategy || "generic";
+  const strategy = domainDocument.strategies?.[strategyId] || (domainDocument.id === strategyId ? domainDocument : null);
+  if (!strategy) throw new Error(`S09 channel strategy is not registered: ${strategyId}`);
+  const sourceBeats = Array.isArray(beatDocument) ? beatDocument : beatDocument.beats;
+  if (!Array.isArray(sourceBeats)) throw new Error("S09 bound beats input has no beats array");
+  const beats = sourceBeats.map(beat => {
+    const visualHints = {};
+    for (const key of ["visualIntent", "visualAnchors", "queryFamilies", "onScreenText"]) {
+      const value = beat?.[key];
+      if (typeof value === "string" && value.trim()) visualHints[key] = value.trim();
+      else if (Array.isArray(value) && value.length) visualHints[key] = value;
+    }
+    const section = String(beat?.section || beat?.sectionTitle || "").trim();
+    return {id: beat?.id ?? null, section: section || null, narration: String(beat?.narration || ""), ...(Object.keys(visualHints).length ? {visualHints} : {})};
+  });
+  const bindings = [beatsInput, domainInput, profileInput].map(({path, sha256}) => ({path, sha256}));
+  const compact = JSON.stringify({domainStrategy: {id: strategyId, strategy}, beats});
+  return `--- DETERMINISTIC S09 COMPACT INPUTS sourceBindings=${JSON.stringify(bindings)} ---\n${compact}\n--- END S09 COMPACT INPUTS ---`;
+}
+
 export function promptFor(task, inputs, repairFeedback = null, root = ROOT) {
-  const documents = inputs.map(row => `--- INPUT ${row.path} sha256=${row.sha256} ---\n${row.content}\n--- END INPUT ---`).join("\n\n");
-  const common = `You are Claude Opus 5.5 acting only as the creative author for stage ${task.stage}, episode ${task.episode}. Luna/Codex or deterministic code will implement your decisions. Do not edit source files or invent evidence.\n\nWORK ORDER: ${task.purpose}\n${task.artifactContract?.instruction || ""}\n\nCONSTRAINTS:\n${(task.artifactContract?.constraints || []).join("\n") || "Use only supplied inputs; keep exact source, rights, timing, and media identity bindings."}\n\nBOUND INPUTS:\n${documents}`;
+  const mediaPlan = task.creativeAuthorTask === "creative-media-plan-intent-draft";
+  const documents = mediaPlan
+    ? compactMediaPlanInputs(task, inputs)
+    : inputs.map(row => `--- INPUT ${row.path} sha256=${row.sha256} ---\n${row.content}\n--- END INPUT ---`).join("\n\n");
+  const authorRoute = `${task.model?.provider || "configured"}/${task.model?.model || "model"}`;
+  const fallbackConstraints = mediaPlan
+    ? "Use supplied beat narration and visual hints only; do not choose timing, providers, or tiers; never invent sources or evidence."
+    : "Use only supplied inputs; keep exact source, rights, timing, and media identity bindings.";
+  const common = `You are ${authorRoute} acting only as the creative author for stage ${task.stage}, episode ${task.episode}. Luna/Codex or deterministic code will implement your decisions. Do not edit source files or invent evidence.\n\nWORK ORDER: ${task.purpose}\n${task.artifactContract?.instruction || ""}\n\nCONSTRAINTS:\n${(task.artifactContract?.constraints || []).join("\n") || fallbackConstraints}\n\nBOUND INPUTS:\n${documents}`;
   const catalog = task.creativeAuthorTask === "creative-storyboard-intent-draft" ? approvedCatalog(root, JSON.parse(inputs.find(row => row.path === "build/storyboard/outer_supervisor_scaffold.json")?.content || "{}")) : [];
   const catalogText = task.creativeAuthorTask === "creative-storyboard-intent-draft"
     ? formatStoryboardCatalog(root, JSON.parse(inputs.find(row => row.path === "build/storyboard/outer_supervisor_scaffold.json")?.content || "{}"))
@@ -358,13 +393,17 @@ function writeAtomic(file, content) {
 }
 
 export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = runLlmTask, installCatalogItem, verifyCatalogFixture} = {}) {
-  if (task?.model?.adapter !== "llm-client" || task?.model?.provider !== "claude-local" || task?.model?.model !== "claude-opus-5-5" || !task.creativeAuthorTask) {
-    return {ok: false, classification: "routing-policy-violation", error: "creative authorship requires policy-pinned claude-local/claude-opus-5-5"};
+  const taskName = String(task?.creativeAuthorTask || "").trim();
+  let routing = null, configuredRoute = null;
+  try { routing = readJson(inside(root, "build/config/llm_routing.json")); configuredRoute = routing.tasks?.[taskName] || null; } catch {}
+  if (!taskName || task?.model?.adapter !== "llm-client" || !configuredRoute || task.model.provider !== configuredRoute.provider || task.model.model !== configuredRoute.model || Number(task.model.maxOutputTokens) !== Number(configuredRoute.maxTokens) || !isCreativeAuthorRouteAllowed(routing, configuredRoute)) {
+    return {ok: false, classification: "routing-policy-violation", error: "creative authorship must match its configured allowlisted task route and output ceiling"};
   }
   const inputs = readBoundInputs(root, task);
   const creativeCallBudget = {taskName: task.creativeAuthorTask, maxCalls: task.creativeCallBudget?.maxCalls || task.model.maxCalls};
   const invoke = async (feedback, callTask = task, callInputs = inputs) => {
     const prompt = promptFor(callTask, callInputs, feedback, root);
+    if (callTask.creativeAuthorTask === "creative-media-plan-intent-draft" && Buffer.byteLength(prompt, "utf8") >= 60 * 1024) return {ok: false, classification: "episode-repairable", error: `S09 compact prompt is ${Buffer.byteLength(prompt, "utf8")} bytes; maximum is below 60 KiB`};
     const response = await runLlmTaskImpl(root, callTask.creativeAuthorTask, {
       userText: prompt,
       jsonMode: true,
@@ -373,14 +412,15 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
       providerMaxOutputTokens: Math.ceil(Number(task.model.maxOutputTokens) * 1.5),
       creativeCallBudget,
     });
-    if (!response?.text || response.authoredBy?.provider !== "claude-local" || response.authoredBy?.model !== "claude-opus-5-5") {
+    if (!response?.text || response.authoredBy?.provider !== task.model.provider || response.authoredBy?.model !== task.model.model) {
       const errorClass = response?.errorClass || "creative-author-unavailable";
       const retryable = response?.retryable === true || /network|provider|rate-limit|quota|timeout/i.test(errorClass);
       const classification = /credential|auth/i.test(errorClass) ? "credential-blocked" : retryable ? "provider-retryable" : errorClass === "creative-call-ceiling" ? "creative-call-ceiling" : /cli-missing|engine-not-ready/i.test(errorClass) ? "engine-not-ready" : "episode-repairable";
-      return {ok: false, ...(retryable ? {status: "deferred-rate-limit", nextEligibleAt: response?.retryAfterAt || null, provider: "claude-local"} : {}), classification, error: response?.reason || `required creative route returned ${errorClass}; no fallback is permitted`, route: response?.routeProvenance || null};
+      return {ok: false, ...(retryable ? {status: "deferred-rate-limit", nextEligibleAt: response?.retryAfterAt || null, provider: task.model.provider} : {}), classification, error: response?.reason || `required creative route returned ${errorClass}; no fallback is permitted`, route: response?.routeProvenance || null};
     }
+
     try { return {ok: true, value: JSON.parse(response.text), response}; }
-    catch (error) { return {ok: false, classification: "episode-repairable", error: `Opus creative response is not strict JSON: ${error.message}`}; }
+    catch (error) { return {ok: false, classification: "episode-repairable", error: `creative-author response is not strict JSON: ${error.message}`}; }
   };
 
   let authored;
@@ -398,7 +438,7 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
     for (const [index, beatChunk] of beatChunks.entries()) {
       const response = await invoke(null, {...task, editorialAuthoring: index === 0}, chunkInputs(inputs, {beatChunk, allBeats: scaffold.beats, census, includeEditorial: index === 0}));
       if (!response.ok) return response;
-      if (String(response.value.episode || "").toUpperCase() !== String(task.episode).toUpperCase() || !Array.isArray(response.value.beats)) return {ok: false, classification: "episode-repairable", error: `Opus storyboard chunk ${index + 1} has invalid episode/beats identity`};
+      if (String(response.value.episode || "").toUpperCase() !== String(task.episode).toUpperCase() || !Array.isArray(response.value.beats)) return {ok: false, classification: "episode-repairable", error: `Creative storyboard chunk ${index + 1} has invalid episode/beats identity`};
       chunkCalls.set(index, {value: response.value, response: response.response});
     }
     const combine = () => {

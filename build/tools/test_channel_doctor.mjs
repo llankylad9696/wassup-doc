@@ -96,7 +96,7 @@ function fixture() {
     schemaVersion: 1,
     creativeAuthor: {
       schemaVersion: 1,
-      provider: "claude-local", model: "claude-opus-5-5", adapter: "llm-client", implementationAdapter: "codex-router",
+      adapter: "llm-client", implementationAdapter: "codex-router",
       failClosed: true, cacheByInputHash: true, maxCallsPerEpisode: {
         "creative-storyboard-intent-draft": 1, "storyboard-review-draft": 1, "script-draft": 1, "script-revise": 1,
         "creative-media-plan-intent-draft": 1, "creative-music-plan-draft": 1, "creative-sfx-plan-draft": 1,
@@ -118,7 +118,7 @@ function fixture() {
   write(engine, "build/config/provider_capabilities.json", {schemaVersion: 1, geminiKeyPool: {keyEnvNames: ["GEMINI_API_KEY"]}});
   const llmTasks = [
     ["script-critique", "agent-space", "gpt-6-astra"],
-    ["creative-media-plan-intent-draft", "claude-local", "claude-opus-5-5"],
+    ["creative-media-plan-intent-draft", "agent-space", "gpt-6-astra"],
     ["creative-storyboard-intent-draft", "claude-local", "claude-opus-5-5"],
     ["owned-library-review", "gemini", "gemini-fixture"],
     ["media-review", "gemini", "gemini-fixture"],
@@ -134,7 +134,7 @@ function fixture() {
     ["script-revise", "claude-local", "claude-opus-5-5"],
     ["youtube-metadata-draft", "claude-local", "claude-opus-5-5"],
   ];
-  write(engine, "build/config/llm_routing.json", {schemaVersion: 1, tasks: Object.fromEntries(llmTasks.map(([id, provider, model]) => [id, {provider, model}]))});
+  write(engine, "build/config/llm_routing.json", {schemaVersion: 1, creativeAuthorRouteAllowlist: ["claude-local/claude-opus-5-5", "agent-space/gpt-6-astra"], tasks: Object.fromEntries(llmTasks.map(([id, provider, model]) => [id, {provider, model, maxTokens: id === "creative-media-plan-intent-draft" ? 16000 : 4000}]))});
   write(engine, "build/config/disk_budget.json", {schemaVersion: 2, hardFloorBytes: 100, defaultProjectedNeedBytes: 0, estimators: {reviewPreviewBytesPerCandidate: 12, renderBytesPerSecond: 100, assemblyOverheadFactor: 1.1}});
   const skillsRoot = path.join(engine, ".agents/skills");
   for (const skill of ["hyperframes-core", "hyperframes-creative", "hyperframes-cli"])
@@ -166,6 +166,7 @@ function check(report, stageId, checkId) {
 
 const priorEngineEnvFile = process.env.ENGINE_ENV_FILE;
 const priorAssemblyKey = process.env.ASSEMBLYAI_API_KEY;
+const priorAgentSpaceKey = process.env.AGENT_SPACE_API_KEY;
 delete process.env.ENGINE_ENV_FILE;
 let f;
 try {
@@ -195,8 +196,21 @@ try {
   jobManifest.inputs.transcript = "transcript.txt";
   write(f.jobDir, "job.json", jobManifest);
   assert.equal(check(report, "S23", "S23-skills").status, "PASS", "advisory skills do not become missing-skill blockers");
-  report = run(f, {probes: {...fixtureProbe, claudeLauncher: () => ({found: false, runnable: false, error: "fixture Claude CLI missing"})}});
-  assert.equal(check(report, "S09", "S09-creative-author").status, "FAIL", "unreachable claude-local creative-author route blocks startup");
+  const withoutClaude = {probes: {...fixtureProbe, claudeLauncher: () => ({found: false, runnable: false, error: "fixture Claude CLI missing"})}};
+  report = run(f, withoutClaude);
+  assert.equal(check(report, "S09", "S09-creative-author").status, "PASS", "S09 Astra route does not require the Claude CLI");
+  const envBeforeAgentSpaceRemoval = fs.readFileSync(f.envFile, "utf8");
+  const processAgentSpaceKey = process.env.AGENT_SPACE_API_KEY;
+  try {
+    delete process.env.AGENT_SPACE_API_KEY;
+    fs.writeFileSync(f.envFile, envBeforeAgentSpaceRemoval.replace(/^AGENT_SPACE_API_KEY=.*\r?\n/m, ""));
+    report = run(f, withoutClaude);
+    assert.equal(check(report, "S09", "S09-creative-author").status, "FAIL", "S09 requires the Agent.Space credential for its configured Astra route");
+  } finally {
+    fs.writeFileSync(f.envFile, envBeforeAgentSpaceRemoval);
+    if (processAgentSpaceKey === undefined) delete process.env.AGENT_SPACE_API_KEY;
+    else process.env.AGENT_SPACE_API_KEY = processAgentSpaceKey;
+  }
   report = run(f);
   const providerRegistryFile = path.join(f.engine, "build/config/provider_registry.json");
   const providerRegistry = JSON.parse(fs.readFileSync(providerRegistryFile, "utf8"));
@@ -272,6 +286,7 @@ try {
   assert.match(check(report, "S05", "S05-credentials").message, /ASSEMBLYAI_API_KEY/);
   assert.match(check(report, "S05", "S05-credentials").fix, /configured environment source/);
   if (priorAssemblyKey === undefined) delete process.env.ASSEMBLYAI_API_KEY; else process.env.ASSEMBLYAI_API_KEY = priorAssemblyKey;
+  if (priorAgentSpaceKey === undefined) delete process.env.AGENT_SPACE_API_KEY; else process.env.AGENT_SPACE_API_KEY = priorAgentSpaceKey;
 
   const startupCalls = [];
   const fakeSpawn = (_executable, args) => {

@@ -3,11 +3,9 @@
   "$id": "creative-author-policy-v1",
   "title": "Supervisor creative-author routing policy",
   "type": "object",
-  "required": ["schemaVersion", "provider", "model", "adapter", "implementationAdapter", "maxCallsPerEpisode", "failClosed", "cacheByInputHash"],
+  "required": ["schemaVersion", "adapter", "implementationAdapter", "maxCallsPerEpisode", "failClosed", "cacheByInputHash"],
   "properties": {
     "schemaVersion": {"const": 1},
-    "provider": {"const": "claude-local"},
-    "model": {"const": "claude-opus-5-5"},
     "adapter": {"const": "llm-client"},
     "implementationAdapter": {"const": "codex-router"},
     "maxCallsPerEpisode": {

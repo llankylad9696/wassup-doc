@@ -40,6 +40,7 @@
   "geminiModelFallback": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview"],
   "mediaPayloadCaps": {"maxImagesPerRequest": 4, "maxFramesPerRequest": 4, "maxInlineMediaBytesPerItem": 4000000, "maxInlineMediaBytesTotal": 12000000, "gemmaTokenMath": {"textTokens": 1000, "tokensPerImageOrFrame": 700, "maxOutputTokens": 1500, "worstCase": 5300, "limit": 12800, "headroomRatio": 0.5859375}},
   "ceilings": {"perEpisodeUsd": 2.0, "perCallMaxTokens": 6000},
+  "creativeAuthorRouteAllowlist": ["claude-local/claude-opus-5-5", "agent-space/gpt-6-astra"],
   "tasks": {
     "media-triage-metadata": {"provider": "gemini", "model": "gemma-4-26b-a4b-it", "fallbackModels": ["gemma-4-31b-it"], "maxTokens": 1200, "mayAccept": false},
     "media-triage-visual": {"provider": "gemini", "model": "gemma-4-31b-it", "fallbackModels": ["gemma-4-26b-a4b-it"], "requiresVision": true, "maxTokens": 1200, "mayAccept": false},
@@ -57,7 +58,7 @@
     "script-revise": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 4000, "mayAccept": false},
     "storyboard-revision-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 6000, "mayAccept": false},
     "creative-storyboard-intent-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 6000, "mayAccept": false},
-    "creative-media-plan-intent-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 4000, "mayAccept": false},
+    "creative-media-plan-intent-draft": {"provider": "agent-space", "model": "gpt-6-astra", "maxTokens": 16000, "mayAccept": false},
     "creative-music-plan-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 5000, "mayAccept": false},
     "creative-sfx-plan-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 3500, "mayAccept": false},
     "creative-final-qa-verdict": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 1500, "mayAccept": false},

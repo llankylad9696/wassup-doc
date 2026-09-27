@@ -16,6 +16,7 @@ import {prepareWorkflowResumeCursor, sealCurrentWorkflowResumeCursor} from "./li
 import {channelDoctorIdentity} from "./channel_doctor.mjs";
 import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
 import {loadEnv, credential, resolveEngineRoot} from "./lib/env.mjs";
+import {creativeAuthorTaskRoute} from "./lib/llm_client.mjs";
 import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
@@ -140,18 +141,25 @@ ${JSON.stringify(task)}`;
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync,routerUp=codexRouterUp}={}) { return { run(task) {
   const modelName=task.model?.model;
   const localLuna=isLunaModel(modelName);
-  if (task.creativeAuthorTask && (task.model?.adapter !== "llm-client" || task.model?.provider !== "claude-local" || modelName !== "claude-opus-5-5")) return {ok:false,classification:"routing-policy-violation",error:"creative authorship must use the policy-pinned claude-local/claude-opus-5-5 route"};
+  const validCreativeRoute = (candidate) => {
+    if (!candidate?.creativeAuthorTask || candidate.model?.adapter !== "llm-client") return false;
+    try {
+      const configured = creativeAuthorTaskRoute(root, candidate.creativeAuthorTask);
+      return configured.allowlisted && candidate.model.provider === configured.provider && candidate.model.model === configured.model && Number(candidate.model.maxOutputTokens) === Number(configured.maxTokens);
+    } catch { return false; }
+  };
+  if (task.creativeAuthorTask && !validCreativeRoute(task)) return {ok:false,classification:"routing-policy-violation",error:"creative authorship must match its configured allowlisted task route"};
   if (task.model?.adapter === "llm-client") {
-    if (!task.creativeAuthorTask || task.model?.provider !== "claude-local" || modelName !== "claude-opus-5-5") return {ok:false,classification:"routing-policy-violation",error:"llm-client adapter is reserved for explicit policy-pinned creative authoring"};
+    if (!task.creativeAuthorTask || !validCreativeRoute(task)) return {ok:false,classification:"routing-policy-violation",error:"llm-client adapter is reserved for explicitly configured allowlisted creative tasks"};
     const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});
     const spendPath=path.join(root,"build","analytics","llm_spend.jsonl"),spendBefore=fileHash(spendPath);
     const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);
     fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
     const child=spawn(process.execPath,[path.join(root,"build/tools/creative_author_bridge.mjs"),"--task",taskFile,"--output",resultFile],{cwd:root,encoding:"utf8",env,windowsHide:true,shell:false});
     const launchError=child.status===null&&child.error;let bridge={};try{bridge=JSON.parse(fs.readFileSync(resultFile,"utf8"));}catch{}
-    if(!Object.keys(bridge).length){bridge={ok:false,classification:launchError?"engine-not-ready":"nonretryable",error:launchError?`Claude creative bridge failed [${child.error.code||"unknown"}]: ${child.error.message}`:`Claude creative bridge exited ${child.status} without a result sidecar`};fs.writeFileSync(resultFile,`${JSON.stringify(bridge,null,2)}\n`);}
+    if(!Object.keys(bridge).length){bridge={ok:false,classification:launchError?"engine-not-ready":"nonretryable",error:launchError?`Creative-author bridge failed [${child.error.code||"unknown"}]: ${child.error.message}`:`Creative-author bridge exited ${child.status} without a result sidecar`};fs.writeFileSync(resultFile,`${JSON.stringify(bridge,null,2)}\n`);}
     const spendAfter=fileHash(spendPath),infrastructureWrites=spendAfter!==spendBefore?[{path:"build/analytics/llm_spend.jsonl",beforeSha256:spendBefore,afterSha256:spendAfter}]:[];
-    const result={...bridge,ok:child.status===0&&bridge.ok===true,classification:launchError?"engine-not-ready":child.status===0&&bridge.ok===true?null:bridge.classification||"nonretryable",runId:task.runId,exitCode:child.status,launcher:"llm-client-claude-local",infrastructureWrites,stdout:child.stdout||"",stderr:child.stderr||"",taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
+    const result={...bridge,ok:child.status===0&&bridge.ok===true,classification:launchError?"engine-not-ready":child.status===0&&bridge.ok===true?null:bridge.classification||"nonretryable",runId:task.runId,exitCode:child.status,launcher:"llm-client-creative-author",infrastructureWrites,stdout:child.stdout||"",stderr:child.stderr||"",taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};
     fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);
     return result;
   }

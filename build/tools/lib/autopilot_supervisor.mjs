@@ -31,7 +31,7 @@ import {scriptAuthoringIdentityStatus} from "../validate_script_package.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { loadEnv, resolveEngineRoot } from "./env.mjs";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
-import { creativeCallsUsed, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_client.mjs";
+import { creativeCallsUsed, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs, isCreativeAuthorRouteAllowed } from "./llm_client.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -1288,22 +1288,22 @@ function safeRuntimeDocument(file,kind) {
   } catch { return false; }
 }
 export function removeVerifiedWorkerInfrastructure({root=process.cwd(),result,before,after,changed=[]}={}) {
-  if(result?.launcher==="llm-client-claude-local") {
+  if(result?.launcher==="llm-client-creative-author") {
     const allowedPath="build/analytics/llm_spend.jsonl",writes=result.infrastructureWrites;
-    if(!Array.isArray(writes)) return {ok:false,error:"Claude creative bridge spend-ledger provenance is missing",changed:[...changed]};
+    if(!Array.isArray(writes)) return {ok:false,error:"creative-author bridge spend-ledger provenance is missing",changed:[...changed]};
     const declared=new Map();
     for(const row of writes) {
       const rel=norm(row?.path);
       if(rel!==allowedPath||declared.has(rel)||row.beforeSha256!==null&&!/^[a-f0-9]{64}$/i.test(String(row.beforeSha256))||row.afterSha256!==after.get(rel)||!row.afterSha256)
-        return {ok:false,error:`Claude creative bridge infrastructure-write provenance is invalid: ${rel||"missing path"}`,changed:[...changed]};
+        return {ok:false,error:`Creative-author bridge infrastructure-write provenance is invalid: ${rel||"missing path"}`,changed:[...changed]};
       let lines=[];
       try { const text=fs.readFileSync(path.join(root,rel),"utf8");if(!text.endsWith("\n"))throw new Error("partial journal tail");lines=text.split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line)); }
-      catch { return {ok:false,error:"Claude creative bridge spend journal is malformed",changed:[...changed]}; }
-      if(lines.some(entry=>entry?.creativeCallRelease===true?typeof entry?.reservationId!=="string":(typeof entry?.task!=="string"||typeof entry?.provider!=="string"||typeof entry?.model!=="string"))) return {ok:false,error:"Claude creative bridge spend journal has an invalid row",changed:[...changed]};
+      catch { return {ok:false,error:"Creative-author bridge spend journal is malformed",changed:[...changed]}; }
+      if(lines.some(entry=>entry?.creativeCallRelease===true?typeof entry?.reservationId!=="string":(typeof entry?.task!=="string"||typeof entry?.provider!=="string"||typeof entry?.model!=="string"))) return {ok:false,error:"Creative-author bridge spend journal has an invalid row",changed:[...changed]};
       declared.set(rel,true);
     }
     const actual=[...changed].filter(rel=>rel===allowedPath).sort();
-    if(JSON.stringify(actual)!==JSON.stringify([...declared.keys()].sort())) return {ok:false,error:"Claude creative bridge spend manifest does not match the observed runtime change",changed:[...changed]};
+    if(JSON.stringify(actual)!==JSON.stringify([...declared.keys()].sort())) return {ok:false,error:"Creative-author bridge spend manifest does not match the observed runtime change",changed:[...changed]};
     return {ok:true,changed:[...changed].filter(rel=>!declared.has(rel))};
   }
   if(result?.launcher!=="opencode-go-direct") return {ok:true,changed:[...changed]};
@@ -1714,14 +1714,16 @@ export function validateCreativeAuthorPolicy(policy = {}, root = process.cwd()) 
   const required = schema?.required || [];
   if (schema?.additionalProperties !== false || schema?.title !== "Supervisor creative-author routing policy" || required.some(key => !allowed.has(key))) throw new Error("creative-author policy schema is missing or malformed");
   const unknown = Object.keys(route || {}).filter(key => !allowed.has(key));
-  if (!route || route.schemaVersion !== 1 || route.provider !== "claude-local" || route.model !== "claude-opus-5-5" || route.adapter !== "llm-client" || route.implementationAdapter !== "codex-router" || route.failClosed !== true || route.cacheByInputHash !== true || !route.maxCallsPerEpisode || typeof route.maxCallsPerEpisode !== "object" || Array.isArray(route.maxCallsPerEpisode) || !Object.keys(route.maxCallsPerEpisode).length) {
-    throw new Error("SUPERVISOR_POLICY.json creativeAuthor must pin claude-local/claude-opus-5-5, codex-router implementation, caching, and fail-closed behavior");
+  if (!route || route.schemaVersion !== 1 || route.adapter !== "llm-client" || route.implementationAdapter !== "codex-router" || route.failClosed !== true || route.cacheByInputHash !== true || !route.maxCallsPerEpisode || typeof route.maxCallsPerEpisode !== "object" || Array.isArray(route.maxCallsPerEpisode) || !Object.keys(route.maxCallsPerEpisode).length) {
+    throw new Error("SUPERVISOR_POLICY.json creativeAuthor must use task-configured allowlisted routes, codex-router implementation, caching, and fail-closed behavior");
   }
   if (unknown.length || required.some(key => route[key] === undefined)) throw new Error(`creativeAuthor violates build/schemas/creative_author_policy.schema.json${unknown.length ? ` (unknown keys: ${unknown.join(", ")})` : " (required property missing)"}`);
   const llmRouting = json(path.join(root, policy.costPolicy || "build/config/llm_routing.json"));
   for (const [task, ceiling] of Object.entries(route.maxCallsPerEpisode)) {
     if (!/^[a-z0-9-]+$/.test(task) || !Number.isInteger(ceiling) || ceiling < 1 || ceiling > 100) throw new Error(`SUPERVISOR_POLICY.json creativeAuthor has an invalid call ceiling for ${task}`);
-    if (llmRouting.tasks?.[task]?.provider !== route.provider || llmRouting.tasks?.[task]?.model !== route.model) throw new Error(`creativeAuthor task ${task} must resolve to the policy-pinned Claude Opus route`);
+    const taskRoute = llmRouting.tasks?.[task];
+    if (!taskRoute || !isCreativeAuthorRouteAllowed(llmRouting, taskRoute)) throw new Error(`creativeAuthor task ${task} must resolve to a configured allowlisted creative route`);
+    if (!Number.isInteger(Number(taskRoute.maxTokens)) || Number(taskRoute.maxTokens) < 1) throw new Error(`creativeAuthor task ${task} has no valid output-token ceiling`);
   }
   return true;
 }
@@ -2041,14 +2043,14 @@ export function resolveCreativeAuthorModel(root, policy, step) {
   if (!Number.isInteger(ceiling) || ceiling < 1) throw new Error(`creative author task ${taskName} has no configured call ceiling`);
   const routing = json(path.join(root, policy.costPolicy || "build/config/llm_routing.json"));
   const taskRoute = routing.tasks?.[taskName];
-  if (taskRoute?.provider !== policy.creativeAuthor.provider || taskRoute?.model !== policy.creativeAuthor.model) {
-    throw new Error(`creative author route ${taskName} is missing or differs from the policy-pinned Claude Opus route`);
+  if (!taskRoute || !isCreativeAuthorRouteAllowed(routing, taskRoute)) {
+    throw new Error(`creative author route ${taskName} is missing or outside the configured creative-route allowlist`);
   }
   if (!Number.isInteger(Number(taskRoute.maxTokens)) || Number(taskRoute.maxTokens) < 1) throw new Error(`creative author task ${taskName} has no valid output-token ceiling`);
   return {
     adapter: policy.creativeAuthor.adapter,
-    provider: policy.creativeAuthor.provider,
-    model: policy.creativeAuthor.model,
+    provider: taskRoute.provider,
+    model: taskRoute.model,
     tier: "creative",
     creativeTask: true,
     taskName,
@@ -6375,9 +6377,9 @@ export class AutopilotSupervisor {
          continue;
       }
       if (step.owner === "creative-author" && !step.creativeAuthorTask) return stepFail({ok: false, classification: "routing-policy-violation", error: `creative-author step ${step.id} has no explicit creativeAuthorTask`});
-      const taskModel = step.creativeAuthorTask
-        ? resolveCreativeAuthorModel(this.root, policy, step)
-        : model;
+      let taskModel;
+      try { taskModel = step.creativeAuthorTask ? resolveCreativeAuthorModel(this.root, policy, step) : model; }
+      catch (error) { return stepFail({ok: false, classification: "routing-policy-violation", error: error.message}); }
       if (step.owner === "implementation-lane") {
         const route = step.implementationRoute;
         if (!route || route.adapter !== taskModel?.adapter || route.model !== taskModel?.model || route.adapter !== "codex-router" || route.model !== "gpt-5.6-luna")
