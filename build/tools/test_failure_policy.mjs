@@ -204,10 +204,34 @@ try {
     assert.ok(first, "W65 input/config class retries after a changed stage-input fingerprint");
     Object.assign(job, readJson(path.join(dir, "job.json")));
     assert.equal(job.state.inputChangeRetryCounts.S01, 1);
+    const firstFingerprint = job.state.inputChangeRetryHistory.find(row => row.stage === "S01").to;
     core.persist(dir, job, {status: "failed-nonretryable", failure: {classification: "episode-repairable", stage: "S01", message: "same fixture failure after its one retry"}});
     Object.assign(job, readJson(path.join(dir, "job.json")));
     writeJson(path.join(tempRoot, "build/config/stage_input.json"), {revision: 3});
-    assert.equal(core.reopenInputChangedFailure({dir, job}), null, "input/config class cannot retry more than once per stage and episode");
+    const second = core.reopenInputChangedFailure({dir, job});
+    assert.ok(second, "input/config class admits a never-tried fingerprint after the ordinary retry budget is spent");
+    assert.notEqual(second.fingerprint, firstFingerprint, "the post-budget retry uses a distinct stage fingerprint");
+    Object.assign(job, readJson(path.join(dir, "job.json")));
+    assert.equal(job.state.inputChangeRetryCounts.S01, 2);
+    core.persist(dir, job, {status: "failed-nonretryable", failure: {classification: "episode-repairable", stage: "S01", message: "second distinct input retry failed"}});
+    Object.assign(job, readJson(path.join(dir, "job.json")));
+    writeJson(path.join(tempRoot, "build/config/stage_input.json"), {revision: 2});
+    assert.equal(core.reopenInputChangedFailure({dir, job}), null, "an already-tried input/config fingerprint stays terminal even after a later input change");
+  }
+  {
+    const {dir, job} = fixtureJob("input-change-retry-cap");
+    for (let revision = 1; revision <= 6; revision++) {
+      core.persist(dir, job, {status: "failed-nonretryable", failure: {classification: "episode-repairable", stage: "S01", message: `fixture input failure before revision ${revision}`}});
+      Object.assign(job, readJson(path.join(dir, "job.json")));
+      writeJson(path.join(tempRoot, "build/config/stage_input.json"), {revision});
+      assert.ok(core.reopenInputChangedFailure({dir, job}), `distinct input fingerprint ${revision} is admitted`);
+      Object.assign(job, readJson(path.join(dir, "job.json")));
+    }
+    assert.equal(job.state.inputChangeRetryHistory.filter(row => row.stage === "S01").length, 6, "the stage retains exactly six distinct retry fingerprints");
+    core.persist(dir, job, {status: "failed-nonretryable", failure: {classification: "episode-repairable", stage: "S01", message: "six distinct retries exhausted"}});
+    Object.assign(job, readJson(path.join(dir, "job.json")));
+    writeJson(path.join(tempRoot, "build/config/stage_input.json"), {revision: 7});
+    assert.equal(core.reopenInputChangedFailure({dir, job}), null, "the seventh distinct input fingerprint is capped");
   }
   {
     const {dir, job} = fixtureJob("generic-input-change-retry");
@@ -216,10 +240,18 @@ try {
     writeJson(path.join(tempRoot, "build/config/stage_input.json"), {revision: 4});
     assert.ok(core.reopenInputChangedFailure({dir, job}), "a changed declared input admits one generic retry");
     Object.assign(job, readJson(path.join(dir, "job.json")));
+    const firstFingerprint = job.state.inputChangeRetryHistory.find(row => row.stage === "S01").to;
     core.persist(dir, job, {status: "failed-nonretryable", failure: {classification: "nonretryable", stage: "S01", message: "same generic failure after retry"}});
     Object.assign(job, readJson(path.join(dir, "job.json")));
     writeJson(path.join(tempRoot, "build/config/stage_input.json"), {revision: 5});
-    assert.equal(core.reopenInputChangedFailure({dir, job}), null, "a second changed input cannot reopen the generic retry path");
+    const second = core.reopenInputChangedFailure({dir, job});
+    assert.ok(second, "a never-tried fingerprint admits a generic stage-exit retry after budget exhaustion");
+    assert.notEqual(second.fingerprint, firstFingerprint, "the generic retry uses a distinct stage fingerprint");
+    Object.assign(job, readJson(path.join(dir, "job.json")));
+    core.persist(dir, job, {status: "failed-nonretryable", failure: {classification: "nonretryable", stage: "S01", message: "generic retry after the second input failed"}});
+    Object.assign(job, readJson(path.join(dir, "job.json")));
+    writeJson(path.join(tempRoot, "build/config/stage_input.json"), {revision: 4});
+    assert.equal(core.reopenInputChangedFailure({dir, job}), null, "an already-tried generic stage-exit fingerprint stays terminal");
   }
   {
     const fixture = fixtureJob("transient-circuit");

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor, MAX_DISTINCT_INPUT_RETRIES} from "./lib/autopilot_supervisor.mjs";
 import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
 import {claimWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,WorkOrderState} from "./lib/work_orders.mjs";
 
@@ -390,9 +390,62 @@ for (const [name,retryPatch,kind] of [
   try {
     write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
     const runner = runFixture(fx);
-    assert.equal(runner.supervisor.run().status, "failed-nonretryable", "exhausted retryLimit keeps a changed failure terminal");
-    assert.equal(runner.calls(), 0, "retryLimit prevents another input-change attempt");
+    const current = computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"});
+    const reopened = runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)});
+    assert.ok(reopened, "an exhausted retry budget admits a never-tried input fingerprint");
+    assert.equal(reopened.fingerprint, current.sha256, "the retry binds the current fingerprint");
+    assert.equal(jobAt(fx).state.inputChangeRetryHistory.filter(row => row.stage === "S05").length, 1, "the fresh fingerprint is recorded for the stage");
+    assert.equal(jobAt(fx).state.inputChangeRetryCounts.S05, 2, "a fresh-input retry remains visible in the retry count");
   } finally { cleanup(fx); }
 }
 
-console.log("test_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and retry limits)");
+{
+  const fx = fixture({retryLimit: 1});
+  try {
+    write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+    const current = computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"});
+    const job = jobAt(fx);
+    job.state.inputChangeRetryHistory = [{stage: "S05", to: current.sha256}];
+    fs.writeFileSync(path.join(fx.jobDir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
+    const runner = runFixture(fx);
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)}), null, "a fingerprint already tried for this stage stays terminal");
+    assert.equal(jobAt(fx).state.inputChangeRetry, undefined, "a repeated fingerprint records no retry");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture({retryLimit: 1, retries: 1, inputRetries: 1});
+  try {
+    write(fx.root, "build/intelligence/channel_profile.json", {channel_id: "fixture-channel", audience: {language: "en-GB"}});
+    const job = jobAt(fx);
+    job.state.inputChangeRetryHistory = ["a", "b", "c", "d", "e", "f"].map(letter => ({stage: "S05", to: letter.repeat(64)}));
+    fs.writeFileSync(path.join(fx.jobDir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
+    const runner = runFixture(fx);
+    assert.equal(MAX_DISTINCT_INPUT_RETRIES, 6, "the per-stage distinct-fingerprint ceiling is exported");
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)}), null, "the seventh distinct fingerprint stays terminal after the retry budget is spent");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture({retryLimit: 1, retries: 1, inputRetries: 1});
+  try {
+    const profile = language => ({channel_id: "fixture-channel", audience: {language}});
+    write(fx.root, "build/intelligence/channel_profile.json", profile("en-GB"));
+    const previouslyTried = computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S05", gitHead: "fixture-commit"});
+    write(fx.root, "build/intelligence/channel_profile.json", profile("en-AU"));
+    const job = jobAt(fx);
+    job.state.inputChangeRetryHistory = [
+      {stage: "S05", to: previouslyTried.sha256},
+      ...Array.from({length: 50}, (_, index) => ({stage: "S06", to: String(index).padStart(64, "0")})),
+    ];
+    fs.writeFileSync(path.join(fx.jobDir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
+    const runner = runFixture(fx);
+    assert.ok(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)}), "another stage's history does not block a fresh fingerprint");
+    assert.equal(jobAt(fx).state.inputChangeRetryHistory.length, 52, "history retains stage fingerprints beyond the old global 50-row window");
+    runner.supervisor.persist(fx.jobDir, jobAt(fx), {status: "failed-nonretryable", failure: {classification: "episode-repairable", stage: "S05", message: "fixture retry failed"}});
+    write(fx.root, "build/intelligence/channel_profile.json", profile("en-GB"));
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)}), null, "an older tried fingerprint remains terminal after other-stage history grows");
+  } finally { cleanup(fx); }
+}
+
+console.log("test_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and distinct retry limits)");

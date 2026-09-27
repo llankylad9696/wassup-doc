@@ -43,6 +43,8 @@ import {
 
 export {resolveActiveTargetedSourceReviewOperation};
 
+export const MAX_DISTINCT_INPUT_RETRIES = 6;
+
 // Production package wrappers return a typed outer envelope. Never treat the envelope itself as
 // a review/solver result: `{ok:true}` is not evidence. A package may optionally put one typed
 // payload under `result.value`; all other shapes fail before any work-order mutation.
@@ -5433,12 +5435,18 @@ export class AutopilotSupervisor {
     let engineTreeHash = null;
     if (changedPaths.some(file => String(file).startsWith("@engine/"))) { try { engineTreeHash = computeEngineTreeHash(this.root, "HEAD").hash; } catch { engineTreeHash = null; } }
     const usedRetries = inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries});
-    if (usedRetries >= retryLimit) return null;
+    const priorInputRetryHistory = Array.isArray(state.inputChangeRetryHistory) ? state.inputChangeRetryHistory : [];
+    const triedInputFingerprints = new Set(priorInputRetryHistory
+      .filter(entry => entry?.stage === stageId && typeof entry.to === "string")
+      .map(entry => entry.to));
+    // A first-seen input state may reopen after the ordinary retry budget is spent, but each
+    // fingerprint is eligible once and each stage gets at most six distinct input retries.
+    if (triedInputFingerprints.has(current.sha256) || triedInputFingerprints.size >= MAX_DISTINCT_INPUT_RETRIES) return null;
 
     const at = this.timestamp();
     const inputChangeRetry = {from, to: current.sha256, at, changedPaths};
     const nextRetryCount = usedRetries + 1;
-    const inputChangeRetryHistory = [...(Array.isArray(state.inputChangeRetryHistory) ? state.inputChangeRetryHistory : []), {stage: stageId, ...inputChangeRetry, ...(legacy ? {source: "legacy-last-committed-change"} : {})}].slice(-50);
+    const inputChangeRetryHistory = [...priorInputRetryHistory, {stage: stageId, ...inputChangeRetry, ...(legacy ? {source: "legacy-last-committed-change"} : {})}];
     this.persist(dir, job, {
       status: "claimed",
       failure: null,
