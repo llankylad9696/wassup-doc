@@ -5448,7 +5448,9 @@ export class AutopilotSupervisor {
     // (budget keyed by engine tree hash). Without it, the first retry exhausted the stage forever and every
     // later shipped fix needed a manual reopen (Video 1 S06, 2026-09-26). Still bounded: one per release.
     let engineTreeHash = null;
-    if (changedPaths.some(file => String(file).startsWith("@engine/"))) { try { engineTreeHash = computeEngineTreeHash(this.root, "HEAD").hash; } catch { engineTreeHash = null; } }
+    // Every newly adopted engine release restores one retry for every stage, whether or not engine files appear in that
+    // stage's own fingerprint (S09's did not, so a shipped fix could not reopen it; 2026-09-27).
+    try { engineTreeHash = computeEngineTreeHash(this.root, "HEAD").hash; } catch { engineTreeHash = null; }
     const usedRetries = inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries});
     const priorInputRetryHistory = Array.isArray(state.inputChangeRetryHistory) ? state.inputChangeRetryHistory : [];
     const triedInputFingerprints = new Set(priorInputRetryHistory
