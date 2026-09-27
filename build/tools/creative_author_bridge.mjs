@@ -12,6 +12,7 @@ import {
   catalogItemPolicyStatus, validateAuthoredCatalogTransition,
 } from "./lib/hyperframes_catalog.mjs";
 import {loadChannelStandards} from "./lib/channel_standards.mjs";
+import {validateImageTreatmentBinding} from "./lib/image_treatment.mjs";
 
 const ROOT = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -63,20 +64,30 @@ function storyboardCatalog(root, scaffold = {}) {
   const history = fs.existsSync(historyPath) ? readJson(historyPath) : {};
   const rankedByBeat = (Array.isArray(scaffold.beats) ? scaffold.beats : []).map(beat => ({
     beatId: beat.id,
-    items: rankCatalogForBeat(index, {profile, beat, standards, history}),
+    items: rankCatalogForBeat(index, {profile, beat: {
+      ...beat,
+      visual_intent: `${beat.visual_intent || ""} ${beat.media?.imageTreatmentAvailability?.parallax25d ? "verified foreground cutout and 2.5D parallax layers" : ""} ${beat.media?.imageTreatmentAvailability?.depthDriven ? "verified 16-bit depth map for camera-rig depth stack parallax zoom" : ""}`.trim(),
+    }, standards, history}),
   }));
   return {index, policy, rankedByBeat};
 }
 
 export function formatStoryboardCatalog(root, scaffold) {
   const full = storyboardCatalog(root, scaffold);
+  const enabledIntegratedIds = new Set(approvedCatalog(root, scaffold).map(item => item.id.toLowerCase()));
   const lines = [];
   const compactItems = new Map();
   const maxRank = new Map();
   for (const beat of scaffold.beats || []) {
     const ranked = full.rankedByBeat.find(row => row.beatId === beat.id)?.items || [];
     lines.push(`\nRANKED FOR BEAT ${beat.id}:`);
+    const available = beat.media?.imageTreatmentAvailability;
+    if (available) lines.push(`- Verified still layers: cutout=${available.cutout ? "yes" : "no"}; parallax-2.5d=${available.parallax25d ? "yes" : "no"}; depth-driven=${available.depthDriven ? "yes" : "no"}. Choose only an available layer-backed treatment; the binder supplies exact paths and hashes.`);
     const topIntegrated = ranked.filter(item => item.tier === "integrated").slice(0, 5);
+    if (available?.depthDriven) {
+      const depthItems = ranked.filter(item => item.tier === "integrated" && enabledIntegratedIds.has(item.id.toLowerCase()) && ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom"].includes(item.id));
+      for (const item of depthItems) if (!topIntegrated.some(existing => existing.id === item.id)) topIntegrated.push(item);
+    }
     const topCatalog = ranked.filter(item => item.tier === "catalog" && item.allowed).slice(0, 8);
     for (const item of [...topIntegrated, ...topCatalog]) lines.push(`- ${item.id} [${item.tier}; ${item.allowed ? `score ${item.rankScore}` : `excluded: ${item.excludedBy}`}]; ${item.selectionHint}`);
     for (const item of ranked) {
@@ -143,6 +154,10 @@ export async function bindAuthoredCatalogSelections({intent, scaffold, census, r
     };
     beat.media.catalogFallback = structuredClone(row.treatment.catalogFallback);
     bound.push({beatId: beat.id, itemId: item.id, status: "fallback-to-integrated", fallbackItemId: fallbackItem.id, errorClass: result.errorClass});
+  }
+  for (const beat of nextScaffold.beats || []) {
+    const treatmentErrors = validateImageTreatmentBinding({root, episode: nextScaffold.episode, media: beat.media || {}});
+    if (treatmentErrors.length) throw new Error(`catalog-storyboard: beat ${beat.id} selected an unbound still treatment: ${treatmentErrors.join("; ")}`);
   }
   return {intent: nextIntent, scaffold: nextScaffold, bindings: bound};
 }
@@ -316,6 +331,8 @@ export function bindStoryboardIntent({intent, scaffold, census, editorialScaffol
       beat.heroMoment = {type: beat.media?.sourceType === "designed-scene" ? "full-takeover" : "evidence-reveal", rationale: row.rationale};
     } else beat.heroMoment = false;
   }
+  const layerConflicts = storyboard.beats.flatMap(beat => validateImageTreatmentBinding({root, episode: storyboard.episode, media: beat.media || {}}).map(reason => ({type: "image-treatment-layer-unbound", beatId: beat.id, reason})));
+  if (layerConflicts.length) return {ok: false, errorClass: "creative-binding-conflict", conflicts: layerConflicts};
   for (const decision of storyboard.pacingPlan?.beatDecisions || []) {
     const row = byId.get(decision.beatId);
     if (row) decision.rationale = `${row.timingNote} ${row.rationale}`.trim();

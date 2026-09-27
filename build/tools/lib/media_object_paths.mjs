@@ -5,8 +5,13 @@ const token=value=>crypto.createHash("sha256").update(String(value||"")).digest(
 
 // Cache path tokens are locators only. The JSON metadata stores and revalidates every full
 // batch/source/content hash before reuse, so shortening a pathname never shortens trust identity.
-export function mediaObjectCachePaths({root,batchHash,sourceKey,mediaSha256="",artifactType="",ext=".bin",pid=process.pid,nonce="pending"}){
-  const objectDir=path.join(root,"build","runtime","media-cache","review",token(batchHash),token(sourceKey));
+export function mediaObjectCachePaths({root,batchHash,sourceKey,episode=null,mediaSha256="",artifactType="",ext=".bin",pid=process.pid,nonce="pending"}){
+  const episodeId=String(episode||"").toUpperCase();
+  if(episodeId&&!/^EP\d{3}$/.test(episodeId))throw new Error(`invalid episode-scoped media cache id: ${episode}`);
+  const cacheRoot=episodeId
+    ? path.join(root,"build","runtime","episode-media",episodeId,"review")
+    : path.join(root,"build","runtime","media-cache","review");
+  const objectDir=path.join(cacheRoot,token(batchHash),token(sourceKey));
   const contentToken=mediaSha256?token(mediaSha256):"pending";
   const artifactExt=artifactType==="strip"?".jpg":artifactType==="waveform"?".png":ext;
   return {

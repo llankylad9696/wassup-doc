@@ -47,6 +47,7 @@ import { prepareGeodataForBeat } from "./lib/geodata_acquisition.mjs";
 import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
 import { chooseAdaptiveTransition } from "./lib/adaptive_contract.mjs";
+import { validateImageTreatmentBinding } from "./lib/image_treatment.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -279,11 +280,10 @@ const _runState = { count: 0 };
 // single-axis push in the treatment set and the only one already used as the hero-beat escalation
 // (see the HERO fix above) precisely because it reads fastest at a short hold.
 const SHORT_BEAT_SEC = 3.0;
-function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandidates, span} = {}) {
+function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandidates, span, imageTreatment} = {}) {
   if (!isImage) { _runState.count = 0; return undefined; }
   _runState.count += 1;
-  const cutoutFile = path.join("assets", "cutouts", `${allocationId}.png`);
-  if (allocationId && fs.existsSync(path.resolve(ROOT, cutoutFile))) return {treatment: "parallax-2.5d", foregroundFile: cutoutFile};
+  if (allocationId && imageTreatment?.availability?.parallax25d && imageTreatment.foregroundFile && fs.existsSync(path.resolve(ROOT, imageTreatment.foregroundFile))) return {treatment: "parallax-2.5d", foregroundFile: imageTreatment.foregroundFile, foregroundSha256: imageTreatment.foregroundSha256};
   if (isLiteralEvidence(manifestEntry)) return {treatment: "contextual-evidence"};
   // provenance-frame modifier (2026-07-27, image_treatment_policy.json addition): collage-build
   // beats genuinely stitch 3-5 distinct real images that were sourced independently -- exactly the
@@ -354,9 +354,29 @@ for (const [index, allocation] of allocations.entries()) {
   } else {
     media.file = allocation.selectedFile;
     if (allocation.selectedMediaType === "image") {
-      const pick = motionTreatmentFor(true, {allocationId: allocation.allocationId, manifestEntry, collageCandidates: allocation.collageCandidates, span});
+      const treatment = allocation.imageTreatment || {};
+      media.imageTreatmentAvailability = {
+        cutout: treatment.availability?.cutout === true,
+        parallax25d: treatment.availability?.parallax25d === true,
+        depthMap: treatment.availability?.depthMap === true,
+        depthDriven: treatment.availability?.depthDriven === true,
+      };
+      if (treatment.evidence) media.imageTreatmentEvidence = { ...treatment.evidence, allocationId: allocation.allocationId };
+      if (treatment.foregroundFile) { media.foregroundFile = treatment.foregroundFile; media.foregroundSha256 = treatment.foregroundSha256; media.maskConfidence = 0.9; }
+      if (treatment.availability?.depthDriven && treatment.depthFile && treatment.sourceBinding) {
+        const enabledIds = new Set(plannerStrategy()?.treatments?.enabledTreatments || []);
+        const depthIds = ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom"]
+          .filter(id => enabledIds.has(id) && treatmentRegistry?.treatments?.some(row => row.id === id));
+        media.catalogTreatmentParamsById = Object.fromEntries(depthIds.map(id => [id, {
+          source: structuredClone(treatment.sourceBinding), imageFile: media.file,
+          depthMap: { file: treatment.depthFile, sha256: treatment.depthSha256, maskConfidence: 0.9 },
+          foregroundFile: treatment.foregroundFile, foregroundSha256: treatment.foregroundSha256,
+        }]));
+      }
+      const pick = motionTreatmentFor(true, {allocationId: allocation.allocationId, manifestEntry, collageCandidates: allocation.collageCandidates, span, imageTreatment: treatment});
       media.motionTreatment = pick.treatment;
       if (pick.foregroundFile) media.foregroundFile = pick.foregroundFile;
+      if (pick.foregroundSha256) media.foregroundSha256 = pick.foregroundSha256;
       if (pick.collageFiles) media.collageFiles = pick.collageFiles;
       if (pick.motionModifiers) media.motionModifiers = pick.motionModifiers;
       media.motionRationale = pick.shortBeatOverride
@@ -371,6 +391,11 @@ for (const [index, allocation] of allocations.entries()) {
         ? `${ruleTextFor("layered-blur")} -- applied to this ${allocation.productionClass} still per profile "${style.id}".`
         : `Restrained alternate (${pick.treatment}) per profile "${style.id}"'s "lateral-drift or detail-push for restrained alternates" rule, rotated in to avoid a monotone treatment across this beat's run of consecutive ${allocation.productionClass} stills.`;
     }
+  }
+
+  if (media.imageTreatmentEvidence) {
+    const treatmentErrors = validateImageTreatmentBinding({root: ROOT, episode: census.episode, media});
+    if (treatmentErrors.length) throw new Error(`author_storyboard_draft: allocation ${allocation.allocationId} has invalid still-treatment evidence: ${treatmentErrors.join("; ")}`);
   }
 
   await applyPlannedTreatment(media, item, allocation, manifestEntry);

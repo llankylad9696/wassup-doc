@@ -33,6 +33,7 @@ import { loadEnv, resolveEngineRoot } from "./env.mjs";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
 import { creativeCallsUsed, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs, isCreativeAuthorRouteAllowed } from "./llm_client.mjs";
 import {runStaleStateSweep} from "./stale_state.mjs";
+import {purgeEpisodeMedia} from "./episode_media_retention.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -6570,6 +6571,13 @@ export class AutopilotSupervisor {
     } catch (error) {
       diskBudget = {evictedBytes: 0, error: String(error?.message || error).slice(0, 500)};
     }
+    let mediaRetention;
+    try {
+      mediaRetention = purgeEpisodeMedia({root: this.root, episode: job.episode});
+    } catch (error) {
+      return {ok: false, error: `S30 episode media purge failed: ${String(error?.message || error)}`};
+    }
+    diskBudget.mediaRetention = mediaRetention;
     this.persist(dir, job, { status: "completed", completion: {...completion, diskBudget} });
     const target = job.jobId
       ? completedJobDirectoryForEpisode(this.root, job.episode, job.jobId)

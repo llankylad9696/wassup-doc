@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {globPathMatches, loadEngineTreePolicy} from "./engine_tree.mjs";
+import {purgeTerminalEpisodeMedia} from "./episode_media_retention.mjs";
 
 const REGISTRY = [
   {id: "stage-journal-lock", paths: ["build/stage_journal.json.lock"], proof: "recorded owner PID is dead and lock is at least 30 seconds old; a legacy empty lock is at least 120 seconds old", action: "remove"},
@@ -389,6 +390,17 @@ export function runStaleStateSweep({root = process.cwd(), now = new Date(), deep
     appendJournal(base, event);
     actions.push(event);
   }
+  try {
+    for (const purge of purgeTerminalEpisodeMedia({root: base})) {
+      const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: `episode-media/${purge.episode}`, ruleId: "terminal-episode-media", stale: true, reason: "job is terminal or S30 close is complete", action: `purged-media:${purge.filesRemoved}`, bytesFreed: purge.bytesFreed, removedPathsSha256: purge.removedPathsSha256};
+      appendJournal(base, event);
+      actions.push(event);
+    }
+  } catch (error) {
+    const event = {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, path: "episode-media", ruleId: "terminal-episode-media", stale: true, reason: "episode media cleanup failed", action: "retained-error", error: String(error?.message || error)};
+    appendJournal(base, event);
+    actions.push(event);
+  }
   if (!actions.length) appendJournal(base, {schemaVersion: 1, sweepId, at: new Date(at).toISOString(), phase, action: "no-leftovers"});
-  return {ok: !actions.some(row => row.action === "retained-error"), sweepId, inspected: candidates.length, cleaned: actions.filter(row => ["removed"].includes(row.action) || String(row.action).startsWith("archived:") || String(row.action).startsWith("cleared:")).length, actions};
+  return {ok: !actions.some(row => row.action === "retained-error"), sweepId, inspected: candidates.length, cleaned: actions.filter(row => ["removed"].includes(row.action) || String(row.action).startsWith("archived:") || String(row.action).startsWith("cleared:") || String(row.action).startsWith("purged-media:")).length, actions};
 }

@@ -123,7 +123,8 @@ function normalizeBoundPath(root, value) {
 }
 
 function episodeFromRelative(relative) {
-  const match = normalizeRel(relative).match(/(?:^|\/)videos\/(EP\d{3})(?:\/|$)/i);
+  const normalized = normalizeRel(relative);
+  const match = normalized.match(/(?:^|\/)videos\/(EP\d{3})(?:\/|$)/i) || normalized.match(/(?:^|\/)build\/runtime\/episode-media\/(EP\d{3})(?:\/|$)/i) || normalized.match(/(?:^|\/)build\/runtime\/audio-stems\/(EP\d{3})(?:\/|$)/i) || normalized.match(/(?:^|\/)build\/task_cache\/generated_images\/(EP\d{3})_/i);
   return match ? match[1].toUpperCase() : null;
 }
 

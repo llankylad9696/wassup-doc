@@ -39,19 +39,29 @@ try {
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/no active user-delegated build authority/,"agent approval fails without delegation");
   const limitedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-limited-"));
   try {
-    activateBuildDelegation({root:limitedRoot,actor:"agent",authorizedBy:"user",episode,reason:"User delegates validation-only work without protected gate re-pin authority.",capabilities:["protected-validation"]});
+    activateBuildDelegation({root:limitedRoot,actor:"agent",authorizedBy:"user",userStatement:"The user authorizes validation-only work without protected gate re-pin authority.",episode,reason:"User delegates validation-only work without protected gate re-pin authority.",capabilities:["protected-validation"]});
     assert.throws(()=>resolveGateAuthority({root:limitedRoot,actor:"agent",reapprove:true,interactive:false}),/lacks capability protected-gate-repin/,"a delegated agent without explicit gate-repin capability is refused");
     const unknownRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-unknown-"));
-    try { assert.throws(()=>activateBuildDelegation({root:unknownRoot,actor:"agent",authorizedBy:"user",episode,reason:"Unknown capability must never expand delegated authority.",capabilities:["protected-gate-repin","arbitrary-capability"]}),/unknown capability/,"unknown delegation capabilities fail closed"); }
+    try { assert.throws(()=>activateBuildDelegation({root:unknownRoot,actor:"agent",authorizedBy:"user",userStatement:"The user authorizes this fixture to test unknown capabilities.",episode,reason:"Unknown capability must never expand delegated authority.",capabilities:["protected-gate-repin","arbitrary-capability"]}),/unknown capability/,"unknown delegation capabilities fail closed"); }
     finally { fs.rmSync(unknownRoot,{recursive:true,force:true}); }
   } finally { fs.rmSync(limitedRoot,{recursive:true,force:true}); }
-  const state=activateBuildDelegation({root,actor:"agent",authorizedBy:"user",episode,reason:"User explicitly delegates protected gate reapproval for the current development build.",capabilities:["protected-engineering-repair","protected-validation","protected-gate-repin","production-resume"]});
+  const userStatement="The user explicitly delegates protected gate reapproval for the current development build.";
+  const authoritySecret="W125_AUTHORITY_SECRET_778899";
+  const previousAuthoritySecret=process.env.W125_TEST_SECRET;
+  process.env.W125_TEST_SECRET=authoritySecret;
+  try { assert.throws(()=>activateBuildDelegation({root,actor:"agent",authorizedBy:"user",userStatement:`The user authorizes ${authoritySecret}.`,episode,reason:"secret refusal",capabilities:["protected-validation"]}),/contains credential material/,"authority refuses statements that would persist a secret"); }
+  finally { if(previousAuthoritySecret===undefined)delete process.env.W125_TEST_SECRET;else process.env.W125_TEST_SECRET=previousAuthoritySecret; }
+  const state=activateBuildDelegation({root,actor:"agent",authorizedBy:"user",userStatement,episode,reason:"User explicitly delegates protected gate reapproval for the current development build.",capabilities:["protected-engineering-repair","protected-validation","protected-gate-repin","production-resume"]});
   assert.equal(state.authority,"delegated-by-user");
   assert.deepEqual(state.capabilities,["production-resume","protected-engineering-repair","protected-gate-repin","protected-validation"]);
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"gemini"}),null,"an active build delegation does not silently imply external transmission authority");
   assert.throws(()=>authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"agent",reason:"Agent attempts to expand its own media transmission authority.",episodes:[episode],purposes:["candidate-review"],providers:["gemini"]}),/explicit user authorization/);
-  for (const provider of retiredProviderIds) assert.throws(()=>authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"user",reason:"Deprecated media routes cannot receive transmission authority.",episodes:[episode],purposes:["candidate-review"],providers:[provider]}),/cannot authorize deprecated providers/);
-  const transmission=authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"user",reason:"User authorizes minimum-necessary project media review during the active build.",episodes:[episode],purposes:["candidate-review","semantic-visual-qa"],providers:["gemini"]});
+  for (const provider of retiredProviderIds) assert.throws(()=>authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"user",userStatement:"The user authorizes checking deprecated media-provider rejection.",reason:"Deprecated media routes cannot receive transmission authority.",episodes:[episode],purposes:["candidate-review"],providers:[provider]}),/cannot authorize deprecated providers/);
+  const transmissionStatement="The user authorizes minimum-necessary project media review during the active build.";
+  const transmission=authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"user",userStatement:transmissionStatement,reason:"User authorizes minimum-necessary project media review during the active build.",episodes:[episode],purposes:["candidate-review","semantic-visual-qa"],providers:["gemini"]});
+  assert.equal(state.userStatement,userStatement,"authority records preserve the exact user statement without paraphrase");
+  assert.equal(state.userStatementSha256,sha256(userStatement),"authority records bind the exact user statement bytes");
+  assert.equal(transmission.userStatement,transmissionStatement,"media authorization records retain their distinct user statement");
   assert.equal(transmission.actor,"agent"); assert.equal(transmission.authority,"delegated-by-user"); assert.equal(transmission.delegationId,state.delegationId);
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"gemini"})?.delegationId,state.delegationId,"matching in-scope media transmission resolves without another prompt");
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"agent-space"}),null,"Gemini scope does not authorize Agent.Space");

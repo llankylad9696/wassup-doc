@@ -898,7 +898,8 @@
         "S17:if-needed"
       ],
       "evidence": [
-        "build/storyboard/media_census.json"
+        "build/storyboard/media_census.json",
+        "build/storyboard/image_treatment_evidence.json"
       ],
       "next": "S19",
       "recoveryAuthoritativeCheckpoint": true,
@@ -1528,7 +1529,7 @@
       "nonDestructive": true,
       "unattended": {
         "safe": true,
-        "reason": "writes a retention handoff only; it never invokes reset"
+        "reason": "purges episode media bytes and writes a retention handoff; it never invokes project reset"
       }
     }
   ],

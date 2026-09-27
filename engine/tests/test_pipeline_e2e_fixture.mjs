@@ -40,6 +40,7 @@ import { runProjectClose } from "../stages/S30/project-close/index.mjs";
 import { reconcileResume } from "../stages/S01/resume/index.mjs";
 import { establishProductionMode } from "../stages/S02/production-mode/index.mjs";
 import { runPreflight } from "../stages/S03/preflight/index.mjs";
+import { mockCreativeIntent, mockFrameReview, mockMediaReview, mockSourceBatch, mockStoryboardAuthor, mockStoryboardReview, mockTranscript, validateMockEnvelope } from "./fixtures/pipeline_mock_responses.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const EPISODE = "EP900";
@@ -121,71 +122,6 @@ function fixtureRunIdentity(fixture) {
     episodeIdentity: EPISODE,
     channel: fixture.profile.channel_name,
     profile: fixture.profile.format_id,
-  };
-}
-
-function validateMockEnvelope(mock, label) {
-  assert.equal(mock.schemaVersion, 1, `${label} mock schemaVersion`);
-  assert.equal(mock.status, "succeeded", `${label} mock status`);
-  assert.ok(mock.provider && mock.model && mock.requestId, `${label} mock records provider, model and request id`);
-}
-
-function mockTranscript(fixture, base) {
-  let cursor = 0;
-  const segments = fixture.beats.map((beat, index) => {
-    const startMs = cursor;
-    const durationMs = Math.round(beat.approxDurationSec * 1000);
-    cursor += durationMs;
-    const endMs = index === fixture.beats.length - 1 ? fixture.durationMs : cursor;
-    return { startMs, endMs, text: beat.narration };
-  });
-  // The final beat absorbs any rounding remainder so the transcript exactly binds the intake audio.
-  segments.at(-1).endMs = fixture.durationMs;
-  return {
-    schemaVersion: 1,
-    status: "succeeded",
-    provider: "assemblyai-fixture",
-    model: "assemblyai-fixture-v1",
-    requestId: `${base.runIdentity}-transcript-request`,
-    transcript: { language: "en-GB", segments },
-  };
-}
-
-function mockSourceBatch(fixture, allocations, base) {
-  return {
-    schemaVersion: 1,
-    status: "succeeded",
-    provider: "offline-sourcing-fixture",
-    model: "fixture-media-catalog-v1",
-    requestId: `${base.runIdentity}-sourcing-request`,
-    results: allocations.map((allocation, index) => ({
-      candidateId: `${fixture.kind}-candidate-${index + 1}`,
-      sha256: sha256(`${fixture.kind}:media:${allocation.id}`),
-      allocationIds: [allocation.id],
-      mediaType: "image",
-      rights: { basis: "public-domain", license: "CC0 fixture record", rightsStatus: "approved", recordUrl: `https://example.test/${fixture.kind}/${index + 1}` },
-      provenance: { provider: "offline-sourcing-fixture", model: "fixture-media-catalog-v1", requestId: `${base.runIdentity}-sourcing-request` },
-      status: "available",
-    })),
-  };
-}
-
-function mockCreativeIntent(fixture, base) {
-  return {
-    schemaVersion: 1,
-    status: "succeeded",
-    provider: "creative-author-fixture",
-    model: "creative-json-fixture-v1",
-    requestId: `${base.runIdentity}-creative-intent-request`,
-    episode: EPISODE,
-    beats: fixture.beats.map((beat) => ({
-      scriptBeatId: beat.id,
-      visualIntent: `Show ${beat.visualAnchors[0]} in the context of ${beat.queryFamilies[0]}.`,
-      mustShow: [beat.visualAnchors[0]],
-      mustAvoid: ["Unverified details outside the supplied fixture context"],
-      evidenceIntent: "Keep each factual visual tied to the supplied fixture evidence record.",
-      rationale: `This view makes ${beat.id} legible without adding claims.`,
-    })),
   };
 }
 
@@ -289,15 +225,7 @@ async function runChannel(fixture) {
     const reviewArtifacts = at("S14", () => runReviewArtifacts({ ...base, shortlist, artifacts: shortlist.assignments.map((assignment) => ({ assignmentIdentity: assignment.assignmentIdentity, artifactSha256: sha256(`review-strip:${assignment.assignmentIdentity}`), readable: true, kind: "fixture-strip" })) }));
 
     activeStage = "S15";
-    const mediaReviewMock = {
-      schemaVersion: 1,
-      status: "succeeded",
-      provider: "gemini-fixture",
-      model: "gemini-review-fixture-v1",
-      requestId: `${base.runIdentity}-media-review-request`,
-      decisions: shortlist.assignments.map((assignment) => ({ assignmentIdentity: assignment.assignmentIdentity, decision: "final", candidateSha256: assignment.sha256 })),
-    };
-    validateMockEnvelope(mediaReviewMock, "Gemini media review");
+    const mediaReviewMock = mockMediaReview(base, shortlist.assignments);
     const mediaReview = requireSuccess("S15", runMediaReview({ ...base, plan: mediaPlan, shortlist, artifacts: reviewArtifacts, producerId: "offline-history-producer", reviewerId: mediaReviewMock.provider, decisions: mediaReviewMock.decisions }));
     const selections = at("S16", () => runApplySelections({ ...base, plan: mediaPlan, review: mediaReview, candidates }));
     const generated = at("S17", () => runGeneratedResiduals({ ...base, manifest: selections, residuals: [] }));
@@ -307,10 +235,8 @@ async function runChannel(fixture) {
     const sfx = at("S20", () => runSfx({ ...base, census, music, durationMs: fixture.durationMs, cues: [] }));
     activeStage = "S21";
     const scene = { sceneId: `${fixture.kind}-complete-story`, startMs: 0, endMs: fixture.durationMs, allocationIds: allocations.map((allocation) => allocation.id), visualIntent: creativeIntentMock.beats.map((beat) => beat.visualIntent).join(" "), title: `${fixture.profile.channel_name} end-to-end fixture` };
-    const storyboardAuthorMock = { schemaVersion: 1, status: "succeeded", provider: "creative-author-fixture", model: "creative-json-fixture-v1", requestId: `${base.runIdentity}-storyboard-request`, revisionId: "fixture-revision-1", scenes: [scene] };
-    validateMockEnvelope(storyboardAuthorMock, "storyboard author");
-    const storyboardReviewMock = { schemaVersion: 1, status: "succeeded", provider: "gemini-fixture", model: "gemini-review-fixture-v1", requestId: `${base.runIdentity}-storyboard-review-request`, reviewerId: "gemini-storyboard-fixture", clean: true, findings: [] };
-    validateMockEnvelope(storyboardReviewMock, "Gemini storyboard review");
+    const storyboardAuthorMock = mockStoryboardAuthor(base, [scene]);
+    const storyboardReviewMock = mockStoryboardReview(base);
     const storyboard = requireSuccess("S21", runStoryboard({ ...base, census, music, sfx, durationMs: fixture.durationMs, producerId: storyboardAuthorMock.provider, revisions: [{ revisionId: storyboardAuthorMock.revisionId, scenes: storyboardAuthorMock.scenes, review: { reviewerId: storyboardReviewMock.reviewerId, clean: storyboardReviewMock.clean, findings: storyboardReviewMock.findings } }] }));
     const bridge = at("S22", () => runBridge({ ...base, storyboard, census, music, sfx, transcript: transcription, fps: FPS }));
     const composition = at("S23", () => runCompositionGeneration({ ...base, bridge, episodeMode: { name: "offline-fixture", channel: fixture.profile.channel_id } }));
@@ -352,8 +278,7 @@ async function runChannel(fixture) {
     assert.equal(semanticRoute.route, ROUTE_TYPES.SEMANTIC_REVIEW);
     assert.equal(semanticRoute.nextStage, "S27");
     const renderedChapters = [{ chapterId: composition.chapters[0].chapterId, renderHash: finalHash, frames: [{ frameIndex: Math.floor(FPS / 2), sha256: frameHash }] }];
-    const frameReviewMock = { schemaVersion: 1, status: "succeeded", provider: "gemini-fixture", model: "gemini-frame-review-fixture-v1", requestId: `${base.runIdentity}-frame-review-request`, reviews: [{ chapterId: renderedChapters[0].chapterId, renderHash: finalHash, reviewerId: "gemini-frame-review-fixture", decision: "pass", frameChecks: [Math.floor(FPS / 2)], findings: [] }] };
-    validateMockEnvelope(frameReviewMock, "Gemini frame review");
+    const frameReviewMock = mockFrameReview(base, renderedChapters);
     const qa = at("S27", () => runSemanticQa({ ...base, route: semanticRoute, storyboard, assembly, renderedChapters, producerId: "hyperframes-gpu-renderer", reviewerId: "gemini-frame-review-fixture", reviews: frameReviewMock.reviews }));
     write(fixture.root, "build/semantic_qa/EP900/review_sheet.json", qa.reviewSheet);
     assert.equal(qa.completeCoverage, true);

@@ -70,6 +70,8 @@ the wrapper was bypassed. Adding a tool means adding its npm script too; every p
   `render_chapter.mjs`, and add the file to the allow-list in the same commit.
 - **Fail closed.** A check that cannot evaluate its input must FAIL, never silently `continue` or report
   PASS. Five gates in this repo were dead for weeks because missing config made them skip every item.
+- **Authority quotes.** Any delegated authority record must carry the exact user statement and its
+  content hash. Do not paraphrase the user or infer authority from a task request.
 - **Never hardcode an episode id.** Resolve it via `episodeFrom()` from `lib/stage_journal.mjs`.
   `test_execution_blueprint.mjs` scans for `EP001` literals.
 - Producer ≠ reviewer: `verify_*` tools refuse when `manifest.producerRunId === runId`. Never weaken that.

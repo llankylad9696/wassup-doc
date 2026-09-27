@@ -12,14 +12,14 @@ try {
   if (argv.includes("--activate")) {
     if (!argv.includes("--user-authorized")) throw new Error("activation requires the explicit --user-authorized decision");
     const capabilities=get("--capabilities","").split(",").map(value=>value.trim()).filter(Boolean);
-    const state=activateBuildDelegation({actor,authorizedBy:"user",reason:get("--reason"),episode:get("--episode",null)||null,expiresAt:get("--expires-at",null)||null,capabilities});
+    const state=activateBuildDelegation({actor,authorizedBy:"user",userStatement:get("--user-statement"),reason:get("--reason"),episode:get("--episode",null)||null,expiresAt:get("--expires-at",null)||null,capabilities});
     finish({tool:"build_delegation.mjs --activate",args:argv,exitCode:0,outputSummary:`build delegation ${state.delegationId} activated; authority=delegated-by-user`});
     console.log(`BUILD DELEGATION ACTIVE: ${state.delegationId}`); process.exit(0);
   }
   if (argv.includes("--authorize-media-review")) {
     if (!argv.includes("--user-authorized")) throw new Error("media-review transmission authorization requires the explicit --user-authorized decision");
     const split=flag=>get(flag).split(",").map(value=>value.trim()).filter(Boolean);
-    const authorization=authorizeMediaReviewTransmission({actor,authorizedBy:"user",reason:get("--reason"),episodes:split("--episodes"),purposes:split("--purposes"),providers:split("--providers")});
+    const authorization=authorizeMediaReviewTransmission({actor,authorizedBy:"user",userStatement:get("--user-statement"),reason:get("--reason"),episodes:split("--episodes"),purposes:split("--purposes"),providers:split("--providers")});
     finish({tool:"build_delegation.mjs --authorize-media-review",args:argv,exitCode:0,outputSummary:`media-review transmission authorized under ${authorization.delegationId}; actor=agent; authority=delegated-by-user`});
     console.log(`MEDIA REVIEW TRANSMISSION AUTHORIZED: ${authorization.delegationId}`); process.exit(0);
   }
@@ -33,7 +33,7 @@ try {
     finish({tool:"build_delegation.mjs --revoke",args:argv,exitCode:0,outputSummary:`build delegation ${state?.delegationId||"none"} revoked`});
     console.log(`BUILD DELEGATION REVOKED: ${state?.delegationId||"none"}`); process.exit(0);
   }
-  throw new Error("usage: build_delegation.mjs --activate --user-authorized --reason \"...\" --capabilities protected-gate-repin,... [--episode EP###] | --authorize-media-review --user-authorized --reason \"...\" --episodes EP### --purposes candidate-review,... --providers <current-provider-ids> | --revoke-media-review --reason \"...\" | --status | --revoke");
+  throw new Error("usage: build_delegation.mjs --activate --user-authorized --user-statement \"<verbatim user quote>\" --reason \"...\" --capabilities protected-gate-repin,... [--episode EP###] | --authorize-media-review --user-authorized --user-statement \"<verbatim user quote>\" --reason \"...\" --episodes EP### --purposes candidate-review,... --providers <current-provider-ids> | --revoke-media-review --reason \"...\" | --status | --revoke");
 } catch (error) {
   finish({tool:"build_delegation.mjs",args:argv,exitCode:1,outputSummary:`delegation operation refused: ${error.message}`});
   console.error(`BUILD DELEGATION REFUSED: ${error.message}`); process.exit(1);

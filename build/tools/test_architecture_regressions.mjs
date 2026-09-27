@@ -265,7 +265,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","engine:run","engine:release","test:engine","test:affected","test:release-train","resume","credentials","credentials:status","skills:check","maintenance:daily","stale-state:sweep","stale-state:report","test:stale-state","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","engine:run","engine:release","test:engine","test:affected","test:rule-registry","test:release-train","resume","credentials","credentials:status","skills:check","maintenance:daily","stale-state:sweep","stale-state:report","test:stale-state","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 // Defect 011 architecture contract: every persistent-supervisor stage in the real
@@ -752,10 +752,13 @@ assert(!blueprint.match(/\| S(?:2[5-9]|30) \|[^\n]*(?:Give user|have user rerun|
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"delivery integrity helper must be HARDCODED");
 {
   // Engine code runs inside channel projects, which never receive plan/: an engine import from plan/ ran a stale channel
-  // copy and failed release adoption (2026-09-27). Engine modules live under build/tools.
-  const toolsRoot=path.join(ROOT,"build","tools"),files=fs.readdirSync(toolsRoot,{recursive:true}).filter(name=>/\.mjs$/.test(String(name))&&!String(name).includes("node_modules"));
-  const offenders=files.filter(name=>/from\s+["'][^"']*\/plan\/tools\//.test(fs.readFileSync(path.join(toolsRoot,String(name)),"utf8")));
-  assert.deepEqual(offenders,[],"engine code under build/tools must not import from plan/tools");
+  // copy and failed release adoption (2026-09-27). Shared engine modules live under build/tools and engine.
+  const roots=["build/tools","engine"].map(relative=>path.join(ROOT,relative)).filter(fs.existsSync);
+  const offenders=roots.flatMap(directory=>fs.readdirSync(directory,{recursive:true})
+    .filter(name=>/\.mjs$/.test(String(name))&&!String(name).includes("node_modules"))
+    .filter(name=>/from\s+["'][^"']*\/plan\/tools\//.test(fs.readFileSync(path.join(directory,String(name)),"utf8")))
+    .map(name=>path.relative(ROOT,path.join(directory,String(name))).replaceAll("\\","/")));
+  assert.deepEqual(offenders,[],"engine code must not import from plan/tools");
 }
 // HARD RULE (user, 2026-09-27): every Opus/Claude call, in development and in video production, runs as the lean,
 // cache-friendly author process. Only claude_local_client.mjs may launch the Claude CLI, and it must pass the lean flags.

@@ -12,6 +12,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {request, requestJson} from "./http.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {redactSecretText} from "./secret_redaction.mjs";
 import {loadEnv, credential} from "./env.mjs";
 import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
 import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
@@ -1577,7 +1578,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     const errorClass = classifyLlmError(error);
     const out = typedFailure({
       errorClass,
-      reason: `${spec.provider} call failed: ${error?.message || errorClass}`,
+      reason: redactSecretText(`${spec.provider} call failed: ${error?.message || errorClass}`),
       retryable: Boolean(error?.retryable || ["network", "provider-unavailable", "provider-error"].includes(errorClass) || [429, 403, 502, 503, 504].includes(Number(error?.status || 0))),
       provider: resolvedRoute.requestedProvider,
       model: resolvedRoute.requestedModel,

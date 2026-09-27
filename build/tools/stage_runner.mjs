@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import {spawn, spawnSync} from "node:child_process";
+import {assertNoExternalPublication} from "./lib/external_action_guard.mjs";
+import {redactPersistedSecrets,redactSecretText} from "./lib/secret_redaction.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,6 +20,7 @@ const environmentEpisode=process.env.EPISODE_ID||"";
 const resolveRunnerEpisode=()=>episodeFrom(process.cwd(),explicitEpisode||"",environmentEpisode);
 const evidence=values("--evidence").map(value=>value.replaceAll("EP###",resolveRunnerEpisode()||"EP###"));
 if (!childArgv.length) throw new Error("No child command supplied");
+assertNoExternalPublication(childArgv[0],childArgv.slice(1));
 
 function tokenize(command){
   const out=[];let current="",quoted=false;
@@ -140,8 +143,10 @@ childEnv[process.platform==="win32"?"Path":"PATH"]=childPath;
 // without opening the stage journal or rewriting the cursor/status projections.
 if(approvedScript==="resume"&&!episodeFrom(process.cwd(),explicitEpisode||"")){
   const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
-  const result=spawnSync(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:"inherit",shell:false,env:childEnv});
-  if(result.error)throw result.error;
+  const result=spawnSync(childCommand,childArgv.slice(1),{cwd:process.cwd(),encoding:"utf8",shell:false,env:childEnv});
+  if(result.stdout)process.stdout.write(redactSecretText(result.stdout,{env:childEnv}));
+  if(result.stderr)process.stderr.write(redactSecretText(result.stderr,{env:childEnv}));
+  if(result.error)throw new Error(redactSecretText(result.error.message,{env:childEnv}));
   process.exit(result.status??1);
 }
 // 2026-07-17 user directive: no OS-level popups for routine stage events (msg.exe toast removed).
@@ -151,10 +156,22 @@ const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=cry
 // An approved stage may launch a tightly bound helper (for example preflight's media-provider
 // probe). The helper receives the same unforgeable token and this owner PID; stage_context
 // accepts only that exact descendant relationship, never a copied run ID by itself.
-const tracker=beginStage(journalStage,{next,command:childArgv,details:{internalTokenHash,approvedScript,declaredStage:journalStage===stage?undefined:stage,allowDescendants:true}});
+const tracker=beginStage(journalStage,{next:redactSecretText(next,{env:childEnv}),command:redactPersistedSecrets(childArgv,{env:childEnv}),details:{internalTokenHash,approvedScript,declaredStage:journalStage===stage?undefined:stage,allowDescendants:true}});
 childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
 const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
-const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:"inherit",shell:false,env:childEnv});
+const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});
+const forwardSafeOutput=(source,destination)=>{
+  let pending="";
+  source.setEncoding("utf8");
+  source.on("data",chunk=>{
+    pending+=chunk;
+    const newline=pending.lastIndexOf("\n");
+    if(newline>=0){destination.write(redactSecretText(pending.slice(0,newline+1),{env:childEnv}));pending=pending.slice(newline+1);}
+  });
+  source.on("end",()=>{if(pending)destination.write(redactSecretText(pending,{env:childEnv}));});
+};
+forwardSafeOutput(child.stdout,process.stdout);
+forwardSafeOutput(child.stderr,process.stderr);
 const heartbeat=setInterval(()=>tracker.heartbeat("child process still running"),15000);
 // On Windows, killing the stage wrapper's immediate Node child does not reliably terminate the
 // nested stage_runner/reviewer descendants that child spawned.  That left a supposedly stopped

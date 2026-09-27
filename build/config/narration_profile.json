@@ -2,8 +2,9 @@
   "schemaVersion": 1,
   "status": "unlocked",
   "voiceId": null,
+  "selectionSource": null,
   "voiceName": null,
-  "language": "en-US",
+  "language": "en-GB",
   "source": "channel bootstrap",
   "notes": "Select and independently lock the channel voice before production."
 }

@@ -20,12 +20,14 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(process.env.WASSUP_TEST_PROJECT_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".."));
 const GEN = path.join(ROOT, "build", "gen.mjs");
 const LIB = path.join(ROOT, "production", "OWNED_SFX_LIBRARY.json");
+const DISK_BUDGET = path.join(ROOT, "build", "config", "disk_budget.json");
 
 const failures = [];
 const fail = (msg) => failures.push(msg);
 
 if (!fs.existsSync(LIB)) { console.error(`SFX LIBRARY TEST FAIL: ${path.relative(ROOT, LIB)} is missing.`); process.exit(1); }
 const lib = JSON.parse(fs.readFileSync(LIB, "utf8"));
+const smallAssetPolicy = JSON.parse(fs.readFileSync(DISK_BUDGET, "utf8")).smallAssetPersistence;
 const gen = fs.readFileSync(GEN, "utf8");
 const emptyBootstrap = lib.status === "empty-bootstrap-kit";
 const cues = Array.isArray(lib.cues) ? lib.cues : [];
@@ -33,6 +35,19 @@ const cues = Array.isArray(lib.cues) ? lib.cues : [];
 // --- the two-key approval rule, mirroring gen.mjs approvedSfxNames() -------------------------
 const reviewed = new Set(lib.review?.reviewedCueNames || []);
 const approved = new Set();
+let persistentBytes = 0;
+const countedFiles = new Set();
+const smallAssetDirectory = path.resolve(ROOT, smallAssetPolicy?.libraryPath || "build/media_library/small-assets");
+const countSmallAssets = directory => {
+  if (!fs.existsSync(directory)) return;
+  for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    const file = path.join(directory, entry.name);
+    if (entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) countSmallAssets(file);
+    else if (entry.isFile()) { countedFiles.add(path.resolve(file).toLowerCase()); persistentBytes += fs.statSync(file).size; }
+  }
+};
+countSmallAssets(smallAssetDirectory);
 for (const c of cues) if (c.status === "approved" && reviewed.has(c.name)) approved.add(c.name);
 if (!approved.size && !emptyBootstrap) fail("no cue is approved — the two-key rule (status 'approved' AND listed in review.reviewedCueNames) matched nothing");
 if (emptyBootstrap && (cues.length || reviewed.size)) fail("empty-bootstrap-kit must not carry channel cues or review approvals");
@@ -42,12 +57,19 @@ for (const c of cues) {
   const abs = path.join(ROOT, String(c.file || "").replaceAll("\\", "/"));
   if (!fs.existsSync(abs)) { fail(`cue "${c.name}" declares ${c.file}, which is not on disk — this is defect (2), a phantom cue`); continue; }
   const bytes = fs.readFileSync(abs);
+  const assetClass = String(c.assetClass || "");
+  const allowedTypes = smallAssetPolicy?.allowedClasses?.[assetClass];
+  if (!Array.isArray(allowedTypes) || !allowedTypes.includes("audio")) fail(`cue "${c.name}" must declare an allow-listed small audio assetClass`);
+  if (bytes.length > Number(smallAssetPolicy?.maxFileBytes)) fail(`cue "${c.name}" is ${bytes.length} bytes, above the configured per-file small-asset cap`);
+  const normalizedFile = path.resolve(abs).toLowerCase();
+  if (!countedFiles.has(normalizedFile)) { countedFiles.add(normalizedFile); persistentBytes += bytes.length; }
   if (c.sha256) {
     const actual = crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 32);
     if (actual !== c.sha256) fail(`cue "${c.name}" file hash ${actual} does not match the recorded ${c.sha256} — the reviewed asset has been substituted`);
   }
   if (c.bytes && bytes.length !== c.bytes) fail(`cue "${c.name}" is ${bytes.length} bytes, recorded as ${c.bytes}`);
 }
+if (persistentBytes > Number(smallAssetPolicy?.maxTotalBytes)) fail(`owned SFX library is ${persistentBytes} bytes, above the configured total small-asset cap`);
 
 // --- every role gen.mjs resolves is bound, for every profile ---------------------------------
 // Static roles are read out of gen.mjs's own source, so adding a cue("newRole") call without

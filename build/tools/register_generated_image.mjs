@@ -44,7 +44,7 @@ if(!packet.sourceNotes||(Array.isArray(packet.sourceNotes)?!packet.sourceNotes.l
 // JSON.stringify silently DROPS from the manifest entry -- an asset registered with no factual
 // constraints and no last-resort evidence, indistinguishable from one that never needed them.
 for(const field of ["historicalConstraints","priorMissEvidence"]) if(!Array.isArray(packet[field])||!packet[field].length) throw new Error(`packet field "${field}" must be a non-empty array`);
-const outDir=path.join(ROOT,"assets","generated","images");fs.mkdirSync(outDir,{recursive:true});
+const outDir=path.join(ROOT,"build","runtime","episode-media",safeName(packet.episode).toUpperCase(),"generated");fs.mkdirSync(outDir,{recursive:true});
 const formatExt={jpeg:".jpg",png:".png",webp:".webp"};
 const ext=formatExt[metadata.format]||path.extname(input)||`.${metadata.format||"png"}`;
 const dest=path.join(outDir,`${safeName(packet.episode)}_${safeName(packet.beatId)}${ext}`);

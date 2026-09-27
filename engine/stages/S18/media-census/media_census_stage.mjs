@@ -1,8 +1,8 @@
 import { STAGE_STATUS } from "../../../contracts/stage_contract.mjs";
 import { blocked, digest, result } from "../../S08/media-provider-preflight/media_common.mjs";
+import { allocationsFromMediaPlan } from "../../shared/media_plan_allocations.mjs";
 import { MEDIA_CENSUS_SCHEMA_VERSION, validateMediaCensusInput } from "./media_census_contract.mjs";
 
-function allocationsOf(plan) { return plan?.plan?.allocations ?? plan?.allocations ?? []; }
 function selectionsOf(manifest) { return manifest?.manifest?.selections ?? manifest?.selections ?? []; }
 function generatedOf(generated) { return generated?.manifest?.generated ?? generated?.generated ?? []; }
 
@@ -10,7 +10,8 @@ function generatedOf(generated) { return generated?.manifest?.generated ?? gener
 export function runMediaCensus(input = {}) {
   const shape = validateMediaCensusInput(input);
   if (!shape.valid) return blocked("S18", input, "invalid_input", shape.errors);
-  const allocations = allocationsOf(input.plan);
+  const { allocations, errors: planErrors } = allocationsFromMediaPlan(input.plan);
+  if (planErrors.length > 0) return blocked("S18", input, "invalid_media_plan", planErrors);
   const selections = selectionsOf(input.manifest);
   const generated = generatedOf(input.generated);
   const selectedIds = new Set(selections.map((selection) => selection.allocationId));
@@ -25,7 +26,8 @@ export function runMediaCensus(input = {}) {
     if (interval.startMs < cursor) return blocked("S18", input, "overlapping_coverage", [`${interval.allocationId}: interval overlaps prior coverage`], { intervals });
     cursor = interval.endMs;
   }
-  const durationMs = input.transcriptDurationMs ?? input.plan.durationMs ?? input.plan.plan?.durationMs;
+  const serializedDurationSec = input.plan.plan?.durationSec ?? input.plan.durationSec;
+  const durationMs = input.transcriptDurationMs ?? input.plan.durationMs ?? input.plan.plan?.durationMs ?? (Number.isFinite(serializedDurationSec) ? Math.round(serializedDurationSec * 1000) : undefined);
   if (Number.isFinite(durationMs) && cursor < durationMs) gaps.push({ startMs: cursor, endMs: durationMs });
   if (gaps.length > 0) return blocked("S18", input, "coverage_gap", gaps.map((gap) => `uncovered interval ${gap.startMs}-${gap.endMs}ms`), { gaps, intervals });
   const census = { schemaVersion: MEDIA_CENSUS_SCHEMA_VERSION, runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), manifestHash: input.manifest.manifestHash ?? null, generatedManifestHash: input.generated?.generatedManifestHash ?? null, intervals, gaps: [], completeCoverage: true };
@@ -33,4 +35,3 @@ export function runMediaCensus(input = {}) {
 }
 
 export const executeMediaCensus = runMediaCensus;
-

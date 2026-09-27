@@ -5,6 +5,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createAi33PronunciationDictionary} from "./lib/ai33_pronunciation_dictionary.mjs";
 import {assertSpokenTextAllowed, toSpokenText, validateSpokenText} from "./lib/spoken_text.mjs";
+import {requireAi33NarrationProfile, validateAi33NarrationProfile} from "./lib/narration_profile.mjs";
 import {validateScriptPackage, writeScriptAuthoringManifest} from "./validate_script_package.mjs";
 
 assert.equal(toSpokenText("$48,890,995"), "forty-eight million, eight hundred ninety thousand, nine hundred ninety-five dollars");
@@ -28,6 +29,20 @@ assert.equal(toSpokenText("King Henry VIII"), "King Henry the eighth");
 assert.equal(toSpokenText("H.Q.", {abbreviations: [{abbreviation: "H.Q.", expansion: "headquarters"}]}), "headquarters");
 assert.equal(toSpokenText("U.S. vs. H.Q.", {abbreviations: [{abbreviation: "H.Q.", expansion: "headquarters"}]}), "United States versus headquarters");
 assert.equal(toSpokenText("126", {locale: "en-GB"}), "one hundred and twenty-six");
+for (const notation of ["2026-09-27", "12 km", "18.5%", "£4.25"]) {
+  assert(validateSpokenText(`Narration ${notation}.`).length > 0, `${notation} must be rejected in spoken narration`);
+}
+assert.deepEqual(validateSpokenText("On the twenty-seventh of September, twenty twenty-six, twelve kilometres, and eighteen point five percent.", {locale: "en-GB"}), []);
+const selectedVoice = {status: "locked", voiceId: "user-selected-ai33-voice", selectionSource: "user", language: "en-GB"};
+assert.equal(validateAi33NarrationProfile(selectedVoice).ok, true);
+assert.equal(requireAi33NarrationProfile(selectedVoice).voiceId, selectedVoice.voiceId);
+for (const invalidVoice of [
+  {...selectedVoice, selectionSource: "automatic"},
+  {...selectedVoice, language: "en-US"},
+  {...selectedVoice, voiceId: "  "},
+  {...selectedVoice, autoSelected: true},
+]) assert.equal(validateAi33NarrationProfile(invalidVoice).ok, false, "AI33 refuses automatic, missing, or non-en-GB voice selection");
+assert.throws(() => requireAi33NarrationProfile({...selectedVoice, language: "en-US"}), /locale must be en-GB/);
 
 const mixed = "At 10:30, pay $5 for 50%, near 90°, then use 1st, 3/4, 2027–28, U.S., a/b & ~ ±.";
 const findings = validateSpokenText(mixed);

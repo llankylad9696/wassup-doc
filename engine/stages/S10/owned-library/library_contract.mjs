@@ -1,4 +1,4 @@
-import { baseInput, hashField, isObject, nonEmptyArray, requireSucceeded } from "../../S08/media-provider-preflight/media_common.mjs";
+import { baseInput, hashField, isObject, requireSucceeded } from "../../S08/media-provider-preflight/media_common.mjs";
 
 export const OWNED_LIBRARY_SCHEMA_VERSION = 1;
 
@@ -6,7 +6,10 @@ export function validateOwnedLibraryInput(input = {}) {
   const errors = [];
   baseInput(input, "S10", errors);
   requireSucceeded(input.plan, "S09", "plan", errors);
-  if (!nonEmptyArray(input.library, "library", errors)) return { valid: errors.length === 0, errors };
+  if (!Array.isArray(input.library)) {
+    errors.push("library must be an array");
+    return { valid: false, errors };
+  }
   input.library.forEach((item, index) => {
     if (!isObject(item)) { errors.push(`library[${index}] must be an object`); return; }
     if (typeof item.candidateId !== "string" || item.candidateId.trim() === "") errors.push(`library[${index}].candidateId is required`);

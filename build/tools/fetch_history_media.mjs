@@ -22,7 +22,7 @@ import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers,
 import {assessProviderCoverage,coverageStampBinding,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
-import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
+import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile, refetchLibraryEntry} from "./media_library.mjs";
 import {consumeThenEvict, recipeAwareHashStatus} from "./lib/disk_budget.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
 import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
@@ -174,8 +174,15 @@ function refreshLibraryGeometry(candidate) {
 }
 
 function libraryCandidate(entry, item) {
-  const absolute = path.resolve(CANONICAL_ROOT, entry.localFile);
-  const geometry = geometryOf(entry, absolute);
+  const recipe = entry.refetchRecipe || {};
+  const localFile = entry.smallAssetPath || entry.ownedRootFile || recipe.localFile || "";
+  const absolute = localFile ? path.resolve(CANONICAL_ROOT, localFile) : "";
+  const geometry = {
+    width: Number(entry.width) || null,
+    height: Number(entry.height) || null,
+    duration: Number(entry.duration) || null,
+  };
+  const sourceUrl = absolute || recipe.sourceUrl || recipe.recordUrl || entry.sourceUrl || entry.recordUrl || "";
   const authoredQuery = Array.isArray(item?.queries) && item.queries.length
     ? item.queries[0]
     : item?.visualIntent || item?.intendedUse || (Array.isArray(item?.mustShow) ? item.mustShow[0] : "") || "library-reuse";
@@ -184,8 +191,13 @@ function libraryCandidate(entry, item) {
     id: entry.id, provider: "library", providerId: entry.providerId || entry.id, query: authoredQuery,
     title: `Library reuse: ${(entry.verifiedContent || entry.intendedUse || "previously verified").slice(0, 80)}`,
     description: entry.verifiedContent || "", mediaType: entry.mediaType,
-    previewUrl: absolute, downloadUrl: absolute, recordUrl: entry.recordUrl || "",
-    sourceUrl: entry.recordUrl || null,
+    previewUrl: sourceUrl, downloadUrl: sourceUrl, recordUrl: entry.recordUrl || recipe.recordUrl || "",
+    sourceUrl: entry.recordUrl || recipe.recordUrl || recipe.sourceUrl || null,
+    refetchRecipe: recipe,
+    smallAssetPath: entry.smallAssetPath || null,
+    sourceProvider: recipe.provider || entry.provider || null,
+    sourceProviderId: recipe.providerId || entry.providerId || null,
+    sourceSha256: recipe.sha256 || entry.sourceSha256 || null,
     creator: "Media library reuse", date: "",
     width: geometry.width, height: geometry.height, duration: geometry.duration,
     rawRights: entry.license, license: entry.license,
@@ -275,7 +287,7 @@ const report = (method, ...values) => {
 const log = (...values) => report("log", ...values);
 const error = (...values) => report("error", ...values);
 const REVIEW = path.join(ROOT, "assets", "history", "_review");
-const OUT = path.join(ROOT, "assets", "history");
+const EPISODE_MEDIA_ROOT = path.join(ROOT, "build", "runtime", "episode-media");
 const args = process.argv.slice(2);
 const argValue = name => flagValue(args,name);
 const selectedModes=[["--candidates","candidates"],["--strips","strips"],["--apply-selections","apply"]].filter(([flag])=>args.includes(flag));if(selectedModes.length!==1)throw new Error("choose exactly one mode: --candidates, --strips, or --apply-selections");const mode=selectedModes[0][1];
@@ -1281,6 +1293,7 @@ function stableSourceUrl(value) {
   catch { return String(value||""); }
 }
 function reviewUrlOf(selected) {
+  if (selected.provider === "library") return String(selected.refetchRecipe?.sourceUrl || selected.refetchRecipe?.recordUrl || selected.downloadUrl || "");
   // Image previews are the intentional review rendition. Full-size downloads can exceed the
   // review cap without adding useful comparison detail; preserve the original preview-first path.
   const imageLike=selected.mediaType==="image"||selected.mediaType==="document";
@@ -1336,7 +1349,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
   const reviewUrls = [...new Set([reviewUrlOf(selected), selected.downloadUrl, selected.previewUrl].map(value => String(value || "").trim()).filter(Boolean))];
   let lastError = null;
   for (const reviewUrl of reviewUrls) {
-    const sourceKey=materializeSourceIdentity(selected,reviewUrl),namespace=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey}),{objectDir,indexFile}=namespace;
+    const sourceKey=materializeSourceIdentity(selected,reviewUrl),namespace=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,episode:plan.episode}),{objectDir,indexFile}=namespace;
     fs.mkdirSync(objectDir,{recursive:true});
     const reusable=async()=>{
       try {
@@ -1347,13 +1360,24 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
     };
     const cached=await reusable();if(cached)return cached;
     const ext=extnameOf(reviewUrl)|| (selected.mediaType==="video"?".mp4":selected.mediaType==="audio"?".mp3":selected.mediaType==="model3d"?".glb":".bin");
-    const temp=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,ext,pid:process.pid,nonce:crypto.randomUUID()}).temporaryFile;
+    const temp=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,episode:plan.episode,ext,pid:process.pid,nonce:crypto.randomUUID()}).temporaryFile;
     try {
-      const transfer=selected.provider==="youtube"
+      const recipe=selected.provider==="library"?selected.refetchRecipe:null;
+      const provider=recipe?.provider||selected.provider;
+      const transfer=recipe
+        ? await refetchLibraryEntry({...selected,id:selected.libraryEntryId,refetchRecipe:{...recipe,sha256:selected.sourceSha256||recipe.sha256}}, {root:ROOT,destination:temp,fetcher:async(refetchRecipe,destination)=>{
+            let url=refetchRecipe.sourceUrl||refetchRecipe.recordUrl;
+            if(refetchRecipe.provider==="pixabay"&&refetchRecipe.providerId)url=await refreshPixabayUrl(refetchRecipe.providerId,selected.mediaType,env);
+            const result=refetchRecipe.provider==="youtube"
+              ? await materializeYoutubeSource(url,destination,{maxDurationSec:Number(selected.youtubeMaxDurationSec)||YOUTUBE_POLICY.maximumSourceDurationSec})
+              : await materializeSource(url,destination,{maxBytes:selected.mediaType==="video"?150_000_000:selected.mediaType==="audio"?250_000_000:40_000_000,timeoutMs:selected.mediaType==="video"?120000:180000,expectedKind});
+            return result;
+          }}).then(row=>({bytes:row.bytes,detectedKind:expectedKind} ))
+        : provider==="youtube"
         ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:Number(selected.youtubeMaxDurationSec)||YOUTUBE_POLICY.maximumSourceDurationSec})
         : await materializeSource(reviewUrl,temp,{maxBytes:selected.mediaType==="video"?150_000_000:selected.mediaType==="audio"?250_000_000:40_000_000,timeoutMs:selected.mediaType==="video"?120000:180000,expectedKind});
       if(!(await verifyMaterializedKind(temp,transfer.detectedKind||expectedKind)))throw new Error(`materialized ${selected.mediaType} object failed kind verification`);
-      const mediaSha256=memoizedSha256File(temp),file=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,mediaSha256,ext}).sourceFile;
+      const mediaSha256=memoizedSha256File(temp),file=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,episode:plan.episode,mediaSha256,ext}).sourceFile;
       if(fs.existsSync(file)){
         if(memoizedSha256File(file)!==mediaSha256||!(await verifyMaterializedKind(file,transfer.detectedKind||expectedKind)))fs.rmSync(file,{force:true});
         else { fs.rmSync(temp,{force:true});writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType}; }
@@ -1371,7 +1395,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
 // editorial verdict. Each alias still receives its own path and candidate-local evidence below.
 async function reviewArtifactObject(selected,shared) {
   const artifactType=selected.mediaType==="video"?"strip":selected.mediaType==="audio"?"waveform":selected.mediaType==="model3d"?MODEL3D_REVIEW_ARTIFACT:"preview";
-  const artifactPaths=mediaObjectCachePaths({root:ROOT,batchHash:shared.batchHash,sourceKey:shared.sourceKey,mediaSha256:shared.mediaSha256,artifactType,ext:artifactType==="strip"?".jpg":".png",pid:process.pid,nonce:crypto.randomUUID()}),metadataFile=artifactPaths.reviewMetadataFile;
+  const artifactPaths=mediaObjectCachePaths({root:ROOT,batchHash:shared.batchHash,sourceKey:shared.sourceKey,episode:plan.episode,mediaSha256:shared.mediaSha256,artifactType,ext:artifactType==="strip"?".jpg":".png",pid:process.pid,nonce:crypto.randomUUID()}),metadataFile=artifactPaths.reviewMetadataFile;
   let prior=null;
   try {
     const value=readJson(metadataFile);
@@ -1749,7 +1773,7 @@ async function applySelections() {
   const selections = selectionDoc.items;
    const attestationFile=path.join(REVIEW,"review_attestation.json");if(!fs.existsSync(attestationFile))throw new Error("independent review attestation missing; run npm run history:review in a separate stage before apply");const attestation=readJson(attestationFile),attestationSha256=sha256File(attestationFile),expectedCompletionState=Object.values(sheet.items||{}).some(record=>record.outcome==="documented-miss")?"COMPLETE_WITH_TERMINAL_MISSES":"COMPLETE";if(attestation.schemaVersion!==2||attestation.batchHash!==batchHash||attestation.selectionFileSha256!==sha256File(selectionFile)||attestation.candidateFileSha256!==sha256File(path.join(REVIEW,"candidates.json"))||attestation.candidateProducerRunId!==sheet.producerRunId||attestation.reviewerRunId===sheet.producerRunId||attestation.reviewerRunId===String(process.env.STAGE_RUN_ID||"")||attestation.completionState!==expectedCompletionState)throw new Error("independent review attestation is stale, self-reviewed, incomplete, or has the wrong completion state for the current sourced/miss mix");
   const selectionFileSha256 = sha256File(selectionFile);
-  const manifestFile = path.join(OUT, "history_manifest.json");
+  const manifestFile = path.join(ROOT, "assets", "history", "history_manifest.json");
   const manifest = fs.existsSync(manifestFile) ? readJson(manifestFile) : {schemaVersion:2, assets:[]};
   let failures = 0;
   const prepared = [];
@@ -1801,7 +1825,7 @@ async function applySelections() {
     const rawExt = extnameOf(selected.downloadUrl).toLowerCase().slice(0,8);
     const allowedExt = selected.mediaType === "video" ? /\.(?:mp4|webm|mov|ogv)$/ : selected.mediaType === "audio" ? /\.(?:mp3|wav|ogg|flac|m4a)$/ : selected.mediaType === "model3d" ? /\.(?:gltf|glb|stl|hdr|exr|jpe?g|png|tiff?)$/ : selected.mediaType === "document" ? /\.(?:pdf|jpe?g|png|webp|tiff?)$/ : /\.(?:jpe?g|png|webp|gif|tiff?)$/;
     const ext = allowedExt.test(rawExt) ? rawExt : selected.mediaType === "video" ? ".mp4" : selected.mediaType === "audio" ? ".mp3" : selected.mediaType === "model3d" ? ".glb" : selected.mediaType === "document" ? ".jpg" : ".jpg";
-    const dest = path.join(OUT, `${safeName(item.name)}${ext}`);
+    const dest = path.join(EPISODE_MEDIA_ROOT, plan.episode, "selected", `${safeName(item.name)}${ext}`);
     prepared.push({item,record,selection,selected,artifact,dest,entryBase:{
       name:item.name, beatId:item.beatId, file:path.relative(ROOT,dest), intendedUse:item.intendedUse,
       source:selected.provider, sourceId:selected.providerId, sourceUrl:selected.recordUrl, directUrl:selected.downloadUrl,
@@ -1843,17 +1867,20 @@ async function applySelections() {
     const sourceKey=materializeSourceIdentity(job.selected,job.selected.downloadUrl||reviewUrlOf(job.selected));
     if(applySourcePromises.has(sourceKey))return applySourcePromises.get(sourceKey);
     const promise=(async()=>{
-      if(job.selected.provider==="unsplash"){
-        if(!job.selected.downloadLocation)throw new Error(`${job.item.name}: Unsplash selection lacks mandatory download_location`);
+      const libraryRecipe=job.selected.provider==="library"?job.selected.refetchRecipe:null;
+      const sourceProvider=libraryRecipe?.provider||job.selected.provider;
+      if(sourceProvider==="unsplash"){
+        const downloadLocation=libraryRecipe?.downloadLocation||job.selected.downloadLocation;
+        if(!downloadLocation)throw new Error(`${job.item.name}: Unsplash selection lacks mandatory download_location`);
         const key=credential(env,"UNSPLASH_ACCESS_KEY");if(!key)throw new Error("UNSPLASH_ACCESS_KEY missing during selection apply");
         const spacing=Math.max(0,1500-(Date.now()-unsplashLastCallAt));
         if(unsplashCallCount>0&&spacing>0)await new Promise(resolve=>setTimeout(resolve,spacing));
         unsplashCallCount++;unsplashLastCallAt=Date.now();
-        const tracked=await requestJson(job.selected.downloadLocation,{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
+        const tracked=await requestJson(downloadLocation,{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
         if(!tracked?.url)throw new Error(`${job.item.name}: Unsplash download trigger returned an unexpected response`);
       }
-      let downloadUrl=job.selected.downloadUrl;
-      if(job.selected.provider==="pixabay"){
+      let downloadUrl=libraryRecipe?.sourceUrl||job.selected.downloadUrl;
+      if(sourceProvider==="pixabay"){
         try { downloadUrl=await refreshPixabayUrl(job.selected.providerId,job.selected.mediaType,env); }
         catch { /* refresh failed -- the original URL will surface the real transfer error */ }
       }
@@ -1861,7 +1888,16 @@ async function applySelections() {
       const temp=path.join(applySourceDir,`.${sourceKey}.${process.pid}.${crypto.randomUUID()}.tmp${ext}`);
       const file=path.join(applySourceDir,`${sourceKey}${ext}`);
       try {
-        const transfer=job.selected.provider==="youtube"
+        let transfer;
+        if(libraryRecipe) {
+          const row=await refetchLibraryEntry({...job.selected,id:job.selected.libraryEntryId,refetchRecipe:{...libraryRecipe,sha256:job.selected.sourceSha256||libraryRecipe.sha256}}, {root:ROOT,destination:temp,fetcher:async(recipe,destination)=>{
+            const url=sourceProvider==="pixabay"&&recipe.providerId?await refreshPixabayUrl(recipe.providerId,job.selected.mediaType,env):recipe.sourceUrl||recipe.recordUrl;
+            return sourceProvider==="youtube"
+              ? await materializeYoutubeSource(url,destination,{maxDurationSec:Number(job.item.youtubeMaxDurationSec)||YOUTUBE_POLICY.maximumSourceDurationSec})
+              : await materializeSource(url,destination,{maxBytes:1_200_000_000,timeoutMs:240000,expectedKind:job.selected.mediaType});
+          }});
+          transfer={bytes:row.bytes,detectedKind:job.selected.mediaType};
+        } else transfer=sourceProvider==="youtube"
           ? await materializeYoutubeSource(downloadUrl,temp,{maxDurationSec:Number(job.item.youtubeMaxDurationSec)||YOUTUBE_POLICY.maximumSourceDurationSec})
           : await materializeSource(downloadUrl,temp,{maxBytes:1_200_000_000,timeoutMs:240000,expectedKind:job.selected.mediaType});
         if(!(await verifyMaterializedKind(temp,transfer.detectedKind||job.selected.mediaType)))throw new Error(`${job.item.name}: downloaded source failed ${transfer.detectedKind||job.selected.mediaType} verification`);
@@ -1974,7 +2010,7 @@ async function applySelections() {
     // forever -- silently passing every downstream selected-asset check for a rung that is no
     // longer actually selected.
     const currentlySelectedNames = new Set(plan.items.filter(entry => entry.outcome === "selected").map(entry => entry.name));
-    const nextManifest = {...manifest,schemaVersion:2,assets:[...(manifest.assets || []).filter(asset => currentlySelectedNames.has(asset.name) && !prepared.some(job => job.item.name === asset.name)),...prepared.map(job => job.entry)]};
+    const nextManifest = {...manifest,schemaVersion:2,episode:plan.episode,assets:[...(manifest.assets || []).filter(asset => currentlySelectedNames.has(asset.name) && !prepared.some(job => job.item.name === asset.name)),...prepared.map(job => job.entry)]};
     writeJson(manifestFile,nextManifest);
     // S17's branch authority is not an incidental manifest counter.  Bind the terminal residual
     // set to the exact applied manifest and independent review evidence so recovery can only skip
@@ -2000,7 +2036,7 @@ async function applySelections() {
       // in this project and in siblings sharing the canonical library path. Convenience cache,
       // not a production gate -- never fail an otherwise-successful apply over this.
       try {
-        libraryRegisterEntry({sourceFile: job.dest, provider: job.selected.provider, providerId: job.selected.provider === "library" ? job.selected.libraryEntryId : job.selected.providerId, recordUrl: job.selected.recordUrl, license: job.selection.rightsVerdict, mediaType: job.selected.mediaType, beatId: job.item.beatId, allocationId: job.item.allocationId, intendedUse: job.item.intendedUse, mustShow: job.item.mustShow, verifiedContent: job.selection.verifiedContent, storyFunction: job.selection.storyFunction, addedFromProject: path.basename(ROOT), addedFromEpisode: plan.episode});
+        libraryRegisterEntry({sourceFile: job.dest, provider: job.selected.provider === "library" ? job.selected.sourceProvider : job.selected.provider, providerId: job.selected.provider === "library" ? job.selected.sourceProviderId : job.selected.providerId, recordUrl: job.selected.recordUrl, sourceUrl: job.selected.provider === "library" ? job.selected.refetchRecipe?.sourceUrl : job.selected.downloadUrl, downloadLocation: job.selected.provider === "library" ? job.selected.refetchRecipe?.downloadLocation : job.selected.downloadLocation, sourceSha256: job.entry?.sourceMediaSha256, rightsEvidence: job.selection.rightsEvidence, rightsStatus: job.selected.rightsStatus, attribution: job.selected.attribution, license: job.selection.rightsVerdict, mediaType: job.selected.mediaType, beatId: job.item.beatId, allocationId: job.item.allocationId, intendedUse: job.item.intendedUse, mustShow: job.item.mustShow, verifiedContent: job.selection.verifiedContent, storyFunction: job.selection.storyFunction, addedFromProject: path.basename(ROOT), addedFromEpisode: plan.episode});
       } catch (error) {
         log(`(media library) registration skipped for ${job.item.name}: ${error.message}`);
       }

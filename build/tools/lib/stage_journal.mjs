@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
@@ -36,7 +37,7 @@ function actor() {
 function redact(value) {
   const text = String(value || "");
   if (/^(?:sk[_-]|eyJ[A-Za-z0-9_-]*\.)/i.test(text) || text.length > 120 && /^[A-Za-z0-9._~-]+$/.test(text)) return "[REDACTED]";
-  return text.replace(/([?&](?:api[_-]?key|key|token|access[_-]?token|client[_-]?secret|wskey)=)[^&\s]+/gi,"$1[REDACTED]");
+  return redactSecretText(text).replace(/([?&](?:api[_-]?key|key|token|access[_-]?token|client[_-]?secret|wskey)=)[^&\s]+/gi,"$1[REDACTED]");
 }
 
 export function hashPath(target) {
@@ -171,7 +172,7 @@ function mutate(root,fn) {
     journal=fn(journal) || journal;
     journal.updatedAt=now(); journal.episode=journalEpisodeAuthority(root,journal.episode || "");
     journal.history=(journal.history || []).slice(-499);
-    const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,`${JSON.stringify(journal,null,2)}\n`); replaceWithRetry(tmp,file);
+    const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,`${JSON.stringify(redactPersistedSecrets(journal),null,2)}\n`); replaceWithRetry(tmp,file);
     renderStatus(root,journal);
     return journal;
   } finally { try { fs.closeSync(fd); } catch {} fs.rmSync(lock,{force:true}); }

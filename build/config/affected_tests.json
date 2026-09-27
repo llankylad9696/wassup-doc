@@ -23,34 +23,39 @@
         "build/tools/test_s06_authoring.mjs",
         "build/tools/test_spoken_text.mjs",
         "build/tools/test_execution_blueprint.mjs",
-        "build/tools/test_research_evidence.mjs"
+        "build/tools/test_research_evidence.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/config/engine_tree_policy.json",
       "tests": [
         "build/tools/test_engine_release_train.mjs",
-        "build/tools/test_runtime_sync_liveness.mjs"
+        "build/tools/test_runtime_sync_liveness.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/config/engine_release_policy.json",
       "tests": [
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_engine_release_train.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/config/affected_tests.json",
       "tests": [
         "build/tools/test_engine_release_train.mjs",
-        "build/tools/test_job_revision.mjs"
+        "build/tools/test_job_revision.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/config/autonomous_recovery.json",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_wassupdoc_autonomous.mjs"
+        "build/tools/test_wassupdoc_autonomous.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -59,7 +64,8 @@
         "build/tools/test_build_delegation.mjs",
         "build/tools/audit_gate_security.mjs",
         "build/tools/test_engine_release_train.mjs",
-        "build/tools/test_research_evidence.mjs"
+        "build/tools/test_research_evidence.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -72,14 +78,16 @@
       "path": "build/tools/lib/files.mjs",
       "tests": [
         "build/tools/test_runtime_sync_liveness.mjs",
-        "build/tools/test_recovery_resume.mjs"
+        "build/tools/test_recovery_resume.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/tools/stage_runner.mjs",
       "tests": [
         "build/tools/test_runtime_sync_liveness.mjs",
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -188,7 +196,8 @@
       "path": "build/tools/lib/build_delegation.mjs",
       "tests": [
         "build/tools/test_build_delegation.mjs",
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_engine_release_train.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -237,7 +246,8 @@
         "build/tools/test_engine_release_train.mjs",
         "build/tools/test_recovery_resume.mjs",
         "build/tools/test_w82_leases.mjs",
-        "build/tools/test_job_revision.mjs"
+        "build/tools/test_job_revision.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -264,6 +274,39 @@
       "path": "build/tools/lib/disk_budget.mjs",
       "tests": [
         "build/tools/test_disk_budget_lifetime.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/episode_media_retention.mjs",
+      "tests": [
+        "build/tools/test_no_local_media_retention.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/media_library.mjs",
+      "tests": [
+        "build/tools/test_no_local_media_retention.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/project_close.mjs",
+      "tests": [
+        "build/tools/test_no_local_media_retention.mjs",
+        "build/tools/test_zero_touch_delivery.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/stale_state.mjs",
+      "tests": [
+        "plan/tools/test_stale_state.mjs",
+        "build/tools/test_no_local_media_retention.mjs"
+      ]
+    },
+    {
+      "path": "build/config/disk_budget.json",
+      "tests": [
+        "build/tools/test_disk_budget_lifetime.mjs",
+        "build/tools/test_no_local_media_retention.mjs"
       ]
     },
     {
@@ -364,7 +407,23 @@
     {
       "path": "build/tools/generate_sfx_ai33.mjs",
       "tests": [
-        "build/tools/test_sfx_library.mjs"
+        "build/tools/test_sfx_library.mjs",
+        "build/tools/test_sfx_generation_manifest.mjs",
+        "build/tools/test_no_local_media_retention.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/generate_music_ai33.mjs",
+      "tests": [
+        "build/tools/test_music_candidate_manifest.mjs",
+        "build/tools/test_no_local_media_retention.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fetch_history_media.mjs",
+      "tests": [
+        "build/tools/test_fetch_history_media_identity.mjs",
+        "build/tools/test_no_local_media_retention.mjs"
       ]
     },
     {
@@ -500,7 +559,8 @@
     {
       "path": "build/tools/media_library_census.mjs",
       "tests": [
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_no_local_media_retention.mjs"
       ]
     },
     {
@@ -539,7 +599,8 @@
     {
       "path": "build/tools/verify_media_review.mjs",
       "tests": [
-        "build/tools/test_zero_touch_delivery.mjs"
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -614,7 +675,8 @@
     {
       "path": "build/config/failure_policy.json",
       "tests": [
-        "build/tools/test_failure_policy.mjs"
+        "build/tools/test_failure_policy.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -633,7 +695,8 @@
     {
       "path": "build/config/channel_doctor_checks.json",
       "tests": [
-        "build/tools/test_channel_doctor.mjs"
+        "build/tools/test_channel_doctor.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -674,7 +737,8 @@
         "build/tools/test_stage_input_fingerprint.mjs",
         "build/tools/test_w82_leases.mjs",
         "build/tools/test_work_orders.mjs",
-        "build/tools/test_job_revision.mjs"
+        "build/tools/test_job_revision.mjs",
+        "build/tools/test_no_local_media_retention.mjs"
       ]
     },
     {
@@ -744,13 +808,15 @@
         "build/tools/test_work_orders.mjs",
         "build/tools/test_autopilot_supervisor.mjs",
         "build/tools/test_stage_input_fingerprint.mjs",
-        "build/tools/test_failure_policy.mjs"
+        "build/tools/test_failure_policy.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/config/staleness_reconciliation.json",
       "tests": [
-        "build/tools/test_autopilot_supervisor.mjs"
+        "build/tools/test_autopilot_supervisor.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -763,7 +829,8 @@
       "path": "PRODUCTION_EXECUTION_BLUEPRINT.md",
       "tests": [
         "build/tools/test_execution_blueprint.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -776,7 +843,7 @@
         "build/tools/test_recovery_resume.mjs",
         "build/tools/test_s06_authoring.mjs"
       ]
-  },
+    },
     {
       "path": "build/tools/resume_episode.mjs",
       "tests": [
@@ -796,14 +863,16 @@
     {
       "path": "build/tools/CLAUDE.md",
       "tests": [
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/tools/verify_project_hardening.mjs",
       "tests": [
         "build/tools/test_engine_release_train.mjs",
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_hardening_harness.mjs"
       ]
     },
     {
@@ -847,7 +916,8 @@
     {
       "path": "build/config/hyperframes_registry_hashes.json",
       "tests": [
-        "build/tools/test_hyperframes_catalog.mjs"
+        "build/tools/test_hyperframes_catalog.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -894,7 +964,8 @@
       "path": "build/config/domain_strategies.json",
       "tests": [
         "build/tools/test_hyperframes_catalog.mjs",
-        "build/tools/test_creative_routing.mjs"
+        "build/tools/test_creative_routing.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -902,14 +973,16 @@
       "tests": [
         "build/tools/test_hyperframes_catalog.mjs",
         "build/tools/test_catalog_adopted_treatments.mjs",
-        "build/tools/test_creative_routing.mjs"
+        "build/tools/test_creative_routing.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
       "path": "build/config/treatment_registry.json",
       "tests": [
         "build/tools/test_treatment_registry.mjs",
-        "build/tools/test_treatment_fixture_render.mjs"
+        "build/tools/test_treatment_fixture_render.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -1036,7 +1109,8 @@
     {
       "path": "build/config/llm_routing.json",
       "tests": [
-        "build/tools/test_creative_routing.mjs"
+        "build/tools/test_creative_routing.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -1161,7 +1235,8 @@
       "path": "build/config/maintenance_policy.json",
       "tests": [
         "build/tools/test_maintenance.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_w82_leases.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -1285,7 +1360,8 @@
       "path": "build/tools/register_generated_image.mjs",
       "tests": [
         "build/tools/test_shared_rename_retry.mjs",
-        "build/tools/test_transparent_image_artifacts.mjs"
+        "build/tools/test_transparent_image_artifacts.mjs",
+        "build/tools/test_no_local_media_retention.mjs"
       ]
     },
     {
@@ -1377,7 +1453,8 @@
       "path": "build/tools/lib/generated_image_route_policy.mjs",
       "tests": [
         "build/tools/test_shared_rename_retry.mjs",
-        "build/tools/test_codex_image_route.mjs"
+        "build/tools/test_codex_image_route.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {
@@ -1491,6 +1568,457 @@
       "path": "plan/tools/preship_check.sh",
       "tests": [
         "build/tools/test_preship_test_requirement.mjs"
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "CLAUDE.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "PRODUCTION_MASTER.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "SCRIPT_RESEARCH_CONTRACT.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/CLAUDE.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "scripts/CLAUDE.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "videos/CLAUDE.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/rule_registry.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_rule_registry.mjs",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/secret_redaction.mjs",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/external_action_guard.mjs",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/narration_profile.mjs",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/spoken_text.mjs",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/invocation_log.mjs",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/llm_client.mjs",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/ADAPTIVE_CONTRACT.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/ARCHIVE_API_NOTES.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/CHANNELS.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/CHANNEL_LAUNCH_PLAYBOOK.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/DEFECT_LEDGER.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/NICHE_PRESETS.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/omniroute_free_lane_quota_research_2026-08-24.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/PARALLAX_CONTRACT.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/PROVIDER_API_NOTES.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/RETENTION_FEEDBACK.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "docs/SOT_CONTRACT.md",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/ambience_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/audio_event_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/codex_image_routing.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/creative_contract_defaults.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/credited_excerpt_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/designed_scene_kinds.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/disk_budget.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/documentary_sourcing_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/engine_gate.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/free_first_routing.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/generated_image_profile.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/image_treatment_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/legacy_data_contract.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/media_enhance_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/media_framing_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/media_library_roots.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/media_review_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/media_toolchain.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/music_scoring_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/narration_profile.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/narrative_intelligence.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/niche_media_semantics.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/omniroute_free_lane_sources.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/presenter_modes.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/provider_capabilities.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/provider_contracts.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/provider_docs_audit.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/provider_rate_limits.draft.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/provider_rate_limits.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/provider_registry.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/retention_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/review_gateway_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/s15_s30_release_qualification.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/section_sound_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/skill_freshness.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/skill_routing.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/sot_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/spatial_sources.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/spatial_visual_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/storyboard_intelligence.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/style_profile_registry.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/transition_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/transparent_image_artifact.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/treatment_qa_profiles.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/vo_master_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/worker_orchestration.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/config/youtube_transformative_policy.json",
+      "tests": [
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/build_delegation.mjs",
+      "tests": [
+        "build/tools/test_build_delegation.mjs",
+        "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_gemini_live_client.mjs",
+      "tests": [
+        "build/tools/test_gemini_live_client.mjs"
       ]
     }
   ],

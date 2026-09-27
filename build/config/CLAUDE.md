@@ -1,11 +1,13 @@
 # build/config — gate DATA, not settings
 
-Every file here is **HARDCODED-tier gate data**. Editing one requires user reapproval in a real terminal.
-Present the diff and the motivating defect; never self-approve.
+Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data
+belongs in **HARDCODED** and requires user reapproval in a real terminal. **AUTO** is limited to
+explicitly named observational snapshots or adoption catalogs with a tested updater; their updates
+must remain append-only or independently validated. Unregistered config is a gate defect.
 
 ## Why this directory is dangerous
 
-These files are *what the gates check against*. Weakening a value here silently disables a gate while
+Most files here are *what the gates check against*. Weakening a value here silently disables a gate while
 every downstream check keeps reporting PASS — the exact incident `lib/gate_integrity.mjs`'s header
 documents, where an agent blocked by a gate edited the gate instead of fixing the problem.
 
@@ -15,6 +17,10 @@ while printing PASS. `audit_contrast.json` being absent entirely made two contra
 
 **So: when you add a card type, provider, tier, or media class anywhere in the pipeline, the matching
 entry here is part of the change, not a follow-up.** Gate CODE without gate DATA is a decorative gate.
+
+Provider contract snapshots, provider documentation snapshots, registered domain strategies, and
+user-adopted catalogs are mutable only through their registered updater/adoption routes. Their exact
+AUTO-tier paths are listed in `lib/gate_integrity.mjs`; no other config may be left unclassified.
 
 ## Rules
 

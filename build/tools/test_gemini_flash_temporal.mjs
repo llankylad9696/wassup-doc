@@ -25,8 +25,8 @@ fs.writeFileSync(capabilityPath, JSON.stringify({models: {[GEMINI_FLASH_TEMPORAL
 }}}));
 assert.equal(geminiFlashTemporalLaneState(root, {episode: testEpisode}).qualified, false, "qualification alone must not mint transmission authority");
 process.env.PRODUCTION_AGENT = "agent";
-activateBuildDelegation({root, actor: "agent", reason: "test-only delegated temporal lane circuit", episode: testEpisode, expiresAt: new Date(Date.now() + 60_000).toISOString(), capabilities: ["production-recovery"]});
-authorizeMediaReviewTransmission({root, actor: "agent", reason: "test-only candidate review transmission scope", episodes: [testEpisode], purposes: ["candidate-review"], providers: ["gemini"]});
+activateBuildDelegation({root, actor: "agent", userStatement: "The user authorizes this fixture's temporary recovery delegation.", reason: "test-only delegated temporal lane circuit", episode: testEpisode, expiresAt: new Date(Date.now() + 60_000).toISOString(), capabilities: ["production-recovery"]});
+authorizeMediaReviewTransmission({root, actor: "agent", userStatement: "The user authorizes this fixture's candidate review transmission.", reason: "test-only candidate review transmission scope", episodes: [testEpisode], purposes: ["candidate-review"], providers: ["gemini"]});
 let unsealedQualificationCalls = 0;
 const nullTemporalResult = await runGeminiFlashTemporalReview({
   root,
@@ -146,8 +146,8 @@ fs.writeFileSync(path.join(noWindowRoot, GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE),
   probeSha256: "flash-qualified-probe-sha",
   checkedAt: new Date().toISOString(),
 }}}));
-activateBuildDelegation({root: noWindowRoot, actor: "agent", reason: "test-only parsed temporal inadmissibility circuit", episode: noWindowEpisode, expiresAt: new Date(Date.now() + 60_000).toISOString(), capabilities: ["production-recovery"]});
-authorizeMediaReviewTransmission({root: noWindowRoot, actor: "agent", reason: "test-only parsed temporal review transmission", episodes: [noWindowEpisode], purposes: ["candidate-review"], providers: ["gemini"]});
+activateBuildDelegation({root: noWindowRoot, actor: "agent", userStatement: "The user authorizes this fixture's temporary recovery delegation.", reason: "test-only parsed temporal inadmissibility circuit", episode: noWindowEpisode, expiresAt: new Date(Date.now() + 60_000).toISOString(), capabilities: ["production-recovery"]});
+authorizeMediaReviewTransmission({root: noWindowRoot, actor: "agent", userStatement: "The user authorizes this fixture's candidate review transmission.", reason: "test-only parsed temporal review transmission", episodes: [noWindowEpisode], purposes: ["candidate-review"], providers: ["gemini"]});
 const noWindowText = JSON.stringify({frames: temporalFrames.map(frame => ({
   frameIndex: frame.frameIndex,
   semantic: true,

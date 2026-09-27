@@ -350,6 +350,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_s06_authoring.mjs", // synthetic S06 authoring fixture identities are not production defaults
   "build/tools/test_failure_policy.mjs", // EP901 is a synthetic retry-policy fixture, never a live episode
   "build/tools/test_hyperframes_catalog.mjs", // EP900 is used only by the temporary catalog ranking/binding fixture
+  "build/tools/test_image_treatment.mjs", // EP900 is an isolated temporary image-treatment fixture with no production episode state
   "build/tools/test_entity_manifest_drift.mjs", // isolated .tmp transcript/beats fixture for cue-drift regression; no production episode state
   "build/tools/test_supervisor_probe_candidate.mjs", // isolated .tmp candidate-release/job fixture; no production episode state
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,

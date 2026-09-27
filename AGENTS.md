@@ -25,6 +25,22 @@ Routing (current, user decisions 2026-09-24..27): lanes are dispatched ONLY thro
 
 HARD RULE: token-lean Opus, in development and in video production (user, 2026-09-27: "this needs to be a hard rule going forward from here on out and anytime we work on this project" / "not just as we work on this project when we are producing actual videos as well"). Every Claude/Opus call the engine makes goes through `build/tools/lib/claude_local_client.mjs`, which launches the bundled `claude.exe` directly (no shell) with `CLAUDE_LEAN_ARGS`: no tools, `--strict-mcp-config`, empty `--setting-sources`, and a one-line `--system-prompt`. That cuts the default ~48k-token CLI context per call to ~2.6k and keeps prompt caching effective. Never add another Claude CLI launcher, never drop a lean flag, never use `--bare` (it disables subscription login); `test_architecture_regressions.mjs` enforces this. Build prompts with the stable instructions first and the per-episode data last, so repeat and repair calls reuse the cached prefix. Reuse an existing current artifact and repair only the failing parts rather than re-authoring the whole. The spend log records real input, including prompt-cache writes and reads. The director session follows the same spirit: delegate bulk work to Luna lanes and use Opus only for decisions and integration.
 
+HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. S10 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient episode storage when a stage needs them. S30 purges episode candidates, previews, strips, selected/generated assets, audio stems, slices, and intermediate renders while retaining the delivered final video and small JSON evidence. The stale-state sweeper applies the same purge to terminal or closed jobs. Never copy episode downloads into a durable library.
+
+HARD RULE: Spoken narration writes all numbers, dates, measurements, and percentages as spoken words; it contains no digits or numeric notation.
+HARD RULE: AI33 narration uses only the stable voiceId explicitly selected by the user, records selectionSource=user, uses en-GB, and never auto-selects a voice.
+HARD RULE: Generated images use only gpt-image-2.5-flare or gpt-image-2 on registered routes.
+HARD RULE: Never print or persist secret values; redact stage output, JSON writes, durable work-order state, and provider errors.
+HARD RULE: Never upload or publish to a platform or run git push.
+HARD RULE: Paid provider spend requires a current recorded task-route authorization and stays within the configured episode ceiling.
+HARD RULE: Every HyperFrames render invocation includes --gpu.
+HARD RULE: Engine code must never import from plan/.
+HARD RULE: Never hardcode an episode ID; resolve it from active episode identity.
+HARD RULE: Producer and reviewer identities must differ at every independent review gate.
+HARD RULE: Missing or malformed inputs fail closed; a gate must never skip an item and report PASS.
+HARD RULE: Never use shell:true outside the three audited, manually quoted .cmd shim wrappers.
+HARD RULE: Authority records store only verbatim user statements with a content hash; never infer or impersonate user intent.
+
 ## State and evidence rules
 
 - The control packet, job/work-order state, lease, stage journal, cursor, and hash-bound artifacts are durable state. Never hand-edit them to manufacture progress. A stage is complete only when its current run/input identity and evidence satisfy its real gate.

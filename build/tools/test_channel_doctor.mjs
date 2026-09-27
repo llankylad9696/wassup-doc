@@ -87,7 +87,7 @@ function fixture() {
     audience: {age_range: "adult", knowledge_level: "general", region: "US", language: "en-US", reading_speed: 145},
   };
   write(channel, "build/intelligence/channel_profile.json", profile);
-  write(channel, "build/config/narration_profile.json", {schemaVersion: 1, status: "locked", voiceId: "fixture-voice-01", voiceName: "Fixture Voice", language: "en-US"});
+  write(channel, "build/config/narration_profile.json", {schemaVersion: 1, status: "locked", voiceId: "fixture-voice-01", voiceName: "Fixture Voice", selectionSource: "user", language: "en-GB"});
   write(channel, "production/CHANNEL_PROFILE.md", "# Fixture Channel\nA synthetic channel profile used by an isolated doctor fixture.\n");
   write(channel, "production/AUDIENCE_STYLE.md", "# Audience\nClear language for adult general viewers.\n");
   write(channel, "production/BRAND_SYSTEM.md", "# Brand\nNavy, ivory, and warm gold; restrained documentary graphics.\n");
@@ -258,7 +258,7 @@ try {
   report = run(f);
   assert.equal(check(report, "S09", "narration-profile").status, "FAIL", "unlocked narration voice fails before creative stages");
   assert.match(check(report, "S09", "narration-profile").fix, /status to locked/);
-  write(f.channel, "build/config/narration_profile.json", {schemaVersion: 1, status: "locked", voiceId: "fixture-voice-01", language: "en-US"});
+  write(f.channel, "build/config/narration_profile.json", {schemaVersion: 1, status: "locked", voiceId: "fixture-voice-01", selectionSource: "user", language: "en-GB"});
 
   f.profile.channel_standards_file = "research/channels/missing/channel_standards.json";
   write(f.channel, "build/intelligence/channel_profile.json", f.profile);

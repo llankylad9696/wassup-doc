@@ -81,6 +81,8 @@ try{
   copy(path.join(process.cwd(),"build","config","domain_strategies.json"),"build/config/domain_strategies.json");
   copy(path.join(process.cwd(),"build","tools","lib","domain_strategy.mjs"),"build/tools/lib/domain_strategy.mjs");
   copy(path.join(process.cwd(),"build","tools","lib","files.mjs"),"build/tools/lib/files.mjs");
+  copy(path.join(process.cwd(),"build","tools","lib","secret_redaction.mjs"),"build/tools/lib/secret_redaction.mjs");
+  copy(path.join(process.cwd(),"build","tools","lib","env.mjs"),"build/tools/lib/env.mjs");
   const researcherFile=copy(path.join(process.cwd(),"build","tools","research_evidence_generic.mjs"),"build/tools/research_evidence_generic.mjs");
   const standards=JSON.parse(fs.readFileSync(standardsFile,"utf8"));
   standards.channel.channelId=sourceProfile.channel_id;

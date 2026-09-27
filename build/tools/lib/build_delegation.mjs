@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {validateProtectedValidationEvidence} from "../protected_validation_evidence.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
 
 const STATE_RELATIVE = "build/runtime/build_delegation.json";
 export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
@@ -50,6 +51,14 @@ const sha = value => crypto.createHash("sha256").update(typeof value === "string
 const isoNow = () => new Date().toISOString();
 const normalizeCapabilities = (values = []) => [...new Set(values.map(value => String(value || "").trim().toLowerCase()).filter(Boolean))].sort();
 
+function userStatementBinding(value) {
+  if (typeof value !== "string" || !value.trim() || value !== value.trim())
+    throw new Error("user authority requires the exact, unmodified user statement");
+  if (redactSecretText(value) !== value)
+    throw new Error("user authority statement contains credential material and cannot be recorded");
+  return {userStatement: value, userStatementSha256: sha(value)};
+}
+
 export function validateDelegatedValidationEvidence(evidence, commit, {protectedFiles = null, engineTreeHash = null} = {}) {
   if (!/^[0-9a-f]{40}$/i.test(String(commit || ""))) throw new Error("delegated gate target requires a full committed HEAD hash");
   const expectedTree = engineTreeHash || computeEngineTreeHash(process.cwd(), "HEAD").hash;
@@ -59,7 +68,7 @@ export function validateDelegatedValidationEvidence(evidence, commit, {protected
 function atomicWrite(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.writeFileSync(temp, `${JSON.stringify(redactPersistedSecrets(value), null, 2)}\n`);
   renameWithRetry(temp, file, {removeSourceOnFailure: true});
 }
 
@@ -95,6 +104,9 @@ function validateState(raw) {
   if (raw.schemaVersion !== 1) throw new Error(`unsupported build delegation schema ${raw.schemaVersion}`);
   if (!raw.delegationId || raw.authorizedBy !== "user" || raw.authority !== "delegated-by-user")
     throw new Error("build delegation state lacks explicit user delegation provenance");
+  const statement = userStatementBinding(raw.userStatement);
+  if (raw.userStatementSha256 !== statement.userStatementSha256)
+    throw new Error("build delegation user statement hash does not match its verbatim text");
   if (!["active", "revoked", "expired"].includes(raw.status)) throw new Error("build delegation state has an invalid status");
   if (!Array.isArray(raw.approvals)) throw new Error("build delegation approvals must be an array");
   if (raw.capabilities !== undefined && !Array.isArray(raw.capabilities)) throw new Error("build delegation capabilities must be an array");
@@ -152,6 +164,7 @@ export function authorizeMediaReviewTransmission({
   root = process.cwd(),
   actor = process.env.PRODUCTION_AGENT || "",
   authorizedBy = "user",
+  userStatement,
   reason,
   episodes = [],
   purposes = [],
@@ -159,6 +172,7 @@ export function authorizeMediaReviewTransmission({
 } = {}) {
   if (String(actor).toLowerCase() !== "agent") throw new Error("media-review transmission delegation must be recorded by the delegated agent");
   if (authorizedBy !== "user") throw new Error("media-review transmission delegation requires explicit user authorization");
+  const userStatementEvidence = userStatementBinding(userStatement);
   if (String(reason || "").trim().length < 20) throw new Error("media-review transmission reason must be substantive (>=20 chars)");
   const episodeScope = normalizeList(episodes).map(value => value.toUpperCase());
   const allowedPurposes = normalizeList(purposes);
@@ -176,6 +190,7 @@ export function authorizeMediaReviewTransmission({
       actor: "agent",
       authority: "delegated-by-user",
       authorizedBy: "user",
+      ...userStatementEvidence,
       delegationId: state.delegationId,
       authorizedAt: isoNow(),
       reason: String(reason).trim(),
@@ -197,6 +212,9 @@ export function mediaReviewTransmissionAuthority(root = process.cwd(), {episode,
   const state = activeState(root);
   const authorization = state?.mediaReviewTransmission;
   if (!authorization?.enabled || authorization.delegationId !== state.delegationId || authorization.authority !== "delegated-by-user") return null;
+  try {
+    if (authorization.userStatementSha256 !== userStatementBinding(authorization.userStatement).userStatementSha256) return null;
+  } catch { return null; }
   const normalizedEpisode = String(episode || "").trim().toUpperCase();
   const normalizedPurpose = String(purpose || "").trim().toLowerCase();
   const normalizedProvider = String(provider || "").trim().toLowerCase();
@@ -246,6 +264,7 @@ export function activateBuildDelegation({
   root = process.cwd(),
   actor = process.env.PRODUCTION_AGENT || "",
   authorizedBy = "user",
+  userStatement,
   reason,
   episode = null,
   expiresAt = null,
@@ -254,6 +273,7 @@ export function activateBuildDelegation({
 } = {}) {
   if (String(actor).toLowerCase() !== "agent") throw new Error("activation must be performed by the delegated agent, never as user");
   if (authorizedBy !== "user") throw new Error("build delegation requires explicit user authorization");
+  const userStatementEvidence = userStatementBinding(userStatement);
   if (String(reason || "").trim().length < 20) throw new Error("build delegation reason must be substantive (>=20 chars)");
   const normalizedCapabilities = normalizeCapabilities(capabilities);
   if (!normalizedCapabilities.length) throw new Error("build delegation requires explicit capability scope");
@@ -268,6 +288,7 @@ export function activateBuildDelegation({
       status: "active",
       authority: "delegated-by-user",
       authorizedBy,
+      ...userStatementEvidence,
       delegationId: `build-${crypto.randomUUID()}`,
       authorizedAt: now,
       activatedAt: now,

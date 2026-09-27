@@ -883,6 +883,10 @@
     {
       "path": "build/tools/qualify_opencode_workers.mjs",
       "reason": "worker qualification transport/admissibility enums are diagnostic outputs, not supervisor stage failures"
+    },
+    {
+      "path": "plan/tools/shadow_run.mjs",
+      "reason": "The shadow runner reads stage classifications only to include them in diagnostic failure details; it does not emit job failure classifications."
     }
   ],
   "auditSources": [

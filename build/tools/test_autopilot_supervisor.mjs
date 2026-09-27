@@ -1331,11 +1331,15 @@ const stage=id=>({id,unattended:{safe:true},stageRunnerName:id,name:id});
 const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"production/jobs",id,"job.json"),"utf8"));
 {
   const r = proofRoot();
+  const mediaAuthorityStatement = "The user authorizes this fixture's S15 transmission scope.";
+  const mediaAuthorityHash = crypto.createHash("sha256").update(mediaAuthorityStatement).digest("hex");
   const delegation = {
     schemaVersion: 1,
     status: "active",
     authority: "delegated-by-user",
     authorizedBy: "user",
+    userStatement: mediaAuthorityStatement,
+    userStatementSha256: mediaAuthorityHash,
     delegationId: "build-s15-transmission-fixture",
     capabilities: [],
     approvals: [],
@@ -1344,6 +1348,8 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
       enabled: true,
       authority: "delegated-by-user",
       authorizedBy: "user",
+      userStatement: mediaAuthorityStatement,
+      userStatementSha256: mediaAuthorityHash,
       delegationId: "build-s15-transmission-fixture",
       episodeScope: ["EP742"],
       allowedPurposes: ["candidate-review"],
@@ -1453,7 +1459,19 @@ assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identitie
   writeAt(r, "assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP742", batchHash: "terminal-batch", gaps: [{name: "beat_one", source: "review-quality", reason: "semantic residual"}]});
   writeAt(r, "assets/history/_review/typed_review_gap_recovery.json", {schemaVersion: 1, episode: "EP742", batchHash: "terminal-batch", queues: {semantic: [{name: "beat_one"}]}});
   writeAt(r, "assets/history/_review/frontier_expansion.json", {schemaVersion: 1, episode: "EP742", batchHash: "terminal-batch", pairs: []});
-  writeAt(r, "build/runtime/build_delegation.json", {schemaVersion: 1, status: "active", authority: "delegated-by-user", authorizedBy: "user", delegationId: "terminal-frontier-fixture", capabilities: [], approvals: [], mediaReviewTransmission: {schemaVersion: 1, enabled: true, authority: "delegated-by-user", authorizedBy: "user", delegationId: "terminal-frontier-fixture", episodeScope: ["EP742"], allowedPurposes: ["candidate-review"], allowedProviders: ["gemini"]}});
+  const mediaAuthorityStatement = "The user authorizes this terminal-frontier transmission fixture.";
+  const mediaAuthorityHash = crypto.createHash("sha256").update(mediaAuthorityStatement).digest("hex");
+  writeAt(r, "build/runtime/build_delegation.json", {
+    schemaVersion: 1, status: "active", authority: "delegated-by-user", authorizedBy: "user",
+    userStatement: mediaAuthorityStatement, userStatementSha256: mediaAuthorityHash,
+    delegationId: "terminal-frontier-fixture", capabilities: [], approvals: [],
+    mediaReviewTransmission: {
+      schemaVersion: 1, enabled: true, authority: "delegated-by-user", authorizedBy: "user",
+      userStatement: mediaAuthorityStatement, userStatementSha256: mediaAuthorityHash,
+      delegationId: "terminal-frontier-fixture", episodeScope: ["EP742"],
+      allowedPurposes: ["candidate-review"], allowedProviders: ["gemini"],
+    },
+  });
   const job = jobAt(r, "terminal-cursor-projection");
   job.state = {
     status: "claimed",

@@ -7,6 +7,18 @@
     "renderBytesPerSecond": 2097152,
     "assemblyOverheadFactor": 1.1
   },
+  "smallAssetPersistence": {
+    "maxFileBytes": 5242880,
+    "maxTotalBytes": 104857600,
+    "allowedClasses": {
+      "sfx": ["audio"],
+      "stinger": ["audio"],
+      "ambience": ["audio"],
+      "small-asset": ["audio", "image", "video", "document", "model3d"]
+    },
+    "externalManifestPaths": ["production/OWNED_SFX_LIBRARY.json"],
+    "libraryPath": "build/media_library/small-assets"
+  },
   "ledgerPath": "build/disk_budget_ledger.jsonl",
   "completedJobsRoot": "production/completed",
   "classPolicies": {
@@ -15,15 +27,15 @@
     "unknown": { "action": "retain", "reason": "unclassified paths require explicit review" },
     "evidence": { "action": "retain", "reason": "small JSON manifests, hashes, attestations, ledgers and text" },
     "transient-candidate": { "action": "evict", "lifetime": "after-review-verdict" },
-    "selected-asset": { "action": "evict", "lifetime": "after-S28-verification" },
+    "selected-asset": { "action": "evict", "lifetime": "at-S30-close" },
     "render-intermediate": { "action": "evict", "lifetime": "after-consuming-stage" },
-    "deliverable": { "action": "retain", "lifetime": "until-S30-upload", "retainFinalUntilUpload": true }
+    "deliverable": { "action": "retain", "lifetime": "final-video-only", "retainFinalUntilUpload": true }
   },
   "lifetimePolicies": {
     "transient-candidate": { "evictAfter": "review-verdict", "recipeRequiredForLiveJournal": true },
-    "selected-asset": { "evictAfter": "S28-verification", "recipeRequiredForLiveJournal": true },
+    "selected-asset": { "evictAfter": "S30-close", "recipeRequiredForLiveJournal": true },
     "render-intermediate": { "evictAfter": "consuming-stage", "recipeRequiredForLiveJournal": false },
-    "deliverable": { "evictAfter": "S30-upload", "retainFinalUntilUpload": true },
+    "deliverable": { "evictAfter": null, "retainFinalUntilUpload": true },
     "evidence": { "evictAfter": null },
     "canonical": { "evictAfter": null },
     "unknown": { "evictAfter": null },
@@ -47,6 +59,7 @@
     "assets/history/_review/provider-cache",
     "assets/history/_review/provider_cache",
     "build/runtime/media-cache",
+    "build/runtime/episode-media",
     "build/runtime/provider-cache",
     "build/runtime/provider_cache",
     "build/runtime/search-cache",
@@ -89,11 +102,17 @@
   ],
   "transientCandidatePathPatterns": [
     "(^|[/\\\\])assets/history/_review/(?:media|previews?|strips|contact[-_]sheets?|waveforms|provider[-_]cache|provider_cache)(?:[/\\\\]|$)",
+    "(^|[/\\\\])assets/audio/(?:music|sfx)/_review(?:[/\\\\]|$)",
     "(^|[/\\\\])build/runtime/(?:media-cache|provider-cache|provider_cache|search-cache|search_cache)(?:[/\\\\]|$)",
+    "(^|[/\\\\])build/runtime/episode-media/EP[0-9]{3}/review(?:[/\\\\]|$)",
     "(^|[/\\\\])(?:tmp|\\.tmp)(?:[/\\\\]|$)"
   ],
   "selectedAssetPathPatterns": [
     "(^|[/\\\\])assets/history/(?:selected|applied)(?:[/\\\\]|$)",
+    "(^|[/\\\\])build/runtime/episode-media/EP[0-9]{3}/(?:selected|generated|audio)(?:[/\\\\]|$)",
+    "(^|[/\\\\])build/task_cache/generated_images/EP[0-9]{3}_[^/\\\\]+\\.(?:png|jpe?g|webp)$",
+    "(^|[/\\\\])assets/generated/images/EP[0-9]{3}_[^/\\\\]+\\.(?:png|jpe?g|webp)$",
+    "(^|[/\\\\])assets/audio/(?:music|sfx)/[^/_][^/\\\\]*\\.(?:mp3|wav|ogg|m4a|aac|flac)$",
     "(^|[/\\\\])assets/history/[^/\\\\]+\\.(?:mp3|wav|ogg|m4a|mp4|mov|webm|jpg|jpeg|png|webp|glb|gltf)$"
   ],
   "renderIntermediatePathPatterns": [
@@ -102,7 +121,6 @@
     "(^|[/\\\\])assets/audio/(?:music|sfx|narration)/(?:_review/)?(?:candidates|stems|materialized)(?:[/\\\\]|$)"
   ],
   "deliverablePathPatterns": [
-    "(^|[/\\\\])videos/EP[0-9]{3}/EP[0-9]{3}_FINAL\\.(?:mp4|mov|mkv)$",
-    "(^|[/\\\\])videos/EP[0-9]{3}/.*(?:thumbnail|thumb)\\.(?:jpg|jpeg|png|webp)$"
+    "(^|[/\\\\])videos/EP[0-9]{3}/EP[0-9]{3}_FINAL\\.(?:mp4|mov|mkv)$"
   ]
 }

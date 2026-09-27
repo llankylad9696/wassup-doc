@@ -7,6 +7,7 @@ import {flagValue, readJson, writeJson, safeName, timestamp} from "./lib/files.m
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {assertSpokenTextAllowed} from "./lib/spoken_text.mjs";
+import {requireAi33NarrationProfile} from "./lib/narration_profile.mjs";
 
 const ROOT=process.cwd();
 const args=process.argv.slice(2);const value=name=>flagValue(args,name);
@@ -18,11 +19,10 @@ if(args.includes("--list-voices")) {
   console.log(JSON.stringify(list,null,2));process.exit(0);
 }
 requireProductionReady(ROOT,"full");
-const profile=readJson(path.join(ROOT,"build","config","narration_profile.json"));
+const profile=requireAi33NarrationProfile(readJson(path.join(ROOT,"build","config","narration_profile.json")));
 const adaptiveContract=loadPersistedAdaptiveContract(ROOT);
 const spokenLocale=profile.locale||profile.language||"en-US";
 const spokenAbbreviations=profile.spokenTextAbbreviations||profile.spokenText?.abbreviations;
-if(profile.status!=="locked"||!profile.voiceId) throw new Error("Narration profile is not locked. List voices, let the user select once, then set status=locked.");
 const scriptArg=value("--script"), dialogueArg=value("--dialogue");
 if(!scriptArg&&!dialogueArg) throw new Error("Usage: npm.cmd run tts -- --script scripts/EP001/narration.txt --out assets/audio/narration/EP001.mp3 OR --dialogue dialogue.json");
 const out=path.resolve(ROOT,value("--out")||path.join("assets","audio","narration",`${safeName(value("--episode")||"narration")}.mp3`));

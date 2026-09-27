@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -43,12 +44,16 @@ try {
     delegationId: "test-delegation",
     authorizedBy: "user",
     authority: "delegated-by-user",
+    userStatement: "The user authorizes this Gemini live-client fixture transmission.",
+    userStatementSha256: crypto.createHash("sha256").update("The user authorizes this Gemini live-client fixture transmission.").digest("hex"),
     status: "active",
     approvals: [],
     mediaReviewTransmission: {
       enabled: true,
       delegationId: "test-delegation",
       authority: "delegated-by-user",
+      userStatement: "The user authorizes this Gemini live-client fixture transmission.",
+      userStatementSha256: crypto.createHash("sha256").update("The user authorizes this Gemini live-client fixture transmission.").digest("hex"),
       episodeScope: ["FIXTURE-EPISODE"],
       allowedPurposes: ["candidate-review"],
       allowedProviders: ["gemini"],

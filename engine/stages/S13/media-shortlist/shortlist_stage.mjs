@@ -1,15 +1,16 @@
 import { STAGE_STATUS } from "../../../contracts/stage_contract.mjs";
 import { blocked, digest, result } from "../../S08/media-provider-preflight/media_common.mjs";
+import { allocationsFromMediaPlan } from "../../shared/media_plan_allocations.mjs";
 import { SHORTLIST_SCHEMA_VERSION, validateShortlistInput } from "./shortlist_contract.mjs";
 
-function allocationsOf(plan) { return plan?.plan?.allocations ?? plan?.allocations ?? []; }
 function candidatesOf(batch) { return batch?.batch?.candidates ?? batch?.candidates ?? []; }
 
 /** Deterministically solve the supplied candidate/allocation relation; no model or provider calls. */
 export function runMediaShortlist(input = {}) {
   const shape = validateShortlistInput(input);
   if (!shape.valid) return blocked("S13", input, "invalid_input", shape.errors);
-  const allocations = allocationsOf(input.plan);
+  const { allocations, errors: planErrors } = allocationsFromMediaPlan(input.plan);
+  if (planErrors.length > 0) return blocked("S13", input, "invalid_media_plan", planErrors);
   const candidates = candidatesOf(input.candidates);
   const byAllocation = new Map((input.assignmentHints ?? []).map((hint) => [hint.allocationId, hint.candidateId]));
   const used = new Set();
@@ -29,4 +30,3 @@ export function runMediaShortlist(input = {}) {
 }
 
 export const executeMediaShortlist = runMediaShortlist;
-

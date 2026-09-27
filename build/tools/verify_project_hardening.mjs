@@ -53,6 +53,8 @@ const CRITICAL = [
   "test_render_input.mjs",
   "test_render_output_contract.mjs",
   "test_zero_touch_delivery.mjs",
+  "test_no_local_media_retention.mjs",
+  "test_sfx_library.mjs",
   "test_local_vision.mjs",
   "test_local_vision_model_acquisition.mjs",
   "test_clip_use_decision.mjs",

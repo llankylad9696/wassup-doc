@@ -5,6 +5,7 @@ import { runWorkerDag } from "./worker_scheduler.mjs";
 import { selectFreeFirstRoute } from "./free_first_router.mjs";
 import { jobWorkOrderFile } from "./job_store.mjs";
 import {writeJson} from "./files.mjs";
+import {redactSecretText} from "./secret_redaction.mjs";
 
 export const WORK_ORDER_SCHEMA_VERSION = 1;
 export const WorkOrderState = Object.freeze({
@@ -34,7 +35,7 @@ const redact = (value, key = "") => {
   if (Array.isArray(value)) return value.map(item => redact(item));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, redact(item, name)]));
   if (typeof value !== "string") return value;
-  return value.replace(/((?:api[_-]?key|access[_-]?token|authorization|bearer|cookie|password|secret)\s*[=:]\s*)([^\s,;]+)/gi, "$1[REDACTED]")
+  return redactSecretText(value).replace(/((?:api[_-]?key|access[_-]?token|authorization|bearer|cookie|password|secret)\s*[=:]\s*)([^\s,;]+)/gi, "$1[REDACTED]")
     .replace(/\b(?:sk|key|token|secret)[_-][A-Za-z0-9._~-]{12,}\b/gi, "[REDACTED]");
 };
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");

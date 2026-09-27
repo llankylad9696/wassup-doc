@@ -93,6 +93,7 @@ import { validateMusicTimeline } from "./lib/audio_timeline.mjs";
 import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { auditAdaptiveStoryboard, scorecardFloorsForBeat } from "./lib/adaptive_contract.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
+import { validateImageTreatmentBinding } from "./lib/image_treatment.mjs";
 verifyGateIntegrity("storyboard.mjs");
 
 const ROOT = process.cwd();
@@ -393,6 +394,7 @@ function validateBeats(doc, stage) {
       else if (stage === "final" && !fs.existsSync(path.join(ROOT, m.foregroundFile)))
         errs.push(`${label}: parallax-2.5d foregroundFile is missing: ${m.foregroundFile}`);
     }
+    errs.push(...validateImageTreatmentBinding({root: ROOT, episode: doc.episode, media: m}).map(message => `${label}: ${message}`));
     if (m.motionTreatment === "collage-build") {
       const entries = Array.isArray(m.collageFiles) ? m.collageFiles : [];
       const files = entries.map(x => x && typeof x === "object" ? x.file : null);

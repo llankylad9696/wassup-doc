@@ -8,6 +8,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
 import {rootDeclarations, assetRole, roleServesItem} from "./lib/media_role.mjs";
 import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
+import {loadIndex, metadataInventory} from "./media_library.mjs";
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
 const value = flag => {
@@ -86,15 +87,15 @@ const searchedRoots = [];
 for (const declaration of declarations) { const root = inside(declaration.path); searchedRoots.push({root: path.relative(ROOT, root), exists: fs.existsSync(root), role: declaration.role}); walk(root); }
 
 const inventory = [];
-const libraryRecords = fs.existsSync(LIBRARY_INDEX)
-  ? readSharedJson(LIBRARY_INDEX)
-  : {entries: []};
+const libraryRecords = fs.existsSync(LIBRARY_INDEX) ? loadIndex() : {entries: []};
 if (!libraryRecords || !Array.isArray(libraryRecords.entries)) throw new Error("media library index entries must be an array");
+const metadataLibrary = metadataInventory(libraryRecords);
 const recordsBySha = new Map();
 const recordsByPath = new Map();
 for (const record of libraryRecords.entries) {
   if (!record || typeof record !== "object") continue;
   if (typeof record.fileSha256 === "string") recordsBySha.set(record.fileSha256.toLowerCase(), record);
+  if (typeof record.sourceSha256 === "string") recordsBySha.set(record.sourceSha256.toLowerCase(), record);
   if (typeof record.localFile === "string" && record.localFile.trim()) recordsByPath.set(normalizeRelative(record.localFile), record);
 }
 const creditedManifestAssets = fs.existsSync(CREDITED_MANIFEST) ? readSharedJson(CREDITED_MANIFEST).assets : undefined;
@@ -115,6 +116,7 @@ for (const file of files.sort()) {
     recordUrl: record.recordUrl ?? null,
     license: record.license ?? null,
     rightsStatus: record.rightsStatus ?? null,
+    rightsEvidence: record.rightsEvidence ?? null,
     rawRights: record.rawRights ?? null,
     attribution: record.attribution ?? null,
   } : null;
@@ -178,6 +180,7 @@ const document = {
   producerRunId: runId,
   searchedRoots,
   files: inventory,
+  metadataLibrary,
   items: Object.fromEntries(items.map(item => [item.name, {
     beatId: item.beatId,
     allocationId: item.allocationId,
@@ -191,9 +194,9 @@ const document = {
   }])),
   generatedAt: new Date().toISOString(),
 };
-document.batchHash = hash({schemaVersion: document.schemaVersion, episode: document.episode, planSha256: document.planSha256, configSha256: document.configSha256, producerAgent: document.producerAgent, producerRunId: document.producerRunId, searchedRoots: document.searchedRoots, files: document.files, items: document.items});
+document.batchHash = hash({schemaVersion: document.schemaVersion, episode: document.episode, planSha256: document.planSha256, configSha256: document.configSha256, producerAgent: document.producerAgent, producerRunId: document.producerRunId, searchedRoots: document.searchedRoots, files: document.files, metadataLibrary: document.metadataLibrary, items: document.items});
 fs.mkdirSync(path.dirname(OUT), {recursive: true});
 const temporary = `${OUT}.${process.pid}.tmp`;
 fs.writeFileSync(temporary, `${JSON.stringify(document, null, 2)}\n`, {flag: "wx"});
 renameWithRetry(temporary, OUT, {removeSourceOnFailure: true});
-console.log(`OWNED LIBRARY INVENTORY: ${inventory.length} media files across ${searchedRoots.length} configured roots -> ${path.relative(ROOT, OUT)}`);
+console.log(`OWNED LIBRARY INVENTORY: ${inventory.length} owned-root files plus ${metadataLibrary.length} metadata recipes across ${searchedRoots.length} configured roots -> ${path.relative(ROOT, OUT)}`);

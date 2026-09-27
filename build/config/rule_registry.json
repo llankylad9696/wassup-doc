@@ -1,0 +1,2229 @@
+{
+  "schemaVersion": 1,
+  "sourcesAudited": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "PRODUCTION_EXECUTION_BLUEPRINT.md",
+    "PRODUCTION_MASTER.md",
+    "SCRIPT_RESEARCH_CONTRACT.md",
+    "build/config/CLAUDE.md",
+    "build/tools/CLAUDE.md",
+    "docs/ADAPTIVE_CONTRACT.md",
+    "docs/ARCHIVE_API_NOTES.md",
+    "docs/CHANNELS.md",
+    "docs/CHANNEL_LAUNCH_PLAYBOOK.md",
+    "docs/DEFECT_LEDGER.md",
+    "docs/NICHE_PRESETS.md",
+    "docs/PARALLAX_CONTRACT.md",
+    "docs/PROVIDER_API_NOTES.md",
+    "docs/RETENTION_FEEDBACK.md",
+    "docs/SOT_CONTRACT.md",
+    "docs/omniroute_free_lane_quota_research_2026-08-24.md",
+    "scripts/CLAUDE.md",
+    "videos/CLAUDE.md"
+  ],
+  "configCoverage": [
+    {
+      "file": "build/config/affected_tests.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/ambience_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/audio_event_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/autonomous_recovery.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/channel_doctor_checks.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/codex_image_routing.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/creative_contract_defaults.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/credited_excerpt_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/designed_scene_kinds.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/disk_budget.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/documentary_sourcing_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/domain_strategies.json",
+      "tier": "AUTO"
+    },
+    {
+      "file": "build/config/engine_gate.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/engine_release_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/engine_tree_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/failure_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/free_first_routing.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/generated_image_profile.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/hyperframes_catalog_adopted.json",
+      "tier": "AUTO"
+    },
+    {
+      "file": "build/config/hyperframes_registry_hashes.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/image_treatment_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/legacy_data_contract.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/llm_routing.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/maintenance_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/media_enhance_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/media_framing_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/media_library_roots.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/media_review_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/media_toolchain.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/music_scoring_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/narration_profile.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/narrative_intelligence.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/niche_media_semantics.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/omniroute_free_lane_sources.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/presenter_modes.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/provider_capabilities.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/provider_contracts.json",
+      "tier": "AUTO"
+    },
+    {
+      "file": "build/config/provider_docs_audit.json",
+      "tier": "AUTO"
+    },
+    {
+      "file": "build/config/provider_rate_limits.draft.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/provider_rate_limits.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/provider_registry.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/retention_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/review_gateway_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/rule_registry.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/s15_s30_release_qualification.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/section_sound_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/skill_freshness.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/skill_routing.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/sot_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/spatial_sources.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/spatial_visual_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/staleness_reconciliation.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/storyboard_intelligence.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/style_profile_registry.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/transition_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/transparent_image_artifact.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/treatment_qa_profiles.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/treatment_registry.json",
+      "tier": "AUTO"
+    },
+    {
+      "file": "build/config/vo_master_policy.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/worker_orchestration.json",
+      "tier": "HARDCODED"
+    },
+    {
+      "file": "build/config/youtube_transformative_policy.json",
+      "tier": "HARDCODED"
+    }
+  ],
+  "rules": [
+    {
+      "id": "token-lean-opus",
+      "statement": "token-lean Opus, in development and in video production (user, 2026-09-27: \"this needs to be a hard rule going forward from here on out and anytime we work on this project\" / \"not just as we work on this project when we are producing actual videos as well\"). Every Claude/Opus call the engine makes goes through `build/tools/lib/claude_local_client.mjs`, which launches the bundled `claude.exe` directly (no shell) with `CLAUDE_LEAN_ARGS`: no tools, `--strict-mcp-config`, empty `--setting-sources`, and a one-line `--system-prompt`. That cuts the default ~48k-token CLI context per call to ~2.6k and keeps prompt caching effective. Never add another Claude CLI launcher, never drop a lean flag, never use `--bare` (it disables subscription login); `test_architecture_regressions.mjs` enforces this. Build prompts with the stable instructions first and the per-episode data last, so repeat and repair calls reuse the cached prefix. Reuse an existing current artifact and repair only the failing parts rather than re-authoring the whole. The spend log records real input, including prompt-cache writes and reads. The director session follows the same spirit: delegate bulk work to Luna lanes and use Opus only for decisions and integration.",
+      "source": "AGENTS.md: HARD RULE: token-lean Opus, in development and in video production (user, 2026-09-27: \"this needs to be a hard rule going forward from here on out and anytime we work on this project\" / \"not just as we work on this project when we are producing actual videos as well\"). Every Claude/Opus call the engine makes goes through `build/tools/lib/claude_local_client.mjs`, which launches the bundled `claude.exe` directly (no shell) with `CLAUDE_LEAN_ARGS`: no tools, `--strict-mcp-config`, empty `--setting-sources`, and a one-line `--system-prompt`. That cuts the default ~48k-token CLI context per call to ~2.6k and keeps prompt caching effective. Never add another Claude CLI launcher, never drop a lean flag, never use `--bare` (it disables subscription login); `test_architecture_regressions.mjs` enforces this. Build prompts with the stable instructions first and the per-episode data last, so repeat and repair calls reuse the cached prefix. Reuse an existing current artifact and repair only the failing parts rather than re-authoring the whole. The spend log records real input, including prompt-cache writes and reads. The director session follows the same spirit: delegate bulk work to Luna lanes and use Opus only for decisions and integration.",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/claude_local_client.mjs",
+          "symbol": "CLAUDE_LEAN_ARGS"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_architecture_regressions.mjs",
+          "symbol": "--strict-mcp-config"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "spoken-narration-words",
+      "statement": "Spoken narration writes all numbers, dates, measurements, and percentages as spoken words; it contains no digits or numeric notation.",
+      "source": "AGENTS.md: HARD RULE: Spoken narration writes all numbers, dates, measurements, and percentages as spoken words; it contains no digits or numeric notation.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/spoken_text.mjs",
+          "symbol": "validateSpokenText"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_spoken_text.mjs",
+          "symbol": "validateSpokenText"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "ai33-user-selected-voice",
+      "statement": "AI33 narration uses only the stable voiceId explicitly selected by the user, records selectionSource=user, uses en-GB, and never auto-selects a voice.",
+      "source": "AGENTS.md: HARD RULE: AI33 narration uses only the stable voiceId explicitly selected by the user, records selectionSource=user, uses en-GB, and never auto-selects a voice.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/narration_profile.mjs",
+          "symbol": "validateAi33NarrationProfile"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "spokenNotationAndUserVoiceCases"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "approved-image-models-only",
+      "statement": "Generated images use only gpt-image-2.5-flare or gpt-image-2 on registered routes.",
+      "source": "AGENTS.md: HARD RULE: Generated images use only gpt-image-2.5-flare or gpt-image-2 on registered routes.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/generated_image_route_policy.mjs",
+          "symbol": "APPROVED_IMAGE_MODELS"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_codex_image_route.mjs",
+          "symbol": "assertApprovedImageRoute"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "secret-redaction-all-sinks",
+      "statement": "Never print or persist secret values; redact stage output, JSON writes, durable work-order state, and provider errors.",
+      "source": "AGENTS.md: HARD RULE: Never print or persist secret values; redact stage output, JSON writes, durable work-order state, and provider errors.",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/stage_runner.mjs",
+          "symbol": "forwardSafeOutput"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/files.mjs",
+          "symbol": "redactPersistedSecrets"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/secret_redaction.mjs",
+          "symbol": "dotenvSecretValues"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/work_orders.mjs",
+          "symbol": "redactSecretText(value)"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/stage_journal.mjs",
+          "symbol": "redactPersistedSecrets(journal)"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/invocation_log.mjs",
+          "symbol": "redactPersistedSecrets(metadata)"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/build_delegation.mjs",
+          "symbol": "redactPersistedSecrets(value)"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/llm_client.mjs",
+          "symbol": "redactSecretText"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "secretRedactionCases"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "no-external-publication-or-push",
+      "statement": "Never upload or publish to a platform or run git push.",
+      "source": "AGENTS.md: HARD RULE: Never upload or publish to a platform or run git push.",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/lib/external_action_guard.mjs",
+          "symbol": "assertNoExternalPublication"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/stage_runner.mjs",
+          "symbol": "assertNoExternalPublication"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "externalPublicationGuardCases"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "paid-spend-authorized-and-capped",
+      "statement": "Paid provider spend requires a current recorded task-route authorization and stays within the configured episode ceiling.",
+      "source": "AGENTS.md: HARD RULE: Paid provider spend requires a current recorded task-route authorization and stays within the configured episode ceiling.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/llm_client.mjs",
+          "symbol": "episodeSpendTotal"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/llm_client.mjs",
+          "symbol": "creativeCallsUsed"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_llm_cost.mjs",
+          "symbol": "authorization denial does not create a spend receipt"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "hyperframes-render-gpu",
+      "statement": "Every HyperFrames render invocation includes --gpu.",
+      "source": "AGENTS.md: HARD RULE: Every HyperFrames render invocation includes --gpu.",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/render_chapter.mjs",
+          "symbol": "--gpu"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_hyperframes_binaries.mjs",
+          "symbol": "--gpu"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "engine-no-plan-imports",
+      "statement": "Engine code must never import from plan/.",
+      "source": "AGENTS.md: HARD RULE: Engine code must never import from plan/.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/test_architecture_regressions.mjs",
+          "symbol": "engine code must not import from plan/tools"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_architecture_regressions.mjs",
+          "symbol": "plan/tools"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "episode-id-from-live-authority",
+      "statement": "Never hardcode an episode ID; resolve it from active episode identity.",
+      "source": "AGENTS.md: HARD RULE: Never hardcode an episode ID; resolve it from active episode identity.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/stage_runner.mjs",
+          "symbol": "episodeFrom"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_execution_blueprint.mjs",
+          "symbol": "EP###"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "independent-producer-reviewer",
+      "statement": "Producer and reviewer identities must differ at every independent review gate.",
+      "source": "AGENTS.md: HARD RULE: Producer and reviewer identities must differ at every independent review gate.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/verify_media_review.mjs",
+          "symbol": "sheet.producerRunId"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "independentReviewSourceGuard"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "fail-closed-input-gates",
+      "statement": "Missing or malformed inputs fail closed; a gate must never skip an item and report PASS.",
+      "source": "AGENTS.md: HARD RULE: Missing or malformed inputs fail closed; a gate must never skip an item and report PASS.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/fetch_history_media.mjs",
+          "symbol": "No usable candidate batch was committed"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_architecture_regressions.mjs",
+          "symbol": "No usable candidate batch was committed"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "no-shell-true-except-audited-shims",
+      "statement": "Never use shell:true outside the three audited, manually quoted .cmd shim wrappers.",
+      "source": "AGENTS.md: HARD RULE: Never use shell:true outside the three audited, manually quoted .cmd shim wrappers.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/test_architecture_regressions.mjs",
+          "symbol": "SHELL_TRUE_AUDITED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_architecture_regressions.mjs",
+          "symbol": "SHELL_TRUE_AUDITED"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "authority-verbatim-user-statement",
+      "statement": "Authority records store only verbatim user statements with a content hash; never infer or impersonate user intent.",
+      "source": "AGENTS.md: HARD RULE: Authority records store only verbatim user statements with a content hash; never infer or impersonate user intent.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/build_delegation.mjs",
+          "symbol": "userStatementBinding"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_build_delegation.mjs",
+          "symbol": "exact user statement"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "no-local-media-library",
+      "statement": "HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. S10 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient episode storage when a stage needs them. S30 purges episode candidates, previews, strips, selected/generated assets, audio stems, slices, and intermediate renders while retaining the delivered final video and small JSON evidence. The stale-state sweeper applies the same purge to terminal or closed jobs. Never copy episode downloads into a durable library.",
+      "source": "AGENTS.md: HARD RULE: no local media library (user, 2026-09-27). The durable media library stores only metadata, content hashes, rights evidence, and a re-fetch recipe; it never stores episode video, image, or audio bytes. Persist binary assets only when the caller explicitly declares an allow-listed small-asset class and both per-file and total limits in `build/config/disk_budget.json` pass. S10 inventories only the user's declared owned roots and this metadata; re-fetch bytes into transient episode storage when a stage needs them. S30 purges episode candidates, previews, strips, selected/generated assets, audio stems, slices, and intermediate renders while retaining the delivered final video and small JSON evidence. The stale-state sweeper applies the same purge to terminal or closed jobs. Never copy episode downloads into a durable library.",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/media_library.mjs",
+          "symbol": "registerEntry"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/episode_media_retention.mjs",
+          "symbol": "purgeEpisodeMedia"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_no_local_media_retention.mjs",
+          "symbol": "purgeEpisodeMedia"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "noLocalMediaLibraryEnforcement"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "channel-identity-remains-user-owned",
+      "statement": "Channel name, niche, audience, editorial voice, format, and narration voice remain user-owned channel profile choices; ordinary profile choices do not add shared-engine branches.",
+      "source": "docs/CHANNEL_LAUNCH_PLAYBOOK.md: 1. The user chooses the channel name, niche, audience, editorial voice, format, and narration voice. Keep those values in channel-owned profiles and files. The shared engine must not acquire a channel-specific branch for an ordinary profile choice.\ndocs/CHANNELS.md: Use npm.cmd run channel:init -- --channel <slug> --name \"<Channel Name>\" --domain <registered-strategy> from the engine checkout. The initializer creates or resolves the channel worktree and writes neutral bootstrap content; review and commit channel-owned identity before a real episode. The selected domain must be registered in build/config/domain_strategies.json. A channel name, topic, voice, audience, and branding are user-owned choices.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/channel_doctor.mjs",
+          "symbol": "validateAi33NarrationProfile"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_channel_doctor.mjs",
+          "symbol": "fixture-voice-01"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "normal-production-runs-through-supervisor",
+      "statement": "Normal episode work enters through the persistent supervisor, which owns dispatch, bounded recovery, assembly, QA, and delivery; package scripts are not a hand-operated episode sequence.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: Normal production runs from a channel checkout through npm.cmd run autopilot -- --watch. The persistent supervisor claims the job, verifies episode identity and profile/config, dispatches only ready work, persists typed blockers, applies bounded recovery, and owns final assembly and delivery. Individual package scripts below are stage routes used by the supervisor or authorized diagnostics; do not turn them into a hand-operated episode sequence.\ndocs/CHANNEL_LAUNCH_PLAYBOOK.md: Episode jobs enter the approved channel's production inbox and are owned by the persistent supervisor. Normal production starts from that channel checkout with npm.cmd run autopilot -- --watch. Do not operate an episode by manually chaining package scripts. Before intake, verify the channel profile, approved voice, source/rights configuration, channel standards, available provider routes, and job manifest. State and recovery rules are in AGENTS.md and PRODUCTION_MASTER.md.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/autopilot.mjs",
+          "symbol": "--watch"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/stage_runner.mjs",
+          "symbol": "approvedInvocation"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_autopilot_supervisor.mjs",
+          "symbol": "AutopilotSupervisor"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "engine-release-and-adoption-use-canonical-flow",
+      "statement": "Engine changes use the clean tested release and authorized channel adoption flow; do not substitute an unreleased merge or manually edit protected pins.",
+      "source": "docs/CHANNEL_LAUNCH_PLAYBOOK.md: Use the authorized release flow in AGENTS.md: engine changes are validated against a clean committed source tree, recorded under the tested engine-tree hash, and synchronized to the channel. The standard multi-step operator entry is bash plan/tools/ship_release.sh <slug> <EPxxx>; it runs preship checks and a live supervisor probe, releases or reuses exact evidence, synchronizes, adopts, and optionally restarts the watcher. Do not substitute an unreleased merge or manually edit a protected pin. Adoption of protected changes requires the exact capability named by the active delegation.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/engine_release.mjs",
+          "symbol": "engine_release_policy.json"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/channel_sync.mjs",
+          "symbol": "engine_release_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_engine_release_train.mjs",
+          "symbol": "engine_release_policy.json"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "script-claims-bind-to-current-evidence",
+      "statement": "Every factual script claim must resolve to current source evidence; package IDs and episode identity must agree, and unresolved evidence blocks S06.",
+      "source": "SCRIPT_RESEARCH_CONTRACT.md: - Factual statements must be supportable by current source evidence. The structured claims object is optional per beat; when present, only keys defined in claims_schema.mjs are accepted. Citation-bearing claims must resolve their sourceId to a record in sources.json. Each row in an array claim that requires citations carries its own sourceId. The parts claim also requires partsSumToWhole=true.\nSCRIPT_RESEARCH_CONTRACT.md: S06 passes only when current research and source identities are bound, the complete package conforms to its schema and channel standards, and every factual claim needed by the script has support. Unresolved evidence stops the package; it is not fixed by deleting the claim's source requirement or by widening search without an authorized next frontier.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/validate_script_package.mjs",
+          "symbol": "validateScriptPackage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_s06_authoring.mjs",
+          "symbol": "validateScriptPackage"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "script-does-not-invent-sources-or-facts",
+      "statement": "Do not invent dates, numbers, quotations, attributions, causal claims, or source records; generated imagery or dialogue is not source evidence.",
+      "source": "SCRIPT_RESEARCH_CONTRACT.md: - Do not invent dates, numbers, quotations, attributions, causal claims, or source records. Generated imagery or dialogue is not authentic source evidence.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/validate_script_package.mjs",
+          "symbol": "validateScriptPackage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_s06_authoring.mjs",
+          "symbol": "validateScriptPackage"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "unknown-domain-and-required-standards-fail-closed",
+      "statement": "Unknown domain strategies and missing required channel standards fail closed; consumers use one persisted adaptive contract.",
+      "source": "docs/ADAPTIVE_CONTRACT.md: The resolver layers the registered domain strategy and format overlay, weighted style profiles, available competitor EDIT_DNA, channel overrides and channel standards, then project or episode overrides. It applies bounded audience modifiers and safety ceilings, fills missing values from global defaults, and records provenance. Unknown domain strategies fail closed. A missing required channel standards file also fails closed.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/adaptive_contract.mjs",
+          "symbol": "resolveAdaptiveContract"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_adaptive_contract.mjs",
+          "symbol": "resolveAdaptiveContract"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "parallax-depth-is-suggestion-only",
+      "statement": "Depth maps suggest relative depth only; they do not establish factual meaning, rights, treatment eligibility, or foreground-layer authorization.",
+      "source": "docs/PARALLAX_CONTRACT.md: Depth remains a geometric suggestion; it does not establish factual meaning or rights.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/depth_map.mjs",
+          "symbol": "createDepthMap"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_w29_vis.mjs",
+          "symbol": "createDepthMap"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "sot-requires-verbatim-source-and-rights-evidence",
+      "statement": "SOT clips use verbatim quotes and hash-bound source, rights, timing, and transcript evidence; unsupported or sensitive uses fail closed.",
+      "source": "docs/SOT_CONTRACT.md: A planned SOT beat uses `kind: \"sot\"` and carries a stable ID, supported purpose, verbatim quote text, speaker role, source preferences, a maximum duration, caption style, narration lead-in/lead-out expectations, and sensitivity flags. `validateSotBeat()` checks the shared vocabulary and limits from `build/config/sot_policy.json` against the registered domain strategy's SOT policy in `build/config/domain_strategies.json`. An unknown strategy, disabled SOT policy, unsupported role, or out-of-bounds duration fails closed.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/sot_plan.mjs",
+          "symbol": "validateSotBeat"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/sot_phase_b.mjs",
+          "symbol": "buildSotStoryboardBeats"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_sot_phase_a.mjs",
+          "symbol": "validateSotBeat"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "learning-remains-advisory",
+      "statement": "Post-publication analytics and learned observations remain advisory unless a current policy and versioned channel-standard gate accepts a change.",
+      "source": "docs/CHANNEL_LAUNCH_PLAYBOOK.md: Use only configured, available analytics/feedback tools for post-publication learning. Learned observations remain advisory unless a current policy and versioned channel-standard gate explicitly accepts a change. Keep factual corrections and rights issues bound to their source evidence. Never let channel-specific conclusions silently become universal engine rules.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/retention_learn.mjs",
+          "symbol": "advisory"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_retention_feedback.mjs",
+          "symbol": "advisory"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "script-package-has-no-placeholders",
+      "statement": "Script package placeholders such as TBD or TODO are rejected by validation.",
+      "source": "scripts/CLAUDE.md: 6. No placeholder text. validate_script_package.mjs rejects TBD, TODO, and placeholder markers.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/validate_script_package.mjs",
+          "symbol": "validateScriptPackage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_s06_authoring.mjs",
+          "symbol": "validateScriptPackage"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "render-only-through-reviewed-wrapper",
+      "statement": "Render and concat use approved stage wrappers; direct HyperFrames render is refused.",
+      "source": "videos/CLAUDE.md: - Render through `npm run render:ch` / `run:episode`, never `npx hyperframes render` directly. Direct",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/render_chapter.mjs",
+          "symbol": "requireHandoffOrDeclare"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_treatment_hyperframes_binaries.mjs",
+          "symbol": "--gpu"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "render-provenance-binds-media-by-hash",
+      "statement": "Every chapter render binds input fingerprint, output hash, and every referenced asset; never hand-edit renders or provenance.",
+      "source": "videos/CLAUDE.md: `render_provenance.json` binds each `render.mp4` to its input fingerprint and output sha256, and",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/render_chapter.mjs",
+          "symbol": "chapterFingerprint"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_render_output_contract.mjs",
+          "symbol": "render_provenance"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "delivery-requires-fresh-final-artifact",
+      "statement": "A pre-existing final MP4 is not completion evidence; current delivery verification must bind the final artifact hash.",
+      "source": "videos/CLAUDE.md: Do not treat a pre-existing `<EP>_FINAL.mp4` as completion evidence. Only a fresh wrapper-produced final",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/delivery_integrity.mjs",
+          "symbol": "final_media_pass does not bind the current final MP4"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_zero_touch_delivery.mjs",
+          "symbol": "validateDeliveryInputs"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "configured-task-routes-only",
+      "statement": "Task models and providers come from current routing configuration and active orders; do not reuse a model or route from memory.",
+      "source": "SCRIPT_RESEARCH_CONTRACT.md: The exact task routes are resolved from build/config/llm_routing.json, build/config/worker_orchestration.json, and the active order. Do not reuse a model or provider route from memory.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/llm_client.mjs",
+          "symbol": "resolveTask"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_llm_cost.mjs",
+          "symbol": "runLlmTask"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "provider-transport-failures-stay-distinct",
+      "statement": "A provider transport or cooldown remains distinct from semantic, assignment, rights, evidence, or resource failure; persist eligibility and do not reinterpret transport as a miss.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: - A transient transport/cooldown remains distinct from semantic, resource, assignment, action-window, rights, or evidence failure. Persist its exact eligibility condition; continue independent ready work; never reinterpret transport as a miss.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/failure_policy.mjs",
+          "symbol": "resolveFailureClassification"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_failure_policy.mjs",
+          "symbol": "resolveFailureClassification"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "s15-frontier-is-global-bounded-and-authorized",
+      "statement": "S15 performs global assignment analysis before more review and widens acquisition only for a proven resource deficit with an explicit authorized frontier.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: - S15 requires global assignment analysis before acquiring more review. Current reviewed alternatives permit solver-only reassignment; materialized unreviewed alternatives get minimum exact review; acquisition widens only after a proven resource deficit and an explicit authorized frontier.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/review_frontier.mjs",
+          "symbol": "frontier"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_s15_evidence_repair.mjs",
+          "symbol": "frontier"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "generated-media-cannot-replace-evidence-bearing-gaps",
+      "statement": "Generated media is limited to terminal-attested eligible residuals and cannot replace factual, named, rights-bearing, or action-required source evidence.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: - S17 cannot substitute generated media for a factual, named, rights-bearing, or action-required source gap. S18 is the deterministic complete-coverage boundary before storyboard work.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/run_generated_residuals.mjs",
+          "symbol": "terminal"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/generated_image_route_policy.mjs",
+          "symbol": "assertApprovedImageRoute"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_codex_image_route.mjs",
+          "symbol": "assertApprovedImageRoute"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "s25-s30-require-supervisor-and-current-verification",
+      "statement": "S25 assembly is supervisor-owned, S29 finalizes only current verification, and S30 closes without deleting evidence.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: | S25 guarded assembly | S24; current audited chapters | run:episode; guarded outer-supervisor assembly capability | build/RUN_SUMMARY.md; build/run_summary_identity.json | Supervisor-owned; do not invoke as ordinary manual episode workflow. |\nPRODUCTION_MASTER.md: - S28 verifies the actual final MP4 and required current QA, audio, metadata, run, map, standards, thumbnail, and chapter identities. S29 finalizes from that verification. S30 preserves hash-bound JSON evidence and the delivered final video, purges episode media bytes, and never invokes a project reset.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/delivery_integrity.mjs",
+          "symbol": "validateRoute"
+        },
+        {
+          "kind": "guard",
+          "file": "build/tools/run_episode.mjs",
+          "symbol": "stage_runner"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_zero_touch_delivery.mjs",
+          "symbol": "validateDeliveryInputs"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "stage-input-state-is-not-manually-authored",
+      "statement": "The job and production mode determine episode identity; stage runner binds actions to owner/evidence and durable cursor, journal, lease, and delivery state are not hand-written.",
+      "source": "PRODUCTION_MASTER.md: - The channel job and production mode determine episode identity. Explicit episode arguments, plans, progress, and evidence must agree. The stage runner binds actions to the current stage, owner, and evidence; do not manually write cursor, journal, lease, preflight, selection, review, delivery, or completion state.",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/stage_runner.mjs",
+          "symbol": "beginStage"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_architecture_regressions.mjs",
+          "symbol": "stage_runner.mjs"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-governance-affected-tests",
+      "statement": "build/config/affected_tests.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/affected_tests.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-ambience-policy",
+      "statement": "build/config/ambience_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/ambience_policy.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/generate_ambience_ai33.mjs",
+          "symbol": "ambience_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-audio-event-policy",
+      "statement": "build/config/audio_event_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/audio_event_policy.json: \"version\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/author_sfx_autoplace.mjs",
+          "symbol": "audio_event_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-autonomous-recovery",
+      "statement": "build/config/autonomous_recovery.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/autonomous_recovery.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-channel-doctor-checks",
+      "statement": "build/config/channel_doctor_checks.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/channel_doctor_checks.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-codex-image-routing",
+      "statement": "build/config/codex_image_routing.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/codex_image_routing.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-creative-contract-defaults",
+      "statement": "build/config/creative_contract_defaults.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/creative_contract_defaults.json: \"version\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-credited-excerpt-policy",
+      "statement": "build/config/credited_excerpt_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/credited_excerpt_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/validate_credited_excerpts.mjs",
+          "symbol": "credited_excerpt_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-designed-scene-kinds",
+      "statement": "build/config/designed_scene_kinds.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/designed_scene_kinds.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-disk-budget",
+      "statement": "build/config/disk_budget.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/disk_budget.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-documentary-sourcing-policy",
+      "statement": "build/config/documentary_sourcing_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/documentary_sourcing_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/sourcing_policy.mjs",
+          "symbol": "documentary_sourcing_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-domain-strategies",
+      "statement": "build/config/domain_strategies.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/domain_strategies.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "config-governance-engine-gate",
+      "statement": "build/config/engine_gate.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/engine_gate.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-engine-release-policy",
+      "statement": "build/config/engine_release_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/engine_release_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/engine_release.mjs",
+          "symbol": "engine_release_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-engine-tree-policy",
+      "statement": "build/config/engine_tree_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/engine_tree_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/engine_tree.mjs",
+          "symbol": "engine_tree_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-failure-policy",
+      "statement": "build/config/failure_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/failure_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/failure_policy.mjs",
+          "symbol": "failure_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-free-first-routing",
+      "statement": "build/config/free_first_routing.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/free_first_routing.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-generated-image-profile",
+      "statement": "build/config/generated_image_profile.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/generated_image_profile.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-hyperframes-catalog-adopted",
+      "statement": "build/config/hyperframes_catalog_adopted.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/hyperframes_catalog_adopted.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "config-governance-hyperframes-registry-hashes",
+      "statement": "build/config/hyperframes_registry_hashes.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/hyperframes_registry_hashes.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-image-treatment-policy",
+      "statement": "build/config/image_treatment_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/image_treatment_policy.json: \"version\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_geometry.mjs",
+          "symbol": "image_treatment_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-legacy-data-contract",
+      "statement": "build/config/legacy_data_contract.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/legacy_data_contract.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-llm-routing",
+      "statement": "build/config/llm_routing.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/llm_routing.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-maintenance-policy",
+      "statement": "build/config/maintenance_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/maintenance_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/maintenance.mjs",
+          "symbol": "maintenance_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-media-enhance-policy",
+      "statement": "build/config/media_enhance_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/media_enhance_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_enhance.mjs",
+          "symbol": "media_enhance_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-media-framing-policy",
+      "statement": "build/config/media_framing_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/media_framing_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_geometry.mjs",
+          "symbol": "media_framing_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-media-library-roots",
+      "statement": "build/config/media_library_roots.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/media_library_roots.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-media-review-policy",
+      "statement": "build/config/media_review_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/media_review_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/review_frontier.mjs",
+          "symbol": "media_review_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-media-toolchain",
+      "statement": "build/config/media_toolchain.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/media_toolchain.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-music-scoring-policy",
+      "statement": "build/config/music_scoring_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/music_scoring_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/validate_music_plan.mjs",
+          "symbol": "music_scoring_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-narration-profile",
+      "statement": "build/config/narration_profile.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/narration_profile.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-narrative-intelligence",
+      "statement": "build/config/narrative_intelligence.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/narrative_intelligence.json: \"version\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-niche-media-semantics",
+      "statement": "build/config/niche_media_semantics.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/niche_media_semantics.json: \"_owner\": \"niche\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-omniroute-free-lane-sources",
+      "statement": "build/config/omniroute_free_lane_sources.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/omniroute_free_lane_sources.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-presenter-modes",
+      "statement": "build/config/presenter_modes.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/presenter_modes.json: \"version\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-provider-capabilities",
+      "statement": "build/config/provider_capabilities.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/provider_capabilities.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-provider-contracts",
+      "statement": "build/config/provider_contracts.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/provider_contracts.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "config-governance-provider-docs-audit",
+      "statement": "build/config/provider_docs_audit.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/provider_docs_audit.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "config-governance-provider-rate-limits-draft",
+      "statement": "build/config/provider_rate_limits.draft.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/provider_rate_limits.draft.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-provider-rate-limits",
+      "statement": "build/config/provider_rate_limits.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/provider_rate_limits.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-provider-registry",
+      "statement": "build/config/provider_registry.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/provider_registry.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-retention-policy",
+      "statement": "build/config/retention_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/retention_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/retention_check.mjs",
+          "symbol": "retention_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-review-gateway-policy",
+      "statement": "build/config/review_gateway_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/review_gateway_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/review_gateway_qualification.mjs",
+          "symbol": "review_gateway_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-rule-registry",
+      "statement": "build/config/rule_registry.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/rule_registry.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-s15-s30-release-qualification",
+      "statement": "build/config/s15_s30_release_qualification.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/s15_s30_release_qualification.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-section-sound-policy",
+      "statement": "build/config/section_sound_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/section_sound_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/author_sfx_autoplace.mjs",
+          "symbol": "section_sound_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-skill-freshness",
+      "statement": "build/config/skill_freshness.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/skill_freshness.json: \"checkedAt\": \"2026-08-11\"",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-skill-routing",
+      "statement": "build/config/skill_routing.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/skill_routing.json: \"schemaVersion\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-sot-policy",
+      "statement": "build/config/sot_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/sot_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/sot_plan.mjs",
+          "symbol": "sot_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-spatial-sources",
+      "statement": "build/config/spatial_sources.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/spatial_sources.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-spatial-visual-policy",
+      "statement": "build/config/spatial_visual_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/spatial_visual_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/spatial_visuals.mjs",
+          "symbol": "spatial_visual_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-staleness-reconciliation",
+      "statement": "build/config/staleness_reconciliation.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/staleness_reconciliation.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-storyboard-intelligence",
+      "statement": "build/config/storyboard_intelligence.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/storyboard_intelligence.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-style-profile-registry",
+      "statement": "build/config/style_profile_registry.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/style_profile_registry.json: \"version\": 2,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-transition-policy",
+      "statement": "build/config/transition_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/transition_policy.json: \"version\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/adaptive_contract.mjs",
+          "symbol": "transition_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-transparent-image-artifact",
+      "statement": "build/config/transparent_image_artifact.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/transparent_image_artifact.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-treatment-qa-profiles",
+      "statement": "build/config/treatment_qa_profiles.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_qa_profiles.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-treatment-registry",
+      "statement": "build/config/treatment_registry.json must remain in exactly one declared AUTO integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/treatment_registry.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_AUTO"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "AUTO"
+    },
+    {
+      "id": "config-policy-vo-master-policy",
+      "statement": "build/config/vo_master_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/vo_master_policy.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/vo_master.mjs",
+          "symbol": "vo_master_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-worker-orchestration",
+      "statement": "build/config/worker_orchestration.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/worker_orchestration.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-policy-youtube-transformative-policy",
+      "statement": "build/config/youtube_transformative_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/youtube_transformative_policy.json: \"strategyPolicySource\": \"build/config/domain_strategies.json\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/sourcing_policy.mjs",
+          "symbol": "youtube_transformative_policy.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    }
+  ]
+}

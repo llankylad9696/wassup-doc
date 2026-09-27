@@ -320,7 +320,7 @@ try {
   commit(engineRoot, "record fixture release evidence");
   assert.throws(() => runRelease(), /release tag .* is missing or is not annotated/, "committed suite-shaped evidence is not reusable until its annotated tag validates it");
   tagRelease(engineRoot, first);
-  activateBuildDelegation({root: engineRoot, actor: "agent", authorizedBy: "user", episode: fixtureEpisode, reason: "Fixture authorization covers adoption of this released engine baseline.", capabilities: ["protected-gate-repin"]});
+  activateBuildDelegation({root: engineRoot, actor: "agent", authorizedBy: "user", userStatement: "The user authorizes adopting this released engine baseline.", episode: fixtureEpisode, reason: "Fixture authorization covers adoption of this released engine baseline.", capabilities: ["protected-gate-repin"]});
   const releaseEvidenceFile = path.join(engineRoot, "build/releases", `${first.engineTreeHash}.json`);
   const forgedEvidence = structuredClone(first.evidence);
   forgedEvidence.suites.find(row => row.mode === "critical").outputSha256 = "0".repeat(64);
@@ -447,7 +447,7 @@ try {
 
   const token = crypto.randomBytes(32).toString("hex");
   write(channelRoot, "build/stage_journal.json", JSON.stringify({schemaVersion: 1, active: {"w66-fixture": {updatedAt: new Date().toISOString(), pid: process.pid, details: {internalTokenHash: sha256(token)}}}}));
-  activateBuildDelegation({root: channelRoot, actor: "agent", authorizedBy: "user", episode: fixtureEpisode, reason: "Fixture authorization covers adoption of this released engine baseline.", capabilities: ["protected-gate-repin"]});
+  activateBuildDelegation({root: channelRoot, actor: "agent", authorizedBy: "user", userStatement: "The user authorizes adopting this released engine baseline.", episode: fixtureEpisode, reason: "Fixture authorization covers adoption of this released engine baseline.", capabilities: ["protected-gate-repin"]});
   assert.equal(computeEngineTreeHash(channelRoot, "HEAD").hash, fourth.engineTreeHash, "channel-owned customization and runtime state leave the release engine tree hash unchanged");
   const channelProtectedHashes = hashGateFiles(channelRoot);
   const protectedHashMismatches = GATE_FILES_HARDCODED.filter(relative => isEngineOwnedPath(relative, channelRoot) && fourth.evidence.protectedFiles[relative] !== channelProtectedHashes[relative]);

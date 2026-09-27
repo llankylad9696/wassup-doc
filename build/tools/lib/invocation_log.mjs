@@ -1,10 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
 
 const LOG_PATH=()=>path.join(process.cwd(),"build","tool_invocation_log.json");
 const sleep=ms=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
-const redact=value=>String(value||"").replace(/([?&](?:api[_-]?key|key|token|access[_-]?token|client[_-]?secret|wskey)=)[^&\s]+/gi,"$1[REDACTED]").replace(/\b(?:sk[_-][A-Za-z0-9_-]{12,}|eyJ[A-Za-z0-9._-]{24,})\b/g,"[REDACTED]");
+const redact=value=>redactSecretText(String(value||"")).replace(/([?&](?:api[_-]?key|key|token|access[_-]?token|client[_-]?secret|wskey)=)[^&\s]+/gi,"$1[REDACTED]").replace(/\b(?:sk[_-][A-Za-z0-9_-]{12,}|eyJ[A-Za-z0-9._-]{24,})\b/g,"[REDACTED]");
 const digest=value=>crypto.createHash("sha256").update(typeof value==="string"?value:JSON.stringify(value)).digest("hex");
 const payload=entry=>{const copy={...entry};delete copy.entryHash;return copy;};
 const seal=entry=>({...entry,entryHash:digest(payload(entry))});
@@ -58,7 +59,7 @@ function mutate(fn){
 export function verifyInvocationLedger(file=LOG_PATH()){const log=JSON.parse(fs.readFileSync(file,"utf8")),state=validateChain(log);if(state.legacy)throw new Error("tool invocation ledger has not been sealed into the mandatory hash chain");return {entries:log.length,chainStart:state.start,lastHash:state.lastHash};}
 
 export function logInvocation({tool,args,exitCode,outputSummary,metadata=null}){
-  mutate((log,state)=>{const entry=seal({tool,args_summary:redact(Array.isArray(args)?args.join(" "):args).slice(0,300),startedAt:globalThis.__invocationStartedAt||new Date().toISOString(),finishedAt:new Date().toISOString(),exitCode:typeof exitCode==="number"?exitCode:(process.exitCode??0),outputSummary:redact(outputSummary).slice(0,500),...(metadata&&typeof metadata==="object"?{metadata}:{}),prevHash:state.lastHash});log.push(entry);return log;});
+  mutate((log,state)=>{const entry=seal({tool,args_summary:redact(Array.isArray(args)?args.join(" "):args).slice(0,300),startedAt:globalThis.__invocationStartedAt||new Date().toISOString(),finishedAt:new Date().toISOString(),exitCode:typeof exitCode==="number"?exitCode:(process.exitCode??0),outputSummary:redact(outputSummary).slice(0,500),...(metadata&&typeof metadata==="object"?{metadata:redactPersistedSecrets(metadata)}:{}),prevHash:state.lastHash});log.push(entry);return log;});
 }
 
 export function autoLogInvocation(tool,args){

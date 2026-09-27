@@ -1,5 +1,21 @@
 {
   "version": 1,
+  "eligibility": {
+    "minWidth": 960,
+    "minHeight": 540,
+    "maxStillsPerEpisode": 8,
+    "cutoutTimeoutMs": 90000,
+    "depthTimeoutMs": 90000,
+    "alphaSampleMaxDimension": 512,
+    "maxEnclosedTransparentOfSubject": 0.03,
+    "maxColorSpillOfSemiAlpha": 0.15,
+    "minEdgeBoundaryFraction": 0.001,
+    "maxEdgeBoundaryFraction": 0.2,
+    "unalteredEvidencePatterns": [
+      "\\b(?:document|receipt|screenshot|source document|archival record|evidence still|proof image|label|packaging)\\b",
+      "\\b(?:must|keep|preserve)\\s+(?:the\\s+)?(?:exact|unaltered|unmodified|readable)\\b"
+    ]
+  },
   "decisionInputs": [
     "narrative function: hero, evidence, explanation, atmosphere, recap, or pattern interrupt",
     "source structure: flattened still, verified subject cutout, document, or 3-5 distinct related images",

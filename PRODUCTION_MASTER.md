@@ -30,7 +30,7 @@ The heading retains the original contract adoption date because production/EXECU
 - S19 and S20 consume validated episode plans, preserve exact provenance and timing, and permit policy-valid owned/silence/zero-generation paths. Event sounds must not imply an event absent from the beat-s narration or cited evidence.
 - S21 converges through the configured bounded independent-review workflow and locks on a clean pass. S22 deterministically binds lock, compilation, geometry, render input, compatibility serialization, and verification. Never hand-edit build/data.mjs. S23 renders those resolved inputs; S24 checks structure, sequence, text, layout, content, and media.
 - S25 assembly is guarded and supervisor-owned. S26 routes only the current hash-bound run result. S27 independently evaluates current rendered frames against bound storyboard intent and requires complete current coverage with no failing verdicts. Repairs return through the guarded path with valid unchanged work reused.
-- S28 verifies the actual final MP4 and required current QA, audio, metadata, run, map, standards, thumbnail, and chapter identities. S29 finalizes from that verification. S30 closes non-destructively and must not silently erase episode evidence.
+- S28 verifies the actual final MP4 and required current QA, audio, metadata, run, map, standards, thumbnail, and chapter identities. S29 finalizes from that verification. S30 preserves hash-bound JSON evidence and the delivered final video, purges episode media bytes, and never invokes a project reset.
 
 ## Portability and truthful completion
 

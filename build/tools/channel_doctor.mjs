@@ -5,6 +5,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {spawnSync} from "node:child_process";
 import {normalizeAssemblyAiLanguage} from "./lib/assemblyai_language.mjs";
+import {validateAi33NarrationProfile} from "./lib/narration_profile.mjs";
 import {credentialStatuses, loadEnv, resolveEngineRoot, resolveEnvFile, resolveSkillsRoot} from "./lib/env.mjs";
 import {loadChannelStandards} from "./lib/channel_standards.mjs";
 import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
@@ -262,8 +263,9 @@ function checkLocales(data) {
 function checkNarration(data) {
   const {narration, narrationRead} = data;
   if (!narration) return fail("narration-profile", `build/config/narration_profile.json is missing or invalid: ${narrationRead.error || "expected a JSON object"}`, "Create a channel narration profile, select its voice, and save the profile with status=locked and a stable voiceId.");
-  if (narration.status !== "locked" || typeof narration.voiceId !== "string" || !narration.voiceId.trim())
-    return fail("narration-profile", `Narration profile must be locked and contain a voiceId (status=${String(narration.status || "missing")}, voiceId=${narration.voiceId ? "present" : "missing"}).`, "Select the channel voice, set its stable voiceId, and set build/config/narration_profile.json status to locked.");
+  const voiceValidation = validateAi33NarrationProfile(narration);
+  if (!voiceValidation.ok)
+    return fail("narration-profile", `Narration profile is invalid: ${voiceValidation.errors.join("; ")}.`, "Have the user select the AI33 voice, record its stable voiceId and selectionSource=user, use en-GB, and set the profile status to locked.");
   return pass("narration-profile", "Narration profile is locked with a voice id.");
 }
 
