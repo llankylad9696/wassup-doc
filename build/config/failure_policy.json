@@ -849,6 +849,12 @@
       "source": [
         "build/tools/validate_script_package.mjs"
       ]
+    },
+    "claude-auth-required": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/claude_local_client.mjs"
+      ]
     }
   },
   "auditExclusions": [
