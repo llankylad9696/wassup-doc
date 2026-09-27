@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
-import {readItemStructure} from "./lib/item_structure.mjs";
+import {readEpisodeItemStructure} from "./lib/item_structure.mjs";
 import {loadChannelStandards, auditEpisodeStandards} from "./lib/channel_standards.mjs";
 import {
   SEMANTIC_FRAME_EXTRACTION_CONTRACT,
@@ -70,7 +70,7 @@ function currentLineage() {
   const scriptDoc = readJson(scriptFile);
   const storyboardDoc = readJson(storyboardFile);
   const source = `scripts/${EP}/beats.json`;
-  const structure = readItemStructure({
+  const structure = readEpisodeItemStructure({ root: ROOT,
     beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc?.beats,
     source,
   });

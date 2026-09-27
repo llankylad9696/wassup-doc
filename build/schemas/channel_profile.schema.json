@@ -22,6 +22,7 @@
     },
     "format": { "type": "string", "description": "Human-readable format name retained for compatibility. When profile_mix is empty, it may resolve only if it exactly matches a registered style-profile alias." },
     "format_id": { "type": "string", "description": "Optional stable format/style alias from build/config/style_profile_registry.json. It takes precedence over format for style inference when profile_mix is intentionally empty." },
+    "item_structure_mode": { "enum": ["required", "optional"], "description": "Whether script beats may omit ranked-list item metadata. Omit for the default; the registered documentary format permits itemless scripts, while ranked-list formats remain strict." },
     "profile_mix": {
       "type": "object",
       "description": "Positive weights over any IDs or aliases registered in build/config/style_profile_registry.json. Runtime resolution canonicalizes aliases, combines duplicate canonical profiles, and normalizes positive weights to 1.0; an empty object is allowed only when format_id/format resolves exactly to a registered alias.",

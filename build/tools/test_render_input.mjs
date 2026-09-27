@@ -30,8 +30,10 @@ import {
 } from "./lib/render_input.mjs";
 import { ContractError } from "./lib/editorial_scenes.mjs";
 import { projectLegacyData, serializeLegacyDataModule } from "./lib/legacy_data_serializer.mjs";
+import { produceRenderInput } from "./lib/render_input_producer.mjs";
 
 const ROOT = process.cwd();
+fs.mkdirSync(path.join(ROOT, ".tmp"), { recursive: true });
 const POLICY = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "storyboard_intelligence.json"), "utf8")).editorialScenes;
 assert.ok(POLICY, "storyboard_intelligence.json must declare an editorialScenes policy block");
 const CONTRACT = loadRenderContract(ROOT, POLICY.contractFile);
@@ -109,7 +111,7 @@ const validDoc = () => {
   });
 };
 
-const run = (doc) => validateRenderInput({ doc, contract: CONTRACT, policy: POLICY });
+const run = (doc, itemStructureMode = "required") => validateRenderInput({ doc, contract: CONTRACT, policy: POLICY, itemStructureMode });
 const mutate = (fn) => {
   const doc = validDoc();
   const before = JSON.stringify(doc);
@@ -486,6 +488,37 @@ test("a hand-edited render input is refused on read", () => {
   assert.throws(() => readRenderInput(file), RenderInputError, "hand-editing the artifact must be refused");
   assert.throws(() => readRenderInput(path.join(dir, "absent.json")), RenderInputError, "a missing artifact fails closed");
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("itemless documentary render input emits empty ITEMS and recap without weakening ranked-list validation", () => {
+  const root = fs.mkdtempSync(path.join(ROOT, ".tmp", "itemless-render-input-"));
+  try {
+    const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+    fs.mkdirSync(path.dirname(profileFile), { recursive: true });
+    fs.writeFileSync(profileFile, JSON.stringify({ format_id: "documentary", item_structure_mode: "optional" }));
+    const special = specialFor();
+    const editorialScenes = [
+      ...Object.entries(CONTRACT.slots).map(([slot, spec]) => spec.list
+        ? { kind: "global", slot, entries: special[slot] }
+        : { kind: "global", slot, ...special[slot] }),
+      { kind: "chapter", id: "ch0_documentary", memberItemNumbers: [] },
+    ];
+    const sources = Object.fromEntries(REQUIRED_SOURCE_KINDS.map((kind) => [kind, { file: `build/fixture/${kind}.json`, sha256: digest(kind) }]));
+    const doc = produceRenderInput({
+      episode: "EP001", contract: CONTRACT, policy: POLICY, sources, durationSec: DURATION,
+      storyboardFinal: { durationSec: DURATION, editorialScenes },
+      storyboardCompiled: { mediaRows: [{ file: "assets/history/documentary-source.jpg" }] },
+      scriptBeats: [{ id: "narrative-intro", narration: "A documentary beat with no ranked item." }],
+      entities: [], mediaSelections: { assets: [] }, transcriptWords: [], corpus: CORPUS, root,
+    });
+    assert.deepEqual(doc.items, []);
+    assert.deepEqual(doc.recap, []);
+    assert.deepEqual(doc.chapters, [{ id: "ch0_documentary", membership: [], start: 0, end: DURATION }]);
+    assert.deepEqual(run(doc, "optional"), [], "a profile-authorized documentary may serialize without ITEMS");
+    assert.ok(run({ ...doc, items: [] }).some((error) => error.includes("items must be a non-empty array")), "ranked-list validation remains strict by default");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 // ---------------------------------------------------------------- runner

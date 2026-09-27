@@ -24,7 +24,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import {readJson} from "./lib/files.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
-import { readItemStructure } from "./lib/item_structure.mjs";
+import { readEpisodeItemStructure } from "./lib/item_structure.mjs";
 
 verifyGateIntegrity("verify_transcript_sync.mjs");
 
@@ -47,21 +47,22 @@ const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
 let structure;
 try {
   const scriptDoc = readJson(scriptPath);
-  structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
+  structure = readEpisodeItemStructure({ root: ROOT, beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
 } catch (error) { die(`cannot read first-class item structure: ${error.message}`); }
 
 const dataMod = await import(pathToFileURL(dataPath).href + "?t=" + Date.now());
 const ITEMS = (dataMod.ITEMS || []).slice().sort((a, b) => a.announce - b.announce);
-if (!ITEMS.length) die("build/data.mjs has no ITEMS[]");
+if (!ITEMS.length && structure.itemStructureMode !== "optional") die("build/data.mjs has no ITEMS[]");
+if (ITEMS.length && !structure.items.length) die("build/data.mjs has ITEMS[] but the optional script structure declares no ranked items");
 
 // Independently re-resolve every item's real cue position from the live transcript. Reuses the
 // exact search primitive snap_timestamps.mjs uses, but nothing else -- no shared state, no cached
 // result. Any item lacking a cue that resolves in order is a hard failure, same as at plan-
 // authoring time.
 const anchors = ITEMS.map((it) => ({ id: String(it.n), cue: it.cue || `number ${it.n}` }));
-let resolved;
+let resolved = [];
 try {
-  resolved = resolveOrderedCues(words, anchors);
+  if (anchors.length) resolved = resolveOrderedCues(words, anchors);
 } catch (e) {
   die(`could not independently re-verify item cues against the live transcript: ${e.message}`);
 }
@@ -95,8 +96,11 @@ if (fs.existsSync(finalPath)) {
   const beats = (final.beats || []).slice().sort((a, b) => a.timelineStartSec - b.timelineStartSec);
   const groups = new Map(); // compatibility n -> beats[]; n is a stable join key, not display rank
   const structuralFor = (beat) => {
+    if (!structure.beatIds.has(beat.scriptBeatId)) {
+      errors.push(`storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
+      return null;
+    }
     const exact = structure.byBeatId.get(beat.scriptBeatId);
-    if (!exact) errors.push(`storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
     return exact;
   };
   for (const b of beats) {

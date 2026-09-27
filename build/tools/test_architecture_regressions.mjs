@@ -538,10 +538,15 @@ assert(!/it\.hold\s*\?\?\s*Math\.max\(2\.5/.test(genSource), "generated renderer
 for (const [file, source] of [
   ["build/tools/verify_transcript_sync.mjs", read("build/tools/verify_transcript_sync.mjs")],
   ["build/tools/audit_semantic_frames.mjs", read("build/tools/audit_semantic_frames.mjs")],
+  ["build/tools/audit_semantic_frames_core.mjs", read("build/tools/audit_semantic_frames_core.mjs")],
+  ["build/tools/storyboard.mjs", read("build/tools/storyboard.mjs")],
+  ["build/tools/author_storyboard_draft.mjs", read("build/tools/author_storyboard_draft.mjs")],
+  ["build/tools/lib/render_input_producer.mjs", read("build/tools/lib/render_input_producer.mjs")],
   ["build/tools/lib/scene_bindings.mjs", read("build/tools/lib/scene_bindings.mjs")],
 ]) {
-  assert(!/itemNumberForBeat|\^item\\\(\\d\+\\\)_|\^safe\\\(\\d\+\\\)_/.test(source), `${file} must not recover item identity/rank from beat-id spelling`);
-  assert(/readItemStructure/.test(source), `${file} must resolve item structure through the canonical resolver`);
+  if (["build/tools/verify_transcript_sync.mjs", "build/tools/audit_semantic_frames.mjs", "build/tools/lib/scene_bindings.mjs"].includes(file))
+    assert(!/itemNumberForBeat|\^item\\\(\\d\+\\\)_|\^safe\\\(\\d\+\\\)_/.test(source), `${file} must not recover item identity/rank from beat-id spelling`);
+  assert(/readEpisodeItemStructure/.test(source), `${file} must resolve profile-aware item structure through the canonical resolver`);
 }
 for (const [file, source] of [
   ["build/tools/verify_transcript_sync.mjs", read("build/tools/verify_transcript_sync.mjs")],

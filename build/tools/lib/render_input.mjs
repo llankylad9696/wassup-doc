@@ -286,7 +286,7 @@ function checkRow({ errs, label, fields, row: value, minCopy }) {
  * `policy` is the storyboard's editorialScenes policy block — the SAME policy object the lock gate
  * used — so the chapter-id pattern and copy floor cannot be a second, quietly different set here.
  */
-export function validateRenderInput({ doc, contract, policy }) {
+export function validateRenderInput({ doc, contract, policy, itemStructureMode = "required" }) {
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new RenderInputError("render input is not an object");
   if (!policy || typeof policy !== "object") throw new ContractError("validateRenderInput requires the storyboard editorialScenes policy block — the chapter-id pattern and copy floor must be the ones the lock gate applied, never a second copy");
   const errs = [];
@@ -353,7 +353,7 @@ export function validateRenderInput({ doc, contract, policy }) {
 
   // ITEMS.
   const itemNumbers = [];
-  if (!Array.isArray(doc.items) || !doc.items.length) errs.push("items must be a non-empty array");
+  if (!Array.isArray(doc.items) || (!doc.items.length && itemStructureMode !== "optional")) errs.push("items must be a non-empty array unless the active profile allows itemless episodes");
   else doc.items.forEach((item, i) => {
     const label = `items[${i}]`;
     if (!item || typeof item !== "object" || Array.isArray(item)) { errs.push(`${label} must be an object`); return; }

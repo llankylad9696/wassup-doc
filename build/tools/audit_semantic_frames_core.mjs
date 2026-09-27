@@ -23,7 +23,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { loadWords, tokenize } from "./lib/transcript_cue.mjs";
-import { readItemStructure } from "./lib/item_structure.mjs";
+import { readEpisodeItemStructure } from "./lib/item_structure.mjs";
 import { readJson } from "./lib/files.mjs";
 
 const ROOT = process.cwd();
@@ -197,13 +197,13 @@ const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
 let structure;
 try {
   const scriptDoc = readJson(scriptPath);
-  structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
+  structure = readEpisodeItemStructure({ root: ROOT, beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
 } catch (error) { console.error(`✘ SEMANTIC QA: cannot read first-class item structure: ${error.message}`); process.exit(1); }
 const itemByN = new Map(items.map(item => [item.n, item]));
 const structuralFor = (beat) => {
+  if (!structure.beatIds.has(beat.scriptBeatId)) throw new Error(`SEMANTIC QA: storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
   const exact = structure.byBeatId.get(beat.scriptBeatId);
-  if (!exact) throw new Error(`SEMANTIC QA: storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
-  return exact;
+  return exact ?? null;
 };
 
 // word-level transcript for non-item beat anchoring
