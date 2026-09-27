@@ -11,7 +11,7 @@ base="${1:-$(git log --format=%s --grep='^release: engine ' -1 | sed -n 's/.* fr
 jobs="${PRESHIP_CONCURRENCY:-4}"
 files=$(git diff --name-only "$base" HEAD -- build production src 2>/dev/null | sed 's/^/--file /')   # committed changes only (untracked lane files are not released)
 tests=$(node build/tools/affected_tests.mjs $files --dry-run 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{for(const t of JSON.parse(s).tests||[])console.log(typeof t==="string"?t:t.path||t.test)}catch{}})')
-tests=$(printf '%s\n' $tests build/tools/test_execution_blueprint.mjs build/tools/test_architecture_regressions.mjs | grep -v '^$' | grep -v 'test_engine_release_train\|test_treatment_fixture_render' | sort -u)
+tests=$(printf '%s\n' $tests build/tools/test_execution_blueprint.mjs build/tools/test_architecture_regressions.mjs build/tools/test_schema_check.mjs build/tools/test_failure_policy.mjs | grep -v '^$' | grep -v 'test_engine_release_train\|test_treatment_fixture_render' | sort -u)
 count=$(printf '%s\n' "$tests" | grep -c .)
 echo "preship: $count test(s) since ${base:0:7} (concurrency $jobs)"
 out="$root/.tmp/preship"; rm -rf "$out"; mkdir -p "$out"
