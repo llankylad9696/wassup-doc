@@ -5441,7 +5441,12 @@ export class AutopilotSupervisor {
       .map(entry => entry.to));
     // A first-seen input state may reopen after the ordinary retry budget is spent, but each
     // fingerprint is eligible once and each stage gets at most six distinct input retries.
-    if (triedInputFingerprints.has(current.sha256) || triedInputFingerprints.size >= MAX_DISTINCT_INPUT_RETRIES) return null;
+    // The ordinary budget (one retry per stage per adopted engine release) always applies first; the distinct-
+    // fingerprint allowance only extends it. Applying the cap unconditionally blocked every reopen once a stage's
+    // history held six fingerprints (Video 1 S06 had thirteen, 2026-09-27).
+    // An identical input state (engine files included) already tried is never retried.
+    if (triedInputFingerprints.has(current.sha256)) return null;
+    if (usedRetries >= retryLimit && triedInputFingerprints.size >= MAX_DISTINCT_INPUT_RETRIES) return null;
 
     const at = this.timestamp();
     const inputChangeRetry = {from, to: current.sha256, at, changedPaths};
