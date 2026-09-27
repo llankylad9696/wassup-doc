@@ -208,16 +208,26 @@ async function callClaudeLocalOnce({
       error.errorClass = error.code; finish(reject, error);
     });
     child.once("close", code => {
+      // Authentication first: the JSON envelope's "usage"/"rate" keys otherwise read as a usage limit (2026-09-27).
+      if (code !== 0 && /not logged in|please run \/login|invalid api key|authentication/i.test(`${stdout}\n${stderr}`)) {
+        const error = new Error("Claude Code CLI is not logged in (run `claude` then /login)");
+        error.code = "claude-auth-required"; error.errorClass = "claude-auth-required"; error.retryable = false;
+        finish(reject, error); return;
+      }
       const limit = usageLimitError(`${stdout}\n${stderr}`);
       if (limit) { finish(reject, limit); return; }
       if (code !== 0) {
-        const error = new Error(stderr.trim() || `Claude Code CLI exited with code ${code}`);
+        // The CLI prints some failures (e.g. "Not logged in · Please run /login") on stdout, not stderr.
+        const error = new Error(stderr.trim() || stdout.trim().slice(-500) || `Claude Code CLI exited with code ${code}`);
         error.code = classifyClaudeCliError(error); error.errorClass = error.code; error.retryable = error.code === "claude-timeout";
         finish(reject, error); return;
       }
       try { finish(resolve, parseEnvelope(stdout, {jsonMode})); }
       catch (error) { error.errorClass ||= "claude-invalid-response"; error.code ||= error.errorClass; finish(reject, error); }
     });
+    // A CLI that exits before reading its prompt (not logged in) makes the stdin write fail with EOF/EPIPE; that
+    // must not crash the bridge -- the close handler classifies the exit (Video 1 S08, 2026-09-27).
+    child.stdin?.on?.("error", () => {});
     child.stdin?.end(prompt);
   });
 }
