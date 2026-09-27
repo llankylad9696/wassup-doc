@@ -100,6 +100,7 @@ G. Morning report in this file + chat.
 
 - 03:10-05:50 S06 blocker chain, each fixed at the class: W93 self-repair loop shipped (dispatcher moved into engine lib; guard: no engine imports from plan/); ledger reciprocity repaired; W96 fresh-fingerprint retry (+ my fix: its cap blocked every reopen); research merge accepts ledger tier/source conventions + numeric confidence; merge commits its ledger changes (dirty channel blocked sync); validator repair re-runs bind before re-validating; director-verified C66 (IBWC Minute 334).
 - Live research works end to end on Video 1 (verified new claims automatically).
+- BACKLOG (probe): supervisor_probe evaluates repair-pending jobs against the CURRENT adopted release, so it falsely reports 'would stay idle' when the candidate release is exactly what un-parks them (SHIP_ALLOW_IDLE=1 used 09:05). Simulate the candidate engine hash.
 - BACKLOG (efficiency): every S06 reopen re-runs queries + live research + author (~10 min, non-deterministic new errors). Reuse completed research steps when their inputs are unchanged.
 
 - 06:00-07:07 S06 final blockers: author invented a new beats schema each run -> W97 S06 package contract (schema + example as author inputs; moved to build/contracts); section titles ignore heading numbering; ASR timing matches digits/spelling variants, payoff + re-hooks timed on spoken anchors in order; preship now always runs schema + failure-taxonomy checks.
