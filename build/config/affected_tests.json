@@ -998,6 +998,30 @@
       ]
     },
     {
+      "path": "build/schemas/s06_script_package.schema.json",
+      "tests": [
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
+      "path": "build/fixtures/s06_package_example/beats.json",
+      "tests": [
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
+      "path": "build/fixtures/s06_package_example/sources.json",
+      "tests": [
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
+      "path": "build/fixtures/s06_package_example/pronunciations.json",
+      "tests": [
+        "build/tools/test_s06_authoring.mjs"
+      ]
+    },
+    {
       "path": "build/tools/test_architecture_regressions.mjs",
       "tests": [
         "build/tools/test_architecture_regressions.mjs"

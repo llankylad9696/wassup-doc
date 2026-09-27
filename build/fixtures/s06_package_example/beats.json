@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP777",
+  "beats": [
+    {
+      "id": "route-marker",
+      "narration": "Before the work begins, the team marks the ground where the route will run.",
+      "approxDurationSec": 8,
+      "sectionStart": true,
+      "sectionTitle": "The First Marker",
+      "visualIntent": "Show a crew placing visible markers along a planned route.",
+      "visualAnchors": ["survey crew", "ground markers"],
+      "queryFamilies": ["survey crew placing ground markers", "construction route survey"],
+      "anchors": {"orgs": [], "people": [], "places": [], "dates": [], "objects": ["ground markers", "planned route"], "documents": [], "actions": ["marking"]},
+      "claimIds": [],
+      "sourceIds": ["fixture-example-only"],
+      "claimType": "transition"
+    },
+    {
+      "id": "measured-turn",
+      "narration": "Next, they compare the marked path with the slope and adjust the line.",
+      "approxDurationSec": 7,
+      "sectionStart": true,
+      "sectionTitle": "The Measured Turn",
+      "visualIntent": "Show surveyors checking the route against a measured slope.",
+      "visualAnchors": ["surveyors with leveling instrument", "measured slope"],
+      "queryFamilies": ["surveyors measuring a slope", "route alignment field survey"],
+      "anchors": {"orgs": [], "people": [], "places": [], "dates": [], "objects": ["leveling instrument", "marked path"], "documents": [], "actions": ["measuring", "adjusting"]},
+      "claimIds": [],
+      "sourceIds": ["fixture-example-only"],
+      "claimType": "transition"
+    },
+    {
+      "id": "finished-route",
+      "narration": "At last, the crew checks each section and records what changed.",
+      "approxDurationSec": 6,
+      "sectionStart": true,
+      "sectionTitle": "The Finished Route",
+      "visualIntent": "Show a final walk-through with notes recorded beside the route.",
+      "visualAnchors": ["crew inspecting completed route", "field notes"],
+      "queryFamilies": ["crew inspecting a completed route", "construction inspection notes"],
+      "anchors": {"orgs": [], "people": [], "places": [], "dates": [], "objects": ["completed route", "field notes"], "documents": ["inspection notes"], "actions": ["inspecting", "recording"]},
+      "claimIds": [],
+      "sourceIds": ["fixture-example-only"],
+      "claimType": "transition"
+    }
+  ]
+}

@@ -58,6 +58,11 @@ function nearestTimes(rows,transcript){
 
 try{
   assert(fs.existsSync(fixtureDir),`Video 1 S06 fixture missing at ${fixtureDir}`);
+  const executionMap=JSON.parse(fs.readFileSync(path.resolve("production/EXECUTION_MAP.json"),"utf8")),
+    scriptAuthor=executionMap.stages.find(row=>row.id==="S06").persistentSupervisor.workflow.find(row=>row.id==="author-script-evidence"),
+    packageExampleInputs=["build/schemas/s06_script_package.schema.json","build/fixtures/s06_package_example/beats.json","build/fixtures/s06_package_example/sources.json","build/fixtures/s06_package_example/pronunciations.json"];
+  for(const input of packageExampleInputs)assert(scriptAuthor.inputs.includes(input),`S06 script author inputs include ${input}`);
+  assert(scriptAuthor.instruction.includes("Produce beats.json, sources.json and pronunciations.json exactly in the shape of build/schemas/s06_script_package.schema.json (see build/fixtures/s06_package_example)."),"S06 author receives the exact package-contract instruction");
   const scriptFile=copy(path.resolve("research/channels/engineering-megaprojects/video1/script/v9/final_v9_engine.md"),`scripts/${episode}/script.md`);
   copy(path.resolve("research/channels/engineering-megaprojects/video1/script/v9/final_v9_engine.md"),`${researchRel}/script/final_v9_engine.md`);
   const directorStructure=JSON.parse(fs.readFileSync(path.resolve("research/channels/engineering-megaprojects/video1/script/v9/structure.json"),"utf8"));
@@ -214,6 +219,37 @@ try{
   assert.equal(result.classification,"unresolved-evidence","open factual claims stop S06 with a typed, bounded failure");
   assert(result.standardsAudit,"synthetic channel standards are evaluated for the Video 1 copy");
   assert.equal(result.authoringIdentity.current,true,"validated fixture still matches its authoring identity");
+  const packageExampleRoot=path.join(tempRoot,"s06-package-example"),packageExampleEpisode="EP777",
+    packageExampleDir=path.resolve("build/fixtures/s06_package_example"),
+    putPackageExample=(relative,value)=>{const file=path.join(packageExampleRoot,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));return file;},
+    copyPackageExample=(name,target)=>{const file=path.join(packageExampleRoot,target);fs.mkdirSync(path.dirname(file),{recursive:true});fs.copyFileSync(path.join(packageExampleDir,name),file);return file;},
+    packageExampleBeats=JSON.parse(fs.readFileSync(path.join(packageExampleDir,"beats.json"),"utf8")),
+    packageExampleScript=`# Package shape example\n\n${packageExampleBeats.beats.map(beat=>`## ${beat.sectionTitle}\n\n${beat.narration}`).join("\n\n")}\n`;
+  putPackageExample(`scripts/${packageExampleEpisode}/script.md`,packageExampleScript);
+  putPackageExample(`scripts/${packageExampleEpisode}/narration.txt`,packageExampleBeats.beats.map(beat=>beat.narration).join("\n\n")+"\n");
+  for(const name of ["beats.json","sources.json","pronunciations.json"])copyPackageExample(name,`scripts/${packageExampleEpisode}/${name}`);
+  putPackageExample(`metadata/${packageExampleEpisode}/youtube.md`,"# Package shape example\n\nA synthetic fixture for the script package contract.\n");
+  putPackageExample("build/intelligence/channel_profile.json",{});
+  putPackageExample(`videos/${packageExampleEpisode}/build/transcript/audio.json`,{schemaVersion:1,episode:packageExampleEpisode,segments:[]});
+  putPackageExample(`research/${packageExampleEpisode}/evidence_queries.json`,{schemaVersion:1,episode:packageExampleEpisode,items:[]});
+  putPackageExample(`research/${packageExampleEpisode}/evidence_research.json`,{schemaVersion:1,episode:packageExampleEpisode,results:[]});
+  writeScriptAuthoringManifest({root:packageExampleRoot,episode:packageExampleEpisode});
+  const exampleResult=validateScriptPackage({root:packageExampleRoot,episode:packageExampleEpisode});
+  assert.equal(exampleResult.ok,true,`the committed three-beat package example validates in a synthetic fixture: ${exampleResult.errors.join("; ")}`);
+  const missingKeyBeats=JSON.parse(JSON.stringify(packageExampleBeats));delete missingKeyBeats.beats[1].visualIntent;
+  putPackageExample(`scripts/${packageExampleEpisode}/beats.json`,missingKeyBeats);
+  writeScriptAuthoringManifest({root:packageExampleRoot,episode:packageExampleEpisode});
+  const missingKeyResult=validateScriptPackage({root:packageExampleRoot,episode:packageExampleEpisode});
+  assert.equal(missingKeyResult.classification,"invalid-script-package","missing required beat fields receive a classified package failure");
+  assert.match(missingKeyResult.errors.join("\n"),/beats\.json beats\[1\] requires non-empty string visualIntent/,"missing required beat fields name the exact path and key");
+  const legacyIdBeats=JSON.parse(JSON.stringify(packageExampleBeats)),legacyId=legacyIdBeats.beats[0].id;
+  delete legacyIdBeats.beats[0].id;legacyIdBeats.beats[0].beatId=legacyId;
+  putPackageExample(`scripts/${packageExampleEpisode}/beats.json`,legacyIdBeats);
+  writeScriptAuthoringManifest({root:packageExampleRoot,episode:packageExampleEpisode});
+  const legacyIdResult=validateScriptPackage({root:packageExampleRoot,episode:packageExampleEpisode}),legacyIdErrors=legacyIdResult.errors.join("\n");
+  assert.equal(legacyIdResult.classification,"invalid-script-package","a beatId-only row receives a classified package failure");
+  assert.match(legacyIdErrors,/beats\.json beats\[0\] requires a non-empty string "id"; found "beatId" \(use "id"\)/,"a beatId-only row clearly explains the required id key");
+  assert.doesNotMatch(legacyIdErrors,/TypeError|Cannot read properties/,"a missing beat id never reaches the narration-line TypeError path");
   const standardSummary=Object.fromEntries(Object.entries(result.standardsAudit.metrics||{}).map(([name,row])=>[name,row.status]));
   console.log(JSON.stringify({
     fixture:{episode,source:"Titanic Works Video 1 copied to temp",spokenParagraphs:rows.length,verifiedClaimsAvailable:verified.length,claimsBound:claims.length,sourceRecordsBound:sources.length,unmatchedFactualSentences:unmatched.length,queryPlanOnly:queries.length,manifestInputs:Object.keys(manifest.inputs).length,manifestOutputs:Object.keys(manifest.outputs).length},

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP777",
+  "sources": [
+    {
+      "id": "fixture-example-only",
+      "url": "https://example.org/s06-package-shape-fixture",
+      "title": "Synthetic shape fixture source; not evidence",
+      "accessedAt": "2026-09-27",
+      "publisher": "Reserved example domain",
+      "sourceTier": "fixture-only"
+    }
+  ],
+  "claims": [],
+  "claimBindings": [
+    {"beatId": "route-marker", "claimIds": [], "sourceIds": ["fixture-example-only"]},
+    {"beatId": "measured-turn", "claimIds": [], "sourceIds": ["fixture-example-only"]},
+    {"beatId": "finished-route", "claimIds": [], "sourceIds": ["fixture-example-only"]}
+  ],
+  "unmatchedFactualSentences": []
+}

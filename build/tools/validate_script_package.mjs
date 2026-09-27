@@ -19,6 +19,8 @@ import {renameWithRetry} from "./lib/files.mjs";
 const PLACEHOLDER_RE = /\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
 const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "pronunciations.json"];
 const AUTHORING_MANIFEST = "authoring_manifest.json";
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const nonEmptyString = value => typeof value === "string" && value.trim().length > 0;
 const BASE_AUTHORING_INPUTS = episode => [
   `scripts/${episode}/script.md`,
   `videos/${episode}/build/transcript/audio.json`,
@@ -278,6 +280,7 @@ function isNonSpokenScriptLine(line) {
 const normalizeSpoken = value => String(value || "").replace(/\s+/g, " ").trim();
 
 function beatNarrationLine(beatsText, beatId) {
+  if (!nonEmptyString(beatId)) return 1;
   const encodedId = JSON.stringify(beatId);
   const idPattern = new RegExp(`"id"\\s*:\\s*${encodedId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
   const idMatch = idPattern.exec(beatsText);
@@ -316,8 +319,45 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     errors.push(`script package JSON is unreadable: ${error.message}`);
     return {ok: false, errors};
   }
-  if (!Array.isArray(beats.beats) || !beats.beats.length) errors.push("beats.json requires beats[]");
-  if (!Array.isArray(sources.sources) || !sources.sources.length) errors.push("sources.json requires sources[]");
+  const shapeErrors = [];
+  if (!isRecord(beats)) shapeErrors.push("beats.json must be an object");
+  else if (!Array.isArray(beats.beats) || !beats.beats.length) shapeErrors.push("beats.json requires beats[]");
+  if (!isRecord(sources)) shapeErrors.push("sources.json must be an object");
+  else {
+    if (!Array.isArray(sources.sources) || !sources.sources.length) shapeErrors.push("sources.json requires sources[]");
+    if (!Array.isArray(sources.claimBindings)) shapeErrors.push("sources.json requires claimBindings[]");
+    if (!Array.isArray(sources.unmatchedFactualSentences)) shapeErrors.push("sources.json requires unmatchedFactualSentences[] (may be empty)");
+  }
+  if (!isRecord(pronunciations)) shapeErrors.push("pronunciations.json must be an object");
+  else if (!Array.isArray(pronunciations.entries)) shapeErrors.push("pronunciations.json requires entries[] (may be empty)");
+  if (isRecord(beats) && Array.isArray(beats.beats)) {
+    beats.beats.forEach((beat, index) => {
+      const at = `beats.json beats[${index}]`;
+      if (!isRecord(beat)) { shapeErrors.push(`${at} must be an object`); return; }
+      if (!nonEmptyString(beat.id)) {
+        shapeErrors.push(`${at} requires a non-empty string "id"${Object.hasOwn(beat, "beatId") ? `; found "beatId" (use "id")` : ""}`);
+        return;
+      }
+      for (const key of ["narration", "visualIntent"]) if (!nonEmptyString(beat[key])) shapeErrors.push(`${at} requires non-empty string ${key}`);
+      if (!Number.isFinite(beat.approxDurationSec) || beat.approxDurationSec <= 0) shapeErrors.push(`${at} requires positive numeric approxDurationSec`);
+      if (!Array.isArray(beat.visualAnchors) || beat.visualAnchors.length < 2) shapeErrors.push(`${at} requires visualAnchors[] with at least two entries`);
+      if (!Array.isArray(beat.queryFamilies) || beat.queryFamilies.length < 2) shapeErrors.push(`${at} requires queryFamilies[] with at least two entries`);
+      if (!isRecord(beat.anchors)) shapeErrors.push(`${at} requires a typed anchors object`);
+      if (!Array.isArray(beat.sourceIds)) shapeErrors.push(`${at} requires sourceIds[]`);
+      if (!Array.isArray(beat.claimIds)) shapeErrors.push(`${at} requires claimIds[] (may be empty)`);
+      if (typeof beat.sectionStart !== "boolean") shapeErrors.push(`${at} requires boolean sectionStart`);
+      if (beat.sectionTitle !== undefined && !nonEmptyString(beat.sectionTitle)) shapeErrors.push(`${at} sectionTitle must be a non-empty string when present`);
+      if (beat.sectionStart === true && !nonEmptyString(beat.sectionTitle)) shapeErrors.push(`${at} requires sectionTitle when sectionStart is true`);
+    });
+  }
+  if (shapeErrors.length) return {
+    ok: false,
+    errors: [...errors, ...shapeErrors],
+    classification: "invalid-script-package",
+    episode: normalizedEpisode,
+    beats: Array.isArray(beats?.beats) ? beats.beats.length : 0,
+    sources: Array.isArray(sources?.sources) ? sources.sources.length : 0,
+  };
   const beatsList = Array.isArray(beats.beats) ? beats.beats : [];
   const sourcesList = Array.isArray(sources.sources) ? sources.sources : [];
   const expectedParagraphs = spokenScriptParagraphs(scriptText), actualParagraphs = narrationText.split(/\r?\n\s*\r?\n/).map(normalizeSpoken).filter(Boolean);

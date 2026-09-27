@@ -1,0 +1,364 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "s06_script_package.schema.json",
+  "title": "S06 script package JSON documents",
+  "description": "Use this schema for each beats.json, sources.json, and pronunciations.json document. It mirrors the keys read by validate_script_package.mjs, bindDirectorStructure, channel_standards.mjs, and claims_schema.mjs.",
+  "oneOf": [
+    {"$ref": "#/$defs/beatsDocument"},
+    {"$ref": "#/$defs/sourcesDocument"},
+    {"$ref": "#/$defs/pronunciationsDocument"}
+  ],
+  "$defs": {
+    "nonEmptyString": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "id": {"$ref": "#/$defs/nonEmptyString"},
+    "stringArray": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/nonEmptyString"}
+    },
+    "sourceIds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/id"}
+    },
+    "anchors": {
+      "type": "object",
+      "description": "Typed entity anchors; use only the seven keys accepted by claims_schema.mjs and populate at least one category.",
+      "properties": {
+        "orgs": {"$ref": "#/$defs/stringArray"},
+        "people": {"$ref": "#/$defs/stringArray"},
+        "places": {"$ref": "#/$defs/stringArray"},
+        "dates": {"$ref": "#/$defs/stringArray"},
+        "objects": {"$ref": "#/$defs/stringArray"},
+        "documents": {"$ref": "#/$defs/stringArray"},
+        "actions": {"$ref": "#/$defs/stringArray"}
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {"required": ["orgs"], "properties": {"orgs": {"minItems": 1}}},
+        {"required": ["people"], "properties": {"people": {"minItems": 1}}},
+        {"required": ["places"], "properties": {"places": {"minItems": 1}}},
+        {"required": ["dates"], "properties": {"dates": {"minItems": 1}}},
+        {"required": ["objects"], "properties": {"objects": {"minItems": 1}}},
+        {"required": ["documents"], "properties": {"documents": {"minItems": 1}}},
+        {"required": ["actions"], "properties": {"actions": {"minItems": 1}}}
+      ]
+    },
+    "claimValue": {
+      "type": "object",
+      "properties": {
+        "value": {"type": "number"},
+        "unit": {"$ref": "#/$defs/nonEmptyString"},
+        "label": {"$ref": "#/$defs/nonEmptyString"},
+        "sourceId": {"$ref": "#/$defs/id"},
+        "date": {"$ref": "#/$defs/nonEmptyString"},
+        "region": {"$ref": "#/$defs/nonEmptyString"},
+        "lat": {"type": "number"},
+        "lon": {"type": "number"},
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "w": {"type": "number"},
+        "h": {"type": "number"}
+      },
+      "additionalProperties": false
+    },
+    "claims": {
+      "type": "object",
+      "description": "Optional structured beat claims; the allowed names and value types mirror CLAIM_SPECS.",
+      "properties": {
+        "stat": {
+          "allOf": [
+            {"$ref": "#/$defs/claimValue"},
+            {"required": ["value", "unit", "label", "sourceId"]}
+          ]
+        },
+        "series": {"$ref": "#/$defs/citedSeries"},
+        "parts": {"$ref": "#/$defs/citedParts"},
+        "datedEvents": {"$ref": "#/$defs/citedDatedEvents"},
+        "processSteps": {"$ref": "#/$defs/processSteps"},
+        "processChain": {"$ref": "#/$defs/processChain"},
+        "regionalData": {"$ref": "#/$defs/regionalData"},
+        "geoPoints": {"$ref": "#/$defs/geoPoints"},
+        "brands": {"$ref": "#/$defs/brands"},
+        "place": {"$ref": "#/$defs/nonEmptyString"},
+        "from": {"$ref": "#/$defs/nonEmptyString"},
+        "to": {"$ref": "#/$defs/nonEmptyString"},
+        "quote": {"$ref": "#/$defs/nonEmptyString"},
+        "attribution": {"$ref": "#/$defs/nonEmptyString"},
+        "callout": {"$ref": "#/$defs/nonEmptyString"},
+        "labelRegion": {
+          "allOf": [
+            {"$ref": "#/$defs/claimValue"},
+            {"required": ["x", "y", "w", "h"]}
+          ]
+        },
+        "partsSumToWhole": {"type": "boolean"},
+        "sourceId": {"$ref": "#/$defs/id"}
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {"required": ["parts"]},
+          "then": {"properties": {"partsSumToWhole": {"const": true}}}
+        },
+        {
+          "if": {"required": ["quote"]},
+          "then": {"required": ["attribution", "sourceId"]}
+        },
+        {
+          "if": {"anyOf": [
+            {"required": ["series"]}, {"required": ["parts"]},
+            {"required": ["datedEvents"]}, {"required": ["regionalData"]},
+            {"required": ["place"]}, {"required": ["from"]},
+            {"required": ["to"]}, {"required": ["callout"]}
+          ]},
+          "then": {"required": ["sourceId"]}
+        }
+      ]
+    },
+    "citedSeries": {
+      "type": "array", "minItems": 2, "maxItems": 8,
+      "items": {"allOf": [{"$ref": "#/$defs/claimValue"}, {"required": ["label", "value", "sourceId"]}]}
+    },
+    "citedParts": {
+      "type": "array", "minItems": 2, "maxItems": 6,
+      "items": {"allOf": [{"$ref": "#/$defs/claimValue"}, {"required": ["label", "value", "sourceId"]}]}
+    },
+    "citedDatedEvents": {
+      "type": "array", "minItems": 3, "maxItems": 8,
+      "items": {"allOf": [{"$ref": "#/$defs/claimValue"}, {"required": ["date", "label", "sourceId"]}]}
+    },
+    "processSteps": {"type": "array", "minItems": 3, "maxItems": 6, "items": {"$ref": "#/$defs/nonEmptyString"}},
+    "processChain": {"type": "array", "minItems": 3, "maxItems": 7, "items": {"$ref": "#/$defs/nonEmptyString"}},
+    "regionalData": {
+      "type": "array", "minItems": 3, "maxItems": 60,
+      "items": {"allOf": [{"$ref": "#/$defs/claimValue"}, {"required": ["region", "value", "sourceId"]}]}
+    },
+    "geoPoints": {
+      "type": "array", "minItems": 1, "maxItems": 40,
+      "items": {"allOf": [{"$ref": "#/$defs/claimValue"}, {"required": ["lat", "lon", "label"]}]}
+    },
+    "brands": {"type": "array", "minItems": 3, "maxItems": 12, "items": {"$ref": "#/$defs/nonEmptyString"}},
+    "audioMoment": {
+      "type": "object",
+      "required": ["kind", "intent", "reserveSec", "mustHear"],
+      "properties": {
+        "kind": {"enum": ["archival-ad", "interview", "newsreel", "ambient"]},
+        "intent": {"$ref": "#/$defs/nonEmptyString"},
+        "reserveSec": {"type": "number", "exclusiveMinimum": 0},
+        "mustHear": {"$ref": "#/$defs/nonEmptyString"},
+        "required": {"type": "boolean"},
+        "sourceId": {"$ref": "#/$defs/id"}
+      },
+      "additionalProperties": true
+    },
+    "beat": {
+      "type": "object",
+      "required": ["id", "narration", "approxDurationSec", "sectionStart", "visualIntent", "visualAnchors", "queryFamilies", "anchors", "claimIds", "sourceIds"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "narration": {"$ref": "#/$defs/nonEmptyString"},
+        "approxDurationSec": {"type": "number", "exclusiveMinimum": 0},
+        "sectionStart": {"type": "boolean"},
+        "sectionTitle": {"$ref": "#/$defs/nonEmptyString"},
+        "chapterStart": {"type": "boolean"},
+        "isSectionStart": {"type": "boolean"},
+        "sectionRole": {"$ref": "#/$defs/nonEmptyString"},
+        "section": {"$ref": "#/$defs/nonEmptyString"},
+        "sectionName": {"$ref": "#/$defs/nonEmptyString"},
+        "role": {"$ref": "#/$defs/nonEmptyString"},
+        "kind": {"$ref": "#/$defs/nonEmptyString"},
+        "visualIntent": {"$ref": "#/$defs/nonEmptyString"},
+        "visualAnchors": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/nonEmptyString"}},
+        "queryFamilies": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/nonEmptyString"}},
+        "anchors": {"$ref": "#/$defs/anchors"},
+        "claimIds": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "sourceIds": {"$ref": "#/$defs/sourceIds"},
+        "claimType": {"$ref": "#/$defs/nonEmptyString"},
+        "claims": {"$ref": "#/$defs/claims"},
+        "audioMoments": {"type": "array", "items": {"$ref": "#/$defs/audioMoment"}},
+        "factual": {"type": "boolean"},
+        "factualClaims": {"type": "array"},
+        "rehook": {"type": "boolean"},
+        "nextEpisodeTease": {"type": "boolean"},
+        "hookDevice": {"$ref": "#/$defs/nonEmptyString"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"sectionStart": {"const": true}}, "required": ["sectionStart"]},
+          "then": {"required": ["sectionTitle"]}
+        }
+      ],
+      "additionalProperties": true
+    },
+    "structureAnchorBinding": {
+      "type": "object",
+      "required": ["hook", "promise", "firstMechanismPayoff", "rehooks", "openLoops"],
+      "properties": {
+        "hook": {"$ref": "#/$defs/id"},
+        "promise": {"type": ["string", "null"]},
+        "firstMechanismPayoff": {"$ref": "#/$defs/id"},
+        "rehooks": {"type": "integer", "minimum": 0},
+        "openLoops": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "directorStructure": {
+      "type": "object",
+      "required": ["path", "sha256", "anchorBindings"],
+      "properties": {
+        "path": {"$ref": "#/$defs/nonEmptyString"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "anchorBindings": {"$ref": "#/$defs/structureAnchorBinding"}
+      },
+      "additionalProperties": false
+    },
+    "channelStandards": {
+      "type": "object",
+      "properties": {
+        "hook": {
+          "type": "object",
+          "properties": {
+            "physicalContradictionPhrase": {"$ref": "#/$defs/nonEmptyString"},
+            "stakePhrase": {"$ref": "#/$defs/nonEmptyString"},
+            "promisePhrase": {"$ref": "#/$defs/nonEmptyString"},
+            "beatId": {"type": ["string", "null"]},
+            "device": {"$ref": "#/$defs/nonEmptyString"}
+          },
+          "additionalProperties": true
+        },
+        "promisePhrase": {"$ref": "#/$defs/nonEmptyString"},
+        "promiseBeatId": {"type": ["string", "null"]},
+        "promiseBindsTo": {"const": "title"},
+        "firstMechanismPayoffAnchor": {"$ref": "#/$defs/nonEmptyString"},
+        "firstMechanismPayoffBeatId": {"$ref": "#/$defs/id"},
+        "rehooks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["anchor", "beatId"],
+            "properties": {"anchor": {"$ref": "#/$defs/nonEmptyString"}, "beatId": {"$ref": "#/$defs/id"}, "timeSec": {"type": "number"}},
+            "additionalProperties": true
+          }
+        },
+        "openLoops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["open", "payoff", "openBeatId", "payoffBeatId"],
+            "properties": {
+              "open": {"$ref": "#/$defs/nonEmptyString"},
+              "payoff": {"$ref": "#/$defs/nonEmptyString"},
+              "openBeatId": {"$ref": "#/$defs/id"},
+              "payoffBeatId": {"$ref": "#/$defs/id"},
+              "openedAtBeatId": {"$ref": "#/$defs/id"},
+              "closedAtBeatId": {"$ref": "#/$defs/id"}
+            },
+            "additionalProperties": true
+          }
+        },
+        "ending": {"type": "object"},
+        "voiceMeasurement": {"type": "object", "properties": {"fullReadWpm": {"type": "number"}}, "additionalProperties": true},
+        "packaging": {"type": "object"},
+        "hookDevice": {"$ref": "#/$defs/nonEmptyString"},
+        "sectionOrderVariant": {"$ref": "#/$defs/nonEmptyString"}
+      },
+      "additionalProperties": true
+    },
+    "beatsDocument": {
+      "type": "object",
+      "required": ["beats"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "episode": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+        "beats": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/beat"}},
+        "channelStandards": {"$ref": "#/$defs/channelStandards"},
+        "standards": {"$ref": "#/$defs/channelStandards"},
+        "directorStructure": {"$ref": "#/$defs/directorStructure"},
+        "hook": {"type": "object"},
+        "openLoops": {"type": "array"},
+        "firstMechanismPayoffBeatId": {"$ref": "#/$defs/id"},
+        "firstMechanismPayoffSec": {"type": "number"},
+        "voiceMeasurement": {"type": "object"},
+        "hookDevice": {"$ref": "#/$defs/nonEmptyString"},
+        "sectionOrderVariant": {"$ref": "#/$defs/nonEmptyString"}
+      },
+      "additionalProperties": true
+    },
+    "source": {
+      "type": "object",
+      "required": ["id", "url", "title", "accessedAt"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "url": {"type": "string", "pattern": "^https?://\\S+$"},
+        "title": {"$ref": "#/$defs/nonEmptyString"},
+        "accessedAt": {"$ref": "#/$defs/nonEmptyString"}
+      },
+      "additionalProperties": true
+    },
+    "claim": {
+      "type": "object",
+      "required": ["id", "status", "claim", "sourceIds"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "status": {"const": "verified"},
+        "claim": {"$ref": "#/$defs/nonEmptyString"},
+        "sourceIds": {"$ref": "#/$defs/sourceIds"}
+      },
+      "additionalProperties": true
+    },
+    "claimBinding": {
+      "type": "object",
+      "required": ["beatId", "claimIds", "sourceIds"],
+      "properties": {
+        "beatId": {"$ref": "#/$defs/id"},
+        "claimIds": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "sourceIds": {"type": "array", "items": {"$ref": "#/$defs/id"}}
+      },
+      "additionalProperties": true
+    },
+    "unmatchedFactualSentence": {
+      "type": "object",
+      "required": ["beatId", "text", "queryId"],
+      "properties": {
+        "beatId": {"$ref": "#/$defs/id"},
+        "text": {"$ref": "#/$defs/nonEmptyString"},
+        "queryId": {"$ref": "#/$defs/id"}
+      },
+      "additionalProperties": true
+    },
+    "sourcesDocument": {
+      "type": "object",
+      "required": ["sources", "claimBindings", "unmatchedFactualSentences"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "episode": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+        "sources": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/source"}},
+        "claims": {"type": "array", "items": {"$ref": "#/$defs/claim"}},
+        "claimBindings": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/claimBinding"}},
+        "unmatchedFactualSentences": {"type": "array", "items": {"$ref": "#/$defs/unmatchedFactualSentence"}}
+      },
+      "additionalProperties": true
+    },
+    "pronunciation": {
+      "type": "object",
+      "required": ["term", "pronunciation", "locale"],
+      "properties": {
+        "term": {"$ref": "#/$defs/nonEmptyString"},
+        "pronunciation": {"$ref": "#/$defs/nonEmptyString"},
+        "locale": {"$ref": "#/$defs/nonEmptyString"}
+      },
+      "additionalProperties": true
+    },
+    "pronunciationsDocument": {
+      "type": "object",
+      "required": ["entries"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "episode": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+        "locale": {"$ref": "#/$defs/nonEmptyString"},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/pronunciation"}}
+      },
+      "additionalProperties": true
+    }
+  }
+}

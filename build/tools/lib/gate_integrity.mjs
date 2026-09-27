@@ -276,6 +276,10 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_creative_routing.mjs",
   "build/schemas/creative_author_policy.schema.json",
   "build/tools/validate_script_package.mjs",
+  "build/schemas/s06_script_package.schema.json",
+  "build/fixtures/s06_package_example/beats.json",
+  "build/fixtures/s06_package_example/sources.json",
+  "build/fixtures/s06_package_example/pronunciations.json",
   // S06 source evidence admission: the deterministic verifier and its regression contract decide
   // whether a live worker's citations can become claims that narration is allowed to bind.
   "build/tools/lib/research_evidence.mjs",
