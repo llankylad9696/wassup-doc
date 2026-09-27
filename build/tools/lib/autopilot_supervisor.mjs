@@ -32,6 +32,7 @@ import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceRep
 import { loadEnv, resolveEngineRoot } from "./env.mjs";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
 import { creativeCallsUsed, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs, isCreativeAuthorRouteAllowed } from "./llm_client.mjs";
+import {runStaleStateSweep} from "./stale_state.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -1690,8 +1691,9 @@ export const JOB_STATES = Object.freeze([
   "failed-nonretryable",
 ]);
 
-export function readPolicy(root) {
-  const file = path.join(root, "production", "SUPERVISOR_POLICY.json");
+export function readPolicy(root, engineConfigRoot = root) {
+  const configRoot = path.resolve(engineConfigRoot);
+  const file = path.join(configRoot, "production", "SUPERVISOR_POLICY.json");
   if (!fs.existsSync(file))
     throw new Error("SUPERVISOR_POLICY.json is missing");
   const policy = json(file);
@@ -1702,7 +1704,7 @@ export function readPolicy(root) {
     )
   )
     throw new Error("SUPERVISOR_POLICY.json has no configured productionMode");
-  validateCreativeAuthorPolicy(policy, root);
+  validateCreativeAuthorPolicy(policy, configRoot);
   return policy;
 }
 
@@ -4892,6 +4894,8 @@ export class AutopilotSupervisor {
     getLastCommittedChangeAt = lastCommittedChangeAt,
     getEngineTreeHash,
     getSourceRevision,
+    candidateEngineRoot = null,
+    candidateEngineTreeHash = null,
   }) {
     this.root = root;
     this.executor = executor;
@@ -4904,6 +4908,8 @@ export class AutopilotSupervisor {
     this.gitHead = gitHead;
     this.getEngineTreeHash = getEngineTreeHash;
     this.getSourceRevision = getSourceRevision;
+    this.candidateEngineRoot = candidateEngineRoot ? path.resolve(candidateEngineRoot) : null;
+    this.candidateEngineTreeHash = /^[a-f0-9]{64}$/i.test(String(candidateEngineTreeHash || "")) ? String(candidateEngineTreeHash).toLowerCase() : null;
     this.getLastCommittedChangeAt = getLastCommittedChangeAt;
     this.processId = processId;
     this.isProcessAlive =
@@ -5833,6 +5839,7 @@ export class AutopilotSupervisor {
     try {
       let job = json(path.join(dir, "job.json"));
       const state = job.state || {}, failure = state.failure || job.failure || {};
+      const policyRoot = this.candidateEngineRoot || this.root;
       if (state.status === "blocked-unknown-failure-classification") return false;
       if (state.status === "blocked-human-review") return this.hasPublishedRevision({job,policy}) || (failure.classification === "creative-call-ceiling" && creativeCeilingLifted(this.root, failure));
       if (state.status === "blocked-creative-author-decision") {
@@ -5845,7 +5852,7 @@ export class AutopilotSupervisor {
         if (Number.isFinite(nextAttempt) && nextAttempt > this.now()) return false;
         if (request.circuitOpen) {
           try {
-            const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
+            const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(policyRoot)}).sha256;
             if (currentHealth === request.circuitFingerprint) return false;
           } catch { return false; }
         }
@@ -5854,23 +5861,25 @@ export class AutopilotSupervisor {
         const engineRoot = resolveEngineRoot(this.root);
         const queue = readRepairQueue(engineRoot).find(row => row.repairId === failure.repairId);
         // The release is adopted in the CHANNEL (its HEAD + gate manifest); only the repair queue lives in the engine.
-        const release = repairRetryEligibleStatus(queue) ? adoptedEngineRelease(this.root) : null;
-        if (!release || release.engineTreeHash === queue.engineTreeHash) return false;
+        const release = repairRetryEligibleStatus(queue)
+          ? this.candidateEngineRoot && this.candidateEngineTreeHash ? {engineTreeHash: this.candidateEngineTreeHash} : adoptedEngineRelease(this.root)
+          : null;
+        if (!release || release.engineTreeHash === queue.engineTreeHash || queue.failureFingerprint !== failure.repairFingerprint || (queue.shippedEngineTreeHash && release.engineTreeHash !== queue.shippedEngineTreeHash)) return false;
       }
       if (state.status === "blocked-transient-circuit") {
         const nextProbe = Date.parse(state.failureDisposition?.nextEligibleAt || "");
         if (Number.isFinite(nextProbe) && nextProbe > this.now()) return false;
         if (!Number.isFinite(nextProbe)) {
           try {
-            const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256;
+            const currentHealth = environmentFingerprint({root: this.root, policy: loadFailurePolicy(policyRoot)}).sha256;
             if (currentHealth === state.failureDisposition?.circuitFingerprint) return false;
           } catch { return false; }
         }
       }
       if (state.status === "blocked-infrastructure") {
         try {
-          const resolved = resolveFailureClassification(failure.classification, loadFailurePolicy(this.root));
-          if (resolved.class !== "infrastructure" || environmentFingerprint({root: this.root, policy: loadFailurePolicy(this.root)}).sha256 === state.failureDisposition?.environmentFingerprint) return false;
+          const resolved = resolveFailureClassification(failure.classification, loadFailurePolicy(policyRoot));
+          if (resolved.class !== "infrastructure" || environmentFingerprint({root: this.root, policy: loadFailurePolicy(policyRoot)}).sha256 === state.failureDisposition?.environmentFingerprint) return false;
         } catch { return false; }
       }
       if (state.status !== "blocked-infrastructure" && job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
@@ -5889,6 +5898,8 @@ export class AutopilotSupervisor {
     }
   }
   claim(policy) {
+    const sweep = runStaleStateSweep({root: this.root, deep: false, phase: "autopilot-claim"});
+    if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; claim pass refused");
     const p = this.paths(policy);
     for (const dir of [p.inbox, p.active])
       fs.mkdirSync(dir, { recursive: true });

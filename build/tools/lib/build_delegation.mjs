@@ -67,8 +67,14 @@ function withLock(root, fn) {
   const lock = lockFile(root);
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   const deadline = Date.now() + 15_000;
+  const owner = {pid: process.pid, acquiredAt: isoNow(), lockId: crypto.randomUUID()};
   while (true) {
-    try { fs.mkdirSync(lock); break; }
+    try {
+      fs.mkdirSync(lock);
+      try { fs.writeFileSync(path.join(lock, "owner.json"), `${JSON.stringify(owner)}\n`, {flag: "wx"}); }
+      catch (error) { fs.rmSync(lock, {recursive: true, force: true}); throw error; }
+      break;
+    }
     catch (error) {
       if (error?.code !== "EEXIST") throw error;
       if (Date.now() > deadline) throw new Error("build delegation state lock timed out");
@@ -76,7 +82,12 @@ function withLock(root, fn) {
     }
   }
   try { return fn(); }
-  finally { try { fs.rmSync(lock, { recursive: true, force: true }); } catch {} }
+  finally {
+    try {
+      const ownerFile = path.join(lock, "owner.json"), current = JSON.parse(fs.readFileSync(ownerFile, "utf8"));
+      if (current.pid === owner.pid && current.lockId === owner.lockId) { fs.unlinkSync(ownerFile); fs.rmdirSync(lock); }
+    } catch { /* preserve a lock whose ownership cannot be proven */ }
+  }
 }
 
 function validateState(raw) {

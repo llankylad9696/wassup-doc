@@ -7,6 +7,7 @@ import { channelBySlug, git, gitBranch, gitHead, readRegistry, resolveBranch, wr
 import {computeEngineTreeHash, engineTreeEntries, globPathMatches, loadEngineTreePolicy} from "./lib/engine_tree.mjs";
 import {quiesceRuntimeState, statusEntries, untrackRuntimeState} from "./lib/channel_runtime_state.mjs";
 import {validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
+import {runStaleStateSweep} from "./lib/stale_state.mjs";
 
 const args = process.argv.slice(2);
 const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : null; };
@@ -127,6 +128,8 @@ try {
   report.channelHead = gitHead(root);
   if (gitBranch(root) !== row.branch) throw new Error(`channel worktree is not checked out on ${row.branch}`);
   const incomingRuntimePatterns = loadEngineTreePolicy(engineRoot, release.commit).runtimeStatePaths;
+  const sweep = runStaleStateSweep({root, deep: true, phase: "channel-sync-before-dirty-check"});
+  if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; channel sync refused");
   const dirtyNonRuntime = statusEntries(root, {incomingRuntimePatterns}).filter(item => !item.runtime).map(item => item.path);
   if (dirtyNonRuntime.length) throw new Error(`channel tree has dirty channel-owned/engine files; commit or review before syncing: ${[...new Set(dirtyNonRuntime)].join(", ")}`);
   appendLedger("channel-state-checked", {slug: row.slug, channelHead: report.channelHead, runtimeChanges: statusEntries(root).filter(item => item.runtime).map(item => item.path)});

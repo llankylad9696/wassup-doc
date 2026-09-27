@@ -371,6 +371,7 @@ assert.equal(afterCooldown.admissibility.state, "cooldown", "transport and admis
 const metrics = fs.readFileSync(path.join(root, "build", "analytics", "review_gateway_metrics.jsonl"), "utf8");
 assert.ok(metrics.includes("transport-success"));
 assert.ok(!metrics.includes("synthetic-secret"));
+assert.equal(fs.existsSync(path.join(root, "build", "runtime", "review_gateway_health.json.lock")), false, "owned health-lock directory is released after the ledger update");
 
 fs.rmSync(root, {recursive: true, force: true});
 console.log("test_review_provider_pool: PASS (qualification gating, AgentRouter quarantine, scoped image lanes, work-conserving rotation, separate transport/admissibility health, telemetry redaction)");

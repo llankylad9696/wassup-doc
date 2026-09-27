@@ -26,12 +26,14 @@ channel="$(cd "$root/../channels/$slug" && pwd)"
 export PRODUCTION_AGENT=agent
 say() { echo "[ship $(date +%H:%M:%S)] $*"; }
 stop_autopilot() {
+  node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-before-autopilot-stop
   powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'production-autopilot|autopilot\\.mjs' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" || true
 }
 start_autopilot() {
   exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
   wch="$(cygpath -w "$channel")"; wexe="$(cygpath -w "$exe")"
   powershell.exe -NoProfile -Command "\$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; \$cmd = 'cmd.exe /c \"cd /d \"$wch\" && set PRODUCTION_AGENT=agent&& set \"CODEX_CLI_PATH=$wexe\"&& npm.cmd run autopilot -- --watch 1>>build\\runtime\\autopilot_watch.stdout.log 2>>build\\runtime\\autopilot_watch.stderr.log\"'; \$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=\$cmd; ProcessStartupInformation=\$si}; 'autopilot pid=' + \$r.ProcessId"
+  node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-after-autopilot-start
 }
 if [ "$only_restart" = 1 ]; then say "restarting autopilot for $slug"; stop_autopilot; sleep 2; start_autopilot; exit 0; fi
 
@@ -59,10 +61,9 @@ else
 ' ' ')"
   # What the candidate engine's supervisor would do with the live jobs (read-only). A job that would stay idle is a
   # behaviour defect a green suite cannot show (2026-09-26: two releases shipped before the job was claimable).
-  # The probe reads the channel's PRE-sync engine-owned config, so a candidate that changes config shape can crash it
-  # (W99 allowlist, 2026-09-27): report the crash instead of aborting silently under set -e.
-  probe="$(cd "$channel" && node "$rel/build/tools/supervisor_probe.mjs" 2>&1 || echo "probe-error: could not run against pre-sync channel config")"; say "$(echo "$probe" | tr '
-' ' ' | cut -c1-300)"
+  # The probe runs candidate code/config from ENG-rel against channel job state; a pre-sync config shape cannot mask or crash candidate behavior.
+  probe="$(cd "$channel" && node "$rel/build/tools/supervisor_probe.mjs" --candidate-engine-tree-hash "$hash" 2>&1 || echo "probe-error: candidate-engine supervisor probe failed")"; say "$(echo "$probe" | tr '\n' ' ' | cut -c1-300)"
+  if echo "$probe" | grep -q "probe-error:"; then say "probe: candidate-engine supervisor simulation failed"; exit 8; fi
   if echo "$probe" | grep -q "would stay idle" && [ "${SHIP_ALLOW_IDLE:-0}" != 1 ]; then say "probe: a live job would stay idle under this engine (set SHIP_ALLOW_IDLE=1 if intended)"; exit 8; fi
   say "engine:release at ${head:0:7}"
   (cd "$rel" && npm.cmd run engine:release > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }

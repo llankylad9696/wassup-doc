@@ -440,12 +440,14 @@ function acquireLock(lockFile) {
   fs.mkdirSync(path.dirname(lockFile), {recursive: true});
   const deadline = Date.now() + 15_000;
   for (;;) {
-    try { fs.mkdirSync(lockFile); return; }
+    try {
+      fs.mkdirSync(lockFile);
+      try { fs.writeFileSync(path.join(lockFile, "owner.json"), `${JSON.stringify({pid: process.pid, acquiredAt: new Date().toISOString()})}\n`, {flag: "wx"}); }
+      catch (error) { fs.rmSync(lockFile, {recursive: true, force: true}); throw error; }
+      return;
+    }
     catch (error) {
       if (error?.code !== "EEXIST") throw error;
-      try {
-        if (Date.now() - fs.statSync(lockFile).mtimeMs > 120_000) fs.rmSync(lockFile, {recursive: true, force: true});
-      } catch {}
       if (Date.now() >= deadline) throw new Error("workflow resume cursor lock timed out");
       sleep(25);
     }

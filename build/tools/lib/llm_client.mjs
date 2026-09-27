@@ -347,33 +347,30 @@ function stripJsonFence(text) {
 // appends both read the same base doc and the later rename silently drop the earlier entry --
 // undercounting spend and defeating the per-episode ceiling check. A short-lived exclusive lock
 // file (mkdir is atomic even on network/cross-process filesystems) serializes the read-modify-write
-// without needing new external dependencies.
-// A holder only ever keeps this lock for one small synchronous read+write (milliseconds), and any
-// live waiter gives up after 15s -- so a lock dir older than STALE_LOCK_MS cannot belong to a
-// running holder. Without this takeover, a process killed mid-append (kill -9 / OOM) left the dir
-// behind and EVERY later run waited the full 15s and then threw, permanently wedging the pipeline
-// until someone deleted it by hand.
-const STALE_LOCK_MS = 60_000;
-
 function withSpendLedgerLock(root, fn) {
   const lockDir = path.join(root, "build", "analytics", "llm_spend.json.lock");
   fs.mkdirSync(path.dirname(lockDir), { recursive: true });
   const deadline = Date.now() + 15000;
+  const owner = {pid: process.pid, acquiredAt: new Date().toISOString(), lockId: crypto.randomUUID()};
   for (;;) {
-    try { fs.mkdirSync(lockDir); break; }
+    try {
+      fs.mkdirSync(lockDir);
+      try { fs.writeFileSync(path.join(lockDir, "owner.json"), `${JSON.stringify(owner)}\n`, {flag: "wx"}); }
+      catch (error) { fs.rmSync(lockDir, {recursive: true, force: true}); throw error; }
+      break;
+    }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
-      let age = 0;
-      try { age = Date.now() - fs.statSync(lockDir).mtimeMs; } catch { /* vanished -- next loop grabs it */ }
-      if (age > STALE_LOCK_MS) {
-        try { fs.rmdirSync(lockDir); console.error(`llm_client: removed stale llm_spend.json.lock (${Math.round(age / 1000)}s old, no live holder can hold it that long)`); } catch { /* another waiter won the race */ }
-        continue;
-      }
       if (Date.now() > deadline) throw new Error("llm_spend.json.lock held past 15s -- possible stuck lock, refusing to proceed");
     }
   }
   try { return fn(); }
-  finally { try { fs.rmdirSync(lockDir); } catch { /* best-effort */ } }
+  finally {
+    try {
+      const ownerPath = path.join(lockDir, "owner.json"), current = JSON.parse(fs.readFileSync(ownerPath, "utf8"));
+      if (current.pid === owner.pid && current.lockId === owner.lockId) { fs.unlinkSync(ownerPath); fs.rmdirSync(lockDir); }
+    } catch { /* do not remove a lock whose ownership cannot be proven */ }
+  }
 }
 
 // A COARSE, STABLE error taxonomy. Deliberately small and matched on status code first, message

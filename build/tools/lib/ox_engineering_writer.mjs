@@ -60,7 +60,10 @@ function snapshotTree(root, relativeRoots = ["build/runtime", "production/jobs",
     if (!fs.existsSync(file)) return;
     const stat = fs.statSync(file);
     if (stat.isDirectory()) for (const entry of fs.readdirSync(file)) visit(path.join(file, entry));
-    else if (stat.isFile()) out.set(norm(path.relative(root, file)), hashFile(file));
+    else if (stat.isFile()) {
+      const relative = norm(path.relative(root, file));
+      if (relative !== "build/runtime/ox_engineering_writer.lock/owner.json") out.set(relative, hashFile(file));
+    }
   };
   relativeRoots.forEach(rel => visit(path.join(root, rel)));
   return out;
@@ -75,7 +78,11 @@ function sameSnapshot(a, b) {
 function acquireWriterLock(root) {
   const lock = path.join(root, "build/runtime/ox_engineering_writer.lock");
   fs.mkdirSync(path.dirname(lock), {recursive: true});
-  try { fs.mkdirSync(lock); }
+  try {
+    fs.mkdirSync(lock);
+    try { fs.writeFileSync(path.join(lock, "owner.json"), `${JSON.stringify({pid: process.pid, acquiredAt: new Date().toISOString()})}\n`, {flag: "wx"}); }
+    catch (error) { fs.rmSync(lock, {recursive: true, force: true}); throw error; }
+  }
   catch (error) { if (error?.code === "EEXIST") throw new Error("Ox canonical writer is already active"); throw error; }
   return () => { try { fs.rmSync(lock, {recursive: true, force: true}); } catch {} };
 }

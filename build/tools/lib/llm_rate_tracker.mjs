@@ -19,7 +19,6 @@ export const MONTH_WINDOW_MS = 30 * RPD_WINDOW_MS;
 export const DEFAULT_DISPATCH_MAX_WAIT_MS = 15_000;
 const LOCK_WAIT_MS = 15;
 const LOCK_MAX_WAIT_MS = 15_000;
-const LOCK_STALE_MS = 60_000;
 
 const sha = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 const tempRoot = path.resolve(os.tmpdir());
@@ -56,24 +55,6 @@ export function quotaBucketId(value) { return `bucket:${sha(value).slice(0, 24)}
 function sleepSync(ms) {
   const signal = new Int32Array(new SharedArrayBuffer(4));
   Atomics.wait(signal, 0, 0, ms);
-}
-
-function lockOwner(lock) {
-  try {
-    const owner = JSON.parse(fs.readFileSync(path.join(lock, "owner.json"), "utf8"));
-    return owner && Number.isInteger(Number(owner.pid)) ? owner : null;
-  } catch { return null; }
-}
-
-function processAlive(pid) {
-  try {
-    process.kill(Number(pid), 0);
-    return true;
-  } catch (error) {
-    // Windows reports EPERM when the process exists but belongs to another security token.
-    // Treat that as alive; deleting its lock would permit concurrent quota writes.
-    return error?.code === "EPERM";
-  }
 }
 
 function normalizeDoc(raw) {
@@ -172,17 +153,15 @@ function withFileLock(file, fn) {
   const started = Date.now();
   let acquired = false;
   while (!acquired) {
+    let created = false;
     try {
       fs.mkdirSync(lock);
-      // A directory is the atomic claim; this sidecar lets a later process distinguish a
-      // genuinely abandoned lock from a slow but live writer.  Failure to write the hint does
-      // not invalidate the atomic claim, so legacy/locked directories remain compatible.
-      try {
-        fs.writeFileSync(path.join(lock, "owner.json"), `${JSON.stringify({ pid: process.pid, acquiredAt: new Date().toISOString() })}\n`);
-      } catch { /* the directory claim still provides mutual exclusion */ }
+      created = true;
+      fs.writeFileSync(path.join(lock, "owner.json"), `${JSON.stringify({pid: process.pid, acquiredAt: new Date().toISOString()})}\n`, {flag: "wx"});
       acquired = true;
     }
     catch (error) {
+      if (created) { try { fs.rmSync(lock, {recursive: true, force: true}); } catch {} throw error; }
       // Windows can report EPERM/EACCES rather than EEXIST when another process has just
       // created the directory or is releasing it. Treat those codes as contention only when
       // the lock path actually exists; a genuine permission failure on a missing path must still
@@ -190,17 +169,6 @@ function withFileLock(file, fn) {
       const contended = error?.code === "EEXIST" ||
         ((error?.code === "EPERM" || error?.code === "EACCES") && fs.existsSync(lock));
       if (!contended) throw error;
-      try {
-        const stat = fs.statSync(lock);
-        const age = Date.now() - stat.mtimeMs;
-        const owner = lockOwner(lock);
-        // Reclaim only an old lock whose recorded owner is no longer alive.  Ownerless locks
-        // are legacy state and retain the previous age-based recovery behavior; if Windows still
-        // has the directory open, rmSync fails and the bounded timeout below remains fail-closed.
-        if (age > LOCK_STALE_MS && (!owner || !processAlive(owner.pid))) {
-          fs.rmSync(lock, { recursive: true, force: true });
-        }
-      } catch { /* a concurrent owner may be releasing it */ }
       if (Date.now() - started >= LOCK_MAX_WAIT_MS) throw new Error(`llm quota state lock timed out: ${file}`);
       sleepSync(LOCK_WAIT_MS);
     }

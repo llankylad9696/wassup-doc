@@ -16,7 +16,6 @@ export const HOST_RATE_LIMITS = Object.freeze({
 
 const DEFAULT_STATE_DIR = path.resolve(process.cwd(), "build", "runtime", "loc-cache", "limiter");
 const LOCK_WAIT_MS = 5_000;
-const LOCK_STALE_MS = 30_000;
 
 export class HostRateLimiterError extends Error {
   constructor(code, message, details = {}) {
@@ -68,13 +67,14 @@ async function withStateLock(stateDir, hostClass, task) {
   const deadline = Date.now() + LOCK_WAIT_MS;
   let descriptor = null;
   while (descriptor == null) {
-    try { descriptor = fs.openSync(lockFile, "wx"); }
+    try {
+      descriptor = fs.openSync(lockFile, "wx");
+      fs.writeSync(descriptor, JSON.stringify({pid: process.pid, acquiredAt: new Date().toISOString()}));
+      fs.fsyncSync(descriptor);
+    }
     catch (error) {
+      if (descriptor != null) { try { fs.closeSync(descriptor); } catch {} descriptor = null; try { fs.rmSync(lockFile, {force: true}); } catch {} }
       if (error?.code !== "EEXIST") throw error;
-      try {
-        const stat = fs.statSync(lockFile);
-        if (Date.now() - stat.mtimeMs > LOCK_STALE_MS) fs.rmSync(lockFile, {force: true});
-      } catch { /* the other process released between EEXIST and stat */ }
       if (Date.now() >= deadline) throw new HostRateLimiterError("host-rate-lock-timeout", `timed out acquiring ${hostClass} rate-state lock`);
       await wait(10);
     }

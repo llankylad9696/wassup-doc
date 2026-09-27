@@ -29,12 +29,14 @@ function acquire(lock) {
   fs.mkdirSync(path.dirname(lock), {recursive: true});
   const deadline = Date.now() + 15_000;
   for (;;) {
-    try { fs.mkdirSync(lock); return; }
+    try {
+      fs.mkdirSync(lock);
+      try { fs.writeFileSync(path.join(lock, "owner.json"), `${JSON.stringify({pid: process.pid, acquiredAt: new Date().toISOString()})}\n`, {flag: "wx"}); }
+      catch (error) { fs.rmSync(lock, {recursive: true, force: true}); throw error; }
+      return;
+    }
     catch (error) {
       if (error?.code !== "EEXIST") throw error;
-      try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > 120_000) fs.rmSync(lock, {recursive: true, force: true});
-      } catch {}
       if (Date.now() >= deadline) throw new Error("workflow resume preflight lock timed out");
       sleep(25);
     }

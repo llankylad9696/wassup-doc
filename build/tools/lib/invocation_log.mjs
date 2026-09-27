@@ -35,7 +35,7 @@ function validateChain(log){
 
 function mutate(fn){
   const file=LOG_PATH(),lock=`${file}.lock`;fs.mkdirSync(path.dirname(file),{recursive:true});let fd=null;
-  for(let attempt=0;attempt<400;attempt++){try{fd=fs.openSync(lock,"wx");break;}catch(error){if(error.code!=="EEXIST")throw error;try{if(Date.now()-fs.statSync(lock).mtimeMs>30000)fs.rmSync(lock,{force:true});}catch{}sleep(25);}}
+  for(let attempt=0;attempt<400;attempt++){try{fd=fs.openSync(lock,"wx");fs.writeSync(fd,JSON.stringify({pid:process.pid,acquiredAt:new Date().toISOString()}));fs.fsyncSync(fd);break;}catch(error){if(fd!=null){try{fs.closeSync(fd);}catch{}fd=null;try{fs.rmSync(lock,{force:true});}catch{}}if(error.code!=="EEXIST")throw error;sleep(25);}}
   if(fd==null)throw new Error("tool invocation ledger lock timeout");
   try{
     let log=[];if(fs.existsSync(file))log=JSON.parse(fs.readFileSync(file,"utf8"));let state=validateChain(log);

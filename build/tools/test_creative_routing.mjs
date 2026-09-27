@@ -171,6 +171,7 @@ let s09PromptBytes = 0;
   assert.equal(readCache(staleCache)?.text, undefined, "ordinary response cache keeps its configured expiry");
   assert.equal(readCache(staleCache, {persistent: true})?.text, "cached creative response", "hash-bound creative decisions remain resumable after the generic cache TTL");
   assert.equal(creativeCallsUsed(root, {episode, taskName: task.creativeAuthorTask}), 1, "Astra reservation counts against the creative task ceiling");
+  assert.equal(fs.existsSync(path.join(root, "build/analytics/llm_spend.json.lock")), false, "the spend ledger lock is released after its owned directory operation");
   assert.equal(reserveCreativeCall(root, {episode, taskName: task.creativeAuthorTask, maxCalls: 1, provider: "agent-space", model: "gpt-6-astra"}).errorClass, "creative-call-ceiling");
   releaseCreativeCall(root, reservationId, "agent-space-auth-required");
   assert.equal(creativeCallsUsed(root, {episode, taskName: task.creativeAuthorTask}), 0, "released Astra reservation no longer consumes the creative-call ceiling");

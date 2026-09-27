@@ -109,10 +109,15 @@ function withStoreLock(root, episode, jobId, mutate) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   let acquired = false;
   for (let attempt = 0; attempt < 120; attempt += 1) {
-    try { fs.mkdirSync(lock); acquired = true; break; }
+    try {
+      fs.mkdirSync(lock);
+      try { fs.writeFileSync(path.join(lock, "owner.json"), `${JSON.stringify({pid: process.pid, acquiredAt: now()})}\n`, {flag: "wx"}); }
+      catch (error) { fs.rmSync(lock, {recursive: true, force: true}); throw error; }
+      acquired = true;
+      break;
+    }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
-      try { if (Date.now() - fs.statSync(lock).mtimeMs > 120000) fs.rmSync(lock, {recursive: true, force: true}); } catch {}
       sleep(25);
     }
   }

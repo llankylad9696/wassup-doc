@@ -18,6 +18,7 @@ import {resolveEpisodeAuthority} from "./lib/episode_arbitration.mjs";
 import {loadEnv, credential, resolveEngineRoot} from "./lib/env.mjs";
 import {creativeAuthorTaskRoute} from "./lib/llm_client.mjs";
 import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
+import {runStaleStateSweep} from "./lib/stale_state.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
@@ -340,7 +341,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxPhases:value("--max-phases")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
   // An unexpected exception in one pass must never kill the unattended watcher; it is logged and retried slowly.
-  let initialResult; do { try{initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+  let initialResult;
+  if(watch){try{const sweep=runStaleStateSweep({root,deep:true,phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}}
+  if(!initialResult) do { try{initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
   if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{maybeRunDailyMaintenance(root);if(WATCH_SLOW_STATUSES.includes(initialResult?.status)){const repair=runAutomaticRepairPass({root});if(repair.status!=="idle")console.log(JSON.stringify({automaticRepair:repair}));}result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error?.stack||error?.message||String(error));result={status:"watch-error",error:String(error?.message||error)};}if(WATCH_STOP_STATUSES.includes(result?.status))return;initialResult=result;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
   }
 }

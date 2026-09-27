@@ -253,11 +253,15 @@ function withStateLock(target, fn) {
   fs.mkdirSync(path.dirname(target), {recursive:true});
   const started = Date.now();
   for (;;) {
-    try { fs.mkdirSync(lock); break; }
+    try {
+      fs.mkdirSync(lock);
+      try { fs.writeFileSync(path.join(lock, "owner.json"), `${JSON.stringify({pid: process.pid, acquiredAt: new Date().toISOString()})}\n`, {flag: "wx"}); }
+      catch (error) { fs.rmSync(lock, {recursive:true,force:true}); throw error; }
+      break;
+    }
     catch (error) {
       const contended = error?.code === "EEXIST" || ((error?.code === "EPERM" || error?.code === "EACCES") && fs.existsSync(lock));
       if (!contended) throw error;
-      try { if (Date.now() - fs.statSync(lock).mtimeMs > 60_000) fs.rmSync(lock, {recursive:true,force:true}); } catch {}
       if (Date.now() - started >= 15_000) throw new Error(`provider rate-limit state lock timed out: ${target}`);
       stateSleep(15);
     }

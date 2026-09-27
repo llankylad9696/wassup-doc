@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import crypto from "node:crypto";
 import {renameWithRetry} from "./files.mjs";
 import path from "node:path";
 import {callReviewGateway, classifyGatewayError, isOpaqueModelId} from "./openai_review_gateway.mjs";
@@ -24,7 +25,6 @@ const HEALTH_SCHEMA_VERSION = 1;
 const HEALTH_FILE = path.join("build", "runtime", "review_gateway_health.json");
 const METRICS_FILE = path.join("build", "analytics", "review_gateway_metrics.jsonl");
 const OMNIROUTE_FREE_INVENTORY_FILE = path.join("build", "runtime", "maintenance", "omniroute_free_lane_inventory.json");
-const HEALTH_LOCK_STALE_MS = 60_000;
 const HEALTH_LOCK_WAIT_MS = 15_000;
 const INVALID_RESPONSE_COOLDOWN_MS = 30_000;
 const INVALID_RESPONSE_CIRCUIT_MS = 5 * 60_000;
@@ -55,19 +55,27 @@ function withLock(file, fn) {
   const lock = `${file}.lock`;
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const deadline = Date.now() + HEALTH_LOCK_WAIT_MS;
+  const owner = {pid: process.pid, acquiredAt: new Date().toISOString(), lockId: crypto.randomUUID()};
   for (;;) {
-    try { fs.mkdirSync(lock); break; }
+    try {
+      fs.mkdirSync(lock);
+      try { fs.writeFileSync(path.join(lock, "owner.json"), `${JSON.stringify(owner)}\n`, {flag: "wx"}); }
+      catch (error) { fs.rmSync(lock, {recursive: true, force: true}); throw error; }
+      break;
+    }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
-      try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > HEALTH_LOCK_STALE_MS) fs.rmdirSync(lock);
-      } catch { /* another writer may be replacing the lock */ }
       if (Date.now() > deadline) throw new Error("review gateway health lock held past 15s");
       sleep(10);
     }
   }
   try { return fn(); }
-  finally { try { fs.rmdirSync(lock); } catch { /* advisory cleanup */ } }
+  finally {
+    try {
+      const ownerFile = path.join(lock, "owner.json"), current = JSON.parse(fs.readFileSync(ownerFile, "utf8"));
+      if (current.pid === owner.pid && current.lockId === owner.lockId) { fs.unlinkSync(ownerFile); fs.rmdirSync(lock); }
+    } catch { /* preserve a lock whose ownership cannot be proven */ }
+  }
 }
 
 function healthFile(root) { return path.join(root, HEALTH_FILE); }

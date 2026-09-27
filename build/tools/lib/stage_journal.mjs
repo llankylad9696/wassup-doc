@@ -155,16 +155,13 @@ function mutate(root,fn) {
     try { fd=fs.openSync(lock,"wx"); break; }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
-      try {
-        let owner=null;
-        try { owner=JSON.parse(fs.readFileSync(lock,"utf8")); } catch {}
-        if(owner?.kind!=="channel-runtime-sync"&&Date.now()-fs.statSync(lock).mtimeMs > 120000) fs.rmSync(lock,{force:true});
-      } catch {}
       sleep(25);
     }
   }
   if (fd == null) throw new Error("stage journal lock timeout");
   try {
+    fs.writeSync(fd, JSON.stringify({kind:"stage-journal",pid:process.pid,acquiredAt:new Date().toISOString()}));
+    fs.fsyncSync(fd);
     let journal=initial(root);
     if(fs.existsSync(file)){try { journal=JSON.parse(fs.readFileSync(file,"utf8")); } catch(error) { throw new Error(`stage journal is corrupt; recover it from evidence before continuing: ${error.message}`); }}
     if(!journal||journal.schemaVersion!==1||typeof journal.active!=="object"||!Array.isArray(journal.history)||journal.terminalIndex!=null&&(typeof journal.terminalIndex!=="object"||Array.isArray(journal.terminalIndex)))throw new Error("stage journal has an unsupported shape; refusing to erase handoff history");

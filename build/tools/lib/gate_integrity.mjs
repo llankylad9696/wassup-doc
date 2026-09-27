@@ -813,15 +813,26 @@ function withManifestLock(fn) {
   const lockDir = `${MANIFEST()}.lock`;
   fs.mkdirSync(path.dirname(lockDir), { recursive: true });
   const deadline = Date.now() + 15000;
+  const owner = {pid: process.pid, acquiredAt: new Date().toISOString(), lockId: crypto.randomUUID()};
   for (;;) {
-    try { fs.mkdirSync(lockDir); break; }
+    try {
+      fs.mkdirSync(lockDir);
+      try { fs.writeFileSync(path.join(lockDir, "owner.json"), `${JSON.stringify(owner)}\n`, {flag: "wx"}); }
+      catch (error) { fs.rmSync(lockDir, {recursive: true, force: true}); throw error; }
+      break;
+    }
     catch (error) {
       if (error.code !== "EEXIST") throw error;
       if (Date.now() > deadline) throw new Error("gate_manifest.json.lock held past 15s -- possible stuck lock, refusing to proceed");
     }
   }
   try { return fn(); }
-  finally { try { fs.rmdirSync(lockDir); } catch { /* best-effort */ } }
+  finally {
+    try {
+      const ownerFile = path.join(lockDir, "owner.json"), current = JSON.parse(fs.readFileSync(ownerFile, "utf8"));
+      if (current.pid === owner.pid && current.lockId === owner.lockId) { fs.unlinkSync(ownerFile); fs.rmdirSync(lockDir); }
+    } catch { /* preserve a lock whose ownership cannot be proven */ }
+  }
 }
 
 function gitWorktreeRoot(){
