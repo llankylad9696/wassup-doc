@@ -15,6 +15,7 @@ import {loadChannelStandards} from "./lib/channel_standards.mjs";
 const ROOT = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const norm = value => String(value || "").replaceAll("\\", "/");
+const S09_PROMPT_TRIPWIRE_BYTES = 256 * 1024;
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const inside = (root, relative) => {
   const resolved = path.resolve(root, relative);
@@ -403,7 +404,9 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
   const creativeCallBudget = {taskName: task.creativeAuthorTask, maxCalls: task.creativeCallBudget?.maxCalls || task.model.maxCalls};
   const invoke = async (feedback, callTask = task, callInputs = inputs) => {
     const prompt = promptFor(callTask, callInputs, feedback, root);
-    if (callTask.creativeAuthorTask === "creative-media-plan-intent-draft" && Buffer.byteLength(prompt, "utf8") >= 60 * 1024) return {ok: false, classification: "episode-repairable", error: `S09 compact prompt is ${Buffer.byteLength(prompt, "utf8")} bytes; maximum is below 60 KiB`};
+    // Tripwire against raw inputs creeping back (~900 KB before W99), not a size target: the real 50-beat Video 1
+    // prompt is ~62 KB and a 60 KiB hard stop failed it (2026-09-27). Longer scripts scale with beats.
+    if (callTask.creativeAuthorTask === "creative-media-plan-intent-draft" && Buffer.byteLength(prompt, "utf8") >= S09_PROMPT_TRIPWIRE_BYTES) return {ok: false, classification: "engine-defect", error: `S09 compact prompt is ${Buffer.byteLength(prompt, "utf8")} bytes; the compaction tripwire is ${S09_PROMPT_TRIPWIRE_BYTES}`};
     const response = await runLlmTaskImpl(root, callTask.creativeAuthorTask, {
       userText: prompt,
       jsonMode: true,
