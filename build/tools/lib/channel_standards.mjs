@@ -268,10 +268,17 @@ export function evaluateScriptStandards({standards,scriptText="",narrationText="
   const closed=loops.filter(row=>{const from=index.get(String(row.openBeatId||row.openedAtBeatId)),to=index.get(String(row.payoffBeatId||row.closedAtBeatId));return Number.isInteger(from)&&Number.isInteger(to)&&to>from;});
   const beatStart=row=>index.has(String(row.beatId))?beats.slice(0,index.get(String(row.beatId))).reduce((sum,item)=>sum+Number(item.approxDurationSec||0),0):null;
   // Spoken time of the anchor when the S05 transcript is supplied (beat-start timing overstated gaps); else beat start.
-  const times=(meta.rehooks||beats.filter(row=>row.rehook).map(row=>({beatId:row.id}))).map(row=>Number.isFinite(Number(row.timeSec))?Number(row.timeSec):(spokenWords.length&&row.anchor&&spokenAtSec(spokenWords,row.anchor,{fromSec:Math.max(0,(beatStart(row)??0)-120)})!=null)?spokenAtSec(spokenWords,row.anchor,{fromSec:Math.max(0,(beatStart(row)??0)-120)}):index.has(String(row.beatId))?beats.slice(0,index.get(String(row.beatId))).reduce((sum,item)=>sum+Number(item.approxDurationSec||0),0):null).filter(Number.isFinite).sort((a,b)=>a-b); // declaration order must not change the measured gap
+  // Anchors resolve in beat order, each searched from the previous anchor's spoken time (author duration estimates can
+  // overrun the recording, so a beat-start window missed them; Video 1, 2026-09-27).
+  const rehookRows=(meta.rehooks||beats.filter(row=>row.rehook).map(row=>({beatId:row.id}))).slice().sort((a,b)=>(index.get(String(a.beatId))??0)-(index.get(String(b.beatId))??0));
+  let spokenCursor=0;const spokenRehook=new Map();
+  if(spokenWords.length)for(const row of rehookRows){if(!row.anchor)continue;const at=spokenAtSec(spokenWords,row.anchor,{fromSec:spokenCursor});if(at!=null){spokenRehook.set(row,at);spokenCursor=at;}}
+  const times=rehookRows.map(row=>Number.isFinite(Number(row.timeSec))?Number(row.timeSec):spokenRehook.has(row)?spokenRehook.get(row):index.has(String(row.beatId))?beats.slice(0,index.get(String(row.beatId))).reduce((sum,item)=>sum+Number(item.approxDurationSec||0),0):null).filter(Number.isFinite).sort((a,b)=>a-b); // declaration order must not change the measured gap
   const gap=times.length>1?Math.max(...times.slice(1).map((value,i)=>value-times[i])):null;
   const payoffId=meta.firstMechanismPayoffBeatId||beatsDoc.firstMechanismPayoffBeatId,payoffIndex=index.get(String(payoffId||""));
-  const payoff=Number.isInteger(payoffIndex)?beats.slice(0,payoffIndex).reduce((sum,row)=>sum+Number(row.approxDurationSec||0),0):Number(beatsDoc.firstMechanismPayoffSec);
+  // Payoff time is where its anchor is spoken when the S05 transcript is supplied (beat starts vary by authoring run).
+  const payoffAnchor=meta.firstMechanismPayoffAnchor||beatsDoc.firstMechanismPayoffAnchor,spokenPayoff=spokenWords.length&&payoffAnchor?spokenAtSec(spokenWords,payoffAnchor):null;
+  const payoff=spokenPayoff!=null?spokenPayoff:Number.isInteger(payoffIndex)?beats.slice(0,payoffIndex).reduce((sum,row)=>sum+Number(row.approxDurationSec||0),0):Number(beatsDoc.firstMechanismPayoffSec);
   const contradiction=phrasePosition(hookText,hook.physicalContradictionPhrase||hook.contradictionPhrase),stake=phrasePosition(hookText,hook.stakePhrase),maxStake=standards.metrics["script.hook.firstStakeWords"].hardGate.ceiling;
   const anatomy=contradiction!=null&&stake!=null&&contradiction<=maxStake&&stake<=maxStake,promise=hook.promisePhrase||meta.promisePhrase||"";
   const fullRead=Number(meta.voiceMeasurement?.fullReadWpm||beatsDoc.voiceMeasurement?.fullReadWpm||NaN),sectionCount=Math.max(roles(beats).length,sectionSizes.length);
