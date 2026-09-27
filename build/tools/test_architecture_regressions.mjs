@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
 import {GATE_FILES,GATE_FILES_AUTO,GATE_FILES_HARDCODED} from "./lib/gate_integrity.mjs";
+import {isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
 import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
@@ -809,6 +810,9 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
       if(entry.isDirectory()){scanDirectory(file);continue;}
       // Only what is released counts: untracked runtime/prototype leftovers are the stale-state sweeper's job.
       if(!trackedFiles.has(relative))continue;
+      // In a channel project (release adoption runs this suite there) only engine-owned paths are the engine's
+      // responsibility; director-only plan/ history and channel-owned files are not released engine content.
+      if(!isEngineOwnedPath(relative,ROOT))continue;
       if(externalDocumentationSnapshots.has(relative))continue;
       if(!entry.isFile()||relative==="build/gate_manifest.json"||!textExtensions.has(path.extname(entry.name).toLowerCase())||/^CHANGELOG(?:[._-]|$)/i.test(entry.name)||relative==="LESSONS.md")continue;
       const lines=fs.readFileSync(file,"utf8").split(/\r?\n/);
