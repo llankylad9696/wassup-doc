@@ -4,7 +4,7 @@ import {EventEmitter} from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {callClaudeLocal, extractJsonPayload, parseClaudeUsageLimit, resolveClaudeCli} from "./lib/claude_local_client.mjs";
+import {callClaudeLocal, classifyClaudeCliError, extractJsonPayload, parseClaudeUsageLimit, resolveClaudeCli} from "./lib/claude_local_client.mjs";
 import {callAgentSpaceText, generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
 import {selectApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 import {runScriptLoop} from "./script_loop.mjs";
@@ -37,6 +37,7 @@ function fakeClaudeSpawn(executable, args, options) {
 const claude = await callClaudeLocal({command: "claude.cmd", userText: "return JSON", jsonMode: true, timeoutMs: 1000, maxOutputTokens: 12000, spawnImpl: fakeClaudeSpawn});
 assert(!claudeSpawn.args.includes("--max-tokens"), "the Claude CLI has no --max-tokens option");
 assert.equal(claudeSpawn.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, "12000");
+assert.equal(classifyClaudeCliError("error: unknown option '--max-tokens'"), "claude-cli-usage", "a rejected CLI argument is pre-dispatch, not a usage limit");
 assert.deepEqual(JSON.parse(claude.text), {ok: true});
 assert.equal(claude.requestId, "sess-1");
 

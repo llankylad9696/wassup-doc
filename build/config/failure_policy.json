@@ -284,6 +284,12 @@
         "build/tools/lib/claude_local_client.mjs"
       ]
     },
+    "claude-cli-usage": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/claude_local_client.mjs"
+      ]
+    },
     "disk_space_probe_unavailable": {
       "class": "infrastructure",
       "source": [

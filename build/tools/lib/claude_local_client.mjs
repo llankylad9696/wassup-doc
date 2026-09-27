@@ -136,6 +136,8 @@ export function parseClaudeUsageLimit(raw) {
 export function classifyClaudeCliError(errorOrText) {
   const text = clean(errorOrText?.message || errorOrText?.stderr || errorOrText);
   if (errorOrText?.errorClass) return errorOrText.errorClass;
+  // The CLI rejected its own arguments before any model call (e.g. "unknown option '--max-tokens'", S09 2026-09-27).
+  if (/unknown option|unknown argument|unexpected argument|invalid option|too many arguments/i.test(text)) return "claude-cli-usage";
   if (/usage|rate.?limit|quota|capacity/i.test(text)) return "claude-usage-limit";
   if (/auth|login|sign.?in|credential|unauthori[sz]ed|subscription/i.test(text)) return "claude-auth-required";
   if (/timed out|timeout|aborted/i.test(text)) return "claude-timeout";
