@@ -2602,7 +2602,8 @@ function sha256Object(value) {
 
 // Retries already used for an input-change reopen: a new engine tree (adopted release) restores the budget.
 export function creativeCeilingLifted(root, failure) {
-  const match = String(failure?.message || failure?.reason || "").match(/(\S+) used \d+\/(\d+) authorized Opus calls for (EP\d{3})/);
+  // W99 renamed "Opus calls" to "creative calls" (any allowlisted route); accept both or the block never lifts.
+  const match = String(failure?.message || failure?.reason || "").match(/(\S+) used \d+\/(\d+) authorized (?:Opus|creative) calls for (EP\d{3})/);
   if (!match) return false;
   try { return creativeCallsUsed(root, {episode: match[3], taskName: match[1]}) < Number(match[2]); } catch { return false; }
 }

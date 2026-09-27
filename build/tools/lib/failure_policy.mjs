@@ -127,7 +127,9 @@ function fileIdentity(root, relative) {
 // presence + size + mtime only: secret content is never read or hashed.
 const CREDENTIAL_STORES = Object.freeze([{name: "claude-cli", file: () => path.join(os.homedir(), ".claude", ".credentials.json")}]);
 function credentialStoreIdentity(store) {
-  try { const stat = fs.statSync(store.file()); return {name: store.name, present: stat.isFile(), size: stat.size, mtimeMs: Math.round(stat.mtimeMs)}; }
+  // Presence only: every live Claude session refreshes its OAuth token in this file, so size/mtime churned the
+  // infrastructure fingerprint (spurious "environment changed" retries; flaky test_startup_reconcile, 2026-09-27).
+  try { const stat = fs.statSync(store.file()); return {name: store.name, present: stat.isFile()}; }
   catch { return {name: store.name, present: false}; }
 }
 

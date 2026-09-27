@@ -9,7 +9,7 @@ import {bindMediaPlanIntent} from "./bind_media_plan_intent.mjs";
 import {bindStoryboardIntent, executeCreativeTask, promptFor} from "./creative_author_bridge.mjs";
 import {verifyCreativeQaVerdict} from "./creative_qa_verdict.mjs";
 import {cacheFile, readCache, reserveCreativeCall, creativeCallsUsed, releaseCreativeCall, runLlmTask} from "./lib/llm_client.mjs";
-import {resolveCreativeAuthorModel, validateCreativeAuthorPolicy, taskFor} from "./lib/autopilot_supervisor.mjs";
+import {creativeCeilingLifted, resolveCreativeAuthorModel, validateCreativeAuthorPolicy, taskFor} from "./lib/autopilot_supervisor.mjs";
 import {buildHyperFramesCatalogIndex} from "./lib/hyperframes_catalog.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -318,6 +318,13 @@ let s09PromptBytes = 0;
   assert.equal(routeId(routing.tasks[residualAuthor.creativeAuthorTask]), "claude-local/claude-opus-5-5", "S17 prompt plan remains on Opus");
   assert.deepEqual(residualAuthor.inputs, ["build/media_plan.json", "assets/history/_review/candidates.json", "assets/history/_review/selections.json", "assets/history/history_manifest.json", "assets/history/_review/review_attestation.json", "assets/history/_review/terminal_miss_attestation.json"], "S17 prompt plan binds current plan and terminal-miss evidence");
   assert.equal(policy.creativeAuthor.implementationAdapter, "codex-router", "implementation adapter remains Codex");
+}
+
+// Both ceiling wordings (pre-W99 "Opus calls", W99 "creative calls") lift once released calls leave headroom.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "creative-ceiling-lift-"));
+  roots.push(root);
+  for (const word of ["Opus", "creative"]) assert.equal(creativeCeilingLifted(root, {message: `creative-media-plan-intent-draft used 3/3 authorized ${word} calls for ${episodeId(744)}`}), true, `${word} ceiling wording lifts with no calls used`);
 }
 
 for (const root of roots) fs.rmSync(root, {recursive: true, force: true});
