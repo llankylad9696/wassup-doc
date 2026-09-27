@@ -793,17 +793,22 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
     "build/config/provider_capabilities.json","build/config/provider_rate_limits.json","build/config/free_first_routing.json",
   ]);
   // OmniRoute is a frozen third-party documentation snapshot; its vendor list is not an engine route.
+  // .agents/ holds vendored third-party skills (e.g. media-use); their provider names are not engine routes.
   const externalDocumentationSnapshots=new Set(["build/config/provider_specs/omniroute.json"]);
-  const ignoredRoots=[".git/",".codex/",".worktrees/","node_modules/","archive/","engine-tests-archive/","plan/orders/","build/audit/","build/analytics/","build/runtime/","build/releases/","production/jobs/","production/completed/","production/reservations/",".tmp/"];
+  const ignoredRoots=[".git/",".agents/",".codex/",".worktrees/","node_modules/","archive/","engine-tests-archive/","plan/orders/","build/audit/","build/analytics/","build/runtime/","build/releases/","production/jobs/","production/completed/","production/reservations/",".tmp/"];
   const textExtensions=new Set([".md",".mjs",".js",".cjs",".json",".yml",".yaml",".sh",".ps1",".txt",".toml"]);
   const staleReferences=[];
   let canonicalRetirementNoticeCount=0;
   let pinnedCoreHistoricalLineCount=0;
+  const trackedFiles=new Set(spawnSync("git",["ls-files","-z"],{cwd:ROOT,encoding:"utf8",shell:false,maxBuffer:64*1024*1024}).stdout.split(" ").filter(Boolean));
+  assert(trackedFiles.size>0,"retired-identifier guard needs the git file list");
   const scanDirectory=directory=>{
     for(const entry of fs.readdirSync(directory,{withFileTypes:true})){
       const file=path.join(directory,entry.name),relative=path.relative(ROOT,file).replaceAll("\\","/");
       if(ignoredRoots.some(prefix=>relative===prefix.slice(0,-1)||relative.startsWith(prefix)))continue;
       if(entry.isDirectory()){scanDirectory(file);continue;}
+      // Only what is released counts: untracked runtime/prototype leftovers are the stale-state sweeper's job.
+      if(!trackedFiles.has(relative))continue;
       if(externalDocumentationSnapshots.has(relative))continue;
       if(!entry.isFile()||relative==="build/gate_manifest.json"||!textExtensions.has(path.extname(entry.name).toLowerCase())||/^CHANGELOG(?:[._-]|$)/i.test(entry.name)||relative==="LESSONS.md")continue;
       const lines=fs.readFileSync(file,"utf8").split(/\r?\n/);
