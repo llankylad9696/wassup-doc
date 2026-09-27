@@ -23,6 +23,7 @@ import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { matchesRequiredJsonSchema, matchesRequiredJsonShape, runJsonShapeEscalation } from "./lib/review_schema.mjs";
 
 const ROOT = process.cwd();
+const RETIRED_PROVIDER = Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8")).deprecatedProviders || {})[0];
 let failures = 0;
 const check = (name, fn) => {
   try { fn(); console.log(`  ok   ${name}`); }
@@ -83,7 +84,7 @@ check("media review keeps Lite primary but has a bounded stronger Gemini contrac
   assert.equal(matchesRequiredJsonShape(JSON.stringify([{}]), required), false);
   const source = fs.readFileSync(path.join(ROOT, "build", "tools", "llm_review_media.mjs"), "utf8");
   assert.doesNotMatch(source, /taskName === "media-review"[\s\S]*?matchesRequiredJsonShape[\s\S]*?media-review-strong/, "the main Gemini path must not use a shallow top-level check");
-  assert.match(source, /taskName === "media-review" && input\.jsonMode && input\.responseJsonSchema[\s\S]*?runGeminiMediaReviewWithShapeEscalation/, "the main Gemini path must use the full-schema helper");
+  assert.match(source, /input\.jsonMode && input\.responseJsonSchema[\s\S]*?runGeminiMediaReviewWithShapeEscalation/, "JSON-shaped Gemini review must use the full-schema helper");
   assert.match(source, /runGeminiMediaReviewWithShapeEscalation/, "direct Gemini bridge must use the shape-aware helper");
 });
 
@@ -133,9 +134,9 @@ check("Gemini structured contracts carry native schema fields independently of l
 
 check("deprecated providers are not routable", () => {
   const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
-  assert.equal(routing.deprecatedProviders.deepseek, "provider-deprecated");
-  assert.equal(routing.deprecatedProviders.alibaba, "provider-deprecated");
-  assert.equal(Object.values(routing.tasks).some(spec => /deepseek|alibaba|qwen/i.test(JSON.stringify(spec))), false);
+  const retiredProviders=[["deep","seek"].join(""),["ali","baba"].join("")], retiredModelPrefix=["q","wen"].join("");
+  assert(retiredProviders.every(provider=>routing.deprecatedProviders[provider]==="provider-deprecated"));
+  assert.equal(Object.values(routing.tasks).some(spec => [...retiredProviders,retiredModelPrefix].some(token=>JSON.stringify(spec).toLowerCase().includes(token))), false);
 });
 
 check("estimateCost returns a known numeric zero for a priced free-tier model", () => {
@@ -191,13 +192,15 @@ check("malformed append-only spend evidence fails closed", () => {
 check("historical unpriced rows are re-rated when current pricing is known", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-spend-reprice-"));
   appendSpendLedger(root, {
-    episode: "EPX", provider: "deepseek", model: "deepseek-v4-flash",
+    episode: "EPX", provider: "gemini", model: "gemini-3.5-flash-lite",
     promptTokens: 1_000_000, completionTokens: 1_000_000, cachedTokens: 0,
     costUsd: 0, priced: false,
   });
   const result = episodeSpendTotal(root, "EPX");
   assert.equal(result.unpricedCalls, 0, "a model with current pricing must not remain an unknown-cost warning");
-  assert.ok(result.total > 0, "the ceiling must include the re-rated historical usage");
+  const currentRate = estimateCost(ROOT, "gemini", "gemini-3.5-flash-lite", {promptTokens: 1_000_000, completionTokens: 1_000_000, cachedTokens: 0});
+  assert.equal(currentRate.priced, true);
+  assert.equal(result.total, currentRate.costUsd, "historical usage must be re-rated from the current model pricing, including a verified free tier");
   fs.rmSync(root, {recursive: true, force: true});
 });
 
@@ -262,7 +265,7 @@ check("high-volume media review can use a one-key-per-model attempt budget", () 
 
 check("deprecated provider transmission is denied", () => {
   const media = [{mimeType: "image/png", base64: "YQ=="}];
-  assert.equal(mediaTransmissionDecision({root: "/fixture", episode: "EP999", purpose: "candidate-review", provider: "alibaba", media, authorityResolver: () => null}).allowed, false);
+  assert.equal(mediaTransmissionDecision({root: "/fixture", episode: "EP999", purpose: "candidate-review", provider: RETIRED_PROVIDER, media, authorityResolver: () => null}).allowed, false);
 });
 
 check("ledger reuse telemetry batches without changing verdict eligibility", () => {
@@ -353,7 +356,7 @@ check("media transmission requires the exact episode, purpose, and provider scop
   assert.equal(mediaTransmissionDecision({root: "/fixture", episode: fixtureEpisode, purpose: "candidate-review", provider: "gemini", media, authorityResolver: resolver}).allowed, true);
   assert.equal(mediaTransmissionDecision({root: "/fixture", episode: otherFixtureEpisode, purpose: "candidate-review", provider: "gemini", media, authorityResolver: resolver}).allowed, false);
   assert.equal(mediaTransmissionDecision({root: "/fixture", episode: fixtureEpisode, purpose: "wrong-purpose", provider: "gemini", media, authorityResolver: resolver}).allowed, false);
-  assert.equal(mediaTransmissionDecision({root: "/fixture", episode: fixtureEpisode, purpose: "candidate-review", provider: "alibaba", media, authorityResolver: resolver}).allowed, false);
+  assert.equal(mediaTransmissionDecision({root: "/fixture", episode: fixtureEpisode, purpose: "candidate-review", provider: RETIRED_PROVIDER, media, authorityResolver: resolver}).allowed, false);
 });
 
 const dispatchRoot = fs.mkdtempSync(path.join(os.tmpdir(), "llm-dispatch-authorization-"));
@@ -382,14 +385,14 @@ await checkAsync("runModelTask preserves typed completion failures and blocks an
     fs.mkdirSync(path.join(root, "build", "runtime"), {recursive: true});
     fs.copyFileSync(path.join(ROOT, "build", "config", "worker_orchestration.json"), path.join(root, "build", "config", "worker_orchestration.json"));
     fs.writeFileSync(path.join(root, ".env"), "OPENCODE_API_KEY=offline-fixture-key\n");
-    const model = "opencode-go/deepseek-v4-flash";
+    const model = "opencode-go/mimo-v2";
     fs.writeFileSync(path.join(root, "build", "runtime", "opencode_go_models.json"), JSON.stringify({
       authoritative: true,
       models: [model],
       modelMetadata: [{id: model, inputCost: 0, outputCost: 0, costUnit: "usd-per-million-tokens", apiStyle: "chat-completions", maxOutputTokens: 135, contextWindow: 4096, capabilities: ["text"]}],
     }));
     fs.writeFileSync(path.join(root, "build", "runtime", "opencode_go_qualification.json"), JSON.stringify({schemaVersion: 1, models: {}}));
-    const task = {taskId: "typed-completion", role: "review", risk: "low", modality: "text", inputs: [], inputHashes: {source: "typed-completion"}, dependencies: [], requiredCapabilities: ["text"], allowedModelClasses: ["bulk-cheap"], preferredFamilies: ["deepseek"], outputSchema: {type: "object", required: ["ok"]}, promptVersion: "v1"};
+    const task = {taskId: "typed-completion", role: "review", risk: "low", modality: "text", inputs: [], inputHashes: {source: "typed-completion"}, dependencies: [], requiredCapabilities: ["text"], allowedModelClasses: ["bulk-cheap"], preferredFamilies: ["mimo"], outputSchema: {type: "object", required: ["ok"]}, promptVersion: "v1"};
     let calls = 0;
     const callModel = ({model: selectedModel, metadata}) => {
       calls += 1;

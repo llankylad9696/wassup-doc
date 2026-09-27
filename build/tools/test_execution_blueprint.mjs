@@ -171,7 +171,27 @@ for (const stage of map.stages || []) {
   }
 }
 const s06 = map.stages.find(stage => stage.id === "S06");
+const s09 = map.stages.find(stage => stage.id === "S09");
 const s11 = map.stages.find(stage => stage.id === "S11");
+const s15 = map.stages.find(stage => stage.id === "S15");
+const s09PlanInputs = (s09?.persistentSupervisor?.workflow || s09?.outerSupervisor?.workflow || []).find(step => step.id === "author-media-plan")?.inputs || [];
+for (const input of [
+  "scripts/EP###/beats.json",
+  "scripts/EP###/sources.json",
+  "scripts/EP###/entities.json",
+  "videos/EP###/build/transcript/audio.json",
+  "build/config/provider_registry.json",
+  "build/config/domain_strategies.json",
+  "build/intelligence/channel_profile.json",
+  "build/creative_contract.json",
+]) if (!s09PlanInputs.includes(input)) fail.push(`S09 media-plan author workflow is missing runtime input ${input}`);
+if (s09PlanInputs.includes("scripts/EP###/script.md")) fail.push("S09 media-plan author workflow declares script.md although the producer consumes beats/sources and their resolved runtime contracts");
+const s15ReviewInputs = (s15?.persistentSupervisor?.workflow || s15?.outerSupervisor?.workflow || []).find(step => step.id === "draft-independent-media-review")?.inputs || [];
+for (const input of [
+  "assets/history/_review/media",
+  "assets/history/_review/strips",
+  "assets/history/_review/previews",
+]) if (!s15ReviewInputs.includes(input)) fail.push(`S15 independent media reviewer is missing materialized S14 review evidence directory ${input}`);
 if (!s11?.evidence?.includes("assets/history/_review/library_review_attestation.json") || !read("build/tools/verify_library_review.mjs").includes("library_review_attestation.json")) fail.push("S11 requires an owned-library review attestation that its verifier does not produce");
 const s06Workflow = s06?.persistentSupervisor?.workflow || [];
 if (JSON.stringify(s06Workflow.map(step => step.id)) !== JSON.stringify(["author-evidence-queries", "research-evidence", "research-live-evidence", "merge-verify-research-evidence", "author-script-evidence", "bind-script-authoring-identity", "validate-script-evidence"])) fail.push("S06 research chain order disagrees with execution blueprint");
@@ -330,6 +350,8 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_s06_authoring.mjs", // synthetic S06 authoring fixture identities are not production defaults
   "build/tools/test_failure_policy.mjs", // EP901 is a synthetic retry-policy fixture, never a live episode
   "build/tools/test_hyperframes_catalog.mjs", // EP900 is used only by the temporary catalog ranking/binding fixture
+  "build/tools/test_entity_manifest_drift.mjs", // isolated .tmp transcript/beats fixture for cue-drift regression; no production episode state
+  "build/tools/test_supervisor_probe_candidate.mjs", // isolated .tmp candidate-release/job fixture; no production episode state
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements
   // that motivated their guards. The measurements are worth keeping; naming the episode is not. They

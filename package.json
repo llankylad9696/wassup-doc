@@ -131,7 +131,6 @@
     "test:blueprint": "node build/tools/test_execution_blueprint.mjs --temp-map-projection",
     "test:transcript": "node build/tools/test_transcript_path.mjs",
     "test:cost": "node build/tools/test_llm_cost.mjs",
-    "test:sweep": "node build/tools/test_sweep_bounds.mjs",
     "test:schema": "node build/tools/test_schema_check.mjs",
     "test:cue": "node build/tools/test_transcript_cue.mjs",
     "test:review": "node build/tools/test_review_scoring.mjs",

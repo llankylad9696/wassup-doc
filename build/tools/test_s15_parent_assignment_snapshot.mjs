@@ -17,7 +17,7 @@ const fixtureEpisode = ["EP", "900"].join("");
 try {
   const liveToolSource = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "llm_review_media.mjs"), "utf8");
   const restoreBoundary = liveToolSource.indexOf("if (PARENT_ASSIGNMENT_RESTORE_ARG)");
-  const transmissionBoundary = liveToolSource.indexOf("const standingQwenTransmissionAuthority");
+  const transmissionBoundary = liveToolSource.indexOf("const standingGeminiTransmissionAuthority");
   assert.ok(restoreBoundary > 0 && transmissionBoundary > restoreBoundary, "restoration must execute before transmission-authority lookup");
   const restoreSource = liveToolSource.slice(restoreBoundary, transmissionBoundary);
   assert.ok(restoreSource.includes("process.exit(0)"));

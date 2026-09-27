@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# Run one work order through the Codex CLI: Agent.Space first, the user's Codex subscription as fallback.
+# Run one work order through the approved lane route: Codex subscription for Luna, Agent.Space for every tier.
 # Provider, sandbox, approval and feature settings are all passed inline so a Codex desktop app
 # rewrite of ~/.codex/config.toml cannot break dispatch (2026-09-23: the app replaced config.toml,
 # dropping the agent-space provider and the workspace-write default, which left lanes read-only;
 # CLI 0.147's code-mode host also failed with "stale code-mode host generation", so it is off).
-# Fallback (user, 2026-09-24: "I won't always have Agent.Space but I'll always have Codex and Claude
-# subscriptions"): when AGENT_SPACE_API_KEY is absent, or the Agent.Space run fails before doing any
-# work (auth / 404 / quota / reconnect exhaustion), the same order reruns on the Codex subscription
-# (ChatGPT login in ~/.codex/auth.json, default OpenAI provider). Model: $LANE_CODEX_MODEL or the same id.
+# Codex subscription accepts Luna only. Luna uses it first and may fall back to Agent.Space after
+# quota exhaustion; other tiers stay on Agent.Space and never cross onto the Luna-only subscription.
 # Usage: plan/tools/lane.sh <order.md> <report.md> <log> [model=gpt-6-luna] [net=0|1]
 set -u
 # Run from a private snapshot so editing this file while lanes run cannot corrupt them (bash reads incrementally).
@@ -51,6 +49,7 @@ case "${LANE_CODEX_MODEL:-$model}" in *luna*) default_tier=priority ;; *) defaul
 tier_value="${LANE_SERVICE_TIER-$default_tier}"
 tier=(); [ -n "$tier_value" ] && tier=(-c service_tier="$tier_value")
 run_codex_subscription() {
+  case "${LANE_CODEX_MODEL:-$model}" in *luna*) ;; *) echo "[lane] Codex subscription is Luna-only; refusing model ${LANE_CODEX_MODEL:-$model}" >> "$log"; return 64 ;; esac
   "$codex_bin" exec -C "$root" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${tier[@]}" "${extra[@]}" \
     -o "$report" - < "$order" >> "$log" 2>&1
 }
@@ -97,21 +96,13 @@ run_codex_or_agent_space() {
 }
 
 : > "$log"
-if [ "${LANE_ROUTE:-}" = "codex-router" ]; then
-  route=codex-router
-  "$codex_bin" exec -C "$root" -c model_provider="codex-router" -m "$model" "${common[@]}" "${tier[@]}" "${extra[@]}" \
-    -o "$report" - < "$order" >> "$log" 2>&1
-  status=$?
-  echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
-  exit $status
-fi
 if [ "${LANE_ROUTE:-}" = "codex-subscription" ]; then
   route=codex-subscription; run_codex_or_agent_space; status=$?
   echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
   exit $status
 fi
-# Routing rule (user, 2026-09-26): Codex is Luna-only and the default for Luna lanes; Agent.Space carries Astra/Sol
-# (and Luna whenever the Codex quota marker is live -- run_codex_or_agent_space falls through to it).
+# Luna lanes default to the Codex subscription; Agent.Space carries other tiers and is the configured
+# quota fallback for Luna.
 if [ -z "${LANE_ROUTE:-}" ] && case "$model" in *luna*) true ;; *) false ;; esac && codex_available; then
   route=codex-subscription; run_codex_or_agent_space; status=$?
   echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
@@ -130,7 +121,7 @@ if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
     echo "[lane] agent-space dropped mid-run; one fresh Agent.Space session continues the order in 120s" >> "$log"
     sleep 120; run_agent_space; status=$?
   fi
-  if [ $status -ne 0 ] && agent_space_unavailable && codex_available; then
+  if [ $status -ne 0 ] && agent_space_unavailable && case "$model" in *luna*) codex_available ;; *) false ;; esac; then
     echo "[lane] agent-space unavailable before any work; falling back to the Codex subscription" >> "$log"
     route=codex-subscription; run_codex_subscription; status=$?
     if [ $status -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; fi
@@ -138,7 +129,7 @@ if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
     # Agent.Space rejects some long sessions mid-run (2026-09-25, W71). Orders tolerate partial tree
     # state, so a fresh run continues from what is already on disk: Codex when available, else a fresh
     # Agent.Space session (Codex usage limit, 2026-09-26).
-    if codex_available; then
+    if case "$model" in *luna*) codex_available ;; *) false ;; esac; then
       echo "[lane] agent-space rejected the session mid-run (invalid_request); continuing on the Codex subscription" >> "$log"
       route=codex-subscription; run_codex_subscription; status=$?
       if [ $status -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; fi
@@ -149,8 +140,16 @@ if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
     fi
   fi
 else
-  echo "[lane] AGENT_SPACE_API_KEY not set; using the Codex subscription" >> "$log"
-  route=codex-subscription; run_codex_subscription; status=$?
+  case "$model" in
+    *luna*)
+      echo "[lane] AGENT_SPACE_API_KEY not set; using the Codex subscription for Luna" >> "$log"
+      route=codex-subscription; run_codex_or_agent_space; status=$?
+      ;;
+    *)
+      echo "[lane] AGENT_SPACE_API_KEY not set; no authorized route is available for model $model" >> "$log"
+      route=agent-space; status=64
+      ;;
+  esac
 fi
 echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
 exit $status

@@ -233,7 +233,7 @@ function availabilityDoc(doc, model, limits, bucketId, now = Date.now(), root = 
   const cooldownAt = finiteTime(cooldown?.eligibleAt);
   if (cooldownAt > now) return { available: false, retryAfterMs: cooldownAt - now };
   // Legacy aggregate callers have no trustworthy project identity and retain their
-  // historical reservation semantics.  Production Gemini/Alibaba calls always pass
+  // historical reservation semantics.  Production Gemini calls always pass
   // a hashed bucket, so only those calls participate in cross-process launch pacing.
   const dispatchAt = bucketId && includePacing ? finiteTime(doc.dispatches?.[`${bucketId}::${model}`]) : 0;
   if (dispatchAt > now) return { available: false, retryAfterMs: dispatchAt - now, dispatchAt };
@@ -289,8 +289,8 @@ export function recordCooldown(root, model, bucketId, eligibleAt, classification
 }
 
 /** Check a bucket without reserving it. Omitted bucketId retains legacy aggregate semantics. */
-export function checkAvailability(root, model, keyIndex, limits, keyCount = undefined, bucketId = null) {
-  return availabilityDoc(readUsage(root), model, limits, bucketId, Date.now(), root, String(model).startsWith("qwen") ? "alibaba" : "");
+export function checkAvailability(root, model, keyIndex, limits, keyCount = undefined, bucketId = null, provider = "") {
+  return availabilityDoc(readUsage(root), model, limits, bucketId, Date.now(), root, String(provider || "").trim().toLowerCase());
 }
 
 /** Rebind old per-index rows to the current hashed key/project buckets once, preserving history. */
@@ -316,7 +316,7 @@ export function bindLegacyKeyBuckets(root, models, bucketIds = []) {
 }
 
 /** Cross-process check-and-reserve. The reservation is durable until released or its TTL expires. */
-export function reserveIfAvailable(root, model, keyIndex, limits, estimatedTokens = 0, bucketId = null, maxWaitMs = DEFAULT_DISPATCH_MAX_WAIT_MS) {
+export function reserveIfAvailable(root, model, keyIndex, limits, estimatedTokens = 0, bucketId = null, maxWaitMs = DEFAULT_DISPATCH_MAX_WAIT_MS, provider = "") {
   if (!limits || !limits.rpm || !limits.rpd) return true;
   const file = usageFile(root);
   return withFileLock(file, () => {
@@ -327,7 +327,7 @@ export function reserveIfAvailable(root, model, keyIndex, limits, estimatedToken
     // launch is in the future.  We reserve a concrete future slot below, but never
     // queue farther than the bounded handoff window; the caller can then defer and
     // release its worker instead of parking an episode for minutes.
-    const available = availabilityDoc(doc, model, limits, bucketId, now, root, String(model).startsWith("qwen") ? "alibaba" : "", false);
+    const available = availabilityDoc(doc, model, limits, bucketId, now, root, String(provider || "").trim().toLowerCase(), false);
     if (!available.available) return false;
     const paceKey = bucketId ? `${bucketId}::${model}` : "";
     const intervalMs = bucketId
@@ -371,11 +371,11 @@ export function keyRecencyTable(root, keyCount, models, bucketIds = undefined) {
   return Array.from({ length: keyCount }, (_, keyIndex) => mostRecentKeyUseAt(root, keyIndex, models, bucketIds));
 }
 
-export function earliestAvailableAt(root, models, keyCount, geminiModelLimits, bucketIds = undefined) {
+export function earliestAvailableAt(root, models, keyCount, geminiModelLimits, bucketIds = undefined, provider = "") {
   let best = Infinity;
   for (const model of models || []) for (let keyIndex = 0; keyIndex < keyCount; keyIndex++) {
     const limits = geminiModelLimits?.[model];
-    const { retryAfterMs } = checkAvailability(root, model, keyIndex, limits, keyCount, bucketIds?.[keyIndex] ?? null);
+    const { retryAfterMs } = checkAvailability(root, model, keyIndex, limits, keyCount, bucketIds?.[keyIndex] ?? null, provider);
     if (retryAfterMs < best) best = retryAfterMs;
   }
   return best === Infinity ? 0 : best;

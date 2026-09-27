@@ -40,8 +40,8 @@ function supervisor() {
 function report(overrides = {}) {
   return {
     sourceRevision,
-    requestedModel: "gpt-5.6-luna", returnedModel: "gpt-5.6-luna",
-    requestedEffort: "xhigh", returnedEffort: "xhigh", protocol: "codex-router", authorityMode: "opus-fallback",
+    requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna",
+    requestedEffort: "xhigh", returnedEffort: "xhigh", protocol: "codex-subscription", authorityMode: "opus-fallback",
     requestId: null, responseId: null, completionStatus: "completed",
     changedPaths: ["build/tools/fixture_engine.mjs"], tests: ["fixture test passed"],
     evidenceHashes: {test: "c".repeat(64)}, unresolvedBlockers: [], nextPermittedAction: "await-engine-release-adoption",
@@ -92,7 +92,7 @@ try {
   for (const step of s06AuthorSteps) {
     assert.equal(step.owner, "implementation-lane", `${step.id} is implementation work, not a W62 creative decision`);
     assert.equal(step.creativeAuthorTask, undefined, `${step.id} cannot route to Opus creative authoring`);
-    assert.deepEqual(step.implementationRoute, {adapter: implementationModel.adapter, model: implementationModel.model}, `${step.id} binds to configured Codex Router/Luna`);
+    assert.deepEqual(step.implementationRoute, {adapter: implementationModel.adapter, model: implementationModel.model}, `${step.id} binds to the configured Codex subscription route`);
   }
 
   const auditPolicy = {...projectPolicy, auditSources: ["fixtures/emitter.mjs"]};

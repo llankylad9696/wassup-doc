@@ -112,8 +112,9 @@ function openCodeImageContent(media = []) {
 export async function executeOpenCodeWorker({root=process.cwd(),model,metadata=null,prompt,media=[],requestJsonImpl=requestJson,maxTokens=16000,responseFormat=null,providerMaxOutputTokens=null,providerContextWindow=null}={}) {
   if (!model) throw typedWorkerError("executeOpenCodeWorker requires model", "worker-input-invalid");
   if (!prompt) throw typedWorkerError("executeOpenCodeWorker requires prompt", "worker-input-invalid");
-  const workerPolicy=policy(root), raw=rawModelId(model), localFamilies=(workerPolicy.routing?.localOnlyFamilies||[]).map(value=>String(value).toLowerCase()), family=raw.toLowerCase().split(/[-.]/)[0];
-  if (localFamilies.includes(family) || /(?:^|[-./])gpt-5\.6-luna(?:$|[-./])/i.test(raw)) throw typedWorkerError(`OpenCode Go refuses local-subscription-only model ${model}; route Luna through the local subscription`, "local-subscription-only");
+  const workerPolicy=policy(root), raw=rawModelId(model), normalized=raw.toLowerCase(), localFamilies=(workerPolicy.routing?.localOnlyFamilies||[]).map(value=>String(value).toLowerCase()), family=normalized.split(/[-.]/)[0];
+  if (localFamilies.includes(family) || /(?:^|[-./])gpt-6-luna(?:$|[-./])/i.test(raw)) throw typedWorkerError(`OpenCode Go refuses Codex-subscription-only model ${model}; route Luna through the Codex subscription`, "local-subscription-only");
+  if ((workerPolicy.routing?.deprecatedModelPrefixes||[]).some(prefix=>normalized.startsWith(String(prefix).toLowerCase()))) throw typedWorkerError(`OpenCode Go refuses deprecated model ${model}`, "provider-deprecated");
   const env=loadEnv(root), key=credential(env,"OPENCODE_API_KEY");
   if(!key) throw typedWorkerError("OpenCode Go worker requires OPENCODE_API_KEY in .env", "credential-missing");
   const apiStyle=metadata?.apiStyle;

@@ -2,7 +2,7 @@
 
 // Qualification-only harness for BluesMinds temporal-frame-verdict-review.
 // It reads deterministic D: frame caches and writes only a scratch report outside the repository;
-// it never opens EP002 authority or writes production evidence.
+// it never opens live production authority or writes production evidence.
 
 import fs from "node:fs";
 import path from "node:path";

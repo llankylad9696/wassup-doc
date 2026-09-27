@@ -1,40 +1,13 @@
-# Channel-neutral engine entry point
+# Current entry point
 
-This repository contains the shared production engine. Channel identity and runtime choices belong in approved profiles and separate projects under ..\channels\<slug>.
+This page is an index, not a duplicate status log.
 
-## Normal production
+- Current operating procedure, status, and state log: plan/OVERNIGHT_20260926.md.
+- Latest checked-in engine release record on this base: build/releases/317cc2f455bcf385b4604940691da4f9bc349ea64026fb2fb807f91ce1622530.json. Its engine-tree hash is 317cc2f455bcf385b4604940691da4f9bc349ea64026fb2fb807f91ce1622530 and it was built from source commit cbbf43bd8f96a6b0a52bd1abff15b77f10a25473. Confirm newer releases with git log --grep="^release: engine"; a release record does not mean later checkout edits are shipped.
+- The current machine cursor is build/episode_cursor.json. It is episode-bound only when it records a valid episode and current map/plan hashes.
 
-The persistent supervisor owns normal job intake, stage selection, bounded recovery, assembly, QA, delivery verification, and non-destructive close.
+## Resume or begin work
 
-~~~powershell
-npm.cmd run autopilot -- --watch
-~~~
+Read this page, AGENTS.md, CLAUDE.md, the current schema-v3 section at the top of PRODUCTION_MASTER.md, PRODUCTION_EXECUTION_BLUEPRINT.md, production/EXECUTION_MAP.json, PIPELINE_STATE.md, and build/STAGE_STATUS.md when present. Read .codex/control-packet.json and the active order before acting; verify current_revision_sha against live git rev-parse HEAD and reconcile ownership, leases, checkpoints, evidence, and next_action. Read every contextFiles.requiredNow path. Run npm.cmd run resume only when the active order authorizes runtime resume. Never infer the current stage from conversation, filenames, or an old render.
 
-Diagnostic and recovery commands are not normal per-episode operator workflows.
-
-## Resume order
-
-On a new session, restart, crash recovery, or agent switch, read in order:
-
-1. AGENTS.md
-2. CLAUDE.md
-3. The current schema-v3 override at the top of PRODUCTION_MASTER.md
-4. PRODUCTION_EXECUTION_BLUEPRINT.md
-5. production/EXECUTION_MAP.json
-6. PIPELINE_STATE.md
-7. build/STAGE_STATUS.md when present
-8. .codex/control-packet.json; verify its revision against live git rev-parse HEAD and reconcile active work
-9. npm.cmd run resume only when the active order authorizes resuming runtime state
-10. Refresh and read build/episode_cursor.json, then read every path in contextFiles.requiredNow
-
-Never infer the active stage from chat, a filename, or an old render. Do not run production, provider, recovery, or episode-state commands outside the active order’s scope.
-
-Set PRODUCTION_AGENT to the real acting agent for production tooling. Never impersonate the user. The control packet and current order are the durable continuity source; do not edit the packet except through its canonical writer.
-
-## Universal production rules
-
-Use the execution map as the stage authority. Runtime episode, channel, language, audience, format, and strategy choices come from approved inputs and registered strategies. Unknown strategies fail closed. Fix a gate at its producing source; do not weaken a validator to admit stale evidence. A stage is complete only from current hash-bound evidence.
-
-S15 review and recovery remain typed, bounded, assignment-aware, rights/provenance-bound, and fail closed on transport or stale identity. S16 applies only a current final assignment. S17 generation is limited to explicitly eligible residuals. S18 proves complete current coverage. S21 locks on the first clean independent review; S22 owns deterministic compilation and serialization. S25 assembly stays supervisor-owned; S26 routes the current run; S27 independently reviews current frames; S28–S30 verify and close delivery non-destructively.
-
-A green fixture does not prove a complete real episode. build/audit/production_readiness_registry.json defines the production-proof boundary.
+Normal production is the persistent supervisor in the approved channel checkout: npm.cmd run autopilot -- --watch. See the operator runbook in AGENTS.md. Do not run production, providers, or release operations outside the active order's scope.

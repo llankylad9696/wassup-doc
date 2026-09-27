@@ -73,7 +73,7 @@ if (!fs.existsSync(compiledPath)) {
   if (!rows.length) {
     fail(`build/storyboard_compiled.json has no mediaRows — cannot measure cut pacing`);
   } else {
-    // DeepSeek sweep fix (2026-08-05): this used to trust timelineStartSec/timelineEndSec were
+    // Regression fix (2026-08-05): this used to trust timelineStartSec/timelineEndSec were
     // always finite numbers. A missing/non-numeric field silently produced NaN, and every downstream
     // comparison (bodyMedian > ceiling, d > staticHoldMaxSec) is false for NaN -- a real pacing
     // violation would pass the gate silently instead of failing loud, the exact "fail closed, never

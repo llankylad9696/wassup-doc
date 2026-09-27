@@ -1,7 +1,5 @@
-# CLAUDE.md — channel-neutral project notes
+# Claude entry point
 
-All universal production rules live in AGENTS.md, the current schema-v3 section of PRODUCTION_MASTER.md, PRODUCTION_EXECUTION_BLUEPRINT.md, and production/EXECUTION_MAP.json.
+Read CONTINUE_HERE.md, then follow the universal rules in AGENTS.md. The active authority and allowed scope come from the current control packet and work order.
 
-Channel-owned editorial choices belong in each channel project under ..\channels\<slug>. Use SCRIPT_RESEARCH_CONTRACT.md for supported script evidence and claim language. Do not copy channel identity, profile values, or sourcing semantics into the shared engine.
-
-Claude and Codex use the same engine routes, evidence contracts, and gates. Load the current control packet and work order before resuming work.
+Current stage contracts are PRODUCTION_EXECUTION_BLUEPRINT.md and production/EXECUTION_MAP.json. Current enforced production rules are at the top of PRODUCTION_MASTER.md. Use SCRIPT_RESEARCH_CONTRACT.md and API_PROVIDER_CONTRACTS.md for their respective contracts; channel identity lives in the channel project under ../channels/<slug>.

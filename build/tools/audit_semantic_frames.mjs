@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
-import {readItemStructure} from "./lib/item_structure.mjs";
+import {readEpisodeItemStructure} from "./lib/item_structure.mjs";
 import {loadChannelStandards, auditEpisodeStandards} from "./lib/channel_standards.mjs";
 import {
   SEMANTIC_FRAME_EXTRACTION_CONTRACT,
@@ -20,7 +20,7 @@ verifyGateIntegrity("audit_semantic_frames.mjs");
 const ROOT = process.cwd();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CORE = path.join(HERE, "audit_semantic_frames_core.mjs");
-const CORE_GIT_BLOB_SHA = "5ef66f7ff80fc8fdd90219193a6f2f93fb446cc1";
+const CORE_GIT_BLOB_SHA = "8d80221d1bb1596c40f62836862a09e6ed0f1dea";
 const argv = process.argv.slice(2);
 const EP = (argv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
 const QA_DIR = EP ? path.join(ROOT, "build", "semantic_qa", EP) : null;
@@ -70,7 +70,7 @@ function currentLineage() {
   const scriptDoc = readJson(scriptFile);
   const storyboardDoc = readJson(storyboardFile);
   const source = `scripts/${EP}/beats.json`;
-  const structure = readItemStructure({
+  const structure = readEpisodeItemStructure({ root: ROOT,
     beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc?.beats,
     source,
   });

@@ -66,6 +66,15 @@ let compiled;
 try { compiled = readJson(compiledPath); }
 catch (error) { console.error(`storyboard_compiled.json is required for LOCKED_MEDIA_PATHS: ${error.message}`); process.exit(1); }
 if (!Array.isArray(compiled.mediaRows)) { console.error("storyboard_compiled.json has no mediaRows[] — cannot measure a guessed locked-media set"); process.exit(1); }
+const sha = file => createHash("sha256").update(fs.readFileSync(file)).digest("hex"),
+  lockPath = path.join(ROOT, "build", "storyboard_lock.json");
+if (compiled.schemaVersion !== 2 || compiled.episode !== episode || !fs.existsSync(finalPath) || !fs.existsSync(lockPath) || compiled.finalSha256 !== sha(finalPath) || compiled.storyboardLockSha256 !== sha(lockPath)) {
+  console.error("storyboard_compiled.json is stale or not bound to the current final storyboard and lock"); process.exit(1);
+}
+if (!Array.isArray(compiled.nativeRows)) compiled.nativeRows = [];
+if (compiled.nativeRows.some(row => !row?.allocationId || !["designed", "evidence-card"].includes(row.mediaType) || row.sourceType !== (row.mediaType === "designed" ? "designed-scene" : "evidence-card"))) {
+  console.error("storyboard_compiled.json contains an invalid native visual row"); process.exit(1);
+}
 const lockedMediaPaths = compiled.mediaRows.map((row, index) => {
   if (!row?.file) { console.error(`storyboard_compiled.json mediaRows[${index}].file is missing — locked media completeness cannot be evaluated`); process.exit(1); }
   return String(row.file).replaceAll("\\", "/");
@@ -98,8 +107,10 @@ const paths = [...new Set([
   ...discovered,
 ])].sort();
 if (!paths.length) {
-  console.error("no bound media found in LOCKED_MEDIA_PATHS or the media roots -- gen.mjs would have nothing to host");
-  process.exit(1);
+  if (!compiled.nativeRows.length) {
+    console.error("no bound media or native visual scenes found in LOCKED_MEDIA_PATHS, the compiled storyboard, or media roots");
+    process.exit(1);
+  }
 }
 
 // POSTER FRAMES FOR PILLARBOX/LETTERBOX VIDEO. A blurred backdrop behind a contained clip needs a
@@ -281,6 +292,7 @@ const document = {
   measuredAt: new Date().toISOString(),
   policyVersion: policy.schemaVersion,
   canvas: policy.canvas,
+  nativeVisuals: compiled.nativeRows,
   totals: {
     assets: paths.length,
     unmeasured: unmeasured.length,

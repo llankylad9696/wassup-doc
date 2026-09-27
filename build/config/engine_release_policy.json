@@ -5,7 +5,8 @@
   "protectedAllTestPaths": [
     "build/tools/test_*.mjs",
     "engine/tests/**",
-    "engine-tests/**"
+    "engine-tests/**",
+    "engine/tests/test_pipeline_e2e_fixture.mjs"
   ],
   "stressPaths": [
     "build/tools/autopilot.mjs",

@@ -1297,50 +1297,6 @@
       "verifiedBy": "W30-PROV",
       "knownBlocks": []
     },
-    "deepseek": {
-      "docsUrls": [
-        "https://api-docs.deepseek.com/",
-        "https://api-docs.deepseek.com/quick_start/pricing",
-        "https://api-docs.deepseek.com/quick_start/token_usage"
-      ],
-      "auth": "Authorization: Bearer DEEPSEEK_API_KEY",
-      "knownBlocks": [
-        "deprecated-no-probes"
-      ],
-      "status": "healthy",
-      "docs": [
-        "https://api-docs.deepseek.com/",
-        "https://api-docs.deepseek.com/quick_start/pricing",
-        "https://api-docs.deepseek.com/quick_start/token_usage"
-      ],
-      "rules": [
-        "TEXT-ONLY -- rejects image_url content parts outright",
-        "thinking:{type:\"disabled\"} toggles reasoning off; enable_thinking/reasoning params are silently ignored and still bill",
-        "tool_choice requires thinking disabled",
-        "automatic prefix caching, no config needed -- design prompts as stable prefix + variable suffix",
-        "deepseek-chat/deepseek-reasoner deprecated 2026-07-24; use deepseek-v4-flash/deepseek-v4-pro"
-      ],
-      "specUrl": null,
-      "specSha256": "ec25d359f8637361fee56e71a9cd5fd3c6f506b9dea2ba0a98d98101948e50d7",
-      "changelogUrl": null,
-      "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
-      "canary": {
-        "enabled": false,
-        "reason": "deprecated-or-local-no-probe",
-        "request": null,
-        "assertions": []
-      },
-      "sourceHashes": [
-        {
-          "url": "https://api-docs.deepseek.com/",
-          "kind": "documentation",
-          "sha256": "7ce9db1b1cc7e2efafe7cbfd57b9d46d240c20399f7bd87672c7e3a5250ccdd0",
-          "status": "fetched"
-        }
-      ]
-    },
     "gemini": {
       "docsUrls": [
         "https://ai.google.dev/gemini-api/docs/models",
@@ -1500,43 +1456,6 @@
           "url": "https://agentrouter.org/",
           "kind": "documentation",
           "sha256": "f425bacada09555ab510185ef31c5c4a9a0c4ffc1b1619117d454231523c7549",
-          "status": "fetched"
-        }
-      ],
-      "status": "healthy"
-    },
-    "alibaba": {
-      "docsUrls": [
-        "https://www.alibabacloud.com/help/en/model-studio/"
-      ],
-      "auth": "Authorization: Bearer ALIBABA_DASHSCOPE_API_KEY",
-      "knownBlocks": [
-        "deprecated-no-probes"
-      ],
-      "docs": [
-        "https://www.alibabacloud.com/help/en/model-studio/"
-      ],
-      "specUrl": null,
-      "specSha256": "fc4dafca45e63c74781cf29a04bcba137c07f8963ac81f78b891acbf89977c36",
-      "changelogUrl": null,
-      "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
-      "rules": [
-        "authentication: Authorization: Bearer ALIBABA_DASHSCOPE_API_KEY",
-        "operational blocks: deprecated-no-probes"
-      ],
-      "canary": {
-        "enabled": false,
-        "reason": "deprecated-or-local-no-probe",
-        "request": null,
-        "assertions": []
-      },
-      "sourceHashes": [
-        {
-          "url": "https://www.alibabacloud.com/help/en/model-studio/",
-          "kind": "documentation",
-          "sha256": "92b99c88df4c469b7b6acc13892ff6588474806ecce1a32568f6edf7568f858c",
           "status": "fetched"
         }
       ],

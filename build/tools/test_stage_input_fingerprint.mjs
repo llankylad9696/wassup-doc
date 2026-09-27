@@ -30,7 +30,7 @@ function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-input-retry-"));
   const jobId = "input-retry-fixture";
   const episode = "EP742";
-  const creativeAuthor = {schemaVersion: 1, adapter: "llm-client", implementationAdapter: "codex-router", maxCallsPerEpisode: {"creative-storyboard-intent-draft": 1}, failClosed: true, cacheByInputHash: true};
+  const creativeAuthor = {schemaVersion: 1, adapter: "llm-client", implementationAdapter: "llm-client", maxCallsPerEpisode: {"creative-storyboard-intent-draft": 1}, failClosed: true, cacheByInputHash: true};
   write(root, "production/SUPERVISOR_POLICY.json", {
     schemaVersion: 1,
     productionMode: "codex-only",

@@ -13,27 +13,32 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const { exactHead, exactHeadSource } = resolveExactHead(root);
 const sha = (char) => char.repeat(64);
 const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: "w07-e-run", projectIdentity: "portable-project", episodeIdentity: "EP900" };
-const route = { ...base, stageId: "S26", status: "succeeded", route: "fresh-final", outputHash: sha("1") };
-const assembly = { ...base, stageId: "S25", status: "succeeded", runSummaryHash: sha("2"), outputHash: sha("3") };
+const semanticRoute = { ...base, stageId: "S26", status: "succeeded", route: "semantic-review", nextStage: "S27", outputHash: sha("1") };
+const route = { ...base, stageId: "S26", status: "succeeded", route: "fresh-final-verification", nextStage: "S28", outputHash: sha("a") };
+const assembly = { ...base, stageId: "S25", status: "succeeded", resultStatus: "succeeded", runSummaryHash: sha("2"), outputHash: sha("3"), outputMedia: { path: "videos/EP900/final.mp4", mp4Hash: sha("9") } };
 const storyboard = { ...base, stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("4"), outputHash: sha("5") };
 const renderedChapters = [{ chapterId: "chapter-1", renderHash: sha("6"), frames: [{ frameIndex: 0, sha256: sha("7") }, { frameIndex: 1, sha256: sha("8") }] }];
 
 const qa = runSemanticQa({
-  ...base, route, assembly, storyboard, renderedChapters, producerId: "renderer", reviewerId: "qa-reviewer",
-  reviews: [{ chapterId: "chapter-1", reviewerId: "qa-reviewer", decision: "pass", frameChecks: [0, 1], findings: [] }]
+  ...base, route: semanticRoute, assembly, storyboard, renderedChapters, producerId: "renderer", reviewerId: "qa-reviewer",
+  reviews: [{ chapterId: "chapter-1", renderHash: sha("6"), reviewerId: "qa-reviewer", decision: "pass", frameChecks: [0, 1], findings: [] }]
 });
 assert.equal(qa.status, "succeeded");
 assert.equal(validateSemanticQaOutput(qa).valid, true);
-assert.equal(runSemanticQa({ ...base, route, assembly, storyboard, renderedChapters, producerId: "renderer", reviewerId: "qa-reviewer", reviews: [{ chapterId: "chapter-1", reviewerId: "qa-reviewer", decision: "fail", frameChecks: [0], findings: ["title mismatch"] }] }).status, "blocked");
+assert.equal(runSemanticQa({ ...base, route: semanticRoute, assembly, storyboard, renderedChapters, producerId: "renderer", reviewerId: "qa-reviewer", reviews: [{ chapterId: "chapter-1", renderHash: sha("6"), reviewerId: "qa-reviewer", decision: "fail", frameChecks: [0, 1], findings: ["title mismatch"] }] }).status, "blocked");
+assert.equal(runSemanticQa({ ...base, route: semanticRoute, assembly, storyboard, renderedChapters, producerId: "renderer", reviewerId: "qa-reviewer", reviews: [{ chapterId: "chapter-1", renderHash: sha("6"), reviewerId: "qa-reviewer", decision: "pass", frameChecks: [0], findings: [] }] }).status, "blocked");
+assert.equal(runSemanticQa({ ...base, route: semanticRoute, assembly, storyboard, renderedChapters, producerId: "renderer", reviewerId: "qa-reviewer", reviews: [{ chapterId: "chapter-1", renderHash: sha("c"), reviewerId: "qa-reviewer", decision: "pass", frameChecks: [0, 1], findings: [] }] }).status, "blocked");
 
 const delivery = runDeliveryVerification({
   ...base, route, assembly, qa,
   finalMedia: { path: "videos/EP900/final.mp4", sha256: sha("9"), bytes: 4096, durationMs: 2000, decode: true, audioMix: true, metadata: true },
-  audioEvidence: { mixHash: sha("a"), verified: true }, metadataEvidence: { title: "Portable project", verified: true }, runMap: { runIdentity: base.runIdentity, verified: true }
+  audioEvidence: { mixHash: sha("b"), verified: true }, metadataEvidence: { title: "Portable project", finalMediaSha256: sha("9"), verified: true },
+  runMap: { runIdentity: base.runIdentity, projectIdentity: base.projectIdentity, episodeIdentity: base.episodeIdentity, verified: true }
 });
 assert.equal(delivery.status, "succeeded");
 assert.equal(validateDeliveryVerificationOutput(delivery).valid, true);
 assert.equal(runDeliveryVerification({ ...base, route, assembly, qa, finalMedia: { path: "videos/EP900/final.mp4", sha256: sha("9"), bytes: 0, durationMs: 2000, decode: true, audioMix: true, metadata: true }, audioEvidence: {}, metadataEvidence: {}, runMap: {} }).status, "blocked");
+assert.equal(runDeliveryVerification({ ...base, route, assembly, qa, finalMedia: { path: "videos/EP900/final.mp4", sha256: sha("c"), bytes: 4096, durationMs: 2000, decode: true, audioMix: true, metadata: true }, audioEvidence: { mixHash: sha("b"), verified: true }, metadataEvidence: { title: "Portable project", finalMediaSha256: sha("c"), verified: true }, runMap: { runIdentity: base.runIdentity, projectIdentity: base.projectIdentity, episodeIdentity: base.episodeIdentity, verified: true } }).status, "blocked");
 
 const completion = runDeliveryFinalization({ ...base, verification: delivery });
 assert.equal(completion.status, "succeeded");
@@ -53,6 +58,11 @@ const relativeFiles = [
   "engine/stages/S29/delivery-finalization/finalization_contract.mjs", "engine/stages/S29/delivery-finalization/finalization_stage.mjs", "engine/stages/S29/delivery-finalization/index.mjs",
   "engine/stages/S30/project-close/close_contract.mjs", "engine/stages/S30/project-close/close_stage.mjs", "engine/stages/S30/project-close/index.mjs", "engine/tests/test_w07_e_s27_s30.mjs"
 ];
+const candidateSourceBlobs = {
+  "engine/stages/S27/semantic-and-visual-qa/qa_contract.mjs": "67eabb128cbd25a633549820dffaf513646fa0fb",
+  "engine/stages/S27/semantic-and-visual-qa/qa_stage.mjs": "30282e54ac4926593a94f680216bfea3452d0095",
+  "engine/stages/S28/delivery-verification/delivery_contract.mjs": "85f95cd3c7d8c217aca267679960d2ba2f37c5bb"
+};
 for (const relative of relativeFiles) {
   execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
   let tracked = "";
@@ -61,9 +71,9 @@ for (const relative of relativeFiles) {
   if (relative !== "engine/tests/test_w07_e_s27_s30.mjs") {
     const headBlob = execFileSync("git", ["rev-parse", `HEAD:${relative}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     const worktreeBlob = execFileSync("git", ["hash-object", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    assert.equal(worktreeBlob, headBlob, `${relative} worktree content must equal its HEAD blob`);
+    assert.equal(worktreeBlob, candidateSourceBlobs[relative] ?? headBlob, `${relative} worktree content must match its current pinned blob`);
     if (relative === "engine/stages/S27/semantic-and-visual-qa/qa_contract.mjs") {
-      assert.equal(headBlob, "f6c88c8417a7be1e7c232738bb1993137b870bd4", `${relative} blob must match the phase-A record`);
+      assert.equal(worktreeBlob, "67eabb128cbd25a633549820dffaf513646fa0fb", `${relative} blob must match the W117 current-frame coverage contract`);
     }
   }
 }

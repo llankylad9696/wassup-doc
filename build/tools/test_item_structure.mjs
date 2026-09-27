@@ -14,10 +14,13 @@
 // per-episode override — historical EP001 is read-only parity evidence, not something the pipeline
 // carries a special case for.
 import assert from "node:assert/strict";
-import { readItemStructure, legacyItemNumbers, LEGACY_GROUP_STRIDE, ItemStructureError } from "./lib/item_structure.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import { readEpisodeItemStructure, readItemStructure, legacyItemNumbers, LEGACY_GROUP_STRIDE, ItemStructureError } from "./lib/item_structure.mjs";
 
 const beat = (id, extra = {}) => ({ id, narration: `narration for ${id}`, ...extra });
 const item = (id, itemGroup, displayRank, extra = {}) => beat(id, { role: "item", itemGroup, displayRank, ...extra });
+fs.mkdirSync(path.join(process.cwd(), ".tmp"), { recursive: true });
 
 const cases = [];
 const test = (name, fn) => cases.push([name, fn]);
@@ -116,6 +119,50 @@ test("an episode with no readable item structure FAILS instead of having zero it
 test("a beat that claims to be an item must carry its structure", () => {
   expectThrow([beat("item_3", { role: "item" }), item("x", "g", 1)],
     "carries neither itemGroup nor displayRank", "role:item with no structure");
+});
+
+test("the registered documentary profile permits narrative beats with no ranked items", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".tmp", "item-structure-documentary-"));
+  try {
+    const profileDir = path.join(root, "build", "intelligence");
+    fs.mkdirSync(profileDir, { recursive: true });
+    fs.writeFileSync(path.join(profileDir, "channel_profile.json"), JSON.stringify({ format_id: "documentary", channel_name: "Documentary Fixture" }));
+    const structure = readEpisodeItemStructure({ root, beats: [beat("intro"), beat("chapter")], source: "fixture" });
+    assert.equal(structure.itemStructureMode, "optional");
+    assert.deepEqual(legacyItemNumbers(structure), []);
+    assert.deepEqual([...structure.beatIds], ["intro", "chapter"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("ranked-list profiles stay strict, and explicit profile mode overrides the documentary default", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".tmp", "item-structure-ranked-"));
+  try {
+    const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+    fs.mkdirSync(path.dirname(profileFile), { recursive: true });
+    fs.writeFileSync(profileFile, JSON.stringify({ format_id: "ranked-list", item_structure_mode: "required" }));
+    assert.throws(() => readEpisodeItemStructure({ root, beats: [beat("intro")], source: "ranked fixture" }), /declares no items/);
+    fs.writeFileSync(profileFile, JSON.stringify({ format_id: "documentary", item_structure_mode: "required" }));
+    assert.throws(() => readEpisodeItemStructure({ root, beats: [beat("intro")], source: "overridden fixture" }), /declares no items/);
+    fs.writeFileSync(profileFile, JSON.stringify({ format_id: "ranked-list", item_structure_mode: "optional" }));
+    const explicit = readEpisodeItemStructure({ root, beats: [beat("intro")], source: "explicit itemless fixture" });
+    assert.equal(explicit.itemStructureMode, "optional", "explicit profile policy works without a channel-name special case");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("optional item structure still refuses a beat declared as an item without rank metadata", () => {
+  const root = fs.mkdtempSync(path.join(process.cwd(), ".tmp", "item-structure-invalid-"));
+  try {
+    const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+    fs.mkdirSync(path.dirname(profileFile), { recursive: true });
+    fs.writeFileSync(profileFile, JSON.stringify({ item_structure_mode: "optional" }));
+    assert.throws(() => readEpisodeItemStructure({ root, beats: [beat("item-a", { role: "item" })], source: "optional fixture" }), /carries neither itemGroup nor displayRank/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("half-declared structure is refused in both directions", () => {

@@ -17,7 +17,7 @@
     "test_production_readiness_registry.mjs",
     "test_execution_blueprint.mjs",
     "test_workstation_acceptance_s15_s30.mjs",
-    "test_s15_s30_handover_docs.mjs",
+    "test_current_production_docs.mjs",
     "test_s15_s30_no_network_guard.mjs"
   ],
   "stages": [

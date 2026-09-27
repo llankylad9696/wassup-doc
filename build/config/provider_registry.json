@@ -533,32 +533,27 @@
     },
     {
       "id": "deepseek",
-      "name": "DeepSeek (text-only LLM judgment work)",
-      "host": "api.deepseek.com",
-      "keys": [
-        "DEEPSEEK_API_KEY"
-      ],
+      "name": "Deprecated provider (no active route)",
+      "host": "disabled",
+      "keys": [],
       "enabled": false,
       "required": false,
       "status": "provider-deprecated: user decision 2026-09-23; any remaining route reference must fail closed",
       "route": "disabled",
-      "capabilities": [
-        "text-draft",
-        "text-triage"
-      ],
-      "tier": "generated-last",
-      "priority": 96
+      "capabilities": [],
+      "tier": "deprecated",
+      "priority": 999
     },
     {
       "id": "alibaba",
-      "name": "Alibaba/Qwen (deprecated)",
-      "host": "api.dashscope.com",
-      "keys": ["ALIBABA_KEY", "ALIBABA_DASHSCOPE_API_KEY"],
+      "name": "Deprecated provider (no active route)",
+      "host": "disabled",
+      "keys": [],
       "enabled": false,
       "required": false,
       "status": "provider-deprecated: user decision 2026-09-23; any remaining route reference must fail closed",
       "route": "disabled",
-      "capabilities": ["text-draft", "vision-review", "audio-review", "video-review"],
+      "capabilities": [],
       "tier": "deprecated",
       "priority": 999
     },

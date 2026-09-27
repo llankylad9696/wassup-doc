@@ -8,10 +8,35 @@ set -uo pipefail
 root="${PRESHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"; cd "$root"
 base="${1:-$(git log --format=%s --grep='^release: engine ' -1 | sed -n 's/.* from \([0-9a-f]\{7,40\}\)$/\1/p')}"
 [ -n "$base" ] || { echo "preship: no prior release found; skipping affected tests"; base=HEAD; }
+node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
 jobs="${PRESHIP_CONCURRENCY:-4}"
-files=$(git diff --name-only "$base" HEAD -- build production src 2>/dev/null | sed 's/^/--file /')   # committed changes only (untracked lane files are not released)
+files=$(git diff --name-only "$base" HEAD -- build production src engine 2>/dev/null | sed 's/^/--file /')   # committed changes only (untracked lane files are not released)
 tests=$(node build/tools/affected_tests.mjs $files --dry-run 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{for(const t of JSON.parse(s).tests||[])console.log(typeof t==="string"?t:t.path||t.test)}catch{}})')
-tests=$(printf '%s\n' $tests build/tools/test_execution_blueprint.mjs build/tools/test_architecture_regressions.mjs build/tools/test_schema_check.mjs build/tools/test_failure_policy.mjs | grep -v '^$' | grep -v 'test_engine_release_train\|test_treatment_fixture_render' | sort -u)
+stage_tests=$(node -e '
+const fs = require("node:fs");
+const cp = require("node:child_process");
+const base = process.argv[1] || "HEAD";
+const changed = cp.execFileSync("git", ["diff", "--name-only", base, "HEAD", "--", "engine"], {encoding: "utf8"});
+const stages = new Set([...changed.matchAll(/(?:^|[\/._-])S(\d{2})(?=$|[\/._-])/gmi)].map(match => Number(match[1])));
+function collect(directory) {
+  return fs.readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
+    const relative = `${directory}/${entry.name}`;
+    return entry.isDirectory() ? collect(relative) : entry.isFile() && entry.name.endsWith(".mjs") ? [relative] : [];
+  });
+}
+function matchesStage(name, stage) {
+  const lower = name.toLowerCase();
+  if ([...lower.matchAll(/(?:^|[^a-z0-9])s(\d{2})(?=$|[^a-z0-9])/g)].some(match => Number(match[1]) === stage)) return true;
+  return [...lower.matchAll(/s(\d{2})_s(\d{2})/g)].some(match => {
+    const first = Number(match[1]), last = Number(match[2]);
+    return stage >= Math.min(first, last) && stage <= Math.max(first, last);
+  });
+}
+for (const file of collect("engine/tests")) {
+  if ([...stages].some(stage => matchesStage(file.split("/").pop(), stage))) console.log(file);
+}
+' "$base")
+tests=$(printf '%s\n' $tests $stage_tests build/tools/test_execution_blueprint.mjs build/tools/test_architecture_regressions.mjs build/tools/test_schema_check.mjs build/tools/test_failure_policy.mjs | grep -v '^$' | grep -v 'test_engine_release_train\|test_treatment_fixture_render' | sort -u)
 count=$(printf '%s\n' "$tests" | grep -c .)
 echo "preship: $count test(s) since ${base:0:7} (concurrency $jobs)"
 out="$root/.tmp/preship"; rm -rf "$out"; mkdir -p "$out"

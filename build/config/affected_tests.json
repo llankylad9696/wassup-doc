@@ -1234,7 +1234,8 @@
       "path": "build/tools/lib/test_timeouts.mjs",
       "tests": [
         "build/tools/test_hardening_harness.mjs",
-        "build/tools/test_affected_tests_pool.mjs"
+        "build/tools/test_affected_tests_pool.mjs",
+        "engine/tests/test_pipeline_e2e_fixture.mjs"
       ]
     },
     {
@@ -1459,6 +1460,37 @@
       "path": "build/tools/test_research_evidence.mjs",
       "tests": [
         "build/tools/test_research_evidence.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/test_pipeline_e2e_fixture.mjs",
+      "tests": [
+        "engine/tests/test_pipeline_e2e_fixture.mjs",
+        "build/tools/test_engine_release_train.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/entity_manifest.mjs",
+      "tests": [
+        "build/tools/test_entity_manifest_drift.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/supervisor_probe.mjs",
+      "tests": [
+        "build/tools/test_supervisor_probe_candidate.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/preship_test_requirement.mjs",
+      "tests": [
+        "build/tools/test_preship_test_requirement.mjs"
+      ]
+    },
+    {
+      "path": "plan/tools/preship_check.sh",
+      "tests": [
+        "build/tools/test_preship_test_requirement.mjs"
       ]
     }
   ],

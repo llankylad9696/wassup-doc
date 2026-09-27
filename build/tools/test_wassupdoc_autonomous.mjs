@@ -9,9 +9,9 @@ import {MAX_CANARY_PHASES,STOP_BEFORE,REPAIR_MODELS,REPAIR_CONTRACTS,classifyRep
 
 const root=process.cwd(), episode="EP742";
 assert.equal(MAX_CANARY_PHASES,6); assert.equal(STOP_BEFORE,"P7");
-assert.deepEqual(REPAIR_MODELS,["gpt-5.6-luna","gpt-5.6-terra"],"automatic repair has no Sol route");
+assert.deepEqual(REPAIR_MODELS,["gpt-6-luna"],"automatic repair uses the current Codex Luna subscription only");
 const controllerSource=fs.readFileSync(path.join(root,"build/tools/wassupdoc_autonomous.mjs"),"utf8");
-assert.match(controllerSource,/episode_diagnosis_bridge\.mjs/,"repair diagnosis uses the canonical OpenCode Go bridge");
+assert.match(controllerSource,/episode_diagnosis_bridge\.mjs/,"repair diagnosis uses the Codex subscription bridge");
 assert(!/spawnSync\(\s*["']opencode|OPENCODE_EXECUTABLE|powershell(?:\.exe)?/i.test(controllerSource),"controller introduces no OpenCode CLI or PowerShell wrapper");
 const wiredSupervisor=createAutonomousSupervisor({root});
 assert.equal(typeof wiredSupervisor.reasoningAdapter?.run,"function","default autonomous supervisor must include the declared production reasoning adapter");
@@ -19,7 +19,7 @@ assert.equal(typeof wiredSupervisor.executor?.runPackage,"function","default aut
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-auto-test-"));
 process.on("exit",()=>fs.rmSync(temp,{recursive:true,force:true}));
 const write=(rel,value)=>{const file=path.join(temp,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
-write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"P7",maxPhases:6},repair:{primaryModel:"gpt-5.6-luna",primaryWriter:"canonical-checkout",specialistModels:REPAIR_MODELS,models:REPAIR_MODELS}}));
+write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"P7",maxPhases:6},repair:{primaryModel:"gpt-6-luna",primaryWriter:"canonical-checkout",specialistModels:REPAIR_MODELS,models:REPAIR_MODELS}}));
 write("build/tools/sample.mjs","old\n"); write("build/tools/wassupdoc_autonomous.mjs","old controller\n"); write("build/tools/test_wassupdoc_autonomous.mjs","old test\n");
 write("build/config/worker_orchestration.json", fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"),"utf8"));
 write("build/runtime/protected.json","runtime\n"); write("production/jobs/existing.json","job\n"); write("production/reservations/existing.json","reservation\n");
@@ -90,16 +90,16 @@ fs.writeFileSync(path.join(temp,"build/tools/wassupdoc_autonomous.mjs"),"old con
 const canonicalPolicyFile="build/config/worker_orchestration.json", canonicalPolicyBefore=fs.readFileSync(path.join(temp,canonicalPolicyFile),"utf8");
 const specialistProposal=await repairSourceIsolated({root:temp,files:[canonicalPolicyFile],edit:async({workspace})=>fs.appendFileSync(path.join(workspace,canonicalPolicyFile),"\n"),validate:async({workspace})=>{JSON.parse(fs.readFileSync(path.join(workspace,canonicalPolicyFile),"utf8"));return{ok:true};},commit:async()=>{throw new Error("Luna must not commit the canonical checkout");}});
 assert.equal(specialistProposal.ok,false,"a Luna proposal must not be accepted as a canonical repair");assert.equal(specialistProposal.status,"specialist-proposal");assert.match(specialistProposal.proposal.patch, /worker_orchestration\.json/);assert.equal(fs.readFileSync(path.join(temp,canonicalPolicyFile),"utf8"),canonicalPolicyBefore,"isolated Luna proposal must leave the fixture checkout unchanged");
-const modelOrder=[];const engineering=await runEngineeringRepair({root:temp,files:["build/tools/sample.mjs"],repair:async ctx=>{assert.equal(ctx.kind,"deterministic-opencode-diagnosis");return{ok:true};},edit:async({workspace,model})=>{modelOrder.push(model);writeFile(workspace,"build/tools/sample.mjs",model==="gpt-5.6-luna"?"bad\n":"good\n");},validate:async({workspace})=>({ok:fs.readFileSync(path.join(workspace,"build/tools/sample.mjs"),"utf8")==="good\n"}),commit:committed});
-assert.equal(engineering.ok,false);assert.equal(engineering.status,"specialist-proposal");assert.match(engineering.proposal.patch,/\+good/);assert.deepEqual(modelOrder,["gpt-5.6-luna","gpt-5.6-terra"],"specialist proposals remain isolated after Luna then Terra review");
+const modelOrder=[];const engineering=await runEngineeringRepair({root:temp,files:["build/tools/sample.mjs"],repair:async ctx=>{assert.equal(ctx.kind,"codex-subscription-diagnosis");return{ok:true};},edit:async({workspace,model})=>{modelOrder.push(model);writeFile(workspace,"build/tools/sample.mjs",model==="gpt-6-luna"?"good\n":"bad\n");},validate:async({workspace})=>({ok:fs.readFileSync(path.join(workspace,"build/tools/sample.mjs"),"utf8")==="good\n"}),commit:committed});
+assert.equal(engineering.ok,false);assert.equal(engineering.status,"specialist-proposal");assert.match(engineering.proposal.patch,/\+good/);assert.deepEqual(modelOrder,["gpt-6-luna"],"the current subscription route yields one isolated proposal");
 
 // A real failed controller result reaches the bounded engineering caller only when a deterministic
 // failure contract says it is engineering-owned. The caller receives a fixed scope, never worker
 // supplied paths; model-authored repairs remain isolated proposals and do not rerun the canary.
 let diagnosisCalls=0, editCalls=0, postGateCanary=0;
 const engineeringBoundary={job:{episode,state:{failure:{classification:"engineering-repair-required",repairContract:"autonomous-recovery-caller"}}}};
-const engineeringRun=await runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>engineeringBoundary},canary:()=>{postGateCanary++;return{status:"failed",reason:"synthetic engineering failure"};},repair:async ctx=>{diagnosisCalls++;assert.equal(ctx.kind,"deterministic-opencode-diagnosis");assert.deepEqual(ctx.files,REPAIR_CONTRACTS["autonomous-recovery-caller"].files);return{ok:true,degraded:true};},edit:async({workspace,model})=>{editCalls++;assert.ok(REPAIR_MODELS.includes(model));for(const rel of REPAIR_CONTRACTS["autonomous-recovery-caller"].files)writeFile(workspace,rel,`${model}\n`);},validate:async()=>({ok:true}),commit:committed,revalidate:async()=>({ok:true})});
-assert.equal(engineeringRun.status,"failed");assert.equal(engineeringRun.repairClass,"engineering-source-repair");assert.equal(engineeringRun.repair.status,"specialist-proposal");assert.equal(diagnosisCalls,1);assert.equal(editCalls,2);assert.equal(postGateCanary,1,"isolated specialist proposals never rerun an unchanged production stage");
+const engineeringRun=await runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>engineeringBoundary},canary:()=>{postGateCanary++;return{status:"failed",reason:"synthetic engineering failure"};},repair:async ctx=>{diagnosisCalls++;assert.equal(ctx.kind,"codex-subscription-diagnosis");assert.deepEqual(ctx.files,REPAIR_CONTRACTS["autonomous-recovery-caller"].files);return{ok:true,degraded:true};},edit:async({workspace,model})=>{editCalls++;assert.ok(REPAIR_MODELS.includes(model));for(const rel of REPAIR_CONTRACTS["autonomous-recovery-caller"].files)writeFile(workspace,rel,`${model}\n`);},validate:async()=>({ok:true}),commit:committed,revalidate:async()=>({ok:true})});
+assert.equal(engineeringRun.status,"failed");assert.equal(engineeringRun.repairClass,"engineering-source-repair");assert.equal(engineeringRun.repair.status,"specialist-proposal");assert.equal(diagnosisCalls,1);assert.equal(editCalls,1);assert.equal(postGateCanary,1,"isolated specialist proposals never rerun an unchanged production stage");
 const beforeNonEngineering=fs.readFileSync(path.join(temp,"build/tools/wassupdoc_autonomous.mjs"),"utf8");
 const nonEngineering=await runAutonomous({root:temp,episode,maintenance:async()=>({}),supervisor:{inspectBoundary:()=>({job:{episode,state:{failure:{classification:"episode-repairable"}}}})},canary:()=>({status:"failed"}),repair:async()=>{throw new Error("episode failure must not invoke source repair");}});
 assert.equal(nonEngineering.repairClass,"episode-repair");assert.equal(fs.readFileSync(path.join(temp,"build/tools/wassupdoc_autonomous.mjs"),"utf8"),beforeNonEngineering,"non-engineering failure cannot mutate source");
@@ -115,6 +115,6 @@ const old=process.env.PRODUCTION_AGENT;process.env.PRODUCTION_AGENT="user";await
 
 const child=spawnSync(process.execPath,[path.join(root,"build/tools/wassupdoc_autonomous.mjs"),"--episode","EP900"],{cwd:root,encoding:"utf8",env:{...process.env,PRODUCTION_AGENT:"codex"}});
 assert.notEqual(child.status,0,"real CLI entrypoint must execute and reject EP900");assert.match(child.stderr,/EP900 is not an allowed live canary/);assert(!/maintenance|preflight|autonomous_recovery\.json/i.test(child.stdout+child.stderr.replace(/EP900[^\n]*/,"")),"EP900 rejection precedes maintenance/preflight/production");
-console.log("test_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, P7 stop, six-phase cap, pinning, delegated local-Luna re-pin, defer/resume, repair isolation/rollback, user authority, interrupted repair, Luna/Terra order)");
+console.log("test_wassupdoc_autonomous: PASS (real CLI, runtime/lease preservation, P7 stop, six-phase cap, protected repair boundary, defer/resume, repair isolation/rollback, user authority, interrupted repair, configured model order)");
 
 function writeFile(workspace,relative,value){const file=path.join(workspace,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);}

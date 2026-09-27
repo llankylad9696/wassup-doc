@@ -33,6 +33,8 @@ fs.rmSync(root, {recursive: true, force: true});
 const qualificationRoot = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-live-qualification-"));
 try {
   const delegationDir = path.join(qualificationRoot, "build", "runtime");
+  fs.mkdirSync(path.join(qualificationRoot, "build", "config"), {recursive: true});
+  fs.copyFileSync(path.join(process.cwd(), "build", "config", "llm_routing.json"), path.join(qualificationRoot, "build", "config", "llm_routing.json"));
   fs.mkdirSync(path.join(qualificationRoot, "node_modules", "@google", "genai"), {recursive: true});
   fs.writeFileSync(path.join(qualificationRoot, "node_modules", "@google", "genai", "package.json"), JSON.stringify({version: "test-sdk"}));
   fs.mkdirSync(delegationDir, {recursive: true});

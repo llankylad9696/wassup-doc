@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // LLM CANDIDATE TRIAGE (2026-07-27). Two-pass narrowing over assets/history/_review/candidates.json:
-// (1) DeepSeek reads only metadata (title/description/query text, no media) to reject obviously
-// off-topic candidates for free; (2) Gemini opens the real preview image for the metadata survivors
-// and narrows again on visual grounds. NEITHER pass selects -- this writes a narrowed ordering that
+// (1) the configured Gemini text route reads metadata (title/description/query text, no media) to
+// reject obviously off-topic candidates; (2) Gemini opens preview images for survivors and narrows
+// again on visual grounds. NEITHER pass selects -- this writes a narrowed ordering that
 // a human/Claude still shortlists and reviews through the existing author_stock_shortlist.mjs +
 // llm_review_media.mjs / verify_media_review.mjs path. mayAccept:false is enforced by llm_client.mjs
 // reading llm_routing.json; this tool does not additionally check it, but never treats triage output

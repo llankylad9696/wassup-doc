@@ -38,7 +38,7 @@ const DESPILL_THRESH = 30;
 // white product box like baking-soda) and this MUST NOT be reported as success (Ep021 lesson:
 // a failed key silently produced a fully-opaque "cutout" that shipped in the final render).
 const MIN_KEYED_FRACTION = 0.03; // ≥3% of pixels must key out, or flag for manual re-shoot/re-prompt
-// DeepSeek sweep fix (2026-08-05): the floor alone only catches an under-keyed image. The opposite
+// Regression fix (2026-08-05): the floor alone only catches an under-keyed image. The opposite
 // failure is just as real and just as silent — a product whose own packaging IS the key color (a
 // green-labelled box on #00FF00, a magenta pouch on #FF00FF) keys out almost entirely, leaving a
 // near-empty transparent PNG that the old check happily reported as "97% background removed". A
@@ -97,7 +97,7 @@ for (const file of files) {
         } else {
           chromaness = Math.max(0, (g - Math.max(r, b)) / 128);
         }
-        // DeepSeek sweep fix (2026-08-05): chromaness is unbounded above (no upper clamp), so a
+        // Regression fix (2026-08-05): chromaness is unbounded above (no upper clamp), so a
         // strongly chroma-cast pixel (chromaness > 1.25) makes (1 - chromaness*0.8) negative;
         // multiplying by `a` produced a negative int assigned into the Uint8Array, which wraps
         // modulo 256 instead of clamping, flipping a near-transparent edge pixel to near-opaque
@@ -116,7 +116,7 @@ for (const file of files) {
     if (a > 0 && a < 240) {
       const r = data[i], g = data[i + 1], b = data[i + 2];
       if (keyColor === "magenta") {
-        // Despill magenta: clamp R and B channels independently. DeepSeek sweep fix (2026-08-05):
+        // Despill magenta: clamp R and B channels independently. Regression fix (2026-08-05):
         // cap could exceed 255 (Uint8Array wraps, not clamps, on overflow) — clamp explicitly.
         const capR = Math.min(255, g + DESPILL_THRESH); if (r > capR) data[i]     = capR;
         const capB = Math.min(255, g + DESPILL_THRESH); if (b > capB) data[i + 2] = capB;

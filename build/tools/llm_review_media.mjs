@@ -26,12 +26,10 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {download} from "./lib/http.mjs";
 import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
-import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
+import { runLlmTask, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
-import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./lib/s15_provider_dispatch_boundary.mjs";
-import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwners } from "./lib/selection_graph.mjs";
@@ -353,18 +351,9 @@ if (PARENT_ASSIGNMENT_RESTORE_ARG) {
 // Media egress is authorized only by the scoped transmission record for this exact episode,
 // purpose and provider. Legacy feature flags and persisted provider-specific switches are not
 // positive authorization mechanisms.
-const standingQwenTransmissionAuthority = mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider: "alibaba"});
+// Only supported review providers can receive media; retired-provider records cannot reactivate a route.
 const standingGeminiTransmissionAuthority = mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider: "gemini"});
-const QWEN_MEDIA_ENABLED = Boolean(standingQwenTransmissionAuthority);
-const configuredMediaReviewProviders = [...new Set([
-  "alibaba",
-  "gemini",
-  ...REVIEW_GATEWAY_IDS,
-  ...Object.values(ROUTING.tasks || {})
-    .filter(spec => spec?.requiresVision || spec?.requiresAudio)
-    .map(spec => String(spec?.provider || "").trim().toLowerCase())
-    .filter(Boolean),
-])];
+const configuredMediaReviewProviders = [...new Set(["gemini", ...REVIEW_GATEWAY_IDS])];
 const hasCandidateReviewTransmissionAuthority = () => configuredMediaReviewProviders.some(provider =>
   Boolean(mediaReviewTransmissionAuthority(ROOT, {episode: EP, purpose: "candidate-review", provider})));
 const NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY = !hasCandidateReviewTransmissionAuthority();
@@ -374,15 +363,12 @@ const attachTransmissionAuthority = (result) => {
   // provider.  Using the actual provider here could silently replace the scoped gateway
   // authority with a different direct-provider record.
   const provider = String(result.authoredBy.requestedProvider || result.authoredBy.routeProvenance?.requestedProvider || result.authoredBy.provider || "").toLowerCase();
-  const authority = provider === "alibaba" ? standingQwenTransmissionAuthority
-    : provider === "gemini" ? standingGeminiTransmissionAuthority
+  const authority = provider === "gemini" ? standingGeminiTransmissionAuthority
     : result.authoredBy.transmissionAuthority;
   return authority ? {...result, authoredBy: {...result.authoredBy, transmissionAuthority: authority}} : result;
 };
-// Gemini/Gemma is the qualified free-first image lane.  Qwen remains an optional external sibling
-// only when it is separately authorized, and is ordered after this lane by selectFreeFirstRoute.
-// The `media-review` consumer narrows Gemini to the configured Gemma + Flash-Lite models, so this
-// flag cannot silently spend a flagship/paid route.
+// The `media-review` consumer narrows Gemini to configured review models, so this flag cannot
+// silently spend a route outside the current media policy.
 const FREE_GEMINI_MEDIA_FALLBACK = (() => {
   if (!standingGeminiTransmissionAuthority) return false;
   const env = loadEnv(ROOT);
@@ -392,80 +378,16 @@ const FREE_GEMINI_MEDIA_FALLBACK = (() => {
   return enabled == null ? true : /^(1|true|yes)$/i.test(String(enabled || ""));
 })();
 
-// Qwen model/provider cooldowns come from the locked, shared provider observation ledger. This
-// keeps the visual lane from probing a sibling after a staggered 403/429 wave, while allowing
-// recovery as soon as the bounded model/provider eligibility time has elapsed.
-const qwenBackoff = (model = "*") => providerBackoffSnapshot(ROOT, {
-  provider: "alibaba", model, endpoint: "chat-completions", modelPrefix: "qwen3",
-});
-const qwenModelCooling = (model) => qwenBackoff(model).modelCooling;
-const qwenRecentlyHot = (model) => qwenBackoff(model).modelCooling;
-const qwenProviderHot = () => qwenBackoff("*").providerCooling;
-
-const orderQwenTasks = (tasks) => tasks
-  .map((taskName, index) => {
-    const model = ROUTING.tasks?.[taskName]?.model || "";
-    return { taskName, index, cooling: qwenModelCooling(model) || qwenQuotaCooling(model), hot: qwenRecentlyHot(model) };
-  })
-  .sort((a, b) => Number(a.cooling) - Number(b.cooling) || Number(a.hot) - Number(b.hot) || a.index - b.index)
-  .map(row => row.taskName);
-
-// Spread independent visual judgements across every currently healthy authorized lane instead of
-// sending the whole episode to the first model until it exhausts. The seed is request-bound, so
-// retries/resumes choose the same initial lane for the same evidence while different allocations
-// naturally fan out across Qwen3.5/VL capacity. Cooling/quota state still removes dead lanes first.
-const rotateQwenTasksForInput = (tasks, input = {}) => {
-  if (tasks.length < 2) return tasks;
-  const seed = crypto.createHash("sha256").update(JSON.stringify({
-    userText: String(input.userText || ""),
-    media: (Array.isArray(input.media) ? input.media : []).map(item => ({
-      mimeType: item?.mimeType || "",
-      sha256: item?.sha256 || "",
-      base64Length: String(item?.base64 || "").length,
-    })),
-  })).digest().readUInt32BE(0) % tasks.length;
-  return [...tasks.slice(seed), ...tasks.slice(0, seed)];
-};
-
 const isRetryableVisualFailure = (value) => {
   if (!value?.fallback || value?.retryable !== true) return false;
   const cls = String(value.errorClass || "").toLowerCase();
   return cls === "network" || cls === "provider-unavailable" || cls === "provider-error" || cls === "http-502" || cls === "http-503" || cls === "http-504";
 };
 
-// The shared quota ledger can prove monthly-token exhaustion before a call is attempted.
-// Keep exhausted lanes out of dispatch so newly added free-quota models are used immediately;
-// callAlibaba's reservation remains the final cross-process authority.
-const qwenQuotaBucket = (() => {
-  try {
-    const env = loadEnv(ROOT);
-    const key = env.ALIBABA_KEY || env.ALIBABA_DASHSCOPE_API_KEY || "";
-    return key ? quotaBucketId(key) : null;
-  } catch { return null; }
-})();
-const qwenQuotaCooling = (model) => {
-  try {
-    const limits = ROUTING.alibabaModelLimits?.[model];
-    if (!qwenQuotaBucket || !limits) return false;
-    return !checkAvailability(ROOT, model, 0, limits, undefined, qwenQuotaBucket).available;
-  } catch { return false; }
-};
-// Keep the historical aggregate task name for lane sizing and compatibility.  The actual
-// per-request route is selected below from the attached evidence: image/strip payloads use the
-// fast high-quota VL pool, while native video/audio stays on Omni so temporal/audio evidence is
-// never silently downgraded to an image-only judgement.
-const REVIEW_TASK_NAME = QWEN_MEDIA_ENABLED ? "media-review-qwen" : "media-review";
-const MEDIA_TASK = ROUTING.tasks?.[REVIEW_TASK_NAME] || {};
-const MEDIA_REVIEW_LANES = MEDIA_TASK.provider === "alibaba"
-  // Keep concurrency bounded by the model's RPM policy while allowing the verified high-quota
-  // Qwen VL lanes to use their available headroom. The shared TPM reservation and cooldown ledger
-  // remain the hard limits; eight lanes is the ceiling so parallel episodes cannot create a burst
-  // larger than the provider window. Lower-RPM lanes retain a floor of four for useful overlap.
-  ? (qwenProviderHot() ? 1 : Math.max(1, Math.min(8, Math.max(4, Math.floor((Number(ROUTING.alibabaModelLimits?.[MEDIA_TASK.model]?.rpm) || 24) / 6)))))
-  : mediaReviewConcurrency({
-      keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
-      sharedScope: recentGeminiSharedScopeSignal(ROOT),
-    });
+const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
+  keyCount: configuredGeminiKeyCount(loadEnv(ROOT)),
+  sharedScope: recentGeminiSharedScopeSignal(ROOT),
+});
 
 const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
 const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
@@ -720,13 +642,6 @@ if (REVIEWER_RUN_ID === PRODUCER_RUN_ID) throw new Error(`llm_review_media: this
 // Which model actually judged, not which model was configured: the routing chain falls back per call,
 // so the configured model and the deciding one are frequently different.
 const reviewerModels = new Set();
-// A native Qwen transport failure is not an editorial miss.  Keep a run-scoped circuit for
-// repeated unknown native-media failures so one broken Omni route cannot be retried once per
-// remaining beat while the same Gemini bridge is already available.  The circuit is deliberately
-// in-memory: persisted provider backoff remains the cross-process authority, while this narrower
-// guard prevents a single run from rediscovering the same transport defect over and over.
-const qwenRunUnavailable = new Set();
-const qwenRunFailureStreak = new Map();
 const reviewMetrics = {
   startedAt: Date.now(),
   reviewTaskCalls: 0,
@@ -738,7 +653,6 @@ const reviewMetrics = {
   gatewaySchemaAdmitted: 0,
   gatewaySchemaRejected: 0,
   freeFirstRoutes: [],
-  qwenRunCircuits: [],
   authorizationRequired: false,
   allocations: [],
 };
@@ -818,25 +732,6 @@ function allocationSummary() {
   return { count: rows.length, p50WallMs: percentile(0.5), p95WallMs: percentile(0.95), slowest: rows.slice(0, 10) };
 }
 
-function noteQwenNativeFailure(taskName, model, result) {
-  const errorClass = String(result?.errorClass || "").toLowerCase();
-  if (!result?.fallback || errorClass !== "unknown") return false;
-  const key = `${taskName}\0${model}`;
-  const streak = (qwenRunFailureStreak.get(key) || 0) + 1;
-  qwenRunFailureStreak.set(key, streak);
-  if (streak < 2) return false;
-  if (!qwenRunUnavailable.has(taskName)) {
-    qwenRunUnavailable.add(taskName);
-    reviewMetrics.qwenRunCircuits.push({ taskName, model, reason: "repeated-native-transport-unknown", streak });
-  }
-  return true;
-}
-
-function noteQwenSuccess(taskName, model, result) {
-  if (!result || result.fallback) return;
-  qwenRunFailureStreak.delete(`${taskName}\0${model}`);
-}
-
 async function runGeminiMediaReviewWithShapeEscalation(input) {
   const outcome = await runJsonShapeEscalation({
     primary: () => runLlmTask(ROOT, "media-review", input),
@@ -887,7 +782,6 @@ function writeReviewMetrics(status = "exit") {
       gatewaySchemaRejected: reviewMetrics.gatewaySchemaRejected,
       freeFirstRoutes: reviewMetrics.freeFirstRoutes,
       authorizationRequired: reviewMetrics.authorizationRequired,
-      qwenRunCircuits: reviewMetrics.qwenRunCircuits,
       batchHash: sheet?.batchHash || null,
       failedAllocationNames: reviewMetrics.allocations.filter((row) => row?.status === "failed" && row?.name).map((row) => row.name),
       gapTaxonomy: gapTaxonomy(),
@@ -934,7 +828,7 @@ const markTransportRetry = (name, value) => {
 // A transport marker is a one-pass retry lease, not a permanent label on the allocation. Once a
 // transport-only retry reaches the provider again, any non-transport result (a valid semantic
 // judgement, a deterministic floor miss, or a fail-closed schema/auth error) consumes that marker.
-// Without this distinction a successful Qwen request could still leave the old marker on disk and
+// Without this distinction a successful provider request could still leave the old marker on disk and
 // force the supervisor to return exit 75 forever, mistaking a real semantic result for an outage.
 const currentTransportFailure = (value) => Boolean(
   transportClassFor(value) || value?.rateLimitBlocked === true || value?.transportFailure === true
@@ -989,18 +883,15 @@ function normalizeResolvedReviewResult(result, routeProvenance, boundary = null)
   return {...result, authoredBy: normalizedAuthoredBy, routeProvenance: normalizedAuthoredBy.routeProvenance};
 }
 
-// Qwen is the authorized shared free reviewer. A Qwen rate limit is a provider
-// cooldown, not permission to spend another provider's quota; propagate it to
-// the supervisor as a bounded defer. Auth, transport, lock, malformed-request,
-// and unknown failures remain fail-closed.
+// Gemini and qualified review gateways are the only candidate-review lanes.
 async function runMediaReviewTask(input) {
   input = {...input, transmissionPurpose: "candidate-review"};
   reviewMetrics.logicalReviewTasks += 1;
-  if (quotaStateBlocked) return { ...quotaStateBlocked, repeatedQuotaStateFailure: true };
+  if (quotaStateBlocked) return {...quotaStateBlocked, repeatedQuotaStateFailure: true};
   const media = Array.isArray(input.media) ? input.media : [];
   const freeFirstOnly = input.freeFirstOnly === true;
-  const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
-  const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
+  const visualOnly = media.length > 0 && media.every(item => /^image\//i.test(String(item?.mimeType || "")));
+  const nativeMedia = media.some(item => /^(audio|video)\//i.test(String(item?.mimeType || "")));
   if (input?.routeProvenance?.dispatchSeal) {
     const summary = readS15DispatchSummary();
     const units = Array.isArray(input.routeProvenance.reviewUnits) ? input.routeProvenance.reviewUnits : [];
@@ -1008,67 +899,26 @@ async function runMediaReviewTask(input) {
     if (!valid) return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "successor dispatch summary unit membership changed before adapter/provider execution"};
   }
   const routeExpectation = s15MediaRouteExpectation({nativeMedia, freeFirstOnly, capabilityOverride: input.capabilityOverride || null});
-  // Every media review is bound to the current episode's persisted exact S15 dispatch plan.  If it
-  // cannot be read, do not fall back to the historical Gemma-first model expansion: that is
-  // precisely how the summary/runtime identity mismatch arose. No provider call is attempted.
   if (EP && (visualOnly || nativeMedia) && !routeExpectation) {
     return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "S15 exact dispatch summary is missing or malformed; refusing media dispatch"};
   }
   const routeProvenance = routeExpectation
     ? {...routeExpectation, ...(input.routeProvenance || {}), requestedProvider: routeExpectation.requestedProvider, requestedModel: routeExpectation.requestedModel}
     : input.routeProvenance || null;
-  // An exact S15 continuation names one qualified capability route.  Its provider pool is
-  // therefore route-exclusive: optional Qwen/Gateway siblings must not receive a unit whose seal
-  // requests direct Gemini (or an explicitly qualified OmniRoute adapter).  Letting those lanes
-  // enter the pool only creates deterministic resolved-provider-mismatch failures before the
-  // selected route gets a chance, and obscures a real quota/defer result.
   const exactMediaRoute = Boolean(input?.routeProvenance?.dispatchSeal);
-  const baseTaskNames = !QWEN_MEDIA_ENABLED
-    ? ["media-review"]
-    // Visual strips are the high-volume lane. Start with the fastest free VL model, then
-    // escalate only when it is cooling, rate-limited, or unable to produce a valid result. This
-    // preserves the independent-review contract while avoiding expensive/slow models for routine
-    // narrowing; the 235B lanes remain bounded escalation options rather than default traffic.
-    : (visualOnly ? ["media-review-qwen36-flash", "media-review-qwen37-flash", "media-review-qwen36-plus", "media-review-qwen35-flash", "media-review-qwen-vl-8b", "media-review-qwen-vl", "media-review-qwen-vl-plus", "media-review-qwen-vl-32b", "media-review-qwen35-122b", "media-review-qwen-vl-30b", "media-review-qwen-vl-235b", "media-review-qwen-vl-235b-thinking"] : ["media-review-qwen"]);
-  const taskNames = QWEN_MEDIA_ENABLED ? orderQwenTasks(baseTaskNames) : baseTaskNames;
-  // Once every authorized Qwen lane has produced a recent rate-limit/cooldown signal, probing
-  // each sibling again is pure quota waste.  Keep any still-eligible sibling available, but if
-  // the whole pool is cooling/hot, hand off directly to the configured free Gemini bridge.  The
-  // synthetic primary preserves the existing provider-defer classification when that bridge is
-  // unavailable too.
-  const qwenLaneState = QWEN_MEDIA_ENABLED ? taskNames.map((taskName) => {
-    const model = ROUTING.tasks?.[taskName]?.model || "";
-    const runUnavailable = qwenRunUnavailable.has(taskName);
-    return { taskName, model, runUnavailable, cooling: runUnavailable || qwenModelCooling(model) || qwenQuotaCooling(model), hot: qwenRecentlyHot(model) };
-  }) : [];
-  const qwenRunnableTaskNames = qwenLaneState.filter((row) => !row.runUnavailable && !row.cooling && !row.hot).map((row) => row.taskName);
-  const qwenPoolDeferred = QWEN_MEDIA_ENABLED && qwenLaneState.length > 0 &&
-    (qwenRunnableTaskNames.length === 0 || qwenProviderHot());
-  // Qualified paid gateways join the same visual work pool as the existing Gemini/Qwen lanes. The
-  // pool is intentionally activated only when a gateway has current benchmark evidence AND scoped
-  // transmission authority; catalog presence, credentials, or a prior HTTP success cannot open it.
-  // Each candidate work order receives one lane, while the outer review pool runs independent
-  // candidates concurrently. A lane cooldown or repeated invalid JSON removes only that lane.
+  const exactGeminiRoute = routeExpectation?.requestedProvider === "gemini";
   const gatewayLanes = visualOnly && !freeFirstOnly ? eligibleReviewGatewayLanes(ROOT, {
     episode: EP,
     purpose: "candidate-review",
     media,
-  }).filter((lane) => !routeExpectation || (routeExpectation.requestedProvider === lane.gatewayId && routeExpectation.requestedModel === (lane.actualModel || lane.model))) : [];
-  // For image/frame evidence, put the free Gemini/Gemma lane in the same bounded pool even when
-  // Alibaba authorization is present. The old code only added `media-review` after a Qwen
-  // cooldown, which made the free-first planner advisory and silently kept Qwen primary.
-  const poolTaskNames = [
-    ...(visualOnly && FREE_GEMINI_MEDIA_FALLBACK ? ["media-review"] : []),
-    ...(!exactMediaRoute && !freeFirstOnly && QWEN_MEDIA_ENABLED ? qwenRunnableTaskNames : []),
-  ];
+  }).filter(lane => !routeExpectation || (routeExpectation.requestedProvider === lane.gatewayId && routeExpectation.requestedModel === (lane.actualModel || lane.model))) : [];
+  const includeGeminiLane = Boolean(FREE_GEMINI_MEDIA_FALLBACK && (!exactMediaRoute || exactGeminiRoute));
+  const poolTaskNames = visualOnly && includeGeminiLane ? ["media-review"] : [];
   const poolLanes = [
     ...gatewayLanes,
     ...poolTaskNames.map(taskName => ({kind: "llm-task", laneId: `task/${taskName}`, taskName})),
   ];
-  // The free-first planner is advisory until a lane has explicit qualification and scoped
-  // transmission authority. It only changes the order of already-eligible lanes; it never
-  // creates authority, promotes a catalog entry, or replaces the canonical S15 validator.
-  const routeLanes = poolLanes.map((lane) => {
+  const routeLanes = poolLanes.map(lane => {
     if (lane.kind === "review-gateway") return {
       laneId: lane.laneId,
       routeId: lane.laneId,
@@ -1085,27 +935,21 @@ async function runMediaReviewTask(input) {
       contract: lane.contract || null,
       qualificationFingerprint: lane.qualificationFingerprint || null,
     };
-    const taskName = String(lane.taskName || "");
-    const spec = ROUTING.tasks?.[taskName] || {};
-    const isGemini = String(spec.provider || "").toLowerCase() === "gemini";
+    const spec = ROUTING.tasks?.[lane.taskName] || {};
     const gemmaVisualModel = Array.isArray(ROUTING.gemmaModelFallback) && ROUTING.gemmaModelFallback.length
       ? ROUTING.gemmaModelFallback[0]
       : spec.model;
-    const visualGeminiLane = isGemini && visualOnly && !nativeMedia;
-    const routeMatches = !routeExpectation || (isGemini && routeExpectation.requestedProvider === "gemini");
     return {
       laneId: lane.laneId,
       routeId: lane.laneId,
-      tierId: visualGeminiLane ? "gemma-4-31b" : (isGemini ? "gemini-flash-lite" : "optional-external"),
-      provider: spec.provider,
-      // The exact S15 summary wins over the old Gemma-first advisory expansion.  Gemma remains
-      // available only when a freshly qualified summary explicitly selects it.
-      model: routeMatches && routeExpectation ? routeExpectation.requestedModel : (visualGeminiLane ? gemmaVisualModel : spec.model),
-      capabilities: nativeMedia ? [] : ["image-semantic"],
-      qualificationStatus: routeMatches && isGemini ? "qualified" : "unqualified",
+      tierId: visualOnly ? "gemma-4-31b" : "gemini-flash-lite",
+      provider: "gemini",
+      model: routeExpectation?.requestedProvider === "gemini" ? routeExpectation.requestedModel : gemmaVisualModel,
+      capabilities: ["image-semantic"],
+      qualificationStatus: "qualified",
       healthy: true,
-      transmissionAuthorized: isGemini ? Boolean(standingGeminiTransmissionAuthority) : Boolean(standingQwenTransmissionAuthority),
-      admissiblePerMinute: isGemini ? 10 : 0,
+      transmissionAuthorized: Boolean(standingGeminiTransmissionAuthority),
+      admissiblePerMinute: 10,
       costUsd: 0,
       latencyMs: 0,
     };
@@ -1117,10 +961,12 @@ async function runMediaReviewTask(input) {
   }) : {ok: false, reasonCode: "TEMPORAL_REVIEW_REQUIRES_DEDICATED_LIVE_CAPABILITY"};
   reviewMetrics.freeFirstRoutes.push({
     modality: nativeMedia ? "temporal" : (freeFirstOnly ? "temporal-frame" : "image"),
-    decision: freeFirstDecision.ok ? {tierId: freeFirstDecision.tierId, provider: freeFirstDecision.provider, model: freeFirstDecision.model, laneId: freeFirstDecision.laneId} : {reasonCode: freeFirstDecision.reasonCode},
+    decision: freeFirstDecision.ok
+      ? {tierId: freeFirstDecision.tierId, provider: freeFirstDecision.provider, model: freeFirstDecision.model, laneId: freeFirstDecision.laneId}
+      : {reasonCode: freeFirstDecision.reasonCode},
   });
   const preferredLaneId = freeFirstDecision.ok ? freeFirstDecision.laneId : null;
-  const orderPoolLanes = (lanes) => {
+  const orderPoolLanes = lanes => {
     const ordered = workConservingLaneOrder(lanes, `${EP}:candidate-review`);
     if (!preferredLaneId) return ordered;
     const index = ordered.findIndex(lane => lane.laneId === preferredLaneId);
@@ -1128,157 +974,51 @@ async function runMediaReviewTask(input) {
   };
   if (visualOnly && poolLanes.length > 0) {
     let last = null;
-    const ordered = orderPoolLanes(poolLanes);
-    for (const lane of ordered) {
+    for (const lane of orderPoolLanes(poolLanes)) {
       reviewMetrics.reviewTaskCalls += 1;
       reviewMetrics.providerDispatches += 1;
       if (lane.kind === "review-gateway") reviewMetrics.gatewayPoolDispatches += 1;
       let result = lane.kind === "review-gateway"
         ? await dispatchReviewGatewayLane({root: ROOT, lane, episode: EP, purpose: "candidate-review", transmissionAuthority: mediaReviewTransmissionAuthority, routeProvenance, userText: input.userText, media, jsonMode: input.jsonMode, responseJsonSchema: input.responseJsonSchema, maxTokens: 4000})
-        : await runLlmTask(ROOT, lane.taskName, {...input, routeProvenance});
+        : (input.jsonMode && input.responseJsonSchema
+          ? await runGeminiMediaReviewWithShapeEscalation({...input, routeProvenance})
+          : await runLlmTask(ROOT, lane.taskName, {...input, routeProvenance}));
       if (!result?.fallback && routeProvenance?.dispatchSeal) {
         const boundary = validateS15ProviderDispatchBoundary({root: ROOT, routeProvenance});
-        if (!boundary.ok) result = {fallback: true, retryable: false, errorClass: boundary.errorClass, error: boundary.reason};
-        else result = normalizeResolvedReviewResult(result, routeProvenance, boundary);
+        result = boundary.ok ? normalizeResolvedReviewResult(result, routeProvenance, boundary) : {fallback: true, retryable: false, errorClass: boundary.errorClass, error: boundary.reason};
       } else result = normalizeResolvedReviewResult(result, routeProvenance, null);
       last = result;
       if (result?.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
       if (!result?.fallback) return attachTransmissionAuthority(result);
-      // Retryable failure is confined to this lane. Do not turn it into a global S15 defer while any
-      // other authorized/qualified lane remains available in this same work-conserving pool.
       if (lane.kind !== "review-gateway" && !result.retryable && !isRetryableVisualFailure(result)) return result;
     }
     if (last) return last;
   }
   if (exactMediaRoute) {
-    return {
-      fallback: true,
-      retryable: false,
-      errorClass: "resolved-provider-mismatch",
-      error: "exact S15 route has no eligible adapter lane; refusing optional-provider substitution",
-    };
+    return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "exact S15 route has no eligible adapter lane; refusing optional-provider substitution"};
   }
   if (freeFirstOnly) {
-    return {
-      fallback: true,
-      retryable: true,
-      errorClass: "temporal-free-lane-unavailable",
-      error: "qualified free Gemini image/frame lane did not produce a usable temporal companion verdict; optional external lanes are disabled for this temporal pass",
-    };
+    return {fallback: true, retryable: true, errorClass: "temporal-free-lane-unavailable", error: "qualified free Gemini image/frame lane did not produce a usable temporal companion verdict; optional external lanes are disabled for this temporal pass"};
   }
-  // A scoped authorization for one paid gateway must never fall through to Gemini merely because
-  // that gateway is temporarily ineligible for this media shape or lane health. The exact
-  // Gemini transmission authority is what enables FREE_GEMINI_MEDIA_FALLBACK; without it, return
-  // a typed lane-unavailable result and leave the durable work order open for an authorized lane.
-  if (!QWEN_MEDIA_ENABLED && !FREE_GEMINI_MEDIA_FALLBACK && gatewayLanes.length === 0) {
-    return {
-      fallback: true,
-      retryable: true,
-      errorClass: "provider-unavailable",
-      error: "no authorized eligible candidate-review provider lane is available for this media payload; Gemini fallback is not authorized",
-    };
+  if (!FREE_GEMINI_MEDIA_FALLBACK && gatewayLanes.length === 0) {
+    return {fallback: true, retryable: true, errorClass: "provider-unavailable", error: "no authorized eligible candidate-review provider lane is available for this media payload; Gemini dispatch is not authorized"};
   }
-  const qwenNextEligibleAt = qwenPoolDeferred
-    ? (qwenBackoff("*").nextEligibleAt || new Date(Date.now() + 90_000).toISOString())
-    : null;
-  // Qwen's OpenAI-compatible media ceiling is 10 MB. Native action/audio evidence can be
-  // larger while still being valid for the established Gemini route (20 MB). Route only that
-  // deterministic capability mismatch to the approved default reviewer; do not truncate or
-  // replace the evidence with a weaker strip. This is not a rate-limit fallback: the Qwen route
-  // remains free-quota-only for every request that fits its transport contract.
-  const qwenPayloadTooLarge = !freeFirstOnly && QWEN_MEDIA_ENABLED && media.some((item) => {
-    const base64 = String(item?.base64 || "");
-    return base64 && Buffer.byteLength(base64, "base64") >= ALIBABA_MAX_INLINE_MEDIA_BYTES;
-  });
-  if (qwenPayloadTooLarge) {
-    const fallback = await runGeminiMediaReviewWithShapeEscalation(input);
-    return { ...fallback, qwenDeferred: true, qwenPayloadUnsupported: true };
+  reviewMetrics.reviewTaskCalls += 1;
+  reviewMetrics.providerDispatches += 1;
+  let result = input.jsonMode && input.responseJsonSchema
+    ? await runGeminiMediaReviewWithShapeEscalation({...input, routeProvenance})
+    : await runLlmTask(ROOT, "media-review", {...input, routeProvenance});
+  if (!result?.fallback && routeProvenance?.dispatchSeal) {
+    const boundary = validateS15ProviderDispatchBoundary({root: ROOT, routeProvenance});
+    result = boundary.ok ? normalizeResolvedReviewResult(result, routeProvenance, boundary) : {fallback: true, retryable: false, errorClass: boundary.errorClass, error: boundary.reason};
+  } else result = normalizeResolvedReviewResult(result, routeProvenance, null);
+  if (result?.errorClass === "quota-state-unavailable") {
+    quotaStateBlocked = result;
+    return result;
   }
-  let primary = qwenPoolDeferred ? {
-    fallback: true,
-    errorClass: "rate-limit",
-    error: "all authorized Qwen media lanes are cooling down; no duplicate probe issued",
-    nextEligibleAt: qwenNextEligibleAt,
-  } : null;
-  const dispatchTaskNames = exactMediaRoute
-    ? (routeExpectation?.requestedProvider === "gemini" ? ["media-review"] : [])
-    : (!freeFirstOnly && QWEN_MEDIA_ENABLED
-    ? (visualOnly ? rotateQwenTasksForInput(qwenRunnableTaskNames, input) : qwenRunnableTaskNames)
-    : taskNames);
-  for (let index = 0; index < dispatchTaskNames.length; index += 1) {
-    const taskName = dispatchTaskNames[index];
-    reviewMetrics.reviewTaskCalls += 1;
-    reviewMetrics.providerDispatches += 1;
-    primary = (taskName === "media-review" && input.jsonMode && input.responseJsonSchema)
-      ? await runGeminiMediaReviewWithShapeEscalation(input)
-      : await runLlmTask(ROOT, taskName, {...input, routeProvenance});
-    if (!primary?.fallback && routeProvenance?.dispatchSeal) {
-      const boundary = validateS15ProviderDispatchBoundary({root: ROOT, routeProvenance});
-      primary = boundary.ok ? normalizeResolvedReviewResult(primary, routeProvenance, boundary) : {fallback: true, retryable: false, errorClass: boundary.errorClass, error: boundary.reason};
-    } else primary = normalizeResolvedReviewResult(primary, routeProvenance, null);
-    const model = ROUTING.tasks?.[taskName]?.model || "";
-    if (QWEN_MEDIA_ENABLED && nativeMedia) {
-      if (primary?.fallback && String(primary.errorClass || "").toLowerCase() === "unknown") noteQwenNativeFailure(taskName, model, primary);
-      else noteQwenSuccess(taskName, model, primary);
-    }
-    if (primary?.errorClass === "quota-state-unavailable") {
-      quotaStateBlocked = primary;
-      return primary;
-    }
-    // Qwen Omni can return an empty/symbolic response for native video/audio on a deployment that
-    // otherwise accepts image requests.  Bridge this narrow transport class immediately to the
-    // configured free Gemini media lane instead of returning it to the candidate loop, which would
-    // rediscover the same failure for every unresolved beat.
-    if (QWEN_MEDIA_ENABLED && nativeMedia && primary?.fallback && String(primary.errorClass || "").toLowerCase() === "unknown") {
-      if (FREE_GEMINI_MEDIA_FALLBACK) {
-        reviewMetrics.reviewTaskCalls += 1;
-        reviewMetrics.providerDispatches += 1;
-        const gemini = await runGeminiMediaReviewWithShapeEscalation(input);
-        if (!gemini?.fallback || !isRateLimitFailure(gemini)) return { ...gemini, qwenDeferred: true, qwenTransportFallback: true };
-      }
-      return { ...primary, qwenDeferred: true, qwenTransportUnavailable: qwenRunUnavailable.has(taskName) };
-    }
-    // A transient visual transport failure is a lane failure, not a semantic verdict. Rotate to
-    // the next healthy multimodal lane before surfacing the result; auth, malformed payload, and
-    // schema failures remain fail-closed and never fan out blindly.
-    if (visualOnly && isRetryableVisualFailure(primary)) continue;
-    if (!primary?.fallback || !isRateLimitFailure(primary)) return primary;
-    // A visual Qwen model can be exhausted independently of its same-provider sibling. Rotate
-    // only within the explicitly authorized Alibaba free-quota pool; never spend Gemini quota as
-    // a rate-limit fallback. If both siblings are unavailable, the supervisor gets a bounded
-    // provider defer and persists nextEligibleAt for all sibling episodes.
-  }
-  if (QWEN_MEDIA_ENABLED && visualOnly && isRetryableVisualFailure(primary)) {
-    if (FREE_GEMINI_MEDIA_FALLBACK) {
-      reviewMetrics.reviewTaskCalls += 1;
-      reviewMetrics.providerDispatches += 1;
-      const gemini = await runGeminiMediaReviewWithShapeEscalation(input);
-      if (!gemini?.fallback || !isRateLimitFailure(gemini)) return { ...gemini, qwenDeferred: true, qwenTransportFallback: true };
-    }
-    return { ...primary, qwenDeferred: true, qwenTransportUnavailable: true };
-  }
-  if (!QWEN_MEDIA_ENABLED || !primary?.fallback || !isRateLimitFailure(primary)) return primary;
-  // Free Gemini/Gemma is a capacity bridge, not a semantic or paid fallback.  It is attempted only
-  // after every authorized Qwen lane has produced a bounded rate-limit result.  The bridge defaults
-  // on for the configured free-tier lanes and can be disabled with its env flag. Unknown/auth/schema failures still
-  // return fail-closed; a Gemini rate-limit result is surfaced as the same provider defer.
-  if (FREE_GEMINI_MEDIA_FALLBACK) {
-    reviewMetrics.reviewTaskCalls += 1;
-    reviewMetrics.providerDispatches += 1;
-    const gemini = await runGeminiMediaReviewWithShapeEscalation(input);
-    if (!gemini?.fallback || !isRateLimitFailure(gemini)) {
-      return { ...gemini, qwenDeferred: true, freeGeminiFallback: true };
-    }
-  }
-  return {
-    ...primary,
-    qwenDeferred: true,
-    qwenRateLimit: true,
-    provider: "alibaba",
-    nextEligibleAt: primary.nextEligibleAt || new Date(Date.now() + 60_000).toISOString(),
-  };
+  if (result?.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
+  return attachTransmissionAuthority(result);
 }
-
 let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole: "independent-media-critic", items: {} };
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
@@ -2137,7 +1877,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   if (temporalReviewRequired({isVideo, actionRequired: exactReviewScope ? exactActionRequired : actionRequiredFor(record)})) {
     // Action-required video has a distinct temporal contract. Live is the first qualified lane;
     // the exact Flash-Lite frame-verdict fallback is allowed only for a typed Live absence/transport
-    // defer. Neither lane may be replaced by a single-frame/ordinary Qwen verdict.
+    // defer. Neither lane may be replaced by a single-frame verdict.
     const temporalRoute = s15MediaRouteExpectation({nativeMedia: true, freeFirstOnly: true});
     if (EP && !temporalRoute) {
       return {

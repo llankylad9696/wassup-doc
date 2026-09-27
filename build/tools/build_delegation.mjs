@@ -33,7 +33,7 @@ try {
     finish({tool:"build_delegation.mjs --revoke",args:argv,exitCode:0,outputSummary:`build delegation ${state?.delegationId||"none"} revoked`});
     console.log(`BUILD DELEGATION REVOKED: ${state?.delegationId||"none"}`); process.exit(0);
   }
-  throw new Error("usage: build_delegation.mjs --activate --user-authorized --reason \"...\" --capabilities protected-gate-repin,... [--episode EP###] | --authorize-media-review --user-authorized --reason \"...\" --episodes EP### --purposes candidate-review,... --providers alibaba,... | --revoke-media-review --reason \"...\" | --status | --revoke");
+  throw new Error("usage: build_delegation.mjs --activate --user-authorized --reason \"...\" --capabilities protected-gate-repin,... [--episode EP###] | --authorize-media-review --user-authorized --reason \"...\" --episodes EP### --purposes candidate-review,... --providers <current-provider-ids> | --revoke-media-review --reason \"...\" | --status | --revoke");
 } catch (error) {
   finish({tool:"build_delegation.mjs",args:argv,exitCode:1,outputSummary:`delegation operation refused: ${error.message}`});
   console.error(`BUILD DELEGATION REFUSED: ${error.message}`); process.exit(1);

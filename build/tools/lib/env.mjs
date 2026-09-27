@@ -77,13 +77,11 @@ export function loadEnv(root = process.cwd()) {
     if (isQuoted(value)) value = value.slice(1, -1);
     values[match[1]] = value;
   }
-  // Reconcile legacy names in memory for callers that still read a resolved env object directly
-  // (notably the Alibaba base-URL path). This never writes .env and never logs values. Canonical
+  // Reconcile supported legacy credential names in memory. This never writes .env and never logs values. Canonical
   // non-PENDING names remain authoritative; an alias only fills a missing/PENDING canonical slot.
   const aliases = {
     FREESOUND_API_KEY: ["FREESOUND_CLIENT_ID"],
     UNSPLASH_ACCESS_KEY: ["UNSPLASH_APPLICATION_ID"],
-    ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL: ["ALIBABA_DASHSCOPE_BASE_URL"],
     OPENROUTER_API_KEY: ["Openrouter_API_KEY"],
     WIKIMEDIA_ACCESS_TOKEN: ["WIKIMEDIA_ENTERPRISE_TOKEN"],
   };
@@ -105,7 +103,6 @@ export function credential(env, name) {
     // application secret is deliberately not an alias: it is a different credential and must
     // never be sent as an access key by accident.
     UNSPLASH_ACCESS_KEY: ["UNSPLASH_APPLICATION_ID"],
-    ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL: ["ALIBABA_DASHSCOPE_BASE_URL"],
     OPENROUTER_API_KEY: ["Openrouter_API_KEY"],
     WIKIMEDIA_ACCESS_TOKEN: ["WIKIMEDIA_ENTERPRISE_TOKEN"],
   };

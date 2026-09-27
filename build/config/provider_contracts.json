@@ -561,22 +561,6 @@
       "directMedia": "completed task metadata audio/image URLs only; stream URLs are preview-only",
       "rightsPolicy": "generated-last with provenance, model, prompt, task, and user disclosure records"
     },
-    "deepseek": {
-      "endpoint": "https://api.deepseek.com/chat/completions",
-      "officialDocs": [
-        "https://api-docs.deepseek.com/quick_start/pricing",
-        "https://api-docs.deepseek.com/quick_start/token_usage"
-      ],
-      "auth": "Authorization: Bearer <DEEPSEEK_API_KEY>",
-      "mediaTypes": [
-        "text-draft",
-        "text-triage"
-      ],
-      "responseShape": "OpenAI-compatible chat.completions object; choices[0].message.content, usage{prompt_tokens,completion_tokens,prompt_cache_hit_tokens}",
-      "pagination": "n/a (single-turn completion calls)",
-      "directMedia": "n/a -- text output only, never a media URL",
-      "rightsPolicy": "text-only drafting/triage; DeepSeek may NARROW or DRAFT, never ACCEPT a final selection -- see build/config/llm_routing.json tasks[].mayAccept"
-    },
     "gemini": {
       "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
       "officialDocs": [

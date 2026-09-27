@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { buildRenderInput, validateRenderInput, checkRenderStatTraceability, RenderInputError } from "./render_input.mjs";
-import { readItemStructure } from "./item_structure.mjs";
+import { readEpisodeItemStructure } from "./item_structure.mjs";
 import { resolveItemTimestamps } from "./timestamp_resolver.mjs";
 import { analyzeStill, StillFocusError } from "./still_focus.mjs";
 import { trackSubject, SubjectTrackingError } from "./subject_tracking.mjs";
@@ -294,7 +294,7 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
     ...(row.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(row.treatmentLadder) } : {}),
     ...(row.precompute !== undefined ? { precompute: structuredClone(row.precompute) } : {}),
   }));
-  const structure = readItemStructure({ beats: scriptBeats, source: `scripts/${episode}/beats.json` });
+  const structure = readEpisodeItemStructure({ root, beats: scriptBeats, source: `scripts/${episode}/beats.json` });
   const editorial = editorialIndex(storyboardFinal.editorialScenes);
   const entitiesByBeat = new Map((entities || []).map((entity) => [entity.section, entity]));
   const itemRows = [];
@@ -313,8 +313,10 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
     }
     itemRows.push(base);
   }
-  const finalEnd = finalItemEndSeed({ structure, scriptBeats, entitiesByBeat, duration: storyboardFinal.durationSec });
-  const timedItems = resolveItemTimestamps({ items: itemRows.map((item, index) => ({ ...item, end: index + 1 === itemRows.length ? finalEnd : null })), words: transcriptWords });
+  const finalEnd = itemRows.length ? finalItemEndSeed({ structure, scriptBeats, entitiesByBeat, duration: storyboardFinal.durationSec }) : null;
+  const timedItems = itemRows.length
+    ? resolveItemTimestamps({ items: itemRows.map((item, index) => ({ ...item, end: index + 1 === itemRows.length ? finalEnd : null })), words: transcriptWords })
+    : [];
   for (const item of timedItems) delete item.matchedWords;
 
   const chapters = editorial.chapters.map((chapter, i) => {
@@ -333,7 +335,7 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
   const span = recapWindow.end - recapWindow.start;
   const recap = timedItems.map((item, index) => ({ img: item.img, name: item.name, t: recapWindow.start + (span * index / timedItems.length) }));
   const doc = buildRenderInput({ episode, contract, sources, duration: storyboardFinal.durationSec, lockedMediaPaths, chapters, items: timedItems, recap, special, treatments });
-  const errors = [...validateRenderInput({ doc, contract, policy }), ...checkRenderStatTraceability({ doc, contract, corpus })];
+  const errors = [...validateRenderInput({ doc, contract, policy, itemStructureMode: structure.itemStructureMode }), ...checkRenderStatTraceability({ doc, contract, corpus })];
   if (errors.length) fail(`render_input production refused ${errors.length} violation(s):\n${errors.map((error) => `  - ${error}`).join("\n")}`);
   return doc;
 }

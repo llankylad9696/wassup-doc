@@ -24,6 +24,8 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-"));
 const write = (file, value) => { const target = path.join(root, file); fs.mkdirSync(path.dirname(target), {recursive: true}); fs.writeFileSync(target, `${JSON.stringify(value)}\n`); };
 const trackedContracts = {schemaVersion: 1, providers: {fixture: {endpoint: "https://fixture.test/v1", officialDocs: ["https://fixture.test/docs"], auth: "none"}}};
 const trackedAudit = {schemaVersion: 1, providers: {fixture: {docs: ["https://fixture.test/docs"], rules: ["rights remain CC0"]}}};
+const routePolicy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/config/llm_routing.json"), "utf8"));
+write("build/config/llm_routing.json", routePolicy);
 write("build/config/provider_contracts.json", trackedContracts);
 write("build/config/provider_docs_audit.json", trackedAudit);
 const response = await runProviderContractWatch({
@@ -49,6 +51,8 @@ assert.deepEqual(fs.readFileSync(path.join(root, "build/config/provider_contract
 assert.equal(fs.existsSync(path.join(root, "build/config/provider_specs/fixture.json")), false, "runtime spec snapshots never appear under pinned config");
 
 const writeAt = (caseRoot, file, value) => {
+  const routeFile = path.join(caseRoot, "build/config/llm_routing.json");
+  if (file !== "build/config/llm_routing.json" && !fs.existsSync(routeFile)) writeAt(caseRoot, "build/config/llm_routing.json", routePolicy);
   const target = path.join(caseRoot, file);
   fs.mkdirSync(path.dirname(target), {recursive: true});
   fs.writeFileSync(target, `${JSON.stringify(value)}\n`);
@@ -62,6 +66,16 @@ const fixtureContract = endpoint => ({schemaVersion: 1, providers: {fixture: {
 }}});
 const seedSources = (caseRoot, sources) => writeAt(caseRoot, "build/runtime/provider_specs/snapshots/fixture.json", {schemaVersion: 2, provider: "fixture", sources});
 const canary = {request: {method: "GET", url: "https://fixture.test/canary"}, assertions: [{path: "results", type: "array"}]};
+{
+  const deprecatedProvider = Object.keys(routePolicy.deprecatedProviders || {})[0];
+  let networkCalls = 0;
+  const denied = await runProviderContractWatch({root, providerIds: [deprecatedProvider], fetchImpl: async () => { networkCalls++; throw new Error("network forbidden"); }, requestJson: async () => { networkCalls++; throw new Error("network forbidden"); }});
+  const row = denied.providers.find(item => item.provider === deprecatedProvider);
+  assert.equal(row?.type, "provider-deprecated");
+  assert.equal(row?.status, "deprecated");
+  assert.equal(row?.canary.reason, "provider-deprecated");
+  assert.equal(networkCalls, 0, "deprecated providers remain no-probe when selected explicitly");
+}
 
 const applyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-apply-"));
 writeAt(applyRoot, "build/config/provider_contracts.json", fixtureContract("/v1"));

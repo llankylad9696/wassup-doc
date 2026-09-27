@@ -1,6 +1,6 @@
 // LLM judgment-work client: Claude Code subscription (editorial text), Agent.Space Astra
-// (architecture/adversarial text), and Gemini (vision/audio/video review). Deprecated DeepSeek and
-// Alibaba/Qwen task rows fail closed with provider-deprecated; no fallback silently revives them.
+// (architecture/adversarial text), and Gemini (vision/audio/video review). Retired task routes are
+// read from the routing policy and fail closed before adapter dispatch.
 // Mirrors ai33_client.mjs's shape and reuses lib/http.mjs's retry/backoff/redaction.
 //
 // Callers pass a TASK NAME, never a model id or provider name -- resolveTask() below is the only
@@ -43,7 +43,10 @@ function resolveTask(root, taskName) {
   const routing = readRoutingConfig(root);
   const spec = routing.tasks[taskName];
   if (!spec) throw new Error(`llm_client: task "${taskName}" is not in build/config/llm_routing.json's tasks{} allowlist -- add it there first, never call an unlisted task`);
-  if (!["deepseek", "gemini", "alibaba", "claude-local", "agent-space"].includes(spec.provider)) throw new Error(`llm_client: task "${taskName}" names an unknown provider "${spec.provider}"`);
+  const provider = String(spec.provider || "").trim().toLowerCase();
+  const activeProvider = ["gemini", "claude-local", "agent-space"].includes(provider);
+  const retiredProvider = routing.deprecatedProviders?.[provider] === "provider-deprecated";
+  if (!activeProvider && !retiredProvider) throw new Error(`llm_client: task "${taskName}" names an unknown provider "${spec.provider}"`);
   if (!spec.model) throw new Error(`llm_client: task "${taskName}" has no model configured`);
   return { routing, spec };
 }
@@ -115,7 +118,7 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
     return {ok: false, errorClass: "resolved-provider-mismatch", reason: "concrete provider/model is missing", explicit, route};
   }
   // A route hint may narrow a task to an exact model, but it may not switch the adapter family.
-  // This catches stale dispatch summaries that accidentally select an OmniRoute/Qwen provider
+// This catches stale dispatch summaries that select a different provider
   // while the caller is still invoking the direct Gemini adapter, before media is sent anywhere.
   if (explicit && provider !== String(spec.provider || "").trim().toLowerCase()) {
     return {ok: false, errorClass: "resolved-provider-mismatch", reason: `requested provider ${provider} does not match task adapter ${spec.provider}`, explicit, route};
@@ -389,12 +392,8 @@ export function classifyLlmError(error) {
   // an infrastructure failure, not a provider response and not a reason to retry every item.
   if (/EPERM|EACCES/i.test(message) && /llm_(?:gemini_)?usage\.json\.lock|quota/i.test(message)) return "quota-state-unavailable";
   if (status === 429) return "rate-limit";
-  // Alibaba Model Studio's free tier reports exhausted quota as HTTP 403
-  // (`insufficient_quota` / `Free quota exhausted`), not 429.  This is a
-  // quota-window result, not a dead credential: Qwen's approved free-only
-  // route must hand it to the bounded free Gemini/Gemma fallback instead of
-  // terminalizing the review as authentication failure.  Keep unrelated 403
-  // permission/auth responses in the auth class.
+  // Providers can report quota exhaustion as HTTP 403 instead of 429. Keep it
+  // distinct from unrelated permission/auth responses.
   if (status === 403 && /insufficient[_ -]?quota|free quota exhausted|quota.?exhaust|allocationquota\.free.?tier.?only|free.?tier.?only/i.test(
     `${error?.message || ""} ${error?.responseBody || ""}`
   )) return "quota-window-exhausted";
@@ -540,46 +539,6 @@ export function episodeSpendTotal(root, episode) {
     total,
     unpricedCalls: unpriced.length,
     unpricedModels: [...new Set(unpriced.map(e => `${e.provider}/${e.model}`))],
-  };
-}
-
-// --- DeepSeek adapter -------------------------------------------------------------------------
-// Text-only. Reject any caller that hands us image/audio/video content -- catching that here is
-// cheap insurance against a caller silently degrading to a hollow "trust me" text description
-// instead of failing loud when a vision/audio task was misrouted to a text-only provider.
-async function callDeepseek({ env, model, systemText, userText, jsonMode, responseFormat = null, responseJsonSchema = null, maxTokens, thinking }) {
-  const key = credential(env, "DEEPSEEK_API_KEY");
-  if (!key) throw new Error("llm_client: DEEPSEEK_API_KEY is missing or PENDING in .env");
-  const base = String(env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
-  const messages = [];
-  if (systemText) messages.push({ role: "system", content: systemText });
-  messages.push({ role: "user", content: userText });
-  const body = {
-    model,
-    messages,
-    thinking: { type: thinking ? "enabled" : "disabled" },
-    max_tokens: maxTokens || 2000,
-  };
-  const nativeResponseFormat = responseFormat || alibabaResponseFormat({jsonMode, responseJsonSchema});
-  if (nativeResponseFormat) body.response_format = nativeResponseFormat;
-  const json = await requestJson(`${base}/chat/completions`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify(body),
-  }, 90000);
-  const choice = json.choices?.[0];
-  const text = choice?.message?.content ?? "";
-  const usage = json.usage || {};
-  return {
-    text,
-    finishReason: choice?.finish_reason || "",
-    usage: {
-      promptTokens: usage.prompt_tokens || 0,
-      completionTokens: usage.completion_tokens || 0,
-      cachedTokens: usage.prompt_cache_hit_tokens || 0,
-      totalTokens: usage.total_tokens || 0,
-    },
-    requestId: json.id || "",
   };
 }
 
@@ -783,85 +742,6 @@ function modelCooldownActive(model, bucket = "legacy") {
   return false;
 }
 
-// Alibaba Model Studio OpenAI-compatible adapter. Qwen3.5-Omni-Plus is independently probed for
-// local image input and supports the same image/audio/video content shapes documented by Model
-// Studio. Comparative visual review may send several images in one request (the Qwen visual
-// contract supports a bounded image list); native audio/video remains one attachment per review.
-// Keep a hard 10 MB per-attachment Base64 ceiling and no paid fallback when media is attached.
-// ALIBABA_BASE_URL is optional so the
-// checked-in route is portable across workspaces; the key is read only from the local .env and is
-// never written to logs or ledgers.
-export const ALIBABA_MAX_INLINE_MEDIA_BYTES = 10 * 1024 * 1024;
-
-// Alibaba's free-quota exhaustion is not an ordinary Retry-After window: Model Studio returns
-// 403/insufficient_quota when a model's one-time free allowance is spent. Retrying it every
-// fifteen minutes caused every episode to rediscover the same dead lane. A provider reset/expiry
-// may be supplied by the operator without editing code; absent that evidence, hold the model for
-// one conservative quota epoch and let healthy sibling models continue normally.
-export const ALIBABA_DEFAULT_QUOTA_HOLD_MS = 30 * 24 * 60 * 60 * 1000;
-export function alibabaQuotaEligibleAt(env = {}, nowMs = Date.now()) {
-  const configured = String(env.ALIBABA_FREE_QUOTA_RESET_AT || env.ALIBABA_FREE_QUOTA_EXPIRES_AT || "").trim();
-  const parsed = Date.parse(configured);
-  const at = Number.isFinite(parsed) && parsed > nowMs ? parsed : nowMs + ALIBABA_DEFAULT_QUOTA_HOLD_MS;
-  return new Date(at).toISOString();
-}
-
-function alibabaAudioFormat(mimeType = "") {
-  const ext = String(mimeType).toLowerCase().split("/")[1]?.split(";")[0] || "";
-  return ({mpeg: "mp3", mpeg3: "mp3", "x-wav": "wav", wave: "wav", "3gpp": "3gp"})[ext] || ext || "wav";
-}
-
-/** Convert the internal {mimeType,base64} attachment contract to Qwen's documented content
- * blocks. Exported so the no-network adapter regressions can pin the exact wire shape and size
- * guard without ever reading a credential or calling the provider. */
-export function alibabaMediaContent(media = []) {
-  if (!Array.isArray(media) || media.length === 0) return [];
-  // Qwen3.6/3.7 visual understanding accepts an image list (up to 256 images). Keep the
-  // comparative funnel bounded by its own 4-image policy, while retaining this adapter-level
-  // ceiling so a future caller cannot accidentally construct an unbounded request. Audio/video
-  // are deliberately kept single-attachment: their native transport and stream contract are not
-  // interchangeable with an image list.
-  if (media.length > 256) throw new Error("Alibaba Qwen media review accepts at most 256 image attachments per request");
-  const nativeCount = media.filter(item => /^(audio|video)\//i.test(String(item?.mimeType || ""))).length;
-  if (nativeCount > 0 && media.length > 1) throw new Error("Alibaba Qwen audio/video review accepts one native attachment per request");
-  return media.map((item, index) => {
-    const mimeType = String(item?.mimeType || "").toLowerCase();
-    const base64 = String(item?.base64 || "");
-    if (!base64 || !/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(mimeType))
-      throw new Error(`Alibaba Qwen attachment ${index + 1} is missing a valid MIME type or Base64 payload`);
-    const bytes = Buffer.byteLength(base64, "base64");
-    if (!Number.isFinite(bytes) || bytes <= 0) throw new Error(`Alibaba Qwen attachment ${index + 1} is empty or not valid Base64`);
-    if (bytes >= ALIBABA_MAX_INLINE_MEDIA_BYTES)
-      throw new Error(`Alibaba Qwen attachment ${index + 1} exceeds the documented 10 MB Base64 limit`);
-    if (mimeType.startsWith("image/")) return { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } };
-    if (mimeType.startsWith("audio/")) return { type: "input_audio", input_audio: { data: `data:;base64,${base64}`, format: alibabaAudioFormat(mimeType) } };
-    if (mimeType.startsWith("video/")) return { type: "video_url", video_url: { url: `data:${mimeType};base64,${base64}` } };
-    throw new Error(`Alibaba Qwen does not support attachment MIME type ${mimeType}`);
-  });
-}
-
-/** Qwen Omni's OpenAI-compatible video endpoint requires a streamed response even when
- * the input contains video but no audio. Keep this as a pure adapter contract so tests can
- * pin the wire requirement without credentials or network access. */
-export function alibabaContentRequiresStreaming(content = []) {
-  return Array.isArray(content) && content.some((item) => item?.type === "input_audio" || item?.type === "video_url");
-}
-
-/** Build Alibaba's OpenAI-compatible structured-output request format.  A concrete schema
- * takes the native strict path; legacy JSON callers retain the provider's object-mode fallback. */
-export function alibabaResponseFormat({jsonMode = false, responseFormat = null, responseJsonSchema = null} = {}) {
-  if (responseFormat != null) return responseFormat;
-  if (!jsonMode && responseJsonSchema == null) return null;
-  if (responseJsonSchema && typeof responseJsonSchema === "object" && !Array.isArray(responseJsonSchema)) {
-    return {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: responseJsonSchema}};
-  }
-  return {type: "json_object"};
-}
-
-/** Build Gemini's native generation configuration without letting a caller silently request
- * structured output through prompt wording alone.  responseJsonSchema is optional because some
- * legacy JSON callers only need the provider's object-mode guarantee; S15 passes its exact
- * response schema when the repository can describe the contract. */
 export function geminiGenerationConfig({jsonMode = false, maxTokens = 2000, responseFormat = null, responseJsonSchema = null} = {}) {
   const generationConfig = {maxOutputTokens: maxTokens || 2000};
   const structured = normalizeStructuredContract({jsonMode, responseFormat, responseJsonSchema});
@@ -874,190 +754,10 @@ export function geminiGenerationConfig({jsonMode = false, maxTokens = 2000, resp
   return generationConfig;
 }
 
-export function parseAlibabaStream(text) {
-  const chunks = String(text || "").split(/\r?\n/)
-    .filter((line) => line.startsWith("data:"))
-    .map((line) => line.slice(5).trim())
-    .filter((line) => line && line !== "[DONE]")
-    .map((line) => { try { return JSON.parse(line); } catch { throw new Error("Alibaba streaming response contained malformed JSON"); } });
-  const lastChoice = chunks.findLast((chunk) => chunk.choices?.[0])?.choices?.[0] || {};
-  return {
-    text: chunks.map((chunk) => chunk.choices?.[0]?.delta?.content || "").join(""),
-    finishReason: lastChoice.finish_reason || "",
-    usage: chunks.find((chunk) => chunk.usage)?.usage || {},
-    requestId: chunks.find((chunk) => chunk.id)?.id || "",
-    error: chunks.find((chunk) => chunk.error)?.error || null,
-  };
-}
-
-async function requestAlibabaStream(url, options, timeoutMs = 120_000) {
-  const response = await request(url, options, timeoutMs);
-  let timer;
-  try {
-    const text = await Promise.race([
-      response.text(),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => {
-          response.body?.cancel();
-          reject(Object.assign(new Error(`Alibaba streaming response exceeded ${timeoutMs}ms`), {status: 504}));
-        }, timeoutMs);
-      }),
-    ]);
-    const parsed = parseAlibabaStream(text);
-    if (parsed.error) {
-      const code = String(parsed.error.code || parsed.error.status || parsed.error.http_status || "");
-      const numericStatus = Number(code);
-      const status = Number.isFinite(numericStatus) && numericStatus > 0
-        ? numericStatus
-        : /allocationquota|free.?tier|quota/i.test(`${code} ${parsed.error.message || ""}`) ? 403 : 500;
-      throw Object.assign(new Error(parsed.error.message || `Alibaba streaming response failed (${code || "unknown"})`), {status, responseBody: JSON.stringify(parsed.error)});
-    }
-    return parsed;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-async function callAlibaba({ root, env, model, systemText, userText, media = [], jsonMode, responseFormat = null, responseJsonSchema, maxTokens, thinking, limits }) {
-  const key = credential(env, "ALIBABA_KEY") || credential(env, "ALIBABA_DASHSCOPE_API_KEY");
-  if (!key) throw new Error("llm_client: ALIBABA_KEY or ALIBABA_DASHSCOPE_API_KEY is missing or PENDING in .env");
-  const freeQuotaOnly = String(env.ALIBABA_FREE_QUOTA_ONLY || "true").toLowerCase() === "true";
-  if (!freeQuotaOnly && media.length) throw new Error("llm_client: Alibaba multimodal review requires ALIBABA_FREE_QUOTA_ONLY=true; paid fallback is disabled");
-  if (!freeQuotaOnly && String(env.ALIBABA_ALLOW_BILLING || "").toLowerCase() !== "true")
-    throw new Error("llm_client: Alibaba billing is disabled; set ALIBABA_FREE_QUOTA_ONLY=true (recommended) or explicitly ALIBABA_ALLOW_BILLING=true");
-  const base = String(env.ALIBABA_BASE_URL || env.ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL || "https://ws-yutj3ui042o9ex08.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
-  const messages = [];
-  if (systemText) messages.push({ role: "system", content: systemText });
-  const attachments = alibabaMediaContent(media);
-  messages.push({ role: "user", content: attachments.length ? [{ type: "text", text: userText }, ...attachments] : userText });
-  const hasAudio = attachments.some((item) => item.type === "input_audio");
-  const requiresStreaming = alibabaContentRequiresStreaming(attachments);
-  const body = { model, messages, max_tokens: maxTokens || 2000 };
-  // Qwen3.5-Omni-Plus must run in non-thinking mode per the current Model Studio contract.
-  body.enable_thinking = thinking === undefined ? false : !!thinking;
-  const nativeResponseFormat = alibabaResponseFormat({jsonMode, responseFormat, responseJsonSchema});
-  if (nativeResponseFormat) body.response_format = nativeResponseFormat;
-  // Model Studio requires streamed responses for Omni video as well as audio. A non-streaming
-  // video request is rejected even though the input content shape is otherwise valid.
-  if (requiresStreaming) {
-    body.stream = true;
-    body.stream_options = { include_usage: true };
-    // Qwen-Omni accepts text-only or text+audio output.  State the cheaper text-only
-    // contract explicitly for review; relying on the server default has produced opaque
-    // symbolic-code failures on some workspace deployments.
-    body.modalities = ["text"];
-  }
-  if (persistedProviderCooldown(root, "alibaba", model)) {
-    const error = new Error(`Alibaba ${model} is cooling down after a persisted quota response`);
-    error.status = 429;
-    throw error;
-  }
-  const bucket = quotaBucketId(key);
-  const estimatedTokens = (maxTokens || 2000) + attachments.length * 2048;
-  let reserved = null, lastAvailability = null;
-  // A bounded reservation wait turns immediate headroom into useful queueing without parking a
-  // review lane for minutes. Provider cooldowns remain persisted and authoritative; this short
-  // local wait only covers ordinary in-process RPM/TPM contention. If the next eligible window is
-  // longer than the handoff budget, return a classified rate-limit so the caller can rotate to a
-  // different authorized model/provider rather than holding a worker slot idle.
-  const LOCAL_RESERVATION_HANDOFF_MS = 15_000;
-  for (let attempt = 0; attempt < 3 && !reserved; attempt++) {
-    lastAvailability = checkAvailability(root, model, 0, limits, undefined, bucket);
-    if (lastAvailability.available) {
-      reserved = reserveIfAvailable(root, model, 0, limits, estimatedTokens, bucket);
-      if (reserved) break;
-    }
-    if (attempt >= 2) break;
-    const waitMs = Math.min(LOCAL_RESERVATION_HANDOFF_MS, Math.max(250, Number(lastAvailability.retryAfterMs || 1000)));
-    if (Number(lastAvailability.retryAfterMs || 0) > LOCAL_RESERVATION_HANDOFF_MS) break;
-    await new Promise(resolve => setTimeout(resolve, waitMs));
-  }
-  if (!reserved) {
-    // Reservation refusals are provider evidence too.  Previously this branch returned a
-    // classified 429 but only the network-response branch below persisted provider backoff.
-    // Every sibling episode could therefore re-probe the same exhausted model on its next
-    // candidate, producing a rate-limit storm even though the shared quota ledger already knew
-    // the next eligible window.  Persist both the per-model reservation cooldown and the
-    // provider/model-prefix observation before returning so qwenModelCooling/qwenProviderHot can
-    // suppress duplicate probes across tasks and episodes.
-    const retryAfterMs = Number(lastAvailability?.retryAfterMs || 60_000);
-    const eligibleAt = lastAvailability?.retryAfterAt || new Date(Date.now() + Math.min(Math.max(retryAfterMs, 90_000), 15 * 60_000)).toISOString();
-    recordCooldown(root, model, bucket, eligibleAt, "rate-limited");
-    recordProviderBackoff(root, {
-      provider: "alibaba", model, modelPrefix: /^qwen3/i.test(model) ? "qwen3" : "",
-      endpoint: "chat-completions", scope: "project-model-endpoint", observedAt: new Date().toISOString(),
-      eligibleAt, retryAfterMs, status: 429, classification: "rate-limited", source: "llm-client-alibaba-reservation",
-    });
-    const error = new Error(`Alibaba ${model} rate budget unavailable until ${eligibleAt}`);
-    error.status = 429;
-    error.retryAfterMs = retryAfterMs;
-    error.retryAfterAt = eligibleAt;
-    throw error;
-  }
-  let json;
-  try {
-    const requestOptions = {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    };
-    json = requiresStreaming
-      ? await requestAlibabaStream(`${base}/chat/completions`, requestOptions, 120000)
-      : await requestJson(`${base}/chat/completions`, requestOptions, 90000);
-    await recordCall(root, model, 0, Number(json?.usage?.total_tokens || json?.usage?.totalTokens || 0), bucket);
-  } catch (error) {
-    // A rejected request still consumes provider request quota (and may consume a partial token
-    // budget). Record the failed attempt before releasing the reservation so sibling episodes do
-    // not immediately retry the same exhausted free-tier bucket as if nothing happened.
-    await recordCall(root, model, 0, 0, bucket);
-    const status = Number(error?.status || 0);
-    const errorClass = classifyLlmError(error);
-    // Alibaba's free tier uses 403 for exhausted quota, while unrelated 403 auth/permission
-    // failures must remain fail-closed and must never be converted into a retryable cooldown.
-    if (status === 429 || (status === 403 && (errorClass === "rate-limit" || errorClass === "quota-window-exhausted"))) {
-      const retryAfterMs = Number(error.retryAfterMs || 0);
-      const quotaExhausted = errorClass === "quota-window-exhausted";
-      const eligibleAt = quotaExhausted
-        ? alibabaQuotaEligibleAt(env)
-        : new Date(Date.now() + Math.min(Math.max(retryAfterMs, 90_000), 15 * 60_000)).toISOString();
-      recordCooldown(root, model, bucket, eligibleAt, quotaExhausted ? "quota-window-exhausted" : "rate-limited");
-      recordProviderBackoff(root, {
-        provider: "alibaba", model, modelPrefix: /^qwen3/i.test(model) ? "qwen3" : "",
-        endpoint: "chat-completions", scope: "project-model-endpoint", observedAt: new Date().toISOString(),
-        eligibleAt, retryAfterMs: quotaExhausted ? Math.max(0, Date.parse(eligibleAt) - Date.now()) : retryAfterMs,
-        status, classification: quotaExhausted ? "quota-window-exhausted" : "rate-limited", source: "llm-client-alibaba",
-      });
-    }
-    throw error;
-  } finally { releaseReservation(reserved); }
-  const choice = json.choices?.[0];
-  const text = json.text ?? choice?.message?.content ?? "";
-  const usage = json.usage || {};
-  return {
-    text,
-    modelUsed: model,
-    providerProjectKeyBucket: bucket,
-    finishReason: choice?.finish_reason || "",
-    usage: {
-      promptTokens: usage.prompt_tokens || usage.input_tokens || 0,
-      completionTokens: usage.completion_tokens || usage.output_tokens || 0,
-      cachedTokens: usage.prompt_cache_hit_tokens || usage.input_cached_tokens || 0,
-      totalTokens: usage.total_tokens || 0,
-    },
-    requestId: json.id || json.request_id || "",
-    attempts: 1,
-  };
-}
 function persistedModelCooldown(root, model, bucket = null) {
   const state = loadLimitState(root);
   return matchingObservations(state, {provider:"gemini", scope:"project-model-endpoint", model, scopeIdHash:bucket || undefined})
     .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
-}
-function persistedProviderCooldown(root, provider, model) {
-  const backoff = providerBackoffSnapshot(root, {
-    provider, model, endpoint: "chat-completions", modelPrefix: provider === "alibaba" && /^qwen3/i.test(model) ? "qwen3" : "",
-  });
-  return backoff.modelCooling || (provider === "alibaba" && /^qwen3/i.test(model) && backoff.providerCooling);
 }
 function persistedGeminiCooldownMs(root, models = []) {
   const wanted = new Set(["*", ...(models || [])]);
@@ -1236,9 +936,9 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // hammering keys already known to be over quota, which is the exact pattern Google's abuse
   // detection flags. Fail closed instead: if nothing is predicted available, throw without any
   // network call rather than guessing the ledger is wrong.
-  const predictedAvailable = combos.filter((c) => checkAvailability(root, c.model, c.keyIndex, geminiModelLimits?.[c.model], keys.length, buckets[c.keyIndex]).available);
+  const predictedAvailable = combos.filter((c) => checkAvailability(root, c.model, c.keyIndex, geminiModelLimits?.[c.model], keys.length, buckets[c.keyIndex], "gemini").available);
   if (!predictedAvailable.length) {
-    const waitMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets);
+    const waitMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets, "gemini");
     const cooldownMs = Math.max(60_000, waitMs || 0, persistedGeminiCooldownMs(root, models));
     const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
     // Persist the aggregate prediction, not just the in-memory refusal. A new
@@ -1279,7 +979,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     if (persistedModelCooldown(root, model)) {
       const error = new Error(`llm_client: Gemini model ${model} is provider-deferred after a shared quota signal`);
       error.status = 429;
-      error.retryAfterMs = Math.max(60_000, earliestAvailableAt(root, [model], keys.length, geminiModelLimits, buckets), persistedGeminiCooldownMs(root, [model]));
+      error.retryAfterMs = Math.max(60_000, earliestAvailableAt(root, [model], keys.length, geminiModelLimits, buckets, "gemini"), persistedGeminiCooldownMs(root, [model]));
       error.attempts = attempts;
       throw error;
     }
@@ -1291,7 +991,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // budget.  A short-lived conservative fallback is used only if countTokens is
     // unavailable; it remains an upper bound and is never silently treated as exact.
     const tokenCount = await countGeminiInputTokens({ base, model, key: keys[keyIndex], body, userText, media });
-    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], tokenCount.tokens, buckets[keyIndex]);
+    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], tokenCount.tokens, buckets[keyIndex], undefined, "gemini");
     if (!reserved) continue; // aggregate project quota is full; never bypass the reservation on the last combo
     attempts += 1;
     await waitForDispatchSlot(reserved);
@@ -1434,7 +1134,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     }
   }
   if (!modelUsed && !lastError) {
-    const retryAfterMs = Math.max(earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets), persistedGeminiCooldownMs(root, models));
+    const retryAfterMs = Math.max(earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets, "gemini"), persistedGeminiCooldownMs(root, models));
     const eligibleAt = new Date(Date.now() + retryAfterMs).toISOString();
     // Reservation exhaustion is provider capacity, not an unknown semantic or transport error.
     // Without a durable observation, a large media batch can launch every lane again immediately,
@@ -1456,7 +1156,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   }
   if (lastError) {
     if (predictedAvailable.length === 0) {
-      const retryAfterMs = Math.max(earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets), persistedGeminiCooldownMs(root, models));
+      const retryAfterMs = Math.max(earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets, "gemini"), persistedGeminiCooldownMs(root, models));
       lastError.retryAfterMs = retryAfterMs;
       lastError.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
     }
@@ -1512,17 +1212,6 @@ export function resolveModelRate(root, provider, model) {
   }
   const rate = pricing?.models?.[provider]?.[model]?.pricing;
   const fallback = {
-    deepseek: {
-      "deepseek-v4-flash": { inputCacheMiss: 0.14, inputCacheHit: 0.0028, output: 0.28 },
-      "deepseek-v4-pro": { inputCacheMiss: 0.435, inputCacheHit: 0.003625, output: 0.87 },
-    },
-    alibaba: {
-      "qwen3.7-plus": { inputCacheMiss: 0.4, inputCacheHit: 0.1, output: 1.6 },
-      // The configured visual fallback lanes are user-authorized free-quota routes. Keep their
-      // known-zero accounting explicit until the next capability refresh records provider pricing.
-      "qwen3.5-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
-      "qwen3.5-122b-a10b": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
-    },
     gemini: {
       "gemini-3.6-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 }, // free tier
       "gemini-3.5-flash": { inputCacheMiss: 0, inputCacheHit: 0, output: 0 },
@@ -1590,10 +1279,10 @@ export async function runLlmTask(root, taskName, input = {}) {
   const env = loadEnv(root);
   const { routing, spec } = resolveTask(root, taskName);
   const deprecatedProvider = String(spec.provider || "").trim().toLowerCase();
-  if (["deepseek", "alibaba"].includes(deprecatedProvider)) {
+  if (routing.deprecatedProviders?.[deprecatedProvider] === "provider-deprecated") {
     return typedFailure({
       errorClass: "provider-deprecated",
-      reason: `${spec.provider} is deprecated by W22-C; update build/config/llm_routing.json to a qualified current provider`,
+      reason: `${spec.provider} is marked retired in build/config/llm_routing.json; update it to a qualified current provider`,
       completionStatus: "rejected-before-dispatch",
       provider: spec.provider,
       model: spec.model,
@@ -1669,9 +1358,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     const multimodal = new Set(routing.multimodalModels || []);
     const preflightReason = !multimodal.has(spec.model)
       ? `llm_client: task "${taskName}" requires ${spec.requiresVision ? "vision" : "audio"} but is routed to non-multimodal model "${spec.model}"`
-      : spec.provider === "deepseek"
-        ? `llm_client: task "${taskName}" requires ${spec.requiresVision ? "vision" : "audio"} but is routed to DeepSeek, which is text-only`
-        : null;
+      : null;
     if (preflightReason) return typedFailure({errorClass: "preflight-rejected", reason: preflightReason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, outputBudget: outputBudget.budget, routeProvenance: resolvedRoute});
   }
 
@@ -1784,21 +1471,7 @@ export async function runLlmTask(root, taskName, input = {}) {
         jsonMode: Boolean(input.jsonMode), maxOutputTokens: outputBudget.providerOutputTokens,
         responseFormat: structured.responseFormat, timeoutMs: input.timeoutMs,
       });
-    } else if (spec.provider === "deepseek") {
-      result = await callDeepseek({
-        env, model: resolvedRoute.requestedModel,
-        systemText: input.systemText, userText: input.userText,
-        jsonMode: input.jsonMode, responseFormat: structured.responseFormat, responseJsonSchema: input.responseJsonSchema,
-        maxTokens: outputBudget.providerOutputTokens, thinking: spec.thinking,
-      });
-    } else if (spec.provider === "alibaba") {
-      result = await callAlibaba({
-        root, env, model: resolvedRoute.requestedModel, limits: routing.alibabaModelLimits?.[resolvedRoute.requestedModel],
-        systemText: input.systemText, userText: input.userText,
-        media: input.media, jsonMode: input.jsonMode, responseFormat: structured.responseFormat, responseJsonSchema: input.responseJsonSchema,
-        maxTokens: outputBudget.providerOutputTokens, thinking: spec.thinking,
-      });
-    } else {
+    } else if (spec.provider === "gemini") {
       // Task's own configured model is tried first, then the shared quota-ordered fallback list
       // (deduped) -- see build/config/llm_routing.json's geminiModelFallback for why one model
       // alone (RPD=20/RPM=5 on the free tier) can't carry any real per-episode call volume.
@@ -1875,7 +1548,7 @@ export async function runLlmTask(root, taskName, input = {}) {
         // provider 429 and multiplying the outage across episodes.
         maxPhysicalAttempts: taskName === "media-review" ? 2 : undefined,
       });
-    }
+    } else throw new Error(`llm_client: no active adapter is configured for provider "${spec.provider}"`);
   } catch (error) {
     // A creative call the model never received (credential missing / provider rate-limited before dispatch) must not
     // consume the episode's authorized calls: pre-dispatch failures are released for every allowlisted route.

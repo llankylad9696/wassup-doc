@@ -134,7 +134,7 @@ function makeS26(root, kind = "semantic") {
 }
 
 function writeStoryboardEvidence(root) {
-  const final = { schemaVersion: 2, episode: EPISODE, styleProfile: "fixture", beats: [{ id: "beat-1" }] };
+  const final = { schemaVersion: 2, episode: EPISODE, styleProfile: "fixture", beats: [{ id: "beat-1" }, { id: "beat-2" }] };
   write(root, "build/storyboard/final.json", final);
   write(root, "build/storyboard_lock.json", { schemaVersion: 2, episode: EPISODE, finalFile: "build/storyboard/final.json", finalSha256: fileHash(root, "build/storyboard/final.json") });
   write(root, "build/semantic_qa/EP900/review_sheet.json", {
@@ -143,14 +143,18 @@ function writeStoryboardEvidence(root) {
     producerRunId: "semantic-extract-run",
     sourceHashes: {},
     frames: [
-      { beat: "beat-1", frame: "build/semantic_qa/EP900/beat-1.png", frameSha256: sha("3"), frameIndex: 0, midpoint: 1, chapter: "chapter-1", chapterRenderSha256: sha("4") }
+      { beat: "beat-1", frame: "build/semantic_qa/EP900/beat-1.png", frameSha256: sha("3"), frameIndex: 0, midpoint: 1, chapter: "chapter-1", chapterRenderSha256: sha("4") },
+      { beat: "beat-2", frame: "build/semantic_qa/EP900/beat-2.png", frameSha256: sha("b"), frameIndex: 1, midpoint: 2, chapter: "chapter-1", chapterRenderSha256: sha("4") }
     ]
   });
   write(root, "build/semantic_qa_pass.json", {
     episode: EPISODE,
     reviewerRunId: "semantic-review-run",
     reviewSheetSha256: fileHash(root, "build/semantic_qa/EP900/review_sheet.json"),
-    verdicts: [{ beat: "beat-1", frame: "build/semantic_qa/EP900/beat-1.png", frameSha256: sha("3"), verdict: "PASS", note: "shows: fixture | intent: fixture | verdict because: fixture" }]
+    verdicts: [
+      { beat: "beat-1", frame: "build/semantic_qa/EP900/beat-1.png", frameSha256: sha("3"), verdict: "PASS", note: "shows: fixture | intent: fixture | verdict because: fixture" },
+      { beat: "beat-2", frame: "build/semantic_qa/EP900/beat-2.png", frameSha256: sha("b"), verdict: "PASS", note: "shows: fixture | intent: fixture | verdict because: fixture" }
+    ]
   });
 }
 
@@ -159,6 +163,9 @@ function makeS27(root) {
   writeStoryboardEvidence(root);
   const storyboard = { stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("5") };
   const mapped = mapS27(context(root, { S21: storyboard, S25: assembly, S26: route }));
+  assert.equal(mapped.renderedChapters[0].frames.length, 2);
+  assert.deepEqual(mapped.reviews[0].frameChecks, [0, 1]);
+  assert.equal(mapped.reviews[0].renderHash, mapped.renderedChapters[0].renderHash);
   const result = runSemanticQa({ ...base("S27"), ...mapped });
   assert.equal(result.status, "succeeded");
   return { assembly, route, storyboard, result };
@@ -180,6 +187,7 @@ function makeS28(root) {
   write(root, "assets/audio/music/music_manifest.json", { schemaVersion: 2, episode: EPISODE, cues: [] });
   write(root, "assets/audio/sfx/generated_sfx_manifest.json", { schemaVersion: 2, episode: EPISODE, cues: [] });
   const finalSha = sha("6");
+  assembly.outputMedia = { path: finalPath, mp4Hash: finalSha };
   const musicPath = "assets/audio/music/music_manifest.json";
   const sfxPath = "assets/audio/sfx/generated_sfx_manifest.json";
   write(root, "build/audio_mix_EP900.json", {
@@ -211,11 +219,11 @@ function makeS28(root) {
     }
   });
   write(root, "build/visual_qa_pass.json", { episode: EPISODE, status: "PASS", semanticEvidence: { passSha256: fileHash(root, "build/semantic_qa_pass.json") }, renderHashes: [{ file: "videos/EP900/chapters/chapter-1/render.mp4", sha256: sha("7") }] });
-  write(root, "build/youtube_meta_pass.json", { episode: EPISODE, finalSha256: finalSha, transcriptSha256: sha("8"), youtubeSha256: sha("9"), srtSha256: sha("a") });
+  write(root, "build/youtube_meta_pass.json", { episode: EPISODE, title: "Mapper fixture", finalSha256: finalSha, transcriptSha256: sha("8"), youtubeSha256: sha("9"), srtSha256: sha("a") });
   write(root, "production/EXECUTION_MAP.json", { stages: [{ id: "S28" }] });
   const mapped = mapS28(context(root, { S25: assembly, S26: route, S27: semantic }));
   const result = runDeliveryVerification({ ...base("S28"), ...mapped });
-  assert.equal(result.status, "succeeded");
+  assert.equal(result.status, "succeeded", JSON.stringify(result.errors));
   return { assembly, route, result };
 }
 
@@ -321,6 +329,8 @@ test("S27 mapper maps independent frame verdicts into chapter reviews", () => wi
   const { assembly, result: route } = makeS26(root, "semantic");
   writeStoryboardEvidence(root);
   const mapped = mapS27(context(root, { S21: { stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("5") }, S25: assembly, S26: route }));
+  assert.equal(mapped.reviews[0].renderHash, mapped.renderedChapters[0].renderHash);
+  assert.deepEqual(mapped.reviews[0].frameChecks, [0, 1]);
   assert.equal(runSemanticQa({ ...base("S27"), ...mapped }).status, "succeeded");
   fs.rmSync(path.join(root, "build/semantic_qa_pass.json"));
   expectEvidenceError(() => mapS27(context(root, { S21: { stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("5") }, S25: assembly, S26: route })));
@@ -338,6 +348,7 @@ test("S27 mapper derives a legacy ordinal only from proven midpoint order and bl
   write(root, "build/semantic_qa_pass.json", pass);
   const mapped = mapS27(context(root, { S21: { stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("5") }, S25: assembly, S26: route }));
   assert.equal(mapped.renderedChapters[0].frames[0].frameIndex, 0);
+  assert.equal(mapped.reviews[0].renderHash, mapped.renderedChapters[0].renderHash);
   assert.match(mapped.renderedChapters[0].frames[0].derivedFrom, /ordinal/);
 
   delete sheet.frames[0].midpoint;

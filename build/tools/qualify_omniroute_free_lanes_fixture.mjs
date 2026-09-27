@@ -250,6 +250,8 @@ async function qualifyCandidate({candidate, manifestFile, manifestSha256, policy
 }
 
 export async function runFixtureQualification({root = ROOT, outputFile = DEFAULT_OUTPUT} = {}) {
+  const routePolicy = readJson(path.join(root, "build", "config", "llm_routing.json"));
+  const deprecatedProviders = Object.fromEntries(Object.keys(routePolicy.deprecatedProviders || {}).sort().map(id => [id, "deprecated-and-not-considered"]));
   const inventoryFile = path.join(root, "build", "runtime", "maintenance", "omniroute_free_lane_inventory.json");
   const inventory = fs.existsSync(inventoryFile) ? readJson(inventoryFile) : null;
   const catalogModelIds = new Set((inventory?.freeCandidates || []).map(row => text(row?.modelId)).filter(Boolean));
@@ -304,7 +306,7 @@ export async function runFixtureQualification({root = ROOT, outputFile = DEFAULT
       projectArtifactTransmission: false,
       routingMutation: false,
       opaqueAutoRouting: "forbidden",
-      deprecatedProviders: {qwen: "deprecated-and-not-considered"},
+      deprecatedProviders,
       inventoryEvidenceHash: inventory?.evidenceHash || null,
       inventory: {
         present: Boolean(inventory),

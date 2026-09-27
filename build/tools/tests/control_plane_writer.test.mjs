@@ -89,7 +89,7 @@ try {
   const c1Base = {
     schemaVersion: 1,
     extensionType: "writer-boundary",
-    owner: "Luna-xhigh",
+    owner: "gpt-6-luna",
     delegationId: CONTROL_PLANE_DELEGATION_ID,
     binding,
     futureSourcePaths: [

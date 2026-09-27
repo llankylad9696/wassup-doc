@@ -57,7 +57,7 @@ let s09PromptBytes = 0;
   fs.copyFileSync(path.join(ROOT, "build/schemas/creative_author_policy.schema.json"), path.join(root, "build/schemas/creative_author_policy.schema.json"));
   const tasks = creativeRouteTasks;
   writeCreativeRouteFixture(root);
-  const policy = {schemaVersion: 1, adapter: "llm-client", implementationAdapter: "codex-router", maxCallsPerEpisode: Object.fromEntries(Object.keys(tasks).map(task => [task, 2])), failClosed: true, cacheByInputHash: true};
+  const policy = {schemaVersion: 1, adapter: "llm-client", implementationAdapter: "llm-client", maxCallsPerEpisode: Object.fromEntries(Object.keys(tasks).map(task => [task, 2])), failClosed: true, cacheByInputHash: true};
   assert.equal(validateCreativeAuthorPolicy({creativeAuthor: policy}, root), true);
   const resolved = resolveCreativeAuthorModel(root, {creativeAuthor: policy, costPolicy: "build/config/llm_routing.json"}, {creativeAuthorTask: "creative-storyboard-intent-draft"});
   assert.equal(resolved.adapter, "llm-client");
@@ -343,6 +343,17 @@ let s09PromptBytes = 0;
   assert.equal(rebound.items[1].timelineStartSec, 5);
   assert.equal(rebound.items[0].mustShow[0], "The named event location visible in the supplied beat context");
   assert.equal(rebound.items[1].creativeIntent.evidenceIntent.includes("source identity"), true);
+
+  const terse = JSON.parse(fs.readFileSync(path.join(root, "build/media_plan_creative_intent.json"), "utf8"));
+  terse.beats[0] = {scriptBeatId: "beat-a", visualIntent: "Show harbour.", mustShow: ["Harbour"], mustAvoid: ["Fiction"], evidenceIntent: "Evidence.", rationale: "Clear."};
+  write(root, "build/media_plan_creative_intent.json", terse);
+  assert.throws(() => bindMediaPlanIntent({root, episode}), error => {
+    assert.match(error.message, /visual-intent-too-thin/);
+    assert.match(error.message, /must-show-invalid/);
+    assert.match(error.message, /evidence-intent-too-thin/);
+    assert.match(error.message, /rationale-too-thin/);
+    return true;
+  }, "S09 must reject terse intent before it reaches storyboard and QA");
 }
 
 // S27 acceptance is hash-bound, and mutation of any reviewed input prevents an acceptance stamp.
@@ -406,7 +417,7 @@ let s09PromptBytes = 0;
   assert.equal(policy.creativeAuthor.maxCallsPerEpisode[residualAuthor.creativeAuthorTask], 1, "S17 prompt plan has one bounded Opus call per episode");
   assert.equal(routeId(routing.tasks[residualAuthor.creativeAuthorTask]), "claude-local/claude-opus-5-5", "S17 prompt plan remains on Opus");
   assert.deepEqual(residualAuthor.inputs, ["build/media_plan.json", "assets/history/_review/candidates.json", "assets/history/_review/selections.json", "assets/history/history_manifest.json", "assets/history/_review/review_attestation.json", "assets/history/_review/terminal_miss_attestation.json"], "S17 prompt plan binds current plan and terminal-miss evidence");
-  assert.equal(policy.creativeAuthor.implementationAdapter, "codex-router", "implementation adapter remains Codex");
+  assert.equal(policy.creativeAuthor.implementationAdapter, "llm-client", "creative authorship follows its task-configured provider route");
 }
 
 // Both ceiling wordings (pre-W99 "Opus calls", W99 "creative calls") lift once released calls leave headroom.

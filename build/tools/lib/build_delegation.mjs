@@ -29,7 +29,7 @@ export function validateBuild1ControlPlaneAuthority(authority, {path: requestedP
     throw new Error("Build-1 control-plane authority is malformed");
   if (authority.schemaVersion !== 2 || authority.recordType !== "build1-authority")
     throw new Error("Build-1 control-plane authority has an unsupported schema");
-  if (authority.status !== "active" || authority.principal !== "Astra" || authority.owner !== "Luna-xhigh" || authority.authorityScope !== "Build-1" || authority.orderId !== "C0")
+  if (authority.status !== "active" || authority.principal !== "Astra" || authority.owner !== "gpt-6-luna" || authority.authorityScope !== "Build-1" || authority.orderId !== "C0")
     throw new Error("Build-1 control-plane authority has invalid identity or scope");
   if (authority.delegationId !== BUILD1_CONTROL_PLANE_DELEGATION_ID ||
       !Array.isArray(authority.capabilities) || authority.capabilities.length !== 1 || authority.capabilities[0] !== BUILD1_CONTROL_PLANE_CAPABILITY)
@@ -139,6 +139,14 @@ export function requireActiveBuildDelegation(root = process.cwd(), actor = proce
 }
 
 const normalizeList = (values = []) => [...new Set(values.map(value => String(value || "").trim().toLowerCase()).filter(Boolean))].sort();
+function providerIsDeprecated(root, provider) {
+  try {
+    const policy = JSON.parse(fs.readFileSync(path.join(root, "build/config/llm_routing.json"), "utf8"));
+    return policy.deprecatedProviders?.[provider] === "provider-deprecated";
+  } catch {
+    throw new Error("current provider retirement policy is unavailable; media transmission fails closed");
+  }
+}
 
 export function authorizeMediaReviewTransmission({
   root = process.cwd(),
@@ -155,6 +163,8 @@ export function authorizeMediaReviewTransmission({
   const episodeScope = normalizeList(episodes).map(value => value.toUpperCase());
   const allowedPurposes = normalizeList(purposes);
   const allowedProviders = normalizeList(providers);
+  const deprecatedProviders = allowedProviders.filter(provider => providerIsDeprecated(root, provider));
+  if (deprecatedProviders.length) throw new Error(`media-review transmission cannot authorize deprecated providers: ${deprecatedProviders.join(", ")}`);
   if (!episodeScope.length || !allowedPurposes.length || !allowedProviders.length)
     throw new Error("media-review transmission delegation requires episode, purpose, and provider scope");
   return withLock(root, () => {
@@ -190,6 +200,7 @@ export function mediaReviewTransmissionAuthority(root = process.cwd(), {episode,
   const normalizedEpisode = String(episode || "").trim().toUpperCase();
   const normalizedPurpose = String(purpose || "").trim().toLowerCase();
   const normalizedProvider = String(provider || "").trim().toLowerCase();
+  if (providerIsDeprecated(root, normalizedProvider)) return null;
   if (!authorization.episodeScope?.includes(normalizedEpisode) ||
       !authorization.allowedPurposes?.includes(normalizedPurpose) ||
       !authorization.allowedProviders?.includes(normalizedProvider)) return null;

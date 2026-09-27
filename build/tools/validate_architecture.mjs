@@ -6,6 +6,13 @@ import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
 
+export function imageGeneratorToolPath(root, provider) {
+  const name = String(provider || "").trim().toLowerCase();
+  if (!name) return null;
+  const slugs = [...new Set([name, name.replace(/[^a-z0-9]/g, "")])];
+  return slugs.map(slug => path.join(root, "build", "tools", `generate_image_${slug}.mjs`)).find(file => fs.existsSync(file)) || null;
+}
+
 export function validateArchitecture(root = process.cwd()) {
   const required = [
     ".env.example", ".gitignore", "AGENTS.md", "CLAUDE.md", "PRODUCTION_MASTER.md", "CREDENTIALS.md", "API_PROVIDER_CONTRACTS.md", "STORYBOARD_WORKFLOW.md", "RUN_FAILURE_PLAYBOOK.md", "SCRIPT_RESEARCH_CONTRACT.md", "PIPELINE_STATE.md", "LESSONS.md", "build/tools/stage_runner.mjs", "build/tools/stage_status.mjs", "build/tools/lib/stage_journal.mjs", "build/tools/lib/stage_context.mjs", "build/tools/lib/census_integrity.mjs", "build/tools/preflight_media_sources.mjs", "build/tools/validate_media_plan.mjs", "build/tools/media_library_census.mjs", "build/tools/verify_library_review.mjs", "build/tools/verify_media_review.mjs", "build/tools/register_credited_excerpt.mjs", "build/tools/validate_credited_excerpts.mjs", "build/tools/research_evidence_generic.mjs", "build/tools/register_generated_media.mjs", "build/tools/verify_generated_media.mjs", "build/tools/verify_music_review.mjs", "build/tools/verify_narration_review.mjs", "build/tools/verify_sfx_review.mjs", "build/tools/reset_episode.mjs", "build/tools/final_acceptance.mjs",
@@ -40,8 +47,8 @@ export function validateArchitecture(root = process.cwd()) {
     }
     const provider = String(route?.provider || "");
     if (!provider) { errors.push(`image route ${routeName} declares neither requiredSkill nor provider -- nothing can execute it`); continue; }
-    const tool = path.join(root, "build", "tools", `generate_image_${provider}.mjs`);
-    if (!fs.existsSync(tool)) errors.push(`image route ${routeName} names provider "${provider}" but build/tools/generate_image_${provider}.mjs does not exist`);
+    const tool = imageGeneratorToolPath(root, provider);
+    if (!tool) errors.push(`image route ${routeName} names provider "${provider}" but build/tools/generate_image_${provider}.mjs does not exist`);
   }
 
   const providerTest = path.join(root,"build","tools","test_provider_contracts.mjs");

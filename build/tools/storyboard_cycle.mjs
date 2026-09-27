@@ -6,7 +6,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {loadChannelStandards, evaluateVisualStandards} from "./lib/channel_standards.mjs";
 import {buildSotStoryboardBeats, readSotManifest} from "./lib/sot_phase_b.mjs";
 import {buildStoryboardClipUseDecisions} from "./lib/clip_credit_binding.mjs";
-import {flagValue, readJson} from "./lib/files.mjs";
+import {flagValue, readJson, writeJson} from "./lib/files.mjs";
 const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>flagValue(args,flag);
 verifyGateIntegrity("storyboard_cycle.mjs");
 const SB=path.join(ROOT,"build","storyboard"),REV=path.join(SB,"revisions"),REVIEWS=path.join(SB,"reviews"),CENSUS=path.join(SB,"media_census.json"),FINAL=path.join(SB,"final.json"),LOCK=path.join(ROOT,"build","storyboard_cycle_lock.json"),POLICY=path.join(ROOT,"build","config","storyboard_intelligence.json");
@@ -78,7 +78,15 @@ function lock(){
     fs.rmSync(LOCK,{force:true});
   }
   const census=assertCensus(),policy=read(POLICY),rs=revisions(),vs=reviews(),errors=[];const minRevisions=Number(policy.workflow.minimumDistinctRevisions||1),minReviews=Number(policy.workflow.minimumIndependentReviews||1),maxRevisions=Number(policy.workflow.maximumDistinctRevisions||3),maxReviews=Number(policy.workflow.maximumIndependentReviews||maxRevisions);if(rs.length<minRevisions)errors.push(`requires at least ${minRevisions} distinct revision(s)`);if(vs.length<minReviews)errors.push(`requires at least ${minReviews} independent review(s)`);if(rs.length>maxRevisions||vs.length>maxReviews)errors.push(`cycle exceeds the maximum of ${maxRevisions} revisions / ${maxReviews} reviews`);if(new Set(rs.map(r=>r.sceneGraphHash)).size!==rs.length)errors.push("scene graphs are not distinct");for(let i=0;i<rs.length;i++){const review=vs.find(v=>v.revisionHash===rs[i].revisionHash);if(!review)errors.push(`revision ${i+1} missing review`);if(i&&rs[i].parentRevisionHash!==rs[i-1].revisionHash)errors.push(`revision ${i+1} breaks parent chain`);if(i<rs.length-1&&review?.verdict!=="fail")errors.push(`revision ${i+1} was already clean; later revision is forced churn`);
-  }const last=rs.at(-1),lastReview=last&&vs.find(v=>v.revisionHash===last.revisionHash);if(!lastReview||lastReview.verdict!=="pass"||lastReview.findings.length)errors.push("final review must be clean PASS");if(!last||!fs.existsSync(FINAL)||hash(read(FINAL).beats)!==hash(last.storyboard?.beats))errors.push("final revision scene graph does not exactly match build/storyboard/final.json");if(errors.length)throw new Error(`CYCLE LOCK REFUSED:\n- ${errors.join("\n- ")}`);
+  }const last=rs.at(-1),lastReview=last&&vs.find(v=>v.revisionHash===last.revisionHash);if(!lastReview||lastReview.verdict!=="pass"||lastReview.findings.length)errors.push("final review must be clean PASS");if(errors.length)throw new Error(`CYCLE LOCK REFUSED:\n- ${errors.join("\n- ")}`);
+  // S21 owns promotion from the immutable reviewed revision to final.json. The prior workflow
+  // required an undocumented manual copy after review, so a clean cycle could never lock through
+  // the real supervisor route. Publish only after the current revision has an independent clean
+  // PASS; the final file is then an exact deterministic projection of reviewed content.
+  if(!last?.storyboard||last.episode!==census.episode||last.censusHash!==census.censusHash)throw new Error("CYCLE LOCK REFUSED: latest clean revision is not bound to the current episode and census");
+  if(!fs.existsSync(FINAL)||hash(read(FINAL))!==hash(last.storyboard))writeJson(FINAL,last.storyboard);
+  const finalStoryboard=read(FINAL);
+  if(hash(finalStoryboard.beats)!==hash(last.storyboard.beats))errors.push("final revision scene graph does not exactly match build/storyboard/final.json");
   // editorialScenes joined this equality check on 2026-08-09 (Phase 3.0 slice B). The revision
   // payload already carries the whole storyboard object, so the editorial layer was hash-bound into
   // each revision -- but this final-vs-last-revision comparison named four fields explicitly and
@@ -86,7 +94,7 @@ function lock(){
   // AFTER the independent review that approved it, with the cycle still locking clean: exactly the
   // mutate-and-relock class this check exists to prevent, applied to the one layer no downstream
   // stage is allowed to re-derive.
-  const finalStoryboard=read(FINAL);if(hash({durationSec:finalStoryboard.durationSec,beats:finalStoryboard.beats,audioAllocations:finalStoryboard.audioAllocations,pacingPlan:finalStoryboard.pacingPlan,editorialScenes:finalStoryboard.editorialScenes,sotBeats:finalStoryboard.sotBeats||[],clipUseDecisions:finalStoryboard.clipUseDecisions||[]})!==hash({durationSec:last.storyboard.durationSec,beats:last.storyboard.beats,audioAllocations:last.storyboard.audioAllocations,pacingPlan:last.storyboard.pacingPlan,editorialScenes:last.storyboard.editorialScenes,sotBeats:last.storyboard.sotBeats||[],clipUseDecisions:last.storyboard.clipUseDecisions||[]}))errors.push("final revision does not exactly match build/storyboard/final.json including locked SOT and third-party use decisions");errors.push(...censusErrors(finalStoryboard,census),...lineageErrors(finalStoryboard,census,last));
+  if(hash({durationSec:finalStoryboard.durationSec,beats:finalStoryboard.beats,audioAllocations:finalStoryboard.audioAllocations,pacingPlan:finalStoryboard.pacingPlan,editorialScenes:finalStoryboard.editorialScenes,sotBeats:finalStoryboard.sotBeats||[],clipUseDecisions:finalStoryboard.clipUseDecisions||[]})!==hash({durationSec:last.storyboard.durationSec,beats:last.storyboard.beats,audioAllocations:last.storyboard.audioAllocations,pacingPlan:last.storyboard.pacingPlan,editorialScenes:last.storyboard.editorialScenes,sotBeats:last.storyboard.sotBeats||[],clipUseDecisions:last.storyboard.clipUseDecisions||[]}))errors.push("final revision does not exactly match build/storyboard/final.json including locked SOT and third-party use decisions");errors.push(...censusErrors(finalStoryboard,census),...lineageErrors(finalStoryboard,census,last));
   const profileFile=path.join(ROOT,"build","intelligence","channel_profile.json"),profile=fs.existsSync(profileFile)?read(profileFile):{},standards=loadChannelStandards(ROOT,profile,{required:Boolean(profile.channel_id)});
   let standardsBinding=null;
   if(standards){

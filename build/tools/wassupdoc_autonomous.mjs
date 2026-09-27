@@ -11,13 +11,13 @@ import { AutopilotSupervisor } from "./lib/autopilot_supervisor.mjs";
 import { createAutopilotExecutor, createReasoningAdapter, runBoundedCanary } from "./autopilot.mjs";
 import { GATE_FILES_HARDCODED, hashGateFiles } from "./lib/gate_integrity.mjs";
 import { requireActiveBuildDelegation, validateDelegatedValidationEvidence } from "./lib/build_delegation.mjs";
-// Active repair authority is the local Codex Router/Luna executor.  The former Ox
-// writer remains available only as historical evidence and is never imported here.
+// Active repair implementation uses the Codex subscription Luna route. The retired router
+// transport is not part of this controller.
 
 export const MAX_CANARY_PHASES = 6;
 export const STOP_BEFORE = "P7";
-export const PRIMARY_REPAIR_MODEL = "gpt-5.6-luna";
-export const REPAIR_MODELS = Object.freeze(["gpt-5.6-luna", "gpt-5.6-terra"]);
+export const PRIMARY_REPAIR_MODEL = "gpt-6-luna";
+export const REPAIR_MODELS = Object.freeze(["gpt-6-luna"]);
 // Repair is deliberately opt-in and narrowly scoped.  A production failure may enter this
 // path only after a deterministic caller has labelled it an engineering defect and supplied
 // these exact files; model or worker output never chooses a writable path.
@@ -89,7 +89,7 @@ export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,
   validateDelegatedValidationEvidence(evidence,commit,{protectedFiles:evidence.protectedFiles});
   const evidenceFile=path.join(root,"build/runtime/protected_validation_evidence.json");
   atomicJson(evidenceFile,evidence);
-  const reason="Astra-authorized local Luna engineering repair validated against the exact commit before delegated gate re-pin.";
+  const reason="Astra-authorized Codex subscription Luna engineering repair validated against the exact commit before delegated gate re-pin.";
   const npmScript=process.env.npm_execpath&&fs.existsSync(process.env.npm_execpath)?process.env.npm_execpath:path.join(path.dirname(process.execPath),"node_modules","npm","bin","npm-cli.js");
   const useNodeNpm=fs.existsSync(npmScript), npmCommand=useNodeNpm?process.execPath:(process.platform==="win32"?"npm.cmd":"npm"), npmArgs=useNodeNpm?[npmScript,"run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason]:["run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason];
   const result=spawn(npmCommand,npmArgs,{cwd:root,encoding:"utf8",windowsHide:true,shell:!useNodeNpm&&process.platform==="win32",env:{...process.env,PRODUCTION_AGENT:"agent"},stdio:["ignore","pipe","pipe"]});
@@ -106,8 +106,8 @@ export function loadPolicy(root=process.cwd()) {
   const workerPolicyFile=path.join(root,"build/config/worker_orchestration.json");
   if(fs.existsSync(workerPolicyFile)) {
     const workerPolicy=JSON.parse(fs.readFileSync(workerPolicyFile,"utf8")), director=workerPolicy.director||{};
-    if(director.adapter!=="codex-router" || director.model!==PRIMARY_REPAIR_MODEL || director.canonicalWriter!==true || director.writesCanonicalCheckout!==true || director.readOnly!==false || director.directRepairDefault!==true)
-      throw new Error("Astra-authorized local Luna orchestration policy is invalid or unsafe");
+    if(director.adapter!=="codex-subscription" || director.model!==PRIMARY_REPAIR_MODEL || director.canonicalWriter!==true || director.writesCanonicalCheckout!==true || director.readOnly!==false || director.directRepairDefault!==true)
+      throw new Error("Astra-authorized Codex subscription Luna orchestration policy is invalid or unsafe");
   }
   return policy;
 }
@@ -194,15 +194,15 @@ export function engineeringFailure(boundary,result) {
   const failure=boundary?.job?.state?.failure || null;
   return Boolean((result?.status === "failed" || result?.status === "no-progress") && failure?.classification === "engineering-repair-required" && REPAIR_CONTRACTS[failure.repairContract]);
 }
-export async function diagnoseWithOpenCode({root=process.cwd(),contract,files,boundary,result,failure,spawn=spawnSync}={}) {
+export async function diagnoseWithCodexSubscription({root=process.cwd(),contract,files,boundary,result,failure,spawn=spawnSync}={}) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-repair-diagnosis-")), input=path.join(dir,"findings.json"), output=path.join(dir,"result.json");
   try {
-    // The bridge owns the bounded local Luna/Codex Router review call and its isolated packet.
+    // The bridge owns the bounded Codex subscription review call and its isolated packet.
     // This caller merely supplies an isolated evidence packet; it never discovers or launches an
     // external worker CLI and it never accepts a worker-suggested source path.
     fs.writeFileSync(input,`${JSON.stringify({contract,files,stage:boundary?.boundary?.id||null,failure,result},null,2)}\n`);
     const child=spawn(process.execPath,[path.join(root,"build/tools/episode_diagnosis_bridge.mjs"),"--findings",input,"--output",output,"--mode","plan"],{cwd:root,encoding:"utf8",windowsHide:true,shell:false});
-    if(child.status!==0) return {ok:false,reason:`local Luna diagnosis bridge failed: ${String(child.stderr||child.stdout||"unknown failure").trim()}`};
+    if(child.status!==0) return {ok:false,reason:`Codex subscription Luna diagnosis bridge failed: ${String(child.stderr||child.stdout||"unknown failure").trim()}`};
     const diagnosis=JSON.parse(fs.readFileSync(output,"utf8"));
     return diagnosis.status === "deferred-rate-limit" ? {ok:false,status:"deferred-rate-limit",nextEligibleAt:diagnosis.nextEligibleAt||null,diagnosis} : {ok:diagnosis.ok!==false,diagnosis};
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
@@ -225,7 +225,7 @@ export async function runEngineeringCaller({root=process.cwd(),boundary,result,r
   const failure=boundary?.job?.state?.failure || null;
   if(!engineeringFailure(boundary,result)) return {ok:false,engineeringRepair:false,reason:"failure is not a declared engineering repair contract",failure};
   const contract=REPAIR_CONTRACTS[failure.repairContract];
-  const diagnosis=await (repair||diagnoseWithOpenCode)({root,kind:"deterministic-opencode-diagnosis",contract:failure.repairContract,files:contract.files,boundary,result,failure});
+  const diagnosis=await (repair||diagnoseWithCodexSubscription)({root,kind:"codex-subscription-diagnosis",contract:failure.repairContract,files:contract.files,boundary,result,failure});
   if(diagnosis?.status === "deferred-rate-limit") return {ok:false,engineeringRepair:true,status:"deferred-rate-limit",nextEligibleAt:diagnosis.nextEligibleAt||null,diagnosis};
   if(diagnosis?.ok===false) return {ok:false,engineeringRepair:true,status:"engineering-diagnosis-rejected",diagnosis};
   const outcome=await runEngineeringRepair({root,files:contract.files,repair:async()=>diagnosis||{ok:true,degraded:true},edit,primary:typeof edit!=="function",validate:validate||validateIsolatedRepair,commit:commit||commitAcceptedRepair});
@@ -234,11 +234,11 @@ export async function runEngineeringCaller({root=process.cwd(),boundary,result,r
 export async function runEngineeringRepair({root=process.cwd(),repair,files,edit=null,primary=true,allowSpecialistImplementation=false,validate,commit}={}) {
   let last=null;
   // Diagnosis is deterministic; model output is only an untrusted proposal.
-  const diagnosis=await repair?.({kind:"deterministic-opencode-diagnosis",files:[...new Set(files||[]) ]});
+  const diagnosis=await repair?.({kind:"codex-subscription-diagnosis",files:[...new Set(files||[]) ]});
   if(diagnosis?.ok===false) return {ok:false,restored:true,reason:diagnosis.reason||"deterministic diagnosis rejected repair",diagnosis};
-  // The primary Build-1 repair worker is local Luna-xhigh through Codex Router. It edits only an
+  // The primary Build-1 repair worker uses the Codex subscription Luna route. It edits only an
   // isolated worktree, then the execution host promotes the validated diff through the canonical
-  // single-writer commit path. No OpenCode/Ox transport is active here.
+  // single-writer commit path. No catalog worker transport is used by this repair route.
   if(primary && typeof edit!=="function") {
     const outcome=await repairSourceIsolated({root,files,edit:editWithIsolatedRepairModel,validate,commit,promote:true,model:PRIMARY_REPAIR_MODEL});
     return {...outcome,diagnosis,model:PRIMARY_REPAIR_MODEL};

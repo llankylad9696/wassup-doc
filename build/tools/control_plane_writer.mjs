@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 export const CONTROL_PLANE_ORDER_ID = "C0";
 export const CONTROL_PLANE_DELEGATION_ID = "01a0abc9-c477-79d1-afb4-f18f3c98e260-build1-authority-v1";
 export const CONTROL_PLANE_PRINCIPAL = "Astra";
-export const CONTROL_PLANE_OWNER = "Luna-xhigh";
+export const CONTROL_PLANE_OWNER = "gpt-6-luna";
 export const CONTROL_PLANE_SCOPE = "Build-1";
 export const CONTROL_PLANE_CAPABILITY = "control-plane.foundation.v1";
 export const CONTROL_PLANE_ALLOWED_PATHS = Object.freeze([

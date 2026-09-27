@@ -14,7 +14,7 @@ const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest
 const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,typeof value==="string"?value:JSON.stringify(value,null,2)+"\n");renameWithRetry(temp,file,{removeSourceOnFailure:true});};
 const clean=v=>String(v??"").trim();
 const route=packet=>packet?.generationRoute==="codex-in-house";
-export const CONTROLLERS=Object.freeze(["gpt-5.4-mini","gpt-5.6-luna","gpt-5.6-terra"]);
+export const CONTROLLERS=Object.freeze(["gpt-5.4-mini","gpt-6-luna"]);
 export function controllerOrder(config={}) { const order=config.controllerOrder||CONTROLLERS; if(JSON.stringify(order)!==JSON.stringify(CONTROLLERS)||order.some(x=>/sol/i.test(x))) throw new Error("Codex image controller policy is invalid"); return [...order]; }
 export function parseCodexEvents(text) { const events=[]; for(const line of String(text||"").split(/\r?\n/)){try{const value=JSON.parse(line);if(value&&typeof value==="object")events.push(value);}catch{}} return events; }
 export function exactThreadStarted(events) { const hit=events.find(event=>event.type==="thread.started"&&typeof event.thread_id==="string"); return hit?.thread_id||null; }

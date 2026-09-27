@@ -1,4 +1,3 @@
-const DEPRECATED = new Set(["qwen", "deepseek", "alibaba"]);
 const text = (value) => String(value ?? "").trim();
 const unique = (values) => [...new Set(values.filter(Boolean))];
 
@@ -8,8 +7,6 @@ function providerOf(task) {
   if (provider) return provider;
   const model = text(task?.model).toLowerCase();
   if (model.includes("gemini") || model.includes("gemma")) return "gemini";
-  if (model.includes("deepseek")) return "deepseek";
-  if (model.includes("qwen")) return "alibaba";
   return "unknown";
 }
 
@@ -61,20 +58,25 @@ export async function qualifyFreeReplacement({ provider, model, qualifier } = {}
   } catch (error) { return { ok: false, status: "failed", reason: text(error?.message || error).slice(0, 240) }; }
 }
 
-export async function inspectRoutes({ routing = {}, catalogs = {}, qualifier, autoApply = false } = {}) {
+export async function inspectRoutes({ routing = {}, catalogs = {}, qualifier, autoApply = false, deprecatedModelPrefixes = [] } = {}) {
   const tasks = routing.tasks && typeof routing.tasks === "object" ? routing.tasks : {};
+  const retiredProviders = Object.entries(routing.deprecatedProviders || {})
+    .filter(([, status]) => status === "provider-deprecated")
+    .map(([provider]) => String(provider).toLowerCase());
+  const retiredPrefixes = [...new Set(deprecatedModelPrefixes.map(value => String(value || "").toLowerCase()).filter(Boolean))];
   const findings = [], changes = [], health = [];
   const qualificationCache = new Map();
   for (const [taskName, task] of Object.entries(tasks)) {
     const { provider, models } = routeChain(task, routing);
     for (const model of models) {
-      const deprecated = DEPRECATED.has(provider) || /(?:qwen|deepseek|alibaba)/i.test(model);
+      const normalizedModel = String(model).toLowerCase();
+      const deprecated = retiredProviders.includes(provider) || retiredProviders.some(id => normalizedModel.includes(id)) || retiredPrefixes.some(prefix => normalizedModel.startsWith(prefix));
       const status = catalogStatus(catalogs, provider, model);
       const missing = !status.exists && !deprecated;
       const row = { task: taskName, provider, model, status: deprecated ? "deprecated" : status.exists ? "available" : "missing", healthyKeys: status.healthyKeys };
       health.push(row);
       if (deprecated) {
-        findings.push({ type: "provider-deprecated", severity: "high", task: taskName, provider, model, message: "Qwen/Alibaba and DeepSeek are deprecated and remain referenced by routing." });
+        findings.push({ type: "provider-deprecated", severity: "high", task: taskName, provider, model, message: "A retired provider or model family remains referenced by routing." });
         continue;
       }
       if (!missing) continue;
@@ -107,5 +109,3 @@ export async function inspectRoutes({ routing = {}, catalogs = {}, qualifier, au
   }
   return { schemaVersion: 1, health, findings, changes };
 }
-
-export const deprecatedProviders = [...DEPRECATED];

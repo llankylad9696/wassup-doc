@@ -37,7 +37,7 @@ for (const inp of inputs) {
         files.push(path.join(safeInput, f));
   } else files.push(safeInput);
 }
-// DeepSeek sweep fix (2026-08-05): with no matching files, `files[0]` used below in the report
+// Regression fix (2026-08-05): with no matching files, `files[0]` used below in the report
 // path is undefined and path.dirname(undefined) throws an opaque "path must be a string" error
 // instead of a clear message.
 if (!files.length) { console.error("no matching image files (.png/.webp/.jpg/.jpeg) found in the given input(s)"); process.exit(2); }

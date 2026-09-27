@@ -15,7 +15,8 @@ try {
   assert.equal(report.routingMutation, false);
   assert.equal(report.networkCalls, 0, "fixture qualification must never call a provider");
   assert.equal(report.opaqueAutoRouting, "forbidden");
-  assert.equal(report.deprecatedProviders.qwen, "deprecated-and-not-considered");
+  const routing = JSON.parse(fs.readFileSync("build/config/llm_routing.json", "utf8"));
+  assert.deepEqual(report.deprecatedProviders, Object.fromEntries(Object.keys(routing.deprecatedProviders || {}).sort().map(id => [id, "deprecated-and-not-considered"])));
   assert.equal(report.inventory.present, true, "fixture candidates must be checked against the read-only inventory");
   assert.equal(report.inventory.transmissionOpened, false, "inventory discovery must remain transmission-closed");
   assert(report.inventory.freeCandidateCount >= FIXTURE_CANDIDATES.length, "all fixture candidates must be present in the current free catalog snapshot");
@@ -55,7 +56,9 @@ try {
   assert.equal(local.qualificationPassed, false);
   assert.equal(local.promoted, false);
   assert(local.typedReasons.includes("local-gemma-adapter-not-registered"));
-  assert.equal(JSON.stringify(report).toLowerCase().includes("qwen3"), false, "deprecated Qwen must not enter candidate or route state");
+  const workerPolicy = JSON.parse(fs.readFileSync("build/config/worker_orchestration.json", "utf8"));
+  const deprecatedPrefixes = workerPolicy.routing?.deprecatedModelPrefixes || [];
+  assert.equal(report.candidates.some(row => deprecatedPrefixes.some(prefix => String(row.modelId).toLowerCase().startsWith(String(prefix).toLowerCase()))), false, "deprecated model families must not enter candidate or route state");
   console.log("test_omniroute_free_lane_fixture_qualification: PASS (20-case synthetic contract benchmark, stable identity checks, missing key-bucket fail-closed, no network or promotion)");
 } finally {
   fs.rmSync(outputFile, {force: true});

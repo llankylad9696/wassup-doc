@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 // SHARED LLM PROVIDER LIMITS (2026-07-27). Every task tool that sends media or long/many-item
-// input to DeepSeek or Gemini needs to stay within the SAME provider ceilings -- inline media size,
+// input to Gemini needs to stay within the SAME provider ceilings -- inline media size,
 // beat/item batch size, output-length tolerance. Before this file, each tool hardcoded its own copy
 // (llm_review_media.mjs's 20MB cap, llm_triage_candidates.mjs's 5MB preview cap,
 // llm_draft_storyboard.mjs's 25-beat chunk size, llm_draft_text.mjs's 1.15x tolerance) -- exactly
@@ -16,7 +16,6 @@ import path from "node:path";
 // - Gemini free-tier RPM/TPM/RPD are NOT published in the docs (AI Studio dashboard only) -- there
 //   is no discoverable hard number to encode, so callers must back off adaptively on 429 rather
 //   than pre-check a limit that doesn't exist in the docs.
-// - DeepSeek concurrency: 2,500 (v4-flash) / 500 (v4-pro) per DeepSeek's own published limits.
 // - A real EP001 storyboard revision has 194 beats -- far past what one ~3500-token call can
 //   review; 25 beats/chunk with 3-beat overlap (so a cross-chunk transition isn't judged blind)
 //   was verified to produce full, gap-free coverage on that exact real revision.
@@ -37,8 +36,6 @@ export const GEMINI_MAX_INLINE_MEDIA_BYTES = 20 * 1024 * 1024;
 // provider's preview thumbnail, which should always be small; a response far larger than a real
 // thumbnail is a signal something is misconfigured, not a preview to trust).
 export const GEMINI_MAX_PREVIEW_BYTES = 5 * 1024 * 1024;
-
-export const DEEPSEEK_CONCURRENCY = { "deepseek-v4-flash": 2500, "deepseek-v4-pro": 500 };
 
 // Beat/item-list chunking (storyboard review, and any future per-item review over a long list).
 export const DEFAULT_CHUNK_SIZE = 25;

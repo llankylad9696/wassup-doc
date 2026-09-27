@@ -37,8 +37,6 @@ export const PRODUCTION_PROVIDER_METADATA = Object.freeze({
   "loc-labs": {docsUrls: ["https://data.labs.loc.gov/packages/", "https://data.labs.loc.gov/free-to-use/"], auth: "none; public package metadata", canary: {request: {method: "GET", url: "https://data.labs.loc.gov/free-to-use/sample-data/metadata.json"}, assertions: [{path: "", type: "array"}]}},
   "ncei-access": {docsUrls: ["https://www.ncei.noaa.gov/support/access-data-service-api-user-documentation"], auth: "none for public datasets", canary: {request: {method: "GET", url: "https://www.ncei.noaa.gov/access/services/data/v1?dataset=global-summary-of-the-year&stations=USW00094728&format=json&startDate=2024-01-01&endDate=2024-12-31"}, assertions: [{path: "", type: "array"}]}},
   "hyperframes-registry": {docsUrls: ["https://hyperframes.dev/docs/"], auth: "local package"},
-  deepseek: {docsUrls: ["https://api-docs.deepseek.com/"], auth: "Authorization: Bearer DEEPSEEK_API_KEY", knownBlocks: ["deprecated-no-probes"]},
-  alibaba: {docsUrls: ["https://www.alibabacloud.com/help/en/model-studio/"], auth: "Authorization: Bearer ALIBABA_DASHSCOPE_API_KEY", knownBlocks: ["deprecated-no-probes"]},
   agentrouter: {docsUrls: ["https://agentrouter.org/"], auth: "Authorization: Bearer AGENTROUTER_API_KEY", knownBlocks: ["deprecated-no-probes"]},
   bluesminds: {docsUrls: ["https://bluesminds.com/"], auth: "Authorization: Bearer BLUESMINDS_API_KEY", knownBlocks: ["deprecated-no-probes"]},
   orcarouter: {docsUrls: ["https://orcarouter.ai/"], auth: "Authorization: Bearer ORCAROUTER_API_KEY", knownBlocks: ["deprecated-no-probes"]},
@@ -84,7 +82,7 @@ const CANARY_OVERRIDES = Object.freeze({
   "wikimedia-enterprise": {enabled: false, reason: "authenticated-enterprise-route-no-free-canary", request: null, assertions: []},
 });
 
-const NO_PROBE_CANARY_PROVIDERS = new Set(["alibaba", "agentrouter", "bluesminds", "deepseek", "fixture-local", "gpt-image-2-codex", "hyperframes-registry", "natural-earth", "nasa-images", "opencode", "orcarouter", "pollinations", "youtube"]);
+const NO_PROBE_CANARY_PROVIDERS = new Set(["agentrouter", "bluesminds", "fixture-local", "gpt-image-2-codex", "hyperframes-registry", "natural-earth", "nasa-images", "opencode", "orcarouter", "pollinations", "youtube"]);
 
 function normalize(value) {
   if (Array.isArray(value)) return value.map(normalize);
@@ -181,7 +179,7 @@ function authHeader(contract, env) {
 function defaultCanary(providerId, contract, env) {
   const endpoint = text(contract?.endpoint).replace(/\{[^}]+\}/g, "");
   const auth = authHeader(contract, env);
-  const disabled = new Set(["deepseek", "alibaba", "agentrouter", "bluesminds", "orcarouter", "opencode", "natural-earth", "hyperframes-registry", "pollinations"]);
+  const disabled = new Set(["agentrouter", "bluesminds", "orcarouter", "opencode", "natural-earth", "hyperframes-registry", "pollinations"]);
   if (disabled.has(providerId)) return {enabled: false, reason: providerId === "pollinations" ? "disabled-for-images-agent-space-only" : "deprecated-or-local-no-probe", request: null, assertions: []};
   if (providerId === "wikidata") return {request: {method: "GET", url: "https://www.wikidata.org/w/api.php?action=query&format=json&meta=siteinfo"}, assertions: [{path: "query", type: "object"}]};
   if (providerId === "nasa-images") return {request: {method: "GET", url: "https://images-api.nasa.gov/search?q=earth&page_size=1"}, assertions: [{path: "collection.items", type: "array"}]};
@@ -374,6 +372,10 @@ async function runCanary({providerId, root = process.cwd(), rateStateDir = path.
 
 export async function runProviderContractWatch({root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, requestJson = httpRequestJson, auditFile = path.join(root, "build/config/provider_docs_audit.json"), contractsFile = path.join(root, "build/config/provider_contracts.json"), snapshotDir = path.join(root, "build/runtime/provider_specs/snapshots"), baselineSnapshotDir = path.join(root, "build/config/provider_specs"), runtimeStateDir = path.join(root, "build/runtime/provider_specs"), reportDir = path.join(root, "build/runtime/provider_watch"), rateStateDir = path.join(root, "build/runtime/loc-cache/limiter"), providerIds = null, allowNetwork = true, prepareOmniRoute = null} = {}) {
   const env = {...loadEnv(root), ...process.env};
+  const routePolicyFile = path.join(root, "build/config/llm_routing.json");
+  if (!fs.existsSync(routePolicyFile)) throw new Error("provider watch requires the current LLM routing deprecation policy");
+  const routePolicy = JSON.parse(fs.readFileSync(routePolicyFile, "utf8"));
+  const deprecatedProviders = routePolicy.deprecatedProviders || {};
   const audit = JSON.parse(fs.readFileSync(auditFile, "utf8"));
   const contractsDoc = JSON.parse(fs.readFileSync(contractsFile, "utf8"));
   const providers = {...(contractsDoc.providers || {})};
@@ -384,6 +386,10 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
     ? [...new Set([...Object.keys(providers), ...Object.keys(supplementalContracts), ...Object.keys(PRODUCTION_PROVIDER_METADATA)])].sort()
     : [...new Set(providerIds.map(String))].sort();
   for (const providerId of selectedProviderIds) {
+    if (Object.hasOwn(deprecatedProviders, providerId)) {
+      results.push({provider: providerId, type: "provider-deprecated", docsChecked: [], specSha256: null, sourceHashes: [], canary: {status: "skipped", ok: false, reason: "provider-deprecated"}, status: "deprecated", degraded: false, autoApplied: [], autoApplyReverted: [], error: null, changes: []});
+      continue;
+    }
     const contract = providers[providerId] || supplementalContracts[providerId] || {};
     const metadata = PRODUCTION_PROVIDER_METADATA[providerId] || {};
     const entry = auditEntry(providerId, {...metadata, ...(auditProviders[providerId] || {})}, {...metadata, ...contract}, env);

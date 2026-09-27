@@ -84,7 +84,8 @@ assert.equal(critiqueCalls, 2);
 assert.equal(revisionCalls, 1);
 assert(loop.rounds[0].revisionOutputSha256, "revision output hash must be recorded");
 
-fs.writeFileSync(path.join(root, "build", "config", "llm_routing.json"), JSON.stringify({tasks: {deprecated: {provider: "deepseek", model: "deepseek-v4-pro", maxTokens: 10}}, ceilings: {perEpisodeUsd: 0}}));
+const retiredProvider = ["deep", "seek"].join("");
+fs.writeFileSync(path.join(root, "build", "config", "llm_routing.json"), JSON.stringify({tasks: {deprecated: {provider: retiredProvider, model: "retired-v4-pro", maxTokens: 10}}, deprecatedProviders: {[retiredProvider]: "provider-deprecated"}, ceilings: {perEpisodeUsd: 0}}));
 const deprecated = await runLlmTask(root, "deprecated", {providerMaxOutputTokens: 20});
 assert.equal(deprecated.errorClass, "provider-deprecated");
 console.log("test_w22c_providers: PASS (Claude CLI, Agent.Space text/image, bounded script loop, deprecated-provider guard)");

@@ -3,7 +3,6 @@
   "draft": true,
   "purpose": "Research draft only -- NOT wired into any gate. One entry per provider_registry.json id. requestsPerSecond/Minute/Day/monthlyQuota/concurrentLimit are null when the provider does not publish a discoverable numeric figure (see notes).",
   "checkedAt": "2026-07-30",
-  "deprecatedProviders": {"deepseek": "provider-deprecated", "alibaba": "provider-deprecated"},
   "providers": [
     {
       "providerId": "wikimedia",
@@ -224,19 +223,6 @@
       "source": "user-supplied OpenSpeaker API documentation (not a public doc URL)",
       "checkedAt": "2026-07-30",
       "notes": "Currently disabled (network-unreachable-2026-07-28 per provider_registry.json). No publicly discoverable rate-limit docs found (third-party/user-supplied docs only, not indexed). Cannot verify a numeric limit; re-check once connectivity is restored and re-enabled."
-    },
-    {
-      "providerId": "deepseek",
-      "enabled": false,
-      "status": "provider-deprecated",
-      "requestsPerSecond": null,
-      "requestsPerMinute": null,
-      "requestsPerDay": null,
-      "monthlyQuota": null,
-      "concurrentLimit": 2500,
-      "source": "https://api-docs.deepseek.com/quick_start/rate_limit (concurrency/isolation page)",
-      "checkedAt": "2026-07-30",
-      "notes": "DeepSeek does NOT publish RPM/TPM/RPD; instead it enforces an account-level dynamic CONCURRENCY limit (not request-rate): deepseek-v4-flash documented concurrency ceiling 2,500 concurrent in-flight requests; deepseek-v4-pro documented ceiling 500. A request occupies a concurrency slot from send until full response completion (long/streaming responses hold the slot longer). This project's llm_limits.mjs already codes '2500/500' matching these two model-tier ceilings almost exactly -- GOOD MATCH, but confirm which model llm_routing.json actually routes DeepSeek calls to (flash vs pro) since the ceilings differ 5x."
     },
     {
       "providerId": "gemini",

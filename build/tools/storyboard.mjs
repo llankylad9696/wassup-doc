@@ -88,7 +88,7 @@ import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./lib/editorial_scenes.mjs";
-import { readItemStructure } from "./lib/item_structure.mjs";
+import { readEpisodeItemStructure } from "./lib/item_structure.mjs";
 import { validateMusicTimeline } from "./lib/audio_timeline.mjs";
 import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { auditAdaptiveStoryboard, scorecardFloorsForBeat } from "./lib/adaptive_contract.mjs";
@@ -146,7 +146,7 @@ function validateBeats(doc, stage) {
   try {
     const scriptDoc = readSharedJson(scriptBeatsFile);
     scriptBeatIds = new Set((Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats || []).map(beat => beat?.id).filter(Boolean));
-    readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${doc.episode}/beats.json` });
+    readEpisodeItemStructure({ root: ROOT, beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${doc.episode}/beats.json` });
   } catch (error) { die(`${stage}: cannot read canonical script beats for lineage (${error.message})`); }
 
   // WEIGHTED CHANNEL PROFILE (2026-07-13 architecture upgrade, doc P1 "Dynamic audience and
@@ -234,6 +234,8 @@ function validateBeats(doc, stage) {
   if (beats.length < 5) die(`${stage}: only ${beats.length} beats — a full episode plan has every scene`);
   const pacingPolicy=readSharedJson(path.join(ROOT,"build","config","storyboard_intelligence.json")),pacing=doc.pacingPlan?.beatDecisions;
   if(!Array.isArray(pacing)||pacing.length!==beats.length||new Set(pacing.map(item=>item.beatId)).size!==beats.length||pacing.some(item=>!beats.some(beat=>beat.id===item.beatId)))die(`${stage}: pacingPlan.beatDecisions must cover every beat exactly once`);
+  const durationSec=Number(doc.durationSec),continuity=Number(pacingPolicy.timeline.continuityToleranceSec||0.05);
+  const boundaries = Number.isFinite(durationSec) && durationSec > 0 ? buildSectionBoundaries({ durationSec, beats }) : [];
   for(const decision of pacing){
     const beat = beats.find(item => item.id === decision.beatId);
     if(!["high","medium","low"].includes(decision.informationDensity))errs.push(`pacing ${decision.beatId}: informationDensity must be high|medium|low`);
@@ -245,9 +247,7 @@ function validateBeats(doc, stage) {
     const min=visual.minShotSec,max=visual.maxShotSec;
     if(!(typeof decision.plannedShotSec==="number"&&decision.plannedShotSec>=min-0.05&&decision.plannedShotSec<=max+0.05))errs.push(`pacing ${decision.beatId}: plannedShotSec ${decision.plannedShotSec} outside adaptive ${min.toFixed(2)}-${max.toFixed(2)}s range`);
   }
-  const durationSec=Number(doc.durationSec),continuity=Number(pacingPolicy.timeline.continuityToleranceSec||0.05);
   if(!Number.isFinite(durationSec)||durationSec<=0)errs.push(`${stage}: durationSec must be the positive transcript-bound episode duration`);
-  const boundaries = Number.isFinite(durationSec) && durationSec > 0 ? buildSectionBoundaries({ durationSec, beats }) : [];
   for (const finding of auditAdaptiveStoryboard({ beats, durationSec, adaptiveContract, boundaries })) errs.push(`[${finding.code}] ${finding.message}`);
   // EDITORIAL SCENES (2026-08-09, Phase 3.0 slice A) — the locked storyboard now owns the
   // global/editorial-card package build/data.mjs used to carry by hand: SPECIAL's global card

@@ -387,10 +387,6 @@ export const GATE_FILES_HARDCODED = [
   // Per-project Gemini credential quarantine proof: only confirmed permanent credential failures
   // may be removed from the shared scheduler; timeouts and model-specific quota stay retryable.
   "build/tools/test_gemini_key_probe.mjs",
-  // Pins that a --loop sweep terminates for a named reason, and that a finding must recur across
-  // independent reviews of the same bytes before it blocks. The two halves are useless apart --
-  // confirmation without the cache bypass is a gate that never opens -- so both are pinned together.
-  "build/tools/test_sweep_bounds.mjs",
   // Pins that the schema validator REFUSES keywords it cannot check. A partial validator that
   // silently ignores an unimplemented constraint is worse than none: it manufactures confidence.
   "build/tools/test_schema_check.mjs",

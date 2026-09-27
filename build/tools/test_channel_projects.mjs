@@ -44,11 +44,11 @@ function fixtureRepo() {
   for (const file of fs.readdirSync(path.join(ROOT, "build", "style_profiles"))) copy(path.join(ROOT, "build", "style_profiles", file), path.join(root, "build", "style_profiles", file));
   write(path.join(root, ".env"), "TEST_CHANNEL_KEY=secret-fixture\n");
   write(path.join(root, "build", "runtime", "build_delegation.json"), JSON.stringify({ schemaVersion: 1, fixture: true }) + "\n");
-  write(path.join(root, "build", "intelligence", "channel_profile.json"), JSON.stringify({ channel_id: "prototype-archive", domain_strategy: "engineering-megaprojects", niche_id: "engineering-megaprojects", profile_mix: { documentary: 1 }, audience: { age_range: "25-65", language: "en-US" }, editorial: {}, confidence: 1, evidence: ["synthetic fixture"] }) + "\n");
+  write(path.join(root, "build", "intelligence", "channel_profile.json"), JSON.stringify({ channel_id: "fixture-archive", domain_strategy: "engineering-megaprojects", niche_id: "engineering-megaprojects", profile_mix: { documentary: 1 }, audience: { age_range: "25-65", language: "en-US" }, editorial: {}, confidence: 1, evidence: ["synthetic fixture"] }) + "\n");
   write(path.join(root, "production", "inbox", "README.md"), "fixture inbox\n");
-  write(path.join(root, "production", "NEXT_STEP.md"), "Prototype Archive prior recovery\n");
-  write(path.join(root, "research", "COMPETITOR_AUDIT.md"), "Prototype Archive prior competitor notes\n");
-  write(path.join(root, "research", "VIDIQ_SNAPSHOT.md"), "Prototype Archive prior snapshot\n");
+  write(path.join(root, "production", "NEXT_STEP.md"), "Fixture Archive prior recovery\n");
+  write(path.join(root, "research", "COMPETITOR_AUDIT.md"), "Fixture Archive prior competitor notes\n");
+  write(path.join(root, "research", "VIDIQ_SNAPSHOT.md"), "Fixture Archive prior snapshot\n");
   git(root, ["add", "."]);
   git(root, ["add", "-f", "build/runtime/build_delegation.json"]);
   git(root, ["commit", "-m", "fixture engine baseline"]);
@@ -89,7 +89,7 @@ try {
   assert.equal(JSON.parse(fs.readFileSync(path.join(channelDir, "build", "stage_journal.json"), "utf8")).episode, null);
   for (const relative of ["production/NEXT_STEP.md", "research/README.md"]) {
     const text = fs.readFileSync(path.join(channelDir, relative), "utf8");
-    assert.doesNotMatch(text, /Prototype Archive|legacy/i, `${relative} must not carry prior channel lineage`);
+    assert.doesNotMatch(text, /Fixture Archive|legacy/i, `${relative} must not carry prior channel lineage`);
   }
   for (const relative of ["research/COMPETITOR_AUDIT.md", "research/VIDIQ_SNAPSHOT.md"]) {
     assert.equal(fs.existsSync(path.join(channelDir, relative)), false, `${relative} must not carry prior competitor snapshot`);

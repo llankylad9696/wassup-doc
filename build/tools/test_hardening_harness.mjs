@@ -73,7 +73,7 @@ const agents = fs.readFileSync(path.join(root, "AGENTS.md"), "utf8");
 assert.match(agents, /candidate_checkpoint\.json/, "agent resume doctrine must describe candidate checkpoint recovery");
 assert.doesNotMatch(agents, /Known residual gap, not yet fixed:[\s\S]{0,500}discards every item/i,
   "agent doctrine must not resurrect the pre-checkpoint candidate-loss claim");
-const tooling = fs.readFileSync(path.join(root, "TOOLING_DECISIONS.md"), "utf8");
+const tooling = fs.readFileSync(path.join(root, "archive", "docs", "2026-09-27", "TOOLING_DECISIONS.md"), "utf8");
 assert.match(tooling, /TwelveLabs[\s\S]{0,160}historical experiment/i, "tooling ledger must not call the retired TwelveLabs experiment production-wired");
 const fixture = fs.readFileSync(path.join(root, "build", "audit", "FIXTURE_EPISODE_STATUS.md"), "utf8");
 assert.match(fixture, /Former `build\/data\.mjs` autonomy blocker — RESOLVED/, "fixture status must not claim the render bridge has no data.mjs producer");

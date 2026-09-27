@@ -233,7 +233,7 @@
             "id": "author-evidence-queries",
             "kind": "author",
             "owner": "implementation-lane",
-            "implementationRoute": {"adapter": "codex-router", "model": "gpt-5.6-luna"},
+            "implementationRoute": {"adapter": "codex-subscription", "model": "gpt-6-luna"},
             "artifact": "research/EP###/evidence_queries.json",
             "artifacts": [
               "research/EP###/evidence_queries.json"
@@ -262,8 +262,8 @@
             "kind": "author",
             "owner": "implementation-lane",
             "implementationRoute": {
-              "adapter": "codex-router",
-              "model": "gpt-5.6-luna"
+              "adapter": "codex-subscription",
+              "model": "gpt-6-luna"
             },
             "webSearch": "live",
             "network": "on",
@@ -306,7 +306,7 @@
             "id": "author-script-evidence",
             "kind": "author",
             "owner": "implementation-lane",
-            "implementationRoute": {"adapter": "codex-router", "model": "gpt-5.6-luna"},
+            "implementationRoute": {"adapter": "codex-subscription", "model": "gpt-6-luna"},
             "artifacts": [
               "scripts/EP###/narration.txt",
               "scripts/EP###/beats.json",
@@ -454,8 +454,14 @@
               "EP###"
             ],
             "inputs": [
-              "scripts/EP###/script.md",
-              "videos/EP###/build/transcript/audio.json"
+              "scripts/EP###/beats.json",
+              "scripts/EP###/sources.json",
+              "scripts/EP###/entities.json",
+              "videos/EP###/build/transcript/audio.json",
+              "build/config/provider_registry.json",
+              "build/config/domain_strategies.json",
+              "build/intelligence/channel_profile.json",
+              "build/creative_contract.json"
             ]
           },
           {
@@ -744,7 +750,10 @@
             "artifact": "assets/history/_review/selections.json",
             "inputs": [
               "assets/history/_review/candidates.json",
-              "assets/history/_review/shortlist.json"
+              "assets/history/_review/shortlist.json",
+              "assets/history/_review/media",
+              "assets/history/_review/strips",
+              "assets/history/_review/previews"
             ],
             "packageScript": "media:review:llm",
             "args": [
@@ -1197,6 +1206,9 @@
             "packageScript": "storyboard:cycle",
             "args": [
               "--lock"
+            ],
+            "artifacts": [
+              "build/storyboard/final.json"
             ],
             "artifact": "build/storyboard_cycle_lock.json"
           }

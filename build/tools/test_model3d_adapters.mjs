@@ -92,7 +92,6 @@ assert.equal(model3dRightsEligible({provider: "nasa-3d", mediaType: "model3d", l
 
 assert.equal(credential({FREESOUND_CLIENT_ID: "legacy"}, "FREESOUND_API_KEY"), "legacy");
 assert.equal(credential({Openrouter_API_KEY: "legacy-openrouter"}, "OPENROUTER_API_KEY"), "legacy-openrouter");
-assert.equal(credential({ALIBABA_DASHSCOPE_BASE_URL: "https://legacy.example"}, "ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL"), "https://legacy.example");
 assert.equal(credential({UNSPLASH_ACCESS_KEY: "canonical", UNSPLASH_APPLICATION_ID: "legacy-id", UNSPLASH_SECRET_KEY: "secret-only"}, "UNSPLASH_ACCESS_KEY"), "canonical", "canonical key wins over a legacy alias");
 assert.equal(credential({UNSPLASH_APPLICATION_ID: "legacy-id", UNSPLASH_SECRET_KEY: "secret-only"}, "UNSPLASH_ACCESS_KEY"), "legacy-id", "Unsplash application id is the supported legacy alias");
 assert.equal(credential({UNSPLASH_SECRET_KEY: "secret-only"}, "UNSPLASH_ACCESS_KEY"), "", "Unsplash secret is not interchangeable with the access key");

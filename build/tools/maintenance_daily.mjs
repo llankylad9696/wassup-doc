@@ -49,21 +49,26 @@ function loadRouting(root) {
 function deprecatedReferenceFindings(root) {
   // Deprecation declarations and disabled registry rows are the intended end state; only an ACTIVE
   // use counts: a routed task/fallback, an enabled registry provider, or a free-first tier provider.
-  const deprecated = /deepseek|qwen|alibaba/i;
   const findings = [];
   const routing = readJson(path.join(root, "build", "config", "llm_routing.json"), {});
+  const workerPolicy = readJson(path.join(root, "build", "config", "worker_orchestration.json"), {});
+  const retiredMarkers = [
+    ...Object.entries(routing.deprecatedProviders || {}).filter(([, status]) => status === "provider-deprecated").map(([provider]) => provider),
+    ...(workerPolicy.routing?.deprecatedModelPrefixes || []),
+  ].map(value => String(value || "").toLowerCase()).filter(Boolean);
+  const isRetired = value => retiredMarkers.some(marker => String(value || "").toLowerCase().includes(marker));
   for (const [task, spec] of Object.entries(routing.tasks || {})) {
     const used = [spec?.provider, spec?.model, ...(spec?.fallbackModels || []), ...(spec?.fallback || [])].map((value) => String(value || ""));
-    const hits = used.filter((value) => deprecated.test(value));
+    const hits = used.filter(isRetired);
     if (hits.length) findings.push({ type: "provider-deprecated", severity: "high", path: "build/config/llm_routing.json", task, references: hits, message: "A routed task still uses a deprecated provider/model." });
   }
   const registry = readJson(path.join(root, "build", "config", "provider_registry.json"), {});
   for (const row of Object.values(registry.providers || registry || {})) {
-    if (row && typeof row === "object" && deprecated.test(String(row.id || "")) && row.enabled !== false) findings.push({ type: "provider-deprecated", severity: "high", path: "build/config/provider_registry.json", provider: row.id, message: "A deprecated provider is still enabled in the registry." });
+    if (row && typeof row === "object" && isRetired(row.id) && row.enabled !== false) findings.push({ type: "provider-deprecated", severity: "high", path: "build/config/provider_registry.json", provider: row.id, message: "A retired provider is still enabled in the registry." });
   }
   const freeFirst = readJson(path.join(root, "build", "config", "free_first_routing.json"), {});
   for (const tier of freeFirst.tiers || []) {
-    if (deprecated.test(String(tier?.provider || "")) || deprecated.test(String(tier?.model || ""))) findings.push({ type: "provider-deprecated", severity: "high", path: "build/config/free_first_routing.json", tier: tier.id, message: "A free-first tier still routes to a deprecated provider." });
+    if (isRetired(tier?.provider) || isRetired(tier?.model)) findings.push({ type: "provider-deprecated", severity: "high", path: "build/config/free_first_routing.json", tier: tier.id, message: "A free-first tier still routes to a retired provider." });
   }
   return findings;
 }
@@ -151,7 +156,8 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
       });
     }
     const qualifier = qualifyGeminiFactory({ root, catalogs, fetchImpl });
-    routeHealth = await routeInspector({ routing, catalogs, qualifier, autoApply });
+    const workerPolicy = readJson(path.join(root, "build", "config", "worker_orchestration.json"), {});
+    routeHealth = await routeInspector({ routing, catalogs, qualifier, autoApply, deprecatedModelPrefixes: workerPolicy.routing?.deprecatedModelPrefixes || [] });
     if (autoApply && routeHealth.changes?.length) routeHealth.applied = applyRoutingChanges(root, routeHealth.changes, { now });
     dependencies = dependencyCollector({ root, spawn, env: process.env, secrets });
     dependencies.upgradeProposals = rankUpgradeProposals(dependencies);

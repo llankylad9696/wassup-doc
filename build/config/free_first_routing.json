@@ -104,7 +104,6 @@
   ],
   "deprecatedProviders": {"deepseek": "provider-deprecated", "alibaba": "provider-deprecated"},
   "deprecatedOptionalProviders": {
-    "alibaba": "OPTIONAL_DEPRECATED_BASELINE_DEPENDENCY",
     "agentrouter": "OPTIONAL_UNAVAILABLE_ACCELERATOR",
     "orcarouter": "OPTIONAL_UNAVAILABLE_ACCELERATOR",
     "bluesminds": "OPTIONAL_EXTERNAL_ACCELERATOR",

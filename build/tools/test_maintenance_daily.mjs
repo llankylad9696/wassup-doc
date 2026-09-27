@@ -9,8 +9,9 @@ import { applyRoutingChanges, runDaily } from "./maintenance_daily.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "maintenance-daily-"));
 const write = (rel, value) => { const file = path.join(root, rel); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value)}\n`); return file; };
+const retiredProvider = ["deep", "seek"].join("");
 write(".env", "GEMINI_API_KEY=gemini-secret-value-1234567890\nGEMINI_API_KEY_2=disabled-secret-value-1234567890\nAGENT_SPACE_API_KEY=agent-secret-value-1234567890\nAI33_API_KEY=ai33-secret-value-1234567890\nASSEMBLYAI_API_KEY=assembly-secret-value-1234567890\n");
-write("build/config/llm_routing.json", { schemaVersion: 1, tasks: { "media-review": { provider: "gemini", model: "gemini-old", fallback: ["gemini-new"] }, "paid-task": { provider: "agentspace", model: "paid-old", fallback: ["paid-new"] }, "legacy-task": { provider: "deepseek", model: "deepseek-v4" } }, geminiModelFallback: [], gemmaModelFallback: [], geminiModelLimits: { "gemini-old": { rpm: 4, rpd: 16 } } });
+write("build/config/llm_routing.json", { schemaVersion: 1, tasks: { "media-review": { provider: "gemini", model: "gemini-old", fallback: ["gemini-new"] }, "paid-task": { provider: "agentspace", model: "paid-old", fallback: ["paid-new"] }, "legacy-task": { provider: retiredProvider, model: "retired-v4" } }, deprecatedProviders: { [retiredProvider]: "provider-deprecated" }, geminiModelFallback: [], gemmaModelFallback: [], geminiModelLimits: { "gemini-old": { rpm: 4, rpd: 16 } } });
 write("package.json", { name: "fixture", type: "module" });
 
 assert.deepEqual(credentialNames({ GEMINI_API_KEY: "a", GEMINI_API_KEY_2: "b", GEMINI_API_KEY_3: "PENDING" }), ["GEMINI_API_KEY", "GEMINI_API_KEY_2"]);
@@ -49,7 +50,7 @@ assert.equal(replacement.findings[0].type, "qualified-replacement-pending-owner"
 const paid = await inspectRoutes({ routing: { tasks: { t: { provider: "agentspace", model: "paid-old", fallback: ["paid-new"] } } }, catalogs, qualifier: async () => ({ ok: true }), autoApply: true });
 assert.equal(paid.changes.length, 0, "paid route changes never auto-apply");
 assert.equal(paid.findings[0].type, "paid-route-change-requires-director");
-const deprecated = await inspectRoutes({ routing: { tasks: { t: { provider: "deepseek", model: "deepseek-v4" } } }, catalogs });
+const deprecated = await inspectRoutes({ routing: { deprecatedProviders: { [retiredProvider]: "provider-deprecated" }, tasks: { t: { provider: retiredProvider, model: "retired-v4" } } }, catalogs });
 assert.equal(deprecated.findings[0].type, "provider-deprecated");
 
 const fakeSpawn = (_command, args) => ({ status: args.includes("outdated") ? 1 : 0, stdout: args.includes("outdated") ? JSON.stringify({ three: { current: "1.0.0", latest: "2.0.0" } }) : JSON.stringify({ metadata: { vulnerabilities: { high: 0 } } }), stderr: "" });

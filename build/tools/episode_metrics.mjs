@@ -28,7 +28,7 @@ const evidenceSharePolicy = strategy.metrics?.evidenceShare || {
 };
 
 function stageMetrics() {
-  // DeepSeek sweep fix (2026-08-05): journal.lastCompleted is a pointer to the last entry already
+  // Regression fix (2026-08-05): journal.lastCompleted is a pointer to the last entry already
   // present in journal.history, not a separate run -- appending it unconditionally double-counted
   // that one run's attempts/completedCount/retryCount/medianDurationSec. Dedupe by runId.
   const rawRuns = [...(journal.history || []), ...(journal.lastCompleted ? [journal.lastCompleted] : []), ...Object.values(journal.active || {})];
@@ -62,7 +62,7 @@ function stageMetrics() {
       retryCount: Math.max(0, attempts.length - 1),
       lastStatus: attempts[attempts.length - 1]?.status || null,
       lastAgent: attempts[attempts.length - 1]?.agent || null,
-      // DeepSeek sweep fix (2026-08-05): even-length duration sets used the upper-middle value
+      // Regression fix (2026-08-05): even-length duration sets used the upper-middle value
       // instead of averaging the two middle values (e.g. [1,10] reported 10s median, not 5.5s).
       medianDurationSec: durations.length ? (() => {
         const s = [...durations].sort((a, b) => a - b);
@@ -76,7 +76,7 @@ function stageMetrics() {
 
 // Tier breakdown mirrors provider_registry.json's fallbackOrder buckets, derived from what
 // history_manifest.json's applySelections() already records per applied asset (`source`).
-// DeepSeek sweep fix (2026-08-05): this used to be a hand-maintained copy of each provider's
+// Regression fix (2026-08-05): this used to be a hand-maintained copy of each provider's
 // `tier` field from build/config/provider_registry.json -- exactly the duplicated-constant class
 // this repo has been bitten by before (a registry change silently desyncs the copy). Load it from
 // the registry directly; "library" isn't a registry provider (it's the locally-authored asset
@@ -91,7 +91,7 @@ function loadTierByProvider() {
 }
 const TIER_BY_PROVIDER = loadTierByProvider();
 
-// DeepSeek sweep fix (2026-08-05): this previously counted EVERY asset ever recorded in
+// Regression fix (2026-08-05): this previously counted EVERY asset ever recorded in
 // history_manifest.json with no episode filter -- across more than one episode, totals/tier
 // percentages/evidence-share metrics silently mixed in every prior episode's assets. Scope to the
 // current episode's own media_plan.json beat ids, the same join evidenceShare() already

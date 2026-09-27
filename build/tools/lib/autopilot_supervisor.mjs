@@ -63,7 +63,7 @@ export function normalizeS15ExactPackageResult(raw) {
 // invoking the package is what makes an unauthorized resume a typed defer with zero worker calls;
 // the package-level guard remains the second independent check immediately before egress.
 export function s15CandidateReviewTransmissionEligibility({root = process.cwd(), episode} = {}) {
-  const providers = new Set(["alibaba", "gemini"]);
+  const providers = new Set(["gemini"]);
   try {
     const routing = readJson(path.join(root, "build", "config", "llm_routing.json"));
     for (const spec of Object.values(routing?.tasks || {})) {
@@ -1192,7 +1192,7 @@ export function nextProviderEligibleAt(root, {explicitAt = null, provider = null
     if (aggregate.length) return new Date(Math.max(...aggregate.map(row => Date.parse(row.eligibleAt)))).toISOString();
     // A child that exits provider-retryable without naming its provider cannot safely inherit
     // an arbitrary future per-model reset from the shared ledger. That observation may belong to
-    // a disabled lane (for example an exhausted Alibaba model) and would otherwise park the whole
+    // a disabled provider lane and would otherwise park the whole
     // episode for weeks. With no aggregate breaker, use the bounded safety delay and let the next
     // canonical preflight rediscover the currently relevant healthy route.
     if (!wanted) {
@@ -1716,8 +1716,8 @@ export function validateCreativeAuthorPolicy(policy = {}, root = process.cwd()) 
   const required = schema?.required || [];
   if (schema?.additionalProperties !== false || schema?.title !== "Supervisor creative-author routing policy" || required.some(key => !allowed.has(key))) throw new Error("creative-author policy schema is missing or malformed");
   const unknown = Object.keys(route || {}).filter(key => !allowed.has(key));
-  if (!route || route.schemaVersion !== 1 || route.adapter !== "llm-client" || route.implementationAdapter !== "codex-router" || route.failClosed !== true || route.cacheByInputHash !== true || !route.maxCallsPerEpisode || typeof route.maxCallsPerEpisode !== "object" || Array.isArray(route.maxCallsPerEpisode) || !Object.keys(route.maxCallsPerEpisode).length) {
-    throw new Error("SUPERVISOR_POLICY.json creativeAuthor must use task-configured allowlisted routes, codex-router implementation, caching, and fail-closed behavior");
+  if (!route || route.schemaVersion !== 1 || route.adapter !== "llm-client" || route.implementationAdapter !== "llm-client" || route.failClosed !== true || route.cacheByInputHash !== true || !route.maxCallsPerEpisode || typeof route.maxCallsPerEpisode !== "object" || Array.isArray(route.maxCallsPerEpisode) || !Object.keys(route.maxCallsPerEpisode).length) {
+    throw new Error("SUPERVISOR_POLICY.json creativeAuthor must use task-configured allowlisted llm-client routes, caching, and fail-closed behavior");
   }
   if (unknown.length || required.some(key => route[key] === undefined)) throw new Error(`creativeAuthor violates build/schemas/creative_author_policy.schema.json${unknown.length ? ` (unknown keys: ${unknown.join(", ")})` : " (required property missing)"}`);
   const llmRouting = json(path.join(root, policy.costPolicy || "build/config/llm_routing.json"));
@@ -1991,9 +1991,9 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
       reviewWorkspace: reviewer ? "isolated-packet" : "declared-artifacts-only",
       safeToParallelize: independentReview && !/lock|apply|merge|concat|final|advance|recovery/i.test(`${step.id} ${step.kind || ""}`),
       canonicalReducer: independentReview ? "supervisor" : null,
-      canonicalWriter: "local-luna-xhigh",
+      canonicalWriter: "codex-subscription-luna",
       specialistBoundary: "isolated-worktree-only",
-      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["astra-authorized-local-luna-xhigh", "dynamic-catalog-specialist"],
+      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "gpt-6-luna"] : ["authority-approved-gpt-6-luna", "dynamic-catalog-specialist"],
     },
     restrictions: [
       "Never commit.",
@@ -2026,10 +2026,10 @@ export function resolveReasoningModel(root, policy) {
     throw new Error(
       "normal autopilot reasoning may not select an above-ceiling model",
     );
-  if (policy.reasoningAdapter === "opencode-go") throw new Error("legacy OpenCode reasoning adapter is disabled; use the Codex Router local executor");
+  if (policy.reasoningAdapter === "opencode-go") throw new Error("legacy OpenCode reasoning adapter is disabled; use the Codex subscription adapter");
   if (typeof reasoning.codexModel !== "string" || !reasoning.codexModel.trim()) throw new Error("explicit cheap-tier Codex CLI model identifier is required");
   return {
-    adapter: policy.reasoningAdapter || "codex-router",
+    adapter: policy.reasoningAdapter || "codex-subscription",
     model: reasoning.codexModel,
     tier: "cheap",
     ceiling,
@@ -6412,8 +6412,8 @@ export class AutopilotSupervisor {
       catch (error) { return stepFail({ok: false, classification: "routing-policy-violation", error: error.message}); }
       if (step.owner === "implementation-lane") {
         const route = step.implementationRoute;
-        if (!route || route.adapter !== taskModel?.adapter || route.model !== taskModel?.model || route.adapter !== "codex-router" || route.model !== "gpt-5.6-luna")
-          return stepFail({ok: false, classification: "routing-policy-violation", error: `implementation-lane step ${step.id} must match the configured local Codex Router/Luna route`});
+        if (!route || route.adapter !== taskModel?.adapter || route.model !== taskModel?.model || route.adapter !== "codex-subscription" || route.model !== "gpt-6-luna")
+          return stepFail({ok: false, classification: "routing-policy-violation", error: `implementation-lane step ${step.id} must match the configured Codex subscription Luna route`});
       }
       const resolvedInputs = resolveWorkflowInputs(this.root, step.inputs || [], job.episode);
       const task = taskFor({...step, inputs: resolvedInputs}, stage, job, dir, taskModel, this.root);

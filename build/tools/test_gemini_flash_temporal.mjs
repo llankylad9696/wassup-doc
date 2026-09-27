@@ -11,6 +11,8 @@ import {recordProviderBackoff, providerBackoffSnapshot} from "./lib/provider_rat
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-flash-temporal-"));
 const testEpisode = `EP${"9".repeat(3)}`;
 fs.mkdirSync(path.join(root, "build", "runtime", "maintenance"), {recursive: true});
+fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+fs.copyFileSync(path.join(process.cwd(), "build", "config", "llm_routing.json"), path.join(root, "build", "config", "llm_routing.json"));
 assert.equal(geminiFlashTemporalLaneState(root, {episode: testEpisode}).qualified, false, "no qualification record must fail closed");
 const capabilityPath = path.join(root, GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE);
 fs.writeFileSync(capabilityPath, JSON.stringify({models: {[GEMINI_FLASH_TEMPORAL_MODEL]: {
@@ -134,6 +136,8 @@ const validTemporalText = JSON.stringify({frames: temporalFrames.map(frame => ({
 const noWindowRoot = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-flash-temporal-no-window-"));
 const noWindowEpisode = `EP${"8".repeat(3)}`;
 fs.mkdirSync(path.join(noWindowRoot, "build", "runtime", "maintenance"), {recursive: true});
+fs.mkdirSync(path.join(noWindowRoot, "build", "config"), {recursive: true});
+fs.copyFileSync(path.join(process.cwd(), "build", "config", "llm_routing.json"), path.join(noWindowRoot, "build", "config", "llm_routing.json"));
 fs.writeFileSync(path.join(noWindowRoot, GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE), JSON.stringify({models: {[GEMINI_FLASH_TEMPORAL_MODEL]: {
   status: "qualified",
   model: GEMINI_FLASH_TEMPORAL_MODEL,

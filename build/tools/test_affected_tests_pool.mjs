@@ -6,6 +6,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {runAffectedTests} from "./affected_tests.mjs";
+import {isSerialOnlyTest, testTimeoutMs} from "./lib/test_timeouts.mjs";
+
+assert.equal(isSerialOnlyTest("engine/tests/test_pipeline_e2e_fixture.mjs"), true, "the two-render fixture runs alone");
+assert.equal(testTimeoutMs("test_pipeline_e2e_fixture.mjs"), 360_000, "the fixture has a bounded six-minute timeout");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "affected-pool-"));
 const write = (relative, body) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, body); };

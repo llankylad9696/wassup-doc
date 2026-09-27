@@ -4,7 +4,7 @@
 # session restarted (lanes are launched detached for exactly that reason).
 # Usage: plan/tools/lane_resume.sh <name> <session-id> <prompt-file> <report.md> <log> [model] [net=0|1]
 set -u
-name="$1"; sid="$2"; prompt="$3"; report="$4"; log="$5"; model="${6:-gpt-5.6-luna}"; net="${7:-0}"
+name="$1"; sid="$2"; prompt="$3"; report="$4"; log="$5"; model="${6:-gpt-6-luna}"; net="${7:-0}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 extra=()

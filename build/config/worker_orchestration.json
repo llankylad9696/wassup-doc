@@ -14,9 +14,14 @@
   "cacheRoot": "build/runtime/worker_cache",
   "reviewPacketRoot": "build/runtime/review_packets",
   "director": {
-    "adapter": "codex-router",
-    "model": "gpt-5.6-luna",
-    "role": "astra-authorized-local-execution-coordinator",
+    "adapter": "codex-subscription",
+    "model": "gpt-6-luna",
+    "fallback": {
+      "adapter": "agent-space",
+      "model": "gpt-6-luna",
+      "condition": "codex-quota-exhausted"
+    },
+    "role": "supervisor-reasoning-worker",
     "canonicalWriter": true,
     "writesCanonicalCheckout": true,
     "directRepairDefault": true,
@@ -24,19 +29,31 @@
     "readOnly": false,
     "preferZeroCost": true,
     "preferredModels": [],
-    "delegatesTo": ["local-luna-xhigh-specialist", "dynamic-opencode-catalog-workers"],
-    "fallbackFamilies": ["mimo", "deepseek"],
+    "delegatesTo": [
+      "gpt-6-luna-specialist",
+      "dynamic-opencode-catalog-workers"
+    ],
+    "fallbackFamilies": [
+      "mimo"
+    ],
     "freeModelDiscovery": {
       "enabled": true,
       "catalogOnly": true,
       "allowAsEngineeringSpecialists": true,
       "allowPaidCatalogModels": false,
       "allowIncludedSubscriptionModels": true,
-      "excludedModels": ["opencode-go/muse-spark-1.2-contributor", "opencode-go/ox-alpha-free"],
+      "excludedModels": [
+        "opencode-go/muse-spark-1.2-contributor",
+        "opencode-go/ox-alpha-free"
+      ],
       "requiresFocusedQualification": true,
       "selectionRule": "zero-cost-or-explicit-included-catalog-entry-plus-capability-and-health"
     },
-    "uses": ["architecture-diagnosis", "regression-planning", "work-order-planning"]
+    "uses": [
+      "architecture-diagnosis",
+      "regression-planning",
+      "work-order-planning"
+    ]
   },
   "routingContract": {
     "schemaVersion": 1,
@@ -53,18 +70,30 @@
       "activation": "typed-astra-unavailable-only",
       "sameBuild1Scope": true,
       "sameAuthorityCapabilitiesAs": "gpt-6-astra",
-      "authorityCapabilities": ["architecture", "engineering", "orchestration", "policy", "work-order-authorization", "full-overhaul-scope"],
+      "authorityCapabilities": [
+        "architecture",
+        "engineering",
+        "orchestration",
+        "policy",
+        "work-order-authorization",
+        "full-overhaul-scope"
+      ],
       "auditOnly": false,
-      "exclusiveWith": ["gpt-6-astra"],
+      "exclusiveWith": [
+        "gpt-6-astra"
+      ],
       "requiresAuthorityMode": "opus-fallback",
       "returnToPrimaryOnAttestedAstra": true
     },
     "localLuna": {
-      "model": "gpt-5.6-luna",
-      "adapter": "codex-router",
-      "baseUrl": "http://127.0.0.1:4202",
-      "forbidProviders": ["agent-space"],
-      "reasoningEffort": "xhigh"
+      "model": "gpt-6-luna",
+      "primaryAdapter": "codex-subscription",
+      "fallback": {
+        "adapter": "agent-space",
+        "model": "gpt-6-luna",
+        "condition": "codex-quota-exhausted"
+      },
+      "reasoningEffort": "high"
     }
   },
   "workOrders": {
@@ -83,12 +112,36 @@
     ]
   },
   "classes": {
-    "bulk-cheap": {"rank": 10, "maxConcurrent": 3, "resourceClass": "cheap-llm-text"},
-    "stronger-cheap": {"rank": 20, "maxConcurrent": 2, "resourceClass": "cheap-llm-text"},
-    "luna": {"rank": 5, "maxConcurrent": 2, "resourceClass": "cheap-llm-text"},
-    "local-vision-light": {"rank": 15, "maxConcurrent": 2, "resourceClass": "local-cpu-vision"},
-    "local-vision-gpu": {"rank": 16, "maxConcurrent": 1, "resourceClass": "local-intel-gpu-vision"},
-    "local-vlm": {"rank": 17, "maxConcurrent": 1, "resourceClass": "local-vlm"}
+    "bulk-cheap": {
+      "rank": 10,
+      "maxConcurrent": 3,
+      "resourceClass": "cheap-llm-text"
+    },
+    "stronger-cheap": {
+      "rank": 20,
+      "maxConcurrent": 2,
+      "resourceClass": "cheap-llm-text"
+    },
+    "luna": {
+      "rank": 5,
+      "maxConcurrent": 2,
+      "resourceClass": "cheap-llm-text"
+    },
+    "local-vision-light": {
+      "rank": 15,
+      "maxConcurrent": 2,
+      "resourceClass": "local-cpu-vision"
+    },
+    "local-vision-gpu": {
+      "rank": 16,
+      "maxConcurrent": 1,
+      "resourceClass": "local-intel-gpu-vision"
+    },
+    "local-vlm": {
+      "rank": 17,
+      "maxConcurrent": 1,
+      "resourceClass": "local-vlm"
+    }
   },
   "routing": {
     "dynamicPool": {
@@ -99,40 +152,117 @@
       "allowZeroCost": true,
       "allowIncludedSubscription": true,
       "allowPaidCatalogModels": false,
-      "excludedModels": ["opencode-go/muse-spark-1.2-contributor", "opencode-go/ox-alpha-free"],
+      "excludedModels": [
+        "opencode-go/muse-spark-1.2-contributor",
+        "opencode-go/ox-alpha-free"
+      ],
       "specialistsMustUseIsolatedWorktree": true,
       "contractFailureThreshold": 3
     },
-    "excludedModels": ["opencode-go/muse-spark-1.2-contributor", "opencode-go/ox-alpha-free"],
-    "defaultBulkFamilies": ["mimo", "deepseek"],
-    "localOnlyFamilies": ["luna"],
-    "strongerFamilies": ["mimo", "kimi", "deepseek"],
+    "excludedModels": [
+      "opencode-go/muse-spark-1.2-contributor",
+      "opencode-go/ox-alpha-free"
+    ],
+    "defaultBulkFamilies": [
+      "mimo"
+    ],
+    "localOnlyFamilies": [
+      "luna"
+    ],
+    "deprecatedModelPrefixes": [
+      "deepseek-",
+      "qwen"
+    ],
+    "strongerFamilies": [
+      "mimo",
+      "kimi"
+    ],
     "highRiskIndependentWorkers": 2,
     "maxEscalations": 1,
     "failureCooldownSeconds": 300,
     "fallbackBackoffBaseMs": 1000,
     "fallbackBackoffMaxMs": 120000,
     "fallbackMaxAttempts": 5,
-    "bulkCheapMaxCombinedUsdPerMillion": 1.0,
+    "bulkCheapMaxCombinedUsdPerMillion": 1,
     "strongerCheapMaxCombinedUsdPerMillion": 5,
-    "legacyCheapModelPatterns": ["deepseek-v4-flash", "mimo-v2"],
-    "maxParallelByResource": {"cpu-light": 4, "network-retrieval": 3, "cheap-llm-text": 4, "image-triage": 2, "image-generation": 1, "heavy-ffmpeg-render": 1, "premium-model": 1, "local-cpu-vision": 2, "local-intel-gpu-vision": 1, "local-vlm": 1},
+    "legacyCheapModelPatterns": [
+      "mimo-v2"
+    ],
+    "maxParallelByResource": {
+      "cpu-light": 4,
+      "network-retrieval": 3,
+      "cheap-llm-text": 4,
+      "image-triage": 2,
+      "image-generation": 1,
+      "heavy-ffmpeg-render": 1,
+      "premium-model": 1,
+      "local-cpu-vision": 2,
+      "local-intel-gpu-vision": 1,
+      "local-vlm": 1
+    },
     "humanEscalation": {
       "automatic": false,
-      "models": ["gpt-5.6-sol"],
+      "models": [
+        "gpt-5.6-sol"
+      ],
       "requireUserPause": true,
       "monitoringForbidden": true,
       "reasonRequired": true
     }
   },
   "taskTypes": {
-    "deterministic": {"deterministicFirst": true, "parallel": false},
-    "text-review": {"deterministicFirst": true, "parallel": true},
-    "media-review": {"deterministicFirst": true, "parallel": true, "resourceClass": "cheap-llm-text"},
-    "qa-packet": {"deterministicFirst": true, "parallel": true, "resourceClass": "cheap-llm-text"},
-    "transparent-image-generation": {"deterministicFirst": true, "parallel": false, "resourceClass": "image-generation", "requiresCapabilities": ["image-generation", "transparent-alpha"]},
-    "image-triage": {"deterministicFirst": true, "parallel": true, "resourceClass": "image-triage", "requiresCapabilities": ["text", "image"]},
-    "local-vision-perception": {"deterministicFirst": true, "parallel": true, "resourceClass": "local-cpu-vision", "requiresCapabilities": ["localVision"]},
-    "local-video-review": {"deterministicFirst": true, "parallel": false, "resourceClass": "local-vlm", "requiresCapabilities": ["local-video-review", "s15-schema"]}
+    "deterministic": {
+      "deterministicFirst": true,
+      "parallel": false
+    },
+    "text-review": {
+      "deterministicFirst": true,
+      "parallel": true
+    },
+    "media-review": {
+      "deterministicFirst": true,
+      "parallel": true,
+      "resourceClass": "cheap-llm-text"
+    },
+    "qa-packet": {
+      "deterministicFirst": true,
+      "parallel": true,
+      "resourceClass": "cheap-llm-text"
+    },
+    "transparent-image-generation": {
+      "deterministicFirst": true,
+      "parallel": false,
+      "resourceClass": "image-generation",
+      "requiresCapabilities": [
+        "image-generation",
+        "transparent-alpha"
+      ]
+    },
+    "image-triage": {
+      "deterministicFirst": true,
+      "parallel": true,
+      "resourceClass": "image-triage",
+      "requiresCapabilities": [
+        "text",
+        "image"
+      ]
+    },
+    "local-vision-perception": {
+      "deterministicFirst": true,
+      "parallel": true,
+      "resourceClass": "local-cpu-vision",
+      "requiresCapabilities": [
+        "localVision"
+      ]
+    },
+    "local-video-review": {
+      "deterministicFirst": true,
+      "parallel": false,
+      "resourceClass": "local-vlm",
+      "requiresCapabilities": [
+        "local-video-review",
+        "s15-schema"
+      ]
+    }
   }
 }

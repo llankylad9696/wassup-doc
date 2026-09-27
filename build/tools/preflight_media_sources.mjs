@@ -147,8 +147,6 @@ const probes={
   brandfetch:async()=>{const body=await j("https://api.brandfetch.io/v2/brands/domain/brandfetch.com",{headers:bearer(credential(env,"BRANDFETCH_API_KEY"))});assert(body&&typeof body==="object"&&body.domain&&Array.isArray(body.logos),"missing domain or logos[]");return "brand object+logos[]";},
   klipy:async()=>{const body=await j(asUrl("https://api.klipy.com/v2/search",{q:"history",key:credential(env,"KLIPY_API_KEY"),client_key:"tqp-hyper",limit:1,contentfilter:"high"}));assert(Array.isArray(body.results)&&("next" in body),"missing Tenor-compatible results[] or next");return "results[]+next";},
   ai33:async()=>{const body=await j("https://api.ai33.pro/v1/health-check",{headers:{"xi-api-key":credential(env,"AI33_API_KEY"),accept:"application/json"}});assert(body&&typeof body==="object"&&(body.success===true||body.status||body.message),"unexpected health-check object");return "health object";},
-  // Cheap probes -- both list available models rather than making a billed completion call.
-  deepseek:async()=>{const body=await j("https://api.deepseek.com/models",{headers:{authorization:`Bearer ${credential(env,"DEEPSEEK_API_KEY")}`,accept:"application/json"}});assert(Array.isArray(body?.data)&&body.data.some(m=>m.id==="deepseek-v4-flash"),"deepseek-v4-flash missing from /models list");return "models list";},
   // x-goog-api-key, NOT Authorization: Bearer -- verified live 2026-07-26 (Bearer returns 401).
   gemini:async()=>{const body=await j("https://generativelanguage.googleapis.com/v1beta/models?pageSize=5",{headers:{"x-goog-api-key":credential(env,"GEMINI_API_KEY"),accept:"application/json"}});assert(Array.isArray(body?.models)&&body.models.length>0,"gemini models list empty or missing");return "models list";},
   // A REAL probe of the fixture adapter, not a stub that returns true. It runs an actual search
@@ -193,7 +191,7 @@ if(fixtureRun&&!scoped){
   if(!enabled.length)throw new Error(`fixture episode ${EPISODE} but provider ${FIXTURE_PROVIDER_ID} is not in the registry -- a fixture run has no provider to source from`);
   console.log(`FIXTURE EPISODE ${EPISODE}: probing ${FIXTURE_PROVIDER_ID} only; the real providers are not contacted because this run will not source from them.`);
 }
-for(const provider of registry.providers.filter(p=>p.enabled===false&&p.status))console.log(`PENDING ${provider.name.padEnd(27)} status=${provider.status}; excluded from required probes and sourcing until explicitly enabled after key/live validation`);
+for(const provider of registry.providers.filter(p=>p.enabled===false&&p.status))console.log(`PENDING ${provider.name.padEnd(27)} status=${provider.status}; excluded from required probes and sourcing under the current provider policy`);
 // A failed/restarted preflight may have deleted the old acquisition stamp after the candidate
 // batch was already written.  If that exact current batch still clears every comparison floor,
 // it is sufficient evidence for census without pretending any provider was live-probed.  This
@@ -219,7 +217,8 @@ if(!enabled.length)throw new Error("MEDIA SOURCE PREFLIGHT FAIL: no enabled requ
 const probeOne=async(provider)=>{
   const missing=(provider.keys||[]).filter(key=>!present(key));
   let probe={ok:false,shape:null,error:null};
-  if(!contracts.providers[provider.id]&&!['logo-dev','brandfetch','klipy'].includes(provider.id))probe.error="missing provider_contracts entry";
+  if(/^provider-deprecated:/i.test(String(provider.status||"")))probe.error=`provider-deprecated: ${provider.id} routes cannot be probed or transmitted`;
+  else if(!contracts.providers[provider.id]&&!['logo-dev','brandfetch','klipy'].includes(provider.id))probe.error="missing provider_contracts entry";
   else if(missing.length)probe.error=`missing credentials: ${missing.join(",")}`;
   else if(keysOnly)probe={ok:true,shape:"not-probed",error:null};
   else if(!probes[provider.id])probe.error="enabled required provider has no live probe adapter";

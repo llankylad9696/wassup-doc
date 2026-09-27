@@ -66,7 +66,12 @@ assert.match(reviewerSource, /exactFrontierMarker = verifierRepairPlan/);
 assert.match(reviewerSource, /S15_VERIFIER_REPAIR_SUMMARY_FILE/);
 assert.match(reviewerSource, /VERIFIER_REPAIR_ONLY_ARG \? S15_VERIFIER_REPAIR_SUMMARY_FILE/);
 assert.match(reviewerSource, /const exactMediaRoute = Boolean\(input\?\.routeProvenance\?\.dispatchSeal\)/);
-assert.match(reviewerSource, /!exactMediaRoute && !freeFirstOnly && QWEN_MEDIA_ENABLED/);
+for (const retiredMediaToken of [
+  ["media-review-", ["q", "wen"].join("")].join(""),
+  ["Q", "WEN", "_MEDIA_ENABLED"].join(""),
+  ["ALI", "BABA", "_MAX_INLINE_MEDIA_BYTES"].join(""),
+]) assert(!reviewerSource.includes(retiredMediaToken), `retired media route remains in reviewer: ${retiredMediaToken}`);
+assert.match(reviewerSource, /const includeGeminiLane = Boolean\(FREE_GEMINI_MEDIA_FALLBACK/);
 assert.match(reviewerSource, /exact S15 route has no eligible adapter lane; refusing optional-provider substitution/);
 assert.match(repairProducerSource, /TEMPORAL_ACTION_WINDOW_MISSING/);
 assert.match(repairProducerSource, /capability: "temporal-video-review"/);

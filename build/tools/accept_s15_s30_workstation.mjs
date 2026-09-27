@@ -165,7 +165,7 @@ function statusPath(line) {
   return value.replace(/^"|"$/g, "").replaceAll("\\", "/");
 }
 
-const protectedPath = relative => /^(?:build\/tools\/|build\/config\/|build\/gate_manifest\.json$|build\/pipeline\.contract\.mjs$|production\/EXECUTION_MAP\.json$|package(?:-lock)?\.json$|\.github\/|AGENTS\.md$|CLAUDE\.md$|HANDOVER_README\.md$|PRODUCTION_[^/]+\.md$|S15_S30_RELEASE_QUALIFICATION\.md$|CODEX_HANDOVER_S15_S30\.md$|WORKSTATION_ACCEPTANCE_S15_S30\.ps1$|HANDOVER_README_S15_S30_APPENDIX\.md$)/.test(relative);
+const protectedPath = relative => /^(?:build\/tools\/|build\/config\/|build\/gate_manifest\.json$|build\/pipeline\.contract\.mjs$|production\/EXECUTION_MAP\.json$|package(?:-lock)?\.json$|\.github\/|AGENTS\.md$|CLAUDE\.md$|PRODUCTION_[^/]+\.md$|S15_S30_RELEASE_QUALIFICATION\.md$|WORKSTATION_ACCEPTANCE_S15_S30\.ps1$)/.test(relative);
 const protectedChanges = () => gitStatus().filter(row => protectedPath(statusPath(row)));
 
 function qualifyRelease() {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "automatic": true,
-  "controllerOrder": ["gpt-5.4-mini", "gpt-5.6-luna", "gpt-5.6-terra"],
+  "controllerOrder": ["gpt-5.4-mini", "gpt-6-luna"],
   "forbiddenAutomaticControllers": ["gpt-5.6-sol"],
   "route": "codex-in-house",
   "requiresPersistentThread": true,

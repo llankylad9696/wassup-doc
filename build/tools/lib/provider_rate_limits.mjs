@@ -49,7 +49,7 @@ const isBackoffObservation = row => BACKOFF_CLASSES.has(String(row?.classificati
   [429, 403].includes(Number(row?.status || 0));
 // A free-quota exhaustion is model-specific evidence. It must suppress that exact model, but
 // must never be counted toward the sibling-model cluster that creates a wildcard provider hold:
-// independent Qwen models can exhaust independently and healthy lanes must remain usable.
+// independent model buckets can exhaust independently and healthy lanes must remain usable.
 const contributesToProviderCluster = row => isBackoffObservation(row) &&
   String(row?.classification || "").toLowerCase() !== "quota-window-exhausted";
 

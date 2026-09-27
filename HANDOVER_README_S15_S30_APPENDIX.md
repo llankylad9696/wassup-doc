@@ -1,10 +1,3 @@
-# S15-S30 handover appendix
+# Archived document
 
-This appendix records the current channel-neutral handover location. Use
-[`CODEX_HANDOVER_S15_S30.md`](CODEX_HANDOVER_S15_S30.md) for production ownership and
-[`S15_S30_RELEASE_QUALIFICATION.md`](S15_S30_RELEASE_QUALIFICATION.md) for repository fixtures.
-
-The former appendix described one episode's paid-review continuation and evidence transfer. Those
-episode-specific routes have been retired. Current operation uses the persistent supervisor,
-current hash-bound S15 evidence, typed bounded recovery, and the normal S28-S30 verification and
-delivery contracts.
+The historical text was moved to [archive/docs/2026-09-27/HANDOVER_README_S15_S30_APPENDIX.md](archive/docs/2026-09-27/HANDOVER_README_S15_S30_APPENDIX.md). Current guidance: PRODUCTION_EXECUTION_BLUEPRINT.md and AGENTS.md. Historical content is retained for audit and is not current policy.

@@ -76,7 +76,7 @@ Reply with ONLY a JSON object:
   console.log(`llm_draft_text: wrote DRAFT ${path.relative(ROOT, outFile)} (cost $${result.costUsd.toFixed(6)}). Claude owns the final metadata file per CLAUDE.md -- pick, revise, and author for real.`);
 };
 
-// A single pass proved too conservative in testing: DeepSeek trimmed a real 6219-char doc to only
+// A single pass proved too conservative in testing: the draft worker trimmed a real 6219-char doc to only
 // 5313 against a 3000 target (14% off, not the ~50% cut asked for). One instruction is not a
 // budget -- iterate with the actual overshoot named explicitly, and stop only once within
 // tolerance or after a bounded number of tries (never loop forever on a stubborn model).

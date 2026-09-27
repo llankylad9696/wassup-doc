@@ -10,6 +10,9 @@ import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
 
 const ROOT=process.cwd(),read=relative=>fs.readFileSync(path.join(ROOT,relative),"utf8");
+const retiredProviderIds=[["deep","seek"].join(""),["ali","baba"].join("")];
+const retiredRouteTerms=[...retiredProviderIds,["q","wen"].join("")];
+const retiredModelPrefixes=[["deep","seek-"].join(""),["q","wen"].join("")];
 assert(/import\s*\{[^}]*\breadJson\b[^}]*\}\s*from\s*["']\.\/lib\/files\.mjs/.test(read("build/tools/stage_runner.mjs")), "stage_runner recovery evidence must use the shared BOM-tolerant JSON reader");
 assert(!/JSON\.parse\(fs\.readFileSync/.test(read("build/tools/stage_runner.mjs")), "stage_runner must not keep a private JSON parser on a canonical route");
 for (const reviewer of ["llm_review_media.mjs", "llm_review_generated_media.mjs", "llm_review_frames.mjs"]) {
@@ -84,13 +87,13 @@ assert(/validateDelegatedValidationEvidence\(approval\.validationEvidence/.test(
 assert(/--validation-evidence/.test(productionModeSource)&&/agent === "agent" && !validationEvidence/.test(productionModeSource)&&/validationEvidence, episode/.test(productionModeSource),"agent gate re-pins must receive repository-local commit-bound validation evidence");
 for(const autonomousControl of ["build/config/autonomous_recovery.json","build/tools/wassupdoc_autonomous.mjs","build/tools/test_wassupdoc_autonomous.mjs","build/tools/lib/ox_engineering_writer.mjs","build/tools/test_ox_engineering_writer.mjs"])assert(GATE_FILES_HARDCODED.includes(autonomousControl),`${autonomousControl} controls autonomous recovery and must be HARDCODED`);
 const autonomousPolicy=JSON.parse(read("build/config/autonomous_recovery.json")),autonomousSource=read("build/tools/wassupdoc_autonomous.mjs");
-assert.equal(autonomousPolicy.schemaVersion,1);assert.equal(autonomousPolicy.stateFile,"build/runtime/autonomous_recovery.json");assert.equal(autonomousPolicy.canary?.stopBefore,"P7");assert.equal(autonomousPolicy.canary?.maxPhases,6);assert.equal(autonomousPolicy.repair?.primaryModel,"gpt-5.6-luna");assert.equal(autonomousPolicy.repair?.primaryWriter,"canonical-checkout");assert.deepEqual(autonomousPolicy.repair?.models,["gpt-5.6-luna","gpt-5.6-terra"]);assert(!JSON.stringify(autonomousPolicy).includes("gpt-5.6-sol"),"autonomous recovery policy must never select Sol");
+assert.equal(autonomousPolicy.schemaVersion,1);assert.equal(autonomousPolicy.stateFile,"build/runtime/autonomous_recovery.json");assert.equal(autonomousPolicy.canary?.stopBefore,"P7");assert.equal(autonomousPolicy.canary?.maxPhases,6);assert.equal(autonomousPolicy.repair?.primaryModel,"gpt-6-luna");assert.equal(autonomousPolicy.repair?.primaryWriter,"canonical-checkout");assert.deepEqual(autonomousPolicy.repair?.models,["gpt-6-luna"]);assert(!JSON.stringify(autonomousPolicy).includes("gpt-6-sol"),"autonomous recovery policy must never select Sol");
 assert(/pathToFileURL\(path\.resolve\(process\.argv\[1\]\)\)\.href\s*===\s*import\.meta\.url/.test(autonomousSource),"autonomous CLI must use Windows-safe file URL main-module detection");assert(!/new URL\(import\.meta\.url\)\.pathname/.test(autonomousSource),"autonomous CLI may not use URL pathname main-module detection");assert(/validateControllerRequest\(episode\)/.test(autonomousSource)&&/EP900 is not an allowed live canary/.test(autonomousSource),"EP900 reserved-canary refusal is missing");assert(/stopBefore:STOP_BEFORE,maxPhases:MAX_CANARY_PHASES/.test(autonomousSource),"autonomous controller must hard-bind the P7/six-phase canary limits");assert(/refuses inherited PRODUCTION_AGENT=user/.test(autonomousSource)&&!/PRODUCTION_AGENT\s*=\s*["']user/.test(autonomousSource),"autonomous controller must refuse and never mint user authority");
 const activeLeasePredicate=autonomousSource.match(/const activeLease = boundary => ([^;]+);/)?.[1]||"";
 assert(/boundary\?\.activeLease/.test(activeLeasePredicate)&&/boundary\?\.lease\?\.active/.test(activeLeasePredicate)&&/boundary\?\.boundary\?\.state === "RUNNING"/.test(activeLeasePredicate)&&/boundary\?\.state === "RUNNING"/.test(activeLeasePredicate),"autonomous controller must preserve every explicit/computed active-lease signal");
 assert(!/leaseOwner/.test(activeLeasePredicate),"raw lease-owner metadata must not establish lease liveness");
 assert(/createReasoningAdapter/.test(autonomousSource)&&/reasoningAdapter:createReasoningAdapter\(\{root\}\)/.test(autonomousSource)&&/supervisor \|\| createAutonomousSupervisor\(\{root\}\)/.test(autonomousSource),"autonomous controller must wire the declared production reasoning adapter into the live supervisor");
-assert(/deterministic-opencode-diagnosis/.test(autonomousSource),"engineering repair must begin with deterministic/OpenCode diagnosis");
+assert(/codex-subscription-diagnosis/.test(autonomousSource),"engineering repair must use the configured Codex subscription diagnosis route");
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/assemblyai_language.mjs"),"AssemblyAI locale boundary must be HARDCODED");
 assert(read("build/tools/transcribe_aai.mjs").includes('from "./lib/assemblyai_language.mjs"'),"transcriber must use the protected shared locale boundary");
 for(const providerRatePolicy of ["build/config/provider_rate_limits.json","build/tools/lib/provider_rate_limits.mjs","build/tools/test_provider_rate_limits.mjs"])assert(GATE_FILES_HARDCODED.includes(providerRatePolicy),`${providerRatePolicy} provider-rate policy/proof must be HARDCODED`);
@@ -117,13 +120,14 @@ assert(GATE_FILES_AUTO.includes("build/tools/lib/s15_provider_dispatch_boundary.
 for(const [name,source] of [["model_worker_pool",workerPoolSource],["opencode_worker_executor",workerExecutorSource],["episode_diagnosis_bridge",workerBridgeSource]])assert(!/spawnSync\(\s*["']opencode|OPENCODE_EXECUTABLE/.test(source),`${name} restored the accidental local OpenCode CLI dependency`);
 assert.equal(workerPolicy.discovery?.apiBaseUrl,"https://opencode.ai/zen/go/v1","OpenCode Go worker discovery must use the approved direct API base");
 assert.equal(workerPolicy.discovery?.metadataUrl,"https://models.dev/api.json","OpenCode Go cost/capability metadata must remain refreshable rather than hard-coded per model");
-assert.equal(workerPolicy.director?.adapter,"codex-router","the active Build-1 director must use the Codex Router execution host");
-assert.equal(workerPolicy.director?.model,"gpt-5.6-luna","the active Build-1 director must use local Luna-xhigh");
+assert.equal(workerPolicy.director?.adapter,"codex-subscription","the primary Luna worker must use the Codex subscription");
+assert.equal(workerPolicy.director?.model,"gpt-6-luna","the primary worker must use the current Codex Luna model");
+assert.deepEqual(workerPolicy.director?.fallback,{adapter:"agent-space",model:"gpt-6-luna",condition:"codex-quota-exhausted"},"Agent.Space must remain a quota-gated Luna fallback");
 assert.equal(workerPolicy.director?.canonicalWriter,true,"local Luna must remain the canonical integrating engineering writer");
 assert.equal(workerPolicy.director?.writesCanonicalCheckout,true,"the local execution host must own canonical checkout through the guarded writer");
 assert.equal(workerPolicy.director?.directRepairDefault,true,"ordinary engineering repairs must default to the Astra-authorized local executor");
 assert.equal(workerPolicy.director?.readOnly,false,"the active execution coordinator must not be frozen into a read-only role");
-assert.deepEqual(workerPolicy.director?.delegatesTo,["local-luna-xhigh-specialist","dynamic-opencode-catalog-workers"],"local Luna must be first while optional catalog specialists remain isolated");
+assert.deepEqual(workerPolicy.director?.delegatesTo,["gpt-6-luna-specialist","dynamic-opencode-catalog-workers"],"Codex Luna must be first while optional catalog specialists remain isolated");
 assert.equal(workerPolicy.routingContract?.schemaVersion,1,"model routing contract schema must be explicit");
 assert.deepEqual(workerPolicy.routingContract?.authority,{model:"gpt-6-astra",provider:"agent-space",baseUrl:"https://api.agent.space/v1"},"Astra authority must remain on the direct Agent.Space route");
 assert.equal(workerPolicy.routingContract?.fallbackAuthority?.model,"claude-opus-5-5","Opus fallback must name the attested Opus model");
@@ -134,11 +138,10 @@ assert.deepEqual(workerPolicy.routingContract?.fallbackAuthority?.authorityCapab
 assert.equal(workerPolicy.routingContract?.fallbackAuthority?.auditOnly,false,"attested Opus fallback must not be audit-only");
 assert.deepEqual(workerPolicy.routingContract?.fallbackAuthority?.exclusiveWith,["gpt-6-astra"],"Astra and Opus must never be concurrent authorities");
 assert.equal(workerPolicy.routingContract?.fallbackAuthority?.requiresAuthorityMode,"opus-fallback","Opus fallback must require the typed opus-fallback authority mode");
-assert.equal(workerPolicy.routingContract?.localLuna?.model,"gpt-5.6-luna","local Luna route must name the exact model");
-assert.equal(workerPolicy.routingContract?.localLuna?.adapter,"codex-router","local Luna must use the Codex Router adapter");
-assert.equal(workerPolicy.routingContract?.localLuna?.baseUrl,"http://127.0.0.1:4202","local Luna must bind to the loopback router");
-assert.deepEqual(workerPolicy.routingContract?.localLuna?.forbidProviders,["agent-space"],"local Luna must fail closed against Agent.Space dispatch");
-assert.equal(workerPolicy.routingContract?.localLuna?.reasoningEffort,"xhigh","local Luna reasoning effort must remain explicit");
+assert.equal(workerPolicy.routingContract?.localLuna?.model,"gpt-6-luna","Codex Luna route must name the exact model");
+assert.equal(workerPolicy.routingContract?.localLuna?.primaryAdapter,"codex-subscription","Codex subscription must be the first Luna adapter");
+assert.deepEqual(workerPolicy.routingContract?.localLuna?.fallback,{adapter:"agent-space",model:"gpt-6-luna",condition:"codex-quota-exhausted"},"Agent.Space may carry Luna only after Codex quota exhaustion");
+assert.equal(workerPolicy.routingContract?.localLuna?.reasoningEffort,"high","Luna reasoning effort must remain explicit");
 assert(!JSON.stringify({adapter:workerPolicy.director?.adapter,model:workerPolicy.director?.model,preferredModels:workerPolicy.director?.preferredModels,delegatesTo:workerPolicy.director?.delegatesTo}).includes("ox-alpha-free"),"deprecated Ox must not remain an active director selection");
 assert(workerPolicy.routing?.excludedModels?.includes("opencode-go/ox-alpha-free"),"deprecated Ox must be explicitly excluded from optional catalog selection");
 assert(/requireActiveBuildDelegation/.test(read("build/tools/lib/ox_engineering_writer.mjs"))&&/protected-engineering-repair/.test(read("build/tools/lib/ox_engineering_writer.mjs"))&&/runtime state/.test(read("build/tools/lib/ox_engineering_writer.mjs")),"Ox writer must enforce delegated engineering authority and runtime immutability");
@@ -161,7 +164,7 @@ assert(/openCodeImageContent/.test(workerExecutorSource)&&/image_url/.test(worke
 assert.equal(workerPolicy.taskTypes?.["image-triage"]?.resourceClass,"image-triage","image triage must have a bounded resource pool separate from text workers");
 assert.deepEqual(workerPolicy.routing?.localOnlyFamilies,["luna"],"Luna must remain explicitly local-subscription-only");
 const routingSource=read("build/tools/autopilot.mjs");
-assert(/isLunaModel/.test(routingSource)&&/model_provider="codex-router"/.test(routingSource),"the local reasoning adapter must force Luna through the Codex Router");
+assert(/isLunaModel/.test(routingSource)&&/model_provider="openai"/.test(routingSource)&&!routingSource.includes("codex"+"RouterUp"),"the local reasoning adapter must pin the direct Codex subscription without probing a retired route");
 assert(/routing-policy-violation/.test(routingSource)&&/isAstraModel/.test(routingSource),"the local reasoning adapter must reject Astra model dispatch");
 const autoJudges=GATE_FILES_AUTO.filter(relative=>/(?:^|\/)(?:audit_|verify_|validate_|final_acceptance|reset_episode|run_episode|stage_|gate_integrity)/.test(relative));
 assert.deepEqual(autoJudges,[],`trust-bearing judges/orchestrators remain AUTO: ${autoJudges.join(", ")}`);
@@ -367,7 +370,7 @@ for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
 // model -- runLlmTask() in llm_client.mjs resolves provider/model purely from a task name, so if
 // this config is wrong, every caller is wrong the same way. These assertions are the mechanical
 // backstop the plan called for: each one was hand-verified to actually fire against deliberately
-// broken input (a fake requiresVision-but-deepseek task, a fake mayAccept:true triage task, a
+// broken input (a fake multimodal-but-retired-provider task, a fake mayAccept:true triage task, a
 // zeroed ceiling) before being trusted here, per the plan's own verification requirement.
 const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
 const KNOWN_PROVIDERS=new Set(["gemini","claude-local","agent-space"]);
@@ -376,7 +379,7 @@ const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
 for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
   assert(KNOWN_PROVIDERS.has(spec.provider),`llm_routing.json task "${taskName}" names an unknown provider "${spec.provider}"`);
   assert(typeof spec.model==="string"&&spec.model.length>0,`llm_routing.json task "${taskName}" has no model`);
-  assert(!["deepseek","alibaba","qwen"].some(term=>JSON.stringify(spec).toLowerCase().includes(term)),`task "${taskName}" references a deprecated provider/model`);
+  assert(!retiredRouteTerms.some(term=>JSON.stringify(spec).toLowerCase().includes(term)),`task "${taskName}" references a deprecated provider/model`);
   if(spec.requiresVision||spec.requiresAudio){
     assert(multimodalModels.has(spec.model),`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but "${spec.model}" is not in multimodalModels[]`);
   }
@@ -386,7 +389,7 @@ const perEpisodeCeiling=Number(llmRouting.ceilings?.perEpisodeUsd);
 assert(Number.isFinite(perEpisodeCeiling)&&perEpisodeCeiling>0,"llm_routing.json ceilings.perEpisodeUsd must exist and be > 0, or LLM spend has no backstop");
 const geminiFallback=Array.isArray(llmRouting.geminiModelFallback)?llmRouting.geminiModelFallback:[];
 assert(/^gemini-3\.5-flash-lite$/.test(String(geminiFallback[0]||""))&&/^gemini-3\.1-flash-lite$/.test(String(geminiFallback[1]||"")),"Gemini fallback must start with the high-RPD Lite models; low-RPD flagship models are reserved for explicit quality routes");
-assert.equal(llmRouting.tasks?.["media-review"]?.provider,"gemini","default media-review remains on the established free Gemini/Gemma route for episodes without Qwen authorization");
+assert.equal(llmRouting.tasks?.["media-review"]?.provider,"gemini","default media-review remains on the configured supported Gemini/Gemma route");
 for(const taskName of ["narration-review","owned-library-review","music-review","sfx-review"]){assert.equal(llmRouting.tasks?.[taskName]?.model,"gemini-3.5-flash-lite",`${taskName} must start on the high-RPD Lite route; regular Flash is emergency fallback only`);}
 assert.equal(llmRouting.tasks?.["semantic-frame-review"]?.model,"gemma-4-31b-it","semantic frame audit must start on the high-quota Gemma vision route");
 for (const [task, provider, model] of [["script-draft","claude-local","claude-opus-5-5"],["script-revise","claude-local","claude-opus-5-5"],["storyboard-revision-draft","claude-local","claude-opus-5-5"],["storyboard-review-draft","claude-local","claude-opus-5-5"],["youtube-metadata-draft","claude-local","claude-opus-5-5"],["doc-consolidation-draft","claude-local","claude-opus-5-5"],["script-critique","agent-space","gpt-6-astra"]]) { assert.equal(llmRouting.tasks?.[task]?.provider,provider,`${task} provider drifted`); assert.equal(llmRouting.tasks?.[task]?.model,model,`${task} model drifted`); }
@@ -431,9 +434,9 @@ assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(ll
 assert(/await recordCall\(root, model, keyIndex/.test(llmClientSrc),"Gemini usage must be persisted before releasing its in-flight reservation");
 assert(/recordLimitObservation\(root/.test(llmClientSrc)&&/recordCooldown/.test(llmClientSrc),"Gemini model cooldown must survive a supervisor restart in the shared quota state");
 assert(/quotaBucketId/.test(llmClientSrc)&&/bindLegacyKeyBuckets/.test(llmClientSrc),"Gemini quota accounting must bind usage to explicit shared-project or independent-key buckets");
-assert(llmRouting.deprecatedProviders?.deepseek === "provider-deprecated" && llmRouting.deprecatedProviders?.alibaba === "provider-deprecated", "deprecated providers must be explicitly typed and fail closed");
-assert(!Object.values(llmRouting.tasks || {}).some(spec => /deepseek|alibaba|qwen/i.test(JSON.stringify(spec))), "no task may retain a deprecated provider/model reference");
-assert(/mediaTransmissionDecision/.test(llmClientSrc)&&/input\.transmissionPurpose/.test(llmClientSrc)&&/authorization-required/.test(llmClientSrc)&&!/qwenMediaEpisodeAuthorized/.test(llmClientSrc)&&!/qwen_media_authorization/.test(llmClientSrc),"all multimodal LLM adapters must use the exact scoped transmission boundary, not a legacy Qwen enablement file");
+assert(retiredProviderIds.every(provider=>llmRouting.deprecatedProviders?.[provider]==="provider-deprecated"), "deprecated providers must be explicitly typed and fail closed");
+assert(!Object.values(llmRouting.tasks || {}).some(spec => retiredRouteTerms.some(term=>JSON.stringify(spec).toLowerCase().includes(term))), "no task may retain a deprecated provider/model reference");
+assert(/mediaTransmissionDecision/.test(llmClientSrc)&&/input\.transmissionPurpose/.test(llmClientSrc)&&/authorization-required/.test(llmClientSrc)&&!retiredRouteTerms.some(term=>llmClientSrc.toLowerCase().includes(term)),"all active multimodal adapters must use the exact scoped transmission boundary without retired-provider dispatch code");
 assert(/const poolTaskNames/.test(mediaReviewSrc),"media review must retain a bounded provider pool");
 assert(/GEMINI_LIVE_MODEL = "gemini-3\.1-flash-live-preview"/.test(liveClientSrc)&&/loadGeminiLiveQualification/.test(liveClientSrc)&&/mediaReviewTransmissionAuthority/.test(liveClientSrc)&&/sendToolResponse/.test(liveClientSrc),"Gemini Live temporal review must use the current model, a current qualification record, scoped authority, and a typed tool response");
 assert(/buildTemporalFramePacket/.test(mediaReviewSrc)&&/runGeminiLiveTemporalReview/.test(mediaReviewSrc)&&/geminiLiveLaneState/.test(mediaReviewSrc),"action-required S15 video must use the guarded deterministic frame packet and Gemini Live temporal contract before ordinary semantic review");
@@ -442,17 +445,17 @@ assert(/temporalReview\?\.fallback !== true && temporalReview\?\.reduced && temp
 assert(/TEMPORAL_FRAME_PACKET_CONTRACT/.test(temporalPacketSrc)&&/ffprobe/.test(temporalPacketSrc)&&/ffmpeg/.test(temporalPacketSrc)&&/frameHash/.test(temporalPacketSrc),"temporal frame extraction must be deterministic, bounded, and hash-bound");
 assert(/qualificationProbe/.test(liveClientSrc)&&/qualifyGeminiLive/.test(liveQualificationSrc)&&/probeSha256/.test(liveQualificationSrc)&&/fs\.renameSync/.test(liveQualificationSrc),"Gemini Live qualification must be an explicit authority-gated probe that atomically publishes current evidence");
 assert(/transmission-denied/.test(read("build/tools/lib/review_provider_pool.mjs"))&&/transmissionAuthority/.test(read("build/tools/lib/review_provider_pool.mjs")),"paid provider dispatch must recheck scoped transmission authority immediately before transport");
-assert(/REVIEW_TASK_NAME/.test(mediaReviewSrc)&&/mediaReviewTransmissionAuthority/.test(mediaReviewSrc),"media launcher must use scoped transmission authorization");
+assert(/runLlmTask\(ROOT,\s*["']media-review"/.test(mediaReviewSrc)&&/mediaReviewTransmissionAuthority/.test(mediaReviewSrc),"media launcher must use the current Gemini task and scoped transmission authorization");
 assert(/standingGeminiTransmissionAuthority/.test(mediaReviewSrc)&&/FREE_GEMINI_MEDIA_FALLBACK/.test(mediaReviewSrc),"Gemini media fallback must require separate in-scope Gemini transmission authorization");
-assert(/REVIEW_TASK_NAME/.test(mediaReviewSrc),"media review must keep an explicit routed task name");
+assert(/runLlmTask\(ROOT,\s*["']media-review"/.test(mediaReviewSrc),"media review must keep an explicit routed task name");
 assert(/runMediaReviewTask\(\{ userText: (?:prompt|temporalPrompt) \+ retryNote/.test(mediaReviewSrc),"media review candidates must use the bounded free-route handoff helper rather than bypassing provider policy");
-assert(llmRouting.deprecatedProviders?.deepseek === "provider-deprecated" && llmRouting.deprecatedProviders?.alibaba === "provider-deprecated", "deprecated adapter references require typed provider-deprecated handling");
+assert(retiredProviderIds.every(provider=>llmRouting.deprecatedProviders?.[provider]==="provider-deprecated"), "retired task routes require typed provider-deprecated handling");
 assert(/path\.join\(ROOT,\s*["']build["'],\s*["']runtime["'],\s*["']maintenance["'],\s*["']llm_capabilities\.json/.test(capabilityRefreshSrc),"live LLM capability refresh must write runtime evidence, never mutate protected provider policy");
 assert(/"build",\s*"runtime",\s*"maintenance",\s*"llm_capabilities\.json/.test(llmClientSrc),"LLM cost resolution must consume fresh runtime capability evidence before static policy");
 assert(/deferred:\s*failures/.test(capabilityRefreshSrc)&&/status:\s*failures\.length\s*\?\s*["']DEGRADED["']/.test(capabilityRefreshSrc),"unavailable routed models must be recorded as deferred capability rather than aborting startup maintenance");
 assert(/const capabilityFile=path\.join\(root,d\.llmCapabilities\.statusFile\)/.test(maintenanceSource)&&/\.\.\.current/.test(maintenanceSource),"maintenance must preserve the full runtime LLM capability payload when stamping freshness");
 // These assertions were verified live to actually fire (not just written and trusted) against:
-// {provider:"deepseek",requiresVision:true} -> vision-capability assert fails as expected
+// A vision task routed to a retired provider fails the provider-policy assertion.
 // {mayAccept:true} on "media-triage-metadata" -> narrowing-task assert fails as expected
 // {ceilings:{perEpisodeUsd:0}} -> ceiling assert fails as expected
 // (see build/tools/llm_client.mjs's own runtime check for the equivalent production-path guard)
@@ -538,10 +541,15 @@ assert(!/it\.hold\s*\?\?\s*Math\.max\(2\.5/.test(genSource), "generated renderer
 for (const [file, source] of [
   ["build/tools/verify_transcript_sync.mjs", read("build/tools/verify_transcript_sync.mjs")],
   ["build/tools/audit_semantic_frames.mjs", read("build/tools/audit_semantic_frames.mjs")],
+  ["build/tools/audit_semantic_frames_core.mjs", read("build/tools/audit_semantic_frames_core.mjs")],
+  ["build/tools/storyboard.mjs", read("build/tools/storyboard.mjs")],
+  ["build/tools/author_storyboard_draft.mjs", read("build/tools/author_storyboard_draft.mjs")],
+  ["build/tools/lib/render_input_producer.mjs", read("build/tools/lib/render_input_producer.mjs")],
   ["build/tools/lib/scene_bindings.mjs", read("build/tools/lib/scene_bindings.mjs")],
 ]) {
-  assert(!/itemNumberForBeat|\^item\\\(\\d\+\\\)_|\^safe\\\(\\d\+\\\)_/.test(source), `${file} must not recover item identity/rank from beat-id spelling`);
-  assert(/readItemStructure/.test(source), `${file} must resolve item structure through the canonical resolver`);
+  if (["build/tools/verify_transcript_sync.mjs", "build/tools/audit_semantic_frames.mjs", "build/tools/lib/scene_bindings.mjs"].includes(file))
+    assert(!/itemNumberForBeat|\^item\\\(\\d\+\\\)_|\^safe\\\(\\d\+\\\)_/.test(source), `${file} must not recover item identity/rank from beat-id spelling`);
+  assert(/readEpisodeItemStructure/.test(source), `${file} must resolve profile-aware item structure through the canonical resolver`);
 }
 for (const [file, source] of [
   ["build/tools/verify_transcript_sync.mjs", read("build/tools/verify_transcript_sync.mjs")],
@@ -658,57 +666,58 @@ for(const relative of ["build/tools/audit_layout.mjs","build/tools/audit_prose.m
 }
 assert.match(read("build/tools/lib/delivery_integrity.mjs"),/readJson\s*=\s*\(root, relative\)\s*=>\s*readSharedJson\(fullPath\(root,relative\)\)/,"S28-S30 delivery evidence must use the shared BOM-tolerant JSON reader");
 const cycleFinalization = workflowStep("S21", "cycle-finalization-lock");
-assert.deepEqual(cycleFinalization, {id:"cycle-finalization-lock",kind:"cycle-finalization-lock",packageScript:"storyboard:cycle",args:["--lock"],artifact:"build/storyboard_cycle_lock.json"}, "S21 cycle-finalization must bind only its reviewed-cycle lock artifact");
+assert.deepEqual(cycleFinalization, {id:"cycle-finalization-lock",kind:"cycle-finalization-lock",packageScript:"storyboard:cycle",args:["--lock"],artifacts:["build/storyboard/final.json"],artifact:"build/storyboard_cycle_lock.json"}, "S21 cycle-finalization must publish the reviewed final storyboard and bind its cycle lock");
 const canonicalS22Outputs = ["build/storyboard_lock.json", "build/storyboard_compiled.json", "build/media_geometry.json", "build/render_input.json", "build/data.mjs", "build/snap_report.json"];
 assert(!outerWorkflow("S21").some(step => step.packageScript === "storyboard:bridge" || canonicalS22Outputs.includes(step.artifact)), "S21 workflow must not advertise storyboard:bridge or canonical S22 outputs");
 assert.deepEqual(stage("S22")?.evidence, ["build/storyboard/final.json", ...canonicalS22Outputs], "S22 alone must aggregate the canonical storyboard lock/compile/render bridge outputs");
-assert.match(blueprint, /S21 owns cycle-finalization lock only; canonical storyboard lock, compile, geometry, render-input, serialization, and timestamp verification remain S22-only\./, "blueprint must distinguish the S21 cycle lock from the S22 canonical bridge");
-assert.match(blueprint, /[Cc]ycle finalization writes only `build\/storyboard_cycle_lock\.json`/, "blueprint must name S21's sole lock artifact");
+assert.match(blueprint, /S21 promotes the latest clean independently reviewed revision to `build\/storyboard\/final\.json` and writes `build\/storyboard_cycle_lock\.json`; canonical storyboard lock, compile, geometry, render-input, serialization, and timestamp verification remain S22-only/, "blueprint must distinguish S21 reviewed-cycle promotion from the S22 canonical bridge");
 assert.match(storyboardCycle, /LOCK=path\.join\(ROOT,"build","storyboard_cycle_lock\.json"\)/, "storyboard_cycle --lock must target only its cycle lock");
+assert.match(storyboardCycle, /FINAL=path\.join\(SB,"final\.json"\)/, "storyboard_cycle must identify S21's final storyboard artifact");
+assert.match(storyboardCycle, /writeJson\(FINAL,last\.storyboard\)/, "storyboard_cycle must promote the latest independently reviewed revision to final.json");
 for (const forbidden of canonicalS22Outputs) assert(!storyboardCycle.includes(forbidden), `storyboard_cycle must not own canonical S22 output ${forbidden}`);
 assert(/OUTER_SUPERVISOR_BOUNDARY/.test(read("build/tools/lib/recovery_resolver.mjs")), "recovery must classify S19 as an outer-supervisor boundary");
-// Blueprint/control-plane parity (Phase 3 F/G). Parse every row in the deterministic
-// state-machine table: a first-match lookup can conceal a duplicate ID and leave a real stage
-// absent. The execution map owns stage identity, dependencies, transition, and package route.
-const stateMachine = blueprint.match(/## 4\. Deterministic episode state machine\r?\n([\s\S]*?)(?=\r?\n## 5\.)/);
-assert(stateMachine, "blueprint deterministic state-machine table missing");
-const blueprintRows = stateMachine[1].split(/\r?\n/).filter((line) => /^\| S\d{2} \|/.test(line));
+// Blueprint/control-plane parity. Parse the canonical stage-contract table and verify its
+// identities, prerequisites, and routes against the execution map.
+const stateMachine = blueprint.match(/## S01-S30 stage contract\r?\n([\s\S]*?)(?=\r?\n## )/);
+assert(stateMachine, "blueprint S01-S30 stage contract table missing");
+const blueprintRows = stateMachine[1].split(/\r?\n/).filter((line) => /^\| S\d{2} /.test(line));
 const blueprintById = new Map();
 for (const row of blueprintRows) {
   const cells = row.split("|").slice(1, -1).map((cell) => cell.trim());
-  const id = cells[0];
-  assert(!blueprintById.has(id), `blueprint deterministic state machine duplicates ${id}`);
+  const id = cells[0].match(/^(S\d{2})\s/)?.[1];
+  assert(id, `blueprint stage row has no stage ID: ${row}`);
+  assert(!blueprintById.has(id), `blueprint stage contract duplicates ${id}`);
   blueprintById.set(id, {row, cells});
 }
 assert.throws(() => {
   const seen = new Set();
-  for (const row of blueprintRows.map((value) => value.replace(/^\| S25 \|/, "| S24 |"))) {
-    const id = row.split("|")[1].trim();
-    assert(!seen.has(id), `blueprint deterministic state machine duplicates ${id}`);
+  for (const row of blueprintRows.map((value) => value.replace(/^\| S25 /, "| S24 "))) {
+    const id = row.split("|")[1].trim().match(/^(S\d{2})/)?.[1];
+    assert(!seen.has(id), `blueprint stage contract duplicates ${id}`);
     seen.add(id);
   }
-}, /duplicates S24/, "duplicate-ID guard must reject the historical second-S24 malformed blueprint");
+}, /duplicates S24/, "duplicate-ID guard must reject a repeated stage row");
 const parityIds = Array.from({length: 17}, (_, offset) => `S${String(offset + 14).padStart(2, "0")}`);
 assert.deepEqual([...blueprintById.keys()].filter((id) => /^S(?:1[4-9]|2\d|30)$/.test(id)), parityIds,
   "blueprint S14-S30 must appear once each in execution order with no gaps or duplicates");
 const blueprintSemantics = new Map([
-  ["S14", {name: "review-artifacts", terms: ["Review artifacts", "history:strips"]}],
-  ["S15", {name: "media-review", terms: ["Independent media review", "history:review"]}],
-  ["S16", {name: "apply-selections", terms: ["Apply selections", "history:apply"]}],
-  ["S17", {name: "generated-residuals", terms: ["Generated residuals", "media:generated-review"]}],
-  ["S18", {name: "media-census", terms: ["Media census", "media:census"]}],
-  ["S19", {name: "music", terms: ["Music", "music:apply"]}],
-  ["S20", {name: "sfx", terms: ["SFX", "sfx:review"]}],
-  ["S21", {name: "storyboard-cycles", terms: ["Storyboard revision/final creative cycle", "storyboard:cycle"], excludes: ["storyboard:lock", "storyboard:compile"]}],
-  ["S22", {name: "storyboard-lock-compile-render-input-bridge", terms: ["Aggregate storyboard lock/compile/render-input bridge", "storyboard:bridge"], excludes: ["render:bridge"]}],
-  ["S23", {name: "composition-generation", terms: ["Composition generation", "gen"]}],
-  ["S24", {name: "slice-and-audit", terms: ["Slice and structural audit", "audit"]}],
-  ["S25", {name: "autonomous-guarded-assembly", terms: ["Autonomous guarded assembly", "run:episode"]}],
-  ["S26", {name: "run-summary-routing", terms: ["Run-summary routing"]}],
-  ["S27", {name: "semantic-and-visual-qa", terms: ["Semantic frame QA", "audit:semantic"]}],
-  ["S28", {name: "delivery-verification", terms: ["Delivery verification"]}],
-  ["S29", {name: "delivery-finalization", terms: ["Delivery finalization", "delivery:finalize"]}],
-  ["S30", {name: "project-close", terms: ["Project close", "project:close"]}],
+  ["S14", {name: "review-artifacts", terms: ["S14 review artifacts", "history:strips"]}],
+  ["S15", {name: "media-review", terms: ["S15 media review", "history:review"]}],
+  ["S16", {name: "apply-selections", terms: ["S16 apply selections", "history:apply"]}],
+  ["S17", {name: "generated-residuals", terms: ["S17 generated residuals", "media:generated-review"]}],
+  ["S18", {name: "media-census", terms: ["S18 media census", "media:census"]}],
+  ["S19", {name: "music", terms: ["S19 music", "music:apply"]}],
+  ["S20", {name: "sfx", terms: ["S20 SFX", "sfx:review"]}],
+  ["S21", {name: "storyboard-cycles", terms: ["S21 storyboard cycles", "storyboard:cycle"], excludes: ["storyboard:lock", "storyboard:compile"]}],
+  ["S22", {name: "storyboard-lock-compile-render-input-bridge", terms: ["S22 lock, compile, geometry, and bridge", "storyboard:bridge"], excludes: ["render:bridge"]}],
+  ["S23", {name: "composition-generation", terms: ["S23 composition generation", "gen;"]}],
+  ["S24", {name: "slice-and-audit", terms: ["S24 slice and audit", "audit;"]}],
+  ["S25", {name: "autonomous-guarded-assembly", terms: ["S25 guarded assembly", "run:episode"]}],
+  ["S26", {name: "run-summary-routing", terms: ["S26 run-summary routing", "run-summary:route"]}],
+  ["S27", {name: "semantic-and-visual-qa", terms: ["S27 semantic and visual QA", "audit:semantic"]}],
+  ["S28", {name: "delivery-verification", terms: ["S28 delivery verification", "delivery:verify"]}],
+  ["S29", {name: "delivery-finalization", terms: ["S29 delivery finalization", "delivery:finalize"]}],
+  ["S30", {name: "project-close", terms: ["S30 project close", "project:close"]}],
 ]);
 for (const id of parityIds) {
   const stage = executionMap.stages.find((entry) => entry.id === id);
@@ -720,15 +729,7 @@ for (const id of parityIds) {
   if (stage.script) assert(blueprintStage.row.includes(stage.script), `blueprint ${id} omits canonical EXECUTION_MAP package route ${stage.script}`);
   for (const requirement of (stage.requires || [])) {
     const predecessor = requirement.match(/^S\d{2}/)?.[0];
-    if (predecessor) assert(blueprintStage.cells[2].includes(predecessor), `blueprint ${id} prerequisites contradict EXECUTION_MAP: missing ${requirement}`);
-  }
-  if (stage.next && stage.next !== "dynamic-by-classification") {
-    const currentPhase = executionMap.phases?.find(phase => phase.steps?.includes(id));
-    const nextPhase = executionMap.phases?.find(phase => phase.steps?.includes(stage.next));
-    const nextCell = blueprintStage.cells[6];
-    if (currentPhase && nextPhase && currentPhase.id !== nextPhase.id)
-      assert(nextCell.includes(nextPhase.id) || nextCell.includes(stage.next), `blueprint ${id} next phase contradicts EXECUTION_MAP: missing ${nextPhase.id} or step ${stage.next}`);
-    else assert(nextCell.includes(stage.next), `blueprint ${id} next transition contradicts EXECUTION_MAP: missing ${stage.next}`);
+    if (predecessor) assert(blueprintStage.cells[1].includes(predecessor), `blueprint ${id} prerequisites contradict EXECUTION_MAP: missing ${requirement}`);
   }
 }
 
@@ -770,5 +771,99 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
   for(const flag of ["--tools","--strict-mcp-config","--setting-sources","--system-prompt"])assert.ok(client.includes(`"${flag}"`),`claude_local_client keeps the lean flag ${flag}`);
   assert.match(client,/\.\.\.CLAUDE_LEAN_ARGS/,"every Claude CLI call spreads CLAUDE_LEAN_ARGS");
   assert.doesNotMatch(client,/"--bare"/,"--bare disables the subscription login");
+}
+// W115 stale-reference guard: scan active source and documentation, while preserving
+// immutable authority packets, work-order history, archived prototype material and runtime evidence.
+{
+  const oldRouter=["codex","-router"].join("");
+  const oldModel=["gpt-5.6","-luna"].join("");
+  const oldPort=["42","02"].join("");
+  const oldEffort=["Luna","-xhigh"].join("");
+  const oldChannel=["Grocery"," Verdict"].join("");
+  const oldChannelId=["grocery","-verdict"].join("");
+  const oldStrategy=["grocery-label-","investigation"].join("");
+  const oldFixtureChannelId=["prototype","-archive"].join("");
+  const oldEpisode=["EP","002"].join("");
+  const oldJobFolder=["phase35","-canary"].join("");
+  const retiredText=[oldRouter,oldModel,oldPort,oldEffort,oldChannel,oldChannelId,oldStrategy,oldFixtureChannelId,oldEpisode,oldJobFolder,...retiredRouteTerms];
+  const pinnedProviderName=["Deep","Seek"].join("");
+  const pinnedCoreHistoricalLine=`// ANTI-RUBBER-STAMP CONTROL #1 (2026-07-26): a machine reviewer (${pinnedProviderName}/Gemini via llm_client.mjs)`;
+  const currentProviderPolicyFiles=new Set([
+    "build/config/llm_routing.json","build/config/worker_orchestration.json","build/config/provider_registry.json",
+    "build/config/provider_capabilities.json","build/config/provider_rate_limits.json","build/config/free_first_routing.json",
+  ]);
+  // OmniRoute is a frozen third-party documentation snapshot; its vendor list is not an engine route.
+  const externalDocumentationSnapshots=new Set(["build/config/provider_specs/omniroute.json"]);
+  const ignoredRoots=[".git/",".codex/",".worktrees/","node_modules/","archive/","engine-tests-archive/","plan/orders/","build/audit/","build/analytics/","build/runtime/","build/releases/","production/jobs/","production/completed/","production/reservations/",".tmp/"];
+  const textExtensions=new Set([".md",".mjs",".js",".cjs",".json",".yml",".yaml",".sh",".ps1",".txt",".toml"]);
+  const staleReferences=[];
+  let canonicalRetirementNoticeCount=0;
+  let pinnedCoreHistoricalLineCount=0;
+  const scanDirectory=directory=>{
+    for(const entry of fs.readdirSync(directory,{withFileTypes:true})){
+      const file=path.join(directory,entry.name),relative=path.relative(ROOT,file).replaceAll("\\","/");
+      if(ignoredRoots.some(prefix=>relative===prefix.slice(0,-1)||relative.startsWith(prefix)))continue;
+      if(entry.isDirectory()){scanDirectory(file);continue;}
+      if(externalDocumentationSnapshots.has(relative))continue;
+      if(!entry.isFile()||relative==="build/gate_manifest.json"||!textExtensions.has(path.extname(entry.name).toLowerCase())||/^CHANGELOG(?:[._-]|$)/i.test(entry.name)||relative==="LESSONS.md")continue;
+      const lines=fs.readFileSync(file,"utf8").split(/\r?\n/);
+      for(let index=0;index<lines.length;index++){
+        const line=lines[index];
+        if(relative==="AGENTS.md"&&line.startsWith("Routing (current, user decisions 2026-09-24..27):")){
+          const exactCounts=[oldRouter,oldModel,oldPort].map(token=>line.split(token).length-1);
+          if(exactCounts.every(count=>count===1)&&line.includes("RETIRED:")){canonicalRetirementNoticeCount++;}
+        }
+        // This exact comment is part of the hash-bound protected legacy core. W115 forbids
+        // re-pinning that wrapper, so allow only its byte-exact historical line until separate
+        // protected gate-repin authority exists.
+        if(relative==="build/tools/audit_semantic_frames_core.mjs"&&line===pinnedCoreHistoricalLine){pinnedCoreHistoricalLineCount++;continue;}
+        for(const token of retiredText){
+          if(!line.toLowerCase().includes(token.toLowerCase()))continue;
+          if(relative==="AGENTS.md"&&[oldRouter,oldModel,oldPort].includes(token)&&line.startsWith("Routing (current, user decisions 2026-09-24..27):"))continue;
+          if(retiredRouteTerms.includes(token)&&currentProviderPolicyFiles.has(relative))continue;
+          staleReferences.push(`${relative}:${index+1} contains ${token}`);
+        }
+      }
+    }
+  };
+  scanDirectory(ROOT);
+  assert.equal(canonicalRetirementNoticeCount,1,"AGENTS.md must contain exactly one canonical notice for the retired routes");
+  assert.equal(pinnedCoreHistoricalLineCount,1,"the hash-bound semantic core may retain only its exact pinned historical reviewer comment");
+  assert.deepEqual(staleReferences,[],`retired route, channel, episode or job-folder reference reappeared outside the explicit history allow-list:\n${staleReferences.join("\n")}`);
+
+  const workerPolicy=JSON.parse(read("build/config/worker_orchestration.json"));
+  const retiredProviderPrefixes=retiredModelPrefixes;
+  assert.deepEqual(workerPolicy.routing?.deprecatedModelPrefixes,retiredProviderPrefixes,"deprecated model families must stay explicitly blocked");
+  for(const field of ["defaultBulkFamilies","strongerFamilies","legacyCheapModelPatterns"])assert(!(workerPolicy.routing?.[field]||[]).some(value=>retiredProviderPrefixes.some(prefix=>String(value).toLowerCase().includes(prefix))),`${field} must not route a deprecated model family`);
+  assert(!(workerPolicy.director?.fallbackFamilies||[]).some(value=>retiredProviderPrefixes.some(prefix=>String(value).toLowerCase().includes(prefix))),"director fallback families must not include deprecated providers");
+  const providerRegistry=JSON.parse(read("build/config/provider_registry.json"));
+  for(const id of [["deep","seek"].join(""),["ali","baba"].join("")]){
+    const provider=(providerRegistry.providers||[]).find(row=>row.id===id);
+    assert(provider&&provider.enabled===false&&provider.tier==="deprecated"&&provider.host==="disabled"&&provider.keys?.length===0&&provider.capabilities?.length===0,`${id} must remain a minimal, explicitly disabled provider tombstone`);
+  }
+  const providerContracts=JSON.parse(read("build/config/provider_contracts.json")),providerDocsAudit=JSON.parse(read("build/config/provider_docs_audit.json"));
+  for(const id of retiredProviderIds){
+    assert(!Object.hasOwn(providerContracts.providers||{},id),`${id} must not retain an active provider contract`);
+    assert(!Object.hasOwn(providerDocsAudit.providers||{},id),`${id} must not retain a current provider-doc audit`);
+    assert(!fs.existsSync(path.join(ROOT,"build/config/provider_specs",`${id}.json`)),`${id} must not retain a current provider specification snapshot`);
+  }
+  const providerCapabilities=JSON.parse(read("build/config/provider_capabilities.json")),providerRateLimits=JSON.parse(read("build/config/provider_rate_limits.json")),freeFirst=JSON.parse(read("build/config/free_first_routing.json"));
+  for(const id of retiredProviderIds){
+    assert(providerCapabilities.deprecatedProviders?.[id]==="provider-deprecated",`${id} requires a typed capability tombstone`);
+    assert(providerRateLimits.deprecatedProviders?.[id]?.enabled===false,`${id} rate limit policy must remain disabled`);
+    assert(freeFirst.deprecatedProviders?.[id]==="provider-deprecated",`${id} free-first policy must remain fail closed`);
+    assert((freeFirst.requiredBaseline?.mustNotRequire||[]).includes(id),`${id} must not become a free-first dependency`);
+  }
+  assert(retiredProviderIds.every(id=>!Object.hasOwn(freeFirst.deprecatedOptionalProviders||{},id)),"retired providers must not remain optional baseline dependencies");
+  for(const script of [["deep","seek","_sweep.mjs"].join(""),["opencode","_sweep.mjs"].join(""),["triage","_findings.mjs"].join("")])assert(!fs.existsSync(path.join(ROOT,"build/tools",script)),`prototype sweep entrypoint remains active: ${script}`);
+  const currentBlueprint=read("PRODUCTION_EXECUTION_BLUEPRINT.md");
+  assert.match(currentBlueprint,/P1[\s\S]*P10[\s\S]*S01[\s\S]*S30/,"current blueprint must use the ten-phase map for operator progress");
+  const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
+  assert(retiredProviderIds.every(id=>llmRouting.deprecatedProviders?.[id]==="provider-deprecated"),"retired providers require typed routing tombstones");
+  assert(Object.values(llmRouting.tasks||{}).every(spec=>!retiredProviderIds.includes(String(spec?.provider||"").toLowerCase())),"deprecated providers must not remain in active LLM task routes");
+  const llmClientSource=read("build/tools/lib/llm_client.mjs"), mediaReviewSource=read("build/tools/llm_review_media.mjs");
+  for(const symbol of [["call","Deep","seek"].join(""),["call","Ali","baba"].join(""),["ali","baba","MediaContent"].join(""),["parse","Ali","baba","Stream"].join("")])assert(!llmClientSource.includes(symbol),`retired adapter implementation remains: ${symbol}`);
+  const retiredMediaProviderTerm=[["q","wen"].join("")];
+  for(const symbol of [["media-review-",retiredMediaProviderTerm[0]].join(""),["Q","WEN","_MEDIA_ENABLED"].join(""),[retiredMediaProviderTerm[0],"Backoff"].join(""),["standing","Q","wen","TransmissionAuthority"].join("")])assert(!mediaReviewSource.toLowerCase().includes(symbol.toLowerCase()),`retired media dispatch path remains: ${symbol}`);
 }
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);

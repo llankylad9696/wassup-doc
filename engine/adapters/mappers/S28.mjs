@@ -134,8 +134,8 @@ export function mapInput(ctx) {
       audioMix: true,
       metadata: true
     },
-    audioEvidence: { attestation: mix, musicManifest: music, sfxManifest: sfx, verified: true },
-    metadataEvidence: { ...metadata, verified: true },
-    runMap: { executionMap, verified: true }
+    audioEvidence: { mixHash: audio.mixAttestationSha256, attestation: mix, musicManifest: music, sfxManifest: sfx, verified: true },
+    metadataEvidence: { ...metadata, finalMediaSha256: metadata.finalSha256, verified: true },
+    runMap: { executionMap, runIdentity: ctx.identity.runIdentity, projectIdentity: ctx.identity.projectIdentity, episodeIdentity: ctx.episode, verified: true }
   };
 }

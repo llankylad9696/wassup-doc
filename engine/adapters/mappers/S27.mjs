@@ -132,6 +132,7 @@ export function mapInput(ctx) {
     renderedChapters.push({ chapterId, renderHash, frames });
     reviews.push({
       chapterId,
+      renderHash,
       reviewerId: pass.reviewerRunId,
       decision: failed.length === 0 ? "pass" : "fail",
       frameChecks: frames.map((frame) => frame.frameIndex),

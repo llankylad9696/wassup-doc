@@ -1,7 +1,7 @@
 export function inspectRateLimits({ routing = {}, catalogs = {} } = {}) {
   const findings = [];
   const configured = [];
-  for (const [provider, limits] of [["gemini", routing.geminiModelLimits || {}], ["alibaba", routing.alibabaModelLimits || {}]]) {
+  for (const [provider, limits] of [["gemini", routing.geminiModelLimits || {}]]) {
     for (const [model, value] of Object.entries(limits)) configured.push({ provider, model, configured: value });
   }
   for (const row of configured) {

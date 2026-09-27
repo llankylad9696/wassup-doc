@@ -53,7 +53,7 @@ function checkChapter(file) {
     const s = parseStyle(styleAttr);
 
     // 1. bottom-anchored inside overflow:visible with no height/max-height cap.
-    // DeepSeek sweep fix (2026-08-05): s.bottom was truthy for the STRING "auto" too, which is not
+    // Regression fix (2026-08-05): s.bottom was truthy for the STRING "auto" too, which is not
     // an anchor at all (it's the CSS default/no-op) -- an element with bottom:auto was being flagged
     // as "bottom-anchored" when it isn't anchored to anything. Exclude the literal "auto" value.
     // "auto"/"none" are the CSS no-op values for height/max-height respectively -- an element
@@ -65,7 +65,7 @@ function checkChapter(file) {
       issues.push(`${label}: bottom-anchored (bottom:${s.bottom}) with no top/height/max-height cap and overflow not hidden — tall content can render above its own box into whatever sits above it (Webber Ep007 post-mortem)`);
     }
     // 2. fixed-width flex child, no min-width:0.
-    // DeepSeek sweep fix (2026-08-05): the regex required a trailing space + basis after "0 0"
+    // Regression fix (2026-08-05): the regex required a trailing space + basis after "0 0"
     // (e.g. "0 0 auto"), missing the equally-valid two-value shorthand "0 0" (meaning grow:0
     // shrink:0, basis defaults to auto) with no trailing content -- the same real overflow risk,
     // just a shorter shorthand. \b0\b anchors on the second "0" without requiring anything after it.

@@ -96,7 +96,7 @@ function fixture() {
     schemaVersion: 1,
     creativeAuthor: {
       schemaVersion: 1,
-      adapter: "llm-client", implementationAdapter: "codex-router",
+      adapter: "llm-client", implementationAdapter: "llm-client",
       failClosed: true, cacheByInputHash: true, maxCallsPerEpisode: {
         "creative-storyboard-intent-draft": 1, "storyboard-review-draft": 1, "script-draft": 1, "script-revise": 1,
         "creative-media-plan-intent-draft": 1, "creative-music-plan-draft": 1, "creative-sfx-plan-draft": 1,
