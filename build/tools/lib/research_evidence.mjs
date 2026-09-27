@@ -264,6 +264,8 @@ function validateDelta({episode, queryPlan, delta, expectedQueryPlanSha256, exis
   for (const claim of delta.claims) {
     for (const [index, row] of claim.support.entries()) {
       onlyKeys(row, SUPPORT_KEYS, `candidate claim ${claim.id} support[${index}]`);
+      // Workers sometimes report confidence as a probability (0.98); the ledger convention is a label (2026-09-27).
+      if (typeof row.confidence === "number" && Number.isFinite(row.confidence)) row.confidence = row.confidence >= 0.8 ? "high" : row.confidence >= 0.5 ? "medium" : "low";
       if (!nonEmpty(row.source_id) || !sourceByCandidateId.has(row.source_id) || !nonEmpty(row.quoted_passage) || !nonEmpty(row.locator) || !nonEmpty(row.source_tier) || !nonEmpty(row.confidence)) throw new ResearchDeltaError(`candidate claim ${claim.id} support[${index}] is incomplete`);
       row.source_url = canonicalUrl(row.source_url, `candidate claim ${claim.id} support URL`);
       const source = sourceByCandidateId.get(row.source_id);
