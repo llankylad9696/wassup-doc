@@ -218,7 +218,14 @@ async function callClaudeLocalOnce({
         error.code = "claude-auth-required"; error.errorClass = "claude-auth-required"; error.retryable = false;
         finish(reject, error); return;
       }
-      const limit = usageLimitError(`${stdout}\n${stderr}`);
+      // Only an ERROR result can be a usage limit. Scanning a successful reply discarded a 139 s Opus S09 media plan
+      // whose Hoover Dam text naturally says "usage", "capacity" and "rate" (2026-09-27).
+      let envelope = null;
+      try { envelope = JSON.parse(stdout.trim()); } catch { /* not a single JSON envelope */ }
+      const errorText = code !== 0
+        ? `${envelope ? String(envelope.result ?? envelope.error ?? "") : stdout}\n${stderr}`
+        : (envelope?.is_error === true ? String(envelope.result ?? envelope.error ?? "") : "");
+      const limit = errorText ? usageLimitError(errorText) : null;
       if (limit) { finish(reject, limit); return; }
       if (code !== 0) {
         // The CLI prints some failures (e.g. "Not logged in · Please run /login") on stdout, not stderr.

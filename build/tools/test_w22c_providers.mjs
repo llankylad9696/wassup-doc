@@ -37,6 +37,13 @@ function fakeClaudeSpawn(executable, args, options) {
 const claude = await callClaudeLocal({command: "claude.cmd", userText: "return JSON", jsonMode: true, timeoutMs: 1000, maxOutputTokens: 12000, spawnImpl: fakeClaudeSpawn});
 assert(!claudeSpawn.args.includes("--max-tokens"), "the Claude CLI has no --max-tokens option");
 assert.equal(claudeSpawn.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, "12000");
+{
+  // A successful reply whose content mentions usage/capacity/rate is not a usage limit.
+  const spawnReply = text => () => { const child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+    child.stdin = {end() { setImmediate(() => { child.stdout.emit("data", JSON.stringify({type: "result", is_error: false, result: text, usage: {input_tokens: 3, output_tokens: 2}, session_id: "sess-2"})); child.emit("close", 0); }); }}; return child; };
+  const ok = await callClaudeLocal({command: "claude.cmd", userText: "x", jsonMode: true, timeoutMs: 1000, spawnImpl: spawnReply(JSON.stringify({note: "reservoir usage at capacity; flow rate limit reached in 1935"}))});
+  assert.match(ok.text, /capacity/);
+}
 assert.equal(classifyClaudeCliError("error: unknown option '--max-tokens'"), "claude-cli-usage", "a rejected CLI argument is pre-dispatch, not a usage limit");
 assert.deepEqual(JSON.parse(claude.text), {ok: true});
 assert.equal(claude.requestId, "sess-1");
