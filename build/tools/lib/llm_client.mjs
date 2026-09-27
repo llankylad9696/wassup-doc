@@ -461,6 +461,21 @@ export function appendSpendLedger(root, entry) {
   });
 }
 
+// Unreleased reservations for one episode/task (the creative-call ceiling's own count).
+export function creativeCallsUsed(root, {episode, taskName} = {}) {
+  const key = String(episode || "").trim().toUpperCase(), task = String(taskName || "").trim();
+  return withSpendLedgerLock(root, () => {
+    const entries = readSpendEntriesLocked(root);
+    const released = new Set(entries.filter(row => row?.creativeCallRelease === true).map(row => row.reservationId));
+    return entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task && !released.has(row.reservationId)).length;
+  });
+}
+
+export function releaseCreativeCall(root, reservationId, reason) {
+  if (!reservationId) return;
+  appendSpendLedger(root, {at: new Date().toISOString(), creativeCallRelease: true, reservationId, reason: String(reason || "not-dispatched")});
+}
+
 export function reserveCreativeCall(root, {episode, taskName, maxCalls} = {}) {
   const key = String(episode || "").trim().toUpperCase();
   const task = String(taskName || "").trim();
@@ -470,7 +485,8 @@ export function reserveCreativeCall(root, {episode, taskName, maxCalls} = {}) {
   }
   return withSpendLedgerLock(root, () => {
     const entries = readSpendEntriesLocked(root);
-    const used = entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task).length;
+    const released = new Set(entries.filter(row => row?.creativeCallRelease === true).map(row => row.reservationId));
+    const used = entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task && !released.has(row.reservationId)).length;
     if (used >= ceiling) return {ok: false, errorClass: "creative-call-ceiling", reason: `${task} used ${used}/${ceiling} authorized Opus calls for ${key}`};
     const reservationId = crypto.randomUUID();
     const {dir, journal} = spendLedgerFiles(root);
@@ -1739,8 +1755,10 @@ export async function runLlmTask(root, taskName, input = {}) {
 
   // Reserve only after the exact input-hash cache and dispatch-authority checks. A resume or
   // rejected dispatch spends no slot; a crash after transport cannot erase a sent attempt.
+  let creativeReservation = null;
   if (creativeBudget) {
     const reservation = reserveCreativeCall(root, {episode, taskName, maxCalls: creativeBudget.maxCalls});
+    creativeReservation = reservation;
     if (!reservation.ok) return typedFailure({errorClass: reservation.errorClass, reason: reservation.reason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
   }
 
@@ -1851,6 +1869,9 @@ export async function runLlmTask(root, taskName, input = {}) {
       });
     }
   } catch (error) {
+    // A creative call the model never received (CLI not logged in / missing / usage-limited before dispatch) must not
+    // consume the episode's authorized Opus calls: three login failures exhausted S09's budget (2026-09-27).
+    if (creativeReservation?.ok && ["claude-auth-required", "claude-cli-missing", "claude-usage-limit"].includes(error?.errorClass || error?.code)) releaseCreativeCall(root, creativeReservation.reservationId, error?.errorClass || error?.code);
     // FAILURES ARE LEDGERED TOO (2026-08-07, Phase 2.3). A failed call still consumed quota, still
     // took wall-clock time, and is the single most useful thing to count when asking why a run was
     // slow or why a key is exhausted -- and until now it left no trace in llm_spend.json at all, so

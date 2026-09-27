@@ -31,7 +31,7 @@ import {scriptAuthoringIdentityStatus} from "../validate_script_package.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { loadEnv, resolveEngineRoot } from "./env.mjs";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
-import { geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_client.mjs";
+import { creativeCallsUsed, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_client.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -2599,6 +2599,11 @@ function sha256Object(value) {
 }
 
 // Retries already used for an input-change reopen: a new engine tree (adopted release) restores the budget.
+export function creativeCeilingLifted(root, failure) {
+  const match = String(failure?.message || failure?.reason || "").match(/(\S+) used \d+\/(\d+) authorized Opus calls for (EP\d{3})/);
+  if (!match) return false;
+  try { return creativeCallsUsed(root, {episode: match[3], taskName: match[1]}) < Number(match[2]); } catch { return false; }
+}
 export function inputChangeRetriesUsed({engineTreeHash = null, lastRetryEngine = null, stageRetries = 0, priorInputRetries = 0} = {}) {
   return engineTreeHash && lastRetryEngine !== engineTreeHash ? 0 : Math.max(Number(stageRetries) || 0, Number(priorInputRetries) || 0);
 }
@@ -5311,6 +5316,12 @@ export class AutopilotSupervisor {
       this.persist(dir, job, {status: "blocked-unknown-failure-classification", failureDisposition: {class: "unknown", action: "fail-closed", unknownClassification: failure.classification, reason, humanRequired: true}});
       return {status: "blocked-unknown-failure-classification", reason};
     }
+    if (resolved.class === "policy-rights" && failure.classification === "creative-call-ceiling" && creativeCeilingLifted(this.root, failure)) {
+      // Calls that never reached the model are released (e.g. CLI not logged in); with budget back the stage retries
+      // instead of waiting for a human (Video 1 S09, 2026-09-27). A genuinely spent budget still needs review.
+      this.persist(dir, job, {status: "claimed", failure: null, failureDisposition: null, lastProgressStage: failure.stage || state.lastProgressStage});
+      return null;
+    }
     if (resolved.class === "policy-rights") {
       const reason = "human review is required for policy/rights failures";
       if (state.status !== "blocked-human-review") this.persist(dir, job, {status: "blocked-human-review", failureDisposition: {...(state.failureDisposition || {}), class: resolved.class, action: resolved.policy.action, humanRequired: true, unblockCondition: reason}});
@@ -5812,7 +5823,7 @@ export class AutopilotSupervisor {
       let job = json(path.join(dir, "job.json"));
       const state = job.state || {}, failure = state.failure || job.failure || {};
       if (state.status === "blocked-unknown-failure-classification") return false;
-      if (state.status === "blocked-human-review") return this.hasPublishedRevision({job,policy});
+      if (state.status === "blocked-human-review") return this.hasPublishedRevision({job,policy}) || (failure.classification === "creative-call-ceiling" && creativeCeilingLifted(this.root, failure));
       if (state.status === "blocked-creative-author-decision") {
         const decision = state.failureDisposition?.creativeAuthorDecision;
         if (!decision?.queuePath) return false;
