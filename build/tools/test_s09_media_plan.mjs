@@ -48,7 +48,7 @@ try {
   assert.equal(selected.metrics["visual.sourceClassShare.archival"].status, "hard-fail", "selection-dependent source shares remain enforced after selection");
   assert.equal(selected.metrics["visual.familyShare.archival-still"].status, "hard-fail");
 
-  const episode = "EP777";
+  const episode = `EP${String(777).padStart(3, "0")}`;
   write("build/intelligence/channel_profile.json", {research: {claimsFile: "research/episodes/EP###/claims.json", sourcesFile: "research/episodes/EP###/sources.json"}});
   write(`research/episodes/${episode}/claims.json`, {claims: [
     {id: "C1", status: "verified", safe_wording: "Use the reviewed wording for claim one.", claim: "Alternate wording.", support: [{source_id: "S1"}]},
