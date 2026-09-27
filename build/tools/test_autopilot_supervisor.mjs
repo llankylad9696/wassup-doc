@@ -11,7 +11,7 @@ import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE,TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,claimTargetedSourceReplenishmentRecovery,createOrResumeTargetedSourceReplenishmentRecovery,readTargetedSourceReplenishmentRecovery,resolveActiveTargetedSourceReviewOperation,targetedSourceReplenishmentScopeFromRecovery,updateTargetedSourceReplenishmentRecovery,validateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
-import {claimWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,workOrderPath,WorkOrderState} from "./lib/work_orders.mjs";
+import {claimWorkOrder,completeWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,workOrderPath,WorkOrderState} from "./lib/work_orders.mjs";
 
 const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
@@ -1882,6 +1882,46 @@ for(const classification of ["credential-blocked","budget-blocked","engine-not-r
   assert.equal(result.ok,true,"repair + rebind + revalidate succeeds");
   assert.deepEqual(calls,["fixture:bind","fixture:validate","fixture:bind","fixture:validate"],"bind re-runs after the author repair, before re-validation");
   fs.rmSync(r,{recursive:true,force:true});
+}
+// A resumed S09 bind failure restores its completed creative author and reruns the derived media-plan producer.
+{
+  const r = proofRoot(), policy = readAt(r, "production/SUPERVISOR_POLICY.json"), dir = path.join(r, "production/jobs", "s09-validator-retry"), episode = "EP777", jobId = "s09-validator-retry";
+  policy.creativeAuthor.maxCallsPerEpisode["creative-media-plan-intent-draft"] = 3;
+  writeAt(r, "production/SUPERVISOR_POLICY.json", policy);
+  const routing = readAt(r, "build/config/llm_routing.json");
+  routing.tasks["creative-media-plan-intent-draft"] = {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 16000};
+  writeAt(r, "build/config/llm_routing.json", routing);
+  const workflow = {id: "S09", persistentSupervisor: {workflow: [
+    {id: "author-media-plan-intent", kind: "author", owner: "creative-author", creativeAuthorTask: "creative-media-plan-intent-draft", artifact: "build/media_plan_creative_intent.json"},
+    {id: "author-media-plan", kind: "deterministic-producer", artifact: "build/media_plan.json", packageScript: "fixture:media-plan-author", args: ["EP###"]},
+    {id: "bind-media-plan-intent", kind: "deterministic-validator", packageScript: "fixture:bind-intent", args: ["EP###"]},
+  ]}};
+  fs.mkdirSync(dir, {recursive: true});
+  writeAt(r, "build/media_plan_creative_intent.json", "prior thin S09 intent");
+  writeAt(r, "build/media_plan.json", "prior derived plan");
+  let store = syncWorkflowWorkOrders({root: r, episode, jobId, stage: "S09", workflow: workflow.persistentSupervisor.workflow, at: Date.now()});
+  const byStep = Object.fromEntries(Object.values(store.orders).map(order => [order.inputs.stepId, order.id]));
+  for (const stepId of ["author-media-plan-intent", "author-media-plan"]) {
+    const id = byStep[stepId];
+    claimWorkOrder({root: r, episode, jobId, id, owner: "fixture-prior-run"});
+    completeWorkOrder({root: r, episode, jobId, id, owner: "fixture-prior-run", result: {ok: true}});
+  }
+  const calls = [], tasks = [];
+  const executor = {runPackage: ({script, args}) => {
+    calls.push([script, args]);
+    if (script === "fixture:bind-intent" && calls.filter(([name]) => name === script).length === 1) return {ok: false, classification: "episode-repairable", error: "media-plan-intent-unbindable: evidence-intent-too-thin beat-43; rationale-too-thin beat-49"};
+    if (script === "fixture:media-plan-author") writeAt(r, "build/media_plan.json", "reproduced from repaired S09 intent");
+    return {ok: true};
+  }};
+  const adapter = {run: task => {tasks.push(task); writeAt(r, task.allowedArtifacts[0], "targeted S09 intent repair"); return {ok: true};}};
+  const result = new AutopilotSupervisor({root: r, executor, reasoningAdapter: adapter}).executeWorkflow(workflow, {jobId, episode}, dir, policy);
+  assert.equal(result.ok, true, "S09 validator retry repairs the previously completed author artifact");
+  assert.equal(tasks.length, 1, "one bounded author repair reopens S09 after its durable completion");
+  assert.equal(tasks[0].workflowStep, "author-media-plan-intent-validation-repair");
+  assert.match(tasks[0].repairContext.error, /media-plan-intent-unbindable/);
+  assert.deepEqual(calls.map(([script]) => script), ["fixture:bind-intent", "fixture:media-plan-author", "fixture:bind-intent"], "the media-plan producer reruns between targeted author repair and bind retry");
+  assert.equal(calls[1][1][0], episode, "reopened producer keeps its exact episode argument");
+  fs.rmSync(r, {recursive: true, force: true});
 }
 {// A producer that exits 0 without writing its declared artifact fails the step (repairable) instead of completing it.
   const r=proofRoot(),policy=JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json"))),dir=path.join(r,"production/jobs","empty-producer");fs.mkdirSync(dir,{recursive:true});

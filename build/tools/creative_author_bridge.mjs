@@ -5,6 +5,7 @@ import path from "node:path";
 import {flagValue,renameWithRetry} from "./lib/files.mjs";
 import {fileURLToPath} from "node:url";
 import {runLlmTask, isCreativeAuthorRouteAllowed} from "./lib/llm_client.mjs";
+import {MEDIA_INTENT_MINIMUMS, mediaIntentRowConflicts} from "./bind_media_plan_intent.mjs";
 import {validateCatalogAdoptedParams} from "../treatments/catalog_adopted.mjs";
 import {
   bindOrFallbackCatalogItem, catalogEvidenceForBeat, createGenericCatalogBindingRecord, rankCatalogForBeat,
@@ -328,7 +329,7 @@ export function bindStoryboardIntent({intent, scaffold, census, editorialScaffol
   return {ok: true, revision: {revisionSummary, resolvesFindingIds: intent.resolvesFindingIds || [], skillsInvoked: ["hyperframes-core", "hyperframes-creative"], storyboard}, intent};
 }
 
-function compactMediaPlanInputs(task, inputs) {
+function compactMediaPlanInputs(task, inputs, beatIds = null) {
   const byPath = new Map(inputs.map(row => [row.path, row]));
   const beatsPath = `scripts/${task.episode}/beats.json`;
   const beatsInput = byPath.get(beatsPath), domainInput = byPath.get("build/config/domain_strategies.json"), profileInput = byPath.get("build/intelligence/channel_profile.json");
@@ -341,7 +342,8 @@ function compactMediaPlanInputs(task, inputs) {
   if (!strategy) throw new Error(`S09 channel strategy is not registered: ${strategyId}`);
   const sourceBeats = Array.isArray(beatDocument) ? beatDocument : beatDocument.beats;
   if (!Array.isArray(sourceBeats)) throw new Error("S09 bound beats input has no beats array");
-  const beats = sourceBeats.map(beat => {
+  const selectedBeatIds = beatIds ? new Set(beatIds.map(String)) : null;
+  const beats = sourceBeats.filter(beat => !selectedBeatIds || selectedBeatIds.has(String(beat?.id))).map(beat => {
     const visualHints = {};
     for (const key of ["visualIntent", "visualAnchors", "queryFamilies", "onScreenText"]) {
       const value = beat?.[key];
@@ -356,10 +358,53 @@ function compactMediaPlanInputs(task, inputs) {
   return `--- DETERMINISTIC S09 COMPACT INPUTS sourceBindings=${JSON.stringify(bindings)} ---\n${compact}\n--- END S09 COMPACT INPUTS ---`;
 }
 
+function canonicalMediaPlanBeats(inputs) {
+  const beatsInput = inputs.find(row => row.path.startsWith("scripts/") && row.path.endsWith("/beats.json"));
+  const document = beatsInput ? JSON.parse(beatsInput.content) : null;
+  const beats = Array.isArray(document) ? document : document?.beats;
+  if (!Array.isArray(beats) || !beats.length || beats.some(beat => typeof beat?.id !== "string" || !beat.id.trim())) throw new Error("S09 bound beats input has no canonical beat ids");
+  return beats;
+}
+
+function mediaIntentDocumentConflicts(intent, beatIds, episode) {
+  const conflicts = [];
+  if (intent?.schemaVersion !== 1 || String(intent?.episode || "").toUpperCase() !== String(episode).toUpperCase()) conflicts.push({type: "intent-identity", expectedEpisode: episode});
+  if (!Array.isArray(intent?.beats)) return [...conflicts, {type: "intent-beats-invalid"}];
+  const expected = new Set(beatIds), counts = new Map();
+  for (const row of intent.beats) {
+    const id = row?.scriptBeatId;
+    if (!expected.has(id)) conflicts.push({type: "intent-unknown", scriptBeatId: id || null});
+    counts.set(id, (counts.get(id) || 0) + 1);
+    conflicts.push(...mediaIntentRowConflicts(row));
+  }
+  for (const id of beatIds) {
+    const count = counts.get(id) || 0;
+    if (!count) conflicts.push({type: "intent-missing", scriptBeatId: id});
+    if (count > 1) conflicts.push({type: "intent-duplicate-script-beat", scriptBeatId: id});
+  }
+  return conflicts;
+}
+
+function mergeMediaIntentRows(existingRows, replacementRows, beatIds) {
+  const byId = new Map(existingRows.map(row => [row?.scriptBeatId, row]));
+  for (const row of replacementRows) byId.set(row?.scriptBeatId, row);
+  return beatIds.filter(id => byId.has(id)).map(id => byId.get(id));
+}
+
+function appendAuthoringResponse(intent, response) {
+  const previousAuthors = Array.isArray(intent.authoredBy) ? intent.authoredBy : intent.authoredBy ? [intent.authoredBy] : [];
+  const previousRoutes = Array.isArray(intent.authoringRoute) ? intent.authoringRoute : intent.authoringRoute ? [intent.authoringRoute] : [];
+  return {
+    ...intent,
+    authoredBy: [...previousAuthors, response.authoredBy],
+    authoringRoute: [...previousRoutes, response.routeProvenance],
+  };
+}
+
 export function promptFor(task, inputs, repairFeedback = null, root = ROOT) {
   const mediaPlan = task.creativeAuthorTask === "creative-media-plan-intent-draft";
   const documents = mediaPlan
-    ? compactMediaPlanInputs(task, inputs)
+    ? compactMediaPlanInputs(task, inputs, task.s09BeatIds || null)
     : inputs.map(row => `--- INPUT ${row.path} sha256=${row.sha256} ---\n${row.content}\n--- END INPUT ---`).join("\n\n");
   const authorRoute = `${task.model?.provider || "configured"}/${task.model?.model || "model"}`;
   const fallbackConstraints = mediaPlan
@@ -373,7 +418,7 @@ export function promptFor(task, inputs, repairFeedback = null, root = ROOT) {
   const tailored = task.creativeAuthorTask === "creative-storyboard-intent-draft"
     ? `\n\nSTORYBOARD INTENT FORMAT: return only JSON {"schemaVersion":1,"episode":"${task.episode}","summary":"...","resolvesFindingIds":[],"beats":[{"beatId":"exact scaffold beat id","intent":"...","treatment":{"family":"...","motionTreatment":"profile-approved exact value or null","catalogTreatmentId":"exact approved integrated scene-treatment id or null","catalogItemId":"exact allowed tier=catalog registry item id or null","catalogReason":"specific reason this catalog item serves this beat, or empty when none","catalogSlots":{"text":{},"image":{},"video":{},"data":{},"timing":{}},"transitionTreatmentId":"null; use the separate transitionTreatmentId field"},"transitionTreatmentId":"exact approved seam-transition id or null","transitionReason":"specific reason for this exact adjacent seam or empty when none","mediaPreference":["exact current census allocationId"],"timingNote":"pacing/hold rationale; never propose changed time boundaries","beatThemTreatment":"...","variationNote":"...","rationale":"...","heroMoment":true}],"editorialScenes":[]}. Cover every beat in this chunk exactly once. ${task.editorialAuthoring ? "Complete editorialScenes against every required field in the supplied editorial scaffold; keep its item ids/slot ids exact and support claims only from script/transcript evidence." : "Return editorialScenes as an empty array; the first chunk owns that separate editorial layer."} ${catalogText} Select at most one of catalogTreatmentId and catalogItemId. Generic catalog slots must use exact values from the bound evidence and current beat media; never invent factual data, dates, labels, or source IDs. If exact registry slot keys or evidence-backed values are unavailable, choose no generic item. A generic selection is installed, typed-bound, and fixture-rendered after authorship; it is used only if that verification passes, otherwise the binder may use a prebound integrated fallback and records that result. Transition choices must use a catalog item allowed by this channel policy and include transitionReason for the exact adjacent seam. Select treatments that earn hero moments, beat-them turns, and visible variation while respecting the current channel standards and style profile; do not force identical beats into one treatment. Media preference is restricted to current census allocation IDs and may only name the allocation already bound to that beat. Preserve narration-locked times and every media binding. For prior findings resolve every id with a concrete change; if the clean review already passed, refuse to author another revision.`
     : task.creativeAuthorTask === "creative-media-plan-intent-draft"
-      ? `\n\nMEDIA INTENT FORMAT: return only JSON {"schemaVersion":1,"episode":"${task.episode}","beats":[{"scriptBeatId":"exact canonical id","visualIntent":"...","mustShow":["..."],"mustAvoid":["..."],"evidenceIntent":"...","rationale":"..."}]}. Cover each canonical script beat exactly once. Do not invent source records, search results, providers, selection IDs, or timestamps.`
+      ? `\n\nMEDIA INTENT FORMAT: return only JSON {"schemaVersion":1,"episode":"${task.episode}","beats":[{"scriptBeatId":"exact canonical id","visualIntent":"...","mustShow":["..."],"mustAvoid":["..."],"evidenceIntent":"...","rationale":"..."}]}. Cover each provided canonical script beat exactly once. Minimums for every beat: visualIntent at least ${MEDIA_INTENT_MINIMUMS.visualIntentChars} characters; mustShow at least ${MEDIA_INTENT_MINIMUMS.mustShowItems} item, each at least ${MEDIA_INTENT_MINIMUMS.mustShowItemChars} characters; mustAvoid at least ${MEDIA_INTENT_MINIMUMS.mustAvoidItems} item, each at least ${MEDIA_INTENT_MINIMUMS.mustAvoidItemChars} characters; evidenceIntent at least ${MEDIA_INTENT_MINIMUMS.evidenceIntentChars} characters and name the claim/source basis; rationale at least ${MEDIA_INTENT_MINIMUMS.rationaleChars} characters. Every beat must be as specific as the first, including the final beat; do not let later beats become terse. evidenceIntent describes the claim and its source basis, never "Reuses sources." Do not invent source records, search results, providers, selection IDs, or timestamps.`
       : task.creativeAuthorTask === "creative-music-plan-draft"
         ? `\n\nMUSIC PLAN: return only a complete JSON plan accepted by build/tools/validate_music_plan.mjs, including schemaVersion, episode, skillsInvoked ["media-use","premium-video-production"], motifBible, sectionEmotionPlan, and cues[]. Honor the exact script/transcript section order and boundaries. Make sparse restrained choices; intentional silence is valid. Never invent source evidence or alter timeline boundaries.`
         : task.creativeAuthorTask === "creative-sfx-plan-draft"
@@ -427,6 +472,102 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
   };
 
   let authored;
+  if (task.creativeAuthorTask === "creative-media-plan-intent-draft") {
+    if (task.allowedArtifacts.length !== 1) return {ok: false, classification: "engineering-repair-required", error: "S09 creative intent requires one declared artifact"};
+    const beatRows = canonicalMediaPlanBeats(inputs), beatIds = beatRows.map(beat => beat.id);
+    const compactInputs = compactMediaPlanInputs(task, inputs);
+    const authoringContext = {
+      compactInputsSha256: sha(compactInputs),
+      task: {stage: task.stage || null, workflowStep: task.workflowStep || null, creativeAuthorTask: task.creativeAuthorTask},
+      route: {provider: task.model.provider, model: task.model.model, maxOutputTokens: Number(task.model.maxOutputTokens)},
+    };
+    const artifact = inside(root, task.allowedArtifacts[0]);
+    const inputBindings = Object.fromEntries(inputs.map(row => [row.path, row.sha256]));
+    let reused = false, legacyContextStamped = false;
+    if (fs.existsSync(artifact)) {
+      try {
+        const existing = readJson(artifact);
+        const legacyAuthors = Array.isArray(existing.authoredBy) ? existing.authoredBy : existing.authoredBy ? [existing.authoredBy] : [];
+        const legacyBindingsMatch = !existing.authoringContext && existing.inputBindings && Object.keys(existing.inputBindings).length === Object.keys(inputBindings).length
+          && Object.entries(inputBindings).every(([key, value]) => existing.inputBindings[key] === value)
+          && legacyAuthors.length > 0 && legacyAuthors.every(author => author?.provider === task.model.provider && author?.model === task.model.model);
+        if (JSON.stringify(existing.authoringContext) === JSON.stringify(authoringContext) || legacyBindingsMatch) {
+          authored = existing;
+          reused = true;
+          legacyContextStamped = legacyBindingsMatch;
+          authored.authoringContext = authoringContext;
+        }
+      } catch {}
+    }
+
+    if (!reused) {
+      const chunks = [];
+      for (let start = 0; start < beatRows.length; start += 25) chunks.push(beatRows.slice(start, start + 25));
+      const responses = [];
+      for (const [index, chunk] of chunks.entries()) {
+        const response = await invoke(null, {...task, s09BeatIds: chunk.map(beat => beat.id)});
+        if (!response.ok) return response;
+        if (response.value.schemaVersion !== 1 || String(response.value.episode || "").toUpperCase() !== String(task.episode).toUpperCase() || !Array.isArray(response.value.beats)) {
+          return {ok: false, classification: "episode-repairable", error: `S09 media intent chunk ${index + 1} has invalid schema, episode, or beats identity`};
+        }
+        responses.push(response);
+      }
+      authored = {
+        schemaVersion: 1,
+        episode: task.episode,
+        beats: responses.flatMap(response => response.value.beats),
+        authoredBy: responses.map(response => response.response.authoredBy),
+        authoringRoute: responses.map(response => response.response.routeProvenance),
+      };
+    }
+
+    let conflicts = mediaIntentDocumentConflicts(authored, beatIds, task.episode), repaired = false;
+    if (conflicts.length) {
+      const expected = new Set(beatIds);
+      const targetIds = [...new Set(conflicts.map(conflict => conflict.scriptBeatId))].filter(id => expected.has(id));
+      if (conflicts.some(conflict => !expected.has(conflict.scriptBeatId)) || !targetIds.length) {
+        return {ok: false, classification: "episode-repairable", error: `media-plan-intent-unbindable: ${JSON.stringify(conflicts)}`};
+      }
+      const repair = await invoke({
+        type: "media-plan-intent-row-repair",
+        conflicts,
+        instruction: "Return exactly one corrected row for each named scriptBeatId. Repair only those beats and preserve valid intent in every other beat.",
+      }, {...task, s09BeatIds: targetIds});
+      if (!repair.ok) return repair;
+      repaired = true;
+      const repairRows = Array.isArray(repair.value.beats) ? repair.value.beats : [];
+      const targetSet = new Set(targetIds), repairCounts = new Map();
+      const repairConflicts = [];
+      if (repair.value.schemaVersion !== 1 || String(repair.value.episode || "").toUpperCase() !== String(task.episode).toUpperCase() || !Array.isArray(repair.value.beats)) {
+        repairConflicts.push({type: "repair-response-identity", expectedEpisode: task.episode});
+      }
+      for (const row of repairRows) {
+        const id = row?.scriptBeatId;
+        if (!targetSet.has(id)) repairConflicts.push({type: "repair-unrequested-beat", scriptBeatId: id || null});
+        repairCounts.set(id, (repairCounts.get(id) || 0) + 1);
+      }
+      for (const id of targetIds) {
+        const count = repairCounts.get(id) || 0;
+        if (!count) repairConflicts.push({type: "repair-row-missing", scriptBeatId: id});
+        if (count > 1) repairConflicts.push({type: "repair-row-duplicate", scriptBeatId: id});
+      }
+      authored.beats = mergeMediaIntentRows(authored.beats, repairRows.filter(row => targetSet.has(row?.scriptBeatId)), beatIds);
+      authored = appendAuthoringResponse(authored, repair.response);
+      authored.beats = mergeMediaIntentRows([], authored.beats, beatIds);
+      conflicts = [...mediaIntentDocumentConflicts(authored, beatIds, task.episode), ...repairConflicts];
+    }
+
+    authored.authoringContext = authoringContext;
+    authored.inputBindings = inputBindings;
+    if (!conflicts.length) authored.beats = mergeMediaIntentRows([], authored.beats, beatIds);
+    if (conflicts.length) {
+      writeAtomic(artifact, `${JSON.stringify(authored, null, 2)}\n`);
+      return {ok: false, classification: "episode-repairable", error: `media-plan-intent-unbindable after one targeted repair: ${JSON.stringify(conflicts)}`};
+    }
+    if (!reused || repaired || legacyContextStamped) writeAtomic(artifact, `${JSON.stringify(authored, null, 2)}\n`);
+    return {ok: true, model: task.model, selectedModels: authored.authoredBy || [], changedFiles: !reused || repaired || legacyContextStamped ? [norm(task.allowedArtifacts[0])] : []};
+  }
+
   if (task.creativeAuthorTask === "creative-storyboard-intent-draft") {
     const byPath = new Map(inputs.map(row => [row.path, row.content]));
     const scaffold = JSON.parse(byPath.get("build/storyboard/outer_supervisor_scaffold.json"));

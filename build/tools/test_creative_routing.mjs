@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {bindMediaPlanIntent} from "./bind_media_plan_intent.mjs";
+import {MEDIA_INTENT_MINIMUMS, bindMediaPlanIntent, mediaIntentRowConflicts} from "./bind_media_plan_intent.mjs";
 import {bindStoryboardIntent, executeCreativeTask, promptFor} from "./creative_author_bridge.mjs";
 import {verifyCreativeQaVerdict} from "./creative_qa_verdict.mjs";
 import {cacheFile, readCache, reserveCreativeCall, creativeCallsUsed, releaseCreativeCall, runLlmTask} from "./lib/llm_client.mjs";
@@ -19,6 +19,12 @@ const episodeId = number => `EP${String(number).padStart(3, "0")}`;
 const tempRoot = prefix => { const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); roots.push(root); return root; };
 const write = (root, relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); return file; };
 const boundInput = (root, relative) => { const bytes = fs.readFileSync(path.join(root, relative)); return {path: relative, sha256: digest(bytes), exists: true, content: bytes.toString("utf8")}; };
+const validMediaIntentRow = scriptBeatId => ({scriptBeatId, visualIntent: `Show the exact physical action and visible consequence for ${scriptBeatId}.`, mustShow: [`The concrete subject and action for ${scriptBeatId}`], mustAvoid: [`Generic imagery that could misstate ${scriptBeatId}`], evidenceIntent: `Tie the claim in ${scriptBeatId} to the named source basis in its supplied context.`, rationale: `This specific view makes the beat's stated event clear without implying unsupported details.`});
+function promptBeatIds(prompt) {
+  const match = prompt.match(/--- DETERMINISTIC S09 COMPACT INPUTS[^\n]*---\n([\s\S]*?)\n--- END S09 COMPACT INPUTS ---/);
+  assert(match, "S09 provider prompt contains its compact input block");
+  return JSON.parse(match[1]).beats.map(beat => beat.id);
+}
 
 const creativeRouteAllowlist = ["claude-local/claude-opus-5-5", "agent-space/gpt-6-astra"];
 const creativeRouteTasks = {
@@ -154,7 +160,7 @@ let s09PromptBytes = 0;
     if (!reservation.ok) return {errorClass: reservation.errorClass, reason: reservation.reason};
     reservationId = reservation.reservationId;
     mockProviderCalls += 1;
-    const result = {text: JSON.stringify({schemaVersion: 1, episode, beats: []}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
+    const result = {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
     entries.set(key, result);
     return result;
   };
@@ -221,9 +227,88 @@ let s09PromptBytes = 0;
   assert(s09PromptBytes < 60 * 1024, `50-beat S09 prompt is ${s09PromptBytes} bytes, below 60 KiB`);
   assert.equal(prompt, promptFor(task, inputs, null, root), "source hashes produce deterministic compact prompt bytes");
   assert(prompt.includes("beat-49") && prompt.includes("visualHints"), "compact input preserves beat identity and existing visual hints");
+  assert(prompt.includes(`visualIntent at least ${MEDIA_INTENT_MINIMUMS.visualIntentChars} characters`));
+  assert(prompt.includes(`mustShow at least ${MEDIA_INTENT_MINIMUMS.mustShowItems} item, each at least ${MEDIA_INTENT_MINIMUMS.mustShowItemChars} characters`));
+  assert(prompt.includes(`mustAvoid at least ${MEDIA_INTENT_MINIMUMS.mustAvoidItems} item, each at least ${MEDIA_INTENT_MINIMUMS.mustAvoidItemChars} characters`));
+  assert(prompt.includes(`evidenceIntent at least ${MEDIA_INTENT_MINIMUMS.evidenceIntentChars} characters`) && prompt.includes(`rationale at least ${MEDIA_INTENT_MINIMUMS.rationaleChars} characters`));
+  assert(prompt.includes("Every beat must be as specific as the first") && prompt.includes("never \"Reuses sources.\""));
   for (const input of inputs) assert(prompt.includes(input.sha256), `compact prompt carries the original ${input.path} source hash`);
   assert(!prompt.includes("approxDurationSec") && !prompt.includes("audio.json"), "S09 prompt excludes timing and transcript word alignments");
   assert(!prompt.includes("engineering-megaprojects"), "only the profile-selected generic strategy is included");
+}
+
+// Fresh S09 authoring chunks at 25 rows; an identical compact input reuses the artifact and repairs only thin rows.
+{
+  const root = tempRoot("creative-s09-targeted-repair-");
+  const episode = episodeId(747);
+  writeCreativeRouteFixture(root);
+  const beats = Array.from({length: 50}, (_value, index) => ({id: `beat-${String(index).padStart(2, "0")}`, section: "Story", narration: `The verified narration for beat ${index} describes one concrete development.`}));
+  const inputs = writeS09Inputs(root, episode, beats);
+  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000, maxCalls: 3}, creativeCallBudget: {maxCalls: 3}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
+  const fullPrompts = [];
+  const mockFullAuthor = async (_root, _taskName, input) => {
+    fullPrompts.push(input.userText);
+    return {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
+  };
+  const first = await executeCreativeTask({root, task, runLlmTaskImpl: mockFullAuthor});
+  assert.equal(first.ok, true);
+  assert.equal(fullPrompts.length, 2, "50 beats produce two author calls");
+  assert.deepEqual(fullPrompts.map(promptBeatIds), [beats.slice(0, 25).map(row => row.id), beats.slice(25).map(row => row.id)], "fresh calls contain consecutive 25-beat chunks");
+  const artifactPath = path.join(root, "build/media_plan_creative_intent.json");
+  const original = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
+  assert.match(original.authoringContext.compactInputsSha256, /^[a-f0-9]{64}$/);
+  assert.deepEqual(original.authoringContext.task, {stage: "S09", workflowStep: "author-media-plan-intent", creativeAuthorTask: "creative-media-plan-intent-draft"});
+  assert.deepEqual(original.authoringContext.route, {provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000});
+  const thinIds = ["beat-43", "beat-49"];
+  delete original.authoringContext; // Existing Video 1 artifacts predate the compact-input hash but carry bound inputs and author route.
+  original.beats = original.beats.map(row => row.scriptBeatId === "beat-43"
+    ? {...row, evidenceIntent: "Reuses sources."}
+    : row.scriptBeatId === "beat-49"
+      ? {...row, evidenceIntent: "Reuses sources.", rationale: "A calm finale reset."}
+      : row);
+  write(root, "build/media_plan_creative_intent.json", original);
+  const repairPrompts = [];
+  const mockRepair = async (_root, taskName, input) => {
+    assert.equal(taskName, task.creativeAuthorTask, "repair uses the configured author task route");
+    assert.deepEqual(input.creativeCallBudget, {taskName: task.creativeAuthorTask, maxCalls: 3}, "repair shares the creative-call budget with full authoring");
+    repairPrompts.push(input.userText);
+    return {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
+  };
+  const repaired = await executeCreativeTask({root, task, runLlmTaskImpl: mockRepair});
+  assert.equal(repaired.ok, true);
+  assert.equal(repairPrompts.length, 1, "reuse makes zero full-plan calls and exactly one targeted repair call");
+  assert.deepEqual(promptBeatIds(repairPrompts[0]), thinIds, "repair input contains only the two conflicting beats");
+  assert(repairPrompts[0].includes("evidence-intent-too-thin") && repairPrompts[0].includes("rationale-too-thin"), "repair prompt carries each row's specific conflicts");
+  assert(!repairPrompts[0].includes("beat-00"), "repair prompt excludes unaffected beats");
+  const merged = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
+  assert.deepEqual(merged.beats.map(row => row.scriptBeatId), beats.map(row => row.id), "repaired rows merge by id in canonical order");
+  assert.match(merged.authoringContext.compactInputsSha256, /^[a-f0-9]{64}$/, "legacy current artifacts receive the compact-input hash when repaired");
+  assert.deepEqual(merged.beats[0], original.beats.find(row => row.scriptBeatId === "beat-00"), "unaffected intent rows are preserved");
+  assert.equal(merged.beats.find(row => row.scriptBeatId === "beat-49").rationale, validMediaIntentRow("beat-49").rationale, "the thin finale row is replaced by its targeted repair");
+}
+
+// One targeted repair that remains below the shared minimums returns typed conflicts.
+{
+  const root = tempRoot("creative-s09-still-thin-");
+  const episode = episodeId(748);
+  writeCreativeRouteFixture(root);
+  const inputs = writeS09Inputs(root, episode);
+  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000, maxCalls: 3}, creativeCallBudget: {maxCalls: 3}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
+  let calls = 0;
+  const thin = {...validMediaIntentRow("beat-b"), evidenceIntent: "Reuses sources."};
+  const mock = async (_root, _taskName, input) => {
+    calls += 1;
+    const ids = promptBeatIds(input.userText);
+    const rows = ids.map(id => id === "beat-b" ? thin : validMediaIntentRow(id));
+    return {text: JSON.stringify({schemaVersion: 1, episode, beats: rows}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
+  };
+  const result = await executeCreativeTask({root, task, runLlmTaskImpl: mock});
+  assert.equal(calls, 2, "fresh authoring makes one full call and one repair call");
+  assert.equal(result.ok, false);
+  assert.equal(result.classification, "episode-repairable");
+  assert.match(result.error, /media-plan-intent-unbindable after one targeted repair/);
+  assert.match(result.error, /evidence-intent-too-thin/);
+  assert.match(result.error, /beat-b/);
 }
 
 // An unavailable configured Astra route is a typed defer with no alternate creative provider.
@@ -243,6 +328,8 @@ let s09PromptBytes = 0;
 
 // S09 binds Astra intent into the exact schema plan without editing source evidence or timing.
 {
+  assert.deepEqual(mediaIntentRowConflicts(validMediaIntentRow("beat-a")), [], "the binder's shared minimum checks accept a complete row");
+  assert.deepEqual(mediaIntentRowConflicts({...validMediaIntentRow("beat-b"), evidenceIntent: "Reuses sources.", rationale: "A calm finale reset."}).map(conflict => conflict.type), ["evidence-intent-too-thin", "rationale-too-thin"], "shared row checks preserve the original typed thinness findings");
   const root = tempRoot("creative-media-plan-bind-");
   const episode = episodeId(745);
   write(root, `scripts/${episode}/beats.json`, {beats: [{id: "beat-a"}, {id: "beat-b"}]});

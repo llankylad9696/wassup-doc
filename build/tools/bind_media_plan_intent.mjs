@@ -6,6 +6,27 @@ import {fileURLToPath} from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson as readSharedJson, writeJson} from "./lib/files.mjs";
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
+
+export const MEDIA_INTENT_MINIMUMS = Object.freeze({
+  visualIntentChars: 30,
+  mustShowItems: 1,
+  mustShowItemChars: 8,
+  mustAvoidItems: 1,
+  mustAvoidItemChars: 8,
+  evidenceIntentChars: 20,
+  rationaleChars: 24,
+});
+
+export function mediaIntentRowConflicts(row) {
+  const scriptBeatId = row?.scriptBeatId || null;
+  const conflicts = [];
+  if (typeof row?.visualIntent !== "string" || row.visualIntent.trim().length < MEDIA_INTENT_MINIMUMS.visualIntentChars) conflicts.push({type: "visual-intent-too-thin", scriptBeatId});
+  if (!Array.isArray(row?.mustShow) || row.mustShow.length < MEDIA_INTENT_MINIMUMS.mustShowItems || row.mustShow.some(value => typeof value !== "string" || value.trim().length < MEDIA_INTENT_MINIMUMS.mustShowItemChars)) conflicts.push({type: "must-show-invalid", scriptBeatId});
+  if (!Array.isArray(row?.mustAvoid) || row.mustAvoid.length < MEDIA_INTENT_MINIMUMS.mustAvoidItems || row.mustAvoid.some(value => typeof value !== "string" || value.trim().length < MEDIA_INTENT_MINIMUMS.mustAvoidItemChars)) conflicts.push({type: "must-avoid-invalid", scriptBeatId});
+  if (typeof row?.evidenceIntent !== "string" || row.evidenceIntent.trim().length < MEDIA_INTENT_MINIMUMS.evidenceIntentChars) conflicts.push({type: "evidence-intent-too-thin", scriptBeatId});
+  if (typeof row?.rationale !== "string" || row.rationale.trim().length < MEDIA_INTENT_MINIMUMS.rationaleChars) conflicts.push({type: "rationale-too-thin", scriptBeatId});
+  return conflicts;
+}
 export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "build/media_plan.json", intentFile = "build/media_plan_creative_intent.json", beatsFile = null} = {}) {
   const ep = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(ep)) throw new Error("CREATIVE_BINDING_CONFLICT: explicit EP### is required");
@@ -26,11 +47,7 @@ export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "
   for (const id of sourceIds) if (!byId.has(id)) conflicts.push({type: "canonical-beat-intent-missing", scriptBeatId: id});
   for (const row of intents) {
     if (!sourceIds.has(row?.scriptBeatId)) conflicts.push({type: "intent-unknown", scriptBeatId: row?.scriptBeatId || null});
-    if (typeof row?.visualIntent !== "string" || row.visualIntent.trim().length < 30) conflicts.push({type: "visual-intent-too-thin", scriptBeatId: row?.scriptBeatId || null});
-    if (!Array.isArray(row?.mustShow) || !row.mustShow.length || row.mustShow.some(value => typeof value !== "string" || value.trim().length < 8)) conflicts.push({type: "must-show-invalid", scriptBeatId: row?.scriptBeatId || null});
-    if (!Array.isArray(row?.mustAvoid) || !row.mustAvoid.length || row.mustAvoid.some(value => typeof value !== "string" || value.trim().length < 8)) conflicts.push({type: "must-avoid-invalid", scriptBeatId: row?.scriptBeatId || null});
-    if (typeof row?.evidenceIntent !== "string" || row.evidenceIntent.trim().length < 20) conflicts.push({type: "evidence-intent-too-thin", scriptBeatId: row?.scriptBeatId || null});
-    if (typeof row?.rationale !== "string" || row.rationale.trim().length < 24) conflicts.push({type: "rationale-too-thin", scriptBeatId: row?.scriptBeatId || null});
+    conflicts.push(...mediaIntentRowConflicts(row));
   }
   if (conflicts.length) throw new Error(`CREATIVE_BINDING_CONFLICT ${JSON.stringify({type: "media-plan-intent-unbindable", conflicts})}`);
   const inputHash = hash(`${fs.readFileSync(path.join(root, intentFile))}\n${fs.readFileSync(path.join(root, scriptPath))}`);

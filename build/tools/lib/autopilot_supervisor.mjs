@@ -6265,7 +6265,15 @@ export class AutopilotSupervisor {
       // A durable completed unit is the restart checkpoint. Never rerun it merely because the
       // outer stage was interrupted after the package boundary.
       if (currentOrder.status === WorkOrderState.COMPLETED) {
-        if (step.kind === "producer" && step.artifact) { lastArtifactAuthor = step; packageStepsSinceAuthor = []; }
+        if ((step.owner === "creative-author" || step.kind === "producer") && step.artifact) {
+          lastArtifactAuthor = step;
+          packageStepsSinceAuthor = [];
+        } else if (lastArtifactAuthor && step.packageScript && !/(validator|verifier)/i.test(String(step.kind || ""))) {
+          const completedArgs = (step.args || []).map(value => String(value).replaceAll("EP###", job.episode).replaceAll("{channelProfile.audience.language}", String(language || "")));
+          const completedEnv = Object.fromEntries(Object.entries(step.env || {}).map(([key, value]) => [key, String(value).replaceAll("EP###", job.episode)]));
+          if (completedArgs.some(value => value === "") || Object.values(completedEnv).some(value => value === "")) return {ok: false, classification: "engine-not-ready", error: `completed workflow step ${stepId} cannot be reconstructed for validator repair`};
+          packageStepsSinceAuthor.push({step, args: completedArgs, env: completedEnv});
+        }
         runs.push({kind: "workflow-reused", step: stepId, orderId: workflowOrder.id});
         continue;
       }
