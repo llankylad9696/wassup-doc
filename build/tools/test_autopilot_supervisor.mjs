@@ -1857,6 +1857,18 @@ for(const classification of ["credential-blocked","budget-blocked","engine-not-r
   const second=owner().run();assert.equal(startups,2,"startup re-runs exactly once for the reopened boundary");assert.equal(second.status,"repair-required","the same boundary after the re-run fails closed");
   void policy;fs.rmSync(r,{recursive:true,force:true});
 }
+{// A validator-driven author repair re-runs the deterministic producers between author and validator (S06 script:bind)
+ // before re-validating; otherwise the validator saw stale derived evidence (Video 1, 2026-09-27).
+  const r=proofRoot(),policy=JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json"))),dir=path.join(r,"production/jobs","repair-rebind");fs.mkdirSync(dir,{recursive:true});
+  const job={jobId:"repair-rebind",episode:"EP777"},calls=[];let validations=0;
+  const executor={runPackage:({script})=>{calls.push(script);if(script==="fixture:validate")return ++validations===1?{ok:false,classification:"episode-repairable",error:"unbound claim"}:{ok:true};return {ok:true};}};
+  const adapter={run:task=>{writeAt(r,task.allowedArtifacts[0],task.repairContext?"repaired":"draft");return {ok:true};}};
+  const workflow={persistentSupervisor:{workflow:[{id:"author",kind:"author",artifact:"scripts/EP###/beats.json"},{id:"bind",kind:"deterministic-producer",packageScript:"fixture:bind",args:[]},{id:"validate",kind:"deterministic-validator",packageScript:"fixture:validate",args:[]}]}};
+  const result=new AutopilotSupervisor({root:r,executor,reasoningAdapter:adapter}).executeWorkflow(workflow,job,dir,policy);
+  assert.equal(result.ok,true,"repair + rebind + revalidate succeeds");
+  assert.deepEqual(calls,["fixture:bind","fixture:validate","fixture:bind","fixture:validate"],"bind re-runs after the author repair, before re-validation");
+  fs.rmSync(r,{recursive:true,force:true});
+}
 {// A producer that exits 0 without writing its declared artifact fails the step (repairable) instead of completing it.
   const r=proofRoot(),policy=JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json"))),dir=path.join(r,"production/jobs","empty-producer");fs.mkdirSync(dir,{recursive:true});
   const job={jobId:"empty-producer",episode:"EP777"},adapter={run:()=>({ok:true,stdout:"I held the task."})};

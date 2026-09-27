@@ -6140,6 +6140,9 @@ export class AutopilotSupervisor {
         ? json(profileFile)?.audience?.language
         : null;
     let lastArtifactAuthor = null;
+    // Deterministic producers that ran after the last author (e.g. S06 script:bind). A validator-driven author repair
+    // must re-run them before re-validating, or the validator sees stale derived evidence (Video 1 S06, 2026-09-27).
+    let packageStepsSinceAuthor = [];
     // Keep the exact targeted-source scope visible through the post-review boundary. A completed
     // source recovery may resume with legacy typed-recovery counters, but an active exact marker
     // still means this invocation is bounded and must not fall through to generic S12-S14 widening.
@@ -6208,7 +6211,7 @@ export class AutopilotSupervisor {
       // A durable completed unit is the restart checkpoint. Never rerun it merely because the
       // outer stage was interrupted after the package boundary.
       if (currentOrder.status === WorkOrderState.COMPLETED) {
-        if (step.kind === "producer" && step.artifact) lastArtifactAuthor = step;
+        if (step.kind === "producer" && step.artifact) { lastArtifactAuthor = step; packageStepsSinceAuthor = []; }
         runs.push({kind: "workflow-reused", step: stepId, orderId: workflowOrder.id});
         continue;
       }
@@ -6314,6 +6317,10 @@ export class AutopilotSupervisor {
           if (!changed.length) {
             return stepFail({ok: false, classification: "episode-repairable", error: "validator repair made no declared artifact change"});
           }
+          for (const prior of packageStepsSinceAuthor) {
+            const rerun = this.executor.runPackage({root: this.root, episode: job.episode, stage, step: prior.step, script: prior.step.packageScript, args: prior.args, env: prior.env});
+            if (!rerun?.ok) return stepFail({ok: false, ...rerun, error: `after validator repair, ${prior.step.packageScript} failed: ${rerun?.error || "exit"}`});
+          }
           const retry = this.executor.runPackage({
             root: this.root, episode: job.episode, stage, step, script: step.packageScript, args, env: stepEnv,
           });
@@ -6326,6 +6333,7 @@ export class AutopilotSupervisor {
            if (result?.status === "deferred-rate-limit" || result?.classification === "provider-retryable") stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || result.error};
            return stepFail({ ok: false, ...result, targetedSourceFrontierActive: exactTargetedFrontierActive });
          }
+         if (!/(validator|verifier)/i.test(String(step.kind || ""))) packageStepsSinceAuthor.push({step, args, env: stepEnv});
          runs.push({
           kind: "package",
           step: step.id,
@@ -6415,7 +6423,7 @@ export class AutopilotSupervisor {
         changedFiles: changed,
         inputEvidence: task.inputEvidence,
       });
-      if (task.kind === "producer" && task.allowedArtifacts.length) lastArtifactAuthor = step;
+      if (task.kind === "producer" && task.allowedArtifacts.length) { lastArtifactAuthor = step; packageStepsSinceAuthor = []; }
       stepOutcome = {ok: true, result: {kind: "reasoning", step: stepId, runId: task.runId, changedFiles: changed}};
     } catch (error) {
       stepOutcome = stepOutcome || {ok: false, classification: "workflow-step-failed", error: `workflow step threw: ${error.message}`};
