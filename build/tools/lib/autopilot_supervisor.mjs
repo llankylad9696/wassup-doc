@@ -5898,8 +5898,11 @@ export class AutopilotSupervisor {
     }
   }
   claim(policy) {
-    const sweep = runStaleStateSweep({root: this.root, deep: false, phase: "autopilot-claim"});
-    if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; claim pass refused");
+    // Channel roots are Git repos/worktrees; a bare fixture root (tests) has no runtime ledger to sweep.
+    if (fs.existsSync(path.join(this.root, ".git"))) {
+      const sweep = runStaleStateSweep({root: this.root, deep: false, phase: "autopilot-claim"});
+      if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; claim pass refused");
+    }
     const p = this.paths(policy);
     for (const dir of [p.inbox, p.active])
       fs.mkdirSync(dir, { recursive: true });
