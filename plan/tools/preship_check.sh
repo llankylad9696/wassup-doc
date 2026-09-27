@@ -36,7 +36,12 @@ for (const file of collect("engine/tests")) {
   if ([...stages].some(stage => matchesStage(file.split("/").pop(), stage))) console.log(file);
 }
 ' "$base")
-tests=$(printf '%s\n' $tests $stage_tests build/tools/test_execution_blueprint.mjs build/tools/test_architecture_regressions.mjs build/tools/test_schema_check.mjs build/tools/test_failure_policy.mjs | grep -v '^$' | grep -v 'test_engine_release_train\|test_treatment_fixture_render' | sort -u)
+# Release-time surprises cost a 25-minute engine:release each (2026-09-27): run the protected CRITICAL list
+# (read from the hardening runner, never copied) and every test that mentions a file this range deleted or renamed.
+critical_tests=$(node -e 'const s=require("fs").readFileSync("build/tools/verify_project_hardening.mjs","utf8");const m=s.match(/const CRITICAL = \[([\s\S]*?)\];/);for(const t of (m?m[1]:"").match(/"[^"]+\.mjs"/g)||[]){const n=t.slice(1,-1);console.log(n.includes("/")?n:"build/tools/"+n)}')
+gone=$(git diff --name-only --diff-filter=DR "$base" HEAD 2>/dev/null)
+path_tests=$(for g in $gone; do grep -rlF --include='test_*.mjs' "$(basename "$g")" build/tools engine/tests 2>/dev/null; done | sort -u)
+tests=$(printf '%s\n' $tests $stage_tests $critical_tests $path_tests build/tools/test_execution_blueprint.mjs build/tools/test_architecture_regressions.mjs build/tools/test_schema_check.mjs build/tools/test_failure_policy.mjs | grep -v '^$' | grep -v 'test_engine_release_train\|test_treatment_fixture_render' | sort -u)
 count=$(printf '%s\n' "$tests" | grep -c .)
 echo "preship: $count test(s) since ${base:0:7} (concurrency $jobs)"
 out="$root/.tmp/preship"; rm -rf "$out"; mkdir -p "$out"

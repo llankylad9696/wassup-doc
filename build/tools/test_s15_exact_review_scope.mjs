@@ -223,7 +223,7 @@ const reviewerSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
 const parentSnapshotSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "s15_parent_assignment_snapshot.mjs"), "utf8");
 const clientSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "llm_client.mjs"), "utf8");
 const liveSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "gemini_live_client.mjs"), "utf8");
-const summarySource = fs.readFileSync(path.join(process.cwd(), ".engineering-repair", "compute_s15_dispatch_summary.mjs"), "utf8");
+const summarySource = fs.readFileSync(path.join(process.cwd(), "archive", "prototype-2026-09-27", "engineering-repair", "compute_s15_dispatch_summary.mjs"), "utf8");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\|\|\s*TARGETED_SOURCE_REPLENISHMENT_ONLY/, "exact recovery must take the bounded no-expansion branch");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\?\s*"exact S15 continuation: adaptive widening is disabled"/, "exact recovery must record adaptive widening as disabled");
 assert.match(reviewerSource, /sealedExactFrontierMayProceedProviderFree/, "empty exact scope has an explicit provider-free continuation guard");
