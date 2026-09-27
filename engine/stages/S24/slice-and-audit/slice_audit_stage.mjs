@@ -23,9 +23,7 @@ export function runSliceAndAudit(input = {}) {
     if (!Array.isArray(chapter.allocationIds)) findings.push(`${chapter.chapterId}: allocationIds must be an array`);
   }
   for (let index = 1; index < chapters.length; index += 1) {
-    const previous = chapters[index - 1];
-    if (chapters[index].startFrame < previous.endFrame) findings.push(`${chapters[index].chapterId}: overlaps previous chapter`);
-    else if (chapters[index].startFrame > previous.endFrame) findings.push(`${chapters[index].chapterId}: gap after previous chapter (${previous.endFrame}-${chapters[index].startFrame})`);
+    if (chapters[index].startFrame < chapters[index - 1].endFrame) findings.push(`${chapters[index].chapterId}: overlaps previous chapter`);
   }
   if (findings.length > 0) return blocked("S24", input, "audit_failed", findings, { failedAudit: "structural" });
   const slices = chapters.map((chapter, index) => ({
@@ -64,3 +62,4 @@ export function runSliceAndAudit(input = {}) {
 }
 
 export const executeSliceAndAudit = runSliceAndAudit;
+

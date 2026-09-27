@@ -18,7 +18,7 @@
 // the deficit is recorded rather than papered over.
 import fs from "node:fs";
 import path from "node:path";
-import { readEpisodeItemStructure } from "./item_structure.mjs";
+import { readItemStructure } from "./item_structure.mjs";
 
 const str = (value) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 const num = (value) => (Number.isFinite(Number(value)) && value !== null && value !== "" ? Number(value) : undefined);
@@ -73,7 +73,7 @@ export function loadBindingContext({ root, episode, items }) {
 
   const beats = Array.isArray(beatsDoc) ? beatsDoc : (beatsDoc?.beats || []);
   let structure;
-  try { structure = readEpisodeItemStructure({ root, beats, source: `scripts/${episode}/beats.json` }); }
+  try { structure = readItemStructure({ beats, source: `scripts/${episode}/beats.json` }); }
   catch (error) { throw new Error(`scene bindings: ${error.message}`); }
   const citations = new Map();
   for (const source of sourcesDoc?.sources || []) {

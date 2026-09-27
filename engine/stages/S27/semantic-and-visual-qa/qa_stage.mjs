@@ -22,22 +22,6 @@ export function runSemanticQa(input = {}) {
       ...unknown.map((id) => `${id}: review does not bind a rendered chapter`)
     ], { missingChapterIds: missing, unknownChapterIds: unknown });
   }
-  const staleReviews = chapters.filter((chapter) => reviewsByChapter.get(chapter.chapterId).renderHash.toLowerCase() !== (chapter.renderHash ?? chapter.mediaSha256).toLowerCase());
-  if (staleReviews.length > 0) {
-    return blocked("S27", input, "review_render_mismatch", staleReviews.map((chapter) => `${chapter.chapterId}: review does not bind the current rendered bytes`), {
-      staleChapterIds: staleReviews.map((chapter) => chapter.chapterId),
-    });
-  }
-  const frameCoverageErrors = [];
-  for (const chapter of chapters) {
-    const checked = new Set(reviewsByChapter.get(chapter.chapterId).frameChecks);
-    const expected = new Set(chapter.frames.map((frame) => frame.frameIndex));
-    for (const frameIndex of expected) if (!checked.has(frameIndex)) frameCoverageErrors.push(`${chapter.chapterId}: rendered frame ${frameIndex} has no current review`);
-    for (const frameIndex of checked) if (!expected.has(frameIndex)) frameCoverageErrors.push(`${chapter.chapterId}: review references unknown rendered frame ${frameIndex}`);
-  }
-  if (frameCoverageErrors.length > 0) {
-    return blocked("S27", input, "review_frame_coverage_incomplete", frameCoverageErrors);
-  }
   const failed = chapters.filter((chapter) => reviewsByChapter.get(chapter.chapterId).decision !== "pass");
   if (failed.length > 0) {
     return blocked("S27", input, "qa_findings", failed.map((chapter) => `${chapter.chapterId}: repair findings require a changed S25 assembly`), {

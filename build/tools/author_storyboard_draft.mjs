@@ -35,7 +35,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { dominantStyleProfile } from "./lib/channel_framing.mjs";
 import {flagValue, readJson as readSharedJson} from "./lib/files.mjs";
-import { readEpisodeItemStructure, legacyItemNumbers, ItemStructureError } from "./lib/item_structure.mjs";
+import { readItemStructure, legacyItemNumbers, ItemStructureError } from "./lib/item_structure.mjs";
 import {
   loadEditorialContract, buildEditorialScaffold, validateEditorialScenes,
   checkStatTraceability, hasSubstance,
@@ -511,7 +511,7 @@ let itemNumbers;
 try {
   if (!fs.existsSync(scriptBeatsFile))
     throw new ItemStructureError(`${path.relative(ROOT, scriptBeatsFile).split("\\").join("/")} is missing — the authored script beats are where an episode's item set is declared`);
-  itemNumbers = legacyItemNumbers(readEpisodeItemStructure({ root: ROOT,
+  itemNumbers = legacyItemNumbers(readItemStructure({
     beats: readJson(scriptBeatsFile).beats,
     source: path.relative(ROOT, scriptBeatsFile).split("\\").join("/"),
   }));

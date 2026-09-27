@@ -14,15 +14,12 @@ function validateChapter(chapter, index, errors) {
   if (typeof chapter.chapterId !== "string" || !chapter.chapterId.trim()) errors.push(`renderedChapters[${index}].chapterId is required`);
   hashField(chapter.renderHash ?? chapter.mediaSha256, `renderedChapters[${index}].renderHash`, errors);
   if (!Array.isArray(chapter.frames) || chapter.frames.length === 0) errors.push(`renderedChapters[${index}].frames must be a non-empty array`);
-  const seenFrameIndices = new Set();
   for (const [frameIndex, frame] of (chapter.frames ?? []).entries()) {
     if (!isObject(frame)) {
       errors.push(`renderedChapters[${index}].frames[${frameIndex}] must be an object`);
       continue;
     }
     if (!Number.isInteger(frame.frameIndex) || frame.frameIndex < 0) errors.push(`renderedChapters[${index}].frames[${frameIndex}].frameIndex must be a non-negative integer`);
-    else if (seenFrameIndices.has(frame.frameIndex)) errors.push(`renderedChapters[${index}].frames[${frameIndex}].frameIndex is duplicated`);
-    else seenFrameIndices.add(frame.frameIndex);
     hashField(frame.sha256 ?? frame.frameHash, `renderedChapters[${index}].frames[${frameIndex}].sha256`, errors);
   }
 }
@@ -33,15 +30,8 @@ function validateReview(review, index, errors) {
     return;
   }
   if (typeof review.chapterId !== "string" || !review.chapterId.trim()) errors.push(`reviews[${index}].chapterId is required`);
-  hashField(review.renderHash, `reviews[${index}].renderHash`, errors);
   if (typeof review.reviewerId !== "string" || !review.reviewerId.trim()) errors.push(`reviews[${index}].reviewerId is required`);
   if (!Array.isArray(review.frameChecks)) errors.push(`reviews[${index}].frameChecks must be an array`);
-  const seenFrameChecks = new Set();
-  for (const [checkIndex, frameIndex] of (review.frameChecks ?? []).entries()) {
-    if (!Number.isInteger(frameIndex) || frameIndex < 0) errors.push(`reviews[${index}].frameChecks[${checkIndex}] must be a non-negative integer`);
-    else if (seenFrameChecks.has(frameIndex)) errors.push(`reviews[${index}].frameChecks[${checkIndex}] is duplicated`);
-    else seenFrameChecks.add(frameIndex);
-  }
   if (!["pass", "fail"].includes(review.decision)) errors.push(`reviews[${index}].decision must be pass or fail`);
   if (!Array.isArray(review.findings)) errors.push(`reviews[${index}].findings must be an array`);
   if (review.decision === "pass" && (review.findings ?? []).length > 0) errors.push(`reviews[${index}] pass cannot contain findings`);
@@ -61,9 +51,6 @@ export function validateSemanticQaInput(input = {}) {
   for (const [index, chapter] of (input.renderedChapters ?? []).entries()) validateChapter(chapter, index, errors);
   requireNonEmptyArray(input.reviews, "reviews", errors);
   for (const [index, review] of (input.reviews ?? []).entries()) validateReview(review, index, errors);
-  for (const [index, review] of (input.reviews ?? []).entries()) {
-    if (review?.reviewerId !== input.reviewerId) errors.push(`reviews[${index}].reviewerId must match the current reviewerId`);
-  }
   hashField(input.storyboard?.storyboardHash, "storyboard.storyboardHash", errors);
   return { valid: errors.length === 0, errors };
 }

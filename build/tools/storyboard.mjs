@@ -88,7 +88,7 @@ import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./lib/editorial_scenes.mjs";
-import { readEpisodeItemStructure } from "./lib/item_structure.mjs";
+import { readItemStructure } from "./lib/item_structure.mjs";
 import { validateMusicTimeline } from "./lib/audio_timeline.mjs";
 import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { auditAdaptiveStoryboard, scorecardFloorsForBeat } from "./lib/adaptive_contract.mjs";
@@ -146,7 +146,7 @@ function validateBeats(doc, stage) {
   try {
     const scriptDoc = readSharedJson(scriptBeatsFile);
     scriptBeatIds = new Set((Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats || []).map(beat => beat?.id).filter(Boolean));
-    readEpisodeItemStructure({ root: ROOT, beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${doc.episode}/beats.json` });
+    readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${doc.episode}/beats.json` });
   } catch (error) { die(`${stage}: cannot read canonical script beats for lineage (${error.message})`); }
 
   // WEIGHTED CHANNEL PROFILE (2026-07-13 architecture upgrade, doc P1 "Dynamic audience and
