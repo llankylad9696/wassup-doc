@@ -14,7 +14,7 @@ const REQUIRED_SKILLS = ["hyperframes", "hyperframes-core", "hyperframes-animati
 
 function liveEngineHash(engineRoot) {
   const committed = computeEngineTreeHash(engineRoot, "HEAD");
-  const listed = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {cwd: engineRoot, encoding: "buffer", windowsHide: true, shell: false});
+  const listed = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {cwd: engineRoot, encoding: "buffer", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024});
   if (listed.error || listed.status !== 0) throw new Error(`cannot enumerate live engine tree: ${listed.error?.message || String(listed.stderr || listed.status)}`);
   const paths = [...new Set(String(listed.stdout).split("\0").filter(Boolean).map(value => value.replaceAll("\\", "/")))].filter(value => isEngineOwnedPath(value, engineRoot)).sort();
   const digest = crypto.createHash("sha256").update(`live-engine-v1\0${committed.hash}\n`);
