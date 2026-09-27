@@ -252,6 +252,13 @@ check("equal new-times are allowed -- a flat stretch is legitimate", () => {
 
 fs.rmSync(tmpRoot, { recursive: true, force: true });
 
+check("en-GB ASR spellings match US script spellings; short words never collapse", () => {
+  const words = "the region heat travelled with the men underground colour of the centre four".split(" ").map((text, i) => ({text, norm: norm(text), start: i}));
+  assert.deepEqual(findCue(words, tokenize("Heat traveled with the men underground")), {idx: 2, endIdx: 7});
+  assert.ok(findCue(words, tokenize("color of the center")), "our/or and tre/ter variants");
+  assert.equal(findCue(words, tokenize("for")), null, "four is not for");
+});
+
 if (failures) {
   console.error(`\nTRANSCRIPT CUE TEST FAIL: ${failures} check(s) failed.`);
   process.exit(1);

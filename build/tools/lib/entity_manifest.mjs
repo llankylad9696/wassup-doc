@@ -200,7 +200,7 @@ export function loadEntities({ root, episode, transcript } = {}) {
 
   const tolerance = DRIFT_TOLERANCE(durationSec);
   const entities = [];
-  let searchFrom = 0;
+  let searchFrom = 0, previousStartSec = 0;
 
   for (let i = 0; i < beats.length; i += 1) {
     const beat = beats[i];
@@ -229,11 +229,16 @@ export function loadEntities({ root, episode, transcript } = {}) {
       const aligned = alignCue(words, cueText, searchFrom);
       if (!aligned)
         throw new Error(`entity_manifest: beat ${beat.id} cue ${JSON.stringify(cueText)} does not appear in the transcript after t=${(words[searchFrom]?.start ?? 0).toFixed(1)}s -- the script and the recording disagree; fix one, never estimate the boundary`);
-      const drift = Math.abs(aligned.startSec - (expectedStart.get(beat.id) || 0));
+      // Expect the beat where the PREVIOUS beat was actually spoken plus that beat's scaled length. A cumulative
+      // script estimate accumulates every beat's approxDurationSec error (Video 1: 60 s off by beat 4 while the
+      // cue was right; worst cumulative drift 89 s vs 39 s locally, 2026-09-27).
+      const expected = previousStartSec + (Number(beats[i - 1]?.approxDurationSec) || 0) * scale;
+      const drift = Math.abs(aligned.startSec - expected);
       if (drift > tolerance)
-        throw new Error(`entity_manifest: beat ${beat.id} cue resolved at ${aligned.startSec.toFixed(1)}s but the script implies ~${(expectedStart.get(beat.id) || 0).toFixed(1)}s (drift ${drift.toFixed(1)}s > ${tolerance.toFixed(1)}s tolerance) -- the cue matched the wrong occurrence`);
+        throw new Error(`entity_manifest: beat ${beat.id} cue resolved at ${aligned.startSec.toFixed(1)}s but the previous beat implies ~${expected.toFixed(1)}s (drift ${drift.toFixed(1)}s > ${tolerance.toFixed(1)}s tolerance) -- the cue matched the wrong occurrence`);
       cue = aligned.cue;
       startSec = aligned.startSec;
+      previousStartSec = startSec;
       searchFrom = aligned.searchEndIdx + 1;
     }
 

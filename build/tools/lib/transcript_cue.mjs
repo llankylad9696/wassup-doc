@@ -83,7 +83,17 @@ const canon = (n) => { const v = NUM_WORDS[n]; return v != null ? String(v) : n;
 // "Thomas's").  Treat the one trailing-s variation as equivalent, matching the
 // bounded extension rule used by the entity manifest; do not introduce general
 // fuzzy matching or multi-token number guesses.
-const eq = (a, b) => a === b || a === `${b}s` || b === `${a}s` || canon(a) === canon(b);
+// The narration voice is en-GB, so ASR writes British spellings ("travelled", "colour", "centre", "organise")
+// while scripts may use American ones (Video 1 S09: "Heat traveled with the men underground" never matched,
+// 2026-09-27). A fixed regional-variant canon, not fuzzy matching: a doubled l before -ed/-ing/-er, -our/-or,
+// -ise/-ize (and -ised/-ising/-isation), -tre/-ter, -ogue/-og.
+const regional = (t) => String(t)
+  .replace(/([aeiou])ll(ed|ing|er|ers)$/, "$1l$2")
+  .replace(/^(.{3,})our(s|ed|ing|ful|ite|ites)?$/, "$1or$2")
+  .replace(/is(e|ed|es|ing|ation|ations)$/, "iz$1")
+  .replace(/tre(s)?$/, "ter$1")
+  .replace(/ogue(s)?$/, "og$1");
+const eq = (a, b) => a === b || a === `${b}s` || b === `${a}s` || canon(a) === canon(b) || (a.length > 3 && b.length > 3 && regional(a) === regional(b));
 
 export const tokenize = (phrase) => phrase.toLowerCase().split(/\s+/).map(norm).filter(Boolean);
 
