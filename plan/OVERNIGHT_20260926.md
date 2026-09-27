@@ -4,6 +4,18 @@ User mandate (verbatim, 2026-09-26 evening): "I now want to leave you working ov
 
 Routing (user): Codex = Luna only (gpt-6-luna, priority). Agent.Space = any tier; ASTRA is the flagship for decisions/reviews, Sol/Luna as useful; Agent.Space Luna also covers Codex quota exhaustion.
 
+## MORNING REPORT (2026-09-27 ~07:30)
+**Video 1:** S06 (script + evidence) COMPLETE 07:07 -> S07 briefing PASS -> S08 provider preflight PASS -> S09 media plan waiting on the Claude CLI login (creative author = Opus via claude-local).
+**User action (only one):** open a terminal, run `claude`, then `/login`. The job then resumes by itself (credential-blocked now auto-resumes on login; wasted login-failure Opus calls were released).
+**What changed overnight (all shipped, each with a regression test):**
+- Channel sync overlays engine releases (no merge conflicts / stale deletes); ship_release + lane.sh run from snapshots; preship gate (30 s-3 min) + live supervisor probe before every release; release time 15 -> ~10 min (parallel affected tests).
+- Luna routing: Codex subscription first (Luna-only), Agent.Space for Astra/Sol + Codex exhaustion; Agent.Space transient drops retry in a fresh session.
+- Engine self-repair loop (W93): engine-defect repair orders dispatch to a Codex lane, preship, ship automatically.
+- S06 now autonomous: live evidence research + verified ledger merge (W92), fixed author package contract (W97), deterministic section binding (W95), spoken-time script standards (ASR digits/spelling tolerant), validator repair re-runs bind, research merges commit themselves.
+- Retry policy: new input states retry (bounded); repair-pending jobs retry on a newer release; creative-call-ceiling lifts when released.
+- Integrated lane work: W87 (bug-class sweep), W89 (S07-S30 readiness fixes), W90 (10 phases), W91 (S17-S20 hardening).
+**Known open items:** S09+ creative steps unproven until login; every S06 reopen re-runs research (efficiency backlog); stages S10+ not yet exercised live.
+
 ## OPERATING PROCEDURE (read first after any compaction)
 1. Opus = director only. New blocker -> short order to a Codex Luna lane (plan/tools/prepare_lane_worktree.sh + plan/tools/lane.sh), I review the diff, commit in the worktree, run preship there (PRESHIP_ROOT=<wt> bash plan/tools/preship_check.sh <base>), cherry-pick, ship. Astra (Agent.Space gpt-6-astra) for independent reviews/decisions.
 2. Monitor = actionable events only (failures, stage advance, ship result, lane done). Re-arm at expiry with current lane names.
