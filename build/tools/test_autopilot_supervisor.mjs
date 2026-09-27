@@ -1924,6 +1924,42 @@ for(const classification of ["credential-blocked","budget-blocked","engine-not-r
   assert.equal(calls[1][1][0], episode, "reopened producer keeps its exact episode argument");
   fs.rmSync(r, {recursive: true, force: true});
 }
+{// A current author with nothing to repair must not strand a stale deterministic producer: a new engine release
+  // fixed the planner but the reused plan predates it (Video 1 S09, 2026-09-27). Re-run the producer, re-validate.
+  const r = proofRoot(), policy = readAt(r, "production/SUPERVISOR_POLICY.json");
+  policy.creativeAuthor.maxCallsPerEpisode["creative-media-plan-intent-draft"] = 3;
+  writeAt(r, "production/SUPERVISOR_POLICY.json", policy);
+  const routing = readAt(r, "build/config/llm_routing.json");
+  routing.tasks["creative-media-plan-intent-draft"] = {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 16000};
+  writeAt(r, "build/config/llm_routing.json", routing);
+  const episode = `EP${String(778).padStart(3, "0")}`, jobId = "stale-producer", dir = path.join(r, "production/jobs", jobId);
+  const workflow = {id: "S09", persistentSupervisor: {workflow: [
+    {id: "author-media-plan-intent", kind: "author", owner: "creative-author", creativeAuthorTask: "creative-media-plan-intent-draft", artifact: "build/media_plan_creative_intent.json"},
+    {id: "author-media-plan", kind: "deterministic-producer", artifact: "build/media_plan.json", packageScript: "fixture:media-plan-author", args: ["EP###"]},
+    {id: "validate-media-plan", kind: "deterministic-validator", packageScript: "fixture:validate-plan", args: []},
+  ]}};
+  fs.mkdirSync(dir, {recursive: true});
+  writeAt(r, "build/media_plan_creative_intent.json", "current S09 intent");
+  writeAt(r, "build/media_plan.json", "plan from the previous engine release");
+  const store = syncWorkflowWorkOrders({root: r, episode, jobId, stage: "S09", workflow: workflow.persistentSupervisor.workflow, at: Date.now()});
+  const byStep = Object.fromEntries(Object.values(store.orders).map(order => [order.inputs.stepId, order.id]));
+  for (const stepId of ["author-media-plan-intent", "author-media-plan"]) {
+    claimWorkOrder({root: r, episode, jobId, id: byStep[stepId], owner: "fixture-prior-run"});
+    completeWorkOrder({root: r, episode, jobId, id: byStep[stepId], owner: "fixture-prior-run", result: {ok: true}});
+  }
+  const calls = [];
+  const executor = {runPackage: ({script}) => {
+    calls.push(script);
+    if (script === "fixture:media-plan-author") writeAt(r, "build/media_plan.json", "plan from the current engine release");
+    if (script === "fixture:validate-plan" && !fs.readFileSync(path.join(r, "build/media_plan.json"), "utf8").includes("current engine")) return {ok: false, classification: "episode-repairable", error: "MEDIA PLAN REFUSED: stale plan"};
+    return {ok: true};
+  }};
+  const adapter = {run: task => { writeAt(r, task.allowedArtifacts[0], "current S09 intent"); return {ok: true}; }};
+  const result = new AutopilotSupervisor({root: r, executor, reasoningAdapter: adapter}).executeWorkflow(workflow, {jobId, episode}, dir, policy);
+  assert.equal(result.ok, true, `a stale reused producer is re-run and the validator passes on the fresh output: ${JSON.stringify({error: result.error, classification: result.classification, calls})}`);
+  assert.deepEqual(calls, ["fixture:validate-plan", "fixture:media-plan-author", "fixture:validate-plan"], "producer re-runs between the failed and the passing validation");
+  fs.rmSync(r, {recursive: true, force: true});
+}
 {// A producer that exits 0 without writing its declared artifact fails the step (repairable) instead of completing it.
   const r=proofRoot(),policy=JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json"))),dir=path.join(r,"production/jobs","empty-producer");fs.mkdirSync(dir,{recursive:true});
   const job={jobId:"empty-producer",episode:"EP777"},adapter={run:()=>({ok:true,stdout:"I held the task."})};

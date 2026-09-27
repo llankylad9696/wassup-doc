@@ -6377,7 +6377,20 @@ export class AutopilotSupervisor {
           if (!repair?.ok) return stepFail({ok: false, ...repair});
           const changed = repair.reasoningRuns?.flatMap(run => run.changedFiles || []) || [];
           if (!changed.length) {
-            return stepFail({ok: false, classification: "episode-repairable", error: "validator repair made no declared artifact change"});
+            // The author may be current (reused, nothing to repair) while a deterministic producer after it is stale:
+            // a new engine release fixed the planner, but the reused plan predates it (Video 1 S09, 2026-09-27).
+            // Re-run those producers (cheap, no model call) and validate once more before failing.
+            const producers = [...(lastArtifactAuthor.packageScript ? [{step: lastArtifactAuthor, args: (lastArtifactAuthor.args || []).map(value => String(value).replaceAll("EP###", job.episode)), env: stepEnv}] : []), ...packageStepsSinceAuthor];
+            if (!producers.length) return stepFail({ok: false, classification: "episode-repairable", error: "validator repair made no declared artifact change"});
+            for (const prior of producers) {
+              const rerun = this.executor.runPackage({root: this.root, episode: job.episode, stage, step: prior.step, script: prior.step.packageScript, args: prior.args, env: prior.env});
+              if (!rerun?.ok) return stepFail({ok: false, ...rerun, error: `after validator failure, re-running ${prior.step.packageScript} failed: ${rerun?.error || "exit"}`});
+            }
+            const revalidated = this.executor.runPackage({root: this.root, episode: job.episode, stage, step, script: step.packageScript, args, env: stepEnv});
+            if (!revalidated?.ok) return stepFail({ok: false, ...revalidated, error: `validator still fails after re-running deterministic producers: ${revalidated?.error || "exit"}`});
+            runs.push({kind: "producer-rerun-revalidated", step: step.id, validator: step.packageScript, producers: producers.map(row => row.step.packageScript)});
+            stepOutcome = {ok: true, result: {kind: "producer-rerun-revalidated", step: stepId, packageScript: step.packageScript}};
+            continue;
           }
           for (const prior of packageStepsSinceAuthor) {
             const rerun = this.executor.runPackage({root: this.root, episode: job.episode, stage, step: prior.step, script: prior.step.packageScript, args: prior.args, env: prior.env});
