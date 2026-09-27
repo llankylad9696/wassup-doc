@@ -11,7 +11,7 @@ import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE,TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,claimTargetedSourceReplenishmentRecovery,createOrResumeTargetedSourceReplenishmentRecovery,readTargetedSourceReplenishmentRecovery,resolveActiveTargetedSourceReviewOperation,targetedSourceReplenishmentScopeFromRecovery,updateTargetedSourceReplenishmentRecovery,validateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
-import {loadWorkOrderStore,syncWorkflowWorkOrders,WorkOrderState} from "./lib/work_orders.mjs";
+import {claimWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,workOrderPath,WorkOrderState} from "./lib/work_orders.mjs";
 
 const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
@@ -2241,6 +2241,72 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   const firstStore=loadWorkOrderStore({root:r,episode:"EP777",jobId:"workflow-lifecycle"}),firstOrders=Object.values(firstStore.orders);assert.equal(firstOrders.find(order=>order.inputs.stepId==="step-one").status,WorkOrderState.COMPLETED,"completed first step is durable before the defer");assert.equal(firstOrders.find(order=>order.inputs.stepId==="step-two").status,WorkOrderState.DEFERRED,"second step defer is durable");clock=Date.parse(first.nextEligibleAt)+1;
   const second=supervisor.executeWorkflow(stage,job,jobDir,policy);assert.equal(second.ok,true,"resume completes the deferred workflow step");assert.deepEqual(calls,["fixture:one","fixture:two","fixture:two"],"resume skips the completed first step and reruns only the deferred unit");
   const finalStore=loadWorkOrderStore({root:r,episode:"EP777",jobId:"workflow-lifecycle"});assert(Object.values(finalStore.orders).every(order=>order.status===WorkOrderState.COMPLETED),"workflow resume leaves every declared unit complete");fs.rmSync(r,{recursive:true,force:true});
+}
+// A failed S09 reopened by a new engine tree publishes one new generation and retires
+// every older live/terminal generation, including a stale READY job-revision author.
+{
+  const r=proofRoot(),episode="EP001",jobId="s09-reopen-generation-fixture",jobDir=path.join(r,"production/jobs",jobId),
+    engineRoot=process.cwd(),map=JSON.parse(fs.readFileSync(path.join(engineRoot,"production/EXECUTION_MAP.json"),"utf8")),
+    mapStage=map.stages.find(row=>row.id==="S09"),workflow=mapStage.persistentSupervisor.workflow;
+  fs.mkdirSync(jobDir,{recursive:true});
+  writeAt(r,"production/EXECUTION_MAP.json",map);
+  writeAt(r,"build/channel_project.json",{schemaVersion:1,engineRoot});
+  const generationCauses=[
+    {id:"a".repeat(64),kind:"job-revision",reason:"job revision 1",details:{revision:1}},
+    {id:"b".repeat(64),kind:"input-change",reason:"first changed input",details:{retryCount:1}},
+    {id:"c".repeat(64),kind:"input-change",reason:"second changed input",details:{retryCount:2}},
+    {id:"d".repeat(64),kind:"input-change",reason:"third changed input",details:{retryCount:3}},
+  ];
+  let fixtureStore;
+  for(const [index,cause] of generationCauses.entries()){
+    fixtureStore=syncWorkflowWorkOrders({root:r,episode,jobId,stage:"S09",workflow,retryCause:cause,engineTreeHash:"old-engine-tree"});
+    if(index<generationCauses.length-1){
+      const author=Object.values(fixtureStore.orders).find(order=>order.stage==="S09"&&order.inputs.stepId==="author-media-plan-intent"&&order.inputs.workflowRetry?.id===cause.id);
+      claimWorkOrder({root:r,episode,jobId,id:author.id,owner:`fixture-author-${index}`});
+      failWorkOrder({root:r,episode,jobId,id:author.id,owner:`fixture-author-${index}`,classification:"workflow-step-failed",message:"fixture author failure"});
+    }
+  }
+  fixtureStore=loadWorkOrderStore({root:r,episode,jobId});
+  const staleGenerationRows=Object.values(fixtureStore.orders).filter(order=>order.stage==="S09"&&order.inputs.workflowRetry?.id===generationCauses[0].id);
+  assert.equal(staleGenerationRows.length,workflow.length,"fixture retains the full job-revision S09 DAG");
+  for(const order of staleGenerationRows){
+    const isAuthor=order.inputs.stepId==="author-media-plan-intent";
+    order.status=isAuthor?WorkOrderState.READY:WorkOrderState.PENDING;
+    order.attempts=0;order.failure=null;order.claimedBy=null;order.claimedPid=null;order.claimedAt=null;order.nextEligibleAt=null;
+  }
+  fs.writeFileSync(workOrderPath(r,jobId),JSON.stringify(fixtureStore,null,2));
+
+  const job={jobId,episode,revision:1,state:{
+    status:"failed-nonretryable",
+    failure:{classification:"workflow-order-not-ready",stage:"S09",message:"workflow order from old generation failed",recordedAt:"2026-09-27T06:08:30.000Z",inputFingerprint:{schemaVersion:1,stage:"S09",episode,sha256:"e".repeat(64),files:{"@engine/commit":"f".repeat(40)}}},
+    counters:{S09:{retries:1}},inputChangeRetryCounts:{S09:1},inputChangeRetryEngine:{S09:"a".repeat(64)},
+    inputChangeRetryHistory:Array.from({length:7},(_,index)=>({stage:"S09",from:null,to:String(index).repeat(64),at:`2026-09-27T05:0${index}:00.000Z`})),
+    revisionInvalidatedStages:["S09"],revisionAdoptedAt:"2026-09-26T07:54:55.901Z",
+  }};
+  writeAt(r,`production/jobs/${jobId}/job.json`,job);
+  const fixedEngineTree="9".repeat(64),policy=readAt(r,"production/SUPERVISOR_POLICY.json");let hashedEngineRoot=null;
+  const supervisor=new AutopilotSupervisor({root:r,executor:{runPackage:()=>({ok:true})},reasoningAdapter:{run:()=>({ok:false,error:"unused fixture author route"})},now:()=>Date.parse("2026-09-27T08:00:00.000Z"),instanceId:"s09-reopen-fixture",processId:process.pid,getEngineTreeHash:root=>{hashedEngineRoot=root;return fixedEngineTree;},gitHead:"fixture-channel-head"});
+  const reopened=supervisor.reopenInputChangedFailure({dir:jobDir,job,policy});
+  assert(reopened,"an adopted engine tree restores one input-change retry even with seven prior fingerprints");
+  assert.equal(path.resolve(hashedEngineRoot),path.resolve(r),"retry budgets are bound to the adopted release (the channel HEAD engine tree), not the engine checkout");
+  const reopenedJob=readAt(r,`production/jobs/${jobId}/job.json`);
+  assert.equal(reopenedJob.state.status,"claimed","the changed S09 fingerprint reopens the failed job");
+  assert.equal(reopenedJob.state.inputChangeRetryEngine.S09,fixedEngineTree,"the retry budget is bound to the newly adopted tree");
+
+  const executionStage={...mapStage,persistentSupervisor:{...mapStage.persistentSupervisor,workflow:workflow.map(step=>step.id==="author-media-plan-intent"?{...step,kind:"deterministic-producer",packageScript:"fixture:author"}:step)}};
+  const execution=supervisor.executeWorkflow(executionStage,reopenedJob,jobDir,policy);
+  assert.equal(execution.ok,true,"the fixture workflow runs only local package stubs after fresh publication");
+  const currentStore=loadWorkOrderStore({root:r,episode,jobId}),newRows=Object.values(currentStore.orders).filter(order=>order.stage==="S09"&&order.inputs.workflowRetry?.kind==="input-change"&&order.inputs.workflowRetry.id!==generationCauses[1].id&&order.inputs.workflowRetry.id!==generationCauses[2].id&&order.inputs.workflowRetry.id!==generationCauses[3].id),
+    oldRows=Object.values(currentStore.orders).filter(order=>order.stage==="S09"&&generationCauses.some(cause=>order.inputs.workflowRetry?.id===cause.id)),
+    staleAuthor=currentStore.orders[staleGenerationRows.find(order=>order.inputs.stepId==="author-media-plan-intent").id],
+    retryLedger=Object.values(currentStore.workflowRetryCauses).find(row=>row.causeId===newRows[0]?.inputs.workflowRetry?.id);
+  assert.equal(newRows.length,workflow.length,"S09 publishes a complete generation for the reopened fingerprint");
+  assert(newRows.every(order=>!oldRows.some(old=>old.id===order.id)),"the new generation never reuses an older or terminal order id");
+  assert.equal(staleAuthor.status,WorkOrderState.BLOCKED,"the stale READY job-revision author is superseded before dispatch");
+  assert.equal(staleAuthor.failure?.classification,"workflow-order-not-ready","supersession records the newer retry cause");
+  assert.equal(retryLedger.predecessorOrderIds.length,workflow.length*generationCauses.length,"the new generation links every order from all four prior S09 generations");
+  assert(oldRows.every(order=>[WorkOrderState.FAILED,WorkOrderState.BLOCKED].includes(order.status)),"every older generation stays terminal and is never resumed");
+  fs.rmSync(r,{recursive:true,force:true});
 }
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");

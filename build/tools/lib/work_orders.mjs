@@ -656,7 +656,7 @@ const workflowTerminalStates = new Set([WorkOrderState.FAILED, WorkOrderState.BL
 
 function workflowRetryKey(stage, causeId) { return digest({stage, causeId}); }
 
-function prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash = null} = {}) {
+function prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash = null, supersedeLivePriorGeneration = false} = {}) {
   const workflowOrders = normalizedOrders.filter(order => order.type === "RUN_STAGE_WORKFLOW");
   if (!workflowOrders.length) return {previousByStep: new Map(), cause: null, ledgerKey: null};
 
@@ -674,7 +674,7 @@ function prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash = 
   if (livePrior.length) {
     const s06InputChange = stage === "S06" && ["input-change", "s06-authoring-input-drift"].includes(cause.kind),
       liveClaims = livePrior.filter(order => order.status === WorkOrderState.CLAIMED && ownerLiveness(order) !== false);
-    if (!s06InputChange || liveClaims.length) {
+    if ((!supersedeLivePriorGeneration && !s06InputChange) || liveClaims.length) {
       const details = (liveClaims.length ? liveClaims : livePrior).map(order => `${order.id}:${order.status}`).join(", ");
       throw new Error(`live workflow order prevents stage ${stage} retry/supersession: ${details}`);
     }
@@ -685,9 +685,22 @@ function prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash = 
       order.claimedAt = null;
       order.claimedPid = null;
       order.nextEligibleAt = null;
-      order.failure = {classification: "superseded-by-s06-input-change", message: "S06 authoring inputs changed; the previous workflow generation is stale", retryCauseId: cause.id};
+      order.failure = {
+        classification: s06InputChange ? "superseded-by-s06-input-change" : "workflow-order-not-ready",
+        message: s06InputChange ? "S06 authoring inputs changed; the previous workflow generation is stale" : `stage ${stage} has a newer workflow retry cause`,
+        retryCauseId: cause.id,
+        retryCauseKind: cause.kind,
+      };
       order.updatedAt = now();
-      store.history.push({at: order.updatedAt, event: "s06-workflow-superseded-by-input-change", stage, orderId: order.id, priorStatus, retryCauseId: cause.id, retryCauseKind: cause.kind});
+      store.history.push({
+        at: order.updatedAt,
+        event: s06InputChange ? "s06-workflow-superseded-by-input-change" : "workflow-order-superseded-by-stage-retry",
+        stage,
+        orderId: order.id,
+        priorStatus,
+        retryCauseId: cause.id,
+        retryCauseKind: cause.kind,
+      });
     }
   }
   const ledgerKey = workflowRetryKey(stage, cause.id);
@@ -733,17 +746,20 @@ function prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash = 
     return {previousByStep: new Map(), cause, ledgerKey, existingGeneration: true};
   }
 
-  const previousByStep = new Map();
+  const previousByStep = new Map(), previousRowsByStep = new Map();
   for (const order of priorRows) {
     const stepId = String(order.inputs?.stepId || "");
     if (!stepId) continue;
+    const rows = previousRowsByStep.get(stepId) || [];
+    rows.push(order);
+    previousRowsByStep.set(stepId, rows);
     const previous = previousByStep.get(stepId);
     if (!previous || Date.parse(order.createdAt || "") >= Date.parse(previous.createdAt || "")) previousByStep.set(stepId, order);
   }
-  return {previousByStep, cause, ledgerKey};
+  return {previousByStep, previousRowsByStep, priorRows, cause, ledgerKey};
 }
 
-export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders = [], activeBatchHash = null, recoveryToken = null, engineTreeHash = null, at = Date.now()} = {}) {
+export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders = [], activeBatchHash = null, recoveryToken = null, engineTreeHash = null, supersedeLivePriorGeneration = false, at = Date.now()} = {}) {
   return withStoreLock(root, episode, jobId, store => {
     const sealed = activeBatchHash && Array.isArray(store.frontierSeals)
       ? store.frontierSeals.find(row => row?.episode === assertEpisode(episode) && row?.batchHash === activeBatchHash)
@@ -756,7 +772,7 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
     if (recoveryToken && !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recoveryToken))) throw new Error("S15 recovery token is malformed");
     if (sealed && recoveryToken && String(recoveryToken) === sealed.token) throw new Error("S15 reactivation requires a new recovery token");
     const normalizedOrders = orders.map(raw => normalizeOrder(root, raw));
-    const workflowRetry = prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash});
+    const workflowRetry = prepareWorkflowSupersession(store, normalizedOrders, {engineTreeHash, supersedeLivePriorGeneration});
     // Synchronizing a replacement exact continuation is the sole operation allowed to reopen a
     // sealed batch. Before adding it, retire only prior orders with the same exact identity and
     // a different token; generic S15 orders and completed historical evidence remain untouched.
@@ -784,7 +800,9 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
         continue;
       }
       if (next.type === "RUN_STAGE_WORKFLOW" && workflowRetry.cause && !workflowRetry.existingGeneration) {
-        const previous = workflowRetry.previousByStep.get(String(next.inputs?.stepId || ""));
+        const stepId = String(next.inputs?.stepId || ""),
+          previous = workflowRetry.previousByStep.get(stepId),
+          predecessors = workflowRetry.previousRowsByStep?.get(stepId) || [];
         // A job input revision changed this stage's inputs: its completed steps must re-run in every stage,
         // never be copied forward (Video 1 S05 reused a pre-revision transcription).
         const invalidateCompletedSteps = (next.stage === "S06" && ["input-change", "s06-authoring-input-drift"].includes(workflowRetry.cause.kind)) || workflowRetry.cause.kind === "job-revision";
@@ -795,19 +813,34 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
           next.reusedFromOrderId = previous.id;
           next.completedAt = previous.completedAt || previous.updatedAt || previous.createdAt;
           store.history.push({at: now(), event: "workflow-order-reused-after-retry", stage: next.stage, orderId: next.id, sourceOrderId: previous.id, retryCauseId: workflowRetry.cause.id});
-        } else if (previous?.status === WorkOrderState.COMPLETED && invalidateCompletedSteps) {
-          next.supersedes = {predecessorId: previous.id, causeId: workflowRetry.cause.id, reason: workflowRetry.cause.reason};
-          store.history.push({at: now(), event: "s06-completed-workflow-invalidated-by-input-change", stage: next.stage, predecessorId: previous.id, successorId: next.id, retryCauseId: workflowRetry.cause.id, retryCauseKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
-        } else if (previous && workflowTerminalStates.has(previous.status)) {
-          next.supersedes = {predecessorId: previous.id, causeId: workflowRetry.cause.id, reason: workflowRetry.cause.reason};
-          store.history.push({at: now(), event: "workflow-order-superseded", stage: next.stage, predecessorId: previous.id, successorId: next.id, causeId: workflowRetry.cause.id, causeKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
+        } else {
+          const supersededRows = predecessors.filter(order => workflowTerminalStates.has(order.status) || (invalidateCompletedSteps && order.status === WorkOrderState.COMPLETED));
+          if (supersededRows.length) {
+            next.supersedes = {
+              predecessorId: previous?.id || supersededRows.at(-1).id,
+              predecessorIds: supersededRows.map(order => order.id),
+              causeId: workflowRetry.cause.id,
+              reason: workflowRetry.cause.reason,
+            };
+            for (const predecessor of supersededRows) {
+              if (predecessor.status === WorkOrderState.COMPLETED && invalidateCompletedSteps) {
+                store.history.push({at: now(), event: "s06-completed-workflow-invalidated-by-input-change", stage: next.stage, predecessorId: predecessor.id, successorId: next.id, retryCauseId: workflowRetry.cause.id, retryCauseKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
+              } else if (workflowTerminalStates.has(predecessor.status)) {
+                store.history.push({at: now(), event: "workflow-order-superseded", stage: next.stage, predecessorId: predecessor.id, successorId: next.id, causeId: workflowRetry.cause.id, causeKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
+              }
+            }
+          }
         }
+      }
+      if (next.type === "RUN_STAGE_WORKFLOW" && workflowRetry.cause && !workflowRetry.existingGeneration) {
+        const stagePredecessorIds = (workflowRetry.priorRows || []).map(order => order.id);
+        if (stagePredecessorIds.length) next.supersedes = {...(next.supersedes || {}), stagePredecessorIds};
       }
       store.orders[next.id] = next;
       store.history.push({at: now(), event: "created", orderId: next.id, type: next.type, stage: next.stage});
     }
     if (workflowRetry.cause && !workflowRetry.existingGeneration) {
-      const predecessors = normalizedOrders.map(order => workflowRetry.previousByStep.get(String(order.inputs?.stepId || ""))).filter(order => order && workflowTerminalStates.has(order.status));
+      const predecessors = workflowRetry.priorRows || [];
       store.workflowRetryCauses[workflowRetry.ledgerKey] = {
         stage: normalizedOrders[0].stage,
         causeId: workflowRetry.cause.id,
@@ -1364,8 +1397,8 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], rec
   }
   return orders;
 }
-export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, recoveryIdentity = null, retryCause = null, engineTreeHash = null, at = Date.now()} = {}) {
-  return ensureWorkOrders({root, episode, jobId, at, recoveryToken, engineTreeHash, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken, recoveryIdentity, retryCause})});
+export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, recoveryIdentity = null, retryCause = null, engineTreeHash = null, supersedeLivePriorGeneration = false, at = Date.now()} = {}) {
+  return ensureWorkOrders({root, episode, jobId, at, recoveryToken, engineTreeHash, supersedeLivePriorGeneration, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken, recoveryIdentity, retryCause})});
 }
 export async function runReadyWorkOrders({root = process.cwd(), episode, jobId, policy, resourceClass = "cheap-llm-text", owner = `worker-${process.pid}`, worker, availableLanes = [], laneResolver, routeNow = Date.now, activeBatchHash = null} = {}) {
   if (typeof worker !== "function") throw new Error("runReadyWorkOrders requires a worker callback");

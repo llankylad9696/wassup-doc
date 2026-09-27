@@ -5450,7 +5450,7 @@ export class AutopilotSupervisor {
     let engineTreeHash = null;
     // Every newly adopted engine release restores one retry for every stage, whether or not engine files appear in that
     // stage's own fingerprint (S09's did not, so a shipped fix could not reopen it; 2026-09-27).
-    try { engineTreeHash = computeEngineTreeHash(this.root, "HEAD").hash; } catch { engineTreeHash = null; }
+    engineTreeHash = this.currentEngineTreeHash();
     const usedRetries = inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries});
     const priorInputRetryHistory = Array.isArray(state.inputChangeRetryHistory) ? state.inputChangeRetryHistory : [];
     const triedInputFingerprints = new Set(priorInputRetryHistory
@@ -6144,10 +6144,13 @@ export class AutopilotSupervisor {
   // Null when it cannot be computed (fixtures without git): callers then keep the pre-release behavior.
   currentEngineTreeHash() {
     if (this._engineTreeHash !== undefined) return this._engineTreeHash;
+    // The channel HEAD's engine tree IS the adopted release (overlay sync); the engine checkout's HEAD moves with
+    // unreleased commits and must not reset per-release budgets.
     try { this._engineTreeHash = (this.getEngineTreeHash ? this.getEngineTreeHash(this.root) : computeEngineTreeHash(this.root, "HEAD").hash) || null; }
     catch { this._engineTreeHash = null; }
     return this._engineTreeHash;
   }
+
   executeWorkflow(stage, job, dir, policy, {workflowRetry: workflowRetryOverride = null} = {}) {
     const model = resolveReasoningModel(this.root, policy),
       runs = [],
@@ -6194,10 +6197,14 @@ export class AutopilotSupervisor {
         retryCause = {kind: "s06-authoring-input-drift", reason: "S06 authoring outputs are missing or stale", details: basis, id: sha256Object({stage: "S06", kind: "s06-authoring-input-drift", basis})};
       }
     }
-    const supersedingS06Retry = stage.id === "S06" && retryCause && ["input-change", "s06-authoring-input-drift"].includes(retryCause.kind),
-      liveWorkflowOrders = supersedingS06Retry ? [] : activeStageOrders,
+    // An outer retry cause created after failure is newer authority than an older live DAG.
+    // Keep resuming when the live generation already carries that cause; otherwise let the
+    // work-order ledger supersede the stale generation before publishing the new one.
+    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry"]),
+      supersedingStaleGeneration = retryCause && startsFreshGeneration.has(retryCause.kind) && activeStageOrders.some(order => order.inputs?.workflowRetry?.id !== retryCause.id),
+      liveWorkflowOrders = supersedingStaleGeneration ? [] : activeStageOrders,
       liveGenerations = new Set(liveWorkflowOrders.map(order => JSON.stringify({retry: order.inputs?.workflowRetry || null, recoveryToken: order.inputs?.recoveryToken || null})));
-    if (liveGenerations.size > 1) return {ok: false, classification: "workflow-order-not-ready", error: `multiple live workflow generations exist for ${workflowStage}`};
+    if (liveGenerations.size > 1 && !supersedingStaleGeneration) return {ok: false, classification: "workflow-order-not-ready", error: `multiple live workflow generations exist for ${workflowStage}`};
     if (liveWorkflowOrders.length) {
       // A deferred or interrupted order is still the active generation. Reconcile and resume
       // that immutable DAG, even if the outer job now carries retry telemetry from the defer.
@@ -6213,10 +6220,14 @@ export class AutopilotSupervisor {
       recoveryToken,
       retryCause,
       engineTreeHash: this.currentEngineTreeHash(),
+      supersedeLivePriorGeneration: Boolean(supersedingStaleGeneration),
       at: this.now(),
     });
-    const workflowOrders = new Map(Object.values(workflowStore.orders)
-      .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage)
+    const selectedRetryId = retryCause?.id || null,
+      workflowOrders = new Map(Object.values(workflowStore.orders)
+      .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage &&
+        (order.inputs?.workflowRetry?.id || null) === selectedRetryId &&
+        (order.inputs?.recoveryToken || null) === (recoveryToken || null))
       .map(order => [String(order.inputs?.stepId || ""), order]));
     const workflowOwner = `autopilot-supervisor-${this.processId}`;
     for (const step of contract.workflow) {
