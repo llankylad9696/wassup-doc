@@ -20,6 +20,7 @@ slug="${1:?channel slug}"; episode="${2:?episode}"; shift 2
 restart=1; only_restart=0
 for a in "$@"; do case "$a" in --no-restart) restart=0 ;; --reuse-release) ;; --restart-only) only_restart=1 ;; esac; done
 root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
 channel="$(cd "$root/../channels/$slug" && pwd)"
 export PRODUCTION_AGENT=agent

@@ -10,8 +10,16 @@
 # (ChatGPT login in ~/.codex/auth.json, default OpenAI provider). Model: $LANE_CODEX_MODEL or the same id.
 # Usage: plan/tools/lane.sh <order.md> <report.md> <log> [model=gpt-6-luna] [net=0|1]
 set -u
+# Run from a private snapshot so editing this file while lanes run cannot corrupt them (bash reads incrementally).
+if [ -z "${LANE_SNAPSHOT:-}" ]; then
+  export LANE_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+  snap="$(mktemp "${TMPDIR:-/tmp}/lane.XXXXXX.sh")"; cp "$0" "$snap"
+  LANE_SNAPSHOT="$snap" exec bash "$snap" "$@"
+fi
+trap 'rm -f "$LANE_SNAPSHOT"' EXIT
 order="$1"; report="$2"; log="$3"; model="${4:-gpt-6-luna}"; net="${5:-0}"
-root="$(cd "$(dirname "$0")/../.." && pwd)"
+root="${LANE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+export -n LANE_ROOT LANE_SNAPSHOT 2>/dev/null || true
 if [ "${LANE_REPAIR_WORKER:-0}" = "1" ]; then
   if [ "$net" = "1" ]; then echo "repair workers are always network-isolated" >&2; exit 64; fi
   extra=(-c sandbox_workspace_write.network_access=false)
@@ -59,10 +67,10 @@ codex_quota_exhausted() {
 }
 # Agent.Space transport drop (websocket closed / reconnect exhausted) is usually transient (2026-09-26).
 agent_space_transient() {
-  grep -qE "Reconnecting... 5/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]|unexpected status 422 Unprocessable Entity: The request result could not be confirmed" "$log"
+  grep -qE "Reconnecting... 5/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]|unexpected status 422 Unprocessable Entity: The request result could not be confirmed|The model request could not be completed" "$log"
 }
 # Codex exhaustion marker (usage limit until a stated date): skip the Codex route until then.
-codex_marker="$root/.tmp/codex_quota_exhausted_until"
+codex_marker="${LANE_CODEX_QUOTA_MARKER:-$root/.tmp/codex_quota_exhausted_until}"
 codex_available() {
   [ -f "$codex_marker" ] || return 0
   local until_epoch; until_epoch="$(date -d "$(cat "$codex_marker")" +%s 2>/dev/null || echo 0)"
@@ -98,6 +106,13 @@ if [ "${LANE_ROUTE:-}" = "codex-router" ]; then
   exit $status
 fi
 if [ "${LANE_ROUTE:-}" = "codex-subscription" ]; then
+  route=codex-subscription; run_codex_or_agent_space; status=$?
+  echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
+  exit $status
+fi
+# Routing rule (user, 2026-09-26): Codex is Luna-only and the default for Luna lanes; Agent.Space carries Astra/Sol
+# (and Luna whenever the Codex quota marker is live -- run_codex_or_agent_space falls through to it).
+if [ -z "${LANE_ROUTE:-}" ] && case "$model" in *luna*) true ;; *) false ;; esac && codex_available; then
   route=codex-subscription; run_codex_or_agent_space; status=$?
   echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
   exit $status
