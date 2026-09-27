@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {callClaudeLocal, classifyClaudeCliError, extractJsonPayload, parseClaudeUsageLimit, resolveClaudeCli} from "./lib/claude_local_client.mjs";
-import {callAgentSpaceText, generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
+import {agentSpaceTextTimeoutMs, callAgentSpaceText, generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
 import {selectApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 import {runScriptLoop} from "./script_loop.mjs";
 import {runLlmTask} from "./lib/llm_client.mjs";
@@ -47,6 +47,7 @@ const astra = await callAgentSpaceText({apiKey: "test-key", userText: "return JS
   return {id: "resp-1", status: "completed", model: "gpt-6-astra", output_text: "{\"findings\":[]}", usage: {input_tokens: 4, output_tokens: 5}};
 }});
 assert(textCall.url.endsWith("/responses"));
+assert(agentSpaceTextTimeoutMs(16000) >= 15 * 60 * 1000 - 60000 && agentSpaceTextTimeoutMs(100) === 125000, "Astra text timeout scales with the output budget");
 assert.equal(JSON.parse(astra.text).findings.length, 0);
 assert.equal(JSON.parse(textCall.options.body).model, "gpt-6-astra");
 

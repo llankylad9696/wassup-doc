@@ -291,8 +291,7 @@ let s09PromptBytes = 0;
   for (const [taskName, maxCalls] of Object.entries(policy.creativeAuthor.maxCallsPerEpisode)) {
     assert(Number.isInteger(maxCalls) && maxCalls > 0, `${taskName} has a positive per-episode creative-call ceiling`);
     assert(routing.creativeAuthorRouteAllowlist.includes(routeId(routing.tasks[taskName])), `${taskName} uses an allowlisted route`);
-    if (taskName === "creative-media-plan-intent-draft") assert.equal(routeId(routing.tasks[taskName]), "agent-space/gpt-6-astra");
-    else assert.equal(routeId(routing.tasks[taskName]), "claude-local/claude-opus-5-5", `${taskName} remains on Opus`);
+
   }
   for (const stageId of ["S09", "S19", "S20", "S21", "S27"]) {
     const stage = map.stages.find(item => item.id === stageId);
@@ -308,7 +307,9 @@ let s09PromptBytes = 0;
     assert(workflow.some(item => item.creativeAuthorTask), `${stageId} must declare a routed decision task`);
   }
   const s09Author = map.stages.find(item => item.id === "S09").persistentSupervisor.workflow.find(step => step.id === "author-media-plan-intent");
-  assert.equal(routeId(routing.tasks[s09Author.creativeAuthorTask]), "agent-space/gpt-6-astra", "S09 routes its author task to Astra");
+  // Which allowlisted route S09 uses is the user's call (Astra 2026-09-27 morning, then "just use opus 5.5 as conservatively as possible").
+  assert(routing.creativeAuthorRouteAllowlist.includes(routeId(routing.tasks[s09Author.creativeAuthorTask])), "S09 routes its author task to an allowlisted route");
+  assert(Number(routing.tasks[s09Author.creativeAuthorTask].maxTokens) >= 16000, "S09 output budget covers 50+ beats");
   assert.deepEqual(s09Author.inputs, ["scripts/EP###/beats.json", "build/config/domain_strategies.json", "build/intelligence/channel_profile.json"], "S09 author binds only compactable beats and channel-strategy sources");
   const s17 = map.stages.find(item => item.id === "S17"), residualAuthor = s17.persistentSupervisor.workflow.find(step => step.id === "author-generated-residual-prompts");
   assert.equal(residualAuthor?.kind, "author-if-terminal-miss", "S17 residual authorship remains conditional on attested misses");

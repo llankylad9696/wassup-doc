@@ -58,7 +58,7 @@
     "script-revise": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 4000, "mayAccept": false},
     "storyboard-revision-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 6000, "mayAccept": false},
     "creative-storyboard-intent-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 6000, "mayAccept": false},
-    "creative-media-plan-intent-draft": {"provider": "agent-space", "model": "gpt-6-astra", "maxTokens": 16000, "mayAccept": false},
+    "creative-media-plan-intent-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 16000, "mayAccept": false},
     "creative-music-plan-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 5000, "mayAccept": false},
     "creative-sfx-plan-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 3500, "mayAccept": false},
     "creative-final-qa-verdict": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 1500, "mayAccept": false},

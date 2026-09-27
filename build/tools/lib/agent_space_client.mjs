@@ -67,13 +67,20 @@ export function normalizeAgentSpaceResponse(response, {jsonMode = false, model =
   };
 }
 
+// A flat 120 s timed out Astra's 16k-token S09 media plan twice (241 s, no response; 2026-09-27). Long outputs need
+// time proportional to the budget: 2 min floor plus ~50 ms per output token (16k tokens: ~15 min), 30 min cap.
+export function agentSpaceTextTimeoutMs(maxOutputTokens = 4096) {
+  return Math.min(30 * 60 * 1000, Math.max(120000, 120000 + Math.round((Number(maxOutputTokens) || 0) * 50)));
+}
+
 /** Direct OpenAI Responses-compatible Astra call. No Codex CLI is used for gpt-6-* models. */
 export async function callAgentSpaceText({
   env = process.env, baseUrl = AGENT_SPACE_BASE_URL, apiKey = null, model = ASTRA_MODEL,
   systemText = "", userText = "", jsonMode = false, maxOutputTokens = 4096,
-  responseFormat = null, requestJsonImpl = requestJson, timeoutMs = 120000, maxAttempts = 2,
+  responseFormat = null, requestJsonImpl = requestJson, timeoutMs = null, maxAttempts = 2,
 } = {}) {
   const key = clean(apiKey || credential(env, "AGENT_SPACE_API_KEY"));
+  timeoutMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : agentSpaceTextTimeoutMs(maxOutputTokens);
   if (!key || /^PENDING$/i.test(key)) throw authError();
   let response;
   try {
