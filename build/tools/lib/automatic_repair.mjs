@@ -6,6 +6,7 @@ import {computeEngineTreeHash, isEngineOwnedPath} from "./engine_tree.mjs";
 import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "../protected_validation_evidence.mjs";
 import {resolveFailureClassification} from "./failure_policy.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {resolveEngineRoot} from "./env.mjs";
 
 const QUEUE_ROOT = "build/runtime/repair_queue";
 const ORDER_ROOT = "plan/orders/auto";
@@ -64,10 +65,11 @@ export function failureLogExcerpt(root, stageId, {journal = null, maxEntries = 6
   return {source: "build/stage_journal.json", rows, excerpt: text || "No stage-journal rows are available for this stage."};
 }
 
-export function computeRepairFingerprint({job, stage, failure, logExcerpt, reproduction} = {}) {
+export function computeRepairFingerprint({job, stage, failure, logExcerpt, reproduction, channelSlug = null} = {}) {
   const stableInputs = inputRows(failure);
   const identity = {
     episode: job?.episode || null,
+    channel: channelSlug || null,
     stage: stage?.id || failure?.stage || null,
     classification: failure?.classification || null,
     message: redact(failure?.message || failure?.error || ""),
@@ -84,16 +86,20 @@ export function writeAutomaticRepairOrder({
   failure,
   policy,
   now = new Date(),
-  getEngineTreeHash = () => computeEngineTreeHash(root, "HEAD").hash,
-  getSourceRevision = () => gitRevision(root),
+  getEngineTreeHash = () => computeEngineTreeHash(resolveEngineRoot(root), "HEAD").hash,
+  getSourceRevision = () => gitRevision(resolveEngineRoot(root)),
   journal = null,
 } = {}) {
+  const projectRoot = path.resolve(root);
+  const engineRoot = resolveEngineRoot(projectRoot);
+  const channelProject = readJson(path.join(projectRoot, "build/channel_project.json"));
+  const channelSlug = typeof channelProject?.slug === "string" && channelProject.slug.trim() ? channelProject.slug.trim() : null;
   const disposition = resolveFailureClassification(failure?.classification, policy);
   if (disposition.class !== "engine-defect") throw new Error("automatic repair orders require an engine-defect classification");
   if (!job?.episode || !/^EP\d{3}$/.test(job.episode) || !stage?.id || !/^S\d{2}$/.test(stage.id)) throw new Error("automatic repair order requires canonical episode and stage identities");
   const reproduction = stageReproductionCommand(stage, job);
-  const log = failureLogExcerpt(root, stage.id, {journal});
-  const fingerprint = computeRepairFingerprint({job, stage, failure, logExcerpt: log, reproduction});
+  const log = failureLogExcerpt(projectRoot, stage.id, {journal});
+  const fingerprint = computeRepairFingerprint({job, stage, failure, logExcerpt: log, reproduction, channelSlug});
   const history = Array.isArray(job.state?.automaticRepairs) ? job.state.automaticRepairs : [];
   const maxRepairs = Number(disposition.policy.maxRepairsPerStageEpisode) || 0;
   if (history.some(row => row.stage === stage.id && row.fingerprint === fingerprint)) {
@@ -102,15 +108,15 @@ export function writeAutomaticRepairOrder({
   const stageRepairs = history.filter(row => row.stage === stage.id).length;
   if (stageRepairs >= maxRepairs) return {ok: false, humanRequired: true, reason: "engine-defect-repair-bound-exhausted", fingerprint, repairCount: stageRepairs, maxRepairs};
 
-  const engineTreeHash = getEngineTreeHash();
+  const engineTreeHash = (getEngineTreeHash || (() => computeEngineTreeHash(engineRoot, "HEAD").hash))(engineRoot);
   if (!/^[a-f0-9]{64}$/i.test(String(engineTreeHash || ""))) throw new Error("automatic repair requires a current engine tree hash");
-  const sourceRevision = getSourceRevision();
+  const sourceRevision = (getSourceRevision || (() => gitRevision(engineRoot)))(engineRoot);
   if (!/^[a-f0-9]{40,64}$/i.test(String(sourceRevision || ""))) throw new Error("automatic repair requires the exact source revision");
   const date = now.toISOString().slice(0, 10);
   const repairId = `repair-${job.episode.toLowerCase()}-${stage.id.toLowerCase()}-${fingerprint.slice(0, 16)}`;
   const orderRelative = `${ORDER_ROOT}/${date}-${stage.id}-${fingerprint}.md`;
   const queueRelative = `${QUEUE_ROOT}/${repairId}.json`;
-  const queueFile = path.join(root, queueRelative);
+  const queueFile = path.join(engineRoot, queueRelative);
   const prior = readJson(queueFile);
   if (prior) {
     if (prior.repairId !== repairId || prior.failureFingerprint !== fingerprint) throw new Error("repair queue id collides with different failure evidence");
@@ -119,6 +125,12 @@ export function writeAutomaticRepairOrder({
   const createdAt = now.toISOString();
   const stageInputs = inputRows(failure);
   const sourcePaths = [...new Set(stageInputs.map(row => row.path))].sort();
+  const sourceFileEvidence = sourcePaths.map(relative => {
+    const file = path.resolve(engineRoot, relative), absoluteRoot = path.resolve(engineRoot);
+    if (path.isAbsolute(relative) || relative.replaceAll("\\", "/").split("/").includes("..") || !file.startsWith(`${absoluteRoot}${path.sep}`)) return {path: relative, sha256: null, status: "unsafe"};
+    try { const stat = fs.statSync(file); return stat.isFile() ? {path: relative, sha256: sha(fs.readFileSync(file)), status: "file"} : {path: relative, sha256: null, status: "not-file"}; }
+    catch (error) { return {path: relative, sha256: null, status: error?.code === "ENOENT" ? "missing" : "unreadable"}; }
+  });
   const failureEvidence = {
     classification: failure.classification,
     message: redact(failure.message || failure.error || ""),
@@ -136,8 +148,9 @@ export function writeAutomaticRepairOrder({
     `- Authority packet: .codex/control-packet.json; bounded authorizing work order: W68-FAILUREPOLICY. Reload both before work; stop if live head, authority mode, order, or delegation does not validate.\n` +
     `- Evidence paths: ${queueRelative}, ${log.source}, and stage-input paths listed above. The Markdown order and final JSON report are the durable lane checkpoint.\n` +
     `- The dispatcher requires the active protected-engineering-repair capability scoped to this episode.\n` +
-    `- Use only the local \`codex-router\` Luna-xhigh route configured by \`build/config/worker_orchestration.json\`.\n` +
+    `- Use \`gpt-6-luna\` at \`xhigh\` with \`workspace-write\`; use Agent.Space only while the shared Codex quota marker is live.\n` +
     `- Do not change gates, validators, policy, delegation, authorization, production state, or the control packet. Never commit or re-pin.\n` +
+    `- Explicitly authorized policy-file edits: none. A policy, threshold, rights, or creative policy file is forbidden unless the relevant order section names its exact path.\n` +
     `- Fix only the engine source proven by the test; add the regression fixture under \`os.tmpdir()\`.\n` +
     `- Return strict compact JSON only. \`max_output_tokens=8000\`; reserve at least 35% for the final report. Include requested/returned model and effort, protocol, authority mode, request/response ids when available, exact usage or unavailable status, completion status, changed paths, tests, evidence hashes, unresolved blockers, and next permitted action.\n\n` +
     `## Required report\n\nReport path: \`${queueRelative.replace(`${QUEUE_ROOT}/`, `${QUEUE_ROOT}/`)}.report.json\`\n\nThe supervisor parks this job until a newer validated engine release/tree hash is adopted. A repeated identical fingerprint or the per-stage repair bound escalates to human review.\n`;
@@ -159,10 +172,12 @@ export function writeAutomaticRepairOrder({
     reportPath: `${QUEUE_ROOT}/${repairId}.report.json`,
     logPath: `${QUEUE_ROOT}/${repairId}.log`,
     sourcePaths,
+    sourceFileEvidence,
     createdAt,
     retry: {maxAttempts: 1, status: "waiting-for-new-engine-release", attempted: false},
+    channelSlug,
   };
-  atomicWrite(path.join(root, orderRelative), order);
+  atomicWrite(path.join(engineRoot, orderRelative), order);
   atomicWrite(queueFile, `${JSON.stringify(queue, null, 2)}\n`);
   return {ok: true, repairId, fingerprint, engineTreeHash, orderPath: orderRelative, queuePath: queueRelative, status: queue.status, repairNumber: queue.repairNumber};
 }
@@ -207,26 +222,30 @@ export function validateRepairReport(report) {
   return {ok: true};
 }
 
-// One eligibility rule for a post-release repair retry (claim filter, resume path and markRepairRetry used to carry
-// three copies). A pending order counts: no repair-lane dispatcher runs in production.
-export const repairRetryEligibleStatus = queue => ["awaiting-engine-release", "pending"].includes(queue?.status) && !queue?.retry?.attempted;
+// One eligibility rule for the adopted-release retry (claim filter, resume path and markRepairRetry use this).
+// A shipped auto-repair carries its report into the queue before its isolated lane is removed.
+export const repairRetryEligibleStatus = queue => ["awaiting-engine-release", "pending", "shipped"].includes(queue?.status) && !queue?.retry?.attempted;
 
 export function markRepairRetry({root = process.cwd(), job, queue, adoptedRelease, now = new Date()} = {}) {
   if (!job?.episode || !queue?.repairId || !adoptedRelease?.engineTreeHash) return {ok: false, reason: "repair retry identity is incomplete"};
   if (!repairRetryEligibleStatus(queue)) return {ok: false, reason: "repair is not eligible for a first post-release retry"};
   if (queue.repairId !== job.state?.failure?.repairId || queue.failureFingerprint !== job.state?.failure?.repairFingerprint) return {ok: false, reason: "job failure does not match the queued repair"};
-  if (adoptedRelease.engineTreeHash === queue.engineTreeHash) return {ok: false, reason: "engine release tree hash has not changed"};
-  // No repair-lane dispatcher runs in production: a still-pending order would park the job forever (Video 1 S06,
-  // 2026-09-26). A newer validated engine release adopted after the failure IS the repair attempt (the director
-  // or any lane shipped it); allow exactly one retry for it, like every other per-release retry budget.
+  const repairedEngineTreeHash = queue.shippedEngineTreeHash || queue.engineTreeHash;
+  if (adoptedRelease.engineTreeHash === queue.engineTreeHash || (queue.shippedEngineTreeHash && adoptedRelease.engineTreeHash !== repairedEngineTreeHash)) return {ok: false, reason: "engine release tree hash is unchanged or differs from the shipped repair"};
+  // A newer validated release adopted after the failure is the retry trigger. A shipped auto-repair has already
+  // proved its source report and release hash; director-shipped pending repairs retain the same one-shot behavior.
   if (queue.status === "pending") {
     const updated = {...queue, status: "retry-authorized", retry: {maxAttempts: 1, attempted: true, basis: "adopted-release-without-lane-report", previousEngineTreeHash: queue.engineTreeHash, adoptedEngineTreeHash: adoptedRelease.engineTreeHash, authorizedAt: now.toISOString()}};
     atomicWrite(path.join(root, `${QUEUE_ROOT}/${queue.repairId}.json`), `${JSON.stringify(updated, null, 2)}\n`);
     return {ok: true, repairId: queue.repairId, stage: queue.stage, adoptedEngineTreeHash: adoptedRelease.engineTreeHash, queue: updated};
   }
-  const report = readJson(path.join(root, queue.reportPath));
+  const reportPath = queue.reportPath ? path.join(root, queue.reportPath) : null;
+  const storedReportPath = queue.repairReport?.path ? path.join(root, queue.repairReport.path) : null;
+  const report = readJson(storedReportPath || reportPath);
   const reportCheck = validateRepairReport(report);
-  if (!reportCheck.ok || report.sourceRevision !== queue.sourceRevision || queue.reportSha256 !== sha(fs.readFileSync(path.join(root, queue.reportPath)))) return {ok: false, reason: reportCheck.reason || "repair report identity or content hash differs from the queued report"};
+  const hashPath = storedReportPath || reportPath;
+  const expectedReportHash = queue.repairReport?.sha256 || queue.reportSha256;
+  if (!reportCheck.ok || report.sourceRevision !== queue.sourceRevision || !hashPath || !expectedReportHash || expectedReportHash !== sha(fs.readFileSync(hashPath))) return {ok: false, reason: reportCheck.reason || "repair report identity or content hash differs from the queued report"};
   if (report.completionStatus !== "completed" || !report.changedPaths.length || report.unresolvedBlockers.length) return {ok: false, reason: "repair report is not a clean source completion"};
   const updated = {...queue, status: "retry-authorized", retry: {maxAttempts: 1, attempted: true, previousEngineTreeHash: queue.engineTreeHash, adoptedEngineTreeHash: adoptedRelease.engineTreeHash, authorizedAt: now.toISOString()}};
   atomicWrite(path.join(root, `${QUEUE_ROOT}/${queue.repairId}.json`), `${JSON.stringify(updated, null, 2)}\n`);

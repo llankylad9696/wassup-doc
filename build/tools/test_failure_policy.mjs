@@ -299,32 +299,33 @@ try {
   fs.mkdirSync(path.join(dispatchRoot, "plan/orders/auto"), {recursive: true});
   fs.copyFileSync(path.join(projectRoot, "build/config/worker_orchestration.json"), path.join(dispatchRoot, "build/config/worker_orchestration.json"));
   fs.copyFileSync(path.join(projectRoot, "plan/tools/lane.sh"), path.join(dispatchRoot, "plan/tools/lane.sh"));
+  fs.copyFileSync(path.join(projectRoot, "build/config/engine_tree_policy.json"), path.join(dispatchRoot, "build/config/engine_tree_policy.json"));
   fs.writeFileSync(path.join(dispatchRoot, "build/tools/fixture_engine.mjs"), "export const value = 1;\n");
   fs.writeFileSync(path.join(dispatchRoot, "build/tools/lib/automatic_repair.mjs"), "export const protectedFixture = 1;\n");
   fs.writeFileSync(path.join(dispatchRoot, "plan/orders/auto/fixture.md"), "fixture order\n");
   fs.writeFileSync(path.join(dispatchRoot, ".gitignore"), "/build/runtime/\n");
-  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: "0".repeat(40), authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W68-FAILUREPOLICY", status: "active"}]});
+  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: "0".repeat(40), authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W93-AUTO-REPAIR", status: "dispatched"}], max_output_tokens: 8000, reserved_headroom_percent: 35});
   git(dispatchRoot, "init", "-b", "main");
   git(dispatchRoot, "config", "user.name", "Fixture");
   git(dispatchRoot, "config", "user.email", "fixture@example.invalid");
   const finalDispatchRevision = commit(dispatchRoot, "repair dispatch fixture");
-  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: finalDispatchRevision, authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W68-FAILUREPOLICY", status: "active"}]});
+  writeJson(path.join(dispatchRoot, ".codex/control-packet.json"), {current_revision_sha: finalDispatchRevision, authority_mode: {mode: "opus-fallback"}, work_orders: [{id: "W93-AUTO-REPAIR", status: "dispatched"}], max_output_tokens: 8000, reserved_headroom_percent: 35});
   const dispatchOrderRelative = "plan/orders/auto/fixture.md";
   const dispatchQueue = {schemaVersion: 1, repairId: "repair-ep901-s01-0123456789abcdef", episode: "EP901", stage: "S01", status: "pending", sourceRevision: finalDispatchRevision, orderPath: dispatchOrderRelative, reportPath: `${REPAIR_QUEUE_ROOT}/dispatch.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/dispatch.log`};
   writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${dispatchQueue.repairId}.json`), dispatchQueue);
   let spawned = false;
   const dispatched = dispatchAutomaticRepair({root: dispatchRoot, repairId: dispatchQueue.repairId, getHead: () => finalDispatchRevision, spawn: (_command, args, options) => {
     spawned = true;
-    assert.ok(options.cwd.startsWith(os.tmpdir()), "repair lane runs in a temp worktree, never the shared checkout");
+    assert.ok(options.cwd.startsWith(os.tmpdir()), "repair lane runs in a fresh isolated worktree");
     assert.ok(args[0].startsWith(options.cwd), "lane script is loaded from the isolated checkout");
-    assert.equal(options.env.LANE_ROUTE, "codex-router");
+    assert.equal(options.env.LANE_ROUTE, "codex-subscription");
     assert.equal(options.env.LANE_REPAIR_WORKER, "1", "repair lanes carry the hard no-network execution mode");
     assert.equal(options.env.PRODUCTION_AGENT, "agent", "repair lane runs as the delegated agent, never as user");
     assert.equal(options.env.AGENT_SPACE_API_KEY, undefined);
     assert.equal(options.env.OPENAI_API_KEY, undefined);
     assert.equal(args.at(-1), "0", "repair lane has network disabled");
     fs.writeFileSync(path.join(options.cwd, "build/tools/fixture_engine.mjs"), "export const value = 2;\n");
-    writeJson(path.join(options.cwd, dispatchQueue.reportPath), report({sourceRevision: finalDispatchRevision, changedPaths: ["build/tools/fixture_engine.mjs"]}));
+    writeJson(path.join(options.cwd, dispatchQueue.reportPath), report({sourceRevision: finalDispatchRevision, requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna", protocol: "codex-subscription", authorityMode: "opus-fallback", changedPaths: ["build/tools/fixture_engine.mjs"]}));
     return {status: 0, stdout: "", stderr: ""};
   }, requireCapability: (_root, actor, options) => {
     assert.equal(actor, "agent");
@@ -333,9 +334,24 @@ try {
     return {delegationId: "fixture-build-delegation"};
   }});
   assert.equal(spawned, true);
-  assert.equal(dispatched.status, "awaiting-engine-release");
+  assert.equal(dispatched.status, "awaiting-engine-release", JSON.stringify(dispatched));
   assert.equal(fs.readFileSync(path.join(dispatchRoot, "build/tools/fixture_engine.mjs"), "utf8"), "export const value = 1;\n", "lane diff never reaches the shared checkout");
   assert.equal(readJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${dispatchQueue.repairId}.json`)).reviewEvidence.changedPaths[0], "build/tools/fixture_engine.mjs");
+  const fallbackId = "repair-ep901-s01-76543210fedcba98";
+  const fallbackQueue = {...dispatchQueue, repairId: fallbackId, reportPath: `${REPAIR_QUEUE_ROOT}/fallback.report.json`, logPath: `${REPAIR_QUEUE_ROOT}/fallback.log`};
+  writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${fallbackId}.json`), fallbackQueue);
+  fs.mkdirSync(path.join(dispatchRoot, ".tmp"), {recursive: true});
+  fs.writeFileSync(path.join(dispatchRoot, ".tmp/codex_quota_exhausted_until"), "2999-01-01T00:00:00.000Z\n");
+  const fallbackDispatch = dispatchAutomaticRepair({root: dispatchRoot, repairId: fallbackId, getHead: () => finalDispatchRevision, now: new Date("2998-01-01T00:00:00.000Z"), environment: {AGENT_SPACE_API_KEY: "fixture-only"}, spawn: (_command, _args, options) => {
+    assert.equal(options.env.LANE_ROUTE, "agent-space", "live shared quota marker selects the Agent.Space Luna lane");
+    fs.writeFileSync(path.join(options.cwd, "build/tools/fixture_engine.mjs"), "export const value = 5;\n");
+    writeJson(path.join(options.cwd, fallbackQueue.reportPath), report({sourceRevision: finalDispatchRevision, requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna", protocol: "agent-space", authorityMode: "opus-fallback", changedPaths: ["build/tools/fixture_engine.mjs"]}));
+    fs.writeFileSync(path.join(options.cwd, fallbackQueue.logPath), "[lane] route=agent-space model=gpt-6-luna tier=priority net=0 exit=0\n");
+    return {status: 0, stdout: "", stderr: ""};
+  }, requireCapability: () => ({delegationId: "fixture-build-delegation"})});
+  assert.equal(fallbackDispatch.status, "awaiting-engine-release", "dispatcher accepts route-bound Agent.Space Luna report while marker is live");
+  assert.equal(readJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${fallbackId}.json`)).dispatch.actualAdapter, "agent-space", "actual lane route is durable in the queue record");
+  fs.rmSync(path.join(dispatchRoot, ".tmp/codex_quota_exhausted_until"), {force: true});
   const laneSource = fs.readFileSync(path.join(projectRoot, "plan/tools/lane.sh"), "utf8");
   assert.match(laneSource, /LANE_REPAIR_WORKER[\s\S]*network_access=false/, "repair worker mode cannot be overridden by a caller's net=1 argument");
 
@@ -344,7 +360,7 @@ try {
   writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${blockedId}.json`), blockedQueue);
   const blockedDispatch = dispatchAutomaticRepair({root: dispatchRoot, repairId: blockedId, getHead: () => finalDispatchRevision, requireCapability: () => ({delegationId: "fixture-build-delegation"}), spawn: (_command, _args, options) => {
     fs.writeFileSync(path.join(options.cwd, "build/tools/fixture_engine.mjs"), "export const value = 4;\n");
-    writeJson(path.join(options.cwd, blockedQueue.reportPath), report({sourceRevision: finalDispatchRevision, completionStatus: "blocked", unresolvedBlockers: ["fixture dependency remains unavailable"], changedPaths: ["build/tools/fixture_engine.mjs"]}));
+    writeJson(path.join(options.cwd, blockedQueue.reportPath), report({sourceRevision: finalDispatchRevision, requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna", protocol: "codex-subscription", authorityMode: "opus-fallback", completionStatus: "blocked", unresolvedBlockers: ["fixture dependency remains unavailable"], changedPaths: ["build/tools/fixture_engine.mjs"]}));
     return {status: 0, stdout: "", stderr: ""};
   }});
   assert.equal(blockedDispatch.status, "blocked", "valid blocked worker output remains a typed repair blocker");
@@ -355,7 +371,7 @@ try {
   writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${protectedId}.json`), protectedQueue);
   const protectedDispatch = dispatchAutomaticRepair({root: dispatchRoot, repairId: protectedId, getHead: () => finalDispatchRevision, requireCapability: () => ({delegationId: "fixture-build-delegation"}), spawn: (_command, args, options) => {
     fs.writeFileSync(path.join(options.cwd, "build/tools/lib/automatic_repair.mjs"), "export const protectedFixture = 2;\n");
-    writeJson(path.join(options.cwd, protectedQueue.reportPath), report({sourceRevision: finalDispatchRevision, changedPaths: ["build/tools/lib/automatic_repair.mjs"]}));
+    writeJson(path.join(options.cwd, protectedQueue.reportPath), report({sourceRevision: finalDispatchRevision, requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna", protocol: "codex-subscription", authorityMode: "opus-fallback", changedPaths: ["build/tools/lib/automatic_repair.mjs"]}));
     return {status: 0, stdout: "", stderr: ""};
   }});
   assert.equal(protectedDispatch.status, "awaiting-director-review", "protected source changes are isolated and routed to director review");
@@ -367,10 +383,11 @@ try {
   writeJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${guardId}.json`), guardQueue);
   const rejectedPath = dispatchAutomaticRepair({root: dispatchRoot, repairId: guardId, getHead: () => finalDispatchRevision, requireCapability: () => ({delegationId: "fixture-build-delegation"}), spawn: (_command, _args, options) => {
     fs.writeFileSync(path.join(options.cwd, "build/tools/fixture_engine.mjs"), "export const value = 3;\n");
-    writeJson(path.join(options.cwd, guardQueue.reportPath), report({sourceRevision: finalDispatchRevision, changedPaths: ["build/config/failure_policy.json"]}));
+    fs.writeFileSync(path.join(options.cwd, "build/config/failure_policy.json"), "unauthorized policy change\n");
+    writeJson(path.join(options.cwd, guardQueue.reportPath), report({sourceRevision: finalDispatchRevision, requestedModel: "gpt-6-luna", returnedModel: "gpt-6-luna", protocol: "codex-subscription", authorityMode: "opus-fallback", changedPaths: ["build/tools/fixture_engine.mjs", "build/config/failure_policy.json"]}));
     return {status: 0, stdout: "", stderr: ""};
   }});
-  assert.equal(rejectedPath.status, "blocked", "reported paths must exactly match the isolated Git diff and remain within repair scope");
+  assert.equal(rejectedPath.status, "report-invalid", "reported engine policy path is rejected unless the repair order names it");
   assert.equal(readJson(path.join(dispatchRoot, `${REPAIR_QUEUE_ROOT}/${guardId}.json`)).blocker.classification, "repair-report-invalid");
   let launchedWithoutCapability = false;
   assert.throws(() => dispatchAutomaticRepair({root: dispatchRoot, repairId: "repair-ep901-s01-ffeeddccbbaa9988", getHead: () => finalDispatchRevision, requireCapability: () => { throw new Error("active build delegation lacks capability protected-engineering-repair"); }, spawn: () => { launchedWithoutCapability = true; return {status: 0}; }}), /repair queue item does not exist|protected-engineering-repair/);

@@ -179,6 +179,12 @@
       ]
     },
     {
+      "path": "build/tools/lib/gate_integrity.mjs",
+      "tests": [
+        "build/tools/test_auto_repair_runner.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/build_delegation.mjs",
       "tests": [
         "build/tools/test_build_delegation.mjs",
@@ -606,6 +612,12 @@
       ]
     },
     {
+      "path": "build/config/failure_policy.json",
+      "tests": [
+        "build/tools/test_failure_policy.mjs"
+      ]
+    },
+    {
       "path": "build/tools/autopilot_status.mjs",
       "tests": [
         "build/tools/test_failure_policy.mjs"
@@ -666,6 +678,32 @@
       ]
     },
     {
+      "path": "build/tools/auto_repair_runner.mjs",
+      "tests": [
+        "build/tools/test_auto_repair_runner.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_auto_repair_runner.mjs",
+      "tests": [
+        "build/tools/test_auto_repair_runner.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/autopilot_supervisor.mjs",
+      "tests": [
+        "build/tools/test_failure_policy.mjs",
+        "build/tools/test_autopilot_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "plan/tools/dispatch_auto_repair.mjs",
+      "tests": [
+        "build/tools/test_failure_policy.mjs",
+        "build/tools/test_auto_repair_runner.mjs"
+      ]
+    },
+    {
       "path": "build/tools/research_evidence_generic.mjs",
       "tests": [
         "build/tools/test_domain_portability.mjs",
@@ -696,6 +734,7 @@
     {
       "path": "build/tools/lib/automatic_repair.mjs",
       "tests": [
+        "build/tools/test_auto_repair_runner.mjs",
         "build/tools/test_failure_policy.mjs"
       ]
     },
@@ -883,6 +922,12 @@
       "path": "plan/tools/lane.sh",
       "tests": [
         "build/tools/test_failure_policy.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/autopilot.mjs",
+      "tests": [
+        "build/tools/test_auto_repair_runner.mjs"
       ]
     },
     {

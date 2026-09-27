@@ -488,6 +488,12 @@
         "plan/tools/dispatch_auto_repair.mjs"
       ]
     },
+    "repair-path-invalid": {
+      "class": "policy-rights",
+      "source": [
+        "plan/tools/dispatch_auto_repair.mjs"
+      ]
+    },
     "repair-route-mismatch": {
       "class": "policy-rights",
       "source": [
