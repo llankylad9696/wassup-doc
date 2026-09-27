@@ -90,5 +90,8 @@ G. Morning report in this file + chat.
 - Live research works end to end on Video 1 (verified new claims automatically).
 - BACKLOG (efficiency): every S06 reopen re-runs queries + live research + author (~10 min, non-deterministic new errors). Reuse completed research steps when their inputs are unchanged.
 
+- 06:00-07:07 S06 final blockers: author invented a new beats schema each run -> W97 S06 package contract (schema + example as author inputs; moved to build/contracts); section titles ignore heading numbering; ASR timing matches digits/spelling variants, payoff + re-hooks timed on spoken anchors in order; preship now always runs schema + failure-taxonomy checks.
+- 07:07 S06 COMPLETE (validation-only pass on the existing package). Video 1 now at S07.
+
 ## Morning report checklist
 Video 1 stage reached + artifacts; releases shipped; classes fixed; lanes integrated; open risks; what the user must do (if anything).
