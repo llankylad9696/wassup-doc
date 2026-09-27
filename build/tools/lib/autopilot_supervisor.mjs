@@ -2632,6 +2632,10 @@ export function workflowRetryCauseForStage(job, stage) {
     retryCount: Number(state.inputChangeRetryCounts?.[stageId] || 1),
   }, inputRetry.at);
 
+  // A restored creative-call budget reopens the stage with a fresh workflow generation (the old one's order is terminal).
+  const budgetRetry = state.creativeBudgetRetry;
+  if (budgetRetry && matchesStage(budgetRetry.stage)) add("creative-budget-restored", "released creative-call reservations restored the stage's authorized Opus calls", {stage: budgetRetry.stage, at: budgetRetry.at}, budgetRetry.at);
+
   const infrastructureRetry = state.infrastructureChangeRetry;
   if (infrastructureRetry && matchesStage(infrastructureRetry.stage)) add("infrastructure-change", "configured startup or runtime environment changed", {
     retryStage: infrastructureRetry.stage,
@@ -5319,7 +5323,7 @@ export class AutopilotSupervisor {
     if (resolved.class === "policy-rights" && failure.classification === "creative-call-ceiling" && creativeCeilingLifted(this.root, failure)) {
       // Calls that never reached the model are released (e.g. CLI not logged in); with budget back the stage retries
       // instead of waiting for a human (Video 1 S09, 2026-09-27). A genuinely spent budget still needs review.
-      this.persist(dir, job, {status: "claimed", failure: null, failureDisposition: null, lastProgressStage: failure.stage || state.lastProgressStage});
+      this.persist(dir, job, {status: "claimed", failure: null, failureDisposition: null, lastProgressStage: failure.stage || state.lastProgressStage, creativeBudgetRetry: {stage: failure.stage || state.lastProgressStage, at: this.timestamp()}});
       return null;
     }
     if (resolved.class === "policy-rights") {
