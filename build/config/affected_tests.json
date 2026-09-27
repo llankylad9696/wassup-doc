@@ -998,7 +998,7 @@
       ]
     },
     {
-      "path": "build/schemas/s06_script_package.schema.json",
+      "path": "build/contracts/s06_script_package.schema.json",
       "tests": [
         "build/tools/test_s06_authoring.mjs"
       ]

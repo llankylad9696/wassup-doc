@@ -60,9 +60,9 @@ try{
   assert(fs.existsSync(fixtureDir),`Video 1 S06 fixture missing at ${fixtureDir}`);
   const executionMap=JSON.parse(fs.readFileSync(path.resolve("production/EXECUTION_MAP.json"),"utf8")),
     scriptAuthor=executionMap.stages.find(row=>row.id==="S06").persistentSupervisor.workflow.find(row=>row.id==="author-script-evidence"),
-    packageExampleInputs=["build/schemas/s06_script_package.schema.json","build/fixtures/s06_package_example/beats.json","build/fixtures/s06_package_example/sources.json","build/fixtures/s06_package_example/pronunciations.json"];
+    packageExampleInputs=["build/contracts/s06_script_package.schema.json","build/fixtures/s06_package_example/beats.json","build/fixtures/s06_package_example/sources.json","build/fixtures/s06_package_example/pronunciations.json"];
   for(const input of packageExampleInputs)assert(scriptAuthor.inputs.includes(input),`S06 script author inputs include ${input}`);
-  assert(scriptAuthor.instruction.includes("Produce beats.json, sources.json and pronunciations.json exactly in the shape of build/schemas/s06_script_package.schema.json (see build/fixtures/s06_package_example)."),"S06 author receives the exact package-contract instruction");
+  assert(scriptAuthor.instruction.includes("Produce beats.json, sources.json and pronunciations.json exactly in the shape of build/contracts/s06_script_package.schema.json (see build/fixtures/s06_package_example)."),"S06 author receives the exact package-contract instruction");
   const scriptFile=copy(path.resolve("research/channels/engineering-megaprojects/video1/script/v9/final_v9_engine.md"),`scripts/${episode}/script.md`);
   copy(path.resolve("research/channels/engineering-megaprojects/video1/script/v9/final_v9_engine.md"),`${researchRel}/script/final_v9_engine.md`);
   const directorStructure=JSON.parse(fs.readFileSync(path.resolve("research/channels/engineering-megaprojects/video1/script/v9/structure.json"),"utf8"));
