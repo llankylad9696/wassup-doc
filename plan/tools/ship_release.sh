@@ -59,7 +59,9 @@ else
 ' ' ')"
   # What the candidate engine's supervisor would do with the live jobs (read-only). A job that would stay idle is a
   # behaviour defect a green suite cannot show (2026-09-26: two releases shipped before the job was claimable).
-  probe="$(cd "$channel" && node "$rel/build/tools/supervisor_probe.mjs" 2>&1)"; say "$(echo "$probe" | tr '
+  # The probe reads the channel's PRE-sync engine-owned config, so a candidate that changes config shape can crash it
+  # (W99 allowlist, 2026-09-27): report the crash instead of aborting silently under set -e.
+  probe="$(cd "$channel" && node "$rel/build/tools/supervisor_probe.mjs" 2>&1 || echo "probe-error: could not run against pre-sync channel config")"; say "$(echo "$probe" | tr '
 ' ' ' | cut -c1-300)"
   if echo "$probe" | grep -q "would stay idle" && [ "${SHIP_ALLOW_IDLE:-0}" != 1 ]; then say "probe: a live job would stay idle under this engine (set SHIP_ALLOW_IDLE=1 if intended)"; exit 8; fi
   say "engine:release at ${head:0:7}"
