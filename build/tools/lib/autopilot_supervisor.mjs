@@ -5195,7 +5195,8 @@ export class AutopilotSupervisor {
     const queue = readRepairQueue(engineRoot).find(row => row.repairId === failure.repairId);
     if (!queue) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: "repair queue record is missing"};
     if (!repairRetryEligibleStatus(queue)) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: `repair lane is ${queue.status}; a completed W68 repair report is required`};
-    const release = adoptedEngineRelease(engineRoot);
+    // Adoption is a channel fact (channel HEAD engine tree + gate manifest); the repair queue is an engine fact.
+    const release = adoptedEngineRelease(this.root);
     if (!release || release.engineTreeHash === queue.engineTreeHash) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: "a newer validated engine release/tree hash must be adopted"};
     const retry = markRepairRetry({root: engineRoot, job, queue, adoptedRelease: release, now: new Date(this.now())});
     if (!retry.ok) return {ok: false, status: "blocked-engine-defect-repair-pending", reason: retry.reason};
@@ -5848,7 +5849,8 @@ export class AutopilotSupervisor {
       if (state.status === "blocked-engine-defect-repair-pending") {
         const engineRoot = resolveEngineRoot(this.root);
         const queue = readRepairQueue(engineRoot).find(row => row.repairId === failure.repairId);
-        const release = repairRetryEligibleStatus(queue) ? adoptedEngineRelease(engineRoot) : null;
+        // The release is adopted in the CHANNEL (its HEAD + gate manifest); only the repair queue lives in the engine.
+        const release = repairRetryEligibleStatus(queue) ? adoptedEngineRelease(this.root) : null;
         if (!release || release.engineTreeHash === queue.engineTreeHash) return false;
       }
       if (state.status === "blocked-transient-circuit") {
