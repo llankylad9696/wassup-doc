@@ -1462,12 +1462,10 @@ async function materializeStrips() {
   const shortlistFile = path.join(REVIEW, "shortlist.json");
   let shortlist = null;
   let shortlistSha256 = null;
-  if (exactMode) {
-    // Exact successor mode never consults shortlist.json, frontier_expansion.json,
-    // action recovery, or the historical reservoir. One invocation has one sealed row.
-    shortlist = {[exactAllocationId]: [exactCandidateId]};
-    shortlistSha256 = exactFrontierSha;
-  } else {
+  // A prototype "exact successor mode" branch referenced exactMode/exactAllocationId/exactCandidateId/exactFrontierSha,
+  // none of which were ever defined: the first live S14 crashed with "exactMode is not defined" (Video 1, 2026-09-27).
+  // S14 always materializes the current shortlist; S15 owns exact recovery through its own sealed frontier.
+  {
     if (!fs.existsSync(shortlistFile)) throw new Error(`Missing ${shortlistFile}. Format: {"item_name":["provider:id", ...]}`);
     const shortlistDoc = readJson(shortlistFile);
     if (shortlistDoc.batchHash !== batchHash || !shortlistDoc.items || typeof shortlistDoc.items !== "object") throw new Error("shortlist.json must reference the exact candidates.json batchHash and contain items{}. Recreate it from the current batch.");
@@ -1560,7 +1558,7 @@ async function materializeStrips() {
   if (freshness.refreshed) log(`RELEVANCE REFRESHED: ${freshness.changed} candidate score(s) changed under derivation ${freshness.version}; batchHash is unaffected (relevance is a derived field)`);
 
   const expansionFile = path.join(REVIEW, "frontier_expansion.json");
-  if (!exactMode && fs.existsSync(expansionFile)) {
+  if (fs.existsSync(expansionFile)) {
     const request = readJson(expansionFile);
     const expansion=classifyExpansionRequest({request,batchHash,episode:sheet.episode});
     if (expansion.state === EXPANSION_REQUEST_STATE.STALE) {
@@ -1586,7 +1584,7 @@ async function materializeStrips() {
   // supervisor writes this file only for the bounded existing-pool action recovery, so merging
   // these named pairs here cannot authorize provider search or broaden any other beat.
   const actionRecoveryFile = path.join(REVIEW, "action_window_recovery.json");
-  if (!exactMode && fs.existsSync(actionRecoveryFile)) {
+  if (fs.existsSync(actionRecoveryFile)) {
     const action = readJson(actionRecoveryFile);
     if (action.schemaVersion === 1 && action.batchHash === batchHash && (!action.episode || action.episode === sheet.episode) && Array.isArray(action.rows)) {
       let added = 0;
