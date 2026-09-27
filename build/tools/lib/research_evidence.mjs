@@ -267,7 +267,10 @@ function validateDelta({episode, queryPlan, delta, expectedQueryPlanSha256, exis
       if (!nonEmpty(row.source_id) || !sourceByCandidateId.has(row.source_id) || !nonEmpty(row.quoted_passage) || !nonEmpty(row.locator) || !nonEmpty(row.source_tier) || !nonEmpty(row.confidence)) throw new ResearchDeltaError(`candidate claim ${claim.id} support[${index}] is incomplete`);
       row.source_url = canonicalUrl(row.source_url, `candidate claim ${claim.id} support URL`);
       const source = sourceByCandidateId.get(row.source_id);
-      if (row.source_url !== source.url || row.source_tier !== source.tier) throw new ResearchDeltaError(`candidate claim ${claim.id} support[${index}] does not match its source record`);
+      // Ledger convention: a support row's tier is descriptive ("Tier 1 — Bureau of Reclamation project data") while
+      // the source record carries the bare tier ("Tier 1"); they must agree on the tier itself (2026-09-27).
+      const tierOf = value => String(value || "").match(/^\s*tier\s*(\d+)/i)?.[1] || null;
+      if (row.source_url !== source.url || !tierOf(row.source_tier) || tierOf(row.source_tier) !== tierOf(source.tier)) throw new ResearchDeltaError(`candidate claim ${claim.id} support[${index}] does not match its source record`);
       if (!source.supports.includes(claim.id)) throw new ResearchDeltaError(`candidate source ${source.id} does not cross-reference claim ${claim.id}`);
       const hits = searchByQuery.get(String(claim.query_id)) || [];
       const hit = hits.find(item => item.url === source.url);
@@ -457,7 +460,10 @@ export async function verifyAndMergeResearchDelta({
   for (const source of delta.sources) {
     const existingSource = existing.sourceByUrl.get(source.url);
     if (existingSource) {
-      for (const key of ["title", "publisher", "tier", "type"]) if (existingSource[key] !== source[key]) throw new ResearchDeltaError(`candidate source metadata disagrees with existing source for ${source.url}`);
+      // The existing ledger record is authoritative for a URL it already holds: a worker's re-described title/type
+      // must not block the merge (Video 1, 2026-09-27). Only a different evidence tier is a real conflict.
+      const tierOf = value => String(value || "").match(/^\s*tier\s*(\d+)/i)?.[1] || null;
+      if (tierOf(existingSource.tier) !== tierOf(source.tier)) throw new ResearchDeltaError(`candidate source tier disagrees with existing source for ${source.url}`);
       sourceIdMap.set(source.id, existingSource.id);
     } else sourceIdMap.set(source.id, finalSourceId(++nextSourceNumber));
   }
