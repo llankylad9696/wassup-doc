@@ -37,9 +37,7 @@ G. Morning report in this file + chat.
 - Keep this file current; it is the resume point after context compaction.
 
 ## Pending edits (apply when safe)
-- plan/tools/ship_release.sh: self-snapshot exec at start (editing a running script becomes harmless) + supervisor_probe block (patch in scratchpad ship_probe.patch). Apply when no ship runs.
-- plan/tools/lane.sh: same self-snapshot exec.
-- plan/tools/lane.sh: add "The model request could not be completed" to agent_space_transient (W89/W90 lanes are using it).
+(none)
 
 ## Refinement backlog (after Video 1, in priority order)
 1. Autonomous repair loop: supervisor dispatches engine-defect repair orders (dispatchAutomaticRepair exists, never called) to a Codex Luna lane, lane fixes in a worktree, preship + release + adopt run unattended. This is the core of set-and-forget.
@@ -83,6 +81,10 @@ G. Morning report in this file + chat.
 - 23:20 user flagged Opus usage: switched to outsourcing (blocker -> Codex lane; quiet monitor; Astra for reviews). W93 AUTO-REPAIR (self-repair loop), W94 (integrate W89, 28 conflicts), W95 (S06 section starts deterministic) dispatched on Codex.
 - 23:21 S06 bind: author omitted section starts ('8 headings but 0 section starts') -> W95.
 - 23:30 W92 live research integrated (2 small fixes; preship 40/40) into main d42586d; ships with W95.
+
+- 00:14 S06 merge failed: my C58 lacked the S66 cross-reference -> ledger fixed (channel 29ada8b); S06 could not reopen (input-change budget used for that engine) until a new release.
+- 03:10 W93 self-repair loop integrated (blueprint literal fixed; preship 38/38); shipping 6b29d86 (also reopens S06).
+- 03:20 lane.sh: snapshot exec, Codex-first for Luna, transient pattern (smoke test: codex-subscription OK). Pending-edits list cleared.
 
 ## Morning report checklist
 Video 1 stage reached + artifacts; releases shipped; classes fixed; lanes integrated; open risks; what the user must do (if anything).
