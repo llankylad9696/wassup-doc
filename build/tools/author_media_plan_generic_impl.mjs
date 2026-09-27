@@ -13,6 +13,7 @@ import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionAtTime } from "./lib/section_boundaries.mjs";
+import {evidenceSourcesForBeat, loadEpisodeResearchLedger} from "./lib/media_plan_evidence.mjs";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -38,22 +39,22 @@ const scriptBeats = (() => {
   const doc = readSharedJson(file);
   return new Map((Array.isArray(doc) ? doc : doc.beats || []).map((beat) => [beat.id, beat]));
 })();
+const creativeIntents = (() => {
+  const file = path.join(ROOT, "build", "media_plan_creative_intent.json");
+  if (!fs.existsSync(file)) return new Map();
+  const doc = readSharedJson(file);
+  return new Map((doc.beats || []).map(row => [row.scriptBeatId, row]));
+})();
 const sourceRecords = (() => {
   const file = path.join(ROOT, "scripts", EPISODE, "sources.json");
   if (!fs.existsSync(file)) return new Map();
   const doc = readSharedJson(file);
   return new Map((doc.sources || []).map((source) => [source.id, source]));
 })();
+const researchLedger = loadEpisodeResearchLedger({root: ROOT, episode: EPISODE});
 function evidenceSourcesFor(topic) {
   const beat = scriptBeats.get(topic.section) || {};
-  return (Array.isArray(beat.sourceIds) ? beat.sourceIds : []).map((id) => sourceRecords.get(id)).filter(Boolean).map((source) => ({
-    id: source.id,
-    claimText: source.claimText || source.claim || (Array.isArray(source.supports) ? source.supports.join(" ") : source.supports),
-    name: source.title || source.name || source.publisher || source.id,
-    publisher: source.publisher || source.creator || source.organization || source.title,
-    date: source.date || source.publishedAt || source.accessedAt,
-    url: source.url,
-  }));
+  return evidenceSourcesForBeat(beat, {ledger: researchLedger, scriptSources: sourceRecords});
 }
 
 const round = value => Number(Number(value).toFixed(3));
@@ -94,7 +95,14 @@ function splitInterval(start, end) {
   while (cursor < end - 0.05) {
     const sectionName = sectionAtTime(cursor, sectionBoundaries) || "body";
     const resolved = cadence[sectionName] || cadence.body;
-    const target = 60 / midpoint(resolved.cutsPerMinute);
+    const measuredWindow = cursor < 30
+      ? Math.min(30, durationSec)
+      : cursor < 120
+        ? Math.min(120, durationSec) - 30
+        : cursor >= durationSec - 60
+          ? Math.min(60, durationSec)
+          : Math.max(120, durationSec - 60) - 120;
+    const target = 60 / (midpoint(resolved.cutsPerMinute) + 60 / Math.max(1, measuredWindow));
     const remaining = end - cursor;
     let span = clamp(Math.min(target, remaining), Math.min(resolved.minShotSec, remaining), resolved.maxShotSec);
     if (remaining > span && remaining - span < resolved.minShotSec) span = remaining / 2;
@@ -115,7 +123,7 @@ for (let sectionIndex = 0; sectionIndex < topics.length; sectionIndex += 1) {
 }
 
 const EVIDENCE_CUES = /(?:\baccording to\b|\breport(?:ed|s)?\b|\bstud(?:y|ies)\b|\bresearch\b|\bdata\b|\bfiling\b|\bcourt\b|\blaw\b|\bregulat(?:ion|or|ory)\b|\bofficial record\b|\bsource document\b|\bstatistics?\b|\b\d+(?:\.\d+)?\s?%\b|[$€£]\s?\d)/iu;
-const EVIDENCE_ANCHORS = /(?:document|report|record|filing|study|paper|journal|newspaper|article|archive|map|chart|graph|table|screenshot|source|citation|court|regulator|official)/iu;
+const EVIDENCE_ANCHORS = /(?:document|report|record|filing|study|journal|newspaper|article|archive|map|chart|graph|table|screenshot|source|citation|court|regulator|official)/iu;
 
 function firstApplicableTier(mediaType, preferred) {
   const applicable = applicableTiersFor(mediaType, registry);
@@ -126,8 +134,9 @@ function firstApplicableTier(mediaType, preferred) {
 function classify(shot, cue) {
   const subject = compact(shot.topic.subject);
   const action = actionRequirementFor("video", cue, subject);
-  const evidenceText = `${cue} ${shot.topic.exact || ""} ${shot.topic.context || ""} ${(shot.topic.broaderTerms || []).join(" ")}`;
-  if (EVIDENCE_CUES.test(evidenceText) || EVIDENCE_ANCHORS.test(evidenceText)) {
+  const evidenceText = cue;
+  const claimIds = scriptBeats.get(shot.topic.section)?.claimIds;
+  if (Array.isArray(claimIds) && claimIds.length || EVIDENCE_CUES.test(evidenceText) || EVIDENCE_ANCHORS.test(evidenceText)) {
     return {
       mediaType:"document",
       productionClass:"source-document",
@@ -148,34 +157,54 @@ function classify(shot, cue) {
   // motion treatment. Richer video intent belongs in authored beat/media intent, not a modulo rule.
   return {
     mediaType:"image",
-    productionClass:"contextual-proof",
+    productionClass:"contextual-media",
     tier:firstApplicableTier("image", ["open-media-api", "stock-api", "historical-api"]),
     actionRequirement:actionRequirementFor("image", cue, subject),
   };
 }
 
 function querySeed(topic, cue) {
-  const subject = shortQuery(topic.subject) || shortQuery(topic.exact) || cueTerms(cue, 3).join(" ") || "documentary subject";
+  const subjectText = shortQuery(topic.subject);
+  const genericSubject = /^(?:illustrate|show|animate|lock|hold|pull out|return to|split screen|overlay|use|explanatory|waterline falls|reduction bars remain separate|before|these|those|this|that)\b/i.test(String(topic.subject || "")) || /spoken explanation|source[ -]identified/i.test(String(topic.exact || ""));
+  const beat = scriptBeats.get(topic.section) || {};
+  const intent = creativeIntents.get(topic.scriptBeatId || topic.section) || {};
+  const sourceTitle = (beat.sourceIds || []).map(id => sourceRecords.get(id)?.title || sourceRecords.get(id)?.name).find(Boolean);
+  const namedText = String(cue || "") + " " + String(beat.visualIntent || "");
+  const spokenNames = [...namedText.matchAll(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g)]
+    .map(match => match[0].split(/\s+/).filter((word, index) => !(index === 0 && /^(?:a|an|in|at|the|but|and|this|that|so|how|what|when|as|today|now|show|use|hold|frame|cut)$/i.test(word))).join(" "))
+    .filter(value => value.length >= 5);
+  const subjectTerms = value => String(value || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !["before", "famous", "answer", "illustrate", "spoken", "explanation", "visual", "source", "identified", "image", "editorial", "these", "those", "this", "that", "with", "from", "show", "animate", "lock", "hold", "pull", "return", "split", "screen", "overlay", "waterline", "falls", "beneath"].includes(term));
+  const needsConcreteSubject = genericSubject || subjectTerms(subjectText).length < 2;
+  const spokenSubject = spokenNames.slice(0, 2).join(" ");
+  const contextTerm = String(cue || "").match(/\b(river|dam|canyon|reservoir|turbine|lake|bridge|tunnel|canal)\b/i)?.[0];
+  const subjectWithContext = spokenSubject && subjectTerms(spokenSubject).length >= 2
+    ? spokenSubject
+    : spokenSubject && contextTerm
+      ? spokenSubject + " " + contextTerm
+      : "";
+  const subject = needsConcreteSubject
+    ? subjectWithContext || (subjectTerms(sourceTitle).length >= 2 ? shortQuery(sourceTitle) : "") || cueTerms(cue, 4).join(" ") || "documentary subject"
+    : subjectText || shortQuery(topic.exact) || cueTerms(cue, 3).join(" ") || "documentary subject";
   const context = shortQuery(topic.context) || cueTerms(cue, 4).join(" ") || subject;
   const moment = cueTerms(cue, 4).join(" ");
-  return {subject:compact(subject), context:compact(context), moment:compact(moment)};
+  const intentTerms = shortQuery([...(intent.mustShow || []), intent.visualIntent].filter(Boolean).join(" "), 5);
+  const literalSubject = shortQuery(String(subject) + " " + String(intentTerms), 9);
+  return {subject:compact(subject), context:compact(context), moment:compact(moment), literalSubject:compact(literalSubject)};
 }
 
-function standardPasses(topic, cue, mediaType) {
-  const q = querySeed(topic, cue);
+function standardPasses(topic, cue, mediaType, q = querySeed(topic, cue)) {
   const suffix = mediaType === "video" ? "video footage" : "editorial image";
   return [
-    {pass:1, role:"literal-subject", rationale:"Search the exact named or thematic subject first so the candidate is visibly tied to the current beat.", queries:unique([`${q.subject} ${suffix}`, `${q.subject} ${q.moment || q.context} ${suffix}`])},
+    {pass:1, role:"literal-subject", rationale:"Search the exact named or thematic subject first so the candidate is visibly tied to the current beat.", queries:unique([`${q.literalSubject || q.subject} ${suffix}`, `${q.literalSubject || q.subject} ${q.moment || q.context} ${suffix}`])},
     {pass:2, role:"visible-action", rationale:"Search the concrete action or inspectable moment expressed by this beat before broadening to generic context.", queries:unique([`${q.subject} ${q.moment || "action"} close up`, `${q.context} ${q.moment || "activity"} ${suffix}`])},
     {pass:3, role:"contextual-substitute", rationale:"Only after literal/action searches, allow truthful contextual media that communicates the same mechanism without impersonating the named subject.", queries:unique([`${q.context} documentary b roll`, `${q.subject} ${q.context} context`])},
   ].map(pass => ({...pass, queries: pass.queries.length >= 2 ? pass.queries.slice(0, 4) : [...pass.queries, `${q.subject} ${pass.role.replaceAll("-", " ")}`]}));
 }
 
-function documentaryPasses(topic, cue) {
-  const q = querySeed(topic, cue);
+function documentaryPasses(topic, cue, q = querySeed(topic, cue)) {
   const region = compact(strategy.profile.audience?.region || "relevant jurisdiction");
   return [
-    {pass:1, role:"literal-subject", rationale:"Search the exact evidence subject before using any substitute.", queries:[`${q.subject} source document`, `${q.subject} official record`]},
+    {pass:1, role:"literal-subject", rationale:"Search the exact evidence subject before using any substitute.", queries:[`${q.literalSubject || q.subject} source document`, `${q.literalSubject || q.subject} official record`]},
     {pass:2, role:"named-entity", rationale:"Search the named entity or institution for attributable records.", queries:[`${q.subject} official`, `${q.subject} filing record`]},
     {pass:3, role:"date-era", rationale:"Prefer evidence whose date/era matches the narration rather than silently presenting stale material as current.", queries:[`${q.subject} current record`, `${q.subject} historical record ${q.moment}`]},
     {pass:4, role:"location", rationale:"Constrain evidence to the geography or jurisdiction relevant to the channel and beat when possible.", queries:[`${q.subject} ${region}`, `${q.context} ${region} record`]},
@@ -201,7 +230,8 @@ for (const shot of shots) {
   const sectionStem = firstSection && !/^hook(?:_|$)/.test(sectionStemRaw) ? `hook_${sectionStemRaw}` : sectionStemRaw;
   const beatId = `${sectionStem}_shot${String(shot.localIndex + 1).padStart(3, "0")}`;
   const allocationId = `${beatId}-primary`;
-  const searchPasses = cls.mediaType === "document" ? documentaryPasses(shot.topic, cue) : standardPasses(shot.topic, cue, cls.mediaType);
+  const query = querySeed(shot.topic, cue);
+  const searchPasses = cls.mediaType === "document" ? documentaryPasses(shot.topic, cue, query) : standardPasses(shot.topic, cue, cls.mediaType, query);
   const evidenceSources = evidenceSourcesFor(shot.topic);
   const actionIsEvidence = scriptBeats.get(shot.topic.section)?.actionIsEvidence === true || shot.topic.actionIsEvidence === true;
   const evidenceCard = evidenceCardEligibility({
@@ -227,7 +257,7 @@ for (const shot of shots) {
       ? "Generation is reserved for explicitly eligible residuals after applicable real-media routes are independently exhausted."
       : `${tier} is not the planned evidence class for this ${cls.productionClass} allocation; applicable compatible providers remain available through the shared sourcing pool.`;
   }
-  const subject = compact(shot.topic.subject || shot.topic.context || shot.topic.section);
+  const subject = compact(query.subject || shot.topic.context || shot.topic.section);
   const category = compact(strategy.profile.primary_niche || strategy.profile.format || "the episode subject");
   const framing = "clear editable 16:9 framing with no essential subject cropped";
   const mustShow = cls.mediaType === "document"

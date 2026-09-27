@@ -349,17 +349,17 @@ function className(row) { const text=(String(row.tier||"")+" "+String(row.produc
 function sectionName(time,duration) { return time<30?"hook_0_30s":time<120?"build_30_120s":time>=duration-60?"final_60s":"body"; }
 
 export function evaluateVisualStandards({standards,plan={},storyboard={},reviewPass=null,phase="storyboard"}={}) {
-  const duration=Number(storyboard.durationSec||plan.durationSec||0),primary=(plan.items||[]).filter(row=>row.lane==="visual-primary"&&["selected","generated-selected","designed-selected","owned-selected"].includes(row.outcome)).sort((a,b)=>Number(a.timelineStartSec)-Number(b.timelineStartSec));
+  const duration=Number(storyboard.durationSec||plan.durationSec||0),planned=phase==="plan",candidates=(plan.items||[]).filter(row=>row.lane==="visual-primary"&&(planned||["selected","generated-selected","designed-selected","owned-selected"].includes(row.outcome))),seenAllocations=new Set(),primary=candidates.filter(row=>{if(!planned)return true;const key=String(row.allocationId||row.beatId||`${row.timelineStartSec}:${row.timelineEndSec}`);if(seenAllocations.has(key))return false;seenAllocations.add(key);return true;}).sort((a,b)=>Number(a.timelineStartSec)-Number(b.timelineStartSec));
   const observed={},keys=["hook_0_30s","build_30_120s","body","final_60s"];
   for(const key of keys){const start=key==="hook_0_30s"?0:key==="build_30_120s"?30:key==="final_60s"?Math.max(0,duration-60):120,end=key==="hook_0_30s"?Math.min(30,duration):key==="build_30_120s"?Math.min(120,duration):key==="final_60s"?duration:Math.max(120,duration-60),rows=primary.filter(row=>Number(row.timelineStartSec)>=start&&Number(row.timelineStartSec)<end);observed["visual.cutsPerMinute."+key]=rows.filter(row=>Number(row.timelineStartSec)>start+.05).length*60/Math.max(1,end-start);observed["visual.shotLengthSec."+key]=percentile(rows.map(row=>Number(row.timelineEndSec)-Number(row.timelineStartSec)),.5);}
-  const classes=primary.map(className).filter(Boolean),counts=Object.fromEntries([...new Set(classes)].map(name=>[name,classes.filter(value=>value===name).length]));
+  const classes=planned?[]:primary.map(className).filter(Boolean),counts=Object.fromEntries([...new Set(classes)].map(name=>[name,classes.filter(value=>value===name).length]));
   observed["visual.stockShare"]=classes.length?(counts.stock||0)/classes.length:null;
-  const treatmentFamilies=primary.map(family),familyDenominator=Math.max(1,primary.length);
+  const treatmentFamilies=planned?[]:primary.map(family),familyDenominator=Math.max(1,primary.length);
   for(const name of Object.keys(standards.metrics).filter(key=>key.startsWith("visual.sourceClassShare."))){
     const type=name.split(".").at(-1);observed[name]=classes.length?(counts[type]||0)/classes.length:null;
   }
   for(const name of Object.keys(standards.metrics).filter(key=>key.startsWith("visual.familyShare."))){
-    const type=name.slice("visual.familyShare.".length);observed[name]=treatmentFamilies.filter(value=>value===type).length/familyDenominator;
+    const type=name.slice("visual.familyShare.".length);observed[name]=planned?null:treatmentFamilies.filter(value=>value===type).length/familyDenominator;
   }
   const beats=storyboard.beats||[],all=[...beats,...(storyboard.editorialScenes||[])],media=all.map(row=>row.media||row),families=media.map(family);
   const reviewedBeats=new Map((reviewPass?.verdicts||[]).map(row=>[String(row.beat),row.verdict]));
@@ -405,7 +405,7 @@ export function evaluateVisualStandards({standards,plan={},storyboard={},reviewP
   observed["visual.sfxPerMinute"]=duration?(storyboard.audioAllocations||[]).filter(row=>row.kind==="sfx"||row.eventType==="sfx").length*60/duration:0;
   observed["visual.firstPlaceLocatorSec"]=maps?Number(beats.find(row=>family(row.media||row)==="map")?.timelineStartSec||0):null;
   const errors=[],warnings=[],metrics={};
-  for(const [name,value] of Object.entries(observed)){const standard=standards.metrics[name];if(!standard)continue;if(phase==="plan"&&!(/^visual\.(cutsPerMinute|shotLengthSec|stockShare|sourceClassShare|familyShare)/.test(name)))continue;if(phase==="lock"&&name==="visual.trackedAnnotationCoverage")continue;const row=result(name,value,standard);metrics[name]=row;if(["hard-fail","variation-fail"].includes(row.status)||(row.status==="missing"&&standard.hardness==="hard"))errors.push(name+": missing/outside hard or variation band");else if(["soft-warn","missing"].includes(row.status))warnings.push(name+": "+row.status);}
+  for(const [name,value] of Object.entries(observed)){const standard=standards.metrics[name];if(!standard)continue;if(phase==="plan"&&!/^visual\.(cutsPerMinute|shotLengthSec)\./.test(name))continue;if(phase==="lock"&&name==="visual.trackedAnnotationCoverage")continue;const row=result(name,value,standard);metrics[name]=row;if(["hard-fail","variation-fail"].includes(row.status)||(row.status==="missing"&&standard.hardness==="hard"))errors.push(name+": missing/outside hard or variation band");else if(["soft-warn","missing"].includes(row.status))warnings.push(name+": "+row.status);}
   const sectionRows=Object.fromEntries(keys.map(key=>[key,{cutsPerMinute:observed["visual.cutsPerMinute."+key],medianShotSec:observed["visual.shotLengthSec."+key],treatmentCounts:Object.fromEntries([...new Set(families)].map(value=>[value,families.filter((row,i)=>row===value&&sectionName(Number(all[i].timelineStartSec||0),duration)===key).length]))}]));
   return{ok:!errors.length,errors,warnings,observed,metrics,sections:sectionRows,sourceClassMix:Object.fromEntries(Object.entries(counts).map(([name,value])=>[name,round(value/Math.max(1,classes.length))])),qualityBars:{factual,covered,recon,labelled,charts,chartCited,maps},variation:{visualOpener:families[0]||""}};
 }

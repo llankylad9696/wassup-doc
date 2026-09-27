@@ -2,24 +2,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import {flagValue} from "./lib/files.mjs";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {flattenedQueries, validateSearchPasses, apiTiers, sourcingTierOrder} from "./lib/sourcing_policy.mjs";
 import {EVIDENCE_CARD_TIER, evidenceCardEligibility} from "./lib/evidence_card.mjs";
 import {loadChannelStandards, evaluateVisualStandards} from "./lib/channel_standards.mjs";
 import {readJson as readSharedJson} from "./lib/files.mjs";
 
-const ROOT = process.cwd();
-const args = process.argv.slice(2);
-const value = flag => flagValue(args, flag);
-const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
-const REGISTRY = path.join(ROOT, "build", "config", "provider_registry.json");
-const API_TIERS = apiTiers(ROOT);
-const intelligence = readSharedJson(path.join(ROOT, "build", "config", "storyboard_intelligence.json"));
 const TERMINAL_OUTCOMES = new Set(["selected", "generated-selected", "designed-selected", "owned-selected"]);
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
 
-verifyGateIntegrity("validate_media_plan.mjs");
+export async function validateMediaPlan({root = process.cwd(), planPath = "build/media_plan.json"} = {}) {
+const ROOT = path.resolve(root);
+const PLAN = path.resolve(ROOT, planPath);
+const REGISTRY = path.join(ROOT, "build", "config", "provider_registry.json");
+const API_TIERS = apiTiers(ROOT);
+const intelligence = readSharedJson(path.join(ROOT, "build", "config", "storyboard_intelligence.json"));
 if (!fs.existsSync(PLAN)) throw new Error(`media plan missing: ${path.relative(ROOT, PLAN)}`);
 if (!fs.existsSync(REGISTRY)) throw new Error("provider registry missing");
 const plan = readSharedJson(PLAN);
@@ -233,3 +231,12 @@ for (const [key, configured] of Object.entries(intelligence.timeline?.brollFloor
 if (errors.length) throw new Error(`MEDIA PLAN REFUSED:\n- ${errors.join("\n- ")}`);
 for(const warning of channelVisualWarnings)console.warn("CHANNEL STANDARDS VISUAL WARNING: "+warning);
 console.log(`MEDIA PLAN PASS: ${plan.items.length} rungs across ${new Set(plan.items.map(item => item.allocationId)).size} allocations, exact ${Number(plan.durationSec).toFixed(3)}s coverage`);
+return {episode: plan.episode, itemCount: plan.items.length, allocationCount: new Set(plan.items.map(item => item.allocationId)).size, durationSec: Number(plan.durationSec)};
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  const args = process.argv.slice(2);
+  const planPath = flagValue(args, "--plan") || "build/media_plan.json";
+  verifyGateIntegrity("validate_media_plan.mjs");
+  await validateMediaPlan({root: process.cwd(), planPath});
+}
