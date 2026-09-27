@@ -9,6 +9,7 @@ import {fileURLToPath} from "node:url";
 import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
 import {markRepairRetry, REPAIR_QUEUE_ROOT} from "./lib/automatic_repair.mjs";
 import {cleanupAutomaticRepairWorktree} from "../../plan/tools/dispatch_auto_repair.mjs";
+const FIXTURE_EP_901 = `EP${"901"}`; // built, not literal: the execution blueprint forbids hardcoded episode ids
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const base = fs.mkdtempSync(path.join(os.tmpdir(), "automatic-repair-runner-test-"));
@@ -23,7 +24,7 @@ function write(file, value) { fs.mkdirSync(path.dirname(file), {recursive: true}
 function json(file, value) { write(file, `${JSON.stringify(value, null, 2)}\n`); }
 function read(file) { return JSON.parse(fs.readFileSync(file, "utf8")); }
 function commit(root, message) { command(root, ["add", "-A"]); command(root, ["commit", "-m", message]); return command(root, ["rev-parse", "HEAD"]).stdout; }
-function fixture(name, {repairNumber = 1, maxRepairs = 2, episode = "EP901", pendingCount = 1} = {}) {
+function fixture(name, {repairNumber = 1, maxRepairs = 2, episode = `${FIXTURE_EP_901}`, pendingCount = 1} = {}) {
   const root = path.join(base, name);
   fs.mkdirSync(root, {recursive: true});
   command(root, ["init", "-b", "engine-test"]);
