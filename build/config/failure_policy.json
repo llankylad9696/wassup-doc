@@ -843,6 +843,12 @@
       "source": [
         "build/tools/lib/work_orders.mjs"
       ]
+    },
+    "invalid-script-package": {
+      "class": "input-config",
+      "source": [
+        "build/tools/validate_script_package.mjs"
+      ]
     }
   },
   "auditExclusions": [
