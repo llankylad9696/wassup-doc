@@ -106,7 +106,10 @@ export function bindDirectorStructure({root = process.cwd(), episode, beatsDoc, 
   for (const [index, beat] of beats.entries()) {
     const expectedTitle = sectionTitles.get(index) || "";
     const authoredTitle = typeof beat?.sectionTitle === "string" ? beat.sectionTitle.trim() : "";
-    if (authoredTitle && authoredTitle !== expectedTitle) throw new Error(`director structure section binding contradicts authored beats: sectionTitle on beat ${beat?.id || index} does not match script heading ${JSON.stringify(expectedTitle)}`);
+    // A heading's decorative "One | " / "Part 2:" label is not part of the title (Video 1: author wrote "The wall and
+    // the water" for "One | The wall and the water", 2026-09-27); the title itself must still match exactly.
+    const bareTitle = value => String(value || "").replace(/^\s*(?:part\s+)?[\w-]+\s*[|:]\s*/i, "").trim().toLowerCase();
+    if (authoredTitle && authoredTitle !== expectedTitle && bareTitle(authoredTitle) !== bareTitle(expectedTitle)) throw new Error(`director structure section binding contradicts authored beats: sectionTitle on beat ${beat?.id || index} does not match script heading ${JSON.stringify(expectedTitle)}`);
   }
   const boundBeats = beats.map((beat, index) => ({
     ...beat,
