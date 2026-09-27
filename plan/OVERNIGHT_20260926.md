@@ -86,5 +86,9 @@ G. Morning report in this file + chat.
 - 03:10 W93 self-repair loop integrated (blueprint literal fixed; preship 38/38); shipping 6b29d86 (also reopens S06).
 - 03:20 lane.sh: snapshot exec, Codex-first for Luna, transient pattern (smoke test: codex-subscription OK). Pending-edits list cleared.
 
+- 03:10-05:50 S06 blocker chain, each fixed at the class: W93 self-repair loop shipped (dispatcher moved into engine lib; guard: no engine imports from plan/); ledger reciprocity repaired; W96 fresh-fingerprint retry (+ my fix: its cap blocked every reopen); research merge accepts ledger tier/source conventions + numeric confidence; merge commits its ledger changes (dirty channel blocked sync); validator repair re-runs bind before re-validating; director-verified C66 (IBWC Minute 334).
+- Live research works end to end on Video 1 (verified new claims automatically).
+- BACKLOG (efficiency): every S06 reopen re-runs queries + live research + author (~10 min, non-deterministic new errors). Reuse completed research steps when their inputs are unchanged.
+
 ## Morning report checklist
 Video 1 stage reached + artifacts; releases shipped; classes fixed; lanes integrated; open risks; what the user must do (if anything).
