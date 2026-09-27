@@ -60,7 +60,11 @@ const runPackage=(script,argv,step,extraEnv={})=>{const providerPreflight=["pref
       return preflight.ok?{...preflight,...startup}:{...preflight,classification:preflight.classification==="engine-not-ready"?"engine-not-ready":preflightClassification(root)||preflight.classification||"maintenance-required",...startup};
   },
   resolve: ({episode,map}) => {
-   const recovery = resolveRecovery({root,episode,map,journal:readJournal(root),gateState:inspectGate(root)});
+   // AUTO-tier drift self-repins at the next gated invocation (verifyGateIntegrity -> autoRepin). Treating it as
+   // "engine gate not ready" here meant no gated stage ever ran to repin it: a release that changed an AUTO file
+   // (fetch_history_media.mjs, Video 1 S14, 2026-09-27) deadlocked the supervisor in repair-required. HARDCODED drift still blocks.
+   const rawGate=inspectGate(root),autoOnly=rawGate&&rawGate.ok===false&&Array.isArray(rawGate.driftedHardcoded)&&rawGate.driftedHardcoded.length===0&&Array.isArray(rawGate.driftedAuto)&&rawGate.driftedAuto.length>0;
+   const recovery = resolveRecovery({root,episode,map,journal:readJournal(root),gateState:autoOnly?{...rawGate,ok:true,autoDriftPendingRepin:rawGate.driftedAuto}:rawGate});
    if (!recovery.engineGateReady) return { id: "ENGINE_GATE", engineGate: true };
    if (!recovery.firstRequired) return null;
    const canonical = (map.stages || []).find((stage) => stage.id === recovery.firstRequired.id);
