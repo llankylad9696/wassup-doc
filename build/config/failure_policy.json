@@ -473,37 +473,37 @@
     "repair-lane-failed": {
       "class": "control-flow",
       "source": [
-        "plan/tools/dispatch_auto_repair.mjs"
+        "build/tools/lib/auto_repair_dispatch.mjs"
       ]
     },
     "repair-lane-blocked": {
       "class": "control-flow",
       "source": [
-        "plan/tools/dispatch_auto_repair.mjs"
+        "build/tools/lib/auto_repair_dispatch.mjs"
       ]
     },
     "repair-report-invalid": {
       "class": "policy-rights",
       "source": [
-        "plan/tools/dispatch_auto_repair.mjs"
+        "build/tools/lib/auto_repair_dispatch.mjs"
       ]
     },
     "repair-path-invalid": {
       "class": "policy-rights",
       "source": [
-        "plan/tools/dispatch_auto_repair.mjs"
+        "build/tools/lib/auto_repair_dispatch.mjs"
       ]
     },
     "repair-route-mismatch": {
       "class": "policy-rights",
       "source": [
-        "plan/tools/dispatch_auto_repair.mjs"
+        "build/tools/lib/auto_repair_dispatch.mjs"
       ]
     },
     "repair-authority-changed": {
       "class": "policy-rights",
       "source": [
-        "plan/tools/dispatch_auto_repair.mjs"
+        "build/tools/lib/auto_repair_dispatch.mjs"
       ]
     },
     "semantic-review-required": {
@@ -880,6 +880,7 @@
     "build/tools/episode_worker_bridge.mjs",
     "build/tools/lib/agent_space_client.mjs",
     "build/tools/lib/analysis_envelope.mjs",
+    "build/tools/lib/auto_repair_dispatch.mjs",
     "build/tools/lib/automatic_repair.mjs",
     "build/tools/lib/autopilot_supervisor.mjs",
     "build/tools/lib/channel_standards.mjs",
@@ -934,7 +935,6 @@
     "build/tools/script_loop.mjs",
     "build/tools/validate_script_package.mjs",
     "build/tools/wassupdoc_autonomous.mjs",
-    "plan/tools/dispatch_auto_repair.mjs",
     "production/EXECUTION_MAP.json"
   ]
 }

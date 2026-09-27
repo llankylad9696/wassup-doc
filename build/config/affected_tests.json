@@ -697,7 +697,7 @@
       ]
     },
     {
-      "path": "plan/tools/dispatch_auto_repair.mjs",
+      "path": "build/tools/lib/auto_repair_dispatch.mjs",
       "tests": [
         "build/tools/test_failure_policy.mjs",
         "build/tools/test_auto_repair_runner.mjs"
@@ -913,7 +913,7 @@
       ]
     },
     {
-      "path": "plan/tools/dispatch_auto_repair.mjs",
+      "path": "build/tools/lib/auto_repair_dispatch.mjs",
       "tests": [
         "build/tools/test_failure_policy.mjs"
       ]

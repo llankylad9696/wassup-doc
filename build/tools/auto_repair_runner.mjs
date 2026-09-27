@@ -8,7 +8,7 @@ import {pathToFileURL} from "node:url";
 import {resolveEngineRoot} from "./lib/env.mjs";
 import {readRepairQueue, REPAIR_QUEUE_ROOT, validateRepairReport} from "./lib/automatic_repair.mjs";
 import {computeEngineTreeHash, isEngineOwnedPath} from "./lib/engine_tree.mjs";
-import {cleanupAutomaticRepairWorktree, dispatchAutomaticRepair} from "../../plan/tools/dispatch_auto_repair.mjs";
+import {cleanupAutomaticRepairWorktree, dispatchAutomaticRepair} from "./lib/auto_repair_dispatch.mjs";
 
 const MARKER = ".tmp/codex_quota_exhausted_until";
 const LOCK = "build/runtime/automatic_repair_runner.lock";

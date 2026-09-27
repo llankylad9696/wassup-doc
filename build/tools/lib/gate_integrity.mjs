@@ -505,7 +505,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/auto_repair_runner.mjs",
   "build/tools/autopilot_status.mjs",
   "build/tools/test_failure_policy.mjs",
-  "plan/tools/dispatch_auto_repair.mjs",
+  "build/tools/lib/auto_repair_dispatch.mjs",
   "build/tools/test_auto_repair_runner.mjs",
   "plan/tools/lane.sh",
   "build/config/channel_doctor_checks.json",

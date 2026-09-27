@@ -9,7 +9,7 @@ import {AutopilotSupervisor, classifyPackageFailure, resolveReasoningModel} from
 import {collectAutopilotStatus} from "./autopilot_status.mjs";
 import {REPAIR_QUEUE_ROOT, computeRepairFingerprint, markRepairRetry, readRepairQueue, validateRepairReport, writeAutomaticRepairOrder} from "./lib/automatic_repair.mjs";
 import {auditFailurePolicySources, dependencyFingerprint, environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError, validateFailurePolicy} from "./lib/failure_policy.mjs";
-import {dispatchAutomaticRepair} from "../../plan/tools/dispatch_auto_repair.mjs";
+import {dispatchAutomaticRepair} from "./lib/auto_repair_dispatch.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "w68-failure-policy-"));

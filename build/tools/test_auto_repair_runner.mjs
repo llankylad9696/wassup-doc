@@ -8,7 +8,7 @@ import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
 import {markRepairRetry, REPAIR_QUEUE_ROOT} from "./lib/automatic_repair.mjs";
-import {cleanupAutomaticRepairWorktree} from "../../plan/tools/dispatch_auto_repair.mjs";
+import {cleanupAutomaticRepairWorktree} from "./lib/auto_repair_dispatch.mjs";
 const FIXTURE_EP_901 = `EP${"901"}`; // built, not literal: the execution blueprint forbids hardcoded episode ids
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");

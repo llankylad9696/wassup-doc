@@ -748,4 +748,11 @@ assert.equal(s29.script,"delivery:finalize");assert(!read("build/tools/delivery_
 assert(/PIPELINE_RESET_TOKEN/.test(read("build/tools/reset_episode.mjs"))&&/PRODUCTION_AGENT/.test(read("build/tools/final_acceptance.mjs")),"destructive reset authorization must remain separately protected");
 assert(!blueprint.match(/\| S(?:2[5-9]|30) \|[^\n]*(?:Give user|have user rerun|user says the render passes)/i),"active blueprint retains a downstream human bridge");
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"delivery integrity helper must be HARDCODED");
+{
+  // Engine code runs inside channel projects, which never receive plan/: an engine import from plan/ ran a stale channel
+  // copy and failed release adoption (2026-09-27). Engine modules live under build/tools.
+  const toolsRoot=path.join(ROOT,"build","tools"),files=fs.readdirSync(toolsRoot,{recursive:true}).filter(name=>/\.mjs$/.test(String(name))&&!String(name).includes("node_modules"));
+  const offenders=files.filter(name=>/from\s+["'][^"']*\/plan\/tools\//.test(fs.readFileSync(path.join(toolsRoot,String(name)),"utf8")));
+  assert.deepEqual(offenders,[],"engine code under build/tools must not import from plan/tools");
+}
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);
