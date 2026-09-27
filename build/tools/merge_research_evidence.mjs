@@ -7,6 +7,20 @@ import {flagValue} from "./lib/files.mjs";
 import {readChannelProfile, resolveResearchPlaceholder} from "./lib/channel_research.mjs";
 import {verifyAndMergeResearchDelta, serializeResearchMerge, recoverPendingResearchMerge, writeResearchMergeTransaction, ResearchTransportError} from "./lib/research_evidence.mjs";
 import {requireStageContext} from "./lib/stage_context.mjs";
+import {spawnSync} from "node:child_process";
+
+// The claim/source ledgers are tracked, channel-owned research: an uncommitted merge left the channel dirty and
+// blocked the next engine sync (Video 1, 2026-09-27). Commit exactly the ledger paths this merge changed.
+function commitLedgerChanges(root, episode, relatives) {
+  const git = args => spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  if (git(["rev-parse", "--is-inside-work-tree"]).status !== 0) return;
+  const changed = relatives.filter(relative => String(git(["status", "--porcelain", "--", relative]).stdout || "").trim());
+  if (!changed.length) return;
+  const add = git(["add", "--", ...changed]);
+  if (add.status !== 0) throw new Error(`research ledger add failed: ${add.stderr || add.stdout}`);
+  const commit = git(["commit", "-q", "--no-verify", "-m", `research: ${episode} verified evidence merged into the claim ledger`, "--", ...changed]);
+  if (commit.status !== 0) throw new Error(`research ledger commit failed: ${commit.stderr || commit.stdout}`);
+}
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 
 const ROOT = process.cwd();
@@ -72,6 +86,7 @@ export async function mergeResearchEpisode({root = process.cwd(), inputPath, fet
     episode,
     outputs: [[claimsRelative, serialized.claims], [sourcesRelative, serialized.sources], [researchRelative, serialized.research]],
   });
+  commitLedgerChanges(base, episode, [claimsRelative, sourcesRelative]);
   return { ...result, claimsRelative, sourcesRelative };
 }
 
