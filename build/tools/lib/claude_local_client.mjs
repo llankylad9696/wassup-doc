@@ -187,9 +187,11 @@ async function callClaudeLocalOnce({
     let child;
     try {
       const args = ["-p", "--model", model, "--output-format", "json"];
-      if (Number.isFinite(Number(maxOutputTokens)) && Number(maxOutputTokens) > 0) args.push("--max-tokens", String(Math.floor(Number(maxOutputTokens))));
+      // The CLI has no --max-tokens flag ("unknown option", Video 1 S09 2026-09-27); its output cap is this env var.
+      const childEnv = {...env};
+      if (Number.isFinite(Number(maxOutputTokens)) && Number(maxOutputTokens) > 0) childEnv.CLAUDE_CODE_MAX_OUTPUT_TOKENS = String(Math.floor(Number(maxOutputTokens)));
       child = spawnImpl(executable, args, {
-        cwd: process.cwd(), env: {...env}, shell: /\.cmd$/i.test(executable), windowsHide: true,
+        cwd: process.cwd(), env: childEnv, shell: /\.cmd$/i.test(executable), windowsHide: true,
         stdio: ["pipe", "pipe", "pipe"],
       });
     } catch (error) { reject(error); return; }

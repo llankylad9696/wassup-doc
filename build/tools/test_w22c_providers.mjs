@@ -26,13 +26,17 @@ assert(limit.retryAfterMs > 0);
 assert(parseClaudeUsageLimit("usage limit reached; try again in 2 hours").retryAfterMs >= 2 * 60 * 60 * 1000 - 1000);
 assert.throws(() => resolveClaudeCli({env: {CLAUDE_CLI_PATH: path.join(root, "missing.cmd")}, exists: () => false, which: () => ""}), /claude/i);
 
-function fakeClaudeSpawn() {
+let claudeSpawn;
+function fakeClaudeSpawn(executable, args, options) {
+  claudeSpawn = {args, env: options?.env};
   const child = new EventEmitter();
   child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
   child.stdin = {end() { setImmediate(() => { child.stdout.emit("data", JSON.stringify({type: "result", result: JSON.stringify({ok: true}), usage: {input_tokens: 3, output_tokens: 2}, session_id: "sess-1"})); child.emit("close", 0); }); }};
   return child;
 }
-const claude = await callClaudeLocal({command: "claude.cmd", userText: "return JSON", jsonMode: true, timeoutMs: 1000, spawnImpl: fakeClaudeSpawn});
+const claude = await callClaudeLocal({command: "claude.cmd", userText: "return JSON", jsonMode: true, timeoutMs: 1000, maxOutputTokens: 12000, spawnImpl: fakeClaudeSpawn});
+assert(!claudeSpawn.args.includes("--max-tokens"), "the Claude CLI has no --max-tokens option");
+assert.equal(claudeSpawn.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, "12000");
 assert.deepEqual(JSON.parse(claude.text), {ok: true});
 assert.equal(claude.requestId, "sess-1");
 
