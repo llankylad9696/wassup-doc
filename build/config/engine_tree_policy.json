@@ -70,6 +70,8 @@
     "metadata/EP[0-9]*/**",
     "research/EP[0-9]*/**",
     "build/stage_journal.json",
+    "build/stage_journal.json.lock",
+    "build/**/*.lock",
     "build/STAGE_STATUS.md",
     "PIPELINE_STATE.md",
     "build/episode_cursor.json",
