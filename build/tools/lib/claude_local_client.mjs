@@ -4,6 +4,7 @@ import path from "node:path";
 import {spawn, spawnSync} from "node:child_process";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
+export const CLAUDE_LEAN_ARGS = Object.freeze(["--tools", "", "--strict-mcp-config", "--setting-sources", "", "--system-prompt", "You are a JSON-only creative author for a video production engine. Follow the user message exactly and return only what it asks for."]);
 export const CLAUDE_DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
 
 const clean = value => String(value ?? "").trim();
@@ -102,10 +103,14 @@ function usageFrom(value) {
     }
     return 0;
   };
-  const promptTokens = number("input_tokens", "inputTokens", "prompt_tokens", "promptTokens");
+  // The CLI reports uncached input separately from prompt-cache writes and reads (input_tokens was 2 for a
+  // 62k-token S09 call): the real prompt size is their sum; cache reads are reported as cachedTokens.
+  const cacheWriteTokens = number("cache_creation_input_tokens", "cacheCreationInputTokens");
+  const cachedTokens = number("cache_read_input_tokens", "cacheReadInputTokens");
+  const promptTokens = number("input_tokens", "inputTokens", "prompt_tokens", "promptTokens") + cacheWriteTokens + cachedTokens;
   const completionTokens = number("output_tokens", "outputTokens", "completion_tokens", "completionTokens");
   const totalTokens = number("total_tokens", "totalTokens") || promptTokens + completionTokens;
-  return {promptTokens, completionTokens, totalTokens, available: true};
+  return {promptTokens, completionTokens, totalTokens, cachedTokens, cacheWriteTokens, available: true};
 }
 
 function usageLimitError(raw) {
@@ -176,6 +181,14 @@ function parseEnvelope(stdout, {jsonMode = false} = {}) {
   };
 }
 
+// The npm shim claude.cmd only forwards to its bundled native claude.exe. Spawning the .cmd needs a shell, which
+// mangles empty and multi-word arguments (the lean --tools "" / --system-prompt flags); run the exe directly.
+export function directClaudeExecutable(executable) {
+  if (!/\.cmd$/i.test(String(executable || ""))) return executable;
+  const exe = path.join(path.dirname(executable), "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe");
+  return fs.existsSync(exe) ? exe : executable;
+}
+
 /** Invoke a fresh, tool-free Claude Code CLI process. The spawn function is injectable for tests. */
 async function callClaudeLocalOnce({
   model = CLAUDE_MODEL, systemText = "", userText = "", jsonMode = false,
@@ -183,12 +196,15 @@ async function callClaudeLocalOnce({
   timeoutMs = CLAUDE_DEFAULT_TIMEOUT_MS, command = null, env = process.env,
   spawnImpl = spawn, resolveCli = resolveClaudeCli,
 } = {}) {
-  const executable = command || resolveCli({env});
+  const executable = directClaudeExecutable(command || resolveCli({env}));
   const prompt = [clean(systemText), clean(userText)].filter(Boolean).join("\n---\n");
   return await new Promise((resolve, reject) => {
     let child;
     try {
-      const args = ["-p", "--model", model, "--output-format", "json"];
+      // Lean author process: the default CLI context (tool schemas, MCP servers, settings, CLAUDE.md/memory) cost
+      // ~48k cache-write tokens per call for a 7-word prompt vs ~2.6k lean (measured 2026-09-27); creative authoring
+      // needs none of it. --bare is not usable: it disables the subscription OAuth login.
+      const args = ["-p", "--model", model, "--output-format", "json", ...CLAUDE_LEAN_ARGS];
       // The CLI has no --max-tokens flag ("unknown option", Video 1 S09 2026-09-27); its output cap is this env var.
       const childEnv = {...env};
       if (Number.isFinite(Number(maxOutputTokens)) && Number(maxOutputTokens) > 0) childEnv.CLAUDE_CODE_MAX_OUTPUT_TOKENS = String(Math.floor(Number(maxOutputTokens)));

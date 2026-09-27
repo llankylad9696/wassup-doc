@@ -36,6 +36,8 @@ function fakeClaudeSpawn(executable, args, options) {
 }
 const claude = await callClaudeLocal({command: "claude.cmd", userText: "return JSON", jsonMode: true, timeoutMs: 1000, maxOutputTokens: 12000, spawnImpl: fakeClaudeSpawn});
 assert(!claudeSpawn.args.includes("--max-tokens"), "the Claude CLI has no --max-tokens option");
+for (const flag of ["--tools", "--strict-mcp-config", "--setting-sources", "--system-prompt"]) assert(claudeSpawn.args.includes(flag), `lean author process passes ${flag}`);
+assert(!claudeSpawn.args.includes("--bare"), "--bare would disable the subscription login");
 assert.equal(claudeSpawn.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, "12000");
 {
   // A successful reply whose content mentions usage/capacity/rate is not a usage limit.
@@ -43,6 +45,11 @@ assert.equal(claudeSpawn.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, "12000");
     child.stdin = {end() { setImmediate(() => { child.stdout.emit("data", JSON.stringify({type: "result", is_error: false, result: text, usage: {input_tokens: 3, output_tokens: 2}, session_id: "sess-2"})); child.emit("close", 0); }); }}; return child; };
   const ok = await callClaudeLocal({command: "claude.cmd", userText: "x", jsonMode: true, timeoutMs: 1000, spawnImpl: spawnReply(JSON.stringify({note: "reservoir usage at capacity; flow rate limit reached in 1935"}))});
   assert.match(ok.text, /capacity/);
+  const cachedReply = () => { const child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+    child.stdin = {end() { setImmediate(() => { child.stdout.emit("data", JSON.stringify({type: "result", is_error: false, result: "{}", usage: {input_tokens: 2, cache_creation_input_tokens: 48531, cache_read_input_tokens: 13589, output_tokens: 10}, session_id: "sess-3"})); child.emit("close", 0); }); }}; return child; };
+  const cached = await callClaudeLocal({command: "claude.cmd", userText: "x", jsonMode: true, timeoutMs: 1000, spawnImpl: cachedReply});
+  assert.equal(cached.usage.promptTokens, 2 + 48531 + 13589, "prompt size includes prompt-cache writes and reads");
+  assert.equal(cached.usage.cachedTokens, 13589);
 }
 assert.equal(classifyClaudeCliError("error: unknown option '--max-tokens'"), "claude-cli-usage", "a rejected CLI argument is pre-dispatch, not a usage limit");
 assert.deepEqual(JSON.parse(claude.text), {ok: true});
