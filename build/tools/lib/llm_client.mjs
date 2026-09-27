@@ -473,7 +473,8 @@ export function creativeCallsUsed(root, {episode, taskName} = {}) {
 
 export function releaseCreativeCall(root, reservationId, reason) {
   if (!reservationId) return;
-  appendSpendLedger(root, {at: new Date().toISOString(), creativeCallRelease: true, reservationId, reason: String(reason || "not-dispatched")});
+  const reservation = withSpendLedgerLock(root, () => readSpendEntriesLocked(root)).find(row => row?.creativeCallReservation === true && row.reservationId === reservationId) || {};
+  appendSpendLedger(root, {at: new Date().toISOString(), creativeCallRelease: true, reservationId, task: reservation.task || "creative-call-release", episode: reservation.episode || null, provider: reservation.provider || "claude-local", model: reservation.model || "claude-opus-5-5", reason: String(reason || "not-dispatched")});
 }
 
 export function reserveCreativeCall(root, {episode, taskName, maxCalls} = {}) {

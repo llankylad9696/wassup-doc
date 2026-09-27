@@ -1299,7 +1299,7 @@ export function removeVerifiedWorkerInfrastructure({root=process.cwd(),result,be
       let lines=[];
       try { const text=fs.readFileSync(path.join(root,rel),"utf8");if(!text.endsWith("\n"))throw new Error("partial journal tail");lines=text.split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line)); }
       catch { return {ok:false,error:"Claude creative bridge spend journal is malformed",changed:[...changed]}; }
-      if(lines.some(entry=>typeof entry?.task!=="string"||typeof entry?.provider!=="string"||typeof entry?.model!=="string")) return {ok:false,error:"Claude creative bridge spend journal has an invalid row",changed:[...changed]};
+      if(lines.some(entry=>entry?.creativeCallRelease===true?typeof entry?.reservationId!=="string":(typeof entry?.task!=="string"||typeof entry?.provider!=="string"||typeof entry?.model!=="string"))) return {ok:false,error:"Claude creative bridge spend journal has an invalid row",changed:[...changed]};
       declared.set(rel,true);
     }
     const actual=[...changed].filter(rel=>rel===allowedPath).sort();
