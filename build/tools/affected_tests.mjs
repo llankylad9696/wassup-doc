@@ -384,8 +384,9 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
   try { rows = JSON.parse(String(child.stdout || "").trim().split(/\r?\n/).at(-1)); } catch { rows = null; }
   if (!Array.isArray(rows) || rows.length !== tests.length) throw new Error(`parallel affected-test pool failed: ${String(child.stderr || child.error?.message || child.status).slice(-600)}`);
   if (status(root) !== before) return runAffectedTests(root, tests, {timeoutMs, status, continueOnFailure, stdio: "pipe", concurrency: 1});
-  const failed = rows.find(row => row.status !== "passed");
-  if (failed && !continueOnFailure) throw new Error(`affected test failed: ${failed.test} (exit ${failed.exitCode ?? "unknown"}${failed.error ? `: ${failed.error}` : ""})`);
+  // Report every failure from the pool at once: preship stopped at the first one, costing a full cycle per failure (2026-09-28).
+  const failures = rows.filter(row => row.status !== "passed");
+  if (failures.length && !continueOnFailure) throw new Error(failures.map(failed => `affected test failed: ${failed.test} (exit ${failed.exitCode ?? "unknown"}${failed.error ? `: ${failed.error}` : ""})`).join("\n"));
   return rows;
 }
 function fileURLToPathSafe(url) { return decodeURIComponent(new URL(url).pathname.replace(/^\/([A-Za-z]:)/, "$1")); }
