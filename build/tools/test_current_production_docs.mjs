@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 
 const root = process.cwd();
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 const blueprint = read("PRODUCTION_EXECUTION_BLUEPRINT.md");
 const map = JSON.parse(read("production/EXECUTION_MAP.json"));
 const workflow = read(".github/workflows/full-project-hardening.yml");
-const verifier = read("build/tools/verify_project_hardening.mjs");
 
 assert.match(blueprint, /npm\.cmd run autopilot -- --watch/, "current blueprint must identify the persistent production supervisor");
 assert.match(blueprint, /P1[\s\S]*P10/, "current blueprint must name the operator phase map");
@@ -30,6 +30,7 @@ for (const relative of ["HANDOVER_README.md", "HANDOVER_README_S15_S30_APPENDIX.
 assert.match(workflow, /S15-S30 repository qualification/);
 assert.match(workflow, /node build\/tools\/qualify_s15_s30_release_candidate\.mjs/);
 assert.doesNotMatch(workflow, /^\s{2}push:\s*$/m, "qualification release must not burn duplicate push and PR workflow minutes");
-assert.match(verifier, /test_channel_neutral_engine_invariants\.mjs/, "Node 24 critical coverage must include channel-neutral S15 and delivery invariants");
+// The critical list lives in the canonical catalog (W136), not as a literal in the verifier source.
+assert.ok(planHardeningSuite(process.cwd(), "critical").some(name => name.endsWith("test_channel_neutral_engine_invariants.mjs")), "Node 24 critical coverage must include channel-neutral S15 and delivery invariants");
 
 console.log("Current production handover and P1-P10 map contract: PASS");
