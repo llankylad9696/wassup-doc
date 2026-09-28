@@ -40,7 +40,7 @@ if [ "$only_restart" = 1 ]; then say "restarting autopilot for $slug"; stop_auto
 
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no -- . ':!.codex/control-packet.json')" ] || say "note: main tree has uncommitted edits (lanes); releasing committed HEAD only"
 head="$(git -C "$root" rev-parse HEAD)"
-[ -d "$rel" ] || { say "missing $rel (create: git worktree add --detach .worktrees/ENG-rel HEAD + junctions)"; exit 2; }
+[ -d "$rel" ] || { say "creating missing release worktree $rel"; bash "$root/plan/tools/prepare_lane_worktree.sh" ENG-rel >/dev/null || { say "cannot create $rel"; exit 2; }; }
 git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$head"
 hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"

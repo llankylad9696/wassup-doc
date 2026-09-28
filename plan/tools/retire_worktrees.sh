@@ -9,6 +9,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="$root/archive/worktree-patches-$(date +%Y%m%d)"
 mkdir -p "$out"
 for name in "$@"; do
+  case "$name" in ENG-rel) echo "skip $name: release infrastructure (ship_release.sh)"; continue;; esac
   wt="$root/.worktrees/$name"
   [ -d "$wt" ] || { echo "skip $name: missing"; continue; }
   git -C "$wt" diff HEAD --binary > "$out/$name.patch" || true
