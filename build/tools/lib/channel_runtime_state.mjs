@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {loadEngineTreePolicy, isRuntimeStatePath, globPathMatches} from "./engine_tree.mjs";
+import {openStageJournalLock} from "./stage_journal.mjs";
 
 function git(root, args, options = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 32 * 1024 * 1024, ...options});
@@ -110,12 +111,9 @@ function acquireRuntimeSyncLock(root) {
   const build = safeRuntimePath(root, "build");
   fs.mkdirSync(build, {recursive: true});
   const lock = safeRuntimePath(root, "build/stage_journal.json.lock");
-  let fd;
-  try { fd = fs.openSync(lock, "wx"); }
-  catch (error) {
-    if (error?.code === "EEXIST") throw new Error("runtime sync lock or stage journal owner already exists; refusing to overlap live state");
-    throw error;
-  }
+  // Bounded wait with dead-owner recovery, shared with journal writers: a millisecond journal write (e.g. the
+  // post-stop stale-state sweep) no longer refuses the whole release sync.
+  const fd = openStageJournalLock(lock, {timeoutMs: 120000, timeoutMessage: "runtime sync lock or stage journal owner already exists; refusing to overlap live state"});
   try {
     fs.writeFileSync(fd, `${JSON.stringify({kind: "channel-runtime-sync", pid: process.pid, acquiredAt: new Date().toISOString()})}\n`);
     fs.fsyncSync(fd);

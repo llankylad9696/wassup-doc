@@ -38,3 +38,16 @@ test("contention longer than three seconds waits instead of throwing", async () 
     assert.ok(Date.now() - started >= 3500, "the writer waited for the live holder");
   } finally { holder.kill(); }
 });
+
+test("channel runtime sync shares the bounded journal lock instead of refusing on a momentary writer", async () => {
+  const {openStageJournalLock} = await import("../../build/tools/lib/stage_journal.mjs");
+  const source = fs.readFileSync(new URL("../../build/tools/lib/channel_runtime_state.mjs", import.meta.url), "utf8");
+  assert.match(source, /openStageJournalLock\(lock, \{timeoutMs:/, "release sync waits through journal contention (refused three releases on 2026-09-28)");
+  assert.doesNotMatch(source, /fs\.openSync\(lock, "wx"\)/, "no instant-refusal lock path remains in runtime sync");
+  const root = fixture(), lock = path.join(root, "build", "stage_journal.json.lock");
+  fs.writeFileSync(lock, JSON.stringify({kind: "stage-journal", pid: process.pid, acquiredAt: new Date().toISOString()}));
+  const releaser = spawn(process.execPath, ["-e", `setTimeout(()=>require("fs").rmSync(${JSON.stringify(lock)},{force:true}),300)`], {stdio: "ignore"});
+  const fd = openStageJournalLock(lock, {timeoutMs: 10000});
+  fs.closeSync(fd); fs.rmSync(lock, {force: true});
+  await new Promise(resolve => releaser.once("exit", resolve));
+});

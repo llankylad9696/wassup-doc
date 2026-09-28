@@ -150,15 +150,15 @@ function renderStatus(root,journal) {
 // inside a short bounded window; never fall back to a non-atomic write.
 function replaceWithRetry(tmp,file) { renameWithRetry(tmp,file,{attempts:5,baseDelayMs:25,removeSourceOnFailure:true}); }
 
-export function mutateStageJournal(root,fn) { return mutate(root,fn); }
-function mutate(root,fn) {
-  const build=path.join(root,"build"),file=path.join(build,"stage_journal.json"),lock=`${file}.lock`;
-  fs.mkdirSync(build,{recursive:true});
+/** Open the stage-journal lock file exclusively, waiting (bounded) for live owners. Shared by journal mutation and
+ *  channel runtime sync so both wait the same way (the sync failed instantly on a millisecond journal write three
+ *  times on 2026-09-28). */
+export function openStageJournalLock(lock,{timeoutMs=60000,timeoutMessage="stage journal lock timeout"}={}) {
   let fd=null;
   // Time-bounded (was 120 x 25 ms = 3 s, which crashed the live watcher under heartbeat/stage contention,
   // 2026-09-28). Windows delete-pending locks raise EPERM/EACCES/EBUSY: contention, not failure. A lock whose
   // owner pid is dead and that is older than 30 s is recovered.
-  const deadline=Date.now()+60000;
+  const deadline=Date.now()+timeoutMs;
   while (Date.now()<deadline) {
     try { fd=fs.openSync(lock,"wx"); break; }
     catch (error) {
@@ -173,7 +173,14 @@ function mutate(root,fn) {
       sleep(25);
     }
   }
-  if (fd == null) throw new Error("stage journal lock timeout");
+  if (fd == null) throw new Error(timeoutMessage);
+  return fd;
+}
+export function mutateStageJournal(root,fn) { return mutate(root,fn); }
+function mutate(root,fn) {
+  const build=path.join(root,"build"),file=path.join(build,"stage_journal.json"),lock=`${file}.lock`;
+  fs.mkdirSync(build,{recursive:true});
+  const fd=openStageJournalLock(lock);
   try {
     fs.writeSync(fd, JSON.stringify({kind:"stage-journal",pid:process.pid,acquiredAt:new Date().toISOString()}));
     fs.fsyncSync(fd);
