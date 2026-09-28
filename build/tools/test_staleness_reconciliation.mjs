@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {AutopilotSupervisor, classifyStaleStage, loadStalenessReconciliation} from "./lib/autopilot_supervisor.mjs";
-import {readStageJournal} from "./lib/stage_journal.mjs";
+import {AutopilotSupervisor, classifyStaleStage, loadStalenessReconciliation, staleProviderAuthorization} from "./lib/autopilot_supervisor.mjs";
+import {hashPath, readStageJournal} from "./lib/stage_journal.mjs";
+import {standingProviderRefreshAuthority, STANDING_USER_AUTHORIZATIONS_FILE} from "./lib/build_delegation.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {resolveRecovery} from "./lib/recovery_resolver.mjs";
 
 const repo = process.cwd();
 const EPISODE = ["EP", "777"].join("");
@@ -31,6 +34,116 @@ const rootFixture = (id, stages) => {
   return root;
 };
 const stage = (id, reason, evidence, extra = {}) => ({id, name: id, state: "COMPLETED_STALE", reason, evidence, ...extra});
+const standing = JSON.parse(fs.readFileSync(path.join(repo, STANDING_USER_AUTHORIZATIONS_FILE), "utf8"));
+
+// Standing authorization is hash-bound and restricted to existing routes and budgets.
+{
+  const s14 = stage("S14", "missing outcome", [], {staleCause: "review-artifact-materialization"});
+  const root = rootFixture("standing-grant", [s14]);
+  const job = {episode: EPISODE};
+  const authorized = (candidate = s14) => staleProviderAuthorization(job, candidate, {root});
+  try {
+    assert.equal(authorized(), false, "no implicit authorization from the host checkout");
+    write(root, STANDING_USER_AUTHORIZATIONS_FILE, standing);
+    assert.equal(authorized(), true, "standing authorization covers bounded media re-materialization");
+    assert.equal(authorized(stage("S12", "source refresh", [], {staleCause: "candidate-source-refresh"})), true);
+    assert.equal(authorized({...s14, staleCause: "unknown-cause"}), false);
+    assert.equal(standingProviderRefreshAuthority(root, {stage: "S17", cause: "generation"}), null, "no generation grant");
+    for (const override of [{enabled: false}, {userStatement: "changed statement"}, {userStatementSha256: "0".repeat(64)},
+      {additionalBudgetUsd: 1}, {existingBudgetsOnly: false}, {fingerprintRepeatGuardRequired: false}, {allowedStageCauses: {S14: "review-artifact-materialization"}}]) {
+      const invalid = structuredClone(standing);
+      Object.assign(invalid.boundedProviderRefresh[0], override);
+      write(root, STANDING_USER_AUTHORIZATIONS_FILE, invalid);
+      assert.equal(authorized(), false, JSON.stringify(override));
+    }
+    write(root, STANDING_USER_AUTHORIZATIONS_FILE, "{malformed");
+    assert.equal(authorized(), false);
+    write(root, STANDING_USER_AUTHORIZATIONS_FILE, standing);
+    const s15 = stage("S15", "review stale", [], {staleCause: "independent-review"});
+    write(root, "build/config/llm_routing.json", REAL_ROUTING);
+    assert.equal(authorized(s15), true, "configured review routes use their existing episode ceiling");
+    write(root, "build/analytics/llm_spend.json", {entries: [{episode: EPISODE, priced: true, costUsd: REAL_ROUTING.ceilings.perEpisodeUsd}]});
+    assert.equal(authorized(s15), false, "standing authorization cannot replenish exhausted spend");
+    assert.equal(authorized(), true, "free media materialization needs no new review budget");
+    write(root, "build/analytics/llm_spend.json", {entries: []});
+    write(root, "build/config/llm_routing.json", {...REAL_ROUTING, ceilings: {perEpisodeUsd: 0}});
+    assert.equal(authorized(s15), false, "an unlimited or absent ceiling is not a bounded existing budget");
+    write(root, "build/config/llm_routing.json", {...REAL_ROUTING, tasks: {}});
+    assert.equal(authorized(s15), false, "missing review routes fail closed");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+}
+
+// Adopted engine/config changes reopen the parked input-config failure through the canonical
+// leased path. Recovery validates existing evidence first and materializes only if still stale.
+for (const artifactsCurrent of [false, true]) {
+  const id = `s14-adoption-${artifactsCurrent}`;
+  const artifact = "assets/history/_review/strips/fixture.jpg";
+  const s14 = {id: "S14", name: "history-review-artifacts", script: "history:strips", evidence: [artifact], recoveryValidator: "candidate-review-artifacts-current-v1"};
+  const s15 = {id: "S15", name: "media-review", requires: ["S14"], evidence: []};
+  const root = rootFixture(id, [s14, s15]);
+  try {
+    write(root, "build/media_plan.json", {episode: EPISODE});
+    write(root, artifact, "fixture pixels");
+    const sheet = {schemaVersion: 2, episode: EPISODE, plan: "build/media_plan.json", planSha256: hashPath(path.join(root, "build/media_plan.json")),
+      items: {beat: {mediaType: "image", candidates: [{id: "fixture:one", provider: "archive", mediaType: "image"}]}}};
+    sheet.batchHash = computeBatchHash(sheet);
+    const publishOutcome = () => {
+      Object.assign(sheet.items.beat.candidates[0], {localPreview: artifact, reviewEvidence: {
+        batchHash: sheet.batchHash, candidateId: "fixture:one", artifactSha256: hashPath(path.join(root, artifact)),
+      }});
+      write(root, "assets/history/_review/candidates.json", sheet);
+    };
+    write(root, "assets/history/_review/candidates.json", sheet);
+    write(root, "assets/history/_review/shortlist.json", {episode: EPISODE, producedBy: "author_media_shortlist.mjs", batchHash: sheet.batchHash, items: {beat: ["fixture:one"]}});
+    write(root, "build/stage_journal.json", {schemaVersion: 1, active: {}, history: [{stage: s14.name, episode: EPISODE, event: "completed", updatedAt: "2026-09-28T23:13:12.000Z", evidence: [{path: artifact, exists: true, sha256: hashPath(path.join(root, artifact))}]}]});
+    const calls = [];
+    const supervisor = new AutopilotSupervisor({root, executor: {
+      startup: () => ({ok: true}),
+      resolve: ({map}) => {
+        const recovery = resolveRecovery({root, episode: EPISODE, map, journal: readStageJournal(root)});
+        const row = recovery.stages.find(row => row.state !== "COMPLETED_VALID");
+        return row ? {...map.stages.find(stage => stage.id === row.id), ...row} : null;
+      },
+      runPackage: ({script}) => { calls.push(script); if (script === "history:strips") publishOutcome(); return {ok: true}; },
+    }, reasoningAdapter: {run: () => { throw new Error("reconciliation must use the declared stage packages"); }}});
+    assert.equal(supervisor.run().classification, "stale-reconciliation-provider-budget");
+    assert.equal(calls.length, 0);
+    const jobFile = path.join(root, `production/jobs/${id}/job.json`);
+    const parked = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+    assert.equal(parked.state.status, "failed-nonretryable");
+    assert(parked.state.failure.inputFingerprint.sha256, "parked failure has a real fingerprint");
+    if (artifactsCurrent) publishOutcome();
+    // A release sync carries this protected config; it changes the real stage input fingerprint.
+    write(root, STANDING_USER_AUTHORIZATIONS_FILE, standing);
+    const resumed = supervisor.run({stopBefore: "S15"});
+    if (!artifactsCurrent) {
+      assert.equal(resumed.status, "progressed", JSON.stringify(resumed));
+      assert.deepEqual(calls, ["media:preflight:s14-refresh", "history:strips"]);
+      assert.equal(supervisor.run({stopBefore: "S15"}).stage, "S15");
+    } else {
+      assert.equal(resumed.stage, "S15", JSON.stringify(resumed));
+      assert.deepEqual(calls, [], "valid completed artifacts bypass S14 entirely");
+    }
+    const reopened = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+    assert.equal(reopened.state.failure, null);
+    assert.equal(reopened.state.inputChangeRetryHistory.length, 1, "adoption reopens once through canonical persistence");
+    assert(reopened.state.inputChangeRetryHistory[0].changedPaths.includes(`@engine/${STANDING_USER_AUTHORIZATIONS_FILE}`));
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+}
+
+// A standing grant never bypasses W156's durable attempt marker, even if the producer crashes.
+{
+  const s14 = stage("S14", "missing outcome", ["assets/history/_review/strips"], {staleCause: "review-artifact-materialization"});
+  const root = rootFixture("standing-repeat", [s14]);
+  try {
+    write(root, STANDING_USER_AUTHORIZATIONS_FILE, standing);
+    let calls = 0;
+    const supervisor = new AutopilotSupervisor({root, executor: {startup: () => ({ok: true}), resolve: () => s14, runPackage: () => { calls++; return {ok: true}; }}});
+    assert.equal(supervisor.run().status, "progressed");
+    assert.equal(supervisor.run().classification, "stale-reconciliation-repeat");
+    assert.equal(calls, 2, "only one preflight/materialization pass for unchanged evidence");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+}
 
 // A policy-bound S02 drift is deterministic: its producer is rerun, the changed evidence is
 // hash-recorded, and the supervisor moves to the next boundary without invoking reasoning.

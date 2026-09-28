@@ -62,12 +62,13 @@ export function mergeS14Annotations(sealedSheet, annotatedSheet) {
     throw new Error("S14 annotation overlay changed the candidate item set");
   for (const [name, record] of Object.entries(result.items || {})) {
     const annotatedRecord = annotatedSheet.items[name];
-    const sealedById = new Map((record.candidates || []).map(candidate => [candidate.id, candidate]));
-    const annotatedById = new Map((annotatedRecord?.candidates || []).map(candidate => [candidate.id, candidate]));
-    if (sealedById.size !== annotatedById.size || [...sealedById.keys()].some(id => !annotatedById.has(id)))
+    const sealedCandidates = record.candidates || [], annotatedCandidates = annotatedRecord?.candidates || [];
+    // Legacy batches can repeat an ID across search passes. S14 annotates the first occurrence;
+    // an ID-keyed Map silently replaced it with the last, unannotated occurrence.
+    if (sealedCandidates.length !== annotatedCandidates.length || sealedCandidates.some((candidate, index) => candidate.id !== annotatedCandidates[index]?.id))
       throw new Error(`S14 annotation overlay changed candidate identities in ${name}`);
-    for (const [id, candidate] of sealedById) {
-      const annotated = annotatedById.get(id);
+    for (const [index, candidate] of sealedCandidates.entries()) {
+      const annotated = annotatedCandidates[index];
       for (const field of S14_CANDIDATE_ANNOTATIONS) {
         if (Object.hasOwn(annotated, field)) candidate[field] = structuredClone(annotated[field]);
         else delete candidate[field];

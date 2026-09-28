@@ -243,6 +243,25 @@ export function authorizeMediaReviewTransmission({
 // project going forward. It lives in engine config so every channel sync carries it; the exact statement and its hash
 // are verified on every read, secrets are never transmitted, and deprecated providers stay refused.
 export const STANDING_USER_AUTHORIZATIONS_FILE = "build/config/standing_user_authorizations.json";
+export function standingProviderRefreshAuthority(root = process.cwd(), {stage, cause} = {}) {
+  let config;
+  try { config = JSON.parse(fs.readFileSync(path.join(root, STANDING_USER_AUTHORIZATIONS_FILE), "utf8")); } catch { return null; }
+  if (config?.schemaVersion !== 1 || !Array.isArray(config.boundedProviderRefresh)) return null;
+  // This grant opens existing sourcing/materialization/review routes, never generation or a new budget.
+  const supported = {S12: "candidate-source-refresh", S14: "review-artifact-materialization", S15: "independent-review"};
+  if (!supported[stage] || cause !== supported[stage]) return null;
+  for (const grant of config.boundedProviderRefresh) {
+    if (grant?.enabled !== true || grant.authorizedBy !== "user" || !grant.id ||
+        !Number.isFinite(Date.parse(grant.authorizedAt)) || grant.readOnlyFreeMediaAccess !== true ||
+        grant.existingConfiguredReviewRoutesOnly !== true || grant.existingBudgetsOnly !== true ||
+        grant.additionalBudgetUsd !== 0 || grant.fingerprintRepeatGuardRequired !== true || grant.secretsAllowed !== false ||
+        !Array.isArray(grant.allowedStageCauses?.[stage]) || !grant.allowedStageCauses[stage].includes(cause)) continue;
+    try { if (grant.userStatementSha256 !== userStatementBinding(grant.userStatement).userStatementSha256) continue; } catch { continue; }
+    return {authority: "standing-user-authorization", grantId: grant.id, stage, cause, additionalBudgetUsd: 0};
+  }
+  return null;
+}
+
 export function standingMediaReviewAuthority(root = process.cwd(), {purpose, provider} = {}) {
   let config;
   try { config = JSON.parse(fs.readFileSync(path.join(root, STANDING_USER_AUTHORIZATIONS_FILE), "utf8")); } catch { return null; }

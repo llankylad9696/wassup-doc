@@ -10,6 +10,7 @@ import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp, flagValue, renameWithRetry} from "./lib/files.mjs";
 import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
 import {asEngineDefect,assertBatchHash,isProviderMaterializationError,mergeS14Annotations,ProviderMaterializationError,restoreS14ProgressAnnotations,writeCandidateBatchAtomic} from "./lib/candidate_batch_integrity.mjs";
+import {candidateReviewArtifactsValidator} from "./lib/recovery_resolver.mjs";
 import {download, redactSensitiveText, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
@@ -1976,6 +1977,8 @@ async function materializeStrips() {
   const outputSheet = mergeS14Annotations(sealedSheet, sheet);
   assertBatchHash(outputSheet, batchHash, "S14 annotation overlay");
   writeCandidateBatchAtomic(candidatesFile, outputSheet, {root: ROOT, expectedBatchHash: batchHash});
+  const completion = candidateReviewArtifactsValidator(ROOT, sheet.episode);
+  if (!completion.ok) throw asEngineDefect(new Error(completion.reason), "S14 persisted completion");
   fs.rmSync(stripProgressFile,{force:true});
   log('NEXT: inspect every shortlisted preview/strip and write selections.json as {"batchHash":"...","reviewerRole":"independent-media-critic","items":{...}} with stable candidate IDs, scorecards, verifiedContent, rights evidence, and rejected[] records.');
 }

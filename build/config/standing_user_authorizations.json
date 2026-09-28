@@ -1,5 +1,27 @@
 {
   "schemaVersion": 1,
+  "boundedProviderRefresh": [
+    {
+      "id": "bounded-provider-refresh-all-channels-20260928",
+      "enabled": true,
+      "authorizedBy": "user",
+      "authorizedAt": "2026-09-28T18:40:00.000Z",
+      "userStatement": "I authorize Gemini candidate review (S15) and frame review (S27) for all Titanic Works videos and all future videos and projects even from other channels. Everything that needs to be approved for full channels and episodes going forward is appproved",
+      "userStatementSha256": "b66073e083ce868b5fef4d12d76667e74ce04b5161d6c8bdc059dd18c5fd5e50",
+      "scope": "all channels, episodes and projects",
+      "allowedStageCauses": {
+        "S12": ["candidate-source-refresh"],
+        "S14": ["review-artifact-materialization"],
+        "S15": ["independent-review"]
+      },
+      "readOnlyFreeMediaAccess": true,
+      "existingConfiguredReviewRoutesOnly": true,
+      "existingBudgetsOnly": true,
+      "additionalBudgetUsd": 0,
+      "fingerprintRepeatGuardRequired": true,
+      "secretsAllowed": false
+    }
+  ],
   "mediaReviewTransmission": [
     {
       "id": "gemini-media-review-all-channels-20260928",

@@ -467,7 +467,7 @@ function mediaShortlistValidator(root, episode, evidence) {
     return {ok: true, reason: "current shortlist batch, plan, and candidate membership validate"};
   } catch (error) { return {ok: false, reason: `candidate shortlist validation failed: ${error.message}`}; }
 }
-function candidateReviewArtifactsValidator(root, episode) {
+export function candidateReviewArtifactsValidator(root, episode) {
   const candidatesStage = {id: "S12", evidence: ["assets/history/_review/candidates.json"]},
     shortlistStage = {id: "S13", evidence: ["assets/history/_review/shortlist.json"]};
   return validateDownstreamCandidateEnrichment(root, episode, candidatesStage, shortlistStage, {allowLegacyDerivedState: true});
@@ -611,7 +611,7 @@ function validateDownstreamCandidateEnrichment(root, episode, stage, identitySta
         const candidate = (record.candidates || []).find(item => item.id === id);
         if (!candidate) return { ok: false, reason: `shortlist candidate ${name}/${id} is absent from the immutable batch` };
         if (candidate.reviewEvidence) {
-          const proof = candidate.reviewEvidence, artifactRel = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.localPreview;
+          const proof = candidate.reviewEvidence, artifactRel = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.mediaType === "model3d" ? candidate.localTurntableContactSheet : candidate.localPreview;
           const artifact = artifactRel ? path.resolve(root, artifactRel) : null;
           if (proof.batchHash !== sheet.batchHash || proof.candidateId !== id || !validHash(proof.artifactSha256) || !artifact || normal(path.relative(root, artifact)).startsWith("../") || !fs.existsSync(artifact) || sha(artifact) !== proof.artifactSha256)
             return { ok: false, reason: `review artifact proof ${name}/${id} is stale or invalid` };

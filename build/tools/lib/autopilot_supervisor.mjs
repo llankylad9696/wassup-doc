@@ -27,12 +27,12 @@ import { candidateBatchPoolBinding, candidateBatchSemanticBinding, computeBatchH
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
 import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, reconcileWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, liveWorkflowRetryCause, workflowRetryCauseSpent, WorkOrderState } from "./work_orders.mjs";
-import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
+import { mediaReviewTransmissionAuthority, standingProviderRefreshAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import {scriptAuthoringIdentityStatus} from "../validate_script_package.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { loadEnv, resolveEngineRoot } from "./env.mjs";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
-import { creativeCallsUsed, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs, isCreativeAuthorRouteAllowed } from "./llm_client.mjs";
+import { creativeCallsUsed, episodeSpendTotal, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs, isCreativeAuthorRouteAllowed } from "./llm_client.mjs";
 import {runStaleStateSweep} from "./stale_state.mjs";
 import {purgeEpisodeMedia} from "./episode_media_retention.mjs";
 import {JOB_STATE_SCHEMA_VERSION, migrateJobStateRecord} from "./job_state.mjs";
@@ -241,7 +241,7 @@ const hasRemainingBudget = value => {
   return false;
 };
 
-export function staleProviderAuthorization(job, stage) {
+export function staleProviderAuthorization(job, stage, {root = process.cwd(), cause} = {}) {
   const state = job?.state || {};
   const id = String(stage?.id || "");
   const sources = [
@@ -252,7 +252,19 @@ export function staleProviderAuthorization(job, stage) {
     state.providerBudget?.[id],
     state.providerCostQuota?.[id],
   ];
-  return sources.some(hasRemainingBudget);
+  if (sources.some(hasRemainingBudget)) return true;
+  const staleCause = cause || classifyStaleStage(stage, loadStalenessReconciliation(root))?.id;
+  if (!standingProviderRefreshAuthority(root, {stage: id, cause: staleCause})) return false;
+  if (id !== "S15") return true;
+  try {
+    const routing = json(path.join(root, "build/config/llm_routing.json"));
+    const ceiling = Number(routing.ceilings?.perEpisodeUsd);
+    const routes = [routing.tasks?.["media-review"], routing.tasks?.["media-review-strong"]];
+    if (!job?.episode || !Number.isFinite(ceiling) || ceiling <= 0 || routes.some(route => !route?.model ||
+        !mediaReviewTransmissionAuthority(root, {episode: job.episode, purpose: "candidate-review", provider: route.provider}))) return false;
+    const spend = episodeSpendTotal(root, job.episode, {readOnly: true});
+    return Number.isFinite(spend.total) && spend.total < ceiling && spend.unpricedCalls === 0;
+  } catch { return false; }
 }
 const canonicalJsonValue = input => {
   if (Array.isArray(input)) return input.map(canonicalJsonValue);
@@ -5846,7 +5858,7 @@ export class AutopilotSupervisor {
       return stop("stale-reconciliation-human-input", cause.action, cause.reason);
     if (!["a", "b"].includes(cause.class))
       return stop("stale-reconciliation-unknown-class", "Correct the staleness class table before resuming this stage.", `unknown staleness cost class ${cause.class}`);
-    if (cause.class === "b" && !staleProviderAuthorization(job, before))
+    if (cause.class === "b" && !staleProviderAuthorization(job, before, {root: this.root, cause: cause.id}))
       return stop("stale-reconciliation-provider-budget", cause.action, `${before.id} stale cause ${cause.id} requires paid/provider work but no existing budget or authorization covers it`);
     if (cause.class === "a" && cause.rebuildSafe !== true)
       return stop("stale-reconciliation-unsafe-rebuild", "Approve a deterministic rebuild-safe producer in the staleness class table before retrying.", `${before.id} cause ${cause.id} is class a but rebuildSafe is disabled`);

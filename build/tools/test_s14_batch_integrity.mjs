@@ -10,6 +10,8 @@ import {download} from "./lib/http.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
 import {repairCandidateBatch} from "./repair_candidate_batch_integrity.mjs";
 import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
+import {candidateReviewArtifactsValidator, resolveRecovery} from "./lib/recovery_resolver.mjs";
+import {hashPath} from "./lib/stage_journal.mjs";
 import {materializeYoutubeSource,verifyMaterializedKind,youtubePresenterFaceRejection} from "./fetch_history_media.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -52,6 +54,69 @@ const sheet = {
 sheet.batchHash = computeBatchHash(sheet);
 
 try {
+  // Reproduce the live legacy batch: one ID occurs in two search passes, but S14's find()
+  // annotates only the first. The merge must preserve that exact row and its terminal outcome.
+  const duplicateRoot = path.join(temp, "duplicate-occurrences");
+  const put = (relative, value) => {
+    const file = path.join(duplicateRoot, relative);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value)}\n`);
+    return file;
+  };
+  const duplicatePlan = put("build/media_plan.json", plan);
+  const duplicateSheet = structuredClone(sheet);
+  Object.assign(duplicateSheet, stampPlanBinding(duplicatePlan));
+  const first = duplicateSheet.items.fixture_item.candidates[0];
+  duplicateSheet.items.fixture_item.candidates.push({...first, queryPass: "two"});
+  duplicateSheet.batchHash = computeBatchHash(duplicateSheet);
+  put("assets/history/_review/shortlist.json", {episode: fixtureEpisode, producedBy: "author_media_shortlist.mjs", batchHash: duplicateSheet.batchHash, items: {fixture_item: [first.id]}});
+  const preview = "assets/history/_review/previews/fixture.jpg";
+  put(preview, "fixture pixels");
+  const annotated = structuredClone(duplicateSheet);
+  const firstAnnotated = annotated.items.fixture_item.candidates.find(candidate => candidate.id === first.id);
+  firstAnnotated.localPreview = preview;
+  firstAnnotated.reviewEvidence = {batchHash: duplicateSheet.batchHash, candidateId: first.id, artifactSha256: hashPath(path.join(duplicateRoot, preview))};
+  const duplicateFile = path.join(duplicateRoot, "assets/history/_review/candidates.json");
+  const publish = value => writeCandidateBatchAtomic(duplicateFile, value, {root: duplicateRoot, expectedBatchHash: duplicateSheet.batchHash});
+  publish(duplicateSheet);
+  assert.match(candidateReviewArtifactsValidator(duplicateRoot, fixtureEpisode).reason, /no terminal materialization outcome/,
+    "the pre-fix Map merge lost the first occurrence's outcome exactly as in the live batch");
+  const merged = mergeS14Annotations(duplicateSheet, annotated);
+  publish(merged);
+  assert.deepEqual(merged.items.fixture_item.candidates[0].reviewEvidence, firstAnnotated.reviewEvidence);
+  assert.equal(merged.items.fixture_item.candidates[1].reviewEvidence, undefined, "evidence is not copied onto another search-pass occurrence");
+  assert.equal(computeBatchHash(merged), duplicateSheet.batchHash, "duplicate count, order, and source fields stay sealed");
+  assert.equal(candidateReviewArtifactsValidator(duplicateRoot, fixtureEpisode).ok, true);
+  const evidence = [{path: preview, exists: true, sha256: hashPath(path.join(duplicateRoot, preview))}];
+  const completion = resolveRecovery({root: duplicateRoot, episode: fixtureEpisode,
+    map: {stages: [{id: "S14", name: "artifacts", evidence: [preview], recoveryValidator: "candidate-review-artifacts-current-v1"}]},
+    journal: {active: {}, history: [{stage: "artifacts", episode: fixtureEpisode, event: "completed", updatedAt: "2026-09-29T00:00:00.000Z", evidence}]}});
+  assert.equal(completion.stages[0].state, "COMPLETED_VALID", "a fresh S14 completion validates without reconciliation");
+  const dropped = structuredClone(annotated);
+  dropped.items.fixture_item.candidates.pop();
+  assert.throws(() => mergeS14Annotations(duplicateSheet, dropped), /changed candidate identities/, "duplicate multiplicity cannot silently change");
+  firstAnnotated.reviewEvidence = null;
+  firstAnnotated.reviewSkipped = "provider returned no usable media";
+  publish(mergeS14Annotations(duplicateSheet, annotated));
+  assert.equal(candidateReviewArtifactsValidator(duplicateRoot, fixtureEpisode).ok, true, "duplicate provider skips are also retained");
+  publish(merged);
+  put(preview, "tampered pixels");
+  assert.equal(candidateReviewArtifactsValidator(duplicateRoot, fixtureEpisode).ok, false, "artifact integrity stays fail closed");
+  put(preview, "fixture pixels");
+  for (const [mediaType, field] of [["video", "localStrip"], ["audio", "localWaveform"], ["model3d", "localTurntableContactSheet"]]) {
+    const typed = structuredClone(merged);
+    typed.items.fixture_item.mediaType = mediaType;
+    for (const candidate of typed.items.fixture_item.candidates) candidate.mediaType = mediaType;
+    typed.batchHash = computeBatchHash(typed);
+    const candidate = typed.items.fixture_item.candidates[0];
+    delete candidate.localPreview;
+    candidate[field] = preview;
+    candidate.reviewEvidence.batchHash = typed.batchHash;
+    writeCandidateBatchAtomic(duplicateFile, typed, {root: duplicateRoot, expectedBatchHash: typed.batchHash});
+    put("assets/history/_review/shortlist.json", {episode: fixtureEpisode, producedBy: "author_media_shortlist.mjs", batchHash: typed.batchHash, items: {fixture_item: [candidate.id]}});
+    assert.equal(candidateReviewArtifactsValidator(duplicateRoot, fixtureEpisode).ok, true, `${mediaType} producer and recovery agree on the artifact field`);
+  }
+
   const expectedHash = sheet.batchHash;
   const sealedSheet = structuredClone(sheet);
   const legacyWorking = structuredClone(sheet);
