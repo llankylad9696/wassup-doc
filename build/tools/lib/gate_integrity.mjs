@@ -75,6 +75,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/build_delegation.mjs",
   "build/tools/test_build_delegation.mjs",
   "build/config/engine_tree_policy.json",
+  "build/config/standing_user_authorizations.json",
   "build/config/engine_release_policy.json",
   "build/config/duration_budgets.json",
   "build/config/affected_tests.json",

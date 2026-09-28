@@ -239,7 +239,33 @@ export function authorizeMediaReviewTransmission({
   });
 }
 
+// Standing user authorization (2026-09-28): the user authorized Gemini media review for every channel, episode and
+// project going forward. It lives in engine config so every channel sync carries it; the exact statement and its hash
+// are verified on every read, secrets are never transmitted, and deprecated providers stay refused.
+export const STANDING_USER_AUTHORIZATIONS_FILE = "build/config/standing_user_authorizations.json";
+export function standingMediaReviewAuthority(root = process.cwd(), {purpose, provider} = {}) {
+  let config;
+  try { config = JSON.parse(fs.readFileSync(path.join(root, STANDING_USER_AUTHORIZATIONS_FILE), "utf8")); } catch { return null; }
+  const normalizedPurpose = String(purpose || "").trim().toLowerCase();
+  const normalizedProvider = String(provider || "").trim().toLowerCase();
+  if (!normalizedPurpose || !normalizedProvider || providerIsDeprecated(root, normalizedProvider)) return null;
+  for (const grant of config?.mediaReviewTransmission || []) {
+    if (grant?.enabled !== true || grant.authorizedBy !== "user") continue;
+    try { if (grant.userStatementSha256 !== userStatementBinding(grant.userStatement).userStatementSha256) continue; } catch { continue; }
+    const purposes = grant.allowedPurposes || [], providers = grant.allowedProviders || [];
+    if (!(purposes.includes("*") || purposes.includes(normalizedPurpose)) || !providers.includes(normalizedProvider)) continue;
+    return {
+      actor: "agent", authority: "standing-user-authorization", delegationId: null, grantId: grant.id,
+      purpose: normalizedPurpose, provider: normalizedProvider, authorizedAt: grant.authorizedAt,
+      minimumNecessaryPayload: true, secretsAllowed: false,
+    };
+  }
+  return null;
+}
+
 export function mediaReviewTransmissionAuthority(root = process.cwd(), {episode, purpose, provider} = {}) {
+  const standing = standingMediaReviewAuthority(root, {purpose, provider});
+  if (standing) return standing;
   const state = activeState(root);
   const authorization = state?.mediaReviewTransmission;
   if (!authorization?.enabled || authorization.delegationId !== state.delegationId || authorization.authority !== "delegated-by-user") return null;

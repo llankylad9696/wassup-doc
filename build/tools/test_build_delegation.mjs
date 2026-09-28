@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {activateBuildDelegation,appendDelegatedApproval,assertNoActiveBuildDelegation,authorizeMediaReviewTransmission,autoRevokeOnBuildCompletion,mediaReviewTransmissionAuthority,readBuildDelegation,revokeMediaReviewTransmission} from "./lib/build_delegation.mjs";
+import {activateBuildDelegation,appendDelegatedApproval,assertNoActiveBuildDelegation,authorizeMediaReviewTransmission,autoRevokeOnBuildCompletion,mediaReviewTransmissionAuthority,standingMediaReviewAuthority,STANDING_USER_AUTHORIZATIONS_FILE,readBuildDelegation,revokeMediaReviewTransmission} from "./lib/build_delegation.mjs";
 import {resolveGateAuthority} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
@@ -109,5 +109,24 @@ try {
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"gemini"}),null,"project close revokes standing media transmission authority with the build delegation");
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/no active user-delegated build authority/,"agent approval fails after revocation");
   assert.doesNotThrow(()=>assertNoActiveBuildDelegation(root,"final production preflight"));
+  {
+    // Standing user authorization: one exact, hash-bound user statement covers every channel/episode for its providers.
+    const standingRoot=fs.mkdtempSync(path.join(os.tmpdir(),"standing-authority-"));
+    try {
+      const statement="I authorize Gemini review for all channels";
+      const file=path.join(standingRoot,...STANDING_USER_AUTHORIZATIONS_FILE.split("/"));
+      fs.mkdirSync(path.dirname(file),{recursive:true});
+      fs.writeFileSync(path.join(standingRoot,"build/config/llm_routing.json"),JSON.stringify({deprecatedProviders:Object.fromEntries(retiredProviderIds.map(provider=>[provider,"provider-deprecated"]))}));
+      const grant={id:"fixture",enabled:true,authorizedBy:"user",authorizedAt:"2026-09-28T00:00:00.000Z",userStatement:statement,userStatementSha256:sha256(statement),allowedPurposes:["*"],allowedProviders:["gemini"]};
+      fs.writeFileSync(file,JSON.stringify({schemaVersion:1,mediaReviewTransmission:[grant]}));
+      const anyEpisode=["EP","912"].join("");
+      assert.equal(mediaReviewTransmissionAuthority(standingRoot,{episode:anyEpisode,purpose:"candidate-review",provider:"gemini"})?.authority,"standing-user-authorization","a standing grant authorizes Gemini review without a per-episode delegation");
+      assert.equal(standingMediaReviewAuthority(standingRoot,{purpose:"semantic-frame-review",provider:"gemini"})?.secretsAllowed,false,"standing grants never allow secrets");
+      assert.equal(mediaReviewTransmissionAuthority(standingRoot,{episode:anyEpisode,purpose:"candidate-review",provider:"agent-space"}),null,"a Gemini grant does not authorize other providers");
+      fs.writeFileSync(file,JSON.stringify({schemaVersion:1,mediaReviewTransmission:[{...grant,userStatement:statement+" and more"}]}));
+      assert.equal(standingMediaReviewAuthority(standingRoot,{purpose:"candidate-review",provider:"gemini"}),null,"an edited statement no longer matches its hash and grants nothing");
+    } finally { fs.rmSync(standingRoot,{recursive:true,force:true}); }
+  }
+  
   console.log("test_build_delegation: PASS (explicit capabilities, delegated gate-repin boundary, validation-bound audit, completion revocation, final guard)");
 } finally { fs.rmSync(root,{recursive:true,force:true}); }
