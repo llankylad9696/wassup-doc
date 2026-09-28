@@ -1,0 +1,5 @@
+Implemented in `.worktrees/W155`: stale S08 stamps trigger a bounded refresh, then S12 resumes. Provider outages remain `provider-retryable`. The focused test also checks registry drift, TTL expiry, and preservation of legacy candidate identity and S14 artifacts. See the [freshness validator](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W155/build/tools/lib/media_preflight_freshness.mjs>) and [supervisor recovery](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W155/build/tools/lib/autopilot_supervisor.mjs>).
+
+Verification passed: `node --check`, `npm.cmd run test:affected -- --base HEAD`, failure policy, architecture, rule registry, execution blueprint, and undefined-identifier scan.
+
+These changes are not adopted yet. After adoption, the channel watcher will claim Video 1, run S08, then resume S12 without a manual reset. Start it if needed with `npm.cmd run autopilot -- --watch` from the approved channel checkout. No commits or live state changes were made.
