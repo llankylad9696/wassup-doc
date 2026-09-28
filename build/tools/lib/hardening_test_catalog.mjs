@@ -46,6 +46,7 @@ const RESOURCE_BY_TEST = Object.freeze({
   "test_channel_projects.mjs": "git-heavy",
   "test_hyperframes_catalog.mjs": "git-heavy",
   "test_niche_presets.mjs": "git-heavy",
+  "test_release_marker.mjs": "git-heavy",
   "test_pipeline_e2e_fixture.mjs": "gpu",
   "test_treatment_fixture_render.mjs": "gpu",
 });
