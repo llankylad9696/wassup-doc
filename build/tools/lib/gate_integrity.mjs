@@ -798,6 +798,23 @@ export const GATE_FILES_AUTO = [
 // Kept for any caller that wants "every gate-tracked file" (e.g. sync_suite parity checks).
 export const GATE_FILES = [...GATE_FILES_HARDCODED, ...GATE_FILES_AUTO];
 
+// Read-only comparison tools are registered for audit and rule coverage, but do not participate
+// in production gate hashes or stage-input fingerprints. Adding an offline reporter there would
+// invalidate legacy episode fingerprints even though it cannot affect production work.
+export const GATE_FILES_OBSERVATIONAL = Object.freeze([
+  "build/tools/pool_shadow_compare.mjs",
+]);
+
+export function assertObservationalToolRegistered(relative) {
+  if (!GATE_FILES_OBSERVATIONAL.includes(String(relative || ""))) {
+    throw new Error(`observational tool is not registered: ${relative}`);
+  }
+  if (GATE_FILES.includes(relative)) {
+    throw new Error(`observational tool must stay outside production fingerprints: ${relative}`);
+  }
+  return true;
+}
+
 const MANIFEST = () => path.join(process.cwd(), "build", "gate_manifest.json");
 const MODE_FILE = () => path.join(process.cwd(), "build", "production_mode.json");
 

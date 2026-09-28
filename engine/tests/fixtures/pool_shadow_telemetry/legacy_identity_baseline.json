@@ -1,0 +1,13 @@
+{
+  "defaultFlowId": "legacy-per-slot-v1",
+  "flowContractSha256": "5cbad1d5a0a09d9766f0ad6360320f6d3a6afba3218eee5d6ab491c22ab990a1",
+  "flowIdentitySha256": "d08820bb55adf33e4120ea12b22285b81d465401909e5f783cce9c1a78749a2f",
+  "batchHash": "13198dfc999878880b1edf871cc50f5ccb45b4927cb8e013530b2b7b32c5563a",
+  "itemHash": "47ded53e005ef65611b83b8e47e348aa9ac7bb32ef6d258b1d5494606fd6ea09",
+  "semanticBindingSha256": "3cb1fc4ad19cb6a88fb0fc326783f7730393ec4c39a7a25a2984e8da4970a25f",
+  "stageInputFingerprintSha256": "ec367e5817a03bc258d0911ff3ef1fdedd3bf700605eebc0e1e0fc6c9b760ece",
+  "stageJournalBindingSha256": "f009719d2c3a874c616ed83969e4442e41783dee39c25558d36094b905ccdf78",
+  "terminalEventSha256": "411a7a26683fb8d07178ab22332730616fa12775e8c69af9971ada12c46095bb",
+  "mediaPlanArtifactSha256": "ae850fa983067634f2654a724c43695dfd9207f945483ab169f64368e47c0b7d",
+  "candidateBatchArtifactSha256": "7094c2a68401a1aacba9d927fb9a936038911d5829f887b17cf430ec324f931a"
+}

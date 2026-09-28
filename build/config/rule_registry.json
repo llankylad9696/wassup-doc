@@ -2479,6 +2479,29 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "pool-shadow-telemetry-is-observational",
+      "statement": "Pool-first shadow telemetry reads current legacy evidence, keeps measured values separate from deterministic projections, and cannot enable pool-first or satisfy rights and exact-use gates.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W110-A adds read-only shadow telemetry. Keep the current route as the production route while collecting comparable observations from the same immutable inputs/candidate evidence. Do not duplicate provider queries or reviewer judgments just to compare costs.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_OBSERVATIONAL"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/pool_shadow_compare.mjs",
+          "symbol": "buildPoolShadowReport"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/pool_shadow_telemetry.test.mjs",
+          "symbol": "legacy flow hashes"
+        }
+      ],
+      "status": "enforced"
     }
   ]
 }

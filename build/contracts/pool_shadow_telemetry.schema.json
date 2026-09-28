@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pool_shadow_telemetry.schema.json",
+  "title": "Pool-first shadow telemetry report v1",
+  "description": "Read-only comparison of measured legacy observations and a deterministic pool projection over the same current source hashes. Projected values never imply rights, exact-use acceptance, or final assignment.",
+  "$ref": "#/$defs/report",
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "safeId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$"},
+    "nullableSafeId": {"anyOf": [{"$ref": "#/$defs/safeId"}, {"type": "null"}]},
+    "countOrNull": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+    "numberOrNull": {"anyOf": [{"type": "number", "minimum": 0}, {"type": "null"}]},
+    "sourceHashes": {
+      "type": "object",
+      "required": ["sourcePlanSha256", "candidateBatchSha256", "stageJournalSha256", "episodeMetricsSha256", "llmRoutingSha256"],
+      "properties": {
+        "sourcePlanSha256": {"$ref": "#/$defs/sha256"},
+        "candidateBatchSha256": {"$ref": "#/$defs/sha256"},
+        "stageJournalSha256": {"$ref": "#/$defs/sha256"},
+        "episodeMetricsSha256": {"$ref": "#/$defs/sha256"},
+        "llmRoutingSha256": {"$ref": "#/$defs/sha256"}
+      },
+      "additionalProperties": false
+    },
+    "flowIdentity": {
+      "type": "object",
+      "required": ["schemaVersion", "flowId", "episode", "channelId", "strategyId", "profileSha256", "flowContractSha256", "flowIdentitySha256"],
+      "properties": {
+        "schemaVersion": {"type": "integer", "minimum": 1},
+        "flowId": {"const": "legacy-per-slot-v1"},
+        "episode": {"type": "string", "minLength": 1},
+        "channelId": {"$ref": "#/$defs/safeId"},
+        "strategyId": {"$ref": "#/$defs/safeId"},
+        "profileSha256": {"$ref": "#/$defs/sha256"},
+        "flowContractSha256": {"$ref": "#/$defs/sha256"},
+        "flowIdentitySha256": {"$ref": "#/$defs/sha256"}
+      },
+      "additionalProperties": false
+    },
+    "model": {
+      "type": "object",
+      "required": ["requested", "returned", "inputTokens", "outputTokens"],
+      "properties": {
+        "requested": {"$ref": "#/$defs/nullableSafeId"},
+        "returned": {"$ref": "#/$defs/nullableSafeId"},
+        "inputTokens": {"$ref": "#/$defs/countOrNull"},
+        "outputTokens": {"$ref": "#/$defs/countOrNull"}
+      },
+      "additionalProperties": false
+    },
+    "defer": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["type", "nextEligibleAt"],
+          "properties": {
+            "type": {"enum": ["quota", "transport", "rights", "policy", "unavailable"]},
+            "nextEligibleAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "required": [
+        "observationId", "kind", "stage", "provider", "entityId", "mediaType", "requiredPass", "page", "cacheHit",
+        "model", "reviewerIdentity", "completionStatus", "requestCount", "candidateCount", "bytesTransferred",
+        "previewBytes", "attachmentBytes", "materializations", "reuseCount", "imagesPerRequest", "retryCount",
+        "activeWorkMs", "cooldownWaitMs", "defer", "finalDisposition", "rightsOutcome", "sourceHashes",
+        "flowId", "flowIdentitySha256", "cost", "bindingSha256"
+      ],
+      "properties": {
+        "observationId": {"$ref": "#/$defs/safeId"},
+        "kind": {"enum": ["provider-search", "vision-tag", "exact-use", "stage-run", "materialization", "rights-recheck"]},
+        "stage": {"$ref": "#/$defs/safeId"},
+        "provider": {"$ref": "#/$defs/nullableSafeId"},
+        "entityId": {"$ref": "#/$defs/nullableSafeId"},
+        "mediaType": {"anyOf": [{"enum": ["image", "video", "audio", "diagram", "three-d", "other"]}, {"type": "null"}]},
+        "requiredPass": {"$ref": "#/$defs/nullableSafeId"},
+        "page": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "cacheHit": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+        "model": {"$ref": "#/$defs/model"},
+        "reviewerIdentity": {"$ref": "#/$defs/nullableSafeId"},
+        "completionStatus": {"enum": ["completed", "partial", "failed", "deferred", "unavailable"]},
+        "requestCount": {"$ref": "#/$defs/countOrNull"},
+        "candidateCount": {"$ref": "#/$defs/countOrNull"},
+        "bytesTransferred": {"$ref": "#/$defs/countOrNull"},
+        "previewBytes": {"$ref": "#/$defs/countOrNull"},
+        "attachmentBytes": {"$ref": "#/$defs/countOrNull"},
+        "materializations": {"$ref": "#/$defs/countOrNull"},
+        "reuseCount": {"$ref": "#/$defs/countOrNull"},
+        "imagesPerRequest": {"$ref": "#/$defs/countOrNull"},
+        "retryCount": {"$ref": "#/$defs/countOrNull"},
+        "activeWorkMs": {"$ref": "#/$defs/numberOrNull"},
+        "cooldownWaitMs": {"$ref": "#/$defs/numberOrNull"},
+        "defer": {"$ref": "#/$defs/defer"},
+        "finalDisposition": {"$ref": "#/$defs/nullableSafeId"},
+        "rightsOutcome": {"anyOf": [{"enum": ["available", "unavailable", "expired", "withdrawn", "unknown"]}, {"type": "null"}]},
+        "sourceHashes": {"$ref": "#/$defs/sourceHashes"},
+        "flowId": {"const": "legacy-per-slot-v1"},
+        "flowIdentitySha256": {"$ref": "#/$defs/sha256"},
+        "cost": {
+          "type": "object",
+          "required": ["status", "amountUsd"],
+          "properties": {
+            "status": {"enum": ["known", "unavailable", "not-applicable"]},
+            "amountUsd": {"$ref": "#/$defs/numberOrNull"}
+          },
+          "additionalProperties": false
+        },
+        "bindingSha256": {"$ref": "#/$defs/sha256"}
+      },
+      "additionalProperties": false
+    },
+    "sumMetric": {
+      "type": "object",
+      "required": ["value", "unknownObservations"],
+      "properties": {"value": {"$ref": "#/$defs/countOrNull"}, "unknownObservations": {"type": "integer", "minimum": 0}},
+      "additionalProperties": false
+    },
+    "sumNumberMetric": {
+      "type": "object",
+      "required": ["value", "unknownObservations"],
+      "properties": {"value": {"$ref": "#/$defs/numberOrNull"}, "unknownObservations": {"type": "integer", "minimum": 0}},
+      "additionalProperties": false
+    },
+    "latencySummary": {
+      "type": "object",
+      "required": ["samples", "activeWorkMsP50", "activeWorkMsP95", "percentileMethod"],
+      "properties": {
+        "samples": {"type": "integer", "minimum": 0},
+        "activeWorkMsP50": {"$ref": "#/$defs/numberOrNull"},
+        "activeWorkMsP95": {"$ref": "#/$defs/numberOrNull"},
+        "percentileMethod": {"const": "nearest-rank-v1"}
+      },
+      "additionalProperties": false
+    },
+    "dispositionCounts": {"type": "object", "patternProperties": {"^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$": {"type": "integer", "minimum": 0}}, "additionalProperties": false},
+    "summary": {
+      "type": "object",
+      "required": [
+        "requestCounts", "candidateCount", "bytesTransferred", "previewBytes", "attachmentBytes", "materializations", "reuseCount", "cooldownWaitMs",
+        "retries", "deferCounts", "quotaDeferCount", "transportDeferCount", "nextEligibleAt", "finalDispositionCounts", "exactUseOutcomes",
+        "rightsRecheckOutcomes", "imageCountsPerReviewRequest", "tokens", "cost", "byStage", "byProviderModel"
+      ],
+      "properties": {
+        "requestCounts": {
+          "type": "object",
+          "required": ["providerSearch", "visionTag", "exactUse"],
+          "properties": {"providerSearch": {"$ref": "#/$defs/sumMetric"}, "visionTag": {"$ref": "#/$defs/sumMetric"}, "exactUse": {"$ref": "#/$defs/sumMetric"}},
+          "additionalProperties": false
+        },
+        "candidateCount": {"$ref": "#/$defs/sumMetric"},
+        "bytesTransferred": {"$ref": "#/$defs/sumMetric"},
+        "previewBytes": {"$ref": "#/$defs/sumMetric"},
+        "attachmentBytes": {"$ref": "#/$defs/sumMetric"},
+        "materializations": {"$ref": "#/$defs/sumMetric"},
+        "reuseCount": {"$ref": "#/$defs/sumMetric"},
+        "cooldownWaitMs": {"$ref": "#/$defs/sumNumberMetric"},
+        "retries": {"$ref": "#/$defs/sumMetric"},
+        "deferCounts": {
+          "type": "object",
+          "required": ["policy", "quota", "rights", "transport", "unavailable"],
+          "properties": {"policy": {"type": "integer", "minimum": 0}, "quota": {"type": "integer", "minimum": 0}, "rights": {"type": "integer", "minimum": 0}, "transport": {"type": "integer", "minimum": 0}, "unavailable": {"type": "integer", "minimum": 0}},
+          "additionalProperties": false
+        },
+        "quotaDeferCount": {"type": "integer", "minimum": 0},
+        "transportDeferCount": {"type": "integer", "minimum": 0},
+        "nextEligibleAt": {"type": "array", "items": {"type": "string", "format": "date-time"}},
+        "finalDispositionCounts": {
+          "type": "object",
+          "required": ["providerSearch", "visionTag", "exactUse"],
+          "properties": {"providerSearch": {"$ref": "#/$defs/dispositionCounts"}, "visionTag": {"$ref": "#/$defs/dispositionCounts"}, "exactUse": {"$ref": "#/$defs/dispositionCounts"}},
+          "additionalProperties": false
+        },
+        "exactUseOutcomes": {
+          "type": "object",
+          "required": ["accepted", "gaps", "conflicts", "terminal", "acceptanceRate", "gapRate"],
+          "properties": {
+            "accepted": {"type": "integer", "minimum": 0},
+            "gaps": {"type": "integer", "minimum": 0},
+            "conflicts": {"type": "integer", "minimum": 0},
+            "terminal": {"type": "integer", "minimum": 0},
+            "acceptanceRate": {"$ref": "#/$defs/numberOrNull"},
+            "gapRate": {"$ref": "#/$defs/numberOrNull"}
+          },
+          "additionalProperties": false
+        },
+        "rightsRecheckOutcomes": {
+          "type": "object",
+          "required": ["available", "expired", "unknown", "unavailable", "withdrawn"],
+          "properties": {"available": {"type": "integer", "minimum": 0}, "expired": {"type": "integer", "minimum": 0}, "unknown": {"type": "integer", "minimum": 0}, "unavailable": {"type": "integer", "minimum": 0}, "withdrawn": {"type": "integer", "minimum": 0}},
+          "additionalProperties": false
+        },
+        "imageCountsPerReviewRequest": {
+          "type": "object",
+          "required": ["samples", "p50", "p95", "percentileMethod"],
+          "properties": {"samples": {"type": "integer", "minimum": 0}, "p50": {"$ref": "#/$defs/countOrNull"}, "p95": {"$ref": "#/$defs/countOrNull"}, "percentileMethod": {"const": "nearest-rank-v1"}},
+          "additionalProperties": false
+        },
+        "tokens": {
+          "type": "object",
+          "required": ["input", "output"],
+          "properties": {"input": {"$ref": "#/$defs/sumMetric"}, "output": {"$ref": "#/$defs/sumMetric"}},
+          "additionalProperties": false
+        },
+        "cost": {
+          "type": "object",
+          "required": ["status", "amountUsd", "unknownModelCostObservations", "episodeCeilingUsd", "withinEpisodeCeiling"],
+          "properties": {
+            "status": {"enum": ["known", "unavailable"]},
+            "amountUsd": {"$ref": "#/$defs/numberOrNull"},
+            "unknownModelCostObservations": {"type": "integer", "minimum": 0},
+            "episodeCeilingUsd": {"type": "number", "minimum": 0},
+            "withinEpisodeCeiling": {"anyOf": [{"type": "boolean"}, {"type": "null"}]}
+          },
+          "additionalProperties": false
+        },
+        "byStage": {"type": "array", "items": {"type": "object", "required": ["stage", "samples", "activeWorkMsP50", "activeWorkMsP95", "percentileMethod", "retryCount"], "properties": {"stage": {"$ref": "#/$defs/safeId"}, "samples": {"type": "integer", "minimum": 0}, "activeWorkMsP50": {"$ref": "#/$defs/numberOrNull"}, "activeWorkMsP95": {"$ref": "#/$defs/numberOrNull"}, "percentileMethod": {"const": "nearest-rank-v1"}, "retryCount": {"$ref": "#/$defs/sumMetric"}}, "additionalProperties": false}},
+        "byProviderModel": {"type": "array", "items": {"type": "object", "required": ["stage", "provider", "requestedModel", "returnedModel", "requestCount", "retryCount", "bytesTransferred", "samples", "activeWorkMsP50", "activeWorkMsP95", "percentileMethod", "reviewerIdentities"], "properties": {"stage": {"$ref": "#/$defs/safeId"}, "provider": {"$ref": "#/$defs/nullableSafeId"}, "requestedModel": {"$ref": "#/$defs/nullableSafeId"}, "returnedModel": {"$ref": "#/$defs/nullableSafeId"}, "requestCount": {"$ref": "#/$defs/sumMetric"}, "retryCount": {"$ref": "#/$defs/sumMetric"}, "bytesTransferred": {"$ref": "#/$defs/sumMetric"}, "samples": {"type": "integer", "minimum": 0}, "activeWorkMsP50": {"$ref": "#/$defs/numberOrNull"}, "activeWorkMsP95": {"$ref": "#/$defs/numberOrNull"}, "percentileMethod": {"const": "nearest-rank-v1"}, "reviewerIdentities": {"type": "array", "items": {"$ref": "#/$defs/safeId"}, "uniqueItems": true}}, "additionalProperties": false}}
+      },
+      "additionalProperties": false
+    },
+    "providerCoverage": {
+      "type": "object",
+      "required": ["requiredProviderIds", "observedProviderIds", "accountedFor", "missingProviderIds"],
+      "properties": {
+        "requiredProviderIds": {"type": "array", "items": {"$ref": "#/$defs/safeId"}, "uniqueItems": true},
+        "observedProviderIds": {"type": "array", "items": {"$ref": "#/$defs/safeId"}, "uniqueItems": true},
+        "accountedFor": {"type": "boolean"},
+        "missingProviderIds": {"type": "array", "items": {"$ref": "#/$defs/safeId"}, "uniqueItems": true}
+      },
+      "additionalProperties": false
+    },
+    "readiness": {
+      "type": "object",
+      "required": ["categoriesPresent", "timingPresent", "retriesKnown", "bytesKnown", "candidateCountsKnown", "materializationCountsKnown", "providerCoverageComplete", "costKnownOrExplicitlyUnavailable", "sufficientForW110BReview", "cutoverEligible"],
+      "properties": {"categoriesPresent": {"type": "boolean"}, "timingPresent": {"type": "boolean"}, "retriesKnown": {"type": "boolean"}, "bytesKnown": {"type": "boolean"}, "candidateCountsKnown": {"type": "boolean"}, "materializationCountsKnown": {"type": "boolean"}, "providerCoverageComplete": {"type": "boolean"}, "costKnownOrExplicitlyUnavailable": {"type": "boolean"}, "sufficientForW110BReview": {"type": "boolean"}, "cutoverEligible": {"const": false}},
+      "additionalProperties": false
+    },
+    "projectionEntity": {
+      "type": "object",
+      "required": ["entityId", "mediaType", "sourceCandidateCount", "uniqueContentCount", "sliceCount", "overflowGapCount", "omittedCandidateCount", "overflowCounts"],
+      "properties": {
+        "entityId": {"$ref": "#/$defs/safeId"},
+        "mediaType": {"enum": ["image", "video", "audio", "diagram", "three-d", "other"]},
+        "sourceCandidateCount": {"type": "integer", "minimum": 0},
+        "uniqueContentCount": {"type": "integer", "minimum": 0},
+        "sliceCount": {"type": "integer", "minimum": 0},
+        "overflowGapCount": {"type": "integer", "minimum": 0},
+        "omittedCandidateCount": {"type": "integer", "minimum": 0},
+        "overflowCounts": {"type": "object", "required": ["omitted-by-cap", "true-empty", "rights-blocked", "transport-deferred", "semantic-miss", "unavailable-source"], "properties": {"omitted-by-cap": {"type": "integer", "minimum": 0}, "true-empty": {"type": "integer", "minimum": 0}, "rights-blocked": {"type": "integer", "minimum": 0}, "transport-deferred": {"type": "integer", "minimum": 0}, "semantic-miss": {"type": "integer", "minimum": 0}, "unavailable-source": {"type": "integer", "minimum": 0}}, "additionalProperties": false}
+      },
+      "additionalProperties": false
+    },
+    "projected": {
+      "type": "object",
+      "required": ["flowId", "flowContractSha256", "sourceHashes", "projectionInputSha256", "projectionSha256", "candidatePoolSize", "sourceCandidateCount", "entityCount", "sliceCount", "overflowGapCount", "omittedCandidateCount", "overflowCounts", "perEntity", "rightsEligibility", "exactUseAcceptance", "assignmentConflicts"],
+      "properties": {
+        "flowId": {"const": "pool-first-v1"},
+        "flowContractSha256": {"$ref": "#/$defs/sha256"},
+        "sourceHashes": {"$ref": "#/$defs/sourceHashes"},
+        "projectionInputSha256": {"$ref": "#/$defs/sha256"},
+        "projectionSha256": {"$ref": "#/$defs/sha256"},
+        "candidatePoolSize": {"type": "integer", "minimum": 0},
+        "sourceCandidateCount": {"type": "integer", "minimum": 0},
+        "entityCount": {"type": "integer", "minimum": 0},
+        "sliceCount": {"type": "integer", "minimum": 0},
+        "overflowGapCount": {"type": "integer", "minimum": 0},
+        "omittedCandidateCount": {"type": "integer", "minimum": 0},
+        "overflowCounts": {"type": "object", "required": ["omitted-by-cap", "true-empty", "rights-blocked", "transport-deferred", "semantic-miss", "unavailable-source"], "properties": {"omitted-by-cap": {"type": "integer", "minimum": 0}, "true-empty": {"type": "integer", "minimum": 0}, "rights-blocked": {"type": "integer", "minimum": 0}, "transport-deferred": {"type": "integer", "minimum": 0}, "semantic-miss": {"type": "integer", "minimum": 0}, "unavailable-source": {"type": "integer", "minimum": 0}}, "additionalProperties": false},
+        "perEntity": {"type": "array", "items": {"$ref": "#/$defs/projectionEntity"}},
+        "rightsEligibility": {"const": "not-projected"},
+        "exactUseAcceptance": {"const": "not-projected"},
+        "assignmentConflicts": {"const": "not-projected"}
+      },
+      "additionalProperties": false
+    },
+    "report": {
+      "type": "object",
+      "required": ["schemaVersion", "generatedAt", "episode", "percentileMethod", "measured", "projected", "reportSha256"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "generatedAt": {"type": "string", "format": "date-time"},
+        "episode": {"type": "string", "minLength": 1},
+        "percentileMethod": {"const": "nearest-rank-v1"},
+        "measured": {
+          "type": "object",
+          "required": ["flowId", "flowIdentity", "sourceHashes", "observations", "summary", "providerCoverage", "readiness"],
+          "properties": {"flowId": {"const": "legacy-per-slot-v1"}, "flowIdentity": {"$ref": "#/$defs/flowIdentity"}, "sourceHashes": {"$ref": "#/$defs/sourceHashes"}, "observations": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/observation"}}, "summary": {"$ref": "#/$defs/summary"}, "providerCoverage": {"$ref": "#/$defs/providerCoverage"}, "readiness": {"$ref": "#/$defs/readiness"}},
+          "additionalProperties": false
+        },
+        "projected": {"$ref": "#/$defs/projected"},
+        "reportSha256": {"$ref": "#/$defs/sha256"}
+      },
+      "additionalProperties": false
+    }
+  }
+}
