@@ -246,7 +246,8 @@
       "path": "build/tools/lib/stage_journal.mjs",
       "tests": [
         "engine/tests/pool_batch_identity.test.mjs",
-        "engine/tests/test_history_sourcing_invalidation.mjs"
+        "engine/tests/test_history_sourcing_invalidation.mjs",
+        "engine/tests/stage_journal_lock.test.mjs"
       ]
     },
     {
@@ -2554,6 +2555,12 @@
       "path": "build/tools/test_s14_batch_integrity.mjs",
       "tests": [
         "build/tools/test_s14_batch_integrity.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/stage_journal_lock.test.mjs",
+      "tests": [
+        "engine/tests/stage_journal_lock.test.mjs"
       ]
     }
   ],
