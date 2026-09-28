@@ -1,0 +1,5 @@
+Revised [POOL_FIRST_STORYBOARD.md](/C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W100/plan/design/POOL_FIRST_STORYBOARD.md) (245 lines): S09 keeps schema-v3 slots plus deterministic coverage entities; S12 harvests pool-first with slot lineage; S13 emits the compact index and bounded shortlist. S15 review, S16 apply, optional S17 generation, and S18 census retain their gates. W103 is a hard cutover prerequisite; shadow telemetry replaces cost estimates. No code, tests, or commits.
+
+**DAG:** W101 → W102, W103, W104-A in parallel. W102 + W104-A → W104-B; then W102 + W103 + W104-A + W104-B → W104-C. W104-D and W105 can run in parallel after the adapter interface; then W105 → W106 → W107 → W108-A → conditional W108-B → W108-C → W109. W110-A can run after W101; W110-B follows all gates and telemetry.
+
+Worktree base 33387fa differs from main bf485c2; the referenced media-stage source paths are unchanged between them.

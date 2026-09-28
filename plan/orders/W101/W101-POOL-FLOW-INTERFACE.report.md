@@ -1,0 +1,5 @@
+**Frozen interface:** Exports immutable flow IDs and contracts, selector, identity checks, canonical SHA-256 helpers, slice/pool/placement hash functions, and shared limits and ordering constants. Object keys are sorted; array order is preserved. Slice hashes bind ordered content and rights references; pool hashes bind ordered slices and overflow records; absent placement uses the canonical empty-advisory hash. Pool-first remains refused until W103 and the canonical S10/S16 gate pass.
+
+**Files:** Added the schema, config, helper, and contract test; registered the helper as AUTO, the selector config as HARDCODED, and added affected-test and rule-registry entries.
+
+**Checks:** Contract tests 5/5 passed; `node --check` and JSON parsing passed; `test:affected`, architecture regressions, and rule registry passed. The pre-existing modified control packet was left untouched.

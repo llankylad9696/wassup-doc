@@ -1,0 +1,5 @@
+Implemented the canonical test plan, input-closure cache and hotfix admission, release resource lanes, and S06 step-level invalidation. S12 now supports adaptive search depth and provider concurrency caps from configuration. See [hardening_test_catalog.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W136/build/tools/lib/hardening_test_catalog.mjs), [engine_release.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W136/build/tools/engine_release.mjs), and [work_orders.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W136/build/tools/lib/work_orders.mjs).
+
+`node --check` passed for all 19 touched JavaScript files; affected tests passed; all 37 protected critical tests passed individually. Focused provider, sourcing, release, and S06 tests passed. No commit or re-pin was made.
+
+**W136 is incomplete:** P7’s parallel branch coordinator and S12–S14 allocation-shard streaming remain unwired; S19/S20 still wait behind S18, and S13/S14 still wait for S12 batch completion.

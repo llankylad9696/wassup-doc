@@ -1,0 +1,5 @@
+Re-landed W117’s itemless documentary, S24, S27, and S28 changes. The mapper fixtures now cover both current frames and bind reviews to render hashes; S28 evidence binds the fresh-final route and final media bytes to S25. The live-channel dry-run test is absent. Updated [preship_check.sh](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W120/plan/tools/preship_check.sh) to select stage-matched tests, including tests whose names span the changed stage.
+
+**Verification:** critical **37/37**, all **199/199**; `node --check` passed for 20 files, and `git diff --check` and `bash -n` passed.
+
+W120’s HEAD remains `6c82811`; no commit was made there. The hardening runner required a clean candidate checkout, so I used a temporary nested checkout with a temporary commit. Sandbox policy blocked its cleanup, leaving the scratch checkout and test logs in W120.

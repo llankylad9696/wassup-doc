@@ -1,0 +1,5 @@
+Completed in `.worktrees/W125`. The registry contains 95 rules, including all 14 `AGENTS.md` HARD RULE declarations. [The registry checker](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W125/build/tools/test_rule_registry.mjs) verifies source quotes, enforcement symbols, tests, and config gate coverage.
+
+I added enforcement for outbound uploads and publishing, secret redaction in persisted records and logs, spoken narration formatting, user-selected AI33 voice, and quoted, hash-bound user authority records. I also tightened gate tiers and architecture checks. The W124 media-library rule remains registered as partial under W124’s ownership.
+
+The focused checks passed, `test_rule_registry` passed, and `npm.cmd run test:affected -- --base HEAD` passed. The pre-existing control-packet change remains untouched.
