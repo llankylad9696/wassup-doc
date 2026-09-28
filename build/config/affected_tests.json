@@ -2370,6 +2370,58 @@
       "tests": [
         "engine/tests/pool_shadow_telemetry.test.mjs"
       ]
+    },
+    {
+      "path": "build/tools/lib/pool_catalog_adapter.mjs",
+      "tests": [
+        "engine/tests/pool_catalog_adapters.test.mjs",
+        "engine/tests/pool_harvest.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/media_adapters/maps/catalog.mjs",
+      "tests": [
+        "engine/tests/pool_catalog_adapters.test.mjs",
+        "engine/tests/pool_harvest.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/media_adapters/diagrams/catalog.mjs",
+      "tests": [
+        "engine/tests/pool_catalog_adapters.test.mjs",
+        "engine/tests/pool_harvest.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/media_adapters/three_d/catalog.mjs",
+      "tests": [
+        "engine/tests/pool_catalog_adapters.test.mjs",
+        "engine/tests/pool_harvest.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/tests/fixtures/pool_catalog/maps/map.json",
+      "tests": [
+        "engine/tests/pool_catalog_adapters.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/tests/fixtures/pool_catalog/diagrams/diagram.json",
+      "tests": [
+        "engine/tests/pool_catalog_adapters.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/tests/fixtures/pool_catalog/three_d/model.json",
+      "tests": [
+        "engine/tests/pool_catalog_adapters.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/pool_catalog_adapters.test.mjs",
+      "tests": [
+        "engine/tests/pool_catalog_adapters.test.mjs"
+      ]
     }
   ],
   "excludedTests": []

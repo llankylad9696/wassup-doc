@@ -1,0 +1,15 @@
+{
+  "providerAssetId": "fixture-map-001",
+  "sourceType": "map-layer",
+  "title": "Harbor survey map",
+  "description": "Fixture map preview for offline adapter tests.",
+  "sourceUrl": "https://assets.example.test/maps/harbor-survey.png",
+  "recordUrl": "https://catalog.example.test/maps/fixture-map-001",
+  "format": "png",
+  "rights": {
+    "license": "CC BY 4.0",
+    "attribution": "Fixture Cartography",
+    "url": "https://catalog.example.test/licenses/cc-by-4-0",
+    "scope": "illustrative preview"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "providerAssetId": "fixture-model-001",
+  "sourceType": "3d-model",
+  "title": "Survey beacon model",
+  "description": "Fixture model preview for offline adapter tests.",
+  "sourceUrl": "https://assets.example.test/models/survey-beacon-preview.png",
+  "modelUrl": "https://assets.example.test/models/survey-beacon.glb",
+  "recordUrl": "https://catalog.example.test/models/fixture-model-001",
+  "format": "glb",
+  "rights": {
+    "license": "CC0",
+    "attribution": "Fixture Model Archive",
+    "url": "https://catalog.example.test/licenses/cc0"
+  }
+}

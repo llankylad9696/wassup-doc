@@ -711,6 +711,11 @@ export const GATE_FILES_AUTO = [
   // Frozen pool-flow interface helper; selectors and identity hashing are AUTO-tier library plumbing.
   "build/tools/lib/media_flow_identity.mjs",
   "build/tools/lib/media_pool_adapter.mjs",
+  // W104-D catalog normalization and fail-closed source/rights classification.
+  "build/tools/lib/pool_catalog_adapter.mjs",
+  "build/tools/media_adapters/maps/catalog.mjs",
+  "build/tools/media_adapters/diagrams/catalog.mjs",
+  "build/tools/media_adapters/three_d/catalog.mjs",
   "build/tools/ec2_render.mjs",
   "build/tools/lambda_render.mjs",
   "build/tools/transcribe_aai.mjs",

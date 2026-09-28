@@ -1,0 +1,11 @@
+{
+  "providerAssetId": "fixture-diagram-001",
+  "sourceType": "infographic",
+  "title": "Survey workflow diagram",
+  "description": "Fixture diagram preview for offline adapter tests.",
+  "sourceUrl": "https://assets.example.test/diagrams/survey-workflow.svg",
+  "recordUrl": "https://catalog.example.test/diagrams/fixture-diagram-001",
+  "format": "svg",
+  "rawRights": "Public domain",
+  "attribution": "Fixture Diagram Archive"
+}
