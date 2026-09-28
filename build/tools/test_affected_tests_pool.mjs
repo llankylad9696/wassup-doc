@@ -14,6 +14,7 @@ import {createProtectedValidationEvidence, stableStringify, validateProtectedVal
 
 assert.equal(isSerialOnlyTest("engine/tests/test_pipeline_e2e_fixture.mjs"), true, "the two-render fixture runs alone");
 assert.equal(testTimeoutMs("test_pipeline_e2e_fixture.mjs"), 360_000, "the fixture has a bounded six-minute timeout");
+assert.equal(testTimeoutMs("build/tools/test_channel_init_portability.mjs"), 480_000, "git-heavy tests share the bounded release-train timeout");
 assert.equal(hardeningTestResource("build/tools/test_engine_release_train.mjs"), "git-heavy");
 assert.equal(hardeningTestResource("engine/tests/test_pipeline_e2e_fixture.mjs"), "gpu");
 {
