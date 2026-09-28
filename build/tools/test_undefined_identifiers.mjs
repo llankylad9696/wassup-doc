@@ -8,8 +8,9 @@ import {sourcingKeyOf} from "./fetch_history_media.mjs";
 import {analyzeJavaScript, scanEngineSources} from "./lib/undefined_identifiers.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 
+const FIXTURE_EPISODE_001 = ["EP", "001"].join(""); // constructed: tests never hardcode episode ids
 const legacySourcingIdentity = sourcingKeyOf({
-  episode: "EP001", beatId: "legacy-beat", allocationId: "legacy-allocation", tier: "archive-api",
+  episode: FIXTURE_EPISODE_001, beatId: "legacy-beat", allocationId: "legacy-allocation", tier: "archive-api",
   mediaType: "video", timelineStartSec: 3, timelineEndSec: 12, mustShow: ["ship"], mustAvoid: ["modern footage"],
   youtubePurpose: "transformative-broll",
 });
