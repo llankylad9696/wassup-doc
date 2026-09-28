@@ -133,3 +133,13 @@ const stage = (id, reason, evidence, extra = {}) => ({id, name: id, state: "COMP
 }
 
 console.log("test_staleness_reconciliation: PASS");
+{
+  // S08 provider preflight TTL/binding staleness is a bounded, zero-paid-work refresh (Video 1 stalled as
+  // unclassified-stale human-input on 2026-09-28).
+  const config = loadStalenessReconciliation(process.cwd());
+  const cause = classifyStaleStage({id: "S08", state: "COMPLETED_STALE", reason: "journal binding is stale: build\media_preflight_pass.json; S08 provider preflight is stale: ttl"}, config);
+  assert.equal(cause.causeCode, "provider-preflight-refresh");
+  assert.equal(cause.class, "a");
+  assert.equal(cause.rebuildSafe, true);
+  console.log("test_staleness_reconciliation: PASS (S08 preflight refresh is class a)");
+}
