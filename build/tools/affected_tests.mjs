@@ -43,17 +43,36 @@ function localImports(source) {
   return results;
 }
 
+// Per-process memo of committed source reads: canonicalTestInputIdentity re-walked the same import graph for
+// every literal path of every test (~29 s per test; ~87 min for the release all-suite, 2026-09-28). Test runs
+// require a clean committed tree, so file contents cannot change underneath one process.
+const isFileMemo = new Map(), textMemo = new Map(), closureMemo = new Map();
+function isFileCached(absolute) {
+  if (!isFileMemo.has(absolute)) { let ok = false; try { ok = fs.statSync(absolute).isFile(); } catch {} isFileMemo.set(absolute, ok); }
+  return isFileMemo.get(absolute);
+}
+const hashMemo = new Map();
+function fileHashCached(absolute) {
+  if (!hashMemo.has(absolute)) hashMemo.set(absolute, sha256(fs.readFileSync(absolute)));
+  return hashMemo.get(absolute);
+}
+function readTextCached(absolute) {
+  if (!textMemo.has(absolute)) textMemo.set(absolute, fs.readFileSync(absolute, "utf8"));
+  return textMemo.get(absolute);
+}
 function resolveImport(root, from, specifier) {
   const base = path.resolve(root, path.dirname(from), specifier);
   const candidates = [base, `${base}.mjs`, `${base}.js`, `${base}.json`, path.join(base, "index.mjs")];
   return candidates.map(candidate => path.relative(root, candidate)).find(relative => {
     const absolute = path.resolve(root, relative);
-    return absolute.startsWith(`${path.resolve(root)}${path.sep}`) && fs.existsSync(absolute) && fs.statSync(absolute).isFile();
+    return absolute.startsWith(`${path.resolve(root)}${path.sep}`) && isFileCached(absolute);
   }) || null;
 }
 
-function dependencyClosure(root, entry, cache = new Map()) {
-  if (cache.has(entry)) return cache.get(entry);
+function dependencyClosure(root, entry, cache = null) {
+  const memoKey = `${path.resolve(root)}\0${normalize(entry)}`;
+  if (!cache && closureMemo.has(memoKey)) return closureMemo.get(memoKey);
+  if (cache?.has(entry)) return cache.get(entry);
   const visited = new Set();
   const pending = [entry];
   while (pending.length) {
@@ -61,14 +80,14 @@ function dependencyClosure(root, entry, cache = new Map()) {
     if (visited.has(current)) continue;
     visited.add(current);
     const file = path.join(root, current);
-    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
-    const source = fs.readFileSync(file, "utf8");
+    if (!isFileCached(file)) continue;
+    const source = readTextCached(file);
     for (const specifier of localImports(source)) {
       const resolved = resolveImport(root, current, specifier);
       if (resolved && !visited.has(resolved)) pending.push(resolved);
     }
   }
-  cache.set(entry, visited);
+  if (cache) cache.set(entry, visited); else closureMemo.set(memoKey, visited);
   return visited;
 }
 
@@ -108,17 +127,17 @@ export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null
     if (visited.has(relative)) continue;
     visited.add(relative);
     const file = path.join(root, relative);
-    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
-    const source = fs.readFileSync(file, "utf8");
+    if (!isFileCached(file)) continue;
+    const source = readTextCached(file);
     for (const match of source.matchAll(literalPath)) {
       const target = normalize(match[1]);
-      if (!fs.existsSync(path.join(root, target)) || !fs.statSync(path.join(root, target)).isFile()) continue;
+      if (!isFileCached(path.join(root, target))) continue;
       files.add(target);
       if (/\.(?:mjs|cjs|js)$/i.test(target)) for (const nested of dependencyClosure(root, target)) pending.push(nested);
     }
   }
-  const fileHashes = [...files].filter(relative => fs.existsSync(path.join(root, relative)) && fs.statSync(path.join(root, relative)).isFile())
-    .sort((a, b) => a.localeCompare(b)).map(relative => ({path: relative, sha256: sha256(fs.readFileSync(path.join(root, relative)))}));
+  const fileHashes = [...files].filter(relative => isFileCached(path.join(root, relative)))
+    .sort((a, b) => a.localeCompare(b)).map(relative => ({path: relative, sha256: fileHashCached(path.join(root, relative))}));
   const sourceText = [...visited].map(relative => { try { return fs.readFileSync(path.join(root, relative), "utf8"); } catch { return ""; } }).join("\n");
   const basename = path.posix.basename(relativeTest);
   const live = /^test_live_.*\.mjs$/i.test(basename) || /^test_.*integration_live.*\.mjs$/i.test(basename);
