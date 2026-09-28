@@ -4,8 +4,9 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
-import {GATE_FILES,GATE_FILES_AUTO,GATE_FILES_HARDCODED} from "./lib/gate_integrity.mjs";
-import {isEngineOwnedPath} from "./lib/engine_tree.mjs";
+import {GATE_FILES,GATE_FILES_AUTO,GATE_FILES_HARDCODED,gateFilesForRoot,hashGateFiles} from "./lib/gate_integrity.mjs";
+import {isChannelProject,isEngineOwnedPath} from "./lib/engine_tree.mjs";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
 import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
@@ -27,7 +28,9 @@ for (const reviewer of ["llm_review_media.mjs", "llm_review_generated_media.mjs"
   assert(paths.objectDir.includes(path.join("build","runtime","media-cache","review")),"transient source objects must use the compact runtime cache, not long episode evidence paths");
 }
 assert.equal(GATE_FILES.length,new Set(GATE_FILES).size,"gate manifest list contains duplicates");
-for(const relative of GATE_FILES)assert(fs.existsSync(path.join(ROOT,relative)),`gate manifest target missing: ${relative}`);
+for(const relative of gateFilesForRoot(ROOT))assert(fs.existsSync(path.join(ROOT,relative)),`gate manifest target missing: ${relative}`);
+assert.equal(gateFilesForRoot(ROOT).some(relative=>relative.startsWith("plan/")),!isChannelProject(ROOT),"director tooling gate targets apply only in the engine repository");
+assert.equal(Object.keys(hashGateFiles(ROOT)).some(relative=>relative.startsWith("plan/")),!isChannelProject(ROOT),"director tooling is omitted from channel gate hashes");
 
 const contracts=testProviderContracts(ROOT);
 assert(contracts.contracts>=19&&contracts.adapters>=17,"complete provider contract/adapter suite regressed");
@@ -78,7 +81,8 @@ assert(GATE_FILES_HARDCODED.includes("build/config/media_review_policy.json"),"e
 assert(GATE_FILES_HARDCODED.includes("build/config/provider_capabilities.json"),"provider capability/pricing policy must be HARDCODED");
 for(const intakeControlPlane of ["build/tools/lib/episode_intake.mjs","build/tools/test_episode_intake.mjs","build/tools/test_startup_reconcile.mjs"])assert(GATE_FILES_HARDCODED.includes(intakeControlPlane),`${intakeControlPlane} controls intake safety and must be HARDCODED`);
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_channel_neutral_engine_invariants.mjs"),"channel-neutral generic engine invariants must remain protected");
-for(const testPlanControl of ["build/tools/lib/hardening_test_catalog.mjs","build/tools/lib/test_timeouts.mjs","build/tools/verify_project_hardening.mjs","build/tools/affected_tests.mjs","build/tools/test_hardening_harness.mjs","build/tools/test_affected_tests_pool.mjs","plan/tools/preship_check.sh"])assert(GATE_FILES_HARDCODED.includes(testPlanControl),`${testPlanControl} controls canonical test coverage and must be HARDCODED`);
+for(const testPlanControl of ["build/tools/lib/hardening_test_catalog.mjs","build/tools/lib/test_timeouts.mjs","build/tools/verify_project_hardening.mjs","build/tools/affected_tests.mjs","build/tools/test_hardening_harness.mjs","build/tools/test_director_tooling_scope.mjs","build/tools/test_affected_tests_pool.mjs"])assert(GATE_FILES_HARDCODED.includes(testPlanControl),`${testPlanControl} controls canonical test coverage and must be HARDCODED`);
+runEngineOnly(ROOT,"test_architecture_regressions.mjs director gate target assertion",()=>assert(GATE_FILES_HARDCODED.includes("plan/tools/preship_check.sh"),"engine preship control must be HARDCODED"));
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/build_delegation.mjs")&&GATE_FILES_HARDCODED.includes("build/tools/test_build_delegation.mjs"),"temporary build delegation authority and its regression proof must be HARDCODED");
 assert(/autoApprovals:[\s\S]{0,160}Array\.isArray\(prior\?\.autoApprovals\)[\s\S]{0,160}\.\.\.\s*\(autoCommit/.test(gate),"protected/delegated gate re-pins must preserve append-only AUTO approval history and append delegated AUTO changes separately");
 assert(/GATE_REPIN_CAPABILITY/.test(gate)&&/validateDelegatedValidationEvidence/.test(gate)&&/capability:GATE_REPIN_CAPABILITY/.test(gate),"delegated gate re-pin must require an explicit capability and commit-bound validation evidence");

@@ -10,6 +10,7 @@ import {collectAutopilotStatus} from "./autopilot_status.mjs";
 import {REPAIR_QUEUE_ROOT, computeRepairFingerprint, markRepairRetry, readRepairQueue, validateRepairReport, writeAutomaticRepairOrder} from "./lib/automatic_repair.mjs";
 import {auditFailurePolicySources, dependencyFingerprint, environmentFingerprint, loadFailurePolicy, resolveFailureClassification, transientRetryDelay, UnknownFailureClassificationError, validateFailurePolicy} from "./lib/failure_policy.mjs";
 import {dispatchAutomaticRepair} from "./lib/auto_repair_dispatch.mjs";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "w68-failure-policy-"));
@@ -85,7 +86,9 @@ function classificationSourceInventory(root, exclusions) {
     return entry.isDirectory() ? walk(absolute) : [absolute];
   });
   const excluded = new Set(exclusions.map(row => row.path));
-  return ["build/tools", "production", "plan/tools"].flatMap(relative => walk(path.join(root, relative)))
+  const sourceRoots = ["build/tools", "production"];
+  runEngineOnly(root, "test_failure_policy.mjs director tooling classification inventory", () => sourceRoots.push("plan/tools/"));
+  return sourceRoots.flatMap(relative => walk(path.join(root, relative)))
     .filter(file => /\.(?:mjs|js|json)$/i.test(file))
     .filter(file => !/(?:^|[\\/])test[^\\/]*\.(?:mjs|js)$/i.test(file))
     .filter(file => !excluded.has(path.relative(root, file).replaceAll("\\", "/")))
@@ -415,6 +418,7 @@ try {
   const bounded = writeAutomaticRepairOrder({root: tempRoot, job: {...engineFixture.job, state: {automaticRepairs: [{stage: "S01", fingerprint: "1"}, {stage: "S01", fingerprint: "2"}]}}, stage: {id: "S01"}, failure: {classification: "engineering-repair-required", stage: "S01", message: "third distinct issue"}, policy: projectPolicy, now: new Date(nowMs), getEngineTreeHash: () => engineTreeHash, getSourceRevision: () => sourceRevision, journal: {history: []}});
   assert.equal(bounded.humanRequired, true, "per-stage repair bound escalates to human");
 
+  runEngineOnly(projectRoot, "test_failure_policy.mjs automatic repair lane integration", () => {
   const dispatchRoot = path.join(tempRoot, "repair-dispatch-repo");
   fs.mkdirSync(path.join(dispatchRoot, ".codex"), {recursive: true});
   fs.mkdirSync(path.join(dispatchRoot, "build/config"), {recursive: true});
@@ -516,6 +520,7 @@ try {
   let launchedWithoutCapability = false;
   assert.throws(() => dispatchAutomaticRepair({root: dispatchRoot, repairId: "repair-ep901-s01-ffeeddccbbaa9988", getHead: () => finalDispatchRevision, requireCapability: () => { throw new Error("active build delegation lacks capability protected-engineering-repair"); }, spawn: () => { launchedWithoutCapability = true; return {status: 0}; }}), /repair queue item does not exist|protected-engineering-repair/);
   assert.equal(launchedWithoutCapability, false, "dispatcher does not launch without a queued order and active repair capability");
+  });
 
   const liveFailure = {repairId, repairFingerprint: storedJob.state.failure.repairFingerprint};
   const retryJob = {episode: engineFixture.job.episode, state: {failure: liveFailure}};

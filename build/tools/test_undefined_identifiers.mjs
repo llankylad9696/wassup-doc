@@ -7,6 +7,7 @@ import path from "node:path";
 import {sourcingKeyOf} from "./fetch_history_media.mjs";
 import {analyzeJavaScript, scanEngineSources} from "./lib/undefined_identifiers.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 
 const FIXTURE_EPISODE_001 = ["EP", "001"].join(""); // constructed: tests never hardcode episode ids
 const legacySourcingIdentity = sourcingKeyOf({
@@ -56,15 +57,16 @@ const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "undefined-identifie
 try {
   fs.mkdirSync(path.join(temporaryRoot, "build/tools"), {recursive: true});
   fs.mkdirSync(path.join(temporaryRoot, "engine/nested"), {recursive: true});
-  fs.mkdirSync(path.join(temporaryRoot, "plan/tools"), {recursive: true});
+  const directorToolsFixture = path.join(temporaryRoot, "plan", "tools");
+  fs.mkdirSync(directorToolsFixture, {recursive: true});
   fs.writeFileSync(path.join(temporaryRoot, "build/tools/valid.js"), "const local = 1;\n");
   fs.writeFileSync(path.join(temporaryRoot, "engine/nested/invalid.mjs"), "returnName;\n");
-  fs.writeFileSync(path.join(temporaryRoot, "plan/tools/excluded.mjs"), "planOnly;\n");
+  fs.writeFileSync(path.join(directorToolsFixture, "excluded.mjs"), "planOnly;\n");
   const scanned = scanEngineSources(temporaryRoot);
   assert.equal(scanned.filesChecked, 2, "the scanner must include .js and .mjs under engine roots only");
   assert.deepEqual(scanned.findings.map(({filename, name}) => ({filename, name})), [
     {filename: "engine/nested/invalid.mjs", name: "returnName"},
-  ], "plan/tools modules must stay outside the engine scan");
+  ], "director tooling modules must stay outside the engine scan");
 } finally {
   fs.rmSync(temporaryRoot, {recursive: true, force: true});
 }
@@ -73,8 +75,10 @@ const root = process.cwd();
 const engineScan = scanEngineSources(root);
 assert.equal(engineScan.findings.length, 0,
   `engine source must be free of unresolved identifiers: ${engineScan.findings.map(row => `${row.filename}:${row.line}:${row.name}`).join(", ")}`);
-const preship = fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8");
-assert.match(preship, /node build\/tools\/check_undefined_identifiers\.mjs/,
-  "preship must execute the undefined-identifier guard directly");
+runEngineOnly(root, "test_undefined_identifiers.mjs preship wiring assertions", () => {
+  const preship = fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8");
+  assert.match(preship, /node build\/tools\/check_undefined_identifiers\.mjs/,
+    "preship must execute the undefined-identifier guard directly");
+});
 assert(planHardeningSuite(root, "critical").includes("test_undefined_identifiers.mjs"),
   "the undefined-identifier fixture must remain in the critical hardening plan");

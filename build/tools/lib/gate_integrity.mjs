@@ -35,7 +35,7 @@ import {spawnSync} from "node:child_process";
 import {requireStageContext} from "./stage_context.mjs";
 import {logInvocation} from "./invocation_log.mjs";
 import {appendDelegatedApproval,GATE_REPIN_CAPABILITY,PRODUCTION_RECOVERY_CAPABILITY,requireActiveBuildDelegation,validateDelegatedValidationEvidence} from "./build_delegation.mjs";
-import {computeEngineTreeHash} from "./engine_tree.mjs";
+import {computeEngineTreeHash,isChannelProject} from "./engine_tree.mjs";
 import {renameWithRetry} from "./files.mjs";
 
 // HARDCODED: the mechanisms that make it possible to ever find out something went wrong. Edits
@@ -79,6 +79,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/duration_budgets.json",
   "build/config/affected_tests.json",
   "build/tools/lib/engine_tree.mjs",
+  "build/tools/lib/director_tooling.mjs",
   "build/tools/lib/channel_runtime_state.mjs",
   "build/tools/protected_validation_evidence.mjs",
   "build/tools/engine_release.mjs",
@@ -87,6 +88,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/test_timeouts.mjs",
   "build/tools/verify_project_hardening.mjs",
   "build/tools/test_hardening_harness.mjs",
+  "build/tools/test_director_tooling_scope.mjs",
   "plan/tools/preship_check.sh",
   "build/tools/test_engine_release_train.mjs",
   "build/tools/test_runtime_sync_liveness.mjs",
@@ -809,6 +811,22 @@ export const GATE_FILES_AUTO = [
 // Kept for any caller that wants "every gate-tracked file" (e.g. sync_suite parity checks).
 export const GATE_FILES = [...GATE_FILES_HARDCODED, ...GATE_FILES_AUTO];
 
+function applicableGateFiles(files, root = process.cwd()) {
+  return isChannelProject(root) ? files.filter(relative => !relative.startsWith("plan/")) : files;
+}
+
+export function gateFilesForRoot(root = process.cwd()) {
+  return applicableGateFiles(GATE_FILES, root);
+}
+
+function hardcodedGateFilesForRoot(root = process.cwd()) {
+  return applicableGateFiles(GATE_FILES_HARDCODED, root);
+}
+
+function manifestGateFilesForRoot(files, root = process.cwd()) {
+  return Object.keys(files || {}).filter(relative => !isChannelProject(root) || !relative.startsWith("plan/"));
+}
+
 // Read-only comparison tools are registered for audit and rule coverage, but do not participate
 // in production gate hashes or stage-input fingerprints. Adding an offline reporter there would
 // invalidate legacy episode fingerprints even though it cannot affect production work.
@@ -854,7 +872,7 @@ function hashFiles(list, root = process.cwd()) {
 }
 
 export function hashGateFiles(root = process.cwd()) {
-  return hashFiles(GATE_FILES, root);
+  return hashFiles(gateFilesForRoot(root), root);
 }
 
 // Read-only counterpart to verifyGateIntegrity(). Recovery diagnostics must report the real
@@ -867,8 +885,8 @@ export function inspectGateIntegrity(root = process.cwd()) {
   if (!result.manifestPresent) { result.reason = "gate manifest is missing"; return result; }
   try { result.manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")); }
   catch (error) { result.reason = `gate manifest unreadable: ${error.message}`; return result; }
-  const live = hashGateFiles(root), hardcoded = new Set(GATE_FILES_HARDCODED);
-  for (const relative of new Set([...Object.keys(result.manifest.files || {}), ...Object.keys(live)])) {
+  const live = hashGateFiles(root), hardcoded = new Set(hardcodedGateFilesForRoot(root));
+  for (const relative of new Set([...manifestGateFilesForRoot(result.manifest.files, root), ...Object.keys(live)])) {
     if ((result.manifest.files || {})[relative] === live[relative]) continue;
     (hardcoded.has(relative) ? result.driftedHardcoded : result.driftedAuto).push(relative);
   }
@@ -969,10 +987,11 @@ export function resolveGateAuthority({root=process.cwd(),actor=process.env.PRODU
 export function pinGateManifest({ reason, reapprove = false, validationEvidence = null, episode = null } = {}) {
   requireStageContext("pinGateManifest");
   const authority=resolveGateAuthority({reapprove,episode});
-  const commit=assertCommittedFiles(GATE_FILES_HARDCODED,reapprove?"gate reapproval":"initial gate baseline");
+  const protectedFiles=hardcodedGateFilesForRoot();
+  const commit=assertCommittedFiles(protectedFiles,reapprove?"gate reapproval":"initial gate baseline");
   const prior=fs.existsSync(MANIFEST())?JSON.parse(fs.readFileSync(MANIFEST(),"utf8")):null;
   const live=hashGateFiles(),affected=Object.keys(live).filter(file=>(prior?.files||{})[file]!==live[file]);
-  const hardcodedSet=new Set(GATE_FILES_HARDCODED);
+  const hardcodedSet=new Set(protectedFiles);
   const affectedProtected=affected.filter(file=>hardcodedSet.has(file));
   const affectedAuto=affected.filter(file=>!hardcodedSet.has(file));
   const autoCommit=authority.kind==="delegated"&&affectedAuto.length?assertCommittedFiles(affectedAuto,"delegated AUTO-tier repin"):null;
@@ -1095,9 +1114,9 @@ export function verifyGateIntegrity(toolName = "gate") {
   try { man = JSON.parse(fs.readFileSync(MANIFEST(), "utf8")); }
   catch { console.error(`\n■ GATE INTEGRITY FAIL (${toolName}): build/gate_manifest.json unreadable.`); process.exit(1); }
   const live = hashGateFiles();
-  const hardcodedSet = new Set(GATE_FILES_HARDCODED);
+  const hardcodedSet = new Set(hardcodedGateFilesForRoot());
   const driftedHardcoded = [], driftedAuto = [];
-  for (const rel of new Set([...Object.keys(man.files || {}), ...Object.keys(live)])) {
+  for (const rel of new Set([...manifestGateFilesForRoot(man.files), ...Object.keys(live)])) {
     if ((man.files || {})[rel] === live[rel]) continue;
     (hardcodedSet.has(rel) ? driftedHardcoded : driftedAuto).push(rel);
   }
@@ -1125,8 +1144,8 @@ export function verifyGateIntegrityForMode(toolName = "production_mode.mjs") {
   let man;
   try { man = JSON.parse(fs.readFileSync(MANIFEST(), "utf8")); }
   catch { console.error(`GATE INTEGRITY FAIL (${toolName}): build/gate_manifest.json unreadable.`); process.exit(1); }
-  const live=hashGateFiles(),hardcodedSet=new Set(GATE_FILES_HARDCODED),driftedHardcoded=[],driftedAuto=[];
-  for(const rel of new Set([...Object.keys(man.files||{}),...Object.keys(live)])){
+  const live=hashGateFiles(),hardcodedSet=new Set(hardcodedGateFilesForRoot()),driftedHardcoded=[],driftedAuto=[];
+  for(const rel of new Set([...manifestGateFilesForRoot(man.files),...Object.keys(live)])){
     if((man.files||{})[rel]===live[rel])continue;
     (hardcodedSet.has(rel)?driftedHardcoded:driftedAuto).push(rel);
   }

@@ -7,6 +7,7 @@ import {checkPreshipUntracked} from "./lib/preship_untracked_guard.mjs";
 import {readControlPacket} from "./lib/control_packet.mjs";
 import {CRITICAL_TESTS} from "./lib/hardening_test_catalog.mjs";
 import {runStaleStateSweep, STALE_STATE_REGISTRY} from "./lib/stale_state.mjs";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 
 const roots = [];
 const fixture = prefix => {
@@ -139,11 +140,14 @@ function testPreshipListsOnlyVisibleUntrackedFiles() {
   const report = checkPreshipUntracked(root);
   assert.equal(report.ok, false);
   assert.deepEqual(report.paths, ["forgotten-prototype.bin"], "preship returns the exact untracked path list");
-  const script = fs.readFileSync(path.resolve("plan/tools/preship_check.sh"), "utf8");
-  assert(script.indexOf("preship_untracked_guard.mjs") < script.indexOf("preship_test_requirement.mjs"), "the untracked guard runs before test selection");
+  runEngineOnly(process.cwd(), "test_workspace_hygiene.mjs preship ordering assertion", () => {
+    const script = fs.readFileSync(path.resolve("plan/tools/preship_check.sh"), "utf8");
+    assert(script.indexOf("preship_untracked_guard.mjs") < script.indexOf("preship_test_requirement.mjs"), "the untracked guard runs before test selection");
+  });
 }
 
 function testPacketRuntimeSidecar() {
+  runEngineOnly(process.cwd(), "test_workspace_hygiene.mjs packet sync and lane/release assertions", () => {
   const root = fixture("workspace-hygiene-packet-");
   initRepo(root);
   writeIgnore(root);
@@ -188,6 +192,7 @@ function testPacketRuntimeSidecar() {
   assert(ship.includes("control-packet.runtime.json"), "release worktree refreshes runtime identity");
   assert(dispatcher.includes("readControlPacket(engineRoot)"), "automatic repair validates the effective packet through the sidecar reader");
   assert(dispatcher.includes("CONTROL_PACKET_RUNTIME_PATH"), "automatic repair lanes receive the runtime identity sidecar");
+  });
 }
 
 try {

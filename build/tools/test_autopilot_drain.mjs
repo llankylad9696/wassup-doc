@@ -6,6 +6,7 @@ import {spawn} from "node:child_process";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {acknowledgeAutopilotDrain, registerAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "autopilot-drain-"));
 const fixtureEpisode = `EP${String(Date.now()).slice(-3)}`;
@@ -16,12 +17,14 @@ const write = (relative, value) => {
 };
 
 try {
-  const ship = fs.readFileSync(path.resolve("plan/tools/ship_release.sh"), "utf8");
-  assert.match(ship, /autopilot\.mjs" --stop --wait-ms/, "ship requests supervisor drain and bounded stop before channel sync");
-  assert.doesNotMatch(ship, /Get-CimInstance Win32_Process[\s\S]{0,300}Stop-Process -Id/, "ship no longer force-stops autopilot by command-line substring");
-  assert.doesNotMatch(ship, /npm\.cmd run engine:release -- --record-step/, "timing records use node directly: npm.cmd re-splits paths with spaces and the release checkout may start a release");
-  assert.match(ship, /--record-step[^\n]*\|\| say "note: timing record failed/, "timing records are non-blocking");
-  assert.doesNotMatch(ship, /npm\.cmd run [^\n]*"\$(channel|root|rel)"/, "ship never passes path arguments through npm.cmd (cmd re-splits paths containing spaces)");
+  runEngineOnly(process.cwd(), "test_autopilot_drain.mjs release shutdown assertions", () => {
+    const ship = fs.readFileSync(path.resolve("plan/tools/ship_release.sh"), "utf8");
+    assert.match(ship, /autopilot\.mjs" --stop --wait-ms/, "ship requests supervisor drain and bounded stop before channel sync");
+    assert.doesNotMatch(ship, /Get-CimInstance Win32_Process[\s\S]{0,300}Stop-Process -Id/, "ship no longer force-stops autopilot by command-line substring");
+    assert.doesNotMatch(ship, /npm\.cmd run engine:release -- --record-step/, "timing records use node directly: npm.cmd re-splits paths with spaces and the release checkout may start a release");
+    assert.match(ship, /--record-step[^\n]*\|\| say "note: timing record failed/, "timing records are non-blocking");
+    assert.doesNotMatch(ship, /npm\.cmd run [^\n]*"\$(channel|root|rel)"/, "ship never passes path arguments through npm.cmd (cmd re-splits paths containing spaces)");
+  });
 
   const supervisorRoot = path.join(root, "supervisor");
   fs.mkdirSync(supervisorRoot, {recursive: true});

@@ -50,6 +50,10 @@ export function loadEngineTreePolicy(root = process.cwd(), ref = null) {
   return policy;
 }
 
+export function isChannelProject(root = process.cwd()) {
+  return fs.existsSync(path.join(root, "build", "channel_project.json"));
+}
+
 export function isChannelOwnedPath(relative, root = process.cwd()) {
   const value = String(relative).replaceAll("\\", "/");
   return loadEngineTreePolicy(root).channelOwnedPaths.some(pattern => globPathMatches(pattern, value));

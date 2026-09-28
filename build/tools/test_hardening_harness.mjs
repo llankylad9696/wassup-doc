@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 
 const root = process.cwd();
 const workflowFile = path.join(root, ".github", "workflows", "full-project-hardening.yml");
@@ -54,15 +55,19 @@ const hardeningCatalog = fs.readFileSync(path.join(path.dirname(fileURLToPath(im
 assert.match(verifier, /discoverHardeningTests\(ROOT\)/, "full offline verification must use the shared test discovery");
 assert.match(hardeningCatalog, /\^test_\.\*\\\.mjs\$/i, "full offline verification must discover test entrypoints rather than keep a stale hand list");
 assert.match(hardeningCatalog, /test_execution_blueprint\.mjs/);
+assert.match(hardeningCatalog, /test_director_tooling_scope\.mjs/, "director tooling scope guard must run in the critical suite");
 assert.match(hardeningCatalog, /--temp-map-projection/);
 assert.match(hardeningCatalog, /test_worker_scheduler_failure\.mjs/, "the worker failure boundary must remain in explicit critical/stress coverage");
 assert.match(hardeningCatalog, /test_work_orders\.mjs/, "durable work-order recovery must remain in explicit critical/stress coverage");
 assert.match(hardeningCatalog, /test_engine_release_train\.mjs[\s\S]{0,80}git-heavy/);
 assert.match(hardeningCatalog, /test_pipeline_e2e_fixture\.mjs[\s\S]{0,60}gpu/);
-assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /affected_tests\.mjs --preship/, "preship must use the canonical test inventory");
-assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /verify_project_hardening\.mjs --all/, "preship must establish all-suite parity before release validation");
-assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /affected_tests\.mjs --preship[^\n]*\|\| exit/, "an affected-test failure must stop preship before the all suite");
-assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /preship_untracked_guard\.mjs/, "preship must reject visible untracked source-tree leftovers before selecting tests");
+runEngineOnly(root, "test_hardening_harness.mjs preship wiring assertions", () => {
+  const preship = fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8");
+  assert.match(preship, /affected_tests\.mjs --preship/, "preship must use the canonical test inventory");
+  assert.match(preship, /verify_project_hardening\.mjs --all/, "preship must establish all-suite parity before release validation");
+  assert.match(preship, /affected_tests\.mjs --preship[^\n]*\|\| exit/, "an affected-test failure must stop preship before the all suite");
+  assert.match(preship, /preship_untracked_guard\.mjs/, "preship must reject visible untracked source-tree leftovers before selecting tests");
+});
 assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");
 assert.match(verifier, /--include-live/, "live tests require an explicit opt-in");
 {const {testTimeoutMs} = await import("./lib/test_timeouts.mjs");

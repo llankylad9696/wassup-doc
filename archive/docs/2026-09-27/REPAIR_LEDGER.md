@@ -4,6 +4,7 @@
 
 | incident | stage | root cause | repair | tests | commit | progress |
 | --- | --- | --- | --- | --- | --- | --- |
+| W149 director tooling scope | engine tests/gates | critical adoption tests and gate hashes required director-only `plan/tools/` files in channels | shared channel detector and engine-only test wrapper; channel-aware gate targets and a source-scope guard | focused; no-plan channel fixture; `test:affected` (10 tests): PASS | — | offline; no production state touched |
 | S15 continuation projection integrity | S15 | mutable continuation/projection could lose sealed parent state | deterministic sealed-input reprojection with canonical exclusion and exact provider-bound projection | focused PASS; critical 33/33; all 125/125; stress 60/60 | `1000d335056ca92b9726b47f2339b92b698f271f` | dead 1024px edge excluded; no egress; residual unchanged |
 
 ## Current external blocker

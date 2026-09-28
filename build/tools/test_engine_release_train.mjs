@@ -18,6 +18,7 @@ import {adoptedEngineRelease} from "./lib/automatic_repair.mjs";
 import {sha256, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 import {resolveExactHead} from "../../engine/tests/support/exact_head.mjs";
 import {releaseMarkerStatus} from "./lib/release_marker.mjs";
+import {runEngineOnly} from "./lib/director_tooling.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "engine-release-train-"));
@@ -206,6 +207,7 @@ function testGitlinkEngineIdentity() {
 }
 
 function testScriptGateBytesAreExact() {
+  runEngineOnly(repoRoot, "test_engine_release_train.mjs director gate target assertions", () => {
   const root = path.join(tempRoot, "script-byte-gate-fixture");
   const attributes = fs.readFileSync(path.join(repoRoot, ".gitattributes"), "utf8");
   assert.match(attributes, /^\*\.sh -text$/m, "Git checkout must preserve shell script bytes before exact gate hashing");
@@ -216,6 +218,7 @@ function testScriptGateBytesAreExact() {
     const lf = hashGateFiles(root)[relative];
     assert.notEqual(crlf, lf, `${relative} gate identity preserves exact CRLF versus LF script bytes`);
   }
+  });
 }
 
 function testAffectedTestDiscovery() {

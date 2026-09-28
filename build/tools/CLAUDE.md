@@ -36,6 +36,12 @@ protected critical/all/stress suite also fails. The attempt report is written un
 `build/releases/<engineTreeHash>.json`. Commit the release evidence and any queued repair orders,
 then use the printed annotated-tag command.
 
+`plan/` contains director tooling and is not synchronized into channel projects. Tests that inspect
+`plan/tools/` must wrap those assertions with `runEngineOnly(root, label, callback)` from
+`build/tools/lib/director_tooling.mjs`; channel projects are identified by
+`build/channel_project.json` and log an explicit skip. Gate hashing uses the same project marker to
+exclude `plan/` targets in channels while retaining those protected targets in the engine checkout.
+
 Sync a tagged release with `npm run channel:sync -- --channel <slug> --release <tag-or-engine-tree-hash>`.
 An unreleased engine head is refused unless `--unreleased` is explicitly supplied. Channel runtime
 state is preserved locally and removed from the channel Git index; dirty channel-owned configuration
