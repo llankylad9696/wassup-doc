@@ -1,6 +1,50 @@
-import { baseInput, hashField, isObject, nonEmptyArray, requireSucceeded } from "../../S08/media-provider-preflight/media_common.mjs";
+import { baseInput, digest, hashField, isObject, nonEmptyArray, requireSucceeded } from "../../S08/media-provider-preflight/media_common.mjs";
 
 export const MEDIA_PLAN_SCHEMA_VERSION = 1;
+const COVERAGE_ENTITY_FIELDS = new Set(["entityId", "type", "normalizedLabel", "priority", "evidenceClass", "sourceIds", "claimIds", "allocationIds", "beatIds"]);
+
+export function validateCoverageEntityProjection(projection = {}, allocations = []) {
+  const errors = [];
+  if (projection.flowId !== "pool-first-v1") errors.push("coverage projection flowId must be pool-first-v1");
+  for (const field of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageEntitiesSha256"]) hashField(projection[field], field, errors);
+  if (!Number.isInteger(projection.coverageProjectionVersion) || projection.coverageProjectionVersion < 1) errors.push("coverageProjectionVersion must be a positive integer");
+  if (!Array.isArray(projection.coverageEntities) || projection.coverageEntities.length === 0) {
+    errors.push("coverageEntities must be a non-empty array");
+    return { valid: false, errors };
+  }
+  if (!Array.isArray(allocations)) errors.push("allocations must be an array when coverageEntities are present");
+  const allocationIds = new Set((allocations || []).map(row => row?.id).filter(value => typeof value === "string"));
+  const entityIds = new Set();
+  let previousEntityId = null;
+  for (const [index, entity] of projection.coverageEntities.entries()) {
+    if (!isObject(entity)) { errors.push(`coverageEntities[${index}] must be an object`); continue; }
+    const extra = Object.keys(entity).find(field => !COVERAGE_ENTITY_FIELDS.has(field));
+    if (extra) errors.push(`coverageEntities[${index}] has unsupported field ${extra}`);
+    for (const field of ["entityId", "type", "normalizedLabel", "evidenceClass"]) {
+      if (typeof entity[field] !== "string" || !entity[field].trim()) errors.push(`coverageEntities[${index}].${field} must be non-empty`);
+    }
+    if (!Number.isInteger(entity.priority) || entity.priority <= 0) errors.push(`coverageEntities[${index}].priority must be a positive integer`);
+    if (!Array.isArray(entity.beatIds) || entity.beatIds.length === 0) errors.push(`coverageEntities[${index}].beatIds must be non-empty`);
+    for (const field of ["sourceIds", "claimIds", "allocationIds", "beatIds"]) {
+      const values = entity[field];
+      if (!Array.isArray(values) || values.some(value => typeof value !== "string" || !value.trim())) {
+        errors.push(`coverageEntities[${index}].${field} must contain non-empty strings`);
+        continue;
+      }
+      if (new Set(values).size !== values.length || values.some((value, valueIndex) => valueIndex > 0 && values[valueIndex - 1] >= value)) errors.push(`coverageEntities[${index}].${field} must be unique and sorted`);
+    }
+    if (!Array.isArray(entity.allocationIds) || entity.allocationIds.length === 0) errors.push(`coverageEntities[${index}].allocationIds must be non-empty`);
+    else for (const allocationId of entity.allocationIds) if (!allocationIds.has(allocationId)) errors.push(`coverageEntities[${index}] references unknown allocation ${allocationId}`);
+    if (typeof entity.entityId === "string") {
+      if (entityIds.has(entity.entityId)) errors.push(`coverageEntities repeats entityId ${entity.entityId}`);
+      if (previousEntityId !== null && entity.entityId <= previousEntityId) errors.push("coverageEntities must be sorted by entityId");
+      entityIds.add(entity.entityId);
+      previousEntityId = entity.entityId;
+    }
+  }
+  if (projection.coverageEntitiesSha256 !== digest(projection.coverageEntities)) errors.push("coverageEntitiesSha256 does not match canonical coverageEntities");
+  return { valid: errors.length === 0, errors };
+}
 
 export function validateMediaPlanInput(input = {}) {
   const errors = [];
@@ -26,5 +70,10 @@ export function validateMediaPlanOutput(output = {}) {
   if (output.status !== "succeeded") errors.push("status must be succeeded");
   if (!Array.isArray(output.allocations)) errors.push("allocations must be an array");
   hashField(output.planHash, "planHash", errors);
+  const projection = isObject(output.plan) ? output.plan : output;
+  const coverageFields = ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"];
+  const hasCoverageFields = coverageFields.some(field => Object.hasOwn(projection, field));
+  if (projection.flowId === "legacy-per-slot-v1" && !hasCoverageFields) return { valid: errors.length === 0, errors };
+  if (projection.flowId !== undefined || hasCoverageFields) errors.push(...validateCoverageEntityProjection(projection, projection.allocations || output.allocations).errors);
   return { valid: errors.length === 0, errors };
 }

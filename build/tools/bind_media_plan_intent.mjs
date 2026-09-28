@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {readJson as readSharedJson, writeJson} from "./lib/files.mjs";
+import {flagValue, readJson as readSharedJson, writeJson} from "./lib/files.mjs";
+import {COVERAGE_PROJECTION_VERSION, loadCoverageResearchLedger, projectCoverageEntities} from "./lib/entity_manifest.mjs";
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 
 export const MEDIA_INTENT_MINIMUMS = Object.freeze({
@@ -64,9 +65,65 @@ export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "
   return {episode: ep, boundItems: (plan.items || []).length, scriptBeatIds: [...neededIds], intentSha256: hash(fs.readFileSync(path.join(root, intentFile)))};
 }
 
+/** Bind the pool-only deterministic coverage sidecar after the frozen selector authorizes it. */
+export async function bindPoolFirstCoverageProjection({root = process.cwd(), episode, planFile = "build/media_plan.json", beatsFile = null, requestedFlowId} = {}) {
+  const {createFlowIdentity, FLOW_IDS, hashCanonical, resolveMediaFlow} = await import("./lib/media_flow_identity.mjs");
+  const selection = resolveMediaFlow({requestedFlowId});
+  if (!selection.ok) {
+    const error = new Error(selection.reason.message);
+    error.code = selection.code;
+    error.reason = selection.reason;
+    throw error;
+  }
+  if (selection.flowId === FLOW_IDS.LEGACY) return {episode: String(episode || "").toUpperCase(), unchanged: true};
+  if (selection.flowId !== FLOW_IDS.POOL_FIRST) throw new Error("coverage projection: unsupported flow selection");
+
+  const ep = String(episode || "").toUpperCase();
+  if (!/^EP\d{3}$/.test(ep)) throw new Error("coverage projection: explicit EP### is required");
+  const plan = readSharedJson(path.join(root, planFile));
+  if (plan.schemaVersion !== 3 || String(plan.episode || "").toUpperCase() !== ep || !Array.isArray(plan.items) || !plan.items.length) {
+    throw new Error("coverage projection: current schema-v3 slot plan for the active episode is required");
+  }
+  const scriptPath = path.join(root, beatsFile || `scripts/${ep}/beats.json`);
+  const script = readSharedJson(scriptPath);
+  const beats = Array.isArray(script) ? script : script.beats;
+  const {ledger, sourceLedger} = loadCoverageResearchLedger({root, episode: ep});
+  const coverageEntities = projectCoverageEntities({beats, items: plan.items, ledger});
+  const profilePath = path.join(root, "build", "intelligence", "channel_profile.json");
+  if (!fs.existsSync(profilePath)) throw new Error("coverage projection: channel profile is required for a flow identity");
+  const channelProfile = readSharedJson(profilePath);
+  const channelId = channelProfile.channel_id || channelProfile.channelId;
+  const strategyId = plan.domainStrategy || plan.strategyId;
+  if (!channelId || !strategyId) throw new Error("coverage projection: channel and strategy identity are required");
+  const profileSha256 = hashCanonical(channelProfile);
+
+  const sourcePlan = structuredClone(plan);
+  for (const field of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageEntitiesSha256", "coverageProjectionVersion", "coverageEntities"]) delete sourcePlan[field];
+  sourcePlan.flowId = FLOW_IDS.POOL_FIRST;
+  const sourcePlanSha256 = hashCanonical(sourcePlan);
+  const flowIdentity = createFlowIdentity({flowId: FLOW_IDS.POOL_FIRST, episode: ep, channelId, strategyId, profileSha256});
+  plan.flowId = FLOW_IDS.POOL_FIRST;
+  plan.flowIdentitySha256 = flowIdentity.flowIdentitySha256;
+  plan.sourcePlanSha256 = sourcePlanSha256;
+  plan.sourceLedgerSha256 = hashCanonical(sourceLedger);
+  plan.coverageProjectionVersion = COVERAGE_PROJECTION_VERSION;
+  plan.coverageEntities = coverageEntities;
+  plan.coverageEntitiesSha256 = hashCanonical(coverageEntities);
+  writeJson(path.join(root, planFile), plan);
+  return {episode: ep, flowIdentitySha256: plan.flowIdentitySha256, sourcePlanSha256, coverageEntitiesSha256: plan.coverageEntitiesSha256, entityCount: coverageEntities.length};
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   verifyGateIntegrity("bind_media_plan_intent.mjs");
-  const episode = process.argv.find(value => /^EP\d{3}$/i.test(value));
+  const args = process.argv.slice(2);
+  const episode = args.find(value => /^EP\d{3}$/i.test(value));
+  const requestedFlowId = flagValue(args, "--flow-id");
+  if (requestedFlowId) {
+    const {resolveMediaFlow} = await import("./lib/media_flow_identity.mjs");
+    const selection = resolveMediaFlow({requestedFlowId});
+    if (!selection.ok) throw Object.assign(new Error(selection.reason.message), {code: selection.code, reason: selection.reason});
+  }
   const result = bindMediaPlanIntent({root: process.cwd(), episode});
+  if (requestedFlowId) await bindPoolFirstCoverageProjection({root: process.cwd(), episode, requestedFlowId});
   console.log(`MEDIA PLAN CREATIVE INTENT BOUND: ${result.boundItems} items, ${result.scriptBeatIds.length} beat(s)`);
 }

@@ -24,8 +24,189 @@
 // which makes every downstream resolveOrderedCues() call exact by construction.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
+import { readChannelProfile, resolveResearchPlaceholder } from "./channel_research.mjs";
 import { loadWords, findCue, tokenize } from "./transcript_cue.mjs";
 import { resolveTranscript } from "./transcript_path.mjs";
+
+export const COVERAGE_PROJECTION_VERSION = 1;
+export const COVERAGE_ENTITY_PRIORITY = Object.freeze({
+  claim: 100,
+  organization: 90,
+  person: 90,
+  place: 90,
+  date: 85,
+  object: 80,
+  document: 80,
+  action: 75,
+  "visual-anchor": 70,
+});
+
+const COVERAGE_ANCHOR_TYPES = Object.freeze({
+  orgs: "organization",
+  people: "person",
+  places: "place",
+  dates: "date",
+  objects: "object",
+  documents: "document",
+  actions: "action",
+});
+const compareText = (left, right) => left < right ? -1 : left > right ? 1 : 0;
+const normalizeCoverageLabel = value => String(value || "")
+  .normalize("NFKC")
+  .toLowerCase()
+  .replace(/[^\p{L}\p{N}]+/gu, " ")
+  .trim()
+  .replace(/\s+/g, " ");
+
+function ledgerRows(document, key, label) {
+  const rows = Array.isArray(document) ? document : document?.[key];
+  if (!Array.isArray(rows)) throw new Error(`coverage projection: ${label} ledger must contain ${key}[]`);
+  const byId = new Map();
+  for (const row of rows) {
+    if (!row || typeof row.id !== "string" || !row.id.trim()) throw new Error(`coverage projection: ${label} ledger row is missing id`);
+    if (byId.has(row.id)) throw new Error(`coverage projection: duplicate ${label} ledger id ${row.id}`);
+    byId.set(row.id, row);
+  }
+  return byId;
+}
+
+/** Load and canonically hash the channel's resolved, per-episode verified research ledgers. */
+export function loadCoverageResearchLedger({ root = process.cwd(), episode } = {}) {
+  if (!/^EP\d{3}$/i.test(String(episode || ""))) throw new Error("coverage projection: a resolved EP### is required for research ledgers");
+  const profile = readChannelProfile(root);
+  const claimsPath = resolveResearchPlaceholder(root, "{channelProfile.research.claimsFile}", episode, profile);
+  const sourcesPath = resolveResearchPlaceholder(root, "{channelProfile.research.sourcesFile}", episode, profile);
+  if (!claimsPath || !sourcesPath) throw new Error("coverage projection: channel profile must configure current claimsFile and sourcesFile ledgers");
+  const claimsFile = path.join(root, claimsPath);
+  const sourcesFile = path.join(root, sourcesPath);
+  if (!fs.existsSync(claimsFile) || !fs.existsSync(sourcesFile)) throw new Error("coverage projection: current verified claims and source ledgers are required");
+  const claimsDocument = readJson(claimsFile);
+  const sourcesDocument = readJson(sourcesFile);
+  const claims = ledgerRows(claimsDocument, "claims", "claims");
+  const sources = ledgerRows(sourcesDocument, "sources", "sources");
+  return {
+    ledger: { claims, sources },
+    sourceLedger: { claims: claimsDocument, sources: sourcesDocument },
+  };
+}
+
+function verifiedBeatReferences(beat, ledger) {
+  const claimIds = Array.isArray(beat.claimIds) ? beat.claimIds.map(String) : [];
+  if (new Set(claimIds).size !== claimIds.length) throw new Error(`coverage projection: beat ${beat.id} repeats claimIds`);
+  const beatSourceIds = Array.isArray(beat.sourceIds) ? new Set(beat.sourceIds.map(String)) : new Set();
+  const verifiedClaims = [];
+  const sourceIds = new Set();
+  for (const claimId of claimIds) {
+    const claim = ledger.claims.get(claimId);
+    if (!claim) throw new Error(`coverage projection: beat ${beat.id} references missing claim ${claimId}`);
+    if (claim.status !== "verified") continue;
+    const supported = new Set((Array.isArray(claim.support) ? claim.support : [])
+      .map(row => row?.source_id || row?.sourceId).filter(Boolean).map(String));
+    for (const [sourceId, source] of ledger.sources) {
+      if (Array.isArray(source.supports) && source.supports.map(String).includes(claimId)) supported.add(sourceId);
+    }
+    if (!supported.size) throw new Error(`coverage projection: verified claim ${claimId} has no source references`);
+    for (const sourceId of supported) {
+      if (!ledger.sources.has(sourceId)) throw new Error(`coverage projection: verified claim ${claimId} references missing source ${sourceId}`);
+    }
+    const bound = [...supported].filter(sourceId => beatSourceIds.has(sourceId)).sort(compareText);
+    if (!bound.length) throw new Error(`coverage projection: verified claim ${claimId} has no source binding on beat ${beat.id}`);
+    for (const sourceId of bound) sourceIds.add(sourceId);
+    verifiedClaims.push(claimId);
+  }
+  return { claimIds: verifiedClaims.sort(compareText), sourceIds: [...sourceIds].sort(compareText) };
+}
+
+/**
+ * Project deterministic pool coverage from canonical script beats, verified ledgers, and the
+ * retained schema-v3 slot plan. This helper is inert unless a pool-first caller explicitly uses it.
+ */
+export function projectCoverageEntities({ beats, items, ledger } = {}) {
+  if (!Array.isArray(beats) || !beats.length) throw new Error("coverage projection: canonical beats[] is required");
+  if (!Array.isArray(items) || !items.length) throw new Error("coverage projection: schema-v3 items[] is required");
+  if (!(ledger?.claims instanceof Map) || !(ledger?.sources instanceof Map)) throw new Error("coverage projection: verified claims and source maps are required");
+
+  const beatById = new Map();
+  for (const beat of beats) {
+    if (!beat || typeof beat.id !== "string" || !beat.id.trim()) throw new Error("coverage projection: every beat needs a stable id");
+    if (beatById.has(beat.id)) throw new Error(`coverage projection: duplicate beat id ${beat.id}`);
+    if (!Array.isArray(beat.claimIds) || !Array.isArray(beat.sourceIds) || !Array.isArray(beat.visualAnchors) || !beat.visualAnchors.length) throw new Error(`coverage projection: beat ${beat.id} is missing claimIds, sourceIds, or visualAnchors arrays`);
+    beatById.set(beat.id, beat);
+  }
+  const allocationIdsByBeat = new Map([...beatById.keys()].map(id => [id, new Set()]));
+  for (const [index, item] of items.entries()) {
+    if (typeof item?.scriptBeatId !== "string" || !beatById.has(item.scriptBeatId)) throw new Error(`coverage projection: items[${index}] has an unknown scriptBeatId`);
+    if (typeof item.allocationId !== "string" || !item.allocationId.trim()) throw new Error(`coverage projection: items[${index}] has no allocationId`);
+    allocationIdsByBeat.get(item.scriptBeatId).add(item.allocationId);
+  }
+
+  const byIdentity = new Map();
+  const addEntity = ({ type, label, evidenceClass, claimIds, sourceIds, allocationIds, beatId }) => {
+    const normalizedLabel = normalizeCoverageLabel(label);
+    if (!normalizedLabel) throw new Error(`coverage projection: ${type} on beat ${beatId} has an empty or ambiguous label`);
+    const priority = COVERAGE_ENTITY_PRIORITY[type];
+    if (!Number.isInteger(priority)) throw new Error(`coverage projection: unsupported entity type ${type}`);
+    const identity = `${type}\u0000${normalizedLabel}`;
+    let row = byIdentity.get(identity);
+    if (!row) {
+      const digest = crypto.createHash("sha256").update(`${type}\u0000${normalizedLabel}`, "utf8").digest("hex");
+      row = { entityId: `coverage-${type}-${digest.slice(0, 24)}`, type, normalizedLabel, priority, evidenceClass, sourceIds: new Set(), claimIds: new Set(), allocationIds: new Set(), beatIds: new Set() };
+      byIdentity.set(identity, row);
+    }
+    for (const value of sourceIds) row.sourceIds.add(value);
+    for (const value of claimIds) row.claimIds.add(value);
+    for (const value of allocationIds) row.allocationIds.add(value);
+    row.beatIds.add(beatId);
+  };
+
+  for (const beat of beats) {
+    const allocationIds = [...allocationIdsByBeat.get(beat.id)].sort(compareText);
+    if (!allocationIds.length) throw new Error(`coverage projection: beat ${beat.id} has no referenced schema-v3 allocation`);
+    const refs = verifiedBeatReferences(beat, ledger);
+    const evidenceClass = "scripted-visual-anchor";
+    let typedCount = 0;
+    if (!beat.anchors || typeof beat.anchors !== "object" || Array.isArray(beat.anchors)) throw new Error(`coverage projection: beat ${beat.id} is missing typed anchors`);
+    const unknownAnchorType = Object.keys(beat.anchors).find(field => !Object.hasOwn(COVERAGE_ANCHOR_TYPES, field));
+    if (unknownAnchorType) throw new Error(`coverage projection: beat ${beat.id} has unsupported anchor type ${unknownAnchorType}`);
+    for (const [field, type] of Object.entries(COVERAGE_ANCHOR_TYPES)) {
+      const values = beat.anchors[field] ?? [];
+      if (!Array.isArray(values)) throw new Error(`coverage projection: beat ${beat.id} anchors.${field} must be an array`);
+      for (const value of values) {
+        if (typeof value !== "string" || !value.trim()) throw new Error(`coverage projection: beat ${beat.id} anchors.${field} contains an empty label`);
+        typedCount += 1;
+        addEntity({ type, label: value, evidenceClass, claimIds: refs.claimIds, sourceIds: refs.sourceIds, allocationIds, beatId: beat.id });
+      }
+    }
+    if (typedCount === 0) {
+      const values = Array.isArray(beat.visualAnchors) ? beat.visualAnchors : [];
+      if (!values.length) throw new Error(`coverage projection: beat ${beat.id} has neither typed nor visual anchors`);
+      for (const value of values) addEntity({ type: "visual-anchor", label: value, evidenceClass, claimIds: refs.claimIds, sourceIds: refs.sourceIds, allocationIds, beatId: beat.id });
+    }
+    for (const claimId of refs.claimIds) {
+      const claim = ledger.claims.get(claimId);
+      const label = String(claim.safe_wording || claim.claim || "").trim();
+      if (!label) throw new Error(`coverage projection: verified claim ${claimId} has no usable wording`);
+      const claimSources = (Array.isArray(claim.support) ? claim.support : [])
+        .map(row => row?.source_id || row?.sourceId).filter(Boolean).map(String)
+        .filter(sourceId => refs.sourceIds.includes(sourceId));
+      for (const [sourceId, source] of ledger.sources) if (Array.isArray(source.supports) && source.supports.map(String).includes(claimId) && refs.sourceIds.includes(sourceId)) claimSources.push(sourceId);
+      addEntity({ type: "claim", label, evidenceClass: "verified-claim", claimIds: [claimId], sourceIds: [...new Set(claimSources)].sort(compareText), allocationIds, beatId: beat.id });
+    }
+  }
+
+  return [...byIdentity.values()].map(row => ({
+    entityId: row.entityId,
+    type: row.type,
+    normalizedLabel: row.normalizedLabel,
+    priority: row.priority,
+    evidenceClass: row.evidenceClass,
+    sourceIds: [...row.sourceIds].sort(compareText),
+    claimIds: [...row.claimIds].sort(compareText),
+    allocationIds: [...row.allocationIds].sort(compareText),
+    beatIds: [...row.beatIds].sort(compareText),
+  })).sort((left, right) => compareText(left.entityId, right.entityId));
+}
 
 // Ordinal-list openers ("Number ten,", "Best option number 3.", "#4 -"). Stripping this prefix
 // off a beat's first sentence leaves the named entity, which is what the sourcing queries want.

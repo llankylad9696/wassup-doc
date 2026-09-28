@@ -461,7 +461,9 @@
     {
       "path": "build/tools/validate_media_plan.mjs",
       "tests": [
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_s09_media_plan.mjs",
+        "engine/tests/coverage_entities.test.mjs"
       ]
     },
     {
@@ -626,7 +628,8 @@
     {
       "path": "build/tools/bind_media_plan_intent.mjs",
       "tests": [
-        "build/tools/test_creative_routing.mjs"
+        "build/tools/test_creative_routing.mjs",
+        "engine/tests/coverage_entities.test.mjs"
       ]
     },
     {
@@ -1582,7 +1585,8 @@
     {
       "path": "build/tools/lib/entity_manifest.mjs",
       "tests": [
-        "build/tools/test_entity_manifest_drift.mjs"
+        "build/tools/test_entity_manifest_drift.mjs",
+        "engine/tests/coverage_entities.test.mjs"
       ]
     },
     {
@@ -2264,6 +2268,18 @@
       "path": "build/tools/test_release_marker.mjs",
       "tests": [
         "build/tools/test_release_marker.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S09/media-plan/media_plan_contract.mjs",
+      "tests": [
+        "engine/tests/coverage_entities.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/coverage_entities.test.mjs",
+      "tests": [
+        "engine/tests/coverage_entities.test.mjs"
       ]
     }
   ],

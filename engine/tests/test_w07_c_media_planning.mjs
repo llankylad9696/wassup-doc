@@ -81,6 +81,7 @@ const relativeFiles = [
   "engine/stages/shared/media_plan_allocations.mjs"
 ];
 const intentionalWorktreeChanges = new Set([
+  "engine/stages/S09/media-plan/media_plan_contract.mjs",
   "engine/stages/S10/owned-library/library_contract.mjs",
   "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
   "engine/stages/S18/media-census/media_census_stage.mjs",

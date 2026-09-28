@@ -2313,6 +2313,16 @@
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
+    },
+    {
+      "id": "s09-pool-coverage-projection-preserves-slots",
+      "statement": "Pool-first S09 binds a deterministic coverageEntities sidecar to verified research references while retaining the current schema-v3 slot plan.",
+      "source": "build/config/media_flow.json: \"W102\": \"Keep the S09 schema-v3 slot items and add a deterministic coverageEntities projection; bind flowIdentitySha256 and sourcePlanSha256.\"",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/validate_media_plan.mjs", "symbol": "validateCoverageProjection"},
+        {"kind": "test", "file": "engine/tests/coverage_entities.test.mjs", "symbol": "validateCoverageEntityProjection"}
+      ],
+      "status": "enforced"
     }
   ]
 }

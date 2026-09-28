@@ -11,6 +11,56 @@ import {readJson as readSharedJson} from "./lib/files.mjs";
 
 const TERMINAL_OUTCOMES = new Set(["selected", "generated-selected", "designed-selected", "owned-selected"]);
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
+const POOL_PROJECTION_FIELDS = Object.freeze([
+  "flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256",
+]);
+
+async function validateCoverageProjection({root, plan, errors}) {
+  const hasProjectionFields = POOL_PROJECTION_FIELDS.some(field => Object.hasOwn(plan, field));
+  if (plan.flowId === undefined && !hasProjectionFields) return;
+  const {FLOW_IDS, createFlowIdentity, hashCanonical, resolveMediaFlow} = await import("./lib/media_flow_identity.mjs");
+  const selection = resolveMediaFlow(Object.hasOwn(plan, "flowId") ? {requestedFlowId: plan.flowId} : {});
+  if (!selection.ok) {
+    errors.push(`${selection.code}: ${selection.reason.message}`);
+    return;
+  }
+  if (selection.flowId === FLOW_IDS.LEGACY) {
+    if (hasProjectionFields) errors.push("legacy-per-slot-v1 cannot carry pool coverage projection fields");
+    return;
+  }
+  const missing = ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]
+    .filter(field => !Object.hasOwn(plan, field));
+  if (missing.length) errors.push(`pool-first coverage projection is missing ${missing.join(", ")}`);
+  if (errors.length) return;
+
+  try {
+    const {COVERAGE_PROJECTION_VERSION, loadCoverageResearchLedger, projectCoverageEntities} = await import("./lib/entity_manifest.mjs");
+    const {ledger, sourceLedger} = loadCoverageResearchLedger({root, episode: plan.episode});
+    const beatsFile = path.join(root, "scripts", String(plan.episode), "beats.json");
+    const beatsDoc = readSharedJson(beatsFile);
+    const beats = Array.isArray(beatsDoc) ? beatsDoc : beatsDoc.beats;
+    const expectedEntities = projectCoverageEntities({beats, items: plan.items, ledger});
+    const expectedProjectionHash = hashCanonical(expectedEntities);
+    if (plan.coverageProjectionVersion !== COVERAGE_PROJECTION_VERSION) errors.push("coverageProjectionVersion does not match the deterministic S09 projection contract");
+    if (plan.coverageEntitiesSha256 !== expectedProjectionHash || hashCanonical(plan.coverageEntities) !== expectedProjectionHash) errors.push("coverageEntitiesSha256 does not match the current deterministic beat/ledger projection");
+    const sourcePlan = structuredClone(plan);
+    for (const field of POOL_PROJECTION_FIELDS) delete sourcePlan[field];
+    if (plan.sourcePlanSha256 !== hashCanonical(sourcePlan)) errors.push("sourcePlanSha256 does not match the retained schema-v3 slot plan");
+    if (plan.sourceLedgerSha256 !== hashCanonical(sourceLedger)) errors.push("sourceLedgerSha256 does not match the current verified research ledgers");
+
+    const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+    if (!fs.existsSync(profileFile)) throw new Error("channel profile is required for the pool-first flow identity");
+    const profile = readSharedJson(profileFile);
+    const channelId = profile.channel_id || profile.channelId;
+    const strategyId = plan.domainStrategy || plan.strategyId;
+    if (!channelId || !strategyId) throw new Error("channel and strategy identity are required for the pool-first flow identity");
+    const profileSha256 = hashCanonical(profile);
+    const expectedIdentity = createFlowIdentity({flowId: FLOW_IDS.POOL_FIRST, episode: plan.episode, channelId, strategyId, profileSha256});
+    if (plan.flowIdentitySha256 !== expectedIdentity.flowIdentitySha256) errors.push("flowIdentitySha256 does not match the current episode/channel/strategy/profile identity");
+  } catch (error) {
+    errors.push(`coverage projection is invalid: ${error.message}`);
+  }
+}
 
 export async function validateMediaPlan({root = process.cwd(), planPath = "build/media_plan.json"} = {}) {
 const ROOT = path.resolve(root);
@@ -23,6 +73,7 @@ if (!fs.existsSync(REGISTRY)) throw new Error("provider registry missing");
 const plan = readSharedJson(PLAN);
 const registry = readSharedJson(REGISTRY);
 const errors = [];
+await validateCoverageProjection({root: ROOT, plan, errors});
 const profileFile = path.join(ROOT,"build","intelligence","channel_profile.json");
 const channelProfile = fs.existsSync(profileFile) ? readSharedJson(profileFile) : {};
 const channelStandards = loadChannelStandards(ROOT,channelProfile,{required:Boolean(channelProfile.channel_id)});
