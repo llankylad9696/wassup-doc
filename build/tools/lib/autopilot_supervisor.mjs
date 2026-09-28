@@ -172,8 +172,14 @@ const staleText = value => String(value || "").trim().toLowerCase();
 export function classifyStaleStage(stage, config) {
   if (!stage || stage.state !== "COMPLETED_STALE" || !config) return null;
   const stageConfig = config.stages?.[stage.id] || {};
-  const explicit = String(stage.staleCause || stage.staleRecovery?.cause || "").trim();
+  const rawCause = String(stage.staleCause || stage.staleRecovery?.cause || "").trim();
+  const explicit = rawCause === "media-provider-preflight-stale" ? "provider-preflight-refresh" : rawCause;
   const reason = staleText(stage.reason);
+  if (!config.invalid && (["upstream-pending", "upstream-prerequisite-invalid"].includes(explicit) ||
+      /^(?:causecode=[^;]+; )?required canonical stage s\d+ is not valid$/.test(reason))) {
+    return {id: "upstream-pending", causeCode: "upstream-pending", class: "upstream-pending", rebuildSafe: false,
+      action: "Reconcile the earliest invalid prerequisite, then resolve this stage again.", steps: [], reason: stage.reason};
+  }
   const causes = Array.isArray(stageConfig.causes) ? stageConfig.causes : [];
   const selected = explicit
     ? causes.find(candidate => candidate && typeof candidate === "object" &&
@@ -212,6 +218,16 @@ const hashBoundEvidence = (root, stage, episode) => {
   }
   return output;
 };
+
+// Bind retries to evidence, never to elapsed polling time or a fresh journal run id.
+export function staleReconciliationFingerprint({root, episode, stage, cause} = {}) {
+  const declared = [...(stage?.evidence || []), ...(stage?.event?.evidence || []).map(row => row.path)].filter(Boolean);
+  return canonicalJsonSha256({episode, stage: stage?.id, cause,
+    evidence: hashBoundEvidence(root, {...stage, evidence: [...new Set(declared)].sort()}, episode),
+    validator: stage?.validator?.fingerprint || null,
+    binding: stage?.event?.evidence || [],
+  });
+}
 
 const hasRemainingBudget = value => {
   if (value === true) return true;
@@ -5734,16 +5750,18 @@ export class AutopilotSupervisor {
     return {ok: false, reason: "cursor-refresh-before-terminal-recovery", ...refreshed};
   }
 
-  staleReconciliationAlreadyUsed({episode, stage, cause, job} = {}) {
+  staleReconciliationAlreadyUsed({episode, stage, cause, fingerprint, job} = {}) {
     const priorAttempt = job?.state?.staleReconciliation;
-    if (priorAttempt?.stage === stage && priorAttempt?.cause === cause && ["attempted", "completed"].includes(priorAttempt.status)) return true;
+    if (!fingerprint) return true;
+    if (job?.state?.staleReconciliationAttempts?.[fingerprint]) return true;
+    if (priorAttempt?.stage === stage && priorAttempt?.cause === cause && priorAttempt.fingerprint === fingerprint && ["attempted", "completed"].includes(priorAttempt.status)) return true;
     try {
       const journal = readStageJournal(this.root);
       return (journal.history || []).some(event =>
         event?.event === "auto-reconciled" &&
         String(event.episode || "").toUpperCase() === String(episode || "").toUpperCase() &&
         event.reconciledStage === stage &&
-        event.cause === cause
+        event.cause === cause && event.details?.fingerprint === fingerprint
       );
     } catch {
       // A malformed journal is already a fail-closed recovery condition. Do not risk a second
@@ -5797,13 +5815,24 @@ export class AutopilotSupervisor {
     if (!config) return null;
     const cause = classifyStaleStage(before, config);
     if (!cause) return null;
+    if (cause.class === "upstream-pending") {
+      // The resolver normally returns the earliest boundary. Re-resolve legacy cursor rows
+      // rather than dispatching a downstream producer or persisting a human-input failure.
+      const map = json(path.join(this.root, "production/EXECUTION_MAP.json"));
+      const recovery = resolveRecovery({root: this.root, episode: job.episode, map, journal: readStageJournal(this.root)});
+      const upstream = recovery.stages.find(row => row.state !== RecoveryState.COMPLETED_VALID);
+      if (upstream?.state === RecoveryState.COMPLETED_STALE && upstream.id !== before.id)
+        return this.reconcileStaleBoundary({dir, job, before: {...map.stages.find(row => row.id === upstream.id), ...upstream}, policy});
+      return {handled: true, stop: {status: "upstream-pending", stage: before.id, nextStage: upstream?.id || null, reason: cause.reason}};
+    }
+    const fingerprint = staleReconciliationFingerprint({root: this.root, episode: job.episode, stage: before, cause: cause.id});
     const stop = (classification, action = cause.action, reason = cause.reason) => ({
       handled: true,
       stop: this.staleReconciliationStop({dir, job, stage: before, classification, cause: cause.id, costClass: cause.class, action, reason}),
     });
 
-    if (this.staleReconciliationAlreadyUsed({episode: job.episode, stage: before.id, cause: cause.id, job}))
-      return stop("stale-reconciliation-repeat", "Inspect the newly changed evidence and issue a new bounded repair decision before retrying.", `stale cause ${cause.id} was already auto-reconciled once for ${before.id}`);
+    if (this.staleReconciliationAlreadyUsed({episode: job.episode, stage: before.id, cause: cause.id, fingerprint, job}))
+      return stop("stale-reconciliation-repeat", "Inspect the unchanged evidence before retrying this cause instance.", `stale cause ${cause.id} with fingerprint ${fingerprint} was already auto-reconciled for ${before.id}`);
     if (cause.class === "c")
       return stop("stale-reconciliation-human-input", cause.action, cause.reason);
     if (!["a", "b"].includes(cause.class))
@@ -5827,8 +5856,10 @@ export class AutopilotSupervisor {
     // budget but before it can publish a completion event, the next supervisor poll sees this
     // durable attempt marker and stops instead of buying the same stale cause again.
     this.persist(dir, job, {
+      staleReconciliationAttempts: {...(job.state?.staleReconciliationAttempts || {}), [fingerprint]: {stage: before.id, cause: cause.id, attemptedAt: this.timestamp()}},
       staleReconciliation: {
         status: "attempted",
+        fingerprint,
         stage: before.id,
         cause: cause.id,
         costClass: cause.class,
@@ -5853,11 +5884,11 @@ export class AutopilotSupervisor {
       }
       const afterHashes = hashBoundEvidence(this.root, before, job.episode);
       try {
-        recordAutoReconciled(this.root, {episode: job.episode, reconciledStage: before.id, cause: cause.id, costClass: cause.class, reason: before.reason, beforeHashes, afterHashes, steps: executed, supervisorRunId: this.instanceId, details: {rebuildSafe: true, workflow: "declared-stage-workflow", policy: STALENESS_CONFIG_RELATIVE}});
+        recordAutoReconciled(this.root, {episode: job.episode, reconciledStage: before.id, cause: cause.id, costClass: cause.class, reason: before.reason, beforeHashes, afterHashes, steps: executed, supervisorRunId: this.instanceId, details: {fingerprint, rebuildSafe: true, workflow: "declared-stage-workflow", policy: STALENESS_CONFIG_RELATIVE}});
       } catch (error) {
         return stop("stale-reconciliation-journal-failed", "Repair the stage journal before retrying; producer output is not trusted without a reconciliation record.", `auto-reconciled journal event could not be recorded: ${error.message}`);
       }
-      this.persist(dir, job, {staleReconciliation: {status: "completed", stage: before.id, cause: cause.id, costClass: cause.class, reason: before.reason, beforeHashes, afterHashes, completedAt: this.timestamp()}});
+      this.persist(dir, job, {staleReconciliation: {status: "completed", fingerprint, stage: before.id, cause: cause.id, costClass: cause.class, reason: before.reason, beforeHashes, afterHashes, completedAt: this.timestamp()}});
       return {handled: true, result: {ok: true, progressed: true, autoReconciled: true, staleReconciliation: {stage: before.id, cause: cause.id, costClass: cause.class, workflow: true, beforeHashes, afterHashes, steps: executed}}};
     }
     for (const declaredStep of steps) {
@@ -5895,7 +5926,7 @@ export class AutopilotSupervisor {
         afterHashes,
         steps: executed,
         supervisorRunId: this.instanceId,
-        details: {rebuildSafe: cause.rebuildSafe === true, policy: STALENESS_CONFIG_RELATIVE},
+        details: {fingerprint, rebuildSafe: cause.rebuildSafe === true, policy: STALENESS_CONFIG_RELATIVE},
       });
     } catch (error) {
       return stop("stale-reconciliation-journal-failed", "Repair the stage journal before retrying; producer output is not trusted without a reconciliation record.", `auto-reconciled journal event could not be recorded: ${error.message}`);
@@ -5903,6 +5934,7 @@ export class AutopilotSupervisor {
     this.persist(dir, job, {
       staleReconciliation: {
         status: "completed",
+        fingerprint,
         stage: before.id,
         cause: cause.id,
         costClass: cause.class,
@@ -5951,6 +5983,7 @@ export class AutopilotSupervisor {
     try {
       let job = json(path.join(dir, "job.json"));
       const state = job.state || {}, failure = state.failure || job.failure || {};
+      let adoptedRepairReady = false;
       const policyRoot = this.candidateEngineRoot || this.root;
       if (state.status === "blocked-unknown-failure-classification") {
         const currentEngineTreeHash = this.adoptedReleaseEngineTreeHash();
@@ -5981,6 +6014,10 @@ export class AutopilotSupervisor {
           ? this.candidateEngineRoot && this.candidateEngineTreeHash ? {engineTreeHash: this.candidateEngineTreeHash} : adoptedEngineRelease(this.root)
           : null;
         if (!release || release.engineTreeHash === queue.engineTreeHash || queue.failureFingerprint !== failure.repairFingerprint || (queue.shippedEngineTreeHash && release.engineTreeHash !== queue.shippedEngineTreeHash)) return false;
+        // Adoption supersedes the failed attempt's scheduling delay. The leased resume path
+        // still validates/consumes the repair retry before any provider stage can dispatch.
+        return true;
+        adoptedRepairReady = true;
       }
       if (state.status === "blocked-transient-circuit") {
         const nextProbe = Date.parse(state.failureDisposition?.nextEligibleAt || "");
@@ -5998,8 +6035,8 @@ export class AutopilotSupervisor {
           if (resolved.class !== "infrastructure" || environmentFingerprint({root: this.root, policy: loadFailurePolicy(policyRoot)}).sha256 === state.failureDisposition?.environmentFingerprint) return false;
         } catch { return false; }
       }
-      if (state.status !== "blocked-infrastructure" && job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
-      if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
+      if (!adoptedRepairReady && state.status !== "blocked-infrastructure" && job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
+      if (!adoptedRepairReady && job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
       if (job.state?.status === "failed-nonretryable") {
         const terminalFailure = job.state?.failure || job.failure || {};
         if (this.hasPublishedRevision({job,policy})) return true;

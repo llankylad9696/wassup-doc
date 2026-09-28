@@ -137,4 +137,6 @@ fi
 git -C "$channel" add -f build/gate_manifest.json
 git -C "$channel" diff --cached --quiet || git -C "$channel" commit -q -m "channel: adopt engine release ${hash:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 say "adopted ${hash:0:7} in $slug"
+say "resume audit (advisory)"
+(cd "$channel" && npm.cmd run resume:audit -- --episode "$episode") || say "resume audit reports upcoming stops; see the stage/gate rows above"
 [ "$restart" = 1 ] && start_autopilot

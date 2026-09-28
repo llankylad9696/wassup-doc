@@ -128,7 +128,7 @@ const stage = (id, reason, evidence, extra = {}) => ({id, name: id, state: "COMP
   assert.equal(classifyStaleStage(stage("S13", "stale provider batch", [], {staleCause: "shortlist-deterministic"}), loaded).class, "a", "S13 cause code selects deterministic shortlist repair");
   assert.equal(classifyStaleStage(stage("S14", "stale candidate file", [], {staleCause: "review-artifact-materialization"}), loaded).class, "b", "S14 cause code retains materialization cost semantics");
   assert.equal(classifyStaleStage(stage("S15", "stale candidate file", [], {staleCause: "independent-review"}), loaded).class, "b", "S15 cause code retains independent review semantics");
-  assert.equal(classifyStaleStage(stage("S14", "required canonical stage S13 is not valid", [], {staleCause: "upstream-prerequisite-invalid"}), loaded).class, "c", "an invalid S12-S15 predecessor blocks downstream reconciliation without provider work");
+  assert.equal(classifyStaleStage(stage("S14", "required canonical stage S13 is not valid", [], {staleCause: "upstream-prerequisite-invalid"}), loaded).class, "upstream-pending", "an invalid predecessor waits for upstream reconciliation without human input");
   fs.rmSync(root, {recursive: true, force: true});
 }
 

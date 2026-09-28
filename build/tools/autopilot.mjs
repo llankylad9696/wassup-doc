@@ -3,7 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {flagValue} from "./lib/files.mjs";
+import {flagValue, writeJson} from "./lib/files.mjs";
 import { AutopilotSupervisor, createNpmPackageLauncher, packageFailure, resolveCodexLauncher } from "./lib/autopilot_supervisor.mjs";
 import { inspectGateIntegrity } from "./lib/gate_integrity.mjs";
 import { resolveRecovery, runRecoveryController } from "./lib/recovery_resolver.mjs";
@@ -20,6 +20,7 @@ import {creativeAuthorTaskRoute} from "./lib/llm_client.mjs";
 import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
 import {acknowledgeAutopilotDrain, registerAutopilotWatcher, removeAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
+import {buildResumeAudit, formatResumeAudit} from "./resume_audit.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
@@ -333,6 +334,43 @@ export function watchDelayFor(result,{nowMs=Date.now()}={}) {
 // exit the process, so every self-healable failure needed a manual restart (2026-09-26); they now poll slowly.
 export const WATCH_STOP_STATUSES=["relinquished", "drain-requested"];
 export const WATCH_SLOW_STATUSES=["repair-required","blocked-engine-defect-repair-pending","failed-nonretryable","terminal-repair-ineligible","watch-error"];
+
+export function recordWatcherResumeAudit(root, {audit = buildResumeAudit, log = console.log} = {}) {
+  let report;
+  try {report = audit({root});}
+  catch {report = {schemaVersion: 1, status: "audit-error", checkedAt: new Date().toISOString(), stages: [], gates: [], humanStops: 1, exitCode: 1};}
+  try {writeJson(path.join(root, "build/runtime/resume_audit.json"), report);}
+  catch {report = {...report, status: "audit-record-failed", exitCode: 1};}
+  log(formatResumeAudit(report));
+  return report;
+}
+
+// A validated adoption wakes a sleeping watcher; normal claim/lease and repair gates still
+// determine eligibility. The marker itself never authorizes a retry.
+export function createAdoptionWakeup({root, wake, watchFile = fs.watchFile, unwatchFile = fs.unwatchFile} = {}) {
+  const file = path.join(root, "build/runtime/engine_release_adoption.json");
+  let identity = fileHash(file);
+  const changed = () => {
+    const next = fileHash(file);
+    if (!next || next === identity) return;
+    identity = next;
+    wake();
+  };
+  watchFile(file, {interval: 250, persistent: false}, changed);
+  return () => unwatchFile(file, changed);
+}
+
+export function runWatcherPass({supervisor, run = runAutopilotWithPreflight, repair = runAutomaticRepairPass, options = {dryRun: false, relinquishOnEngineNotReady: true}} = {}) {
+  // Re-admit an adopted repair before considering another repair lane, including at startup.
+  let result = run({supervisor, options});
+  if (WATCH_SLOW_STATUSES.includes(result?.status)) {
+    const repaired = repair({root: supervisor.root});
+    if (repaired.status !== "idle") {
+      result = {...run({supervisor, options}), automaticRepair: repaired};
+    }
+  }
+  return result;
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>flagValue(args,name,null);
   if(args.includes("--stop")){
@@ -346,21 +384,38 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxPhases:value("--max-phases")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
   if(watch){registerAutopilotWatcher(root);process.on("exit",()=>removeAutopilotWatcher(root));}
-  let drainPollTimer=null,scheduleTimer=null;
+  let drainPollTimer=null,scheduleTimer=null,stopAdoptionWakeup=null;
   const finishIfDrained=()=>{
     const status=acknowledgeAutopilotDrain(root);
     if(!status)return false;
     console.log(JSON.stringify(status));
     if(drainPollTimer)clearInterval(drainPollTimer);
     if(scheduleTimer)clearTimeout(scheduleTimer);
+    stopAdoptionWakeup?.();
     removeAutopilotWatcher(root);
     process.exit(0);
   };
   // An unexpected exception in one pass must never kill the unattended watcher; it is logged and retried slowly.
   let initialResult;
   if(watch){drainPollTimer=setInterval(finishIfDrained,250);if(finishIfDrained())process.exit(0);try{const sweep=runStaleStateSweep({root,deep:true,phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}}
-  if(!initialResult) do { try{initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
-  if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>{scheduleTimer=setTimeout(()=>{let result;try{maybeRunDailyMaintenance(root);if(WATCH_SLOW_STATUSES.includes(initialResult?.status)){const repair=runAutomaticRepairPass({root});if(repair.status!=="idle")console.log(JSON.stringify({automaticRepair:repair}));}result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error?.stack||error?.message||String(error));result={status:"watch-error",error:String(error?.message||error)};}if(finishIfDrained())return;if(WATCH_STOP_STATUSES.includes(result?.status))return;initialResult=result;schedule(watchDelayFor(result));},delay);}; schedule(watchDelayFor(initialResult)); }
+  if(watch)recordWatcherResumeAudit(root);
+  if(!initialResult) do { try{initialResult=watch&&!dryRun?runWatcherPass({supervisor}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+  if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)) {
+    const schedule=(delay=15000)=>{
+      if(scheduleTimer)clearTimeout(scheduleTimer);
+      scheduleTimer=setTimeout(()=>{
+        let result;
+        try {maybeRunDailyMaintenance(root);result=runWatcherPass({supervisor});console.log(JSON.stringify(result));}
+        catch(error){console.error(error?.stack||error?.message||String(error));result={status:"watch-error",error:String(error?.message||error)};}
+        if(finishIfDrained())return;
+        if(WATCH_STOP_STATUSES.includes(result?.status)){stopAdoptionWakeup?.();return;}
+        initialResult=result;schedule(watchDelayFor(result));
+      },delay);
+    };
+    stopAdoptionWakeup=createAdoptionWakeup({root,wake:()=>{supervisor._engineTreeHash=undefined;recordWatcherResumeAudit(root);schedule(0);}});
+    process.on("exit",()=>stopAdoptionWakeup?.());
+    schedule(watchDelayFor(initialResult));
+  }
   }
   }
 }

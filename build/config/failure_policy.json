@@ -937,6 +937,10 @@
   },
   "auditExclusions": [
     {
+      "path": "build/tools/resume_audit.mjs",
+      "reason": "read-only recovery and failure consumer; audit decisions do not emit job failure classifications"
+    },
+    {
       "path": "build/tools/autopilot_status.mjs",
       "reason": "read-only failure consumer; unknown values are surfaced fail-closed"
     },

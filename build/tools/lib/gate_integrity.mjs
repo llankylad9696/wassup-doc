@@ -141,6 +141,9 @@ export const GATE_FILES_HARDCODED = [
   // not a producer: changing it must fail closed until the user establishes a new baseline.
   "build/tools/lib/recovery_resolver.mjs",
   "build/tools/resume_episode.mjs",
+  "build/tools/resume_audit.mjs",
+  "build/tools/test_resume_anytime.mjs",
+  "build/tools/test_resume_anytime_w156.mjs",
   "build/tools/test_recovery_resume.mjs",
   // Phase 3.4 persistent job plane: this is executable authority over intake, leasing,
   // episode reservation, and outer-agent dispatch. It must fail closed on any change.

@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
-import {flagValue,renameWithRetry} from "./lib/files.mjs";
+import {flagValue,renameWithRetry,writeJson} from "./lib/files.mjs";
 import { GATE_FILES_HARDCODED, hashGateFiles, pinGateManifest, resolveGateAuthority, verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
 import {computeEngineTreeHash, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {readReleaseEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, verifyProtectedCriticalSuite} from "./protected_validation_evidence.mjs";
@@ -67,16 +67,19 @@ if (argv.includes("--adopt-release")) {
     const manifestPath = path.join(ROOT, "build", "gate_manifest.json");
     const prior = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
     const driftedProtected = GATE_FILES_HARDCODED.filter(relative => (prior?.files || {})[relative] !== gateHashes[relative]);
+    const recordAdoption = () => writeJson(path.join(ROOT, "build/runtime/engine_release_adoption.json"), {schemaVersion: 1, engineTreeHash, sourceCommit: evidence.sourceCommit, episode, adoptedAt: new Date().toISOString()});
     if (!driftedProtected.length) {
       finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
         outputSummary: `released engine ${engineTreeHash} validated; protected critical suite independently passed; no protected gate drift required a re-pin`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: gateAuthority.delegation.delegationId}});
       console.log(`release ${engineTreeHash} verified for ${episode}; protected gate baseline already matches, no re-pin needed`);
+      recordAdoption();
       process.exit(0);
     }
     const doc = pinGateManifest({reason: `Adopt released engine ${engineTreeHash.slice(0, 16)} after content-addressed validation.`, reapprove: true, validationEvidence: evidence, episode});
     finishInvocation({tool: "production_mode.mjs --adopt-release", args: argv, exitCode: 0,
       outputSummary: `released engine ${engineTreeHash} re-pinned ${driftedProtected.length} protected gate files after protected critical suite replay`, metadata: {episode, engineTreeHash, criticalSuite, sourceCommit: evidence.sourceCommit, pinnedBy: "agent", authority: "delegated-by-user", delegationId: doc.delegationId, affectedProtectedFiles: driftedProtected}});
     console.log(`release ${engineTreeHash} adopted; ${driftedProtected.length} protected file(s) re-pinned with active delegated attribution`);
+    recordAdoption();
     process.exit(0);
   } catch (error) {
     console.error(`REFUSED: ${error.message}`);

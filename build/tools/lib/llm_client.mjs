@@ -469,13 +469,14 @@ export function appendSpendLedger(root, entry) {
 }
 
 // Unreleased reservations for one episode/task (the creative-call ceiling's own count).
-export function creativeCallsUsed(root, {episode, taskName} = {}) {
+export function creativeCallsUsed(root, {episode, taskName, readOnly = false} = {}) {
   const key = String(episode || "").trim().toUpperCase(), task = String(taskName || "").trim();
-  return withSpendLedgerLock(root, () => {
+  const inspect = () => {
     const entries = readSpendEntriesLocked(root);
     const released = new Set(entries.filter(row => row?.creativeCallRelease === true).map(row => row.reservationId));
     return entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task && !released.has(row.reservationId)).length;
-  });
+  };
+  return readOnly ? inspect() : withSpendLedgerLock(root, inspect);
 }
 
 export function releaseCreativeCall(root, reservationId, reason) {
@@ -510,8 +511,8 @@ export function reserveCreativeCall(root, {episode, taskName, maxCalls, provider
  *  have no rate for them. Entries written before 2026-08-07 carry no `priced` field at all; those
  *  are legacy-unknown rather than known-unpriced and are not counted here, so historical records do
  *  not generate a warning nobody can act on. */
-export function episodeSpendTotal(root, episode) {
-  const mine = withSpendLedgerLock(root, () => readSpendEntriesLocked(root)).filter(e => e.episode === episode);
+export function episodeSpendTotal(root, episode, {readOnly = false} = {}) {
+  const mine = (readOnly ? readSpendEntriesLocked(root) : withSpendLedgerLock(root, () => readSpendEntriesLocked(root))).filter(e => e.episode === episode);
   // A failed reservation/rate-limit prediction can be ledgered as priced:false before a
   // provider accepts any body.  Such receipts have no token usage and therefore do not create
   // an unknown-cost lower bound; counting them made every later call repeat a misleading warning.

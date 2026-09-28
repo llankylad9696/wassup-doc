@@ -1,6 +1,20 @@
 {
   "schemaVersion": 1,
-  "description": "Cause-scoped stale-stage reconciliation. Class a is deterministic/provider-free; class b may need paid provider work; class c needs human input.",
+  "description": "Evidence-instance stale reconciliation. Class a is zero-cost refresh; class b may need paid work; class c needs human input; upstream-pending re-resolves after its prerequisite.",
+  "timeBoundInputs": [
+    {"id": "provider-preflight-refresh", "stages": ["S08"], "class": "a", "owner": "media_preflight_freshness.mjs", "action": "media:preflight:s08", "completedStageValidator": true},
+    {"id": "capability-lease-refresh", "stages": ["S03"], "class": "a", "owner": "capability_lease.mjs", "action": "startup re-probes expired dependency leases", "completedStageValidator": false},
+    {"id": "provider-health-refresh", "stages": ["S03", "S08"], "class": "a", "owner": "maintenance.mjs", "action": "startup refreshes provider documentation and model health", "completedStageValidator": false},
+    {"id": "provider-quota-window", "stages": ["S05", "S06", "S09", "S12", "S15", "S17", "S19", "S20", "S21", "S27"], "class": "a", "owner": "provider_rate_limits.mjs", "action": "re-evaluate eligibility at the recorded reset without spending or invalidating completed output", "completedStageValidator": false},
+    {"id": "image-route-health-window", "stages": ["S17", "S28"], "class": "a", "owner": "generated_image_route_policy.mjs", "action": "re-evaluate route availability after the thirty-minute failure window", "completedStageValidator": false},
+    {"id": "response-cache-expiry", "stages": ["S06", "S09", "S15", "S21", "S27"], "class": "b", "owner": "llm_client.mjs", "action": "cache expiry affects new authorized calls only; completed stage evidence does not expire", "completedStageValidator": false},
+    {"id": "review-route-qualification-expiry", "stages": ["S15", "S27"], "class": "b", "owner": "review_gateway_qualification.mjs", "action": "qualify new dispatches under the existing bounded provider authorization; never expire completed reviews", "completedStageValidator": false},
+    {"id": "provider-search-cache-expiry", "stages": ["S12"], "class": "a", "owner": "provider_clients.mjs", "action": "re-fetch search metadata only when an authorized acquisition needs it; completed batches remain valid", "completedStageValidator": false},
+    {"id": "acquisition-proof-expiry", "stages": ["S12", "S14", "S23"], "class": "a", "owner": "acquisition_proof.mjs", "action": "issue a fresh scoped proof from current validated inputs before a new acquisition; do not reuse an expired grant", "completedStageValidator": false},
+    {"id": "rights-freshness-recheck", "stages": ["S10", "S12"], "class": "a", "owner": "media_library_contract.mjs", "action": "recheck current rights metadata before reuse; expired rights remain a policy stop and cannot be extended by a refresh", "completedStageValidator": false},
+    {"id": "registry-maintenance-window", "stages": ["S03", "S23"], "class": "a", "owner": "hyperframes_registry_watch.mjs", "action": "refresh observational catalog evidence through maintenance; new treatment adoption remains separately governed", "completedStageValidator": false},
+    {"id": "dispatch-reservation-expiry", "stages": ["S15", "S25"], "class": "a", "owner": "handoff_guard.mjs", "action": "reconcile owner and issue the next scoped dispatch through the supervisor; completed output does not expire", "completedStageValidator": false}
+  ],
   "default": {
     "class": "c",
     "action": "Inspect the current stage evidence and provide the missing human decision or approved repair scope.",
@@ -252,7 +266,7 @@
           "id": "upstream-prerequisite-invalid",
           "causeCode": "upstream-prerequisite-invalid",
           "match": [],
-          "class": "c",
+          "class": "upstream-pending",
           "rebuildSafe": false,
           "action": "Resolve the named required predecessor before reconciling this stage.",
           "steps": []
@@ -280,7 +294,7 @@
           "id": "upstream-prerequisite-invalid",
           "causeCode": "upstream-prerequisite-invalid",
           "match": [],
-          "class": "c",
+          "class": "upstream-pending",
           "rebuildSafe": false,
           "action": "Resolve the named required predecessor before reconciling this stage.",
           "steps": []
@@ -315,7 +329,7 @@
           "id": "upstream-prerequisite-invalid",
           "causeCode": "upstream-prerequisite-invalid",
           "match": [],
-          "class": "c",
+          "class": "upstream-pending",
           "rebuildSafe": false,
           "action": "Resolve the named required predecessor before reconciling this stage.",
           "steps": []
@@ -354,7 +368,7 @@
           "id": "upstream-prerequisite-invalid",
           "causeCode": "upstream-prerequisite-invalid",
           "match": [],
-          "class": "c",
+          "class": "upstream-pending",
           "rebuildSafe": false,
           "action": "Resolve the named required predecessor before reconciling this stage.",
           "steps": []

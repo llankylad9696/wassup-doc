@@ -271,6 +271,7 @@ assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suit
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
 const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","engine:run","engine:release","test:engine","test:affected","test:rule-registry","test:release-train","test:stage-timing","resume","credentials","credentials:status","skills:check","maintenance:daily","stale-state:sweep","stale-state:report","test:stale-state","voices","lint:architecture"]);
+allowedDirect.add("resume:audit"); // Read-only diagnostics must not create a stage-journal invocation.
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 // Defect 011 architecture contract: every persistent-supervisor stage in the real

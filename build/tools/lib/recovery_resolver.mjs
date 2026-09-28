@@ -421,7 +421,7 @@ function mediaProviderPreflightValidator(root, episode) {
     const freshness = inspectMediaPreflightFreshness({root, episode});
     return freshness.ok
       ? {ok: true, reason: "S08 provider stamp, episode, provider configuration, live coverage, and TTL validate", fingerprint: freshness.fingerprint}
-      : {ok: false, reason: `S08 provider preflight is stale: ${freshness.failures.join(", ")}`, failures: freshness.failures, fingerprint: freshness.fingerprint};
+      : {ok: false, causeCode: "provider-preflight-refresh", reason: `S08 provider preflight is stale: ${freshness.failures.join(", ")}`, failures: freshness.failures, fingerprint: freshness.fingerprint, expiryWindow: {at: freshness.stamp?.at || null, expiresAt: freshness.stamp?.expiresAt || null}};
   } catch (error) {
     return {ok: false, reason: `S08 provider preflight could not be validated: ${error.message}`};
   }
@@ -782,7 +782,7 @@ export function resolveRecovery({
             : binding.reason;
       } else {
         state = RecoveryState.COMPLETED_STALE;
-        staleCause = binding.causeCode || ({S12: "candidate-source-refresh", S13: "shortlist-deterministic", S14: "review-artifact-materialization", S15: "independent-review"})[stage.id] || null;
+        staleCause = validator?.causeCode || binding.causeCode || ({S12: "candidate-source-refresh", S13: "shortlist-deterministic", S14: "review-artifact-materialization", S15: "independent-review"})[stage.id] || null;
         reason = [
           binding.ok ? null : binding.reason,
           validator && !validator.ok ? validator.reason : null,
@@ -975,9 +975,9 @@ export function resolveRecovery({
         );
       if (unmet) {
         row.state = RecoveryState.COMPLETED_STALE;
-        const predecessorCause = ["S12", "S13", "S14", "S15"].includes(row.id) ? "upstream-prerequisite-invalid" : null;
-        row.staleCause = predecessorCause;
-        row.reason = `${predecessorCause ? `causeCode=${predecessorCause}; ` : ""}required canonical stage ${unmet} is not valid`;
+        row.staleCause = "upstream-pending";
+        row.upstreamStage = unmet;
+        row.reason = `causeCode=upstream-pending; required canonical stage ${unmet} is not valid`;
       }
     }
   // Recovery is an ordered frontier, not a search from the last valid row.
@@ -1053,6 +1053,15 @@ export function resolveRecovery({
       };
       episodeEvidenceValid = true;
     }
+  }
+  // Terminal projections preserve content identities, but cannot extend a provider health
+  // window. Refresh this prerequisite before re-entering the preserved consumer boundary.
+  const expiredPreflightIndex = rows.findIndex(row => row.id === "S08" && row.state === RecoveryState.COMPLETED_STALE &&
+    (row.validator?.ok === false || row.staleCause === "media-provider-preflight-stale"));
+  if (expiredPreflightIndex >= 0 && first && rows.findIndex(row => row.id === first.id) > expiredPreflightIndex) {
+    first = rows[expiredPreflightIndex];
+    last = rows[expiredPreflightIndex - 1] || null;
+    episodeEvidenceValid = Boolean(last);
   }
   return {
     episode,
