@@ -1,0 +1,5 @@
+Implemented the W106 advisory schema, author, verifier, and pool-first S13/S15 handling. Added the legacy regression test and registered the tools, tests, and rule in [gate integrity](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W106/build/tools/lib/gate_integrity.mjs>), [affected tests](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W106/build/config/affected_tests.json>), and [rule registry](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W106/build/config/rule_registry.json>). The frozen W101 files remain unchanged, and pool-first remains unselectable.
+
+The regression test matches pre-W106 S13–S15 baseline hashes and confirms legacy artifacts, fingerprints, and journal bindings are unchanged when advisory input is present.
+
+**Checks passed:** W106 acceptance test, `node --check` on changed JavaScript, JSON parsing, `git diff --check`, and `npm.cmd run test:affected -- --base HEAD` (18 tests, including architecture, rule registry, and execution blueprint checks). No commit or gate re-pin; the pre-existing control-packet edit was left untouched.
