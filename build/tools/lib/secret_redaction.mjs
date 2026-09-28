@@ -30,7 +30,9 @@ function redactWithKnownValues(value, secrets) {
   for (const secret of secrets) output = output.split(secret).join("[REDACTED]");
   return output
     .replace(/((?:api[_-]?key|access[_-]?token|authorization|bearer|cookie|password|secret)\s*[=:]\s*)([^\s,;]+)/gi, "$1[REDACTED]")
-    .replace(/\b(?:sk|key|token|secret)[_-][A-Za-z0-9._~-]{12,}\b/gi, "[REDACTED]");
+    // Not inside a slug/path word ("enter-key-notebook-453795" in a Pixabay page URL was redacted, 2026-09-28, and
+    // the written S12 batch failed its own hash): a generic token must not continue a word, path or slug.
+    .replace(/(?<![A-Za-z0-9._~\/-])(?:sk|key|token|secret)[_-][A-Za-z0-9._~-]{12,}\b/gi, "[REDACTED]");
 }
 
 export function redactSecretText(value, {env = process.env, root = process.cwd()} = {}) {

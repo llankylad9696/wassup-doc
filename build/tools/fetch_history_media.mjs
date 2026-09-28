@@ -8,6 +8,7 @@ import sharp from "sharp";
 import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp, flagValue, renameWithRetry} from "./lib/files.mjs";
+import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
 import {asEngineDefect,assertBatchHash,isProviderMaterializationError,mergeS14Annotations,ProviderMaterializationError,restoreS14ProgressAnnotations,writeCandidateBatchAtomic} from "./lib/candidate_batch_integrity.mjs";
 import {download, redactSensitiveText, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
@@ -1301,7 +1302,9 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     writeJson(progressFile,{schemaVersion:1,status:"failed-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,failures:hardFailures,failureEvidence:path.relative(ROOT,path.join(REVIEW,"candidate_failure.json")),failedAt:timestamp()});
     throw new Error(`${hardFailures} provider/item failure(s). No usable candidate batch was committed; fix the failed provider or plan and rerun.`);
   }
-  sheet.batchHash = computeBatchHash(sheet);
+  // Seal exactly what is persisted: writeJson redacts secret-looking strings, so hashing the unredacted sheet made
+  // the written batch fail its own hash whenever a URL slug looked like a key (Video 1 S12, 2026-09-28).
+  sheet.batchHash = computeBatchHash(redactPersistedSecrets(sheet));
   // Reused records are byte-identical to their prior batch's content, so any reviewEvidence they
   // already earned (strips/waveforms/previews already materialized and reviewed) remains valid --
   // stamp its batchHash forward to the new batch so materializeStrips's cache check (which compares
@@ -1449,7 +1452,7 @@ async function buildPoolCandidates() {
   }
 
   publishCompletePoolBatch(result, batch => {
-    batch.batchHash = computeBatchHash(batch);
+    batch.batchHash = computeBatchHash(redactPersistedSecrets(batch));
     writeJson(candidatesFile, batch);
     writeJson(path.join(REVIEW, "candidate_identity.json"), candidateBatchSemanticBinding(batch));
   });
