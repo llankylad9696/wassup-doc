@@ -177,10 +177,10 @@ export function openStageJournalLock(lock,{timeoutMs=60000,timeoutMessage="stage
   return fd;
 }
 export function mutateStageJournal(root,fn) { return mutate(root,fn); }
-function mutate(root,fn) {
+function mutate(root,fn,{lockTimeoutMs=60000}={}) {
   const build=path.join(root,"build"),file=path.join(build,"stage_journal.json"),lock=`${file}.lock`;
   fs.mkdirSync(build,{recursive:true});
-  const fd=openStageJournalLock(lock);
+  const fd=openStageJournalLock(lock,{timeoutMs:lockTimeoutMs});
   try {
     fs.writeSync(fd, JSON.stringify({kind:"stage-journal",pid:process.pid,acquiredAt:new Date().toISOString()}));
     fs.fsyncSync(fd);
@@ -332,7 +332,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
   for (const closed of closedTimingRuns) recordStageRunTerminal(root,{episode:closed.active.episode,stage:closed.active.details?.timingStageId || closed.active.stage,tool:closed.active.details?.timingTool || closed.active.stage,runId:closed.active.runId,startedAt:closed.active.startedAt,endedAt:closed.endedAt,status:closed.status,cause:closed.cause});
   recordStageRunStart(root,{episode:base.episode,stage:timingStage,tool:timingTool,runId,startedAt:base.startedAt});
   let finished=false;
-  const update=(status,payload={}, {recordHistory=true}={})=>{
+  const update=(status,payload={}, {recordHistory=true,lockTimeoutMs=60000}={})=>{
     let timingTerminal=null;
     const journal=mutate(root,journal=>{
       const current=journal.active?.[runId] || base;
@@ -348,7 +348,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       else journal.active[runId]=event;
       if (recordHistory && ["completed","failed","interrupted","parked","superseded"].includes(status)) timingTerminal={episode:event.episode,stage:event.details?.timingStageId || event.stage,tool:event.details?.timingTool || event.stage,runId:event.runId,startedAt:event.startedAt,endedAt:event.updatedAt,status,cause:payload.cause || (status === "failed" ? "stage-failed" : status === "interrupted" ? "stage-interrupted" : status === "parked" ? "human-review-required" : "stage-superseded")};
       return journal;
-    });
+    },{lockTimeoutMs});
     if (timingTerminal) recordStageRunTerminal(root,timingTerminal);
     return journal;
   };
@@ -356,7 +356,13 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
     runId,
     heartbeat(note="") {
       if (finished) return;
-      const journal=update("running",note ? {note:String(note)} : {},{recordHistory:false}), current=journal.active?.[runId];
+      // Best-effort liveness only: one short, non-starving lock attempt. A 60 s busy-wait here froze the stage
+      // wrapper's event loop (it stopped draining the child's stdout while the child held the journal lock), and the
+      // resulting timeout killed Video 1 S13 (2026-09-29). A skipped heartbeat is harmless; the next one catches up.
+      let journal;
+      try { journal=update("running",note ? {note:String(note)} : {},{recordHistory:false,lockTimeoutMs:250}); }
+      catch (error) { if (/lock timeout/.test(String(error?.message))) return; throw error; }
+      const current=journal.active?.[runId];
       if (current) recordActiveStageBudgetExceeded(root,{episode:current.episode,stage:current.details?.timingStageId || current.stage,tool:current.details?.timingTool || current.stage,runId,startedAt:current.startedAt,at:current.updatedAt});
     },
     complete({evidence=[],next:nextOverride="",summary="",details:more={}}={}) {

@@ -51,3 +51,15 @@ test("channel runtime sync shares the bounded journal lock instead of refusing o
   fs.closeSync(fd); fs.rmSync(lock, {force: true});
   await new Promise(resolve => releaser.once("exit", resolve));
 });
+
+test("a heartbeat never blocks or throws on a held journal lock (S13 was killed by a 60 s heartbeat wait)", async () => {
+  const {beginStage} = await import("../../build/tools/lib/stage_journal.mjs");
+  const root = fixture(), lock = path.join(root, "build", "stage_journal.json.lock");
+  const tracker = beginStage("fixture-heartbeat", {root, episode: "", next: "fixture", command: ["node", "fixture"]});
+  fs.writeFileSync(lock, JSON.stringify({kind: "stage-journal", pid: process.pid, acquiredAt: new Date().toISOString()}));
+  const started = Date.now();
+  assert.doesNotThrow(() => tracker.heartbeat("held lock"));
+  assert.ok(Date.now() - started < 5000, "the heartbeat gives up quickly instead of freezing the wrapper");
+  fs.rmSync(lock, {force: true});
+  tracker.complete({summary: "fixture"});
+});
