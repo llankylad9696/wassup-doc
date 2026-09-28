@@ -122,7 +122,10 @@ function readIndexSnapshot() {
   try { raw = JSON.parse(fs.readFileSync(INDEX_FILE, "utf8")); }
   catch { throw new Error("media library index is malformed"); }
   if (raw.schemaVersion === MEDIA_LIBRARY_INDEX_SCHEMA_VERSION) return {...readV3Pointer(raw), rawSha256: pointerRawSha256()};
-  if (raw.schemaVersion === 2 && Array.isArray(raw.entries)) {
+  // An empty schema-1 index (channels created before W103, e.g. titanic-works 2026-09-25) is an empty library, not a
+  // corrupt one: S12 died on it after W103 shipped (2026-09-28). Non-empty schema-1 indexes still fail closed.
+  const emptyV1 = raw.schemaVersion === 1 && Array.isArray(raw.entries) && raw.entries.length === 0;
+  if ((raw.schemaVersion === 2 || emptyV1) && Array.isArray(raw.entries)) {
     return {...raw, entries: raw.entries, revision: 0, channelId: libraryChannelId(CANONICAL_ROOT), rawSha256: pointerRawSha256(), legacy: true};
   }
   throw new Error("media library index schema is unsupported");

@@ -216,4 +216,22 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
   }
 });
 
+test("an empty schema-1 media library index from a pre-W103 channel reads as an empty library", async () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-v1-"));
+  const oldCwd = process.cwd();
+  try {
+    setupRoot(temp);
+    fs.mkdirSync(path.join(temp, "build", "media_library"), {recursive: true});
+    fs.writeFileSync(path.join(temp, "build", "media_library", "index.json"), JSON.stringify({schemaVersion: 1, entries: []}, null, 2));
+    process.chdir(temp);
+    const library = await import(`${new URL("../../build/tools/media_library.mjs", import.meta.url).href}?v1-test=${crypto.randomUUID()}`);
+    assert.deepEqual(library.findMatches({tags: ["hoover dam"], mediaType: "video"}), []);
+    fs.writeFileSync(path.join(temp, "build", "media_library", "index.json"), JSON.stringify({schemaVersion: 1, entries: [{id: "x"}]}));
+    assert.throws(() => library.findMatches({tags: ["hoover dam"], mediaType: "video"}), /schema is unsupported/);
+  } finally {
+    process.chdir(oldCwd);
+    fs.rmSync(temp, {recursive: true, force: true});
+  }
+});
+
 export const assertMetadataLibraryRightsContract = true;
