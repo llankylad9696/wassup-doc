@@ -1,28 +1,42 @@
 #!/usr/bin/env node
-// Keep .codex/control-packet.json's identity equal to the live HEAD (AGENTS.md §2 requires
-// current_revision_sha === git rev-parse HEAD before any execution). A committed packet can never
-// name the commit that contains it, so the director keeps the packet's identity current in the
-// working tree: this runs from the git post-commit hook (plan/tools/install_hooks.sh) and on demand.
-// Identity only — work orders, decisions and evidence are never touched here.
+// Keep HEAD-tracking identity in an ignored runtime sidecar. The tracked packet contains governance only.
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import {execFileSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
+import {CONTROL_PACKET_PATH, CONTROL_PACKET_RUNTIME_PATH} from "../../build/tools/lib/control_packet.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const file = path.join(root, ".codex", "control-packet.json");
-if (!fs.existsSync(file)) process.exit(0);
-// Only the engine checkout (branch codex/astra) carries the live control packet; channel projects and
-// isolated worktrees share these git hooks but must not get a dirty packet (channel_sync needs a clean tree).
-const branch = execFileSync("git", ["-C", root, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
-if (branch !== (process.env.PACKET_SYNC_BRANCH || "codex/astra")) process.exit(0);
-const head = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-const packet = JSON.parse(fs.readFileSync(file, "utf8"));
-if (packet.current_revision_sha === head) process.exit(0);
-packet.current_revision_sha = head;
-packet.updated_at = new Date().toISOString();
-if (packet.next_action && typeof packet.next_action === "object") packet.next_action.exact_head = head;
-const tmp = `${file}.${process.pid}.tmp`;
-fs.writeFileSync(tmp, `${JSON.stringify(packet, null, 2)}\n`);
-fs.renameSync(tmp, file);
-if (!process.argv.includes("--quiet")) console.log(`control packet identity -> ${head.slice(0, 7)}`);
+function git(root, args) {
+  return execFileSync("git", ["-C", root, ...args], {encoding: "utf8", windowsHide: true}).trim();
+}
+
+function writeAtomic(file, value) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, {flag: "wx"});
+  fs.renameSync(temp, file);
+}
+
+export function syncPacketIdentity(root) {
+  const base = path.resolve(root);
+  const packetPath = path.join(base, CONTROL_PACKET_PATH);
+  if (!fs.existsSync(packetPath)) return {updated: false, reason: "packet-missing"};
+  const branch = git(base, ["rev-parse", "--abbrev-ref", "HEAD"]);
+  if (branch !== (process.env.PACKET_SYNC_BRANCH || "codex/astra")) return {updated: false, reason: "not-engine-branch"};
+  const head = git(base, ["rev-parse", "HEAD"]);
+  const runtimePath = path.join(base, CONTROL_PACKET_RUNTIME_PATH);
+  let current = null;
+  try { current = JSON.parse(fs.readFileSync(runtimePath, "utf8")); } catch {}
+  if (current?.schemaVersion === 1 && current.current_revision_sha === head && current.next_action?.exact_head === head && Number.isFinite(Date.parse(current.updated_at || ""))) return {updated: false, head};
+  const runtime = {schemaVersion: 1, current_revision_sha: head, updated_at: new Date().toISOString(), next_action: {exact_head: head}};
+  writeAtomic(runtimePath, runtime);
+  if (!process.argv.includes("--quiet")) console.log(`control packet runtime identity -> ${head.slice(0, 7)}`);
+  return {updated: true, head, runtimePath: CONTROL_PACKET_RUNTIME_PATH};
+}
+
+const thisFile = fileURLToPath(import.meta.url);
+if (process.argv[1] && path.resolve(process.argv[1]) === thisFile) {
+  const rootIndex = process.argv.indexOf("--root");
+  const root = rootIndex >= 0 ? path.resolve(process.argv[rootIndex + 1] || ".") : path.resolve(path.dirname(thisFile), "../..");
+  syncPacketIdentity(root);
+}

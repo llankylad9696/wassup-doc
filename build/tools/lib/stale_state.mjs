@@ -1,13 +1,18 @@
 import crypto from "node:crypto";
+import {execFileSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {globPathMatches, loadEngineTreePolicy} from "./engine_tree.mjs";
 import {purgeTerminalEpisodeMedia} from "./episode_media_retention.mjs";
+import {readControlPacket} from "./control_packet.mjs";
 
 const REGISTRY = [
   {id: "stage-journal-lock", paths: ["build/stage_journal.json.lock"], proof: "recorded owner PID is dead and lock is at least 30 seconds old; a legacy empty lock is at least 120 seconds old", action: "remove"},
   {id: "owned-runtime-lock", patterns: ["build/*.lock", "build/runtime/*.lock", "build/runtime/**/*.lock", "build/analytics/*.lock", "build/analytics/**/*.lock", "production/jobs/**/*.lock"], proof: "lock has a valid owner PID, PID is definitively dead, and lock is at least 30 seconds old", action: "remove"},
+  {id: "orphan-json-temp", patterns: ["*.json.*.tmp", "**/*.json.*.tmp"], proof: "the PID recorded in the exact .json.<pid>.tmp suffix is definitively dead", action: "remove"},
   {id: "atomic-temp", patterns: ["build/**/*.tmp", "production/jobs/**/*.tmp", ".tmp/**/*.tmp", ".codex/**/*.tmp", "research/**/*.tmp"], proof: "atomic-temp filename records a PID that is definitively dead and file is at least 10 minutes old", action: "remove"},
+  {id: "python-bytecode-cache", paths: ["__pycache__"], patterns: ["**/__pycache__", "**/__pycache__/**"], proof: "directory is exactly a Python bytecode cache and contains no reparse points", action: "remove"},
+  {id: "junk-root-file", paths: ["{}", "debug.log"], patterns: ["*"], proof: "root-level untracked file is zero bytes or has a known scratch name", action: "archive"},
   {id: "codex-quota-marker", paths: [".tmp/codex_quota_exhausted_until"], proof: "valid eligibility timestamp is in the past; malformed legacy marker is at least 24 hours old", action: "remove-or-archive"},
   {id: "capability-cache", patterns: ["build/runtime/maintenance/*_lease.json"], proof: "schema-v1 lease expiry is in the past", action: "remove"},
   {id: "spent-workflow-retry-marker", patterns: ["production/jobs/**/job.json"], proof: "clear creative/adopted retry markers only when every matching successor is terminal; retain input-change retry authority until its exact stage outcome is committed", action: "clear-field-or-retain"},
@@ -19,6 +24,7 @@ const REGISTRY = [
   {id: "reasoning-run-evidence", patterns: ["production/jobs/**/reasoning-runs/**"], proof: "worker task/result sidecars are evidence; incomplete runs require work-order reconciliation", action: "retain"},
   {id: "service-lifecycle-lease", paths: ["build/runtime/omniroute_lease.json"], proof: "service lifecycle owns expiry and stop decisions", action: "retain"},
   {id: "pending-transaction", patterns: ["build/*.pending.json", "build/**/*.pending.json", ".codex/*.pending.json", ".codex/**/*.pending.json", "research/*.pending.json", "research/**/*.pending.json"], proof: "pending transactions are owned by their canonical resolver/writer", action: "retain"},
+  {id: "codex-unreferenced-evidence", patterns: [".codex/**"], proof: "untracked Codex evidence is not referenced by the governance packet or runtime identity sidecar", action: "archive"},
 ];
 
 export const STALE_STATE_REGISTRY = Object.freeze(REGISTRY.map(row => Object.freeze({...row, paths: Object.freeze([...(row.paths || [])]), patterns: Object.freeze([...(row.patterns || [])])})));
@@ -55,6 +61,14 @@ function safeInside(root, relative, {allowMissing = false} = {}) {
 function policySafeRuntime(root, relative) {
   const normalized = rel(relative);
   if (normalized === ".env" || normalized.split("/").includes(".env")) return false;
+  const ruleId = registryFor(normalized)?.id;
+  if (ruleId === "orphan-json-temp") {
+    try {
+      const policy = loadEngineTreePolicy(root);
+      return !(policy.channelOwnedPaths || []).some(pattern => globPathMatches(pattern, normalized));
+    } catch { return false; }
+  }
+  if (["python-bytecode-cache", "junk-root-file", "codex-unreferenced-evidence"].includes(ruleId)) return true;
   if (normalized === ".tmp/codex_quota_exhausted_until" || normalized.startsWith(".tmp/")) return true;
   let policy;
   try { policy = loadEngineTreePolicy(root); } catch { return false; }
@@ -76,7 +90,7 @@ function walk(root, relative, {maxDepth = 10, depth = 0} = {}, out = []) {
   let entries;
   try { entries = fs.readdirSync(checked.target, {withFileTypes: true}); } catch { return out; }
   for (const entry of entries) {
-    if (entry.name === ".env" || entry.name === "node_modules" || entry.name === ".git" || entry.isSymbolicLink()) continue;
+    if ([".env", "node_modules", ".git", ".worktrees", "archive"].includes(entry.name) || entry.isSymbolicLink()) continue;
     const child = `${relative}/${entry.name}`;
     if (entry.isDirectory()) {
       if (/\.lock$/i.test(entry.name) || /\.supervisor-lease\.released\./i.test(entry.name)) { out.push(child); continue; }
@@ -85,6 +99,59 @@ function walk(root, relative, {maxDepth = 10, depth = 0} = {}, out = []) {
     else if (entry.isFile()) out.push(child);
   }
   return out;
+}
+
+function walkCacheDirectories(root, relative, {maxDepth = 16, depth = 0} = {}, out = []) {
+  const checked = safeInside(root, relative);
+  if (!checked.ok || checked.missing) return out;
+  let entries;
+  try { entries = fs.readdirSync(checked.target, {withFileTypes: true}); } catch { return out; }
+  for (const entry of entries) {
+    if ([".env", ".git", "node_modules", ".worktrees", "archive", "runtime", "jobs", "reservations", "completed", "releases", "task_cache"].includes(entry.name) || entry.isSymbolicLink()) continue;
+    const child = `${relative}/${entry.name}`;
+    if (!entry.isDirectory()) continue;
+    if (entry.name === "__pycache__") { out.push(child); continue; }
+    if (fs.existsSync(path.join(checked.target, entry.name, ".git"))) continue;
+    if (depth < maxDepth) walkCacheDirectories(root, child, {maxDepth, depth: depth + 1}, out);
+  }
+  return out;
+}
+
+function walkFiles(root, relative, {maxDepth = 16, depth = 0} = {}, out = []) {
+  const checked = safeInside(root, relative);
+  if (!checked.ok || checked.missing) return out;
+  let entries;
+  try { entries = fs.readdirSync(checked.target, {withFileTypes: true}); } catch { return out; }
+  for (const entry of entries) {
+    if ([".env", ".git", "node_modules", ".worktrees", "archive"].includes(entry.name) || entry.isSymbolicLink()) continue;
+    const child = `${relative}/${entry.name}`;
+    if (entry.isFile()) out.push(child);
+    else if (entry.isDirectory() && depth < maxDepth && !fs.existsSync(path.join(checked.target, entry.name, ".git"))) walkFiles(root, child, {maxDepth, depth: depth + 1}, out);
+  }
+  return out;
+}
+
+function gitPaths(root, args) {
+  try {
+    return execFileSync("git", ["-C", root, ...args], {encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"]}).split("\0").filter(Boolean).map(rel);
+  } catch { return null; }
+}
+
+function packetReferences(root) {
+  try {
+    const packet = readControlPacket(root), references = new Set([".codex/control-packet.runtime.json"]);
+    const visit = value => {
+      if (typeof value === "string") {
+        const candidate = value.replaceAll("\\", "/").replace(/^\.\//, "");
+        const marker = candidate.indexOf(".codex/");
+        const relative = marker >= 0 && (marker === 0 || candidate[marker - 1] === "/") ? candidate.slice(marker) : "";
+        if (relative && !relative.split("/").includes("..")) references.add(relative.replace(/\/$/, ""));
+      } else if (Array.isArray(value)) value.forEach(visit);
+      else if (value && typeof value === "object") Object.values(value).forEach(visit);
+    };
+    visit(packet);
+    return {ok: true, references};
+  } catch { return {ok: false, references: new Set([".codex/control-packet.runtime.json"])}; }
 }
 
 function quickCandidateName(relative) {
@@ -137,6 +204,20 @@ function candidateFiles(root, {deep = true} = {}) {
       if (!entry.isFile() || entry.isSymbolicLink()) continue;
       if (/\.(?:lock|tmp|pending\.json)$/i.test(entry.name)) files.add(`${relative}/${entry.name}`);
     }
+  }
+  if (deep) {
+    for (const directory of ["build/tools", "engine", "engine-tests", "plan", "production", "scripts", ".codex", "metadata", "docs"]) {
+      for (const cache of walkCacheDirectories(root, directory)) files.add(rel(cache));
+    }
+    for (const entry of fs.readdirSync(root, {withFileTypes: true})) {
+      if (entry.isDirectory() && entry.name === "__pycache__" && !entry.isSymbolicLink()) files.add(entry.name);
+      else if (entry.isFile() && !entry.isSymbolicLink()) {
+        const relative = entry.name;
+        const full = path.join(root, relative);
+        try { if (entry.name === "{}" || entry.name === "debug.log" || fs.lstatSync(full).size === 0) files.add(relative); } catch {}
+      }
+    }
+    for (const relative of walkFiles(root, ".codex")) files.add(rel(relative));
   }
   return [...files].filter(file => {
     const safe = safeInside(root, file);
@@ -231,7 +312,7 @@ function atomicTempPid(relative) {
   return match ? Number(match[1]) : null;
 }
 
-function classifyCandidate(root, relative, at, {isProcessAlive = defaultPidProbe, repairReferences = new Set()} = {}) {
+function classifyCandidate(root, relative, at, {isProcessAlive = defaultPidProbe, repairReferences = new Set(), trackedPaths = new Set(), codexRefs = {ok: false, references: new Set()}} = {}) {
   const rule = registryFor(relative);
   if (!rule) return {ruleId: "unknown-runtime-artifact", stale: false, reason: "unregistered suspicious path; fail closed", action: "report-only"};
   const checked = safeInside(root, relative);
@@ -240,6 +321,32 @@ function classifyCandidate(root, relative, at, {isProcessAlive = defaultPidProbe
   try { stat = fs.lstatSync(checked.target); } catch { return {ruleId: rule.id, stale: false, reason: "path disappeared", action: "retain"}; }
   if (stat.isSymbolicLink()) return {ruleId: rule.id, stale: false, reason: "reparse point/symlink; never follow", action: "report-only"};
   const ageMs = Math.max(0, at - stat.mtimeMs);
+  if (rule.id === "orphan-json-temp") {
+    const match = /\.json\.(\d+)\.tmp$/i.exec(relative), pid = match ? Number(match[1]) : null, alive = isAlive(pid, isProcessAlive);
+    return alive === false
+      ? {ruleId: rule.id, stale: true, reason: `JSON temporary belongs to definitively dead PID ${pid}`, action: "remove"}
+      : {ruleId: rule.id, stale: false, reason: pid == null ? "JSON temporary name has no PID owner" : alive === true ? `owner PID ${pid} is live` : "owner PID is unknown; retain temporary", action: "retain"};
+  }
+  if (rule.id === "python-bytecode-cache") {
+    if (!stat.isDirectory()) return {ruleId: rule.id, stale: false, reason: "cache candidate is not a directory", action: "retain"};
+    return {ruleId: rule.id, stale: true, reason: "Python bytecode cache contains only disposable cache files", action: "remove"};
+  }
+  if (rule.id === "junk-root-file") {
+    const name = path.basename(relative);
+    const isRoot = !relative.includes("/");
+    const junk = isRoot && stat.isFile() && (stat.size === 0 || name === "{}" || name === "debug.log");
+    return junk && !trackedPaths.has(relative)
+      ? {ruleId: rule.id, stale: true, reason: "untracked root scratch file", action: "archive"}
+      : {ruleId: rule.id, stale: false, reason: "not a proven untracked root scratch file", action: "retain"};
+  }
+  if (rule.id === "codex-unreferenced-evidence") {
+    if (trackedPaths.has(relative)) return {ruleId: rule.id, stale: false, reason: "tracked governance evidence", action: "retain"};
+    if (!codexRefs.ok) return {ruleId: rule.id, stale: false, reason: "control packet or runtime sidecar is unreadable; retain evidence", action: "report-only"};
+    const referenced = [...codexRefs.references].some(reference => relative === reference || relative.startsWith(`${reference}/`));
+    return referenced
+      ? {ruleId: rule.id, stale: false, reason: "referenced by control packet or runtime identity", action: "retain"}
+      : {ruleId: rule.id, stale: true, reason: "untracked Codex evidence is not referenced by current packet state", action: "archive"};
+  }
   if (rule.id === "stage-journal-lock" || rule.id === "owned-runtime-lock") {
     const {owner, kind} = lockOwner(root, relative), emptyLegacy = rule.id === "stage-journal-lock" && kind === "file" && stat.size === 0 && ageMs >= LEGACY_LOCK_AGE_MS;
     if (emptyLegacy) return {ruleId: rule.id, stale: true, reason: "legacy empty stage-journal lock exceeded its bounded transaction window", action: "remove"};
@@ -323,11 +430,15 @@ function applyCandidate(root, relative, result, at) {
   if (result.action === "remove") {
     const removeTarget = result.ruleId === "active-job-lease" ? path.dirname(checked.target) : checked.target;
     const stat = fs.lstatSync(removeTarget);
-    if (stat.isDirectory()) fs.rmSync(removeTarget, {recursive: true, force: false});
+    if (stat.isDirectory()) {
+      if (result.ruleId === "python-bytecode-cache") removeCacheTree(removeTarget);
+      else fs.rmSync(removeTarget, {recursive: true, force: false});
+    }
     else fs.unlinkSync(checked.target);
     return "removed";
   }
   if (result.action === "archive") {
+    if (["junk-root-file", "codex-unreferenced-evidence"].includes(result.ruleId)) return `archived:${archiveUntrackedLeftover(root, relative, at)}`;
     const target = archivePath(root, relative, result.ruleId, at);
     return `archived:${target}`;
   }
@@ -343,6 +454,48 @@ function applyCandidate(root, relative, result, at) {
   return result.action;
 }
 
+function removeCacheTree(directory) {
+  assertNoReparseTree(directory);
+  removeCacheTreeVerified(directory);
+}
+
+function assertNoReparseTree(directory) {
+  const stat = fs.lstatSync(directory);
+  if (stat.isSymbolicLink()) throw new Error("reparse point inside Python cache; refusing recursive removal");
+  if (!stat.isDirectory()) return;
+  for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    const child = path.join(directory, entry.name), childStat = fs.lstatSync(child);
+    if (childStat.isSymbolicLink()) throw new Error("reparse point inside Python cache; refusing recursive removal");
+    if (childStat.isDirectory()) assertNoReparseTree(child);
+  }
+}
+
+function removeCacheTreeVerified(directory) {
+  const stat = fs.lstatSync(directory);
+  if (stat.isSymbolicLink()) throw new Error("reparse point appeared inside Python cache; refusing recursive removal");
+  if (!stat.isDirectory()) { fs.unlinkSync(directory); return; }
+  for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    const child = path.join(directory, entry.name), childStat = fs.lstatSync(child);
+    if (childStat.isSymbolicLink()) throw new Error("reparse point appeared inside Python cache; refusing recursive removal");
+    if (childStat.isDirectory()) removeCacheTreeVerified(child);
+    else fs.unlinkSync(child);
+  }
+  fs.rmdirSync(directory);
+}
+
+function archiveUntrackedLeftover(root, relative, at) {
+  const day = new Date(at).toISOString().slice(0, 10).replaceAll("-", "");
+  let targetRelative = `archive/untracked-leftovers-${day}/${relative}`;
+  const initial = safeInside(root, targetRelative, {allowMissing: true});
+  if (!initial.ok) throw new Error(initial.reason);
+  if (fs.existsSync(initial.target)) targetRelative = `archive/untracked-leftovers-${day}/${relative}.${sha(relative).slice(0, 8)}`;
+  const target = safeInside(root, targetRelative, {allowMissing: true});
+  if (!target.ok) throw new Error(target.reason);
+  fs.mkdirSync(path.dirname(target.target), {recursive: true});
+  fs.renameSync(absolute(root, relative), target.target);
+  return targetRelative;
+}
+
 function appendJournal(root, entry) {
   const relative = "build/runtime/stale_state/sweep.jsonl", checked = safeInside(root, relative, {allowMissing: true});
   if (!checked.ok) throw new Error(`stale-state journal path refused: ${checked.reason}`);
@@ -352,9 +505,19 @@ function appendJournal(root, entry) {
 
 export function inspectStaleRuntimeState({root = process.cwd(), now = new Date(), deep = true, isProcessAlive = defaultPidProbe} = {}) {
   const base = path.resolve(root), at = nowMs(now), repairReferences = deep ? readJobForRepairReferences(base) : new Set(), rows = [];
+  const tracked = deep ? gitPaths(base, ["ls-files", "--cached", "-z"]) : [];
+  const trackedPaths = new Set(tracked || []);
+  const codexRefs = deep ? packetReferences(base) : {ok: false, references: new Set()};
+  const untrackedCodex = deep ? gitPaths(base, ["ls-files", "--others", "-z", "--", ".codex"]) : [];
+  const untrackedCodexPaths = new Set(untrackedCodex || []);
+  if (deep && tracked === null) rows.push({path: ".", ruleId: "workspace-inventory", stale: false, reason: "Git could not enumerate tracked paths; root scratch cleanup is unsafe", action: "retained-error"});
+  if (deep && untrackedCodex === null) rows.push({path: ".codex", ruleId: "workspace-inventory", stale: false, reason: "Git could not enumerate untracked Codex evidence; evidence cleanup is unsafe", action: "retained-error"});
+  if (deep && Array.isArray(untrackedCodex) && untrackedCodex.some(relative => registryFor(relative)?.id === "codex-unreferenced-evidence") && !codexRefs.ok) rows.push({path: ".codex", ruleId: "workspace-inventory", stale: false, reason: "control packet or runtime sidecar is unreadable; unreferenced evidence cannot be proved", action: "retained-error"});
   for (const relative of candidateFiles(base, {deep})) {
     if (relative === "build/runtime/stale_state/sweep.jsonl" || relative.startsWith("build/runtime/stale_state/archive/")) continue;
     const rule = registryFor(relative);
+    if (rule?.id === "junk-root-file" && tracked === null) continue;
+    if (rule?.id === "codex-unreferenced-evidence" && (!untrackedCodex || !untrackedCodexPaths.has(relative))) continue;
     const suspicious = rule || /(?:\.lock$|\.tmp$|\.pending\.json$|lease|retry)/i.test(relative);
     if (!suspicious || !policySafeRuntime(base, relative)) continue;
     if (!deep && ["provider-watch-evidence", "maintenance-evidence", "reasoning-run-evidence", "pending-transaction"].includes(rule?.id)) continue;
@@ -365,7 +528,7 @@ export function inspectStaleRuntimeState({root = process.cwd(), now = new Date()
       } catch { continue; }
     }
     if (!deep && rule?.id === "unreferenced-invalid-repair") continue;
-    const result = classifyCandidate(base, relative, at, {isProcessAlive, repairReferences});
+    const result = classifyCandidate(base, relative, at, {isProcessAlive, repairReferences, trackedPaths, codexRefs});
     rows.push({path: rel(relative), ...result});
   }
   return rows;

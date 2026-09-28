@@ -9,6 +9,7 @@ import {requireActiveBuildDelegation} from "./build_delegation.mjs";
 import {REPAIR_QUEUE_ROOT, validateRepairReport} from "./automatic_repair.mjs";
 import {GATE_FILES_HARDCODED} from "./gate_integrity.mjs";
 import {isEngineOwnedPath} from "./engine_tree.mjs";
+import {readControlPacket, CONTROL_PACKET_RUNTIME_PATH} from "./control_packet.mjs";
 import {credential, loadEnv, resolveEngineRoot} from "./env.mjs";
 
 const normalize = value => String(value || "").replaceAll("\\", "/");
@@ -38,7 +39,7 @@ function insideRoot(root, relative) {
 function packetAuthority(root, getHead = gitHead) {
   const engineRoot = resolveEngineRoot(root);
   if (fs.existsSync(path.join(engineRoot, ".codex/C0.pending.json"))) throw new Error("control-plane transaction is pending; dispatcher refuses to launch");
-  const packet = readJson(path.join(engineRoot, ".codex/control-packet.json"));
+  const packet = readControlPacket(engineRoot);
   const head = getHead(root);
   if (packet.current_revision_sha !== head) throw new Error("control packet revision does not match live HEAD; dispatcher refuses to launch");
   const order = (packet.work_orders || []).find(row => row.id === "W93-AUTO-REPAIR" && ["dispatched", "active"].includes(String(row.status || "").toLowerCase()));
@@ -203,6 +204,12 @@ export function dispatchAutomaticRepair({root = process.cwd(), repairId, spawn =
     const isolatedPacket = path.join(worktreeRoot, ".codex/control-packet.json");
     fs.mkdirSync(path.dirname(isolatedPacket), {recursive: true});
     fs.copyFileSync(packetFile, isolatedPacket);
+  }
+  const packetRuntimeFile = path.join(engineRoot, CONTROL_PACKET_RUNTIME_PATH);
+  if (fs.existsSync(packetRuntimeFile)) {
+    const isolatedRuntime = path.join(worktreeRoot, CONTROL_PACKET_RUNTIME_PATH);
+    fs.mkdirSync(path.dirname(isolatedRuntime), {recursive: true});
+    fs.copyFileSync(packetRuntimeFile, isolatedRuntime);
   }
   const delegationFile = path.join(engineRoot, "build/runtime/build_delegation.json");
   if (fs.existsSync(delegationFile)) {

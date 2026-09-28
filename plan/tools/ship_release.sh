@@ -38,11 +38,18 @@ start_autopilot() {
 }
 if [ "$only_restart" = 1 ]; then say "restarting autopilot for $slug"; stop_autopilot; sleep 2; start_autopilot; exit 0; fi
 
+if [ -f "$root/.codex/control-packet.json" ]; then node "$root/plan/tools/packet_sync.mjs" --quiet; fi
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no -- . ':!.codex/control-packet.json')" ] || say "note: main tree has uncommitted edits (lanes); releasing committed HEAD only"
 head="$(git -C "$root" rev-parse HEAD)"
 [ -d "$rel" ] || { say "creating missing release worktree $rel"; bash "$root/plan/tools/prepare_lane_worktree.sh" ENG-rel >/dev/null || { say "cannot create $rel"; exit 2; }; }
 git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$head"
+if [ -f "$root/.codex/control-packet.runtime.json" ]; then
+  mkdir -p "$rel/.codex"
+  cp "$root/.codex/control-packet.runtime.json" "$rel/.codex/control-packet.runtime.json"
+else
+  rm -f "$rel/.codex/control-packet.runtime.json"
+fi
 hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 tag="engine-release-$hash"
 # Fail fast: a channel that the release's own policy still considers dirty would block the sync AFTER a

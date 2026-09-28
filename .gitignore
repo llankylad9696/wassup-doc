@@ -92,6 +92,7 @@ build/runtime/loc-cache/
 
 # engine pipeline run reports (local, regenerable)
 /.tmp/
+.codex/control-packet.runtime.json
 .tmp/engine_runs/
 .codex/archive/
 # Codex-era order evidence kept locally (large, not source)

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,6 +19,7 @@ const write = (root, relative, value) => {
   fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`);
   return file;
 };
+const initGit = root => execFileSync("git", ["-C", root, "init", "-q"], {encoding: "utf8", windowsHide: true});
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const setOld = (file, now, ageMs) => {
   const at = new Date(now.getTime() - ageMs);
@@ -38,12 +40,12 @@ function testRegistryAndCleanup() {
   const unmanagedRoot = fixture("stale-state-unmanaged-");
   assert.throws(() => runStaleStateSweep({root: unmanagedRoot}), /exact root of a Git repository\/worktree/, "mutating sweeps refuse non-repository roots");
   const root = fixture("stale-state-rules-");
-  fs.mkdirSync(path.join(root, ".git"));
+  initGit(root);
   putRuntimePolicy(root);
   assert.deepEqual(STALE_STATE_REGISTRY.map(row => row.id), [
-    "stage-journal-lock", "owned-runtime-lock", "atomic-temp", "codex-quota-marker", "capability-cache",
+    "stage-journal-lock", "owned-runtime-lock", "orphan-json-temp", "atomic-temp", "python-bytecode-cache", "junk-root-file", "codex-quota-marker", "capability-cache",
     "spent-workflow-retry-marker", "active-job-lease", "released-lease-archive", "unreferenced-invalid-repair",
-    "provider-watch-evidence", "maintenance-evidence", "reasoning-run-evidence", "service-lifecycle-lease", "pending-transaction",
+    "provider-watch-evidence", "maintenance-evidence", "reasoning-run-evidence", "service-lifecycle-lease", "pending-transaction", "codex-unreferenced-evidence",
   ]);
 
   const stageLock = write(root, "build/stage_journal.json.lock", "");
@@ -106,7 +108,7 @@ function testRegistryAndCleanup() {
   write(root, "research/fixture/evidence_merge.pending.json", {status: "canonical-resolver-owned"});
 
   const result = runStaleStateSweep({root, now, isProcessAlive: isAlive, phase: "fixture-all-rules"});
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, true, JSON.stringify(result.actions.filter(row => row.action === "retained-error")));
   assert.equal(result.cleaned, 12, "all proven locks, temps, retry markers, expired leases and stale archives are reconciled");
   assert.equal(fs.existsSync(stageLock), false);
   assert.equal(fs.existsSync(deadLock), false);
@@ -142,7 +144,7 @@ function testRegistryAndCleanup() {
   assert(journal.every(row => row.sweepId === result.sweepId && row.phase === "fixture-all-rules"));
 
   const malformedQuotaRoot = fixture("stale-state-quota-");
-  fs.mkdirSync(path.join(malformedQuotaRoot, ".git"));
+  initGit(malformedQuotaRoot);
   putRuntimePolicy(malformedQuotaRoot);
   const malformedQuota = write(malformedQuotaRoot, ".tmp/codex_quota_exhausted_until", "not-a-time");
   setOld(malformedQuota, now, 25 * 60 * 60_000);
@@ -152,7 +154,7 @@ function testRegistryAndCleanup() {
   assert(malformedSweep.actions.some(row => row.action.startsWith("archived:")), "aged malformed quota marker is archived");
 
   const quickRoot = fixture("stale-state-quick-");
-  fs.mkdirSync(path.join(quickRoot, ".git"));
+  initGit(quickRoot);
   putRuntimePolicy(quickRoot);
   const referencedRepair = write(quickRoot, "build/runtime/repair_queue/referenced-invalid.json", {repairId: "referenced-invalid", status: "report-invalid", createdAt: "2026-08-01T00:00:00.000Z"});
   write(quickRoot, "production/jobs/live-reference/job.json", {jobId: "live-reference", state: {status: "blocked-engine-defect-repair-pending", failure: {repairId: "referenced-invalid"}}});
@@ -161,7 +163,7 @@ function testRegistryAndCleanup() {
   assert(!quickSweep.actions.some(row => row.path.includes("referenced-invalid")), "cheap claim sweeps skip deep repair reference analysis");
 
   const racedRoot = fixture("stale-state-race-");
-  fs.mkdirSync(path.join(racedRoot, ".git"));
+  initGit(racedRoot);
   putRuntimePolicy(racedRoot);
   const racedLock = write(racedRoot, "build/runtime/raced.lock", {pid: deadPid, acquiredAt: "2026-09-27T11:58:00.000Z"});
   setOld(racedLock, now, 2 * 60_000);
@@ -237,7 +239,7 @@ function testSweepIntegrationPoints() {
   assert(supervisor.includes('if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; claim pass refused")'), "claim pass fails closed after cleanup errors");
   assert(sync.indexOf('phase: "channel-sync-before-dirty-check"') < sync.indexOf("const dirtyNonRuntime = statusEntries"), "channel sync sweeps before its dirty check");
   assert(sync.includes('if (!sweep.ok) throw new Error("stale-state sweep did not complete safely; channel sync refused")'), "channel sync fails closed after cleanup errors");
-  assert(ship.indexOf("ship-before-autopilot-stop") < ship.indexOf("Stop-Process"), "release cleanup sweeps before stopping the autopilot");
+  assert(ship.indexOf("ship-before-autopilot-stop") < ship.indexOf('autopilot.mjs" --stop'), "release cleanup sweeps before stopping the autopilot");
   assert(ship.indexOf("ship-after-autopilot-start") > ship.indexOf("autopilot pid="), "release cleanup sweeps after starting the autopilot");
 }
 

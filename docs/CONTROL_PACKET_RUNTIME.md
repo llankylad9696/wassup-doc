@@ -1,0 +1,9 @@
+# Control packet and runtime identity
+
+`.codex/control-packet.json` is the tracked governance record: authority mode, work orders, delegation references, and evidence. `packet_sync.mjs` writes only `.codex/control-packet.runtime.json`, an ignored runtime sidecar containing `current_revision_sha`, `updated_at`, and `next_action.exact_head` for the live engine HEAD.
+
+Code that validates packet identity reads the effective packet through `build/tools/lib/control_packet.mjs`. It overlays only those three runtime fields; malformed sidecars fail closed. A missing sidecar uses the tracked identity for compatibility until the next engine-branch packet sync. Lane preparation copies both files, and the release worktree receives the runtime sidecar before preship. Governance changes use the canonical packet writer; `packet_sync` is the sole runtime sidecar writer.
+
+The preship guard runs before test selection. It uses `git ls-files --others --exclude-standard` and fails with the visible untracked paths. Runtime state is allowed to remain outside source control only when `.gitignore` declares it. The currently declared locations are `.codex/control-packet.runtime.json`, `.tmp/`, `archive/untracked-leftovers-*/`, `build/runtime/`, `build/stage_journal.json`, `build/STAGE_STATUS.md`, `build/episode_cursor.json`, `build/production_mode.json`, and `production/jobs/`, `production/reservations/`, and `production/completed/`.
+
+Deep stale-state sweeps remove only proven dead-PID JSON temporaries and Python bytecode caches. They archive untracked root scratch files and unreferenced `.codex` evidence under `archive/untracked-leftovers-YYYYMMDD/`. A path referenced from either packet is retained. Reparse points are not traversed; a cache containing one is retained. Unknown paths are left for preship to report.

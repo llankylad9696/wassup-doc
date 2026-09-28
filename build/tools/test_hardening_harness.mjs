@@ -59,6 +59,7 @@ assert.match(hardeningCatalog, /test_work_orders\.mjs/, "durable work-order reco
 assert.match(hardeningCatalog, /test_engine_release_train\.mjs[\s\S]{0,80}git-heavy/);
 assert.match(hardeningCatalog, /test_pipeline_e2e_fixture\.mjs[\s\S]{0,60}gpu/);
 assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /affected_tests\.mjs --preship/, "preship must use the canonical test inventory");
+assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /preship_untracked_guard\.mjs/, "preship must reject visible untracked source-tree leftovers before selecting tests");
 assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");
 assert.match(verifier, /--include-live/, "live tests require an explicit opt-in");
 {const {testTimeoutMs} = await import("./lib/test_timeouts.mjs");

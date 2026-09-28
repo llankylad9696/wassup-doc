@@ -145,7 +145,7 @@ export function writeAutomaticRepairOrder({
     `\n\n## Log excerpt\n\nSource: \`${log.source}\`\n\n\`\`\`json\n${log.excerpt}\n\`\`\`\n\n` +
     `## Reproduction command\n\n\`\`\`powershell\n${reproduction.command}\n\`\`\`\n\nSource: ${reproduction.source}. Use a fixture or isolated diagnostic equivalent. Do not run a production stage, provider call, network request, paid route, or command with external side effects. First add or locate a deterministic test that reproduces this failure; stop as a typed blocker if it cannot be reproduced locally.\n\n` +
     `## Worker boundary\n\n` +
-    `- Authority packet: .codex/control-packet.json; bounded authorizing work order: W68-FAILUREPOLICY. Reload both before work; stop if live head, authority mode, order, or delegation does not validate.\n` +
+    `- Authority packet: .codex/control-packet.json plus runtime identity .codex/control-packet.runtime.json; bounded authorizing work order: W68-FAILUREPOLICY. Reload the effective packet and order before work; stop if live head, authority mode, order, or delegation does not validate.\n` +
     `- Evidence paths: ${queueRelative}, ${log.source}, and stage-input paths listed above. The Markdown order and final JSON report are the durable lane checkpoint.\n` +
     `- The dispatcher requires the active protected-engineering-repair capability scoped to this episode.\n` +
     `- Use \`gpt-6-luna\` at \`xhigh\` with \`workspace-write\`; use Agent.Space only while the shared Codex quota marker is live.\n` +
