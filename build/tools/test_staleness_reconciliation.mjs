@@ -18,6 +18,8 @@ const REAL_ROUTING = JSON.parse(fs.readFileSync(path.resolve("build/config/llm_r
 const rootFixture = (id, stages) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), `staleness-${id}-`));
   write(root, "build/config/staleness_reconciliation.json", config);
+  write(root, "build/config/failure_policy.json", fs.readFileSync(path.resolve("build/config/failure_policy.json")));
+  write(root, "build/schemas/failure_policy.schema.json", fs.readFileSync(path.resolve("build/schemas/failure_policy.schema.json")));
   write(root, "production/SUPERVISOR_POLICY.json", {schemaVersion: 1, productionMode: "codex-only", intakeRoot: "production/inbox", activeRoot: "production/jobs", completedRoot: "production/completed", retryLimit: 3, noProgressLimit: 2, leaseTimeoutSeconds: 30, creativeAuthor: REAL_POLICY.creativeAuthor});
   // The supervisor validates the creative-author route (W62) against its schema and routing table.
   write(root, "build/schemas/creative_author_policy.schema.json", fs.readFileSync(path.resolve("build/schemas/creative_author_policy.schema.json")));
@@ -89,9 +91,11 @@ const stage = (id, reason, evidence, extra = {}) => ({id, name: id, state: "COMP
   let calls = 0;
   const supervisor = new AutopilotSupervisor({root, executor: {startup: () => ({ok: true}), resolve: () => s12, runPackage: () => { calls++; return {ok: true}; }}, reasoningAdapter: {run: () => ({ok: true})}});
   const result = supervisor.run();
-  assert.equal(result.status, "repair-required");
+  assert.equal(result.status, "failed-nonretryable", "input-config stale stops wait for a changed stage fingerprint");
   assert.equal(result.classification, "stale-reconciliation-provider-budget");
   assert.equal(calls, 0);
+  const stoppedJob = JSON.parse(fs.readFileSync(path.join(root, "production/jobs/s12-provider/job.json"), "utf8"));
+  assert.equal(stoppedJob.state.failureDisposition.class, "input-config");
   assert.equal(readStageJournal(root).history.some(event => event.event === "auto-reconciled"), false);
   fs.rmSync(root, {recursive: true, force: true});
 }
@@ -105,7 +109,7 @@ const stage = (id, reason, evidence, extra = {}) => ({id, name: id, state: "COMP
   const supervisor = new AutopilotSupervisor({root, executor: {startup: () => ({ok: true}), resolve: () => s13, runPackage: () => { calls++; return {ok: true}; }}, reasoningAdapter: {run: () => ({ok: true})}});
   assert.equal(supervisor.run().status, "progressed");
   const second = supervisor.run();
-  assert.equal(second.status, "repair-required");
+  assert.equal(second.status, "failed-nonretryable");
   assert.equal(second.classification, "stale-reconciliation-repeat");
   assert.equal(calls, 1);
   fs.rmSync(root, {recursive: true, force: true});

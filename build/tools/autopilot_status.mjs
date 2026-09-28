@@ -22,6 +22,11 @@ function jobDirectories(root, policy) {
 function unblockFor(job, failure, policy, root) {
   const state = job.state || {};
   if (state.status === "completed") return "complete";
+  if (state.status === "blocked-unknown-failure-classification") {
+    return state.failureDisposition?.blockedEngineTreeHash
+      ? "adopt a newer validated engine release/tree hash; the supervisor re-evaluates this stage once"
+      : "adopt a validated engine release; the legacy block is re-evaluated once";
+  }
   if (!failure?.classification) return state.status === "inbox" ? "ready for supervisor claim" : "supervisor can evaluate the next stage";
   let disposition;
   try { disposition = resolveFailureClassification(failure.classification, policy); }
@@ -75,6 +80,9 @@ export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy =
       catch { failureClass = `${failureClass} (UNKNOWN — fail closed)`; }
     }
     let nextEligibleAt = state.deferredWorker?.nextEligibleAt || state.blockedExternal?.nextProbeAt || state.failureDisposition?.nextEligibleAt || state.nextEligibleAt || "—";
+    if (state.status === "blocked-unknown-failure-classification") {
+      nextEligibleAt = state.failureDisposition?.blockedEngineTreeHash ? "after newer adopted engine release" : "on first adopted engine release (legacy block)";
+    }
     if (nextEligibleAt === "—" && failure?.classification) {
       try {
         const kind = resolveFailureClassification(failure.classification, taxonomy).class;

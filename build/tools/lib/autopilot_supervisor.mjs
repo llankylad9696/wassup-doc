@@ -4943,6 +4943,10 @@ export class AutopilotSupervisor {
   timestamp() {
     return new Date(this.now()).toISOString();
   }
+  adoptedReleaseEngineTreeHash() {
+    if (this.candidateEngineRoot && this.candidateEngineTreeHash) return this.candidateEngineTreeHash;
+    return adoptedEngineRelease(this.root)?.engineTreeHash || null;
+  }
   paths(policy) {
     return {
       inbox: path.join(this.root, policy.intakeRoot || "production/inbox"),
@@ -5052,12 +5056,14 @@ export class AutopilotSupervisor {
         }
       } catch (error) {
         statePatch.status = "blocked-unknown-failure-classification";
+        const blockedEngineTreeHash = this.adoptedReleaseEngineTreeHash();
         statePatch.failureDisposition = {
           class: "unknown",
           action: "fail-closed",
           unknownClassification: statePatch.failure.classification,
           reason: error instanceof UnknownFailureClassificationError ? error.message : `failure taxonomy unavailable: ${error.message}`,
           humanRequired: true,
+          ...(blockedEngineTreeHash ? {blockedEngineTreeHash} : {}),
         };
       }
     }
@@ -5341,11 +5347,33 @@ export class AutopilotSupervisor {
   parkClassDisposition({dir, job} = {}) {
     const state = job?.state || {}, failure = state.failure || job?.failure || {};
     if (!failure.classification) return null;
+    if (state.status === "blocked-unknown-failure-classification") {
+      const currentEngineTreeHash = this.adoptedReleaseEngineTreeHash();
+      const blockedEngineTreeHash = state.failureDisposition?.blockedEngineTreeHash || null;
+      if (!currentEngineTreeHash || (blockedEngineTreeHash && currentEngineTreeHash === blockedEngineTreeHash)) {
+        return {status: state.status, reason: state.failureDisposition?.reason || "failure classification remains unknown under the current adopted engine release"};
+      }
+      this.persist(dir, job, {
+        status: "claimed",
+        failure: null,
+        failureDisposition: null,
+        lastProgressStage: failure.stage || state.lastProgressStage,
+        unknownFailureReevaluation: {
+          classification: failure.classification,
+          stage: failure.stage || null,
+          previousEngineTreeHash: blockedEngineTreeHash,
+          adoptedEngineTreeHash: currentEngineTreeHash,
+          at: this.timestamp(),
+        },
+      });
+      return null;
+    }
     let resolved;
     try { resolved = resolveFailureClassification(failure.classification, loadFailurePolicy(this.root)); }
     catch (error) {
       const reason = error instanceof UnknownFailureClassificationError ? error.message : `failure taxonomy unavailable: ${error.message}`;
-      this.persist(dir, job, {status: "blocked-unknown-failure-classification", failureDisposition: {class: "unknown", action: "fail-closed", unknownClassification: failure.classification, reason, humanRequired: true}});
+      const blockedEngineTreeHash = this.adoptedReleaseEngineTreeHash();
+      this.persist(dir, job, {status: "blocked-unknown-failure-classification", failureDisposition: {class: "unknown", action: "fail-closed", unknownClassification: failure.classification, reason, humanRequired: true, ...(blockedEngineTreeHash ? {blockedEngineTreeHash} : {})}});
       return {status: "blocked-unknown-failure-classification", reason};
     }
     if (resolved.class === "policy-rights" && failure.classification === "creative-call-ceiling" && creativeCeilingLifted(this.root, failure)) {
@@ -5664,8 +5692,12 @@ export class AutopilotSupervisor {
 
   staleReconciliationStop({dir, job, stage, classification, cause, costClass, action, reason} = {}) {
     const message = `${reason || "completed stage is stale"}; action: ${action || "inspect current evidence"}`;
+    let failureStatus = "repair-required";
+    try {
+      if (resolveFailureClassification(classification || "stale-reconciliation-required", loadFailurePolicy(this.root)).class === "input-config") failureStatus = "failed-nonretryable";
+    } catch { /* persist() records and fails closed on an unknown classification below. */ }
     this.persist(dir, job, {
-      status: "repair-required",
+      status: failureStatus,
       staleReconciliation: {
         status: "stopped",
         stage: stage?.id || null,
@@ -5685,8 +5717,9 @@ export class AutopilotSupervisor {
         recordedAt: this.timestamp(),
       },
     });
+    const persistedStatus = json(path.join(dir, "job.json"))?.state?.status || failureStatus;
     return {
-      status: "repair-required",
+      status: persistedStatus,
       stage: stage?.id || null,
       reason: "stale-reconciliation-stop",
       classification: classification || "stale-reconciliation-required",
@@ -5857,7 +5890,11 @@ export class AutopilotSupervisor {
       let job = json(path.join(dir, "job.json"));
       const state = job.state || {}, failure = state.failure || job.failure || {};
       const policyRoot = this.candidateEngineRoot || this.root;
-      if (state.status === "blocked-unknown-failure-classification") return false;
+      if (state.status === "blocked-unknown-failure-classification") {
+        const currentEngineTreeHash = this.adoptedReleaseEngineTreeHash();
+        const blockedEngineTreeHash = state.failureDisposition?.blockedEngineTreeHash;
+        if (!currentEngineTreeHash || (blockedEngineTreeHash && currentEngineTreeHash === blockedEngineTreeHash)) return false;
+      }
       if (state.status === "blocked-human-review") return this.hasPublishedRevision({job,policy}) || (failure.classification === "creative-call-ceiling" && creativeCeilingLifted(this.root, failure));
       if (state.status === "blocked-creative-author-decision") {
         const decision = state.failureDisposition?.creativeAuthorDecision;

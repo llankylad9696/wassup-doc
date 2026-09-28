@@ -396,10 +396,70 @@
         "build/tools/lib/autopilot_supervisor.mjs"
       ]
     },
+    "stale-reconciliation-repeat": {
+      "class": "input-config",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-human-input": {
+      "class": "input-config",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-unknown-class": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-provider-budget": {
+      "class": "input-config",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-unsafe-rebuild": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-no-producer": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-unsafe-step": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-executor-unavailable": {
+      "class": "infrastructure",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "stale-reconciliation-journal-failed": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
     "stale-reconciliation-execution-failed": {
       "class": "engine-defect",
       "source": [
         "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
+    "LOCAL_VISION_OPERATION_FAILED": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/local_vision.mjs"
       ]
     },
     "unresolved-evidence": {
@@ -867,6 +927,10 @@
     {
       "path": "build/tools/autopilot_status.mjs",
       "reason": "read-only failure consumer; unknown values are surfaced fail-closed"
+    },
+    {
+      "path": "build/tools/stage_runner.mjs",
+      "reason": "stop(\"SIGINT\") and stop(\"SIGTERM\") are process shutdown signals, not emitted job failure classifications"
     },
     {
       "path": "build/tools/lib/failure_policy.mjs",

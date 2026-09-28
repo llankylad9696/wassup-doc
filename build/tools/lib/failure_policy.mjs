@@ -52,6 +52,37 @@ export function loadFailurePolicy(root = process.cwd()) {
   return validateFailurePolicy(policy);
 }
 
+function callArguments(source, openParenIndex) {
+  const args = [];
+  let start = openParenIndex + 1, parentheses = 0, brackets = 0, braces = 0, quote = null, escaped = false;
+  for (let index = start; index < source.length; index++) {
+    const character = source[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === quote) quote = null;
+      continue;
+    }
+    if (character === "\"" || character === "'" || character === "`") { quote = character; continue; }
+    if (character === "(") parentheses++;
+    else if (character === ")") {
+      if (parentheses === 0 && brackets === 0 && braces === 0) {
+        args.push(source.slice(start, index).trim());
+        return args;
+      }
+      parentheses--;
+    } else if (character === "[") brackets++;
+    else if (character === "]") brackets--;
+    else if (character === "{") braces++;
+    else if (character === "}") braces--;
+    else if (character === "," && parentheses === 0 && brackets === 0 && braces === 0) {
+      args.push(source.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  return args;
+}
+
 export function auditFailurePolicySources({root = process.cwd(), policy = loadFailurePolicy(root)} = {}) {
   const emitted = new Map();
   const add = (classification, relative) => {
@@ -71,6 +102,13 @@ export function auditFailurePolicySources({root = process.cwd(), policy = loadFa
     }
     for (const expression of source.matchAll(/\berrorClass\s*=(?!=)\s*([^,\n;}]+)/g))
       for (const literal of expression[1].matchAll(/["']([^"'\n]+)["']/g)) add(literal[1], relative);
+    for (const expression of source.matchAll(/\bstop\s*\(\s*["']([^"'\n]+)["']/g)) add(expression[1], relative);
+    for (const expression of source.matchAll(/(?<![\w.$])failure\s*\(/g)) {
+      const openParen = expression.index + expression[0].lastIndexOf("(");
+      const args = callArguments(source, openParen);
+      // The shared failure(...) helper takes the emitted classification as its third argument.
+      for (const literal of (args[2] || "").matchAll(/["']([^"'\n]+)["']/g)) add(literal[1], relative);
+    }
     if (/\.json$/i.test(relative)) {
       try {
         const document = JSON.parse(source);

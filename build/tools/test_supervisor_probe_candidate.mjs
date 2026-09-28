@@ -50,18 +50,31 @@ test("supervisor probe reads the candidate release config and engine-tree hash",
       failure: { repairId, repairFingerprint: fingerprint, stage: "S09" },
     },
   });
+  write(channelRoot, "production/candidate-jobs/unknown-fixture-job/job.json", {
+    jobId: "unknown-fixture-job",
+    episode: "EP901",
+    state: {
+      status: "blocked-unknown-failure-classification",
+      lastProgressStage: "S12",
+      failure: {classification: "stale-reconciliation-provider-budget", stage: "S12"},
+      failureDisposition: {class: "unknown", action: "fail-closed", unknownClassification: "stale-reconciliation-provider-budget", blockedEngineTreeHash: oldHash, humanRequired: true},
+    },
+  });
 
     const result = probeSupervisor({ channelRoot, candidateEngineRoot: candidateRoot, candidateEngineTreeHash: candidateHash });
     assert.equal(result.candidateEngineRoot, candidateRoot);
     assert.equal(result.candidateEngineTreeHash, candidateHash);
-    assert.equal(result.rows.length, 1, "the candidate policy's activeRoot is used");
-    assert.equal(result.rows[0].folder, "fixture-job");
-    assert.equal(result.rows[0].claimable, true, "the candidate release tree hash un-parks the repair-pending job");
+    assert.equal(result.rows.length, 2, "the candidate policy's activeRoot is used");
+    const repairRow = result.rows.find(row => row.folder === "fixture-job");
+    const unknownRow = result.rows.find(row => row.folder === "unknown-fixture-job");
+    assert.equal(repairRow.claimable, true, "the candidate release tree hash un-parks the repair-pending job");
+    assert.equal(unknownRow.claimable, true, "a newer candidate release un-parks an unknown-classification job once");
     assert.deepEqual(result.idle, []);
 
     const unchanged = probeSupervisor({ channelRoot, candidateEngineRoot: candidateRoot, candidateEngineTreeHash: oldHash });
-    assert.equal(unchanged.rows[0].claimable, false, "the same engine tree hash cannot authorize the one post-release retry");
-    assert.equal(unchanged.idle.length, 1);
+    assert.equal(unchanged.rows.find(row => row.folder === "fixture-job").claimable, false, "the same engine tree hash cannot authorize the one post-release repair retry");
+    assert.equal(unchanged.rows.find(row => row.folder === "unknown-fixture-job").claimable, false, "the release recorded on an unknown-classification block must differ before re-evaluation");
+    assert.equal(unchanged.idle.length, 2);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

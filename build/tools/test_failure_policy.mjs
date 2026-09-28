@@ -20,6 +20,34 @@ const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const writeJson = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`); };
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const projectPolicy = loadFailurePolicy(projectRoot);
+function sourceCode(source) {
+  let output = "", quote = null, lineComment = false, blockComment = false, escaped = false;
+  for (let index = 0; index < source.length; index++) {
+    const character = source[index], next = source[index + 1];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === quote) quote = null;
+      output += character === "\n" ? "\n" : " ";
+      continue;
+    }
+    if (lineComment) {
+      if (character === "\n") { lineComment = false; output += "\n"; }
+      else output += " ";
+      continue;
+    }
+    if (blockComment) {
+      if (character === "*" && next === "/") { blockComment = false; output += "  "; index++; }
+      else output += character === "\n" ? "\n" : " ";
+      continue;
+    }
+    if (character === "/" && next === "/") { lineComment = true; output += "  "; index++; continue; }
+    if (character === "/" && next === "*") { blockComment = true; output += "  "; index++; continue; }
+    if (character === "\"" || character === "'" || character === "`") { quote = character; output += " "; continue; }
+    output += character;
+  }
+  return output;
+}
 function git(root, ...args) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
   if (result.error || result.status !== 0) throw new Error(`fixture git ${args.join(" ")} failed: ${result.error?.message || result.stderr || result.status}`);
@@ -61,7 +89,10 @@ function classificationSourceInventory(root, exclusions) {
     .filter(file => /\.(?:mjs|js|json)$/i.test(file))
     .filter(file => !/(?:^|[\\/])test[^\\/]*\.(?:mjs|js)$/i.test(file))
     .filter(file => !excluded.has(path.relative(root, file).replaceAll("\\", "/")))
-    .filter(file => /classification|failureClass|errorClass/.test(fs.readFileSync(file, "utf8")))
+    .filter(file => {
+      const source = fs.readFileSync(file, "utf8"), code = sourceCode(source);
+      return /classification|failureClass|errorClass/.test(source) || /\bstop\s*\(/.test(code) || /(?<![\w.$])failure\s*\(/.test(code);
+    })
     .map(file => path.relative(root, file).replaceAll("\\", "/")).sort();
 }
 
@@ -98,16 +129,25 @@ try {
   const auditPolicy = {...projectPolicy, auditSources: ["fixtures/emitter.mjs"]};
   const emitterPath = path.join(tempRoot, "fixtures/emitter.mjs");
   fs.mkdirSync(path.dirname(emitterPath), {recursive: true});
-  fs.writeFileSync(emitterPath, 'export const result = { classification: failed ? "provider-retryable" : "engineering-repair-required" };\n');
+  fs.writeFileSync(emitterPath, 'export const result = { classification: failed ? "provider-retryable" : "engineering-repair-required" };\nstop("provider-retryable", "retry");\nfailure("fixture", "identity", "engineering-repair-required");\n');
   const audited = auditFailurePolicySources({root: tempRoot, policy: auditPolicy});
   assert.deepEqual(audited.map(row => row.classification), ["engineering-repair-required", "provider-retryable"]);
   fs.writeFileSync(emitterPath, 'export const result = { classification: "unlisted-fixture-failure" };\n');
   assert.throws(() => auditFailurePolicySources({root: tempRoot, policy: auditPolicy}), /missing emitted classifications/);
-  assert.ok(auditFailurePolicySources({root: projectRoot, policy: projectPolicy}).length >= 75, "every inventoried emitted classification literal is mapped");
+  fs.writeFileSync(emitterPath, 'stop("unlisted-stop-failure", "retry");\n');
+  assert.throws(() => auditFailurePolicySources({root: tempRoot, policy: auditPolicy}), /unlisted-stop-failure.*fixtures\/emitter\.mjs/);
+  fs.writeFileSync(emitterPath, 'failure("fixture", "identity", "unlisted-failure-helper-output");\n');
+  assert.throws(() => auditFailurePolicySources({root: tempRoot, policy: auditPolicy}), /unlisted-failure-helper-output.*fixtures\/emitter\.mjs/);
+  const auditedClassifications = new Set(auditFailurePolicySources({root: projectRoot, policy: projectPolicy}).map(row => row.classification));
+  assert.ok(auditedClassifications.size >= 85, "every inventoried emitted classification literal is mapped");
+  for (const classification of ["stale-reconciliation-repeat", "stale-reconciliation-human-input", "stale-reconciliation-unknown-class", "stale-reconciliation-provider-budget", "stale-reconciliation-unsafe-rebuild", "stale-reconciliation-no-producer", "stale-reconciliation-unsafe-step", "stale-reconciliation-executor-unavailable", "stale-reconciliation-journal-failed", "LOCAL_VISION_OPERATION_FAILED"]) {
+    assert.ok(auditedClassifications.has(classification), `emitted classification ${classification} is included in the live source audit`);
+  }
 
   assert.equal(resolveFailureClassification("rate-limited", projectPolicy).class, "transient");
   assert.equal(resolveFailureClassification("engine-not-ready", projectPolicy).class, "infrastructure");
   assert.equal(resolveFailureClassification("episode-repairable", projectPolicy).class, "input-config");
+  assert.equal(resolveFailureClassification("stale-reconciliation-provider-budget", projectPolicy).class, "input-config", "paid stale work without authorization waits for changed stage inputs");
   assert.equal(resolveFailureClassification("unresolved-evidence", projectPolicy).class, "input-config", "unresolved factual evidence stops S06 and reopens only after a bound input changes");
   assert.equal(resolveFailureClassification("engineering-repair-required", projectPolicy).class, "engine-defect");
   assert.equal(resolveFailureClassification("tool-crash", projectPolicy).class, "engine-defect");
@@ -288,6 +328,58 @@ try {
     const persisted = readJson(path.join(dir, "job.json"));
     assert.equal(persisted.state.status, "blocked-unknown-failure-classification");
     assert.equal(persisted.state.failureDisposition.unknownClassification, "unlisted-fixture-failure");
+  }
+  {
+    const previousRelease = "d".repeat(64), adoptedRelease = "e".repeat(64), laterRelease = "f".repeat(64);
+    const supervisorForRelease = engineTreeHash => new AutopilotSupervisor({
+      root: tempRoot, executor: {}, now: () => nowMs, random: () => 0, gitHead: sourceRevision,
+      getEngineTreeHash: () => engineTreeHash, getSourceRevision: () => sourceRevision,
+      candidateEngineRoot: path.join(tempRoot, "candidate-engine"), candidateEngineTreeHash: engineTreeHash,
+    });
+    const video1Job = {
+      jobId: "titanic-works-v1-hoover-dam", episode: "EP900",
+      state: {
+        status: "blocked-unknown-failure-classification",
+        failure: {classification: "stale-reconciliation-provider-budget", stage: "S12"},
+        failureDisposition: {class: "unknown", action: "fail-closed", unknownClassification: "stale-reconciliation-provider-budget", reason: "unknown failure classification", humanRequired: true},
+      },
+    };
+    const legacyJob = structuredClone(video1Job);
+    const legacyDir = path.join(tempRoot, "video1-legacy-copy");
+    const legacyFile = path.join(legacyDir, "job.json");
+    writeJson(legacyFile, legacyJob);
+    const firstAdoptedRelease = supervisorForRelease(previousRelease);
+    assert.equal(firstAdoptedRelease.isClaimable(legacyDir, projectPolicy), true, "a pre-W141 block without a saved release gets one migration re-evaluation");
+    assert.equal(firstAdoptedRelease.parkClassDisposition({dir: legacyDir, job: legacyJob}), null, "the legacy block enters the normal S12 stage route");
+    assert.equal(readJson(legacyFile).state.status, "claimed");
+
+    const fixtureDir = path.join(tempRoot, "video1-job-copy");
+    const fixtureFile = path.join(fixtureDir, "job.json");
+    writeJson(fixtureFile, {...video1Job, state: {...video1Job.state, failureDisposition: {...video1Job.state.failureDisposition, blockedEngineTreeHash: previousRelease}}});
+    const blockedVideo1 = readJson(fixtureFile);
+    assert.equal(supervisorForRelease(previousRelease).isClaimable(fixtureDir, projectPolicy), false, "Video 1 stays parked on the release that recorded its block");
+    const nextReleaseSupervisor = supervisorForRelease(adoptedRelease);
+    assert.equal(nextReleaseSupervisor.isClaimable(fixtureDir, projectPolicy), true, "Video 1 becomes claimable when a newer adopted release is probed");
+    assert.equal(resolveFailureClassification(blockedVideo1.state.failure.classification, projectPolicy).class, "input-config", "the stale-provider-budget class resolves after registration");
+    assert.equal(nextReleaseSupervisor.parkClassDisposition({dir: fixtureDir, job: blockedVideo1}), null, "the new release clears the old unknown disposition so S12 can re-run its normal resolution");
+    const reopenedVideo1 = readJson(fixtureFile);
+    assert.equal(reopenedVideo1.state.status, "claimed");
+    assert.equal(reopenedVideo1.state.failure, null);
+    assert.equal(reopenedVideo1.state.unknownFailureReevaluation.adoptedEngineTreeHash, adoptedRelease);
+
+    const {dir, job} = fixtureJob("unknown-release-retry");
+    job.state = {status: "blocked-unknown-failure-classification", lastProgressStage: "S12", failure: {classification: "unlisted-fixture-failure", stage: "S12"}, failureDisposition: {class: "unknown", unknownClassification: "unlisted-fixture-failure", blockedEngineTreeHash: previousRelease}};
+    writeJson(path.join(dir, "job.json"), job);
+    const retrySupervisor = supervisorForRelease(adoptedRelease);
+    assert.equal(retrySupervisor.isClaimable(dir, projectPolicy), true, "one changed release admits one normal stage re-evaluation");
+    assert.equal(retrySupervisor.parkClassDisposition({dir, job}), null, "the eligible claim reaches the stage instead of re-parking the saved unknown classification");
+    let reloaded = readJson(path.join(dir, "job.json"));
+    retrySupervisor.persist(dir, reloaded, {status: "failed-nonretryable", failure: {classification: "unlisted-fixture-failure", stage: "S12", message: "same unknown failure under the same release"}});
+    reloaded = readJson(path.join(dir, "job.json"));
+    assert.equal(reloaded.state.status, "blocked-unknown-failure-classification");
+    assert.equal(reloaded.state.failureDisposition.blockedEngineTreeHash, adoptedRelease, "a repeated unknown block records the release that just ran");
+    assert.equal(retrySupervisor.isClaimable(dir, projectPolicy), false, "the same adopted release cannot loop the blocked stage");
+    assert.equal(supervisorForRelease(laterRelease).isClaimable(dir, projectPolicy), true, "a later adopted release grants the next single re-evaluation");
   }
 
   const engineFixture = fixtureJob("engine-defect");
@@ -471,14 +563,19 @@ try {
   const statusRepairId = "repair-ep903-s01-0123456789abcdef";
   writeJson(path.join(statusRoot, `${REPAIR_QUEUE_ROOT}/${statusRepairId}.json`), {repairId: statusRepairId, status: "awaiting-engine-release", blocker: null});
   writeJson(path.join(statusRoot, "production/jobs/repair-job/job.json"), {jobId: "repair-job", episode: "EP903", state: {status: "blocked-engine-defect-repair-pending", failure: {classification: "tool-crash", stage: "S01", repairId: statusRepairId}}});
+  fs.mkdirSync(path.join(statusRoot, "production/jobs/unknown-job"), {recursive: true});
+  writeJson(path.join(statusRoot, "production/jobs/unknown-job/job.json"), {jobId: "unknown-job", episode: "EP904", state: {status: "blocked-unknown-failure-classification", failure: {classification: "unlisted-fixture-failure", stage: "S12"}, failureDisposition: {unknownClassification: "unlisted-fixture-failure", blockedEngineTreeHash: engineTreeHash}}});
   const statusRows = collectAutopilotStatus({root: statusRoot});
-  assert.equal(statusRows.length, 2, "status reports every job in intake, active, and completed roots");
+  assert.equal(statusRows.length, 3, "status reports every job in intake, active, and completed roots");
   const creativeStatus = statusRows.find(row => row.jobId === "status-job");
   const repairStatus = statusRows.find(row => row.jobId === "repair-job");
+  const unknownStatus = statusRows.find(row => row.jobId === "unknown-job");
   assert.match(creativeStatus.unblocks, /W62 creative-author decision via creative-storyboard-intent-draft/);
   assert.match(creativeStatus.unblocks, /max 3 rounds/);
   assert.match(repairStatus.nextEligibleAt, /after newer validated engine release adoption/);
   assert.match(repairStatus.unblocks, new RegExp(`repair ${statusRepairId} completed; adopt a newer validated engine release`));
+  assert.match(unknownStatus.nextEligibleAt, /after newer adopted engine release/);
+  assert.match(unknownStatus.unblocks, /re-evaluates this stage once/);
   console.log("W68 failure policy fixture tests passed (all writes were under os.tmpdir).\n");
 } finally {
   const tempRootResolved = path.resolve(tempRoot);
