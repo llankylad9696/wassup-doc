@@ -5,6 +5,7 @@ import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
+import {candidateBatchPoolBinding,candidateBatchSemanticBinding,computeBatchHash} from "./batch_hash.mjs";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
@@ -291,7 +292,22 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
     complete({evidence=[],next:nextOverride="",summary="",details:more={}}={}) {
       if (finished) return; finished=true;
       const proof=(evidence || []).map(value=>{const absolute=path.resolve(root,value);return {path:path.relative(root,absolute),exists:fs.existsSync(absolute),sha256:hashPath(absolute)};});
-      update("completed",{summary:String(summary || ""),next:String(nextOverride || next || ""),evidence:proof,details:{...details,...more}});
+      const completionDetails={...details,...more};
+      if (["S12","history-candidates"].includes(String(stage))) {
+        const candidatesFile=path.join(root,"assets","history","_review","candidates.json");
+        if (fs.existsSync(candidatesFile)) {
+          const sheet=JSON.parse(fs.readFileSync(candidatesFile,"utf8"));
+          const poolBinding=candidateBatchPoolBinding(sheet);
+          if (poolBinding) {
+            if (sheet.batchHash!==computeBatchHash(sheet)) throw new Error("pool-first S12 journal binding refused a stale candidate batch");
+            const identityFile=path.join(root,"assets","history","_review","candidate_identity.json");
+            if (!fs.existsSync(identityFile) || JSON.stringify(JSON.parse(fs.readFileSync(identityFile,"utf8")))!==JSON.stringify(candidateBatchSemanticBinding(sheet)))
+              throw new Error("pool-first S12 journal binding requires the current candidate semantic identity sidecar");
+            completionDetails.poolFlowIdentity=poolBinding;
+          }
+        }
+      }
+      update("completed",{summary:String(summary || ""),next:String(nextOverride || next || ""),evidence:proof,details:completionDetails});
     },
     fail(error,{next:nextOverride="",details:more={}}={}) { if (finished) return; finished=true; update("failed",{error:redact(error?.message || error),next:String(nextOverride || next || ""),details:{...details,...more}}); },
     interrupt(reason="process interrupted") { if (finished) return; finished=true; update("interrupted",{error:redact(reason)}); },

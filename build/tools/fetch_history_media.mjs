@@ -14,7 +14,7 @@ import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
 import {validateSelection, requiredImageMinWidth} from "./lib/review.mjs";
 import {effectiveActionRequirement} from "./lib/action_intent.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
-import {candidateBatchSemanticBinding,computeBatchHash} from "./lib/batch_hash.mjs";
+import {candidateBatchPoolBinding,candidateBatchSemanticBinding,computeBatchHash} from "./lib/batch_hash.mjs";
 import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
@@ -511,6 +511,14 @@ function assertBatch(sheet) {
   const actual = computeBatchHash(sheet);
   if (!sheet.batchHash || sheet.batchHash !== actual) throw new Error(`Candidate batch changed or is old-format (${sheet.batchHash || "missing"} != ${actual}). Re-run --candidates; stale shortlist/strip/selection evidence cannot be reused.`);
   if (!planBindingValid(sheet, planFile)) throw new Error("Media plan changed after candidate generation (beyond a timing-only replan). Re-run --candidates before reviewing or applying selections.");
+  const poolBinding = candidateBatchPoolBinding(sheet);
+  if (poolBinding) {
+    const identityFile = path.join(REVIEW, "candidate_identity.json");
+    if (!fs.existsSync(identityFile)) throw new Error("pool-first candidate semantic identity is missing; rerun the complete S12 batch before review or apply");
+    const recordedIdentity = readJson(identityFile);
+    if (JSON.stringify(recordedIdentity) !== JSON.stringify(candidateBatchSemanticBinding(sheet)))
+      throw new Error("pool-first candidate semantic identity is stale; rerun the complete S12 batch before review or apply");
+  }
   return actual;
 }
 

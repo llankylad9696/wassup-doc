@@ -22,7 +22,7 @@ import { probeHostCapabilities } from "./host_capabilities.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
 import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./sourcing_policy.mjs";
 import { EVIDENCE_CARD_TIER, evidenceCardEligibility } from "./evidence_card.mjs";
-import { candidateBatchSemanticBinding, computeBatchHash } from "./batch_hash.mjs";
+import { candidateBatchPoolBinding, candidateBatchSemanticBinding, computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
 import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, reconcileWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, liveWorkflowRetryCause, workflowRetryCauseSpent, WorkOrderState } from "./work_orders.mjs";
@@ -930,6 +930,9 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
   try {
     const gapsDoc = readJson(gapFile);
     const candidates = readJson(path.join(root, "assets/history/_review/candidates.json"));
+    const poolFlowIdentity = candidateBatchPoolBinding(candidates);
+    if (poolFlowIdentity && candidates.batchHash !== computeBatchHash(candidates)) return null;
+    const poolRecoveryBinding = poolFlowIdentity ? {poolFlowIdentity} : {};
     const gapEpisode = String(gapsDoc.episode || "").toUpperCase();
     if (!gapEpisode || gapEpisode !== String(episode || "").toUpperCase()) return null;
     if (!gapsDoc.batchHash || gapsDoc.batchHash !== candidates.batchHash) return null;
@@ -978,6 +981,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     if (coverageRecoveryAvailable) {
       return {
         gapFile, gapSha256, batchHash: gapsDoc.batchHash, gaps, coverageGaps, coverageIncomplete: true,
+        ...poolRecoveryBinding,
         stageIds: [...meta.stageIds], cycleCount: priorCycleCount, maxEpisodeWideningCycles,
         minResolvedGapsPerPass, maxLowYieldRecoveryPasses, maxIncompleteCoverageRecoveryCycles,
         gapCount: gaps.length, previousYield: observedYield, reviewYield, noYieldCycles, lowYieldStop: null,
@@ -998,6 +1002,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     if (coverageRecoveryExhausted && alreadyRecovered?.batchHash === gapsDoc.batchHash && alreadyRecovered?.coverageRecovery?.attempts) {
       return {
         exhausted: true, coverageIncomplete: true, gapFile, gapSha256, batchHash: gapsDoc.batchHash,
+        ...poolRecoveryBinding,
         gaps, coverageGaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount,
         maxEpisodeWideningCycles, minResolvedGapsPerPass, maxLowYieldRecoveryPasses,
         maxIncompleteCoverageRecoveryCycles, gapCount: gaps.length, previousYield: observedYield,
@@ -1026,6 +1031,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         gapFile,
         gapSha256,
         batchHash: gapsDoc.batchHash,
+        ...poolRecoveryBinding,
         gaps,
         stageIds: [...meta.stageIds],
         cycleCount: Math.max(priorCycleCount, Number(alreadyRecovered.cycleCount || 0)),
@@ -1045,6 +1051,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         gapFile,
         gapSha256,
         batchHash: gapsDoc.batchHash,
+        ...poolRecoveryBinding,
         gaps,
         stageIds: [...meta.stageIds],
         cycleCount: priorCycleCount,
@@ -1064,6 +1071,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         gapFile,
         gapSha256,
         batchHash: gapsDoc.batchHash,
+        ...poolRecoveryBinding,
         gaps,
         stageIds: [...meta.stageIds],
         cycleCount: priorCycleCount,
@@ -1077,8 +1085,9 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         lowYieldStop: null,
       };
     }
-    const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: String(episode || "").toUpperCase(), batchHash: gapsDoc.batchHash, gaps})).digest("hex");
-    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles, minResolvedGapsPerPass, maxLowYieldRecoveryPasses, gapCount: gaps.length, previousYield: observedYield, reviewYield, noYieldCycles, lowYieldStop: null};
+    const recoveryFingerprintInput = {episode: String(episode || "").toUpperCase(), batchHash: gapsDoc.batchHash, ...poolRecoveryBinding, gaps};
+    const fingerprint = crypto.createHash("sha256").update(JSON.stringify(recoveryFingerprintInput)).digest("hex");
+    return {gapFile, gapSha256, fingerprint, batchHash: gapsDoc.batchHash, ...poolRecoveryBinding, gaps, stageIds: [...meta.stageIds], cycleCount: priorCycleCount + 1, maxEpisodeWideningCycles, minResolvedGapsPerPass, maxLowYieldRecoveryPasses, gapCount: gaps.length, previousYield: observedYield, reviewYield, noYieldCycles, lowYieldStop: null};
   } catch { return null; }
 }
 

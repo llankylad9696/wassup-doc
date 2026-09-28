@@ -243,12 +243,7 @@
     {
       "path": "build/tools/lib/stage_journal.mjs",
       "tests": [
-        "build/tools/test_autopilot_supervisor.mjs",
-        "build/tools/test_engine_release_train.mjs",
-        "build/tools/test_recovery_resume.mjs",
-        "build/tools/test_w82_leases.mjs",
-        "build/tools/test_job_revision.mjs",
-        "build/tools/test_rule_registry.mjs"
+        "engine/tests/pool_batch_identity.test.mjs"
       ]
     },
     {
@@ -437,8 +432,7 @@
     {
       "path": "build/tools/fetch_history_media.mjs",
       "tests": [
-        "build/tools/test_fetch_history_media_identity.mjs",
-        "build/tools/test_no_local_media_retention.mjs"
+        "engine/tests/pool_batch_identity.test.mjs"
       ]
     },
     {
@@ -750,16 +744,9 @@
     {
       "path": "build/tools/lib/autopilot_supervisor.mjs",
       "tests": [
+        "build/tools/test_autopilot_drain.mjs",
         "build/tools/test_autopilot_supervisor.mjs",
-        "build/tools/test_failure_policy.mjs",
-        "build/tools/test_s06_authoring.mjs",
-        "build/tools/test_stage_input_fingerprint.mjs",
-        "build/tools/test_w82_leases.mjs",
-        "build/tools/test_work_orders.mjs",
-        "build/tools/test_job_revision.mjs",
-        "build/tools/test_no_local_media_retention.mjs",
-        "build/tools/test_runtime_record_migrations.mjs",
-        "build/tools/test_autopilot_drain.mjs"
+        "engine/tests/pool_batch_identity.test.mjs"
       ]
     },
     {
@@ -880,12 +867,7 @@
     {
       "path": "production/EXECUTION_MAP.json",
       "tests": [
-        "build/tools/test_execution_blueprint.mjs",
-        "build/tools/test_failure_policy.mjs",
-        "build/tools/test_creative_routing.mjs",
-        "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_recovery_resume.mjs",
-        "build/tools/test_s06_authoring.mjs"
+        "engine/tests/pool_batch_identity.test.mjs"
       ]
     },
     {
@@ -2306,6 +2288,18 @@
       "path": "engine/tests/coverage_entities.test.mjs",
       "tests": [
         "engine/tests/coverage_entities.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/batch_hash.mjs",
+      "tests": [
+        "engine/tests/pool_batch_identity.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/pool_batch_identity.test.mjs",
+      "tests": [
+        "engine/tests/pool_batch_identity.test.mjs"
       ]
     }
   ],

@@ -573,6 +573,22 @@
           "identityProof": "candidateIdentitySha256===reboundCandidateIdentitySha256"
         }
       },
+      "poolIdentityContract": {
+        "requiredWhenFlowId": "pool-first-v1",
+        "commonHashes": [
+          "flowIdentitySha256",
+          "sourcePlanSha256",
+          "coverageEntitiesSha256",
+          "poolHash",
+          "rightsSnapshotSha256",
+          "placementHash"
+        ],
+        "candidateContentHash": "contentSha256",
+        "allocationAliases": "candidate.allocationAliases",
+        "providerPassMatrix": "providerPassMatrix",
+        "partialCheckpointStatus": "interrupted-not-usable",
+        "legacyFlow": "no-op"
+      },
       "next": "S13",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
