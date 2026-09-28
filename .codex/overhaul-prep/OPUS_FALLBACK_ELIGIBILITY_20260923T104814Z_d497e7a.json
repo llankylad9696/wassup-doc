@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-fallback-eligibility",
+  "generatedAt": "2026-09-23T10:48:14Z",
+  "authorityMode": "opus-fallback",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "d497e7ad14fea6c28851162b8b3d4ac44c9c7daa",
+    "delegationId": "01a0abc9-c477-79d1-afb4-f18f3c98e260-build1-authority-v1"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statement": "I authorize Opus fallback at d497e7a, write the record",
+    "at": "2026-09-23T10:48:14Z"
+  },
+  "astraFailureEvent": {
+    "path": ".codex/overhaul-prep/ASTRA_W07_PROMOTION_DECISION_20260923_resp_081eb7edc26afd4c016ab3aabfdb5487d1b9db0918431ab298.json",
+    "sha256": "e2fd8c8286b54ef77e04cfe0d4c2ecfe046302348365665eb283dcbab69bad12",
+    "requestId": "resp_081eb7edc26afd4c016ab3aabfdb5487d1b9db0918431ab298",
+    "responseId": "resp_081eb7edc26afd4c016ab3aabfdb5487d1b9db0918431ab298",
+    "returnedModel": "gpt-6-astra",
+    "httpStatus": 200,
+    "maxOutputTokens": 10000,
+    "responsePayloadCeiling": 6500,
+    "outputTokens": 7276,
+    "classification": "non-authoritative-payload-ceiling-breach"
+  },
+  "priorAstraHold": {
+    "path": ".codex/overhaul-prep/ASTRA_W07_CURRENT_HEAD_FRESH_20260923_resp_07939a972a622002016ab3a934287887d1827624716eb6af5a.json",
+    "sha256": "77260c8045a18f47ad5c222ace0082ddd6fcf1e6f0636b186c1689eabda98ecc",
+    "status": "valid-hold-not-executed"
+  },
+  "supersedes": [
+    {
+      "path": ".codex/overhaul-prep/OPUS_FALLBACK_ELIGIBILITY_20260923.json",
+      "sha256": "4ebdaf3deddd83dd984a1db9c6d4506849d9592446f33f43c9401ac60edbf552",
+      "boundHead": "e895fd5f551b0e07cc92b6d7897843780f8dd8bc"
+    }
+  ],
+  "fallback": {
+    "model": "claude-opus-5-5",
+    "provider": "claude-subscription",
+    "route": "claude-code-desktop",
+    "authorityCapabilities": ["architecture", "engineering", "orchestration", "policy", "work-order-authorization", "full-overhaul-scope"],
+    "exclusiveWith": ["gpt-6-astra"],
+    "returnToAstra": "stop new Opus orders after an attested Astra response and reconcile active work"
+  },
+  "routingConfig": {
+    "path": "build/config/worker_orchestration.json",
+    "state": "uncommitted-working-tree",
+    "diffSha256": "743746683815ca38225198202b5f1d499faa5d2cfb116cbc42f065281eed4a14"
+  },
+  "luna": {
+    "model": "gpt-5.6-luna",
+    "adapter": "codex-router",
+    "baseUrl": "http://127.0.0.1:4202",
+    "reasoningEffort": "xhigh",
+    "forbidProviders": ["agent-space"]
+  },
+  "stillProhibited": ["ep002-mutation", "production-launch", "provider-network-egress", "deployment", "gate-repin", "canonical-integration", "destructive-cleanup"],
+  "outputContract": {"maxOutputTokens": 12000, "responsePayloadCeiling": 7800, "reservedHeadroomPercent": 35, "strictCompactJson": true},
+  "decision": "opus_fallback_active_at_exact_head",
+  "completionStatus": "complete_typed_eligibility_record"
+}

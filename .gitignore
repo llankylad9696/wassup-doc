@@ -141,3 +141,6 @@ build/tools/lib/__pycache__/
 # Untracked prototype/runtime leftovers moved aside 2026-09-27 (W123); never tracked or listed.
 archive/untracked-leftovers-*/
 archive/worktree-patches-*/
+plan/orders/**/*.log
+__pycache__/
+build/*.json.*.tmp

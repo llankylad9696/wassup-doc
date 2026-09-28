@@ -24,3 +24,9 @@ Per class: instances found, fixed (file:line), tests added/run with results, def
 ## Control packet note (director, 2026-09-26 13:05)
 The authoritative control packet is the main checkout's working copy: C:\Users\munya\Desktop\TQP hyper\Wassup Doc\.codex\control-packet.json (director-maintained, uncommitted by design). It has been copied into .worktrees/W87/.codex/control-packet.json; it registers W87-BLOCKERHUNT as dispatched with next_action authorizing every dispatched order. Proceed.
 
+
+## Resume after host restart (director, 2026-09-26 18:36) — FINISH, no new scope
+The host restarted mid-run. Your edits so far are intact in `.worktrees/W87` (about 133 files). Do NOT redo or widen them. Finish now:
+1. `node --check` every changed .mjs file; revert any edit you cannot justify against the six classes.
+2. Run the affected tests for the changed files (`npm run test:affected -- --base HEAD` from the worktree, or the specific test files) and fix failures you introduced.
+3. Write the report and final message as specified. Keep the diff reviewable: group fixes per class.

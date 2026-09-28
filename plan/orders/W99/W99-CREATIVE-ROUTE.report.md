@@ -1,0 +1,5 @@
+Implemented in `.worktrees/W99`: S09 now uses the allowlisted `agent-space/gpt-6-astra` route, while other creative tasks remain on Opus. S09 inputs shrink from roughly 900 KB to **40,448 bytes** for the 50-beat fixture, with a 16,000-token output ceiling. The tests verify Astra call accounting and that the route needs no Codex quota marker.
+
+All requested tests passed, including blueprint and schema checks. `node --check` passed for every touched JavaScript file, and `git diff --check` passed.
+
+Changed config, routing, supervisor, bridge, doctor, execution map, and test files; evidence is recorded in the [W99 completion report](</C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W99/plan/orders/W99/W99-CREATIVE-ROUTE.report.json>). No commit or gate re-pin was made. `.codex/control-packet.json` was already modified at task start; I did not edit it.
