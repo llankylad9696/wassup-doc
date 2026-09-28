@@ -52,7 +52,7 @@ export function writeRegistry(engineRoot, registry) {
 }
 
 export function git(cwd, args, { allowFailure = false } = {}) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", shell: false, windowsHide: true });
+  const result = spawnSync("git", args, { cwd, encoding: "utf8", shell: false, windowsHide: true, maxBuffer: 256 * 1024 * 1024 });
   const stdout = String(result.stdout || "").trim();
   const stderr = String(result.stderr || "").trim();
   if (!allowFailure && (result.error || result.status !== 0)) {
