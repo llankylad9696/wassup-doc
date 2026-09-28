@@ -34,6 +34,7 @@ import { autoLogInvocation } from "./lib/invocation_log.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { loadEntities } from "./lib/entity_manifest.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
+import { createPoolCoverageInventory, selectS12Flow } from "./lib/media_pool_adapter.mjs";
 
 const ROOT = process.cwd();
 const DOMAIN_STRATEGY = resolveDomainStrategy(ROOT);
@@ -49,6 +50,10 @@ const MIN_CANDIDATES_BEFORE_BROADENING = 6;
 const EPISODE = episodeFrom(ROOT, process.argv.find((arg) => /^EP\d{3}$/i.test(arg)) || process.env.EPISODE_ID || "");
 if (!EPISODE) throw new Error("fetch_entity_inventory: could not resolve an active episode id");
 
+const planFile = path.join(ROOT, "build", "media_plan.json");
+const plan = fs.existsSync(planFile) ? readJson(planFile) : null;
+const flowId = plan ? selectS12Flow(plan) : "legacy-per-slot-v1";
+
 const preflightFile = path.join(ROOT, "build", "media_preflight_pass.json");
 if (!fs.existsSync(preflightFile)) throw new Error("current full media provider preflight stamp is required");
 const preflight = readJson(preflightFile);
@@ -56,7 +61,15 @@ const registryFile = path.join(ROOT, "build", "config", "provider_registry.json"
 const contractsFile = path.join(ROOT, "build", "config", "provider_contracts.json");
 const docsAuditFile = path.join(ROOT, "build", "config", "provider_docs_audit.json");
 const preflightExpiresAtMs = Date.parse(preflight.expiresAt);
-if (preflight.schemaVersion !== 3 || preflight.status !== "PASS" || preflight.registrySha256 !== sha256File(registryFile) || preflight.contractsSha256 !== sha256File(contractsFile) || preflight.providerDocsAuditSha256 !== sha256File(docsAuditFile) || !Array.isArray(preflight.providers) || preflight.providers.some((p) => p.liveProbe !== true || p.status !== "pass") || Number.isNaN(preflightExpiresAtMs) || Date.now() >= preflightExpiresAtMs) {
+const legacyPreflightValid = preflight.schemaVersion === 3 && preflight.status === "PASS" && preflight.registrySha256 === sha256File(registryFile) && preflight.contractsSha256 === sha256File(contractsFile) && preflight.providerDocsAuditSha256 === sha256File(docsAuditFile) && Array.isArray(preflight.providers) && !preflight.providers.some((p) => p.liveProbe !== true || p.status !== "pass") && !Number.isNaN(preflightExpiresAtMs) && Date.now() < preflightExpiresAtMs;
+const poolPreflightValid = flowId === "pool-first-v1" && plan && preflight.schemaVersion === 4 && preflight.status === "PASS" &&
+  preflight.episode === EPISODE && preflight.planSha256 === sha256File(planFile) && preflight.flowId === plan.flowId &&
+  preflight.flowIdentitySha256 === plan.flowIdentitySha256 && preflight.sourcePlanSha256 === plan.sourcePlanSha256 &&
+  preflight.sourceLedgerSha256 === plan.sourceLedgerSha256 && preflight.coverageEntitiesSha256 === plan.coverageEntitiesSha256 &&
+  preflight.registrySha256 === sha256File(registryFile) && preflight.contractsSha256 === sha256File(contractsFile) &&
+  preflight.providerDocsAuditSha256 === sha256File(docsAuditFile) && Array.isArray(preflight.providers) &&
+  preflight.coverageVerified === true && !Number.isNaN(preflightExpiresAtMs) && Date.now() < preflightExpiresAtMs;
+if ((flowId === "legacy-per-slot-v1" && !legacyPreflightValid) || (flowId === "pool-first-v1" && !poolPreflightValid)) {
   throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
 }
 
@@ -151,6 +164,13 @@ async function buildEntity(entity) {
 }
 
 async function run() {
+  if (flowId === "pool-first-v1") {
+    const out = path.join(ROOT, "assets", "history", "_review", "entity_inventory.json");
+    const payload = {...createPoolCoverageInventory(plan), generatedAt: timestamp()};
+    writeJson(out, payload);
+    console.log(`fetch_entity_inventory: wrote ${Object.keys(payload.entities).length} hash-bound coverage entities for S12; provider acquisition remains in the S12 pool path.`);
+    return;
+  }
   const entities = {};
   // Derive each episode's entities from its script (see lib/entity_manifest.mjs).
   const manifest = loadEntities({ root: ROOT, episode: EPISODE });

@@ -1,0 +1,359 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+import {
+  buildPoolSearchJobs,
+  createPoolCoverageInventory,
+  dispatchS12CandidateFlow,
+  harvestPoolFirst,
+  publishCompletePoolBatch,
+  selectS12Flow,
+} from "../../build/tools/lib/media_pool_adapter.mjs";
+import {candidateBatchPoolBinding, candidateBatchSemanticBinding, computeBatchHash, computeItemHash} from "../../build/tools/lib/batch_hash.mjs";
+import {FLOW_IDS, MEDIA_FLOW_CONFIG, hashCanonical, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
+import {beginStage, readStageJournal} from "../../build/tools/lib/stage_journal.mjs";
+import {qualityGapRecoveryEligibility} from "../../build/tools/lib/autopilot_supervisor.mjs";
+import {writeJson} from "../../build/tools/lib/files.mjs";
+import {validateCandidatesInput} from "../stages/S12/candidates/candidates_contract.mjs";
+
+const sha = value => crypto.createHash("sha256").update(value).digest("hex");
+const HEX = character => character.repeat(64);
+const providerA = {id: "provider-a", capabilities: ["image"]};
+const providerB = {id: "provider-b", capabilities: ["image"]};
+
+function makePlan({slotCount = 2, providers = [providerA, providerB]} = {}) {
+  const items = Array.from({length: slotCount}, (_, index) => ({
+    name: `slot-${index + 1}`,
+    beatId: `beat-${index + 1}`,
+    scriptBeatId: `beat-${index + 1}`,
+    allocationId: `allocation-${index + 1}`,
+    rung: 1,
+    tier: "open-media-api",
+    lane: "visual-primary",
+    productionClass: "documentary-context",
+    sourcingProfile: "contextual-default",
+    evidenceIntent: "use a visibly related source with rights reviewed later",
+    timelineStartSec: index * 5,
+    timelineEndSec: (index + 1) * 5,
+    fallbackLadder: ["open-media-api"],
+    excludedTierRationales: {},
+    outcome: "selected",
+    fallbackTerminal: null,
+    intendedUse: "Show the North Bay survey route from a useful distance.",
+    narrativeContext: "A field team marks the route and checks the landscape around the harbor.",
+    visualIntent: "Show survey markers and the harbor edge in one readable frame.",
+    mustShow: ["Visible survey markers or a clearly mapped harbor route"],
+    mustAvoid: ["Avoid unrelated city skylines and generic ocean footage"],
+    mediaType: "image",
+    searchPasses: [
+      {pass: 1, role: "literal-subject", rationale: "Search the named subject before using a substitute.", queries: [`North Bay survey map view ${index + 1}`]},
+      {pass: 2, role: "visible-action", rationale: "Search for the concrete field activity named by the beat.", queries: [`Survey crew placing route marker ${index + 1}`]},
+    ],
+  }));
+  const coverageEntities = [{
+    entityId: "entity-north-bay",
+    type: "place",
+    normalizedLabel: "North Bay survey route",
+    priority: 1,
+    evidenceClass: "verified-source",
+    sourceIds: ["source-current"],
+    claimIds: ["claim-current"],
+    allocationIds: items.map(item => item.allocationId),
+    beatIds: items.map(item => item.scriptBeatId),
+  }];
+  const plan = {
+    schemaVersion: 3,
+    episode: "EP900",
+    flowId: FLOW_IDS.POOL_FIRST,
+    items,
+    coverageEntities,
+    flowIdentitySha256: HEX("1"),
+    sourceLedgerSha256: HEX("2"),
+    coverageEntitiesSha256: hashCanonical(coverageEntities),
+    coverageProjectionVersion: 1,
+  };
+  const sourcePlan = structuredClone(plan);
+  for (const key of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete sourcePlan[key];
+  sourcePlan.flowId = FLOW_IDS.POOL_FIRST;
+  plan.sourcePlanSha256 = hashCanonical(sourcePlan);
+  return {plan, providers};
+}
+
+function providerResolver(providers) {
+  return () => [...providers];
+}
+
+function mockSearch({reverseResults = false} = {}) {
+  return async job => {
+    const id = `${job.providerId}:${job.requestId.slice(0, 12)}`;
+    const candidate = {
+      id,
+      provider: job.providerId,
+      providerId: job.requestId.slice(0, 12),
+      title: `North Bay source ${job.passId}`,
+      description: "A source record for a survey route.",
+      mediaType: job.mediaType,
+      previewUrl: `https://example.test/preview/${id}.jpg`,
+      downloadUrl: `https://example.test/media/${id}.jpg`,
+      recordUrl: `https://example.test/records/${id}`,
+      creator: "Fixture source",
+      rawRights: "CC BY 4.0",
+      license: "cc-by",
+      rightsStatus: "review-required",
+      attribution: "Fixture source credit",
+    };
+    const candidates = [candidate];
+    if (reverseResults) candidates.reverse();
+    return {candidates, totalAvailable: 1, responseShape: "mock-v1", next: null};
+  };
+}
+
+function harvestArgs(plan, providers, overrides = {}) {
+  return {
+    plan,
+    providersFor: providerResolver(providers),
+    search: mockSearch(),
+    hashCandidateContent: async candidate => sha(`mock-bytes:${candidate.id}`),
+    maxResults: 80,
+    concurrency: 2,
+    producerAgent: "fixture",
+    producerRunId: "fixture-pool-run",
+    planPath: "build/media_plan.json",
+    planContentSha256: sha("current-plan-content"),
+    ...overrides,
+  };
+}
+
+function legacyFixture() {
+  return {
+    schemaVersion: 2,
+    episode: "fixture-pool-identity",
+    producerAgent: "fixture",
+    producerRunId: "fixture-run",
+    plan: "build/media_plan.json",
+    planSha256: "a".repeat(64),
+    items: {
+      beat_alpha: {
+        beatId: "beat-alpha", allocationId: "allocation-alpha", rung: "primary", tier: "api", lane: "fixture",
+        productionClass: "documentary", sourcingProfile: "historical", evidenceIntent: "none", timelineStartSec: 0,
+        timelineEndSec: 4, fallbackLadder: [], excludedTierRationales: [], outcome: "selected", fallbackTerminal: null,
+        intendedUse: "context", narrativeContext: "fixture context", visualIntent: "establish place", mustShow: [],
+        mustAvoid: [], mediaType: "image", searchPasses: ["primary"], queries: ["fixture query"],
+        expectedProviders: ["provider-a"], providersAttempted: ["provider-a"], unavailableProviders: [],
+        candidates: [{
+          id: "provider-a:item-1", provider: "provider-a", providerId: "item-1", query: "fixture query",
+          queryPass: "primary", queryRole: "subject", title: "Fixture source", mediaType: "image",
+          previewUrl: "https://example.test/preview.jpg", downloadUrl: "https://example.test/file.jpg",
+          recordUrl: "https://example.test/item/1", creator: "Fixture creator", date: "2020-01-01",
+          width: 1920, height: 1080, duration: null, rawRights: "CC BY", license: "cc-by",
+          rightsStatus: "usable", downloadLocation: null,
+        }],
+      },
+    },
+  };
+}
+
+test("legacy default preserves captured S12 identity, artifact bytes, fingerprint, and journal details", async () => {
+  const before = legacyFixture();
+  before.batchHash = computeBatchHash(before);
+  assert.equal(before.batchHash, "d6b794611459bba30d5bba57d4dc0241f929e3f5c80a053c9883a37cca3ba29e");
+  assert.equal(computeItemHash("beat_alpha", before), "ea7bba239c66788e7a8afc35bcf9a2dd59179c7278f2ca4cb559d5a4818a848f");
+  assert.equal(candidateBatchPoolBinding(before), null);
+  const identity = candidateBatchSemanticBinding(before);
+  assert.deepEqual(identity, {
+    schemaVersion: 1,
+    kind: "candidate-batch-semantic-v1",
+    episode: "fixture-pool-identity",
+    batchHash: "d6b794611459bba30d5bba57d4dc0241f929e3f5c80a053c9883a37cca3ba29e",
+    candidateIdentitySha256: "1c6c10614789050e205972feba16ac47cae5dc0fc32f2a85682fe912c4671de2",
+    sourceRightsSha256: "221ab5e4c8b260c188ea401b5c630fbfcf89a0b9a0ddf720c998d2d562fed603",
+    itemCount: 1,
+    candidateCount: 1,
+  });
+  const beforeBytes = Buffer.from(JSON.stringify(before));
+
+  let legacyCalls = 0;
+  let poolCalls = 0;
+  const after = await dispatchS12CandidateFlow({
+    plan: {episode: "fixture-pool-identity"},
+    legacy: async () => { legacyCalls += 1; return Buffer.from(JSON.stringify(before)); },
+    pool: async () => { poolCalls += 1; return Buffer.from("pool"); },
+  });
+  assert.equal(selectS12Flow({episode: "fixture-pool-identity"}), FLOW_IDS.LEGACY);
+  assert.equal(legacyCalls, 1);
+  assert.equal(poolCalls, 0);
+  assert.deepEqual(after, beforeBytes, "the default dispatcher preserves legacy artifact bytes");
+  assert.equal(sha(after), "62a1f0327931109ad1a043b8217c76c40a3878eda1f2532d2522ec79f0e65f5e");
+
+  const tmpRoot = path.join(process.cwd(), "engine", "tests", ".tmp");
+  fs.mkdirSync(tmpRoot, {recursive: true});
+  const fixtureRoot = fs.mkdtempSync(path.join(tmpRoot, "pool-harvest-legacy-"));
+  const episode = "EP900";
+  try {
+    const jobs = path.join(fixtureRoot, "production", "jobs", "legacy-fixture-job");
+    fs.mkdirSync(jobs, {recursive: true});
+    fs.writeFileSync(path.join(jobs, "job.json"), JSON.stringify({jobId: "legacy-fixture-job", episode, state: {status: "running"}}));
+    const review = path.join(fixtureRoot, "assets", "history", "_review");
+    fs.mkdirSync(review, {recursive: true});
+    const sheet = {...before, episode};
+    sheet.batchHash = computeBatchHash(sheet);
+    fs.writeFileSync(path.join(review, "candidates.json"), JSON.stringify(sheet));
+    const tracker = beginStage("history-candidates", {root: fixtureRoot, episode, command: [], details: {fixture: "legacy"}});
+    const legacyCandidateBytes = Buffer.from(JSON.stringify(sheet));
+    tracker.complete({evidence: ["assets/history/_review/candidates.json"], details: {fixture: "legacy-complete"}});
+    const event = readStageJournal(fixtureRoot).history.findLast(row => row.runId === tracker.runId && row.event === "completed");
+    assert.deepEqual(event.details, {fixture: "legacy-complete"}, "legacy journal details gain no pool-only binding");
+    assert.deepEqual(event.evidence, [{path: path.join("assets", "history", "_review", "candidates.json"), exists: true, sha256: sha(legacyCandidateBytes)}], "legacy journal keeps the candidate artifact byte binding");
+
+    const recoveryRoot = path.join(fixtureRoot, "recovery");
+    const recoveryReview = path.join(recoveryRoot, "assets", "history", "_review");
+    fs.mkdirSync(recoveryReview, {recursive: true});
+    const gaps = [{name: "beat_alpha", source: "review-quality", reason: "provider coverage", classification: "provider-coverage-incomplete"}];
+    writeJson(path.join(recoveryReview, "candidates.json"), sheet);
+    writeJson(path.join(recoveryReview, "shortlist_gaps.json"), {episode, batchHash: sheet.batchHash, gaps});
+    const stage = {persistentSupervisor: {qualityGapRecovery: {
+      stageIds: ["S12", "S13", "S14"], gapFile: "assets/history/_review/shortlist_gaps.json",
+      maxIncompleteCoverageRecoveryCycles: 0, maxEpisodeWideningCycles: 3,
+    }}};
+    const recovery = qualityGapRecoveryEligibility({root: recoveryRoot, episode, stage});
+    assert.equal(recovery.fingerprint, sha(JSON.stringify({episode, batchHash: recovery.batchHash, gaps: recovery.gaps})));
+    assert.equal(Object.hasOwn(recovery, "poolFlowIdentity"), false);
+  } finally {
+    fs.rmSync(fixtureRoot, {recursive: true, force: true});
+    if (fs.existsSync(tmpRoot) && fs.readdirSync(tmpRoot).length === 0) fs.rmdirSync(tmpRoot);
+  }
+});
+
+test("entity-first S12 builds a complete, ordered provider/pass matrix with reusable allocation lineage", async () => {
+  const {plan, providers} = makePlan();
+  const jobs = buildPoolSearchJobs({plan, providersFor: providerResolver(providers)});
+  assert.equal(jobs.length, 8, "two providers query both passes for both linked slots");
+  assert.ok(jobs.every(job => job.query.startsWith("North Bay survey route ")), "coverage entity label leads every query");
+  assert.deepEqual(jobs, buildPoolSearchJobs({plan, providersFor: providerResolver([...providers].reverse())}), "provider order cannot change requests or aliases");
+
+  const first = await harvestPoolFirst(harvestArgs(plan, providers));
+  const reordered = await harvestPoolFirst(harvestArgs(plan, [...providers].reverse()));
+  assert.equal(first.status, "succeeded");
+  assert.equal(first.batch.providerPassMatrix.length, 4);
+  assert.ok(first.batch.providerPassMatrix.every(row => row.status === "complete"));
+  assert.equal(first.batch.poolBatchComplete, true);
+  assert.equal(first.batch.overflowGaps.length, 0);
+  assert.equal(first.batch.poolHash, reordered.batch.poolHash, "provider iteration order cannot change the pool hash");
+  assert.equal(computeBatchHash(first.batch), computeBatchHash(reordered.batch), "provider iteration order cannot change the batch identity");
+  for (const record of Object.values(first.batch.items)) {
+    assert.equal(record.candidates.length, 8);
+    for (const candidate of record.candidates) {
+      assert.match(candidate.contentSha256, /^[a-f0-9]{64}$/);
+      assert.deepEqual(candidate.allocationAliases.map(alias => alias.allocationId), ["allocation-1", "allocation-2"]);
+      assert.ok(candidate.allocationAliases.every(alias => alias.coverageEntityId === "entity-north-bay" && alias.queryLineage.length > 0));
+    }
+  }
+  const bound = {...first.batch, batchHash: computeBatchHash(first.batch)};
+  assert.equal(candidateBatchPoolBinding(bound).flowId, FLOW_IDS.POOL_FIRST);
+  assert.ok(candidateBatchSemanticBinding(bound).poolFlowIdentity);
+
+  const tempParent = path.join(process.cwd(), "engine", "tests", ".tmp");
+  fs.mkdirSync(tempParent, {recursive: true});
+  const publicationRoot = fs.mkdtempSync(path.join(tempParent, "pool-batch-publish-"));
+  try {
+    const batchFile = path.join(publicationRoot, "candidates.json");
+    let publishCount = 0;
+    publishCompletePoolBatch(first, batch => {
+      publishCount += 1;
+      batch.batchHash = computeBatchHash(batch);
+      writeJson(batchFile, batch);
+    });
+    assert.equal(publishCount, 1, "a complete batch is handed to its atomic writer once");
+    const published = JSON.parse(fs.readFileSync(batchFile, "utf8"));
+    assert.equal(published.poolBatchComplete, true);
+    assert.equal(published.batchHash, computeBatchHash(published));
+    assert.equal(candidateBatchPoolBinding(published).flowId, FLOW_IDS.POOL_FIRST);
+  } finally {
+    fs.rmSync(publicationRoot, {recursive: true, force: true});
+    if (fs.existsSync(tempParent) && fs.readdirSync(tempParent).length === 0) fs.rmdirSync(tempParent);
+  }
+});
+
+test("provider/pass defers stay typed and cannot publish a partial batch", async () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
+  const result = await harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 1,
+    search: async () => { throw Object.assign(new Error("mock rate limit"), {status: 429, retryAfterMs: 5_000}); },
+  }));
+  assert.equal(result.status, "deferred");
+  assert.equal(result.batch, null);
+  assert.ok(result.providerFailures.every(row => row.kind === "provider-defer" && row.deferClass === "quota" && Number.isFinite(Date.parse(row.eligibleAt))));
+  let publishCalls = 0;
+  assert.throws(() => publishCompletePoolBatch(result, () => { publishCalls += 1; }), error => error.code === "S12_POOL_HARVEST_DEFERRED");
+  assert.equal(publishCalls, 0);
+});
+
+test("exact pool checkpoint resume skips completed requests and retries only the eligible defer", async () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
+  let clock = Date.UTC(2026, 8, 28, 12, 0, 0);
+  let firstCalls = 0;
+  let checkpoint = null;
+  const first = await harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 1,
+    now: () => clock,
+    writeCheckpoint: value => { checkpoint = value; },
+    search: async job => {
+      firstCalls += 1;
+      if (job.passId === "2") throw Object.assign(new Error("mock temporary transport failure"), {code: "ETIMEDOUT"});
+      return mockSearch()(job);
+    },
+  }));
+  assert.equal(first.status, "deferred");
+  assert.equal(firstCalls, 2);
+  assert.equal(checkpoint.checkpointSha256, first.checkpoint.checkpointSha256);
+  const completedId = Object.keys(checkpoint.completedJobs)[0];
+  const deferredRow = Object.values(checkpoint.deferredJobs)[0];
+  clock = Date.parse(deferredRow.defer.eligibleAt) + 1;
+
+  let resumedCalls = 0;
+  const resumed = await harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 1,
+    now: () => clock,
+    priorCheckpoint: checkpoint,
+    writeCheckpoint: value => { checkpoint = value; },
+    search: async job => { resumedCalls += 1; return mockSearch()(job); },
+  }));
+  assert.equal(resumed.status, "succeeded");
+  assert.equal(resumedCalls, 1, "only the deferred request is retried");
+  assert.ok(Object.hasOwn(resumed.checkpoint.completedJobs, completedId));
+  assert.equal(Object.keys(resumed.checkpoint.deferredJobs).length, 0);
+  assert.ok(resumed.batch.providerPassMatrix.every(row => row.status === "complete"));
+});
+
+test("coverage inventory is a metadata-only projection and the frozen selector stays disabled", async () => {
+  const {plan} = makePlan({slotCount: 1, providers: [providerA]});
+  const inventory = createPoolCoverageInventory(plan);
+  assert.equal(inventory.flowId, FLOW_IDS.POOL_FIRST);
+  assert.equal(inventory.coverageEntitiesSha256, plan.coverageEntitiesSha256);
+  assert.ok(Object.values(inventory.entities).every(entity => !Object.hasOwn(entity, "candidates")));
+  const selection = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
+  assert.equal(selection.ok, false);
+  assert.equal(selection.code, "POOL_FIRST_NOT_SELECTABLE");
+  assert.equal(MEDIA_FLOW_CONFIG.poolFirst.selectable, false);
+  assert.throws(() => selectS12Flow(plan), error => error.code === "POOL_FIRST_NOT_SELECTABLE");
+  await assert.rejects(dispatchS12CandidateFlow({plan, legacy: () => null, pool: () => null}), error => error.code === "POOL_FIRST_NOT_SELECTABLE");
+});
+
+test("W103-unpassed S12 adapter validation rejects pool-first inputs before acquisition", () => {
+  const {plan} = makePlan({slotCount: 1, providers: [providerA]});
+  const result = validateCandidatesInput({
+    runIdentity: "pool-fixture-run",
+    projectIdentity: "pool-fixture-project",
+    episodeIdentity: "pool-fixture-episode",
+    expectedHead: "a".repeat(40),
+    actualHead: "a".repeat(40),
+    review: {stageId: "S11", status: "succeeded"},
+    plan: {stageId: "S09", status: "succeeded", plan},
+    preflight: {stageId: "S08", status: "succeeded"},
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes("POOL_FIRST_NOT_SELECTABLE")));
+});

@@ -13,8 +13,9 @@ import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessC
 import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
 import {validateSelection, requiredImageMinWidth} from "./lib/review.mjs";
 import {effectiveActionRequirement} from "./lib/action_intent.mjs";
-import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
+import {planBindingValid, planContentHash, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {candidateBatchPoolBinding,candidateBatchSemanticBinding,computeBatchHash} from "./lib/batch_hash.mjs";
+import {dispatchS12CandidateFlow, harvestPoolFirst, poolBatchMatchesPlan, publishCompletePoolBatch, selectS12Flow} from "./lib/media_pool_adapter.mjs";
 import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
@@ -525,6 +526,7 @@ function assertBatch(sheet) {
 if (!fs.existsSync(planFile)) throw new Error(`Media plan missing: ${planFile}. Start from build/media_plan.example.json.`);
 const plan = readJson(planFile);
 if(plan.schemaVersion!==3||!Array.isArray(plan.items)||!plan.items.length)throw new Error("Media plan must be schemaVersion 3 with non-empty items[]");
+const selectedCandidateFlow=selectS12Flow(plan);
 const API_TIERS=apiTiers(ROOT),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
 const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds});
@@ -1254,6 +1256,146 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
   fs.rmSync(checkpointFile,{force:true});
   log(`Review sheet: ${path.relative(ROOT, path.join(REVIEW,"candidates.json"))} batch=${sheet.batchHash} (${reusedCount} item(s) reused unchanged from the prior batch, ${sourceItems.length - reusedCount} freshly searched)`);
   log('NEXT: review thumbnails, write shortlist.json as {"batchHash":"...","items":{"item_name":["provider:id", ...]}}, then run --strips. Videos must be reviewed as strips before selection. KEEP THIS LIST MINIMAL (2026-07-17): --strips materializes (downloads + processes) every id listed here, including large videos -- list ONLY the candidate(s) you are seriously choosing between, never the full rejected/audit-trail set. Rejected candidates cited in misses.json/selections.json rejected[] are validated by their id existing in candidates.json, NOT by having a materialized strip -- do not pad shortlist.json with them, it multiplies --strips runtime for no benefit.');
+}
+
+async function buildPoolCandidates() {
+  const producerRunId = String(process.env.STAGE_RUN_ID || "");
+  const producerAgent = String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase();
+  if (!producerRunId) throw new Error("pool-first candidate generation requires a machine-issued STAGE_RUN_ID");
+  const candidatesFile = path.join(REVIEW, "candidates.json");
+  const poolCheckpointFile = path.join(REVIEW, "pool_candidate_checkpoint.json");
+  const priorPoolSheet = priorCandidates;
+  if (currentBatchPreflight && poolBatchMatchesPlan(priorPoolSheet, plan) &&
+      priorPoolSheet.batchHash === computeBatchHash(priorPoolSheet) && planBindingValid(priorPoolSheet, planFile)) {
+    assertBatch(priorPoolSheet);
+    log(`S12 pool-first: reusing complete current entity pool ${priorPoolSheet.batchHash}; provider egress skipped`);
+    return;
+  }
+  if (!acquisitionAuthorizationActive) {
+    throw new Error("pool-first S12 requires a fresh live acquisition preflight when its complete current pool batch cannot be reused");
+  }
+
+  const priorCheckpoint = fs.existsSync(poolCheckpointFile) ? readJson(poolCheckpointFile) : null;
+  const queryJobsForSlot = (provider, slot, pass) => providerQueryJobs(provider, slot, [pass]);
+  const providersFor = ({mediaType, slots}) => {
+    const byId = new Map();
+    for (const slot of slots) {
+      for (const provider of relevantProviders(slot)) {
+        if (!(provider.capabilities || []).includes(mediaType)) continue;
+        if (!acquisitionProviderIds.has(provider.id)) continue;
+        if (!configured(provider)) {
+          const error = new Error(`pool-first S12 preflight-authorized provider ${provider.id} lost a configured credential before dispatch`);
+          error.code = "POOL_PROVIDER_CREDENTIAL_UNAVAILABLE";
+          throw error;
+        }
+        byId.set(provider.id, provider);
+      }
+    }
+    return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+  };
+  const poolTempRoot = path.join(EPISODE_MEDIA_ROOT, plan.episode, "pool-hash");
+  const hashCandidateContent = async (candidate, job) => {
+    const sourceUrl = candidate.downloadUrl || candidate.sourceUrl || candidate.previewUrl;
+    let url;
+    try { url = new URL(sourceUrl); } catch { throw Object.assign(new Error("pool candidate has no valid source URL"), {code: "POOL_CANDIDATE_SOURCE_UNAVAILABLE"}); }
+    if (url.protocol !== "https:" || url.username || url.password) {
+      throw Object.assign(new Error("pool candidate source is not a credential-free HTTPS URL"), {code: "POOL_CANDIDATE_SOURCE_UNAVAILABLE"});
+    }
+    fs.mkdirSync(poolTempRoot, {recursive: true});
+    const suffix = extnameOf(url.toString()) || ".bin";
+    const tempFile = path.join(poolTempRoot, `${process.pid}-${crypto.randomUUID()}${suffix}`);
+    try {
+      await download(url.toString(), tempFile, {maxBytes: 800_000_000, timeoutMs: 90_000, expectedKind: job.mediaType});
+      return memoizedSha256File(tempFile);
+    } finally {
+      fs.rmSync(tempFile, {force: true});
+      try { if (fs.existsSync(poolTempRoot) && fs.readdirSync(poolTempRoot).length === 0) fs.rmdirSync(poolTempRoot); } catch {}
+    }
+  };
+
+  const progressFile = path.join(REVIEW, "candidate_progress.json");
+  writeJson(progressFile, {
+    schemaVersion: 1,
+    status: "running-not-usable",
+    flowId: plan.flowId,
+    episode: plan.episode,
+    flowIdentitySha256: plan.flowIdentitySha256,
+    sourcePlanSha256: plan.sourcePlanSha256,
+    coverageEntitiesSha256: plan.coverageEntitiesSha256,
+    producerRunId,
+    startedAt: timestamp(),
+  });
+  const result = await harvestPoolFirst({
+    plan,
+    providersFor,
+    queryJobsForSlot,
+    isApiSlot: item => API_TIERS.has(item.tier),
+    search: job => searchProvider(job.providerId, job.query, {
+      limit: job.maxResults,
+      mediaType: job.mediaType,
+      env,
+      item: {...job.sourceSlot, mediaType: job.mediaType},
+      queryKind: job.queryKind || undefined,
+      operation: job.operation || undefined,
+      endpoint: job.endpoint || undefined,
+      requestDeadlineMs: 90_000,
+    }),
+    hashCandidateContent,
+    priorCheckpoint,
+    writeCheckpoint: checkpoint => writeJson(poolCheckpointFile, checkpoint),
+    maxResults: limit,
+    concurrency: 4,
+    producerAgent,
+    producerRunId,
+    planPath: path.relative(ROOT, planFile),
+    planContentSha256: planContentHash(plan),
+  });
+
+  if (result.status !== "succeeded") {
+    const failureFile = path.join(REVIEW, "candidate_failure.json");
+    writeJson(failureFile, {
+      schemaVersion: 1,
+      status: `${result.status}-not-usable`,
+      flowId: plan.flowId,
+      episode: plan.episode,
+      producerRunId,
+      sourcePlanSha256: plan.sourcePlanSha256,
+      coverageEntitiesSha256: plan.coverageEntitiesSha256,
+      providerFailures: result.providerFailures,
+      eligibleAt: result.latestEligibleAt || null,
+      failedAt: timestamp(),
+    });
+    writeJson(progressFile, {
+      schemaVersion: 1,
+      status: `${result.status}-not-usable`,
+      flowId: plan.flowId,
+      episode: plan.episode,
+      producerRunId,
+      sourcePlanSha256: plan.sourcePlanSha256,
+      coverageEntitiesSha256: plan.coverageEntitiesSha256,
+      failureEvidence: path.relative(ROOT, failureFile),
+      eligibleAt: result.latestEligibleAt || null,
+      completedRequests: Object.keys(result.checkpoint?.completedJobs || {}).length,
+      totalRequests: Object.keys(result.checkpoint?.completedJobs || {}).length + result.providerFailures.length,
+      updatedAt: timestamp(),
+    });
+    const error = new Error(result.status === "deferred"
+      ? `pool-first S12 has provider work deferred until ${result.latestEligibleAt || "a new eligibility record"}`
+      : "pool-first S12 acquisition did not complete its required provider/pass matrix");
+    error.code = result.status === "deferred" ? "S12_POOL_HARVEST_DEFERRED" : "S12_POOL_HARVEST_FAILED";
+    error.defer = result.status === "deferred" ? {eligibleAt: result.latestEligibleAt, providers: result.providerFailures} : undefined;
+    throw error;
+  }
+
+  publishCompletePoolBatch(result, batch => {
+    batch.batchHash = computeBatchHash(batch);
+    writeJson(candidatesFile, batch);
+    writeJson(path.join(REVIEW, "candidate_identity.json"), candidateBatchSemanticBinding(batch));
+  });
+  fs.rmSync(poolCheckpointFile, {force: true});
+  fs.rmSync(progressFile, {force: true});
+  fs.rmSync(path.join(REVIEW, "candidate_failure.json"), {force: true});
+  log(`S12 pool-first: published complete entity-first batch (provider/pass rows=${result.batch.providerPassMatrix.length}, allocation aliases=${Object.keys(result.batch.items).length})`);
 }
 
 // Every ffmpeg/ffprobe call here carries a timeout for the same reason extractVideoSegments and
@@ -2069,7 +2211,7 @@ async function applySelections() {
   log(`Manifest: ${path.relative(ROOT,manifestFile)}`);
 }
 
-if (mode === "candidates") await buildCandidates();
+if (mode === "candidates") await dispatchS12CandidateFlow({plan, legacy: () => buildCandidates(), pool: () => buildPoolCandidates()});
 else if (mode === "strips") await materializeStrips();
 else await applySelections();
 }

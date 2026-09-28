@@ -710,6 +710,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/batch_hash.mjs",
   // Frozen pool-flow interface helper; selectors and identity hashing are AUTO-tier library plumbing.
   "build/tools/lib/media_flow_identity.mjs",
+  "build/tools/lib/media_pool_adapter.mjs",
   "build/tools/ec2_render.mjs",
   "build/tools/lambda_render.mjs",
   "build/tools/transcribe_aai.mjs",

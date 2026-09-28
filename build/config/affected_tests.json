@@ -433,7 +433,32 @@
     {
       "path": "build/tools/fetch_history_media.mjs",
       "tests": [
-        "engine/tests/pool_batch_identity.test.mjs"
+        "engine/tests/pool_batch_identity.test.mjs",
+        "engine/tests/pool_harvest.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/fetch_entity_inventory.mjs",
+      "tests": [
+        "engine/tests/pool_harvest.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/media_pool_adapter.mjs",
+      "tests": [
+        "engine/tests/pool_harvest.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S12/candidates/candidates_contract.mjs",
+      "tests": [
+        "engine/tests/pool_harvest.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/pool_harvest.test.mjs",
+      "tests": [
+        "engine/tests/pool_harvest.test.mjs"
       ]
     },
     {

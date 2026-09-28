@@ -2448,6 +2448,44 @@
           "kind": "test",
           "file": "engine/tests/pool_batch_identity.test.mjs",
           "symbol": "legacy-and-pool-identity"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/pool_harvest.test.mjs",
+          "symbol": "legacy default preserves captured S12 identity"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "pool-flow-s12-entity-first-harvest",
+      "statement": "Pool-first S12 performs deterministic entity-first provider/pass acquisition with stable allocation lineage, complete matrix gating, resumable typed defers, metadata-only coverage inventory, and atomic publication only after the full current batch is complete; the default legacy path preserves its prior artifact identity.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-C — S12 core topic-pool harvest; W104C-POOL-HARVEST work order.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/media_pool_adapter.mjs",
+          "symbol": "harvestPoolFirst"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/fetch_history_media.mjs",
+          "symbol": "buildPoolCandidates"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/fetch_entity_inventory.mjs",
+          "symbol": "createPoolCoverageInventory"
+        },
+        {
+          "kind": "validator",
+          "file": "engine/stages/S12/candidates/candidates_contract.mjs",
+          "symbol": "validateCandidatesOutput"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/pool_harvest.test.mjs",
+          "symbol": "entity-first S12 builds a complete, ordered provider/pass matrix"
         }
       ],
       "status": "enforced"
