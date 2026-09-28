@@ -1239,7 +1239,8 @@
       "path": "build/tools/preflight_media_sources.mjs",
       "tests": [
         "build/tools/test_provider_contracts.mjs",
-        "build/tools/test_w82_leases.mjs"
+        "build/tools/test_w82_leases.mjs",
+        "engine/tests/pool_provider_preflight.test.mjs"
       ]
     },
     {
@@ -2300,6 +2301,30 @@
       "path": "engine/tests/pool_batch_identity.test.mjs",
       "tests": [
         "engine/tests/pool_batch_identity.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/provider_essentiality.mjs",
+      "tests": [
+        "engine/tests/pool_provider_preflight.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S08/media-provider-preflight/media_preflight_stage.mjs",
+      "tests": [
+        "engine/tests/pool_provider_preflight.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S08/media-provider-preflight/media_preflight_contract.mjs",
+      "tests": [
+        "engine/tests/pool_provider_preflight.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/pool_provider_preflight.test.mjs",
+      "tests": [
+        "engine/tests/pool_provider_preflight.test.mjs"
       ]
     }
   ],

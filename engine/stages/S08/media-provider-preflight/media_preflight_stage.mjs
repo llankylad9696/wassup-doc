@@ -16,8 +16,8 @@ export function runMediaProviderPreflight(input = {}) {
   const status = failed.length > 0 ? STAGE_STATUS.BLOCKED : deferred.length > 0 ? STAGE_STATUS.DEFERRED : STAGE_STATUS.SUCCEEDED;
   const reason = failed.length > 0 ? "provider_not_qualified" : deferred.length > 0 ? "provider_or_transport_deferred" : "provider_paths_qualified";
   const capabilitySnapshot = { schemaVersion: MEDIA_PREFLIGHT_SCHEMA_VERSION, runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), observations, ttlMs: input.ttlMs ?? null, zeroEgress: input.zeroEgress === true };
+  if (input.flowBinding !== undefined) capabilitySnapshot.flowBinding = structuredClone(input.flowBinding);
   return result("S08", input, { status, reason, capabilitySnapshot, capabilityHash: digest(capabilitySnapshot), failedProviders: failed.map((item) => item.provider), deferredProviders: deferred.map((item) => item.provider), outputTargets: ["build/media_preflight_pass.json"], errors: failed.map((item) => `${item.provider}: ${item.detail}`) });
 }
 
 export const executeMediaProviderPreflight = runMediaProviderPreflight;
-

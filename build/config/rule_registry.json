@@ -2451,6 +2451,34 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "pool-flow-s08-provider-preflight-identity",
+      "statement": "Pool-first S08 derives provider requirements from the retained slots and each entity-linked media class, binds provider leases and preflight evidence to the current flow and plan projection, and preserves provider defers as typed defers.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-B — S08/preflight and provider essentiality.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/provider_essentiality.mjs",
+          "symbol": "poolMediaClassRequirements"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/preflight_media_sources.mjs",
+          "symbol": "createProviderPreflightFlowBinding"
+        },
+        {
+          "kind": "validator",
+          "file": "engine/stages/S08/media-provider-preflight/media_preflight_contract.mjs",
+          "symbol": "validatePoolFlowBinding"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/pool_provider_preflight.test.mjs",
+          "symbol": "legacyFlowPreflightIdentity"
+        }
+      ],
+      "status": "enforced"
     }
   ]
 }

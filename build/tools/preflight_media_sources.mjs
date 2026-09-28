@@ -7,7 +7,7 @@ import {readJson, renameWithRetry} from "./lib/files.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, resolveEngineRoot, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {asUrl, requestJson, withRequestPolicy, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
-import {assessProviderCoverage,computeEssentialProviders,coverageStampBinding,mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,attachProviderPreflightFlowIdentity,computeEssentialProviders,coverageStampBinding,createProviderPreflightFlowBinding,deferredProvidersForUncoveredCoverage,mediaSearchRegistry,providerLeaseFingerprint as buildProviderLeaseFingerprint} from "./lib/provider_essentiality.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
@@ -56,6 +56,7 @@ const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest
 const plan=readJsonSafe(PLAN);
 const priorCandidates=readJsonSafe(PRIOR_CANDIDATES);
 const planFileSha256=plan&&fs.existsSync(PLAN)?sha(PLAN):null;
+const preflightFlowBinding=createProviderPreflightFlowBinding({plan,planSha256:planFileSha256,registry:mediaRegistry});
 // S12's bounded quality-gap widening is intentionally different from a normal resume: the
 // existing candidate batch is known to be semantically insufficient for named beats, so it may
 // not make the provider probe look unnecessary.  The package route is protected and supplies
@@ -68,11 +69,11 @@ const planSha256=planFileSha256, priorCandidatesSha256=priorCandidates&&fs.exist
 const providerLeasePolicy=capabilityLeasePolicy(resolveEngineRoot(ROOT));
 let providerLeaseBaseFingerprint=null;
 const providerLeaseFingerprint=provider=>{
-  providerLeaseBaseFingerprint ||= capabilityFingerprint({root:ROOT,extra:{purpose:"media-provider-health-v1"}}).fingerprint;
-  return crypto.createHash("sha256").update(JSON.stringify({
-    base:providerLeaseBaseFingerprint,
-    provider,contract:contracts.providers[provider.id]||null,
-  })).digest("hex");
+  const extra=preflightFlowBinding
+    ? {purpose:"media-provider-health-v1",...preflightFlowBinding}
+    : {purpose:"media-provider-health-v1"};
+  providerLeaseBaseFingerprint ||= capabilityFingerprint({root:ROOT,extra}).fingerprint;
+  return buildProviderLeaseFingerprint({base:providerLeaseBaseFingerprint,provider,contract:contracts.providers[provider.id]||null,flowBinding:preflightFlowBinding});
 };
 if(!keysOnly&&!scoped){
   // P5 EFFICIENCY FIX (2026-07-27): this used to unconditionally delete the stamp and re-probe
@@ -91,9 +92,9 @@ if(!keysOnly&&!scoped){
       const stampedEssentialIds=(existing.essentialIds||[]).slice().sort();
       const stampedLiveProviderIds=new Set((existing.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id));
       const stampedCoverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:stampedLiveProviderIds});
-      const stampedBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCoverage,liveProviderIds:stampedLiveProviderIds});
+      const stampedBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCoverage,liveProviderIds:stampedLiveProviderIds,flowBinding:preflightFlowBinding});
       const stampedCurrentCoverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:new Set()});
-      const stampedCurrentBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCurrentCoverage,liveProviderIds:new Set()});
+      const stampedCurrentBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCurrentCoverage,liveProviderIds:new Set(),flowBinding:preflightFlowBinding});
       const currentBatchReuse=!acquisitionRefresh&&existing.coverageMode==="current-batch"&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planFileSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&priorCandidatesSha256===existing.priorCandidatesSha256&&stampedCurrentCoverage.ok&&JSON.stringify(existing.coverage)===JSON.stringify(stampedCurrentBinding)&&(existing.providers||[]).every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true);
       reuse = !acquisitionRefresh && existing.schemaVersion===4 && existing.status==="PASS" && existing.episode===EPISODE
         && existing.registrySha256===sha(REGISTRY) && existing.contractsSha256===sha(CONTRACTS) && existing.providerDocsAuditSha256===sha(DOCS_AUDIT)
@@ -203,7 +204,7 @@ const exactCurrentBatch=Boolean(!acquisitionRefresh&&!keysOnly&&priorCandidates?
 if(exactCurrentBatch){
   const skipped=enabled.map(provider=>({id:provider.id,name:provider.name,required:true,credentialsReady:(provider.keys||[]).every(present),liveProbe:false,validatedShape:"covered-by-current-batch",error:null,route:provider.route,status:"skipped",coveredByCurrentBatch:true}));
   const TTL_MS=4*60*60*1000;
-  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"current-batch",coverageBasis:"current-plan-candidates",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:skipped,degraded:[],coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:currentBatchCoverage,liveProviderIds:new Set()})};
+  const payload=attachProviderPreflightFlowIdentity({schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"current-batch",coverageBasis:"current-plan-candidates",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:skipped,degraded:[],coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:currentBatchCoverage,liveProviderIds:new Set(),flowBinding:preflightFlowBinding})},preflightFlowBinding);
   const temp=`${STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,STAMP,{removeSourceOnFailure:true});
   console.log(`\nMEDIA SOURCE PREFLIGHT PASS: exact current candidate batch covers every selected item; skipped ${skipped.length} live probes and stamped covered-by-current-batch evidence.`);
   process.exit(0);
@@ -249,7 +250,7 @@ if(scoped){
   fs.rmSync(SCOPED_STAMP,{force:true});
   const [{provider,missing,probe}]=await Promise.all([probeOne(providerScope.provider)]);
   const at=new Date().toISOString();
-  const scopedStamp=makeScopedHealthStamp({
+  const scopedStamp=attachProviderPreflightFlowIdentity(makeScopedHealthStamp({
     episode:EPISODE,
     planSha256,
     registrySha256:sha(REGISTRY),
@@ -261,7 +262,7 @@ if(scoped){
     probe,
     at,
     ...(probe.leaseExpiresAt?{expiresAt:probe.leaseExpiresAt}:{}),
-  });
+  }),preflightFlowBinding);
   writeResult(scopedStamp);
   const temp=`${SCOPED_STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   fs.writeFileSync(temp,`${JSON.stringify(scopedStamp,null,2)}\n`,{flag:"wx"});
@@ -310,18 +311,26 @@ for(const {provider,missing,probe} of probed){
 }
 const liveProviderIds=new Set(probed.filter(({probe})=>probe.ok).map(({provider})=>provider.id));
 const coverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds});
+if(preflightFlowBinding){
+  const additionalDeferrals=deferredProvidersForUncoveredCoverage({
+    coverage,
+    providerObservations:probed.map(({provider,probe})=>({provider:provider.id,status:probe.deferClass?"deferred":probe.ok?"pass":"fail",deferClass:probe.deferClass||null,eligibleAt:probe.eligibleAt||null,error:probe.error||null})),
+  });
+  const knownDeferrals=new Set(essentialDeferrals.map(row=>row.provider));
+  for(const row of additionalDeferrals)if(!knownDeferrals.has(row.provider)){essentialDeferrals.push(row);knownDeferrals.add(row.provider);}
+}
 if(essentialDeferrals.length){
   const eligibleAt=new Date(Math.max(...essentialDeferrals.map(row=>Date.parse(row.eligibleAt)).filter(Number.isFinite))).toISOString();
   const classes=[...new Set(essentialDeferrals.map(row=>row.deferClass))];
   const deferClass=classes.length===1?classes[0]:"mixed-provider";
-  const payload={schemaVersion:1,status:"DEFERRED",classification:"provider-retryable",invocationId:process.env.PREFLIGHT_INVOCATION_ID||null,deferClass,deferClasses:classes.sort(),provider:essentialDeferrals.length===1?essentialDeferrals[0].provider:null,nextEligibleAt:eligibleAt,reason:`essential provider preflight deferred (${essentialDeferrals.length} provider(s))`,episode:EPISODE,at:new Date().toISOString(),providers:[...results,...degraded].map(provider=>({id:provider.id,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),deferClass:provider.deferClass||null,eligibleAt:provider.eligibleAt||null,error:provider.error||null})),failures,uncovered:coverage.uncovered.length};
+  const payload=attachProviderPreflightFlowIdentity({schemaVersion:1,status:"DEFERRED",classification:"provider-retryable",invocationId:process.env.PREFLIGHT_INVOCATION_ID||null,deferClass,deferClasses:classes.sort(),provider:essentialDeferrals.length===1?essentialDeferrals[0].provider:null,nextEligibleAt:eligibleAt,reason:`essential provider preflight deferred (${essentialDeferrals.length} provider(s))`,episode:EPISODE,at:new Date().toISOString(),providers:[...results,...degraded].map(provider=>({id:provider.id,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),deferClass:provider.deferClass||null,eligibleAt:provider.eligibleAt||null,error:provider.error||null})),failures,uncovered:coverage.uncovered.length},preflightFlowBinding);
   writeResult(payload);
   console.error(`\nMEDIA SOURCE PREFLIGHT DEFERRED: ${essentialDeferrals.length} essential provider probe(s) await ${deferClass}; eligible after ${eligibleAt}. No semantic coverage miss was recorded.`);
   process.exit(75);
 }
 if(failures||!coverage.ok){
   const uncovered=coverage.uncovered.slice(0,5).map(item=>`${item.name} (needs ${item.floor}; prior ${item.priorCount}; routes ${item.providers.join(",")})`).join("; ");
-  writeResult({schemaVersion:1,status:"FAIL",episode:EPISODE,at:new Date().toISOString(),failures,uncovered:coverage.uncovered.length,providers:[...results,...degraded].map(provider=>({id:provider.id,name:provider.name,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),error:provider.error}))});
+  writeResult(attachProviderPreflightFlowIdentity({schemaVersion:1,status:"FAIL",episode:EPISODE,at:new Date().toISOString(),failures,uncovered:coverage.uncovered.length,providers:[...results,...degraded].map(provider=>({id:provider.id,name:provider.name,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),error:provider.error}))},preflightFlowBinding));
   console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: ${failures} individually essential provider route(s) failed and ${coverage.uncovered.length} selected item(s) have no current candidate floor or live relevant provider${uncovered?`: ${uncovered}`:""}. No stale pass stamp remains.`);
   process.exitCode=1;
 }
@@ -334,8 +343,8 @@ else{
   // refresh a timestamp, not because connectivity actually changed. 4 hours spans a realistic
   // single-episode sourcing session while still forcing re-validation across a genuine break.
   const TTL_MS=4*60*60*1000;
-  const payload={schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"acquisition-window",coverageBasis:acquisitionRefresh?"live-providers-only":"current-plan-candidates-or-live",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded,coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage,liveProviderIds})};
-  writeResult({schemaVersion:1,status:"PASS",episode:EPISODE,at:payload.at,providers:results.map(provider=>({id:provider.id,status:provider.status,liveProbe:provider.liveProbe}))});
+  const payload=attachProviderPreflightFlowIdentity({schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"acquisition-window",coverageBasis:acquisitionRefresh?"live-providers-only":"current-plan-candidates-or-live",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded,coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage,liveProviderIds,flowBinding:preflightFlowBinding})},preflightFlowBinding);
+  writeResult(attachProviderPreflightFlowIdentity({schemaVersion:1,status:"PASS",episode:EPISODE,at:payload.at,providers:results.map(provider=>({id:provider.id,status:provider.status,liveProbe:provider.liveProbe}))},preflightFlowBinding));
   // Temp name carries random bytes, not just the pid (2026-08-06): with a pid-only name, a run
   // killed between writeFileSync and renameSync leaves <STAMP>.<pid>.tmp behind forever, and the
   // next run that the OS happens to hand the same pid dies on an unhandled EEXIST from "wx" --

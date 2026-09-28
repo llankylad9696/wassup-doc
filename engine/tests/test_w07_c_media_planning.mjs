@@ -81,6 +81,9 @@ const relativeFiles = [
   "engine/stages/shared/media_plan_allocations.mjs"
 ];
 const intentionalWorktreeChanges = new Set([
+  // W104-B adds pool-only preflight identity fields; default legacy S08 remains byte-stable.
+  "engine/stages/S08/media-provider-preflight/media_preflight_contract.mjs",
+  "engine/stages/S08/media-provider-preflight/media_preflight_stage.mjs",
   "engine/stages/S09/media-plan/media_plan_contract.mjs",
   "engine/stages/S10/owned-library/library_contract.mjs",
   "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
