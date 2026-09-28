@@ -27,7 +27,8 @@ import { ensureFreshRelevance, candidateRelevanceForRecord } from "./lib/relevan
 import { candidateBatchSemanticBinding, computeBatchHash } from "./lib/batch_hash.mjs";
 import { createLocalCandidateAnalyzer } from "./lib/local_candidate_analysis.mjs";
 import { GEMINI_EMBEDDING_MODEL, rankCandidates } from "./lib/gemini_embedding.mjs";
-import {readJson as readSharedJson} from "./lib/files.mjs";
+import {readJson as readSharedJson, writeJson as writeSharedJson} from "./lib/files.mjs";
+import { FLOW_IDS, resolveMediaFlow } from "./lib/media_flow_identity.mjs";
 
 requireStageContext("media-shortlist");
 
@@ -36,6 +37,12 @@ const EPISODE = episodeFrom(ROOT, process.argv.find((a) => /^EP\d{3}$/i.test(a))
 const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
 const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
+const POOL_INDEX = path.join(REVIEW_DIR, "pool_index.json");
+const POOL_OVERFLOW = path.join(REVIEW_DIR, "pool_overflow.json");
+const POOL_PLAN = path.join(ROOT, "build", "media_plan.json");
+const LIBRARY_INVENTORY = path.join(REVIEW_DIR, "library_inventory.json");
+const TRIAGE = path.join(REVIEW_DIR, "llm_triage.json");
+const PLACEMENT = path.join(REVIEW_DIR, "placement_advisory.json");
 const CANDIDATES_PER_BEAT = Number(process.env.SHORTLIST_PER_BEAT || 3);
 
 // A failed global review writes a current-batch gap manifest.  On the next deterministic
@@ -303,6 +310,42 @@ async function main() {
   if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
   const sheet = readSharedJson(CANDIDATES);
   if (sheet.batchHash !== computeBatchHash(sheet)) throw new Error("candidates.json immutable batchHash is stale or tampered; rerun the canonical S12 producer");
+  const plan = fs.existsSync(POOL_PLAN) ? readSharedJson(POOL_PLAN) : null;
+  const planFlowId = plan?.flowId;
+  const candidateFlowId = sheet.flowId;
+  if (planFlowId === FLOW_IDS.POOL_FIRST || candidateFlowId === FLOW_IDS.POOL_FIRST) {
+    if (planFlowId !== FLOW_IDS.POOL_FIRST || candidateFlowId !== FLOW_IDS.POOL_FIRST) throw new Error("mixed-flow S09 plan and S12 candidate artifacts are refused");
+    const selection = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
+    if (!selection.ok) throw Object.assign(new Error(selection.reason.message), {code: selection.code, reason: selection.reason});
+    if (!fs.existsSync(LIBRARY_INVENTORY)) throw new Error("pool-first S13 requires current metadata-only S10 library inventory");
+    const inventory = readSharedJson(LIBRARY_INVENTORY);
+    const triage = fs.existsSync(TRIAGE) ? readSharedJson(TRIAGE) : null;
+    const placementAdvisory = fs.existsSync(PLACEMENT) ? readSharedJson(PLACEMENT) : null;
+    const profilePath = path.join(ROOT, "build", "intelligence", "channel_profile.json");
+    const profile = fs.existsSync(profilePath) ? readSharedJson(profilePath) : null;
+    const {buildPoolIndex, buildPoolOverflowArtifact, buildPoolShortlist} = await import("./lib/pool_index.mjs");
+    const built = buildPoolIndex({
+      batch: sheet,
+      plan,
+      libraryIndexSha256: inventory.metadataLibraryIndexSha256,
+      channelId: profile?.channel_id || profile?.channelId,
+      strategyId: plan.domainStrategy || plan.strategyId,
+      triage,
+      placementAdvisory,
+    });
+    const shortlist = buildPoolShortlist({index: built.index, plan, placementAdvisory: built.placementAdvisory, maxPerSlot: CANDIDATES_PER_BEAT});
+    writeSharedJson(POOL_INDEX, built.index);
+    writeSharedJson(POOL_OVERFLOW, buildPoolOverflowArtifact(built.index));
+    writeSharedJson(SHORTLIST, shortlist);
+    console.log(`${EPISODE}: pool index ${built.poolIndexSha256}, ${built.index.slices.length} slice(s), ${built.index.overflowGaps.length} overflow gap(s)`);
+    console.log(`wrote ${rel(SHORTLIST)}: ${Object.keys(shortlist.items).length} slots, at most ${shortlist.maxCandidatesPerSlot} candidates each; descriptive tags mayAccept=false`);
+    return;
+  }
+  if (planFlowId !== undefined && planFlowId !== FLOW_IDS.LEGACY || candidateFlowId !== undefined && candidateFlowId !== FLOW_IDS.LEGACY) {
+    const requested = planFlowId ?? candidateFlowId;
+    const selection = resolveMediaFlow({requestedFlowId: requested});
+    throw Object.assign(new Error(selection.ok ? "mixed-flow S09 plan and S12 candidate artifacts are refused" : selection.reason.message), {code: selection.code || "MIXED_FLOW_ARTIFACTS"});
+  }
   // FRESH RELEVANCE BEFORE ANYTHING RANKS ON IT (2026-08-08). relevanceScore is frozen into
   // candidates.json at fetch time and deliberately excluded from batchHash, so a corrected relevance
   // ALGORITHM leaves the stored numbers untouched and this ranking would silently use the old ones.

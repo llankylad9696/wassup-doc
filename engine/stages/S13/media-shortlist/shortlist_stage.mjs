@@ -2,6 +2,8 @@ import { STAGE_STATUS } from "../../../contracts/stage_contract.mjs";
 import { blocked, digest, result } from "../../S08/media-provider-preflight/media_common.mjs";
 import { allocationsFromMediaPlan } from "../../shared/media_plan_allocations.mjs";
 import { SHORTLIST_SCHEMA_VERSION, validateShortlistInput } from "./shortlist_contract.mjs";
+import { FLOW_IDS, resolveMediaFlow } from "../../../../build/tools/lib/media_flow_identity.mjs";
+import { buildPoolIndex, buildPoolOverflowArtifact, buildPoolShortlist } from "../../../../build/tools/lib/pool_index.mjs";
 
 function candidatesOf(batch) { return batch?.batch?.candidates ?? batch?.candidates ?? []; }
 
@@ -9,6 +11,46 @@ function candidatesOf(batch) { return batch?.batch?.candidates ?? batch?.candida
 export function runMediaShortlist(input = {}) {
   const shape = validateShortlistInput(input);
   if (!shape.valid) return blocked("S13", input, "invalid_input", shape.errors);
+  const plan = input.plan?.plan ?? input.plan;
+  const batch = input.candidates?.batch ?? input.candidates?.candidateBatch ?? input.candidates;
+  const flowIds = [plan?.flowId, batch?.flowId].filter(value => value !== undefined);
+  if (new Set(flowIds).size > 1) return blocked("S13", input, "mixed_flow_artifacts", ["S09 plan and S12 candidates use different media flows"]);
+  if (flowIds.length) {
+    const selection = resolveMediaFlow({requestedFlowId: flowIds[0]});
+    if (!selection.ok) return blocked("S13", input, selection.code, [selection.reason.message], {flowId: flowIds[0], flowReason: selection.reason});
+    if (selection.flowId === FLOW_IDS.POOL_FIRST) {
+      try {
+        const inventory = input.libraryInventory?.inventory ?? input.libraryInventory ?? {};
+        const libraryIndexSha256 = input.libraryIndexSha256 || inventory.metadataLibraryIndexSha256;
+        const built = buildPoolIndex({
+          batch,
+          plan,
+          libraryIndexSha256,
+          channelId: input.channelId || plan.channelId || plan.flowIdentity?.channelId,
+          strategyId: input.strategyId || plan.strategyId || plan.domainStrategy || plan.flowIdentity?.strategyId,
+          triage: input.triage,
+          placementAdvisory: input.placementAdvisory,
+          createdAt: input.createdAt,
+        });
+        const shortlist = buildPoolShortlist({index: built.index, plan, placementAdvisory: built.placementAdvisory, maxPerSlot: input.maxPerSlot ?? 3});
+        return result("S13", input, {
+          status: STAGE_STATUS.SUCCEEDED,
+          flowId: FLOW_IDS.POOL_FIRST,
+          shortlist,
+          shortlistHash: shortlist.shortlistHash,
+          poolIndex: built.index,
+          poolIndexSha256: built.poolIndexSha256,
+          overflow: buildPoolOverflowArtifact(built.index),
+          assignments: [],
+          conflicts: [],
+          outputTargets: ["assets/history/_review/pool_index.json", "assets/history/_review/pool_overflow.json", "assets/history/_review/shortlist.json"],
+          errors: [],
+        });
+      } catch (error) {
+        return blocked("S13", input, "pool_index_invalid", [error?.message || String(error)], {flowId: FLOW_IDS.POOL_FIRST});
+      }
+    }
+  }
   const { allocations, errors: planErrors } = allocationsFromMediaPlan(input.plan);
   if (planErrors.length > 0) return blocked("S13", input, "invalid_media_plan", planErrors);
   const candidates = candidatesOf(input.candidates);

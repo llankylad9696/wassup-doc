@@ -2491,6 +2491,44 @@
       "status": "enforced"
     },
     {
+      "id": "pool-flow-s13-index-and-bounded-shortlist",
+      "statement": "Pool-first S13 publishes a metadata-only, hash-bound index with deterministic slices and explicit overflow, caps descriptive-triage requests at 250 items, attaches only content-bound descriptive tags with mayAccept=false, and emits a bounded candidate-per-slot shortlist; S14 reuses only current preview identities and requests materialization for changed or missing artifacts. The default legacy S13/S14 path preserves its prior identities and bytes.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W105 — S13 pool index, descriptive tags, bounded shortlist, and changed/missing-only S14 materialization; build/tools/lib/media_flow_identity.mjs: frozen pool-flow interface.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/pool_index.mjs",
+          "symbol": "buildPoolIndex"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/pool_index.mjs",
+          "symbol": "assertPoolTagRequestLimit"
+        },
+        {
+          "kind": "validator",
+          "file": "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
+          "symbol": "runMediaShortlist"
+        },
+        {
+          "kind": "validator",
+          "file": "engine/stages/S14/review-artifacts/review_artifacts_stage.mjs",
+          "symbol": "runReviewArtifacts"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/llm_triage_candidates.mjs",
+          "symbol": "createPoolTagAttestation"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/pool_index_shortlist.test.mjs",
+          "symbol": "legacy default preserves captured S13/S14 hashes and journal bytes"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "pool-flow-s08-provider-preflight-identity",
       "statement": "Pool-first S08 derives provider requirements from the retained slots and each entity-linked media class, binds provider leases and preflight evidence to the current flow and plan projection, and preserves provider defers as typed defers.",
       "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-B — S08/preflight and provider essentiality.",

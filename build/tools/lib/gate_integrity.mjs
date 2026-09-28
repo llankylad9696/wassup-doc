@@ -716,6 +716,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/media_adapters/maps/catalog.mjs",
   "build/tools/media_adapters/diagrams/catalog.mjs",
   "build/tools/media_adapters/three_d/catalog.mjs",
+  "build/tools/lib/pool_index.mjs",
   "build/tools/ec2_render.mjs",
   "build/tools/lambda_render.mjs",
   "build/tools/transcribe_aai.mjs",

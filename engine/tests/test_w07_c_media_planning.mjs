@@ -87,6 +87,8 @@ const intentionalWorktreeChanges = new Set([
   "engine/stages/S09/media-plan/media_plan_contract.mjs",
   "engine/stages/S10/owned-library/library_contract.mjs",
   "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
+  // W105 adds pool-only materialization planning; the default legacy S14 path stays byte-stable.
+  "engine/stages/S14/review-artifacts/review_artifacts_stage.mjs",
   "engine/stages/S18/media-census/media_census_stage.mjs",
   "engine/stages/shared/media_plan_allocations.mjs"
 ]);

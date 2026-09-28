@@ -20,6 +20,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_triage_candidates.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { GEMINI_MAX_PREVIEW_BYTES, fetchWithSizeCap, VISUAL_TRIAGE_MAX_CANDIDATES, REVIEW_CONCURRENCY, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { FLOW_IDS, resolveMediaFlow } from "./lib/media_flow_identity.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -32,6 +33,7 @@ const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 const OUT = path.join(REVIEW_DIR, "llm_triage.json");
 if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
 const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
+const isPoolFirst = sheet.flowId === FLOW_IDS.POOL_FIRST;
 
 const metadataPrompt = (name, record, rows) => `You are triaging b-roll/image candidates for a documentary beat by METADATA ONLY -- you have not
 seen the media yet. Beat: "${name}". Context: ${record.intendedUse || record.narrativeContext || "(none recorded)"}.
@@ -115,7 +117,21 @@ const fetchPreviewBase64 = async (row) => {
 // has a chance to spread the load (llm_client.mjs's sticky-exhaustion tracking is a shared module-
 // level Set, so it stays correct across concurrent callers).
 const run = async () => {
-  const out = { batchHash: sheet.batchHash, at: new Date().toISOString(), items: {} };
+  if (sheet.flowId !== undefined) {
+    const selection = resolveMediaFlow({requestedFlowId: sheet.flowId});
+    if (!selection.ok) throw Object.assign(new Error(selection.reason.message), {code: selection.code, reason: selection.reason});
+  }
+  if (isPoolFirst) {
+    const planFile = path.join(ROOT, "build", "media_plan.json");
+    if (!fs.existsSync(planFile)) throw new Error("pool-first candidate triage requires the current S09 media plan");
+    const currentPlan = JSON.parse(fs.readFileSync(planFile, "utf8"));
+    if (currentPlan.flowId !== FLOW_IDS.POOL_FIRST || currentPlan.flowIdentitySha256 !== sheet.flowIdentitySha256) throw new Error("pool-first triage plan/candidate flow identities do not match");
+    if (!process.env.STAGE_RUN_ID) throw new Error("pool-first descriptive triage requires its S13 stage run identity");
+  }
+  const out = isPoolFirst
+    ? {schemaVersion: "pool-triage.v1", flowId: FLOW_IDS.POOL_FIRST, flowIdentitySha256: sheet.flowIdentitySha256, batchHash: sheet.batchHash, at: new Date().toISOString(), items: {}, poolTags: {}}
+    : { batchHash: sheet.batchHash, at: new Date().toISOString(), items: {} };
+  const poolTagModule = isPoolFirst ? await import("./lib/pool_index.mjs") : null;
   // INCREMENTAL FLUSH (2026-07-28): fs.writeFileSync used to happen only once, after the entire
   // loop finished -- confirmed live that killing the process mid-run (e.g. to apply a fix) loses
   // every item's work, even ones that completed minutes earlier, because nothing had been written
@@ -127,6 +143,7 @@ const run = async () => {
   await runWithConcurrency(entries, async ([name, record]) => {
     const rows = (Array.isArray(record.candidates) ? record.candidates : []).filter((r) => r.mediaType === "image" && r.id);
     if (!rows.length) return;
+    if (isPoolFirst) poolTagModule.assertPoolTagRequestLimit(rows, `${name} descriptive triage request`);
 
     const metaResult = await runLlmTask(ROOT, "media-triage-metadata", {
       userText: metadataPrompt(name, record, rows), jsonMode: true, episode: EP || record.episode || "",
@@ -196,6 +213,23 @@ const run = async () => {
       return { id: row.id, onTopic: visParsed.onTopic !== false, observed: visParsed.observed, reason: visParsed.reason, authoredBy: visResult.authoredBy };
     }, VISUAL_TRIAGE_MAX_CANDIDATES); // no separate arbitrary cap -- VISUAL_TRIAGE_MAX_CANDIDATES already bounds how many candidates one item ever has, so let all of them run in parallel; REVIEW_CONCURRENCY (the outer item loop) is the real global throttle
     visual.push(...visualResults);
+
+    if (isPoolFirst) {
+      const byId = new Map(rows.map(row => [String(row.id), row]));
+      for (const visualRow of visualResults) {
+        if (Object.hasOwn(out.poolTags, String(visualRow.id)) || !visualRow.authoredBy) continue;
+        const candidate = byId.get(String(visualRow.id));
+        if (!candidate?.contentSha256) continue;
+        const attestation = poolTagModule.createPoolTagAttestation({
+          candidate,
+          observed: visualRow.observed,
+          authoredBy: visualRow.authoredBy,
+          producerRunId: sheet.producerRunId,
+          reviewerRunId: process.env.STAGE_RUN_ID,
+        });
+        if (attestation) out.poolTags[String(candidate.id)] = attestation;
+      }
+    }
 
     out.items[name] = {
       metadataKept: [...keptIds],

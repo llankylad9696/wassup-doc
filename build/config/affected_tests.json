@@ -405,7 +405,8 @@
     {
       "path": "build/tools/llm_triage_candidates.mjs",
       "tests": [
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/test_architecture_regressions.mjs",
+        "engine/tests/pool_index_shortlist.test.mjs"
       ]
     },
     {
@@ -427,7 +428,8 @@
       "path": "build/tools/author_media_shortlist.mjs",
       "tests": [
         "build/tools/test_recovery_resume.mjs",
-        "build/tools/test_review_scoring.mjs"
+        "build/tools/test_review_scoring.mjs",
+        "engine/tests/pool_index_shortlist.test.mjs"
       ]
     },
     {
@@ -447,6 +449,44 @@
       "path": "build/tools/lib/media_pool_adapter.mjs",
       "tests": [
         "engine/tests/pool_harvest.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/pool_index.mjs",
+      "tests": [
+        "engine/tests/pool_index_shortlist.test.mjs"
+      ]
+    },
+    {
+      "path": "build/contracts/pool_index.schema.json",
+      "tests": [
+        "engine/tests/pool_index_shortlist.test.mjs"
+      ]
+    },
+    {
+      "path": "build/contracts/pool_overflow.schema.json",
+      "tests": [
+        "engine/tests/pool_index_shortlist.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
+      "tests": [
+        "engine/tests/pool_index_shortlist.test.mjs",
+        "engine/tests/test_real_media_plan_adapter.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S14/review-artifacts/review_artifacts_stage.mjs",
+      "tests": [
+        "engine/tests/pool_index_shortlist.test.mjs",
+        "engine/tests/test_w07_c_media_planning.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/pool_index_shortlist.test.mjs",
+      "tests": [
+        "engine/tests/pool_index_shortlist.test.mjs"
       ]
     },
     {
