@@ -2207,6 +2207,24 @@
       "tests": [
         "plan/tools/test_shadow_run.mjs"
       ]
+    },
+    {
+      "path": "build/tools/lib/media_flow_identity.mjs",
+      "tests": [
+        "engine/tests/pool_flow_contract.test.mjs"
+      ]
+    },
+    {
+      "path": "build/contracts/pool_flow.schema.json",
+      "tests": [
+        "engine/tests/pool_flow_contract.test.mjs"
+      ]
+    },
+    {
+      "path": "build/config/media_flow.json",
+      "tests": [
+        "engine/tests/pool_flow_contract.test.mjs"
+      ]
     }
   ],
   "excludedTests": []

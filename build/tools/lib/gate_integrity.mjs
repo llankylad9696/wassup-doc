@@ -458,6 +458,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/depth_map.mjs",
   "build/tools/test_image_treatment.mjs",
   "build/config/media_framing_policy.json",
+  // The pool-first flow selector and its W103 cutover state are protected policy data.
+  "build/config/media_flow.json",
   "build/config/media_library_roots.json",
   "build/config/storyboard_intelligence.json",
   // Phase 3.0 slice A: storyboard.mjs's editorialScenes gate now EXECUTES this contract -- it reads
@@ -706,6 +708,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/env.mjs",
   "build/tools/lib/files.mjs",
   "build/tools/lib/batch_hash.mjs",
+  // Frozen pool-flow interface helper; selectors and identity hashing are AUTO-tier library plumbing.
+  "build/tools/lib/media_flow_identity.mjs",
   "build/tools/ec2_render.mjs",
   "build/tools/lambda_render.mjs",
   "build/tools/transcribe_aai.mjs",

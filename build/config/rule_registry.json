@@ -132,6 +132,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/media_flow.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/media_library_roots.json",
       "tier": "HARDCODED"
     },
@@ -1523,6 +1527,30 @@
           "kind": "gate",
           "file": "build/tools/lib/gate_integrity.mjs",
           "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-media-flow",
+      "statement": "build/config/media_flow.json freezes the flow selector and W103 cutover gate; changes stay in the HARDCODED integrity tier and are regression-tested.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/media_flow.json: \"interfaceId\": \"pool-flow-interface.v1\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_flow_identity.mjs",
+          "symbol": "W103_REQUIRED_CHECKS"
         },
         {
           "kind": "test",

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "interfaceId": "pool-flow-interface.v1",
+  "defaultFlowId": "legacy-per-slot-v1",
+  "hashAlgorithm": "sha256-canonical-json-v1",
+  "emptyPlacementHash": "4f47e4871bbec0a5c2058d685d590a5a385c6ae39ff33a9e62dcf4f9a1079dab",
+  "slice": {
+    "maxItems": 250,
+    "ordering": "poolItemId-asc-v1",
+    "setOrdering": "entityId-asc-sliceId-asc-v1"
+  },
+  "overflowCandidateOrdering": "candidateId-asc-v1",
+  "overflowLedger": {
+    "ordering": "entityId-asc-mediaType-asc-reason-asc-frontierId-asc-v1"
+  },
+  "providerRequest": {
+    "maxItems": 250
+  },
+  "poolFirst": {
+    "flowId": "pool-first-v1",
+    "explicitSelectionRequired": true,
+    "selectable": false,
+    "cutoverGate": {
+      "id": "W103",
+      "status": "not-passed",
+      "requiredChecks": [
+        "metadata-only-library",
+        "rebuildable-index",
+        "metadata-only-apply-registration",
+        "unavailable-unverified-rights",
+        "atomic-pointer-updates",
+        "lifecycle-and-channel-isolation"
+      ],
+      "canonicalS10S16Gate": {
+        "status": "not-passed"
+      }
+    }
+  },
+  "compatibilityBoundary": {
+    "interface": "pool-flow-interface.v1",
+    "W102": "Keep the S09 schema-v3 slot items and add a deterministic coverageEntities projection; bind flowIdentitySha256 and sourcePlanSha256.",
+    "W103": "Use the shared flow identity and hash names; the metadata-only library and current-rights gate must pass before pool-first selection is enabled.",
+    "W104-A": "Bind flowId, flowIdentitySha256, sourcePlanSha256, coverageEntitiesSha256, poolHash, rightsSnapshotSha256, and placementHash; poolHash includes ordered slice hashes and overflowGaps."
+  }
+}
