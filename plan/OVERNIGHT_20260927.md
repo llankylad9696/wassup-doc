@@ -2,8 +2,18 @@
 
 This file replaces plan/OVERNIGHT_20260926.md, which is kept as history. Read this file first after any compaction or restart.
 
-## MORNING REPORT
-(Written here before the user wakes: Video 1 stage reached, what shipped, premium lanes landed, Episode 2 status, open decisions.)
+## MORNING REPORT (2026-09-28, draft 05:55 — updated at the end)
+**Video 1:** stuck at S14 since 00:35 by two chained engine defects, both now fixed as classes:
+1. S14's relevance refresh rewrote S12's candidates.json, which staled S12 and routed to *paid* re-sourcing (blocked; no money spent). Fix W139: S12 semantic identity sidecar + structured stale-cause codes.
+2. That block used a failure classification missing from the taxonomy, so the job became "blocked-unknown", never claimable, even after the fix. Fix W141: every emitted classification must be registered (source-scan guard), and unknown blocks re-evaluate once per new release. Ship probe on the candidate engine: `claimable=true`.
+
+**Honest miss:** the director sat idle 01:19–02:02 (lanes finished, nothing woke me). New standing rule: never end a turn without a background task that re-invokes me. A first release attempt was also wasted (~2 h) because 5 lanes ran during it and the all-tests suite timed out; it was killed. Releases now run on a quiet machine, and W140 adds a release marker that throttles heavy suites.
+
+**Shipped/merged into one release (e94cad6):** W138 (W131 final QA + delivery, W132 audio, W133 proven-winner packaging, W134 visual, W135 motion, W136 efficiency, W137 shadow_run/drain/migrations), W139, W140 hygiene, W141, and the pool-first build for Video 2: W101 interface, W102 coverage projection, W103 metadata-only library (S16 no longer keeps candidate bytes: no-local-media rule), W104-A/B/C/D identity/preflight/harvest/catalog adapters, W105 pool index + shortlist, W110-A shadow telemetry. Every pool lane proved legacy (Video 1) identities unchanged; pool-first stays unselectable until the cutover gate.
+
+**Other:** proven outlier packaging patterns installed in the channel (3 measured outliers, 6.8x–59.4x, hash-bound to research). 48 stale worktrees retired (patches saved in archive/worktree-patches-20260928). EP2 script route confirmed: Opus draft/revise, Astra critique.
+
+**Needs you:** (1) approve a parser devDependency (acorn or typescript, npm download) for an undefined-identifier guard (the class behind last night's `exactMode` crash); (2) stop the Modal app `video_vision_reviewer` in the Modal dashboard (orphan prototype emailing errors).
 
 ## USER MANDATE (verbatim, 2026-09-27)
 "ok i am going to leave you to work now overnight again obviously todays goals are different to last nights. You still have full authority but remember to keep things efficient as fast as possible, keep wall clock down and implement any upgrades or fixes that will make the engine work better and reliably for future videos. Ill leave the rest of the run and its decisions to you. I will read you report in the morning. If someohow you finish episode 1 you can start work on episode 2 however I want opus 5.5 to write the script draft and edift and finalisation no need to involve sol but you can ask ASTRA to also review if you want to but you should be main scripter from here on out unless I say otherwise"

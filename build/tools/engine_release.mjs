@@ -7,7 +7,7 @@ import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
 import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
-import {beginReleaseMarker, endReleaseMarker} from "./lib/release_marker.mjs";
+import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker} from "./lib/release_marker.mjs";
 import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, seedCanonicalTestCache} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
@@ -501,6 +501,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
 
 export function runEngineRelease(root = process.cwd(), options = {}) {
   const marker = beginReleaseMarker(root);
+  process.env[RELEASE_OWNER_ENV] = marker.markerId; // this release's own child suites keep full concurrency
   try { return runEngineReleaseBody(root, options); }
   finally { endReleaseMarker(root, marker); }
 }

@@ -23,6 +23,11 @@ try {
   assert.equal(releaseMarkerStatus(root).active, true, "a live release process owns the marker");
   assert.equal(releaseMarkerStatus(lane).active, true, "linked lane worktrees read the release marker from the shared Git directory");
   assert.equal(releaseAwareConcurrency(root, 8), 1, "tests reduce parallelism while a release is active");
+  {
+    const owned = releaseMarkerStatus(root).marker;
+    assert.equal(releaseAwareConcurrency(root, 8, {TQP_RELEASE_MARKER_ID: owned.markerId}), 8, "the release's own child suites keep full concurrency");
+    assert.equal(releaseAwareConcurrency(root, 8, {TQP_RELEASE_MARKER_ID: "someone-else"}), 1, "a foreign marker id is still throttled");
+  }
   assert.throws(() => beginReleaseMarker(root), /already in progress/, "a second release cannot replace a live marker");
   assert.equal(endReleaseMarker(root, marker), true);
   assert.equal(releaseMarkerStatus(root).active, false, "the owning release removes its marker on completion");

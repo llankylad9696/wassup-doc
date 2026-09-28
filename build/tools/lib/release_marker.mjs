@@ -70,7 +70,14 @@ export function endReleaseMarker(root = process.cwd(), marker) {
   }
 }
 
-export function releaseAwareConcurrency(root, requested) {
+// The owning release exports its marker id to its own child suites (RELEASE_OWNER_ENV). Those children are
+// the release's work and keep full concurrency; only OTHER test runs (lanes) are throttled. Without this the
+// release throttled its own all-suite to serial and hit the 60-minute suite cap (2026-09-28).
+export const RELEASE_OWNER_ENV = "TQP_RELEASE_MARKER_ID";
+export function releaseAwareConcurrency(root, requested, env = process.env) {
   const concurrency = Math.max(1, Math.floor(Number(requested) || 1));
-  return releaseMarkerStatus(root).active ? 1 : concurrency;
+  const status = releaseMarkerStatus(root);
+  if (!status.active) return concurrency;
+  if (status.marker?.markerId && env?.[RELEASE_OWNER_ENV] === status.marker.markerId) return concurrency;
+  return 1;
 }
