@@ -57,6 +57,7 @@ import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/re
 import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./lib/s15_exact_review_scope.mjs";
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
+import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment} from "./lib/s15_parent_assignment_snapshot.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewResponseJsonSchema,
@@ -3622,7 +3623,6 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   };
   if (TRANSPORT_ONLY) persistTransportRetry();
   flush();
-  writeExactSuccessorSidecars();
 
   console.log(`\nllm_review_media: reviewed ${names.length - failures.length}/${names.length} items (total $${totalCostUsd.toFixed(4)}). Run npm run history:review separately to independently verify this evidence.`);
   // FEED needsResourcing INTO shortlist_gaps.json (2026-07-30, user-directed: "runs autonomously

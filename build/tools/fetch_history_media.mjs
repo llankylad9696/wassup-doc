@@ -25,7 +25,7 @@ import {assessProviderCoverage,coverageStampBinding,loadDegradedProviderIds} fro
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile, refetchLibraryEntry} from "./media_library.mjs";
-import {consumeThenEvict, recipeAwareHashStatus} from "./lib/disk_budget.mjs";
+import {consumeThenEvict, loadDiskBudgetConfig, recipeAwareHashStatus} from "./lib/disk_budget.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
 import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
@@ -130,6 +130,7 @@ async function materializeYoutubeSource(url, dest, {maxDurationSec = 300, attemp
 // just the eventual chosen window, which isn't decided until the reviewer writes
 // selections.json) and reject if any sampled frame's largest detected face exceeds
 // The channel's resolved domain strategy owns the presenter-face threshold and allowed purposes.
+let YOUTUBE_POLICY = null;
 function maxFaceAreaFraction() {
   const value = Number(YOUTUBE_POLICY?.faceCheck?.maxFaceAreaFraction);
   if (!Number.isFinite(value) || value <= 0 || value > 1) throw new Error("active domain strategy YouTube faceCheck.maxFaceAreaFraction is missing or invalid -- the presenter-face gate cannot evaluate without it");
@@ -271,7 +272,7 @@ const directInvocation = process.argv[1]
   : false;
 if (directInvocation) {
 const ROOT = process.cwd();
-const YOUTUBE_POLICY = resolveYoutubeChannelPolicy({root: ROOT});
+YOUTUBE_POLICY = resolveYoutubeChannelPolicy({root: ROOT});
 verifyGateIntegrity("fetch_history_media.mjs");autoLogInvocation("fetch_history_media.mjs",process.argv.slice(2));
 // A detached Windows parent/terminal may close the child output pipe while
 // network work is still active. Output transport failure must never turn a
@@ -527,6 +528,7 @@ if (!fs.existsSync(planFile)) throw new Error(`Media plan missing: ${planFile}. 
 const plan = readJson(planFile);
 if(plan.schemaVersion!==3||!Array.isArray(plan.items)||!plan.items.length)throw new Error("Media plan must be schemaVersion 3 with non-empty items[]");
 const selectedCandidateFlow=selectS12Flow(plan);
+const planItemsByName = new Map(plan.items.map(item => [String(item.name), item]));
 const API_TIERS=apiTiers(ROOT),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
 const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds});
@@ -1824,6 +1826,8 @@ async function materializeStrips() {
   const materializeOne=async ({ name, id, record }, shared, canonical) => {
       const selected = record.candidates.find(candidate => candidate.id === id);
       if (!selected) throw new Error(`${name}: candidate ${id} not found`);
+      const item = planItemsByName.get(String(name));
+      if (!item) throw new Error(`${name}: current media-plan item is missing`);
       // 2026-07-18: skip re-materializing (re-hashing, re-running ffmpeg) a candidate that already
       // has valid reviewEvidence bound to the CURRENT batchHash with its artifact file intact and
       // unchanged. Previously this loop always regenerated the strip/waveform/preview and re-hashed

@@ -39,6 +39,7 @@ verifyGateIntegrity("measure_media_geometry.mjs");
 
 const policy = loadFramingPolicy(ROOT);
 const enhancementPolicy = loadMediaEnhancePolicy(ROOT);
+const floorRatio = Number(enhancementPolicy.upscale?.minRatioExclusive ?? 1.25);
 const strategy = resolveDomainStrategy(ROOT);
 const lookProfile = strategy.lookProfile;
 if (!lookProfile?.grade || !lookProfile?.palette) { console.error("media geometry requires the resolved channel strategy's grade and palette"); process.exit(1); }
@@ -270,7 +271,6 @@ for (const rel of paths) {
   const isStill = !VIDEO_EXT.test(rel);
   const enhancementRatio = Number(resolved.upscaleRatio);
   let effectiveScale = resolved.framing === "inset-card" ? 1 : enhancementRatio;
-  const floorRatio = Number(enhancementPolicy.upscale?.minRatioExclusive ?? 1.25);
   let belowResolutionFloor = effectiveScale > floorRatio;
   const generatedVisual = /generated|ai-generated|synthetic/i.test(`${rel} ${mediaKind}`);
   const enhancementEligible = selected && isStill && !protectedVisual && !generatedVisual && enhancementPolicy.enabled === true && enhancementPolicy.upscale?.enabled === true && belowResolutionFloor && enhancementRatio <= Number(enhancementPolicy.upscale.maxRatioInclusive ?? 4);

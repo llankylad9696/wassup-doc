@@ -169,7 +169,7 @@ export function capabilityFingerprint({root = process.cwd(), extra = null} = {})
     if (!stat.isFile() || stat.isSymbolicLink()) throw new Error(`channel config is not a regular file: ${relative}`);
     return [relative.replaceAll("\\", "/"), hash(fs.readFileSync(file))];
   }));
-  const engine = liveEngineHash(engineRoot);
+  const engine = computeLiveEngineHash(engineRoot);
   const identity = {
     schemaVersion: 1,
     engineTreeHash: engine.hash,
