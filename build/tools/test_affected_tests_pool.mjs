@@ -40,6 +40,8 @@ try {
   const identity = canonicalTestInputIdentity(root, identityTest, {candidateTreeHash: baselineTree});
   assert.equal(identity.cacheScope, "input-closure", "a closed, unmapped deterministic test is baseline-reusable");
   recordCanonicalTestResult(root, identityTest, {candidateTreeHash: baselineTree, sourceCommit, status: "passed", outputSha256: "b".repeat(64), sourceIsolation: true});
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "build/runtime/canonical_test_results.json"), "utf8")).records.some(row => "fileHashes" in row), false, "cache records stay compact: inputClosureSha256 binds the per-file hashes");
+  assert.ok(getCanonicalTestCache(root, identityTest, {candidateTreeHash: baselineTree}), "a compact record is still reusable");
   const cacheEvidence = canonicalTestEvidence(root, [identityTest], {candidateTreeHash: baselineTree});
   const testPlanBody = {schemaVersion: 1, candidateEngineTreeHash: baselineTree, stressRequired: false,
     suites: {targeted: [identityTest], critical: [identityTest], all: [identityTest], stress: []},

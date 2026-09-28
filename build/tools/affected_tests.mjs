@@ -143,15 +143,35 @@ export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null
   return identity;
 }
 
+// The cache is consulted once per test; re-parsing it every time (58 MB with per-file hash lists) kept the
+// release all-suite CPU-bound for an hour with no test running (2026-09-28). Parse once per file version and
+// store records without per-file hash lists (inputClosureSha256 already binds them).
+const testCacheMemo = new Map();
+function compactCacheRecord(record) {
+  if (!record || typeof record !== "object" || !("fileHashes" in record)) return record;
+  const {fileHashes, ...compact} = record;
+  return compact;
+}
 function readTestCache(root) {
-  try { const value = JSON.parse(fs.readFileSync(path.join(root, CACHE_FILE), "utf8")); return value.schemaVersion === 1 && Array.isArray(value.records) ? value : {schemaVersion: 1, records: []}; }
-  catch { return {schemaVersion: 1, records: []}; }
+  const file = path.join(root, CACHE_FILE);
+  let stat;
+  try { stat = fs.statSync(file); } catch { return {schemaVersion: 1, records: []}; }
+  const key = `${stat.mtimeMs}:${stat.size}`, memo = testCacheMemo.get(file);
+  if (memo?.key === key) return {schemaVersion: 1, records: [...memo.records]};
+  try {
+    const value = JSON.parse(fs.readFileSync(file, "utf8"));
+    const records = value.schemaVersion === 1 && Array.isArray(value.records) ? value.records.map(compactCacheRecord) : [];
+    testCacheMemo.set(file, {key, records});
+    return {schemaVersion: 1, records: [...records]};
+  } catch { return {schemaVersion: 1, records: []}; }
 }
 function writeTestCache(root, cache) {
   const file = path.join(root, CACHE_FILE), temp = `${file}.${process.pid}.tmp`;
+  const records = (cache.records || []).map(compactCacheRecord);
   fs.mkdirSync(path.dirname(file), {recursive: true});
-  fs.writeFileSync(temp, `${JSON.stringify(cache)}\n`, {flag: "w"});
+  fs.writeFileSync(temp, `${JSON.stringify({...cache, records})}\n`, {flag: "w"});
   fs.renameSync(temp, file);
+  try { const stat = fs.statSync(file); testCacheMemo.set(file, {key: `${stat.mtimeMs}:${stat.size}`, records}); } catch {}
 }
 export function getCanonicalTestCache(root, test, {candidateTreeHash = null, allowBaseline = false} = {}) {
   if (!candidateTreeHash) return null;
