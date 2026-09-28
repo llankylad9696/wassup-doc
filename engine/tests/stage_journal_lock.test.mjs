@@ -1,0 +1,40 @@
+// The stage journal lock waits (time-bounded) through contention and recovers a dead owner's stale lock;
+// a 3-second attempt bound crashed the live autopilot watcher on 2026-09-28.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {spawn} from "node:child_process";
+import {mutateStageJournal} from "../../build/tools/lib/stage_journal.mjs";
+
+const fixture = () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "journal-lock-"));
+  fs.mkdirSync(path.join(root, "build"), {recursive: true});
+  fs.writeFileSync(path.join(root, "build", "stage_journal.json"), JSON.stringify({schemaVersion: 1, active: {}, history: [], terminalIndex: {}}));
+  return root;
+};
+
+test("a dead owner's stale lock is recovered instead of timing out", () => {
+  const root = fixture(), lock = path.join(root, "build", "stage_journal.json.lock");
+  fs.writeFileSync(lock, JSON.stringify({kind: "stage-journal", pid: 2147483646, acquiredAt: "2026-09-28T00:00:00.000Z"}));
+  const old = new Date(Date.now() - 120000); fs.utimesSync(lock, old, old);
+  mutateStageJournal(root, journal => { journal.history.push({event: "probe"}); return journal; });
+  assert.equal(fs.existsSync(lock), false);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "build", "stage_journal.json"), "utf8")).history.at(-1).event, "probe");
+});
+
+test("contention longer than three seconds waits instead of throwing", async () => {
+  const root = fixture(), lock = path.join(root, "build", "stage_journal.json.lock");
+  const holder = spawn(process.execPath, ["-e", "setTimeout(()=>{}, 60000)"], {stdio: "ignore"});
+  try {
+    fs.writeFileSync(lock, JSON.stringify({kind: "stage-journal", pid: holder.pid, acquiredAt: new Date().toISOString()}));
+    setTimeout(() => fs.rmSync(lock, {force: true}), 4000);
+    const started = Date.now();
+    await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ["--input-type=module", "-e", `import {mutateStageJournal} from ${JSON.stringify(new URL("../../build/tools/lib/stage_journal.mjs", import.meta.url).href)}; mutateStageJournal(${JSON.stringify(root)}, j => j);`], {stdio: "inherit"});
+      child.on("exit", code => code === 0 ? resolve() : reject(new Error(`exit ${code}`)));
+    });
+    assert.ok(Date.now() - started >= 3500, "the writer waited for the live holder");
+  } finally { holder.kill(); }
+});

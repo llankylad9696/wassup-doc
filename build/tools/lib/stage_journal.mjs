@@ -150,14 +150,26 @@ function renderStatus(root,journal) {
 // inside a short bounded window; never fall back to a non-atomic write.
 function replaceWithRetry(tmp,file) { renameWithRetry(tmp,file,{attempts:5,baseDelayMs:25,removeSourceOnFailure:true}); }
 
+export function mutateStageJournal(root,fn) { return mutate(root,fn); }
 function mutate(root,fn) {
   const build=path.join(root,"build"),file=path.join(build,"stage_journal.json"),lock=`${file}.lock`;
   fs.mkdirSync(build,{recursive:true});
   let fd=null;
-  for (let attempt=0;attempt<120;attempt++) {
+  // Time-bounded (was 120 x 25 ms = 3 s, which crashed the live watcher under heartbeat/stage contention,
+  // 2026-09-28). Windows delete-pending locks raise EPERM/EACCES/EBUSY: contention, not failure. A lock whose
+  // owner pid is dead and that is older than 30 s is recovered.
+  const deadline=Date.now()+60000;
+  while (Date.now()<deadline) {
     try { fd=fs.openSync(lock,"wx"); break; }
     catch (error) {
-      if (error.code !== "EEXIST") throw error;
+      if (!["EEXIST","EPERM","EACCES","EBUSY"].includes(error.code)) throw error;
+      if (error.code==="EEXIST") {
+        try {
+          const owner=JSON.parse(fs.readFileSync(lock,"utf8")), age=Date.now()-fs.statSync(lock).mtimeMs;
+          let alive=true; try { process.kill(Number(owner.pid),0); } catch (probe) { alive=probe?.code==="EPERM"; }
+          if (!alive && age>30000) { fs.rmSync(lock,{force:true}); continue; }
+        } catch {}
+      }
       sleep(25);
     }
   }
