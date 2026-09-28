@@ -15,6 +15,19 @@ assert.equal(isSerialOnlyTest("engine/tests/test_pipeline_e2e_fixture.mjs"), tru
 assert.equal(testTimeoutMs("test_pipeline_e2e_fixture.mjs"), 360_000, "the fixture has a bounded six-minute timeout");
 assert.equal(hardeningTestResource("build/tools/test_engine_release_train.mjs"), "git-heavy");
 assert.equal(hardeningTestResource("engine/tests/test_pipeline_e2e_fixture.mjs"), "gpu");
+{
+  // Class guard: every test that builds git worktrees/channels must be kept out of the shared pool.
+  const {GIT_HEAVY_SOURCE_PATTERN} = await import("./lib/hardening_test_catalog.mjs");
+  const unclassified = [];
+  for (const dir of ["build/tools", "engine/tests"]) {
+    for (const entry of fs.readdirSync(path.join(process.cwd(), dir))) {
+      if (!/^test_.*\.mjs$|\.test\.mjs$/u.test(entry) || entry === "test_architecture_regressions.mjs" || entry === "test_affected_tests_pool.mjs") continue;
+      const source = fs.readFileSync(path.join(process.cwd(), dir, entry), "utf8");
+      if (GIT_HEAVY_SOURCE_PATTERN.test(source) && hardeningTestResource(entry) === "general") unclassified.push(`${dir}/${entry}`);
+    }
+  }
+  assert.deepEqual(unclassified, [], "worktree/channel-building tests must be classified non-general in hardening_test_catalog.mjs");
+}
 assert.deepEqual(hardeningTestCommand("build/tools/tests/control_plane_writer.test.mjs", "fixture").slice(1, 3), ["--test", "fixture"], "node:test entries use their canonical runner invocation");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "affected-pool-"));
