@@ -336,7 +336,9 @@ try {
     for(const kind of kinds)getOrProbeCapability({root:afterRoot,kind,fingerprint,ttlSeconds,probe:()=>{afterCalls+=1;return slowProbe();},now:new Date(now.getTime()+1000)});
     const firstStageAfter=performance.now();
     const beforeMs=Number((firstStageBefore-beforeStart).toFixed(1)),afterMs=Number((firstStageAfter-afterStart).toFixed(1));
-    assert.equal(beforeCalls,3);assert.equal(afterCalls,0);assert.ok(beforeMs>afterMs,"fixture restart reaches its first stage faster with current leases");
+    // The invariant is work, not wall time: current leases skip every probe. Comparing two wall-clock samples
+    // flaked under parallel release load (2026-09-28), so timing is reported, and only the injected lower bound is asserted.
+    assert.equal(beforeCalls,3);assert.equal(afterCalls,0,"fixture restart with current leases runs no probe");assert.ok(beforeMs>=3*24-1,"the no-lease path pays every injected probe delay");
     console.log(JSON.stringify({measurement:"fixture restart startup-to-first-stage",beforeMs,afterMs,savedMs:Number((beforeMs-afterMs).toFixed(1)),injectedProbeCount:3,injectedDelayMsPerProbe:24,network:false}));
   }
   {
