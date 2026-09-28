@@ -16,3 +16,6 @@ build/tools/lib/stage_journal.mjs:~175 keeps `history.slice(-499)`. The live aut
 
 ## Final message (<150 words)
 Design, files, Video 1 recovered timings table (S-id: minutes), tests.
+
+## Addendum: duration budgets (user HARD RULE 2026-09-28: wall clock must be watched and cut proactively)
+Add build/config/duration_budgets.json: per S-stage budget (from measured baselines, generous at first), and per release step (preship, affected, critical, all, stress, sync, adopt). The supervisor and engine_release record actual vs budget in the timing ledger; exceeding a budget writes a typed `duration-budget-exceeded` event (never a failure by itself) that the director's monitors and the morning report surface, with the top time sink. Rule-registry row + tests.
