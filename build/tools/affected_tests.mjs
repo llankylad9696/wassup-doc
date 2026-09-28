@@ -8,7 +8,7 @@ import os from "node:os";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
-import {RELEASE_OWNER_ENV, releaseAwareConcurrency} from "./lib/release_marker.mjs";
+import {RELEASE_OWNER_ENV, releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
 
 
 function git(root, args) {
@@ -95,11 +95,18 @@ function dependencyClosure(root, entry, cache = null) {
   return visited;
 }
 
-const CACHE_FILE = "build/runtime/canonical_test_results.json";
-const TEST_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "build/config/affected_tests.json", "package.json", "package-lock.json", "production/EXECUTION_MAP.json"];
+const CACHE_FILE = "canonical_test_results.json";
+const TEST_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/lib/release_marker.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "build/config/affected_tests.json", "package.json", "package-lock.json", "production/EXECUTION_MAP.json"];
 const identityMemo = new Map();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
-const testChildEnvironment = () => Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1"}).filter(([key]) => !key.startsWith("TEST_PLAN_")));
+// Shell/worktree selectors and release coordination do not affect the tests; omit them from both identity and child env.
+const NON_TEST_LAUNCHER_ENV = new Set(["PRESHIP_ROOT", "PWD", "OLDPWD", "SHLVL", "_", RELEASE_OWNER_ENV]);
+export function canonicalTestEnvironment() {
+  return Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1"})
+    .filter(([key]) => !key.startsWith("TEST_PLAN_") && !NON_TEST_LAUNCHER_ENV.has(key))
+    .sort(([a], [b]) => a.localeCompare(b)));
+}
+const testChildEnvironment = () => canonicalTestEnvironment();
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
   if (!value || typeof value !== "object") return JSON.stringify(value);
@@ -153,9 +160,7 @@ export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null
     catch { return true; }
   })();
   const cacheScope = live ? "none" : (broadScan || runtimeRead || childProcessUse || mappedTest) ? "candidate" : "input-closure";
-  const testEnv = Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1"})
-    .filter(([key]) => !key.startsWith("TEST_PLAN_") && key !== RELEASE_OWNER_ENV)
-    .sort(([a], [b]) => a.localeCompare(b)));
+  const testEnv = canonicalTestEnvironment();
   const environmentSha256 = sha256(stable(testEnv));
   const runtime = {node: process.version, platform: process.platform, arch: process.arch, executable: process.execPath};
   const inputClosureSha256 = sha256(stable(fileHashes));
@@ -169,18 +174,25 @@ export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null
 // The cache is consulted once per test; re-parsing it every time (58 MB with per-file hash lists) kept the
 // release all-suite CPU-bound for an hour with no test running (2026-09-28). Parse once per file version and
 // store records without per-file hash lists (inputClosureSha256 already binds them).
-const testCacheMemo = new Map();
+const testCacheMemo = new Map(), testCachePathMemo = new Map();
+function canonicalTestCachePath(root) {
+  const absoluteRoot = path.resolve(root);
+  // releaseMarkerPath resolves the shared Git common directory, with build/runtime as its non-Git fallback.
+  if (!testCachePathMemo.has(absoluteRoot)) testCachePathMemo.set(absoluteRoot, path.join(path.dirname(releaseMarkerPath(absoluteRoot)), CACHE_FILE));
+  return testCachePathMemo.get(absoluteRoot);
+}
 function compactCacheRecord(record) {
   if (!record || typeof record !== "object" || !("fileHashes" in record)) return record;
   const {fileHashes, ...compact} = record;
   return compact;
 }
-function readTestCache(root) {
-  const file = path.join(root, CACHE_FILE);
+function cacheRecordKey(record) { return `${record.sourceEngineTreeHash || ""}:${record.identitySha256}`; }
+function cacheStatKey(stat) { return `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}:${stat.ino}`; }
+function readTestCacheFile(file, {fresh = false} = {}) {
   let stat;
   try { stat = fs.statSync(file); } catch { return {schemaVersion: 1, records: []}; }
-  const key = `${stat.mtimeMs}:${stat.size}`, memo = testCacheMemo.get(file);
-  if (memo?.key === key) return {schemaVersion: 1, records: [...memo.records]};
+  const key = cacheStatKey(stat), memo = testCacheMemo.get(file);
+  if (!fresh && memo?.key === key) return {schemaVersion: 1, records: [...memo.records]};
   try {
     const value = JSON.parse(fs.readFileSync(file, "utf8"));
     const records = value.schemaVersion === 1 && Array.isArray(value.records) ? value.records.map(compactCacheRecord) : [];
@@ -188,13 +200,54 @@ function readTestCache(root) {
     return {schemaVersion: 1, records: [...records]};
   } catch { return {schemaVersion: 1, records: []}; }
 }
-function writeTestCache(root, cache) {
-  const file = path.join(root, CACHE_FILE), temp = `${file}.${process.pid}.tmp`;
-  const records = (cache.records || []).map(compactCacheRecord);
+function readTestCache(root) { return readTestCacheFile(canonicalTestCachePath(root)); }
+function acquireTestCacheLock(file) {
+  const lockFile = `${file}.lock`, lockId = crypto.randomUUID(), owner = JSON.stringify({pid: process.pid, lockId, startedAt: Date.now()});
+  const waitBuffer = new Int32Array(new SharedArrayBuffer(4)), deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
+    let descriptor;
+    try {
+      descriptor = fs.openSync(lockFile, "wx");
+      fs.writeFileSync(descriptor, owner, "utf8");
+      fs.fsyncSync(descriptor);
+      fs.closeSync(descriptor);
+      return () => { try { if (fs.readFileSync(lockFile, "utf8") === owner) fs.rmSync(lockFile, {force: true}); } catch (error) { if (error?.code !== "ENOENT") throw error; } };
+    } catch (error) {
+      if (descriptor !== undefined) { try { fs.closeSync(descriptor); } catch {} }
+      if (error?.code !== "EEXIST") throw error;
+    }
+    try {
+      const raw = fs.readFileSync(lockFile, "utf8"), stat = fs.statSync(lockFile);
+      let lock;
+      try { lock = JSON.parse(raw); } catch {}
+      let alive = false;
+      if (Number.isSafeInteger(lock?.pid) && lock.pid > 0) {
+        try { process.kill(lock.pid, 0); alive = true; } catch (error) { alive = error?.code === "EPERM"; }
+      }
+      if (!alive && Date.now() - stat.mtimeMs > 120_000 && fs.readFileSync(lockFile, "utf8") === raw) fs.rmSync(lockFile, {force: true});
+    } catch (error) { if (error?.code !== "ENOENT") throw error; }
+    Atomics.wait(waitBuffer, 0, 0, 50);
+  }
+  throw new Error(`timed out waiting for canonical test cache lock: ${lockFile}`);
+}
+function writeTestCache(root, updates) {
+  const file = canonicalTestCachePath(root), temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.mkdirSync(path.dirname(file), {recursive: true});
-  fs.writeFileSync(temp, `${JSON.stringify({...cache, records})}\n`, {flag: "w"});
-  fs.renameSync(temp, file);
-  try { const stat = fs.statSync(file); testCacheMemo.set(file, {key: `${stat.mtimeMs}:${stat.size}`, records}); } catch {}
+  const releaseLock = acquireTestCacheLock(file);
+  try {
+    const recordsByKey = new Map(readTestCacheFile(file, {fresh: true}).records.map(row => [cacheRecordKey(row), row]));
+    for (const record of updates) {
+      const compact = compactCacheRecord(record), key = cacheRecordKey(compact);
+      recordsByKey.delete(key);
+      recordsByKey.set(key, compact);
+    }
+    const records = [...recordsByKey.values()].slice(-5000);
+    fs.writeFileSync(temp, `${JSON.stringify({schemaVersion: 1, records})}\n`, {flag: "wx"});
+    fs.renameSync(temp, file);
+    try { const stat = fs.statSync(file); testCacheMemo.set(file, {key: cacheStatKey(stat), records}); } catch {}
+  } finally {
+    try { fs.rmSync(temp, {force: true}); } finally { releaseLock(); }
+  }
 }
 export function getCanonicalTestCache(root, test, {candidateTreeHash = null, allowBaseline = false} = {}) {
   if (!candidateTreeHash) return null;
@@ -221,10 +274,7 @@ function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null
 export function recordCanonicalTestResults(root, results = []) {
   const records = results.map(row => canonicalTestRecord(root, row.test, row)).filter(Boolean);
   if (!records.length) return [];
-  const cache = readTestCache(root);
-  for (const record of records) cache.records = [...cache.records.filter(row => row.identitySha256 !== record.identitySha256), record];
-  cache.records = cache.records.slice(-5000);
-  writeTestCache(root, cache);
+  writeTestCache(root, records);
   return records;
 }
 export function recordCanonicalTestResult(root, test, options = {}) {
@@ -235,8 +285,7 @@ export function seedCanonicalTestCache(root, previousEvidence) {
   if (!plan || plan.schemaVersion !== 1 || !Array.isArray(plan.results) || !Array.isArray(plan.inputs) || !/^[a-f0-9]{64}$/i.test(String(plan.planSha256 || ""))) return 0;
   const {planSha256, ...planBody} = plan;
   if (sha256(stable(planBody)) !== planSha256) return 0;
-  const cache = readTestCache(root);
-  let added = 0;
+  const seeded = [];
   const planInputs = new Map(plan.inputs.map(row => [row.path, row.sha256]));
   for (const row of plan.results) {
     if (row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity || !row.outputSha256 || !row.resultSha256 || row.execution !== "executed") continue;
@@ -252,18 +301,17 @@ export function seedCanonicalTestCache(root, previousEvidence) {
       durationMs: row.durationMs || null, sourceIsolation: true, sourceEngineTreeHash: previousEvidence.engineTreeHash,
       sourceCommit: previousEvidence.sourceCommit, recordedAt: previousEvidence.generatedAt, cacheScope: identity.cacheScope, trustedBaseline: true,
       baselineRelease: {engineTreeHash: previousEvidence.engineTreeHash, tagName: previousEvidence.tagName, planSha256: plan.planSha256, resultSha256: row.resultSha256}};
-    cache.records = [...cache.records.filter(existing => existing.identitySha256 !== record.identitySha256), record];
-    added += 1;
+    seeded.push(record);
   }
-  cache.records = cache.records.slice(-5000);
-  if (added) writeTestCache(root, cache);
-  return added;
+  if (seeded.length) writeTestCache(root, seeded);
+  return seeded.length;
 }
 export function canonicalTestEvidence(root, tests, {candidateTreeHash = null} = {}) {
   const cache = readTestCache(root), results = [], inputFiles = new Map();
   for (const test of tests) {
     const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash});
-    const row = cache.records.find(value => value.test === identity.test && value.identitySha256 === identity.identitySha256 && value.status === "passed" && value.sourceIsolation === true);
+    const matching = cache.records.filter(value => value.test === identity.test && value.identitySha256 === identity.identitySha256 && value.status === "passed" && value.sourceIsolation === true);
+    const row = matching.find(value => value.sourceEngineTreeHash === candidateTreeHash) || matching.find(value => value.trustedBaseline === true);
     if (!row) throw new Error(`canonical test evidence is missing a current isolated PASS for ${test}`);
     const reusedResult = row.sourceEngineTreeHash === candidateTreeHash ? null : row.baselineRelease || null;
     const resultSha256 = sha256(stable({test: identity.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,

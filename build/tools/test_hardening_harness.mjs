@@ -47,6 +47,7 @@ assert.match(workflow, /verify_project_hardening\.mjs --critical/);
 assert.match(workflow, /git status --porcelain=v1 --untracked-files=all/, "every regression lane must prove source cleanliness");
 
 assert.match(verifier, /process\.exit\(1\)/, "discovered failures must fail the workflow");
+assert.match(verifier, /mode === "stress" \? null : getCanonicalTestCache/, "stress rounds always execute instead of using cached single-pass results");
 // Discovery moved into lib/hardening_test_catalog.mjs (W75): the verifier must delegate to it and
 // the catalog must still discover test_*.mjs entrypoints rather than keep a stale hand list.
 const hardeningCatalog = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "lib", "hardening_test_catalog.mjs"), "utf8");
@@ -59,6 +60,8 @@ assert.match(hardeningCatalog, /test_work_orders\.mjs/, "durable work-order reco
 assert.match(hardeningCatalog, /test_engine_release_train\.mjs[\s\S]{0,80}git-heavy/);
 assert.match(hardeningCatalog, /test_pipeline_e2e_fixture\.mjs[\s\S]{0,60}gpu/);
 assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /affected_tests\.mjs --preship/, "preship must use the canonical test inventory");
+assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /verify_project_hardening\.mjs --all/, "preship must establish all-suite parity before release validation");
+assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /affected_tests\.mjs --preship[^\n]*\|\| exit/, "an affected-test failure must stop preship before the all suite");
 assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /preship_untracked_guard\.mjs/, "preship must reject visible untracked source-tree leftovers before selecting tests");
 assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");
 assert.match(verifier, /--include-live/, "live tests require an explicit opt-in");
@@ -69,7 +72,7 @@ assert.equal(testTimeoutMs("build/tools/test_engine_release_train.mjs"), 480_000
 assert.match(verifier, /testTimeoutMs\(name, \{includeLive\}\)/, "the hardening runner uses the shared timeout policy");
 assert.match(fs.readFileSync(path.join(process.cwd(), "build/tools/affected_tests.mjs"), "utf8"), /testTimeoutMs\(test\)/, "release affected-tests use the same shared timeout policy");}
 assert.match(verifier, /timeout:\s*timeoutFor\(name\)/, "the declared timeout must be applied to spawned tests");
-assert.match(verifier, /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
+assert.match(fs.readFileSync(path.join(root, "build/tools/affected_tests.mjs"), "utf8"), /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
 
 // Resume/doctrine docs are part of the executable control plane because every new agent is told to
 // read them before touching the job. A stale sentence can re-introduce waste even when code is fixed.

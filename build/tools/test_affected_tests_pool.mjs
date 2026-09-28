@@ -3,6 +3,7 @@
 // 2026-09-26). Results keep order, failures are reported (or thrown), serial-only tests run after the pool.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -56,6 +57,12 @@ try {
   assert.equal(seedCanonicalTestCache(root, baselineEvidence), 1, "a validated result can seed the next candidate cache");
   assert.equal(getCanonicalTestCache(root, identityTest, {candidateTreeHash: candidateTree, allowBaseline: true})?.reused, "input-closure",
     "cross-release reuse requires matching test, dependency closure, runtime and environment identities");
+  const otherCandidateTree = "3".repeat(64);
+  recordCanonicalTestResult(root, identityTest, {candidateTreeHash: otherCandidateTree, sourceCommit, status: "passed", outputSha256: "d".repeat(64), sourceIsolation: true});
+  assert.equal(getCanonicalTestCache(root, identityTest, {candidateTreeHash: baselineTree})?.sourceEngineTreeHash, baselineTree,
+    "cache keys retain separate source-isolated results for each engine tree and test identity");
+  assert.equal(getCanonicalTestCache(root, identityTest, {candidateTreeHash: candidateTree, allowBaseline: true})?.reused, "input-closure",
+    "an unrelated candidate result cannot replace a trusted baseline entry");
   const corruptEvidence = structuredClone(baselineEvidence);
   corruptEvidence.testPlan.results[0].inputIdentity.inputClosureSha256 = "d".repeat(64);
   const {planSha256: _discardedPlanHash, ...corruptPlanBody} = corruptEvidence.testPlan;
@@ -69,6 +76,75 @@ try {
   recordCanonicalTestResult(root, identityTest, {candidateTreeHash: mappedTree, sourceCommit, status: "passed", outputSha256: "e".repeat(64), sourceIsolation: true});
   assert.equal(getCanonicalTestCache(root, identityTest, {candidateTreeHash: "6".repeat(64), allowBaseline: true}), null,
     "candidate-bound tests cannot inherit baseline passes");
+
+  // A preship checkout and ENG-rel share Git's common directory, so only exact candidate+input identities cross over.
+  {
+    const sharedRoot = path.join(root, "shared-cache-main"), releaseRoot = path.join(root, "shared-cache-release");
+    const writeShared = (cwd, relative, body) => {
+      const file = path.join(cwd, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, body);
+    };
+    const git = (cwd, args) => {
+      const result = spawnSync("git", args, {cwd, encoding: "utf8", windowsHide: true, shell: false});
+      assert.equal(result.status, 0, `${args.join(" ")}: ${result.stderr}`);
+      return String(result.stdout || "").trim();
+    };
+    fs.mkdirSync(sharedRoot, {recursive: true});
+    writeShared(sharedRoot, ".gitattributes", "* -text\n");
+    writeShared(sharedRoot, "build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: []}));
+    writeShared(sharedRoot, "build/tools/test_shared_cache.mjs", "import {value} from './shared_dependency.mjs'; console.log(value);\n");
+    writeShared(sharedRoot, "build/tools/shared_dependency.mjs", "export const value = 1;\n");
+    writeShared(sharedRoot, "build/tools/test_changed_cache.mjs", "import {value} from './changed_dependency.mjs'; console.log(value);\n");
+    writeShared(sharedRoot, "build/tools/changed_dependency.mjs", "export const value = 1;\n");
+    git(sharedRoot, ["init", "-b", "main"]);
+    git(sharedRoot, ["config", "user.name", "Fixture"]);
+    git(sharedRoot, ["config", "user.email", "fixture@example.invalid"]);
+    git(sharedRoot, ["config", "commit.gpgsign", "false"]);
+    git(sharedRoot, ["add", "-A"]);
+    git(sharedRoot, ["commit", "-m", "shared-cache fixture"]);
+    git(sharedRoot, ["reset", "--hard", "HEAD"]);
+    const sourceCommit = git(sharedRoot, ["rev-parse", "HEAD"]), treeHash = "9".repeat(64);
+    git(sharedRoot, ["worktree", "add", "--detach", releaseRoot, sourceCommit]);
+    const sharedTest = "build/tools/test_shared_cache.mjs";
+    canonicalTestInputIdentity(sharedRoot, sharedTest, {candidateTreeHash: treeHash});
+    recordCanonicalTestResult(sharedRoot, sharedTest, {candidateTreeHash: treeHash, sourceCommit, status: "passed", outputSha256: "f".repeat(64), sourceIsolation: true});
+    const changedTest = "build/tools/test_changed_cache.mjs";
+    canonicalTestInputIdentity(sharedRoot, changedTest, {candidateTreeHash: treeHash});
+    recordCanonicalTestResult(sharedRoot, changedTest, {candidateTreeHash: treeHash, sourceCommit, status: "passed", outputSha256: "e".repeat(64), sourceIsolation: true});
+    assert.ok(fs.existsSync(path.join(sharedRoot, ".git", "canonical_test_results.json")), "canonical test results live beside shared Git coordination state");
+    const linkedHit = getCanonicalTestCache(releaseRoot, sharedTest, {candidateTreeHash: treeHash});
+    assert.equal(linkedHit?.sourceCommit, sourceCommit,
+      "a linked release worktree reuses preship results from the common Git cache");
+    const mergedRecords = JSON.parse(fs.readFileSync(path.join(sharedRoot, ".git", "canonical_test_results.json"), "utf8")).records;
+    assert.ok(mergedRecords.some(row => row.test === changedTest), "cache writes from one worktree merge with earlier identities");
+    const oldCandidateHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
+    try {
+      process.env.TEST_PLAN_CANDIDATE_TREE_HASH = treeHash;
+      const releaseRun = runAffectedTests(releaseRoot, [sharedTest], {stdio: "pipe"});
+      assert.equal(releaseRun[0].reused, "same-candidate", "release validation consumes the shared preship result without launching the test again");
+    } finally {
+      if (oldCandidateHash === undefined) delete process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
+      else process.env.TEST_PLAN_CANDIDATE_TREE_HASH = oldCandidateHash;
+    }
+    assert.equal(recordCanonicalTestResult(releaseRoot, sharedTest, {candidateTreeHash: treeHash, sourceCommit, status: "passed", outputSha256: "f".repeat(64), sourceIsolation: false}), null,
+      "a result without source-isolation proof cannot enter the shared cache");
+
+    const identityProbe = `import {canonicalTestInputIdentity} from ${JSON.stringify(new URL("./affected_tests.mjs", import.meta.url).href)};process.stdout.write(canonicalTestInputIdentity(process.cwd(), ${JSON.stringify(sharedTest)}, {candidateTreeHash: ${JSON.stringify(treeHash)}}).identitySha256);`;
+    const probeIdentity = (cwd, extra) => spawnSync(process.execPath, ["--input-type=module", "-e", identityProbe], {
+      cwd, encoding: "utf8", windowsHide: true, shell: false, env: {...process.env, ...extra},
+    });
+    const fromPreship = probeIdentity(sharedRoot, {PRESHIP_ROOT: sharedRoot, PWD: sharedRoot, OLDPWD: root, SHLVL: "2"});
+    const fromRelease = probeIdentity(releaseRoot, {PRESHIP_ROOT: releaseRoot, PWD: releaseRoot, OLDPWD: sharedRoot, SHLVL: "3"});
+    assert.equal(fromPreship.status, 0, fromPreship.stderr);
+    assert.equal(fromRelease.status, 0, fromRelease.stderr);
+    assert.equal(fromRelease.stdout, fromPreship.stdout, "worktree and wrapper-shell paths do not alter test identity");
+
+    writeShared(releaseRoot, "build/tools/changed_dependency.mjs", "export const value = 2;\n");
+    assert.equal(getCanonicalTestCache(releaseRoot, changedTest, {candidateTreeHash: treeHash}), null,
+      "a changed test input closure misses even when the engine tree key is supplied");
+    const freshRun = runAffectedTests(releaseRoot, [changedTest], {stdio: "pipe"});
+    assert.equal(freshRun[0].status, "passed");
+    assert.match(freshRun[0].output, /2/, "a cache miss executes the test against its changed input");
+  }
 
   const log = path.join(root, "order.log").replaceAll("\\", "/");
   const stamp = (name, delay = 0) => `import fs from "node:fs"; const log=${JSON.stringify(log)}; fs.appendFileSync(log,${JSON.stringify(`start-${name}\n`)}); setTimeout(()=>fs.appendFileSync(log,${JSON.stringify(`end-${name}\n`)}),${delay});`;
@@ -95,7 +171,6 @@ try {
 {
   // Release coordination state must not change a test's input identity: the owning release exports its marker
   // id to children, and identities recorded with it must match evidence computed without it (2026-09-28).
-  const {spawnSync} = await import("node:child_process");
   const probe = `import {canonicalTestInputIdentity} from ${JSON.stringify(new URL("./affected_tests.mjs", import.meta.url).href)};process.stdout.write(canonicalTestInputIdentity(process.cwd(), "build/tools/test_rule_registry.mjs", {candidateTreeHash: "c".repeat(64)}).identitySha256);`;
   const run = extra => spawnSync(process.execPath, ["--input-type=module", "-e", probe], {cwd: process.cwd(), encoding: "utf8", env: {...process.env, ...extra}, shell: false});
   const without = run({}), withMarker = run({TQP_RELEASE_MARKER_ID: "release-marker-under-test"});

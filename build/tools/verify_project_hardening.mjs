@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
-import {getCanonicalTestCache, recordCanonicalTestResults} from "./affected_tests.mjs";
+import {canonicalTestEnvironment, getCanonicalTestCache, recordCanonicalTestResults} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
 import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 
@@ -25,8 +25,7 @@ const SOURCE_COMMIT = String(sourceCommitResult.stdout || "").trim();
 const ALLOW_BASELINE_CACHE = process.env.TEST_PLAN_ALLOW_BASELINE_CACHE === "1";
 const HOTFIX_MODE = process.env.TEST_PLAN_HOTFIX_MODE === "1";
 const pendingCanonicalResults = [];
-const TEST_CHILD_ENV = Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1"})
-  .filter(([key]) => !key.startsWith("TEST_PLAN_")));
+const TEST_CHILD_ENV = canonicalTestEnvironment();
 const roundsArg = args.indexOf("--rounds");
 const rounds = roundsArg >= 0 ? Number(args[roundsArg + 1]) : 5;
 if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--rounds must be an integer from 1 to 50");

@@ -16,7 +16,7 @@ Source: plan/design/STAGE_ARCHITECTURE_AUDIT.md (W143, Astra). The user's standa
 
 ## Director additions (not in the audit)
 - **Cross-episode pipelining.** The biggest throughput gain across episodes: the next episode's S01-S09 (script research, Opus authoring, media plan) runs while the current episode is in S12-S30. S05-S06 alone is ~30 min per episode. Needs per-episode journals/leases (supervisor already keys jobs by episode) and a shared spend/resource scheduler. Build after the audio branch proves the branch scheduler.
-- **Release pipeline speed (W145):** releases reuse preship results for identical test identities (~20-25 min per release).
+- **Release pipeline speed (W145, 2026-09-28):** preship and ENG-rel share source-isolated canonical results through Git's common directory; preship now runs the offline all suite, and release reuses only exact candidate-tree + test-input identities. Stress stays uncached. Supplied baseline timings: affected validation ~26 min, critical ~11 min, all ~6.5 min. Expected end-to-end saving is about 37 min per release from eliminating repeated affected and critical execution; all-suite time moves earlier into preship and is approximately neutral. A full release timing was not run in this lane.
 - **Undefined-identifier guard (W144):** scope-aware parse check in preship/critical.
 
 ## Rules

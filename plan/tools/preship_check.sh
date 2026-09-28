@@ -9,4 +9,6 @@ base="${1:-$(git log --format=%s --grep='^release: engine ' -1 | sed -n 's/.* fr
 node build/tools/lib/preship_untracked_guard.mjs "$root" || exit $?
 node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
 node build/tools/check_undefined_identifiers.mjs || exit $?
-node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD
+node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD || exit $?
+# Catch failures in release-wide coverage before starting engine:release; exact source-isolated passes are reused there.
+node build/tools/verify_project_hardening.mjs --all
