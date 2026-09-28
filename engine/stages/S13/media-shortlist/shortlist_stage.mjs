@@ -3,6 +3,7 @@ import { blocked, digest, result } from "../../S08/media-provider-preflight/medi
 import { allocationsFromMediaPlan } from "../../shared/media_plan_allocations.mjs";
 import { SHORTLIST_SCHEMA_VERSION, validateShortlistInput } from "./shortlist_contract.mjs";
 import { FLOW_IDS, resolveMediaFlow } from "../../../../build/tools/lib/media_flow_identity.mjs";
+import { verifyPlacementAdvisory } from "../../../../build/tools/verify_placement_advisory.mjs";
 import { buildPoolIndex, buildPoolOverflowArtifact, buildPoolShortlist } from "../../../../build/tools/lib/pool_index.mjs";
 
 function candidatesOf(batch) { return batch?.batch?.candidates ?? batch?.candidates ?? []; }
@@ -22,20 +23,32 @@ export function runMediaShortlist(input = {}) {
       try {
         const inventory = input.libraryInventory?.inventory ?? input.libraryInventory ?? {};
         const libraryIndexSha256 = input.libraryIndexSha256 || inventory.metadataLibraryIndexSha256;
-        const built = buildPoolIndex({
+        const buildArgs = {
           batch,
           plan,
           libraryIndexSha256,
           channelId: input.channelId || plan.channelId || plan.flowIdentity?.channelId,
           strategyId: input.strategyId || plan.strategyId || plan.domainStrategy || plan.flowIdentity?.strategyId,
           triage: input.triage,
-          placementAdvisory: input.placementAdvisory,
           createdAt: input.createdAt,
-        });
-        const shortlist = buildPoolShortlist({index: built.index, plan, placementAdvisory: built.placementAdvisory, maxPerSlot: input.maxPerSlot ?? 3});
+        };
+        const baseBuilt = buildPoolIndex(buildArgs);
+        const verifiedPlacement = verifyPlacementAdvisory(input.placementAdvisory, {plan, poolIndex: baseBuilt.index});
+        const built = verifiedPlacement.advisory
+          ? buildPoolIndex({...buildArgs, placementAdvisory: verifiedPlacement.advisory})
+          : baseBuilt;
+        if (built.index.placementHash !== verifiedPlacement.placementHash) throw new Error("placement advisory hash does not match the published pool index");
+        const shortlist = buildPoolShortlist({index: built.index, plan, placementAdvisory: verifiedPlacement.advisory, maxPerSlot: input.maxPerSlot ?? 3});
         return result("S13", input, {
           status: STAGE_STATUS.SUCCEEDED,
           flowId: FLOW_IDS.POOL_FIRST,
+          flowIdentitySha256: built.index.flowIdentitySha256,
+          sourcePlanSha256: built.index.sourcePlanSha256,
+          coverageEntitiesSha256: built.index.coverageEntitiesSha256,
+          poolHash: built.index.poolHash,
+          rightsSnapshotSha256: built.index.rightsSnapshotSha256,
+          placementAdvisory: verifiedPlacement.advisory,
+          placementHash: verifiedPlacement.placementHash,
           shortlist,
           shortlistHash: shortlist.shortlistHash,
           poolIndex: built.index,

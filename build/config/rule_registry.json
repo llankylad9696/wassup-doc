@@ -2586,6 +2586,44 @@
       "status": "enforced"
     },
     {
+      "id": "pool-flow-placement-advisory",
+      "statement": "Pool-first placement advice is schema checked and bound to the current slot plan, coverage projection, pool, rights snapshot, candidate aliases, and allowlisted author route; weak suggestions become typed gaps, and S13/S15 consume advice only on the explicit pool-first path. Advice cannot accept a beat or establish rights, factual truth, final assignment, or census coverage. Legacy S13-S15 identities and bytes remain stable.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: Placement-advisory contract; W106 — placement-advisory artifact.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/placement_advisory_contract.mjs",
+          "symbol": "MAX_PLACEMENT_ADVISORY_ROWS"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/verify_placement_advisory.mjs",
+          "symbol": "verifyPlacementAdvisory"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/verify_placement_advisory.mjs",
+          "symbol": "resolvePlacementAuthorRoute"
+        },
+        {
+          "kind": "validator",
+          "file": "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
+          "symbol": "runMediaShortlist"
+        },
+        {
+          "kind": "validator",
+          "file": "engine/stages/S15/media-review/media_review_stage.mjs",
+          "symbol": "runMediaReview"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/placement_advisory.test.mjs",
+          "symbol": "legacy S13-S15 identities, fingerprints, journal bindings, and artifact bytes match pre-W106 baselines"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "pool-flow-s08-provider-preflight-identity",
       "statement": "Pool-first S08 derives provider requirements from the retained slots and each entity-linked media class, binds provider leases and preflight evidence to the current flow and plan projection, and preserves provider defers as typed defers.",
       "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-B — S08/preflight and provider essentiality.",

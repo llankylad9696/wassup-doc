@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "placement_advisory.schema.json",
+  "title": "Pool placement advisory v1",
+  "description": "A hash-bound hint for S13 ranking and S15 review attention. It cannot accept a beat or assert rights.",
+  "type": "object",
+  "required": [
+    "schemaVersion", "flowId", "episode", "flowIdentitySha256", "sourcePlanSha256",
+    "coverageEntitiesSha256", "poolHash", "rightsSnapshotSha256", "authoredBy", "proposals", "gaps"
+  ],
+  "properties": {
+    "schemaVersion": {"const": "placement-advisory.v1"},
+    "flowId": {"const": "pool-first-v1"},
+    "episode": {"type": "string", "minLength": 1, "maxLength": 80},
+    "flowIdentitySha256": {"$ref": "#/$defs/sha256"},
+    "sourcePlanSha256": {"$ref": "#/$defs/sha256"},
+    "coverageEntitiesSha256": {"$ref": "#/$defs/sha256"},
+    "poolHash": {"$ref": "#/$defs/sha256"},
+    "rightsSnapshotSha256": {"$ref": "#/$defs/sha256"},
+    "authoredBy": {"$ref": "#/$defs/authoredBy"},
+    "proposals": {
+      "type": "array", "maxItems": 250,
+      "items": {"$ref": "#/$defs/proposal"}
+    },
+    "gaps": {
+      "type": "array", "maxItems": 250,
+      "items": {"$ref": "#/$defs/gap"}
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "authoredBy": {
+      "type": "object",
+      "required": ["routeTask", "provider", "model", "promptSha256"],
+      "properties": {
+        "routeTask": {"type": "string", "minLength": 1},
+        "provider": {"type": "string", "minLength": 1},
+        "model": {"type": "string", "minLength": 1},
+        "promptSha256": {"$ref": "#/$defs/sha256"}
+      },
+      "additionalProperties": false
+    },
+    "requestedInterval": {
+      "type": "object",
+      "required": ["startSec", "endSec"],
+      "properties": {
+        "startSec": {"type": "number", "minimum": 0},
+        "endSec": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "sourceSpan": {
+      "type": "object",
+      "required": ["inSec", "outSec"],
+      "properties": {
+        "inSec": {"type": "number", "minimum": 0},
+        "outSec": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "proposal": {
+      "type": "object",
+      "required": [
+        "allocationId", "candidateId", "coverageEntityId", "requestedInterval",
+        "fitStrength", "rationale", "factClaimIds"
+      ],
+      "properties": {
+        "allocationId": {"type": "string", "minLength": 1, "maxLength": 200},
+        "candidateId": {"type": "string", "minLength": 1, "maxLength": 300},
+        "coverageEntityId": {"type": "string", "minLength": 1, "maxLength": 200},
+        "candidateContentSha256": {"$ref": "#/$defs/sha256"},
+        "requestedInterval": {"$ref": "#/$defs/requestedInterval"},
+        "sourceSpan": {"$ref": "#/$defs/sourceSpan"},
+        "fitStrength": {"type": "string", "enum": ["strong", "moderate", "weak"]},
+        "rationale": {"type": "string", "minLength": 1, "maxLength": 240, "pattern": "^(?!.*https?://)[^\\u0000-\\u001f]*$"},
+        "factClaimIds": {
+          "type": "array", "maxItems": 32, "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      },
+      "additionalProperties": false
+    },
+    "gap": {
+      "type": "object",
+      "required": ["allocationId", "neededMediaType", "neededAction", "neededType", "reason"],
+      "properties": {
+        "allocationId": {"type": "string", "minLength": 1, "maxLength": 200},
+        "neededMediaType": {"type": "string", "minLength": 1, "maxLength": 80},
+        "neededAction": {"type": "string", "minLength": 1, "maxLength": 160},
+        "neededType": {"type": "string", "minLength": 1, "maxLength": 80},
+        "reason": {"type": "string", "enum": ["weak-fit", "no-candidate", "no-usable-span", "unavailable-source"]}
+      },
+      "additionalProperties": false
+    }
+  }
+}

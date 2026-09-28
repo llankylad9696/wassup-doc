@@ -370,6 +370,9 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/serialize_data_module.mjs",
   "build/tools/run_render_bridge.mjs",
   "build/tools/author_media_shortlist.mjs",
+  // Placement advice is non-authoritative, but this verifier controls which hints enter S13/S15 and must fail closed.
+  "build/tools/lib/placement_advisory_contract.mjs",
+  "build/tools/verify_placement_advisory.mjs",
   "build/tools/author_storyboard_draft.mjs",
   "build/tools/author_library_review.mjs",
   "build/tools/author_stock_shortlist.mjs",
@@ -723,6 +726,8 @@ export const GATE_FILES_AUTO = [
   "build/tools/media_adapters/diagrams/catalog.mjs",
   "build/tools/media_adapters/three_d/catalog.mjs",
   "build/tools/lib/pool_index.mjs",
+  // W106's author/verifier publish only rank-and-attention hints; S15 exact-use review and S16 apply remain the authority.
+  "build/tools/author_placement_advisory.mjs",
   "build/tools/ec2_render.mjs",
   "build/tools/lambda_render.mjs",
   "build/tools/transcribe_aai.mjs",

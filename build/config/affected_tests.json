@@ -475,7 +475,16 @@
       "path": "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
       "tests": [
         "engine/tests/pool_index_shortlist.test.mjs",
+        "engine/tests/placement_advisory.test.mjs",
         "engine/tests/test_real_media_plan_adapter.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S15/media-review/media_review_stage.mjs",
+      "tests": [
+        "engine/tests/placement_advisory.test.mjs",
+        "engine/tests/test_w07_c_media_planning.mjs",
+        "engine/tests/test_mappers_s10_s16.mjs"
       ]
     },
     {
@@ -489,6 +498,42 @@
       "path": "engine/tests/pool_index_shortlist.test.mjs",
       "tests": [
         "engine/tests/pool_index_shortlist.test.mjs"
+      ]
+    },
+    {
+      "path": "build/contracts/placement_advisory.schema.json",
+      "tests": [
+        "engine/tests/placement_advisory.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/author_placement_advisory.mjs",
+      "tests": [
+        "engine/tests/placement_advisory.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/verify_placement_advisory.mjs",
+      "tests": [
+        "engine/tests/placement_advisory.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/placement_advisory_contract.mjs",
+      "tests": [
+        "engine/tests/placement_advisory.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/placement_advisory.test.mjs",
+      "tests": [
+        "engine/tests/placement_advisory.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/test_w07_c_media_planning.mjs",
+      "tests": [
+        "engine/tests/test_w07_c_media_planning.mjs"
       ]
     },
     {

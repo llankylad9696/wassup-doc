@@ -87,6 +87,8 @@ const intentionalWorktreeChanges = new Set([
   "engine/stages/S09/media-plan/media_plan_contract.mjs",
   "engine/stages/S10/owned-library/library_contract.mjs",
   "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
+  // W106 binds only explicit pool-first placement advice at S15; the legacy result baseline is covered in placement_advisory.test.mjs.
+  "engine/stages/S15/media-review/media_review_stage.mjs",
   // W105 adds pool-only materialization planning; the default legacy S14 path stays byte-stable.
   "engine/stages/S14/review-artifacts/review_artifacts_stage.mjs",
   "engine/stages/S18/media-census/media_census_stage.mjs",
