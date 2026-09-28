@@ -15,5 +15,7 @@ Source locations below are from the initial full scan before repairs. One row re
 | `build/tools/llm_review_media.mjs:332:23` `reconstructCanonicalS15ParentAssignment` | Import the existing canonical parent-assignment reconstruction helper. |
 | `build/tools/llm_review_media.mjs:3625:3` `writeExactSuccessorSidecars` | Remove the undefined invocation; the current selection document is already flushed, and this helper has no implementation in the review module. |
 | `build/tools/measure_media_geometry.mjs:484:94` `floorRatio` | Compute the configured ratio once at module scope; per-asset measurements and the summary now share it. |
+| `build/tools/fetch_history_media.mjs` S14 strip-progress restore accepted every saved candidate key | Restore only S14-owned annotation fields on a disposable batch clone; merge those annotations into the sealed S12 payload only after its hash still matches. |
+| `build/tools/fetch_history_media.mjs` S14 per-candidate materialization catch recorded every thrown error as `reviewSkipped` | Only typed provider/content errors remain per-candidate skips; all other materialization failures carry `engine-defect` and fail S14. |
 
 The legacy S14 `sourcingKeyOf` identity digest remains `309992632d6c023184e0d1da17df62ded7224cffff706b1ab9651249d0e942c7` before and after the repairs. No Video 1 episode artifact or runtime state was changed in this worktree.

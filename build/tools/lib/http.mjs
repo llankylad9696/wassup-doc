@@ -3,6 +3,7 @@ import path from "node:path";
 import dns from "node:dns";
 import {AsyncLocalStorage} from "node:async_hooks";
 import {Agent, setGlobalDispatcher} from "undici";
+import {ProviderMaterializationError} from "./candidate_batch_integrity.mjs";
 
 // Some media hosts publish an unreachable IPv6 edge from Windows networks.
 // Prefer IPv4 for deterministic outbound sourcing; HTTPS validation remains
@@ -157,6 +158,17 @@ export async function request(url, options = {}, timeoutMs = 20000, fetchImpl = 
   return lease.response;
 }
 
+function isProviderTransportFailure(error) {
+  const seen = new Set();
+  for (let current = error; current && !seen.has(current); current = current.cause) {
+    seen.add(current);
+    if (current.name === "AbortError" || Number(current.status) >= 400) return true;
+    if (/^(?:ERR_INVALID_URL|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|UND_ERR_HEADERS_TIMEOUT|UND_ERR_SOCKET)$/.test(String(current.code || ""))) return true;
+    if (/fetch failed|failed to fetch|network error|socket|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|timed out|terminated|other side closed/i.test(String(current.message || ""))) return true;
+  }
+  return false;
+}
+
 function retryableTransportError(error) {
   if (error?.code && /^(?:provider-cooldown|provider-rate-deferred|provider-blocked-bot-challenge)$/.test(error.code)) return false;
   const status = Number(error?.status || 0);
@@ -259,22 +271,32 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await request(url, {headers, signal: controller.signal}, timeoutMs, fetchImpl);
+      let response;
+      try { response = await request(url, {headers, signal: controller.signal}, timeoutMs, fetchImpl); }
+      catch (error) {
+        if (!isProviderTransportFailure(error)) throw error;
+        throw new ProviderMaterializationError(error?.message || String(error), "PROVIDER_REQUEST_FAILED", {cause: error});
+      }
       const length = Number(response.headers.get("content-length") || 0);
-      if (length && length > maxBytes) throw new Error(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`);
+      if (length && length > maxBytes) throw new ProviderMaterializationError(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`, "PROVIDER_CONTENT_TOO_LARGE");
       const stream = fs.createWriteStream(dest);
       // A write-stream 'error' (e.g. ENOSPC, EACCES) with no listener is an uncaught exception
       // that crashes the whole process instead of surfacing as a retryable download failure.
       let streamError = null;
       stream.on("error", (error) => { streamError = error; });
       const reader = response.body?.getReader();
-      if (!reader) throw new Error(`Provider returned no readable body: ${safeUrl(url)}`);
+      if (!reader) throw new ProviderMaterializationError(`Provider returned no readable body: ${safeUrl(url)}`, "PROVIDER_CONTENT_BODY_MISSING");
       try {
         while (true) {
-          const part = await reader.read();
+          let part;
+          try { part = await reader.read(); }
+          catch (error) {
+            if (!isProviderTransportFailure(error)) throw error;
+            throw new ProviderMaterializationError(error?.message || String(error), "PROVIDER_TRANSFER_FAILED", {cause: error});
+          }
           if (part.done) break;
           total += part.value.byteLength;
-          if (total > maxBytes) throw new Error(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`);
+          if (total > maxBytes) throw new ProviderMaterializationError(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`, "PROVIDER_CONTENT_TOO_LARGE");
           if (!stream.write(Buffer.from(part.value))) await new Promise(resolve => stream.once("drain", resolve));
           if (streamError) throw streamError;
         }
@@ -287,12 +309,12 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
         try { await new Promise((resolve, reject) => { stream.end((err) => (err ? reject(err) : resolve())); }); } catch { /* original error, if any, takes precedence */ }
       }
       if (streamError) throw streamError;
-      if (!total) throw new Error(`Downloaded empty file: ${safeUrl(url)}`);
+      if (!total) throw new ProviderMaterializationError(`Downloaded empty file: ${safeUrl(url)}`, "PROVIDER_CONTENT_EMPTY");
       // A connection that closes cleanly-but-early doesn't always throw (reader.read() can
       // just report done:true prematurely) -- verify against the server's own declared size so
       // a truncated file is retried here instead of silently reaching ffprobe/sharp downstream
       // with a header that reads fine but a body that cuts off mid-stream.
-      if (length && total !== length) throw new Error(`Downloaded ${total} of ${length} declared bytes (truncated) for ${safeUrl(url)}`);
+      if (length && total !== length) throw new ProviderMaterializationError(`Downloaded ${total} of ${length} declared bytes (truncated) for ${safeUrl(url)}`, "PROVIDER_CONTENT_TRUNCATED");
       contentType = response.headers.get("content-type") || "";
       lastError = null;
       break;
@@ -330,7 +352,7 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
     if (/\.(?:jpe?g|png|tiff?)$/i.test(path.extname(sourcePath))) actualKind = "model3d";
     else actualKind = "unknown";
   }
-  if (!kindAllowed(actualKind, expectedKind)) throw new Error(`Downloaded ${actualKind} instead of ${expectedKind || "media"} from ${safeUrl(url)} (content-type ${contentType || "missing"})`);
+  if (!kindAllowed(actualKind, expectedKind)) throw new ProviderMaterializationError(`Downloaded ${actualKind} instead of ${expectedKind || "media"} from ${safeUrl(url)} (content-type ${contentType || "missing"})`, "PROVIDER_CONTENT_TYPE_MISMATCH");
   return {bytes: total, contentType, detectedKind: actualKind};
 }
 

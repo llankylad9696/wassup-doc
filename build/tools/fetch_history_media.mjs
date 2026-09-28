@@ -8,6 +8,7 @@ import sharp from "sharp";
 import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp, flagValue, renameWithRetry} from "./lib/files.mjs";
+import {asEngineDefect,assertBatchHash,isProviderMaterializationError,mergeS14Annotations,restoreS14ProgressAnnotations,writeCandidateBatchAtomic} from "./lib/candidate_batch_integrity.mjs";
 import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
@@ -33,6 +34,7 @@ import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkIte
 import {isModel3dFormat, model3dReviewArtifact, MODEL3D_REVIEW_ARTIFACT} from "./lib/model3d_asset_class.mjs";
 import {renderTurntableContactSheet} from "./lib/model3d_turntable.mjs";
 import {resolveYoutubeChannelPolicy} from "./lib/sot_plan.mjs";
+import {repairCandidateBatch} from "./repair_candidate_batch_integrity.mjs";
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -272,7 +274,6 @@ const directInvocation = process.argv[1]
   : false;
 if (directInvocation) {
 const ROOT = process.cwd();
-YOUTUBE_POLICY = resolveYoutubeChannelPolicy({root: ROOT});
 verifyGateIntegrity("fetch_history_media.mjs");autoLogInvocation("fetch_history_media.mjs",process.argv.slice(2));
 // A detached Windows parent/terminal may close the child output pipe while
 // network work is still active. Output transport failure must never turn a
@@ -293,7 +294,18 @@ const REVIEW = path.join(ROOT, "assets", "history", "_review");
 const EPISODE_MEDIA_ROOT = path.join(ROOT, "build", "runtime", "episode-media");
 const args = process.argv.slice(2);
 const argValue = name => flagValue(args,name);
-const selectedModes=[["--candidates","candidates"],["--strips","strips"],["--apply-selections","apply"]].filter(([flag])=>args.includes(flag));if(selectedModes.length!==1)throw new Error("choose exactly one mode: --candidates, --strips, or --apply-selections");const mode=selectedModes[0][1];
+const selectedModes=[["--candidates","candidates"],["--strips","strips"],["--apply-selections","apply"],["--repair-batch-integrity","repair-batch-integrity"]].filter(([flag])=>args.includes(flag));if(selectedModes.length!==1)throw new Error("choose exactly one mode: --candidates, --strips, --apply-selections, or --repair-batch-integrity");const mode=selectedModes[0][1];
+if (mode === "repair-batch-integrity") {
+  YOUTUBE_POLICY = null;
+  const result = repairCandidateBatch({
+    root: ROOT,
+    expectedBatchHash: argValue("--expected-batch-hash"),
+    s12PreimageFile: argValue("--s12-preimage"),
+  });
+  report(result.ok ? "log" : "error", JSON.stringify(result, null, 2));
+  process.exit(result.ok ? 0 : 2);
+}
+YOUTUBE_POLICY = resolveYoutubeChannelPolicy({root: ROOT});
 const planFile = path.resolve(ROOT, argValue("--plan") || "build/media_plan.json");
 const limit = Math.max(12, Math.min(80, Number(argValue("--limit") || 40)));
 const registry = readJson(path.join(ROOT, "build", "config", "provider_registry.json"));
@@ -1534,7 +1546,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
         : provider==="youtube"
         ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:Number(selected.youtubeMaxDurationSec)||YOUTUBE_POLICY.maximumSourceDurationSec})
         : await materializeSource(reviewUrl,temp,{maxBytes:selected.mediaType==="video"?150_000_000:selected.mediaType==="audio"?250_000_000:40_000_000,timeoutMs:selected.mediaType==="video"?120000:180000,expectedKind});
-      if(!(await verifyMaterializedKind(temp,transfer.detectedKind||expectedKind)))throw new Error(`materialized ${selected.mediaType} object failed kind verification`);
+      if(!(await verifyMaterializedKind(temp,transfer.detectedKind||expectedKind)))throw Object.assign(new Error(`materialized ${selected.mediaType} object failed kind verification`),{errorClass:"provider-materialization-error",code:"PROVIDER_CONTENT_KIND_INVALID"});
       const mediaSha256=memoizedSha256File(temp),file=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,episode:plan.episode,mediaSha256,ext}).sourceFile;
       if(fs.existsSync(file)){
         if(memoizedSha256File(file)!==mediaSha256||!(await verifyMaterializedKind(file,transfer.detectedKind||expectedKind)))fs.rmSync(file,{force:true});
@@ -1543,7 +1555,11 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
       renameWithRetry(temp,file,{removeSourceOnFailure:true});
       writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});
       return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType};
-    } catch(error) { fs.rmSync(temp,{force:true}); lastError = error; }
+    } catch(error) {
+      fs.rmSync(temp,{force:true});
+      if (!isProviderMaterializationError(error)) throw error;
+      lastError = error;
+    }
   }
   throw lastError || new Error(`no materialization URL is available for ${selected.id || "candidate"}`);
 }
@@ -1587,7 +1603,7 @@ async function reviewArtifactObject(selected,shared) {
         angles: Number(selected.turntableAngles || selected.reviewAngles || 8),
         downscaleTextures: selected.downscaleTextures === true || selected.treatmentParams?.downscaleTextures === true,
       });
-      if (!(await verifyMaterializedKind(temp, "image"))) throw new Error("canonical turntable contact sheet failed image verification");
+      if (!(await verifyMaterializedKind(temp, "image"))) throw Object.assign(new Error("canonical turntable contact sheet failed image verification"),{errorClass:"provider-materialization-error",code:"PROVIDER_CONTENT_KIND_INVALID"});
       const artifactSha256=memoizedSha256File(temp);
       if (fs.existsSync(file) && memoizedSha256File(file)===artifactSha256 && await verifyMaterializedKind(file,"image")) fs.rmSync(temp,{force:true});
       else { fs.rmSync(file,{force:true}); renameWithRetry(temp,file,{removeSourceOnFailure:true}); }
@@ -1605,7 +1621,7 @@ async function reviewArtifactObject(selected,shared) {
   const file=artifactPaths.reviewFile;
   try {
     if(artifactType==="strip")makeStrip(shared.file,temp);else makeWaveform(shared.file,temp);
-    if(!(await verifyMaterializedKind(temp,"image")))throw new Error(`canonical ${artifactType} failed image verification`);
+    if(!(await verifyMaterializedKind(temp,"image")))throw Object.assign(new Error(`canonical ${artifactType} failed image verification`),{errorClass:"provider-materialization-error",code:"PROVIDER_CONTENT_KIND_INVALID"});
     const artifactSha256=memoizedSha256File(temp);
     if(fs.existsSync(file)&&memoizedSha256File(file)===artifactSha256&&await verifyMaterializedKind(file,"image"))fs.rmSync(temp,{force:true});
     else { fs.rmSync(file,{force:true});renameWithRetry(temp,file,{removeSourceOnFailure:true}); }
@@ -1615,8 +1631,12 @@ async function reviewArtifactObject(selected,shared) {
 }
 
 async function materializeStrips() {
-  const sheet = readJson(path.join(REVIEW, "candidates.json"));
-  const batchHash = assertBatch(sheet);
+  const candidatesFile = path.join(REVIEW, "candidates.json");
+  const sealedSheet = readJson(candidatesFile);
+  const batchHash = assertBatch(sealedSheet);
+  // All S14 writes happen on a disposable view; merge only allowlisted annotations into the
+  // sealed S12 batch after its immutable hash is checked again.
+  const sheet = structuredClone(sealedSheet);
   const shortlistFile = path.join(REVIEW, "shortlist.json");
   let shortlist = null;
   let shortlistSha256 = null;
@@ -1651,7 +1671,7 @@ async function materializeStrips() {
       for (const [key, saved] of Object.entries(prior.entries)) {
         const [name, id] = key.split("\u0000");
         const candidate = sheet.items?.[name]?.candidates?.find(row => row.id === id);
-        if (candidate && saved && typeof saved === "object") Object.assign(candidate, saved);
+          if (candidate && saved && typeof saved === "object") restoreS14ProgressAnnotations(candidate, saved);
       }
     } else {
       fs.rmSync(stripProgressFile,{force:true});
@@ -1887,9 +1907,8 @@ async function materializeStrips() {
         }
         log(`REVIEW READY ${name} ${id}`);
       } catch (error) {
-        // A candidate too large or otherwise unmaterializable for review is not a batch
-        // failure -- record why and move on; it simply cannot be picked (no reviewEvidence
-        // means validateSelection/apply will refuse it), same as any other rejected candidate.
+        if (!isProviderMaterializationError(error)) throw asEngineDefect(error, `S14 ${name}/${id}`);
+        // Provider and content failures remain candidate-local; implementation defects fail S14.
         selected.reviewSkipped = String(error.message || error).slice(0, 300);
         if (currentPicks[name]?.pick === id) {
           log(`\n*** SELECTED PICK EXCEEDS REVIEW CAP -- ${name} (${id}) ***\n*** ${selected.reviewSkipped} ***\n*** This selection can NEVER pass history:review -- re-running --strips will not fix it. Choose a different, smaller real candidate in selections.json for this item, then re-run --strips. ***\n`);
@@ -1900,13 +1919,14 @@ async function materializeStrips() {
         persistStripCandidate(name, selected);
       }
   };
-  await runProviderFairBounded([...sourceGroups.values()], async group => {
+  const materializationResults = await runProviderFairBounded([...sourceGroups.values()], async group => {
     let shared,canonical;
     try {
       shared=await reviewSourceObject(group.selected,{mediaDir,batchHash,expectedKind:group.selected.mediaType==="document"?"image":group.selected.mediaType});
       canonical=await reviewArtifactObject(group.selected,shared);
     }
     catch(error) {
+      if (!isProviderMaterializationError(error)) throw asEngineDefect(error, `S14 source ${group.selected.id}`);
       for(const job of group.jobs){
         const selected=job.record.candidates.find(candidate=>candidate.id===job.id);
         selected.reviewEvidence=null;selected.reviewSkipped=String(error.message||error).slice(0,300);persistStripCandidate(job.name,selected);
@@ -1915,7 +1935,12 @@ async function materializeStrips() {
     }
     for(const job of group.jobs)await materializeOne(job,shared,canonical);
   },{globalConcurrency:STRIPS_CONCURRENCY,providerOf:group=>group.provider});
-  writeJson(path.join(REVIEW,"candidates.json"), sheet);
+  const failedMaterializations = materializationResults.filter(result => !result?.ok);
+  if (failedMaterializations.length) throw asEngineDefect(failedMaterializations[0].error, "S14 materialization worker");
+  assertBatchHash(sheet, batchHash, "S14 working candidate batch");
+  const outputSheet = mergeS14Annotations(sealedSheet, sheet);
+  assertBatchHash(outputSheet, batchHash, "S14 annotation overlay");
+  writeCandidateBatchAtomic(candidatesFile, outputSheet, {root: ROOT, expectedBatchHash: batchHash});
   fs.rmSync(stripProgressFile,{force:true});
   log('NEXT: inspect every shortlisted preview/strip and write selections.json as {"batchHash":"...","reviewerRole":"independent-media-critic","items":{...}} with stable candidate IDs, scorecards, verifiedContent, rights evidence, and rejected[] records.');
 }
@@ -2216,6 +2241,12 @@ async function applySelections() {
 }
 
 if (mode === "candidates") await dispatchS12CandidateFlow({plan, legacy: () => buildCandidates(), pool: () => buildPoolCandidates()});
-else if (mode === "strips") await materializeStrips();
+else if (mode === "strips") {
+  try { await materializeStrips(); }
+  catch (error) {
+    if (error?.failureClassification === "tool-crash" || error?.errorClass === "engine-defect") console.error("FAILURE_CLASSIFICATION=tool-crash");
+    throw error;
+  }
+}
 else await applySelections();
 }

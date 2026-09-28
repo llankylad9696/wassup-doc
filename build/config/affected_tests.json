@@ -429,6 +429,7 @@
       "tests": [
         "build/tools/test_recovery_resume.mjs",
         "build/tools/test_review_scoring.mjs",
+        "build/tools/test_s14_batch_integrity.mjs",
         "engine/tests/pool_index_shortlist.test.mjs"
       ]
     },
@@ -436,7 +437,8 @@
       "path": "build/tools/fetch_history_media.mjs",
       "tests": [
         "engine/tests/pool_batch_identity.test.mjs",
-        "engine/tests/pool_harvest.test.mjs"
+        "engine/tests/pool_harvest.test.mjs",
+        "build/tools/test_s14_batch_integrity.mjs"
       ]
     },
     {
@@ -522,7 +524,8 @@
     {
       "path": "build/tools/llm_review_media.mjs",
       "tests": [
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_s14_batch_integrity.mjs"
       ]
     },
     {
@@ -2461,6 +2464,30 @@
       "path": "engine/tests/pool_catalog_adapters.test.mjs",
       "tests": [
         "engine/tests/pool_catalog_adapters.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/candidate_batch_integrity.mjs",
+      "tests": [
+        "build/tools/test_s14_batch_integrity.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/http.mjs",
+      "tests": [
+        "build/tools/test_s14_batch_integrity.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/repair_candidate_batch_integrity.mjs",
+      "tests": [
+        "build/tools/test_s14_batch_integrity.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_s14_batch_integrity.mjs",
+      "tests": [
+        "build/tools/test_s14_batch_integrity.mjs"
       ]
     }
   ],

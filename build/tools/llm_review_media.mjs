@@ -398,7 +398,8 @@ const read = readSharedJson;
 const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
 
 if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
-const sheet = read(CANDIDATES);
+// S15 annotates candidate views in memory; keep all derived review mutations off the sealed S12 read.
+const sheet = structuredClone(read(CANDIDATES));
 const CURRENT_CANDIDATES_SHA256 = sha256File(CANDIDATES).toLowerCase();
 for (const record of Object.values(sheet.items || {})) {
   const effective = effectiveActionRequirement(record);

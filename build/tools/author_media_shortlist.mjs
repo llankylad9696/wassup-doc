@@ -308,8 +308,9 @@ function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
 
 async function main() {
   if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
-  const sheet = readSharedJson(CANDIDATES);
+  const sheet = structuredClone(readSharedJson(CANDIDATES));
   if (sheet.batchHash !== computeBatchHash(sheet)) throw new Error("candidates.json immutable batchHash is stale or tampered; rerun the canonical S12 producer");
+  const sealedBatchHash = sheet.batchHash;
   const plan = fs.existsSync(POOL_PLAN) ? readSharedJson(POOL_PLAN) : null;
   const planFlowId = plan?.flowId;
   const candidateFlowId = sheet.flowId;
@@ -388,6 +389,7 @@ async function main() {
   }
 
   const { shortlist, detail, exposure } = shortlistFor(beats, assignment, embedding.byBeat);
+  if (computeBatchHash(sheet) !== sealedBatchHash) throw new Error("S13 changed an immutable S12 candidate field; shortlist was not written");
   const perBeat = Object.values(shortlist).map((v) => v.length);
   const repeated = [...exposure.entries()].sort((a, b) => b[1] - a[1])[0];
   fs.writeFileSync(SHORTLIST, `${JSON.stringify({

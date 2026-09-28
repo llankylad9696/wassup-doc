@@ -2668,6 +2668,52 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "s14-preserves-sealed-s12-batch",
+      "statement": "S13, S14, and S15 operate on disposable candidate copies; S14 writes only allowlisted review annotations after checking the sealed S12 hash, and non-provider materialization errors fail as engine defects.",
+      "source": "AGENTS.md: HARD RULE: Missing or malformed inputs fail closed; a gate must never skip an item and report PASS.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/candidate_batch_integrity.mjs",
+          "symbol": "mergeS14Annotations"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/fetch_history_media.mjs",
+          "symbol": "writeCandidateBatchAtomic(candidatesFile, outputSheet"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_s14_batch_integrity.mjs",
+          "symbol": "full S14 annotation"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "s14-materialization-fails-closed",
+      "statement": "S14 records a per-candidate skip only for a typed provider or content error; every other materialization error fails the stage with engine-defect classification.",
+      "source": "AGENTS.md: HARD RULE: Missing or malformed inputs fail closed; a gate must never skip an item and report PASS.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/candidate_batch_integrity.mjs",
+          "symbol": "classifyMaterializationError"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/fetch_history_media.mjs",
+          "symbol": "if (!isProviderMaterializationError(error)) throw asEngineDefect"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_s14_batch_integrity.mjs",
+          "symbol": "classifyMaterializationError(new ProviderMaterializationError"
+        }
+      ],
+      "status": "enforced"
     }
   ]
 }
