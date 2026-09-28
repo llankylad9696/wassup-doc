@@ -818,6 +818,8 @@ assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"
       // responsibility; director-only plan/ history and channel-owned files are not released engine content.
       if(!isEngineOwnedPath(relative,ROOT))continue;
       if(externalDocumentationSnapshots.has(relative))continue;
+      // Byte-exact historical work-order records used as test inputs (moved out of plan/ by W140).
+      if(relative.startsWith("build/fixtures/orders/"))continue;
       if(!entry.isFile()||relative==="build/gate_manifest.json"||!textExtensions.has(path.extname(entry.name).toLowerCase())||/^CHANGELOG(?:[._-]|$)/i.test(entry.name)||relative==="LESSONS.md")continue;
       const lines=fs.readFileSync(file,"utf8").split(/\r?\n/);
       for(let index=0;index<lines.length;index++){
