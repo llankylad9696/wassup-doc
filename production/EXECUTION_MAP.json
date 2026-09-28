@@ -398,6 +398,7 @@
       "evidence": [
         "build/media_preflight_pass.json"
       ],
+      "recoveryValidator": "media-provider-preflight-current-v1",
       "next": "S09",
       "ttlMinutes": 30,
       "persistentSupervisor": {

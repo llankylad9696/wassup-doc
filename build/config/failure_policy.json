@@ -85,6 +85,18 @@
         "build/tools/preflight_media_sources.mjs"
       ]
     },
+    "provider-preflight-stale": {
+      "class": "transient",
+      "source": [
+        "build/tools/fetch_history_media.mjs"
+      ],
+      "recovery": {
+        "kind": "refresh-prerequisite-before-retry",
+        "refreshStage": "S08",
+        "resumeFailedStage": true,
+        "maxAttemptsPerFingerprint": 1
+      }
+    },
     "agent-space-unavailable": {
       "class": "transient",
       "source": [

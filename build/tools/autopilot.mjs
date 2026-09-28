@@ -31,7 +31,14 @@ export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=c
 }
 export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal,doctorIdentity=channelDoctorIdentity,arbitrateEpisode=resolveEpisodeAuthority}={}) {
 const npmLauncher=createNpmPackageLauncher({root,env,spawn,npmExecPath});
-const runPackage=(script,argv,step,extraEnv={})=>{const providerPreflight=["preflight","providers","media:preflight","media:preflight:s08","media:preflight:s12-refresh","media:preflight:s14-refresh"].includes(script);const invocationId=providerPreflight?crypto.randomUUID():null;const result=npmLauncher.run({packageScript:script,argv,env:{...extraEnv, ...(invocationId?{PREFLIGHT_INVOCATION_ID:invocationId}:{})}});const failure=packageFailure(result,script,step,{root,invocationId});return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};};
+const runPackage=(script,argv,step,extraEnv={})=>{
+ const providerPreflight=["preflight","providers","media:preflight","media:preflight:s08","media:preflight:s12-refresh","media:preflight:s14-refresh"].includes(script),
+   invocationId=providerPreflight||script==="history:candidates"?crypto.randomUUID():null,
+   result=npmLauncher.run({packageScript:script,argv,env:{...extraEnv, ...(invocationId?{PREFLIGHT_INVOCATION_ID:invocationId}:{})}}),
+   failure=packageFailure(result,script,step,{root,invocationId});
+ if(script==="history:candidates"&&invocationId)try{fs.rmSync(path.join(root,"build","runtime","media_preflight_failures",`${invocationId}.json`),{force:true});}catch{}
+ return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};
+};
   return {
    startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root),doctorIdentity}),
    reviseIntake: ({jobDir,job,revision}) => {

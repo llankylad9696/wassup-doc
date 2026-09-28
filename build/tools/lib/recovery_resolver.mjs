@@ -8,6 +8,7 @@ import { validateCurrentInputBinding } from "./episode_intake.mjs";
 import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
 import { resolveActiveTargetedSourceReviewOperation } from "./targeted_source_replenishment_recovery.mjs";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
+import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -415,6 +416,16 @@ function intakeStartupValidator(root, episode, evidence) {
     return { ok: true, reason: "episode intake, supervisor job/input, reservation, and canonical destinations validate" };
   } catch (error) { return { ok: false, reason: `intake validation failed: ${error.message}` }; }
 }
+function mediaProviderPreflightValidator(root, episode) {
+  try {
+    const freshness = inspectMediaPreflightFreshness({root, episode});
+    return freshness.ok
+      ? {ok: true, reason: "S08 provider stamp, episode, provider configuration, live coverage, and TTL validate", fingerprint: freshness.fingerprint}
+      : {ok: false, reason: `S08 provider preflight is stale: ${freshness.failures.join(", ")}`, failures: freshness.failures, fingerprint: freshness.fingerprint};
+  } catch (error) {
+    return {ok: false, reason: `S08 provider preflight could not be validated: ${error.message}`};
+  }
+}
 function mediaReviewValidator(root, episode, evidence) {
   try {
     const selectionsFile = path.join(root, evidence[0] || "assets/history/_review/selections.json");
@@ -467,6 +478,7 @@ const validators = Object.freeze({
   "production-mode-startup-v1": productionModeStartupValidator,
   "preflight-startup-v1": preflightStartupValidator,
   "intake-startup-v1": intakeStartupValidator,
+  "media-provider-preflight-current-v1": mediaProviderPreflightValidator,
   "candidate-shortlist-current-v1": mediaShortlistValidator,
   "candidate-review-artifacts-current-v1": candidateReviewArtifactsValidator,
   "media-review-current-v1": mediaReviewValidator,
@@ -823,6 +835,10 @@ export function resolveRecovery({
     if(checkpoint?.kind!=="consumed-volatile"||!checkpoint.consumedThrough)continue;
     const row=rows.find(item=>item.id===stage.id);
     if(row?.state!==RecoveryState.COMPLETED_STALE||row.event?.event!=="completed")continue;
+    // A volatile-consumption proof may restore the historical S08 journal binding only
+    // after the canonical S08 validator has proved the current stamp itself is still fresh.
+    // Downstream S09-S11 completion cannot extend an expired provider TTL.
+    if(row.validator?.ok===false)continue;
     const expected=evidenceFor(stage,episode),recorded=Array.isArray(row.event.evidence)?row.event.evidence:[];
     const hasRecordedProof=expected.length>0&&expected.every(file=>recorded.some(item=>normal(item?.path)===file&&item?.exists===true&&/^[a-f0-9]{64}$/i.test(String(item?.sha256||""))));
     if(!hasRecordedProof)continue;
@@ -865,6 +881,42 @@ export function resolveRecovery({
       row.staleCause="candidate-enrichment-binding";
       row.reason=`causeCode=candidate-enrichment-binding; downstream candidate enrichment restored from the S12 batch identity and current ${checkpoint.identityStage}-${checkpoint.consumedThrough} proof`;
       row.validator=validation;
+    }
+  }
+  // S12 records this exact stale-preflight failure before retrying its consumer workflow.
+  // Re-enter canonical S08 once when the S08 completion predates that diagnosis, even when
+  // its generic stamp checks happen to pass (for example, a stale plan/candidate binding).
+  // A later S08 completion acknowledges the refresh and lets the preserved S12 workflow
+  // failure resume through the supervisor's new workflow generation.
+  const preflightRetryFailure = (() => {
+    try {
+      const jobsRoot=path.join(root,"production","jobs");
+      if(!fs.existsSync(jobsRoot))return null;
+      const matches=fs.readdirSync(jobsRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()).map(entry=>path.join(jobsRoot,entry.name)).map(dir=>{
+        try { const job=json(path.join(dir,"job.json")),state=job.state||{},failure=state.failure||job.failure||{},recovery=state.terminalRecovery||{};return job.episode===episode?{job,state,failure,recovery}:null; }
+        catch { return null; }
+      }).filter(Boolean);
+      if(matches.length!==1)return null;
+      const {state,failure,recovery}=matches[0];
+      const typed= failure.stage==="S12"&&failure.classification==="provider-preflight-stale";
+      const legacy= failure.stage==="S12"&&failure.classification==="nonretryable"&&failure.message==="history:candidates exit: exit 1";
+      const pendingRefresh=state.providerPreflightRetry?.status==="refresh-pending"&&state.providerPreflightRetry.refreshStage==="S08";
+      const terminalReasons=new Set(["bounded S12 legacy stale-preflight recovery","bounded S12 stale-preflight recovery","bounded S12 AUTO producer recovery"]);
+      const terminal=state.status==="claimed"&&recovery.stage==="S12"&&terminalReasons.has(recovery.reason);
+      if(!typed&&!legacy&&!terminal&&!pendingRefresh)return null;
+      const at=Date.parse(pendingRefresh?state.providerPreflightRetry.requestedAt:terminal?recovery.attemptedAt:failure.recordedAt||state.updatedAt||"");
+      return Number.isFinite(at)?{at,classification:pendingRefresh?"provider-preflight-refresh":typed?failure.classification:legacy?"legacy-s12-stale-preflight":recovery.reason,pendingRefresh}:null;
+    } catch { return null; }
+  })();
+  if(preflightRetryFailure){
+    const row=rows.find(item=>item.id==="S08");
+    const s08EventAt=Date.parse(row?.event?.updatedAt||"");
+    const refreshedAfterRequest=preflightRetryFailure.pendingRefresh&&Number.isFinite(s08EventAt)&&s08EventAt>preflightRetryFailure.at&&row?.validator?.ok===true;
+    if(row&&!refreshedAfterRequest&&[RecoveryState.COMPLETED_VALID,RecoveryState.COMPLETED_STALE].includes(row.state)&&
+        (preflightRetryFailure.pendingRefresh||!Number.isFinite(s08EventAt)||s08EventAt<=preflightRetryFailure.at)){
+      row.state=RecoveryState.COMPLETED_STALE;
+      row.staleCause="media-provider-preflight-stale";
+      row.reason=`causeCode=media-provider-preflight-stale; S12 ${preflightRetryFailure.classification} requires canonical S08 refresh`;
     }
   }
   // Outcome-only candidate rebinding is a separate, one-shot consumed checkpoint. Unlike the

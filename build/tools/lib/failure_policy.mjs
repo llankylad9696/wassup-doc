@@ -30,6 +30,10 @@ export function validateFailurePolicy(policy) {
     if (!row || !KNOWN_CLASSES.has(row.class) || !Array.isArray(row.source) || !row.source.length) {
       throw new Error(`failure taxonomy row is malformed: ${name}`);
     }
+    if (row.recovery && (row.class !== "transient" || row.recovery.kind !== "refresh-prerequisite-before-retry" ||
+        row.recovery.refreshStage !== "S08" || row.recovery.resumeFailedStage !== true ||
+        row.recovery.maxAttemptsPerFingerprint !== 1))
+      throw new Error(`failure taxonomy recovery route is malformed: ${name}`);
   }
   const transient = policy.classes.transient;
   if (transient?.action !== "backoff" || !(transient.baseMs > 0) || transient.maxMs < transient.baseMs || !(transient.maxAttempts > 0) || !Number.isInteger(transient.maxCircuitProbes) || transient.maxCircuitProbes < 1 || transient.maxCircuitProbes > 5 || !(transient.circuitProbeMs > 0) || transient.jitterRatio < 0 || transient.jitterRatio > 1) {

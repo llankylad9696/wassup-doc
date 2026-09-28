@@ -35,6 +35,7 @@ import {isModel3dFormat, model3dReviewArtifact, MODEL3D_REVIEW_ARTIFACT} from ".
 import {renderTurntableContactSheet} from "./lib/model3d_turntable.mjs";
 import {resolveYoutubeChannelPolicy} from "./lib/sot_plan.mjs";
 import {repairCandidateBatch} from "./repair_candidate_batch_integrity.mjs";
+import {inspectMediaPreflightFreshness} from "./lib/media_preflight_freshness.mjs";
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -349,7 +350,7 @@ const env = loadEnv(ROOT);
 // self-identify; reuse the already-configured DOCUMENTARY_USER_AGENT for every provider call,
 // not only Wikimedia (which sets it explicitly). See provider_docs_audit.json internet-archive entry.
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
- if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=fs.existsSync(preflightFile)?readJson(preflightFile):{},registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");
+ if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFreshness=inspectMediaPreflightFreshness({root:ROOT,episode:episodeFrom(ROOT,process.env.EPISODE_ID||"")||""}),preflight=preflightFreshness.stamp||{};
 // STRIPS_CONCURRENCY (2026-07-30, user-directed: "is there no way we can leverage our current setup
 // to speed up stripping etc"). --strips's materialization loop (download + ffmpeg per shortlisted
 // candidate) was fully sequential -- one candidate at a time, no concurrency at all, unlike the
@@ -584,7 +585,18 @@ const acquisitionPreflight=preflight.coverageMode!=="current-batch"&&Array.isArr
 const collectiveAcquisitionProviderIds=new Set(acquisitionPreflight?(preflight.providers||[]).filter(provider=>provider.liveProbe===true&&provider.status==="pass").map(provider=>provider.id):[]);
 const acquisitionProviderIds=new Set(collectiveAcquisitionProviderIds);
 const acquisitionAuthorizationActive = Boolean(acquisitionPreflight);
-if (preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||preflight.priorCandidatesSha256!==priorCandidatesSha256||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight)||!coverage.ok) throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
+const preflightBindingFailures=[...preflightFreshness.failures];
+if(preflight.planSha256!==planSha256)preflightBindingFailures.push("planSha256");
+if(preflight.priorCandidatesSha256!==priorCandidatesSha256)preflightBindingFailures.push("priorCandidatesSha256");
+if(!currentBatchPreflight&&!acquisitionPreflight)preflightBindingFailures.push("providerFieldsOrCoverage");
+if(!coverage.ok)preflightBindingFailures.push("collectiveCoverage");
+const uniquePreflightBindingFailures=[...new Set(preflightBindingFailures)];
+const preflightFailure=uniquePreflightBindingFailures.length?(()=>{
+  const genuineProviderFailure=preflight.status==="FAIL"||preflightFreshness.failures.includes("provider-fail");
+  const classification=genuineProviderFailure?"provider-retryable":"provider-preflight-stale";
+  const fingerprint=crypto.createHash("sha256").update(JSON.stringify({episode:declaredEpisode,stamp:preflightFreshness.fingerprint,planSha256,priorCandidatesSha256,failures:uniquePreflightBindingFailures})).digest("hex");
+  return Object.assign(new Error(`media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers; failed bindings: ${uniquePreflightBindingFailures.join(", ")}`),{classification,preflightFingerprint:fingerprint,preflightBindings:uniquePreflightBindingFailures});
+})():null;
 fs.mkdirSync(REVIEW, {recursive:true});
 
 const providerMap = new Map(registry.providers.map(item => [item.id, item]));
@@ -2260,7 +2272,28 @@ async function applySelections() {
   log(`Manifest: ${path.relative(ROOT,manifestFile)}`);
 }
 
-if (mode === "candidates") await dispatchS12CandidateFlow({plan, legacy: () => buildCandidates(), pool: () => buildPoolCandidates()});
+if (mode === "candidates") {
+  try {
+    if (preflightFailure) throw preflightFailure;
+    await dispatchS12CandidateFlow({plan, legacy: () => buildCandidates(), pool: () => buildPoolCandidates()});
+  }
+  catch (error) {
+    if (error?.classification) {
+      console.error(`FAILURE_CLASSIFICATION=${error.classification}`);
+      if (error.preflightFingerprint && Array.isArray(error.preflightBindings)) {
+        console.error(`PREFLIGHT_FINGERPRINT=${error.preflightFingerprint}`);
+        console.error(`PREFLIGHT_BINDINGS_FAILED=${error.preflightBindings.join(",")}`);
+        const invocationId=String(process.env.PREFLIGHT_INVOCATION_ID||"");
+        if (/^[a-f0-9-]{36}$/i.test(invocationId)) {
+          const failureRoot=path.join(ROOT,"build","runtime","media_preflight_failures");
+          fs.mkdirSync(failureRoot,{recursive:true});
+          fs.writeFileSync(path.join(failureRoot,`${invocationId}.json`),JSON.stringify({schemaVersion:1,invocationId,episode:declaredEpisode,classification:error.classification,fingerprint:error.preflightFingerprint,bindings:error.preflightBindings,recordedAt:new Date().toISOString()}));
+        }
+      }
+      process.exitCode=error.classification==="provider-preflight-stale"?77:error.classification==="provider-retryable"?75:1;
+    } else throw error;
+  }
+}
 else if (mode === "strips") {
   try { await materializeStrips(); }
   catch (error) {

@@ -3,7 +3,7 @@ import {isDeepStrictEqual} from "node:util";
 import {jobDirectoryForEpisode, jobStructureFile, jobWorkOrderFile, completedJobDirectoryForEpisode} from "./job_store.mjs";
 import {computeEngineTreeHash, globPathMatches} from "./engine_tree.mjs";
 import {resolveResearchPlaceholder} from "./channel_research.mjs";
-import {hashPath, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
+import {hashPath, indexedTerminalEvent, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {safeName, renameWithRetry} from "./files.mjs";
@@ -19,6 +19,7 @@ import {dependencyFingerprint, environmentFingerprint, loadFailurePolicy, resolv
 import {adoptedEngineRelease, markRepairRetry, readRepairQueue, writeAutomaticRepairOrder, repairRetryEligibleStatus} from "./automatic_repair.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
+import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
 import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./sourcing_policy.mjs";
 import { EVIDENCE_CARD_TIER, evidenceCardEligibility } from "./evidence_card.mjs";
@@ -2111,8 +2112,9 @@ export function classifyPackageFailure(result, step) {
   if (PROCESS_CRASH_SIGNALS.has(String(result?.signal || "")) || PROCESS_CRASH_CODES.has(Number(result?.status))) return "tool-crash";
   if (result?.status === 74 && step?.packageScript === "media:review:llm") return "quota-blocked";
   if (result?.status === 76 && step?.packageScript === "media:review:llm") return "transmission-authorization-required";
+  if (result?.status === 77 && step?.packageScript === "history:candidates") return "provider-preflight-stale";
   if (result?.status === 78) return "disk_budget_insufficient";
-  if (result?.status === 75 && (step?.packageScript === "media:review:llm" || step?.packageScript === "preflight" || step?.kind === "provider-preflight")) return "provider-retryable";
+  if (result?.status === 75 && (step?.packageScript === "media:review:llm" || step?.packageScript === "history:candidates" || step?.packageScript === "preflight" || step?.kind === "provider-preflight")) return "provider-retryable";
   if (step?.kind === "startup-mode") return "engine-not-ready";
   if (step?.kind === "provider-preflight") return "provider-retryable";
   let typedClassification = result?.failureClassification || String(result?.stdout || result?.stderr || "").match(/(?:^|\r?\n)FAILURE_CLASSIFICATION=([a-z0-9_-]+)(?:\r?\n|$)/i)?.[1];
@@ -2174,16 +2176,29 @@ function providerDeferEvidence(root, packageScript, expectedInvocationId) {
   } catch { return null; }
 }
 
+function candidatePreflightFailureEvidence(root, packageScript, invocationId) {
+  if (!root || packageScript !== "history:candidates" || !/^[a-f0-9-]{36}$/i.test(String(invocationId || ""))) return null;
+  try {
+    const file = path.join(root, "build", "runtime", "media_preflight_failures", `${invocationId}.json`), value = json(file);
+    if (value?.schemaVersion !== 1 || value.invocationId !== invocationId || !["provider-preflight-stale", "provider-retryable"].includes(value.classification) ||
+        !/^[a-f0-9]{64}$/i.test(String(value.fingerprint || "")) || !Array.isArray(value.bindings) || value.bindings.some(binding => typeof binding !== "string" || !/^[A-Za-z0-9_-]+$/.test(binding))) return null;
+    return {classification: value.classification, fingerprint: value.fingerprint, bindings: [...new Set(value.bindings)]};
+  } catch { return null; }
+}
+
 export function packageFailure(result, packageScript, step, {root = null, invocationId = null} = {}) {
-  const classification = classifyPackageFailure(result, step);
+  const preflightFailure = candidatePreflightFailureEvidence(root, packageScript, invocationId),
+    classification = preflightFailure?.classification || classifyPackageFailure(result, step);
   if (!classification) return null;
   const error = result?.error;
   const code = error?.code ? ` [${error.code}]` : "";
-  const detail = error?.message || `exit ${result?.status}`;
+  const detail = error?.message || `exit ${result?.status}`,
+    preflightDetail = preflightFailure ? `; preflight bindings failed: ${preflightFailure.bindings.join(", ")}; fingerprint: ${preflightFailure.fingerprint}` : "";
   const providerDefer = classification === "provider-retryable" && result?.status === 75 ? providerDeferEvidence(root, packageScript, invocationId) : null;
   return {
     classification,
-    error: `${packageScript}${result?.status === null && error ? " launch failed" : " exit"}${code}: ${detail}`,
+    error: `${packageScript}${result?.status === null && error ? " launch failed" : " exit"}${code}: ${detail}${preflightDetail}`,
+    ...(preflightFailure ? {preflightFingerprint: preflightFailure.fingerprint, preflightBindings: preflightFailure.bindings} : {}),
     // Exit 75 is the canonical provider-deferred result for media review. Preserve the
     // distinction through the package boundary so the supervisor can wait without consuming
     // the finite engineering retry budget.
@@ -2664,6 +2679,22 @@ export function workflowRetryCauseForStage(job, stage, {isSpent = null} = {}) {
     adoptedEngineTreeHash: adoptedRetry.adoptedEngineTreeHash || null,
   }, adoptedRetry.at);
 
+  const providerPreflightRetry = state.providerPreflightRetry;
+  if (stageId === "S08" && stage?.state === RecoveryState.COMPLETED_STALE && stage?.validator?.ok === false) add("provider-preflight-refresh", "stale canonical S08 provider preflight must be refreshed", {
+    fingerprint: stage.validator.fingerprint || null,
+    failures: Array.isArray(stage.validator.failures) ? stage.validator.failures : [],
+  }, stage.event?.updatedAt || state.updatedAt);
+  if (providerPreflightRetry?.status === "refresh-pending" && matchesStage(providerPreflightRetry.refreshStage)) add("provider-preflight-refresh", "canonical S08 preflight refresh required before resuming the failed consumer", {
+    fingerprint: providerPreflightRetry.fingerprint,
+    refreshStage: providerPreflightRetry.refreshStage,
+    attempt: providerPreflightRetry.attempt,
+  }, providerPreflightRetry.requestedAt);
+  if (providerPreflightRetry?.status === "ready" && matchesStage(providerPreflightRetry.stage)) add("provider-preflight-refresh", "canonical S08 preflight refreshed before retrying the failed consumer", {
+    fingerprint: providerPreflightRetry.fingerprint,
+    refreshStage: providerPreflightRetry.refreshStage,
+    attempt: providerPreflightRetry.attempt,
+  }, providerPreflightRetry.refreshedAt);
+
   const terminalRecovery = state.terminalRecovery,
     terminalProgress = state.terminalRecoveryProgress || {},
     recoveryMatches = terminalRecovery && (
@@ -2682,7 +2713,7 @@ export function workflowRetryCauseForStage(job, stage, {isSpent = null} = {}) {
   }, terminalRecovery.attemptedAt);
 
   const failureMatches = matchesStage(failure.stage);
-  if (disposition.class === "transient" && (failureMatches || disposition.halfOpenProbe === true)) add("transient-backoff", `transient retry attempt ${Number(disposition.attempt) || 1}${disposition.halfOpenProbe ? " half-open probe" : ""}`, {
+  if (disposition.class === "transient" && failure.classification !== "provider-preflight-stale" && (failureMatches || disposition.halfOpenProbe === true)) add("transient-backoff", `transient retry attempt ${Number(disposition.attempt) || 1}${disposition.halfOpenProbe ? " half-open probe" : ""}`, {
     failureIdentity: disposition.failureIdentity || null,
     attempt: Number(disposition.attempt) || 1,
     halfOpenProbe: disposition.halfOpenProbe === true,
@@ -2718,6 +2749,28 @@ export function workflowRetryCauseForStage(job, stage, {isSpent = null} = {}) {
   candidates.sort((a, b) => b.at - a.at);
   const live = typeof isSpent === "function" ? candidates.filter(cause => !isSpent(cause)) : candidates;
   return live[0] ? {id: live[0].id, kind: live[0].kind, reason: live[0].reason, details: live[0].details} : null;
+}
+
+function providerPreflightFailureForAutomaticRecovery(job, root) {
+  const failure = job?.state?.failure || job?.failure || {};
+  if (failure.stage !== "S12") return null;
+  if (failure.classification === "provider-preflight-stale") {
+    const bindings = Array.isArray(failure.preflightBindings) ? [...new Set(failure.preflightBindings.filter(value => typeof value === "string"))] : [],
+      storedFingerprint = String(failure.preflightFingerprint || "");
+    if (/^[a-f0-9]{64}$/i.test(storedFingerprint)) return {failure, fingerprint: storedFingerprint.toLowerCase(), source: "typed"};
+    const freshness = (() => {
+      try { return inspectMediaPreflightFreshness({root, episode: job.episode}); }
+      catch { return {fingerprint: null, failures: ["freshness-unavailable"]}; }
+    })();
+    return {
+      failure,
+      fingerprint: sha256Object({episode: job.episode, stage: failure.stage, classification: failure.classification, message: failure.message || null, bindings, freshness: freshness.fingerprint}),
+      source: "typed-fingerprint-recovered",
+    };
+  }
+  if (failure.classification === "nonretryable" && failure.message === "history:candidates exit: exit 1")
+    return {failure, fingerprint: sha256Object(failure), source: "legacy"};
+  return null;
 }
 
 // A typed frontier compiler creates a fresh continuation identity.  Keep the prior
@@ -4971,15 +5024,19 @@ export class AutopilotSupervisor {
           ...priorDisposition,
           classification: resolved.classification,
           class: resolved.class,
-          action: resolved.policy.action,
+          action: resolved.recovery?.kind || resolved.policy.action,
           humanRequired: resolved.policy.humanRequired === true,
+          ...(resolved.recovery ? {recovery: resolved.recovery} : {}),
           ...(resolved.class === "infrastructure" ? {
             environmentFingerprint: environmentFingerprint({root: this.root, policy: failurePolicy}).sha256,
             unblockCondition: "a configured environment or credential fingerprint changes",
           } : {}),
           ...(resolved.class === "creative-quality" ? {route: "W62", maxRounds: resolved.policy.maxRounds} : {}),
         };
-        if (resolved.class === "transient") {
+        if (resolved.class === "transient" && resolved.recovery?.kind === "refresh-prerequisite-before-retry") {
+          statePatch.failureDisposition = {...statePatch.failureDisposition, attempt: 1, nextEligibleAt: null, unblockCondition: `canonical ${resolved.recovery.refreshStage} preflight refresh before resuming the failed stage`};
+          statePatch.deferredWorker = null;
+        } else if (resolved.class === "transient") {
           const failureIdentity = crypto.createHash("sha256").update(JSON.stringify({
             classification: resolved.classification,
             stage: statePatch.failure.stage || null,
@@ -5368,6 +5425,15 @@ export class AutopilotSupervisor {
       const blockedEngineTreeHash = this.adoptedReleaseEngineTreeHash();
       this.persist(dir, job, {status: "blocked-unknown-failure-classification", failureDisposition: {class: "unknown", action: "fail-closed", unknownClassification: failure.classification, reason, humanRequired: true, ...(blockedEngineTreeHash ? {blockedEngineTreeHash} : {})}});
       return {status: "blocked-unknown-failure-classification", reason};
+    }
+    if (failure.classification === "provider-preflight-stale" && resolved.recovery?.kind === "refresh-prerequisite-before-retry") {
+      const pending = state.providerPreflightRetry?.status === "refresh-pending" && state.providerPreflightRetry.fingerprint === failure.preflightFingerprint;
+      const used = Number(state.providerPreflightRetryAttempts?.[failure.preflightFingerprint]?.attempts || 0);
+      if (pending) return null;
+      if (state.providerPreflightRetry?.status === "exhausted" || used >= resolved.recovery.maxAttemptsPerFingerprint)
+        return {status: "failed-nonretryable", reason: `bounded ${resolved.recovery.refreshStage} refresh already used for this preflight fingerprint`};
+      // This class has an explicit refresh route; it must not enter generic provider cooldown.
+      return null;
     }
     if (resolved.class === "policy-rights" && failure.classification === "creative-call-ceiling" && creativeCeilingLifted(this.root, failure)) {
       // Calls that never reached the model are released (e.g. CLI not logged in); with budget back the stage retries
@@ -6276,7 +6342,7 @@ export class AutopilotSupervisor {
     // An outer retry cause created after failure is newer authority than an older live DAG.
     // Keep resuming when the live generation already carries that cause; otherwise let the
     // work-order ledger supersede the stale generation before publishing the new one.
-    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry"]),
+    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry", "provider-preflight-refresh"]),
       supersedingStaleGeneration = retryCause && startsFreshGeneration.has(retryCause.kind) && activeStageOrders.some(order => order.inputs?.workflowRetry?.id !== retryCause.id),
       liveWorkflowOrders = supersedingStaleGeneration ? [] : activeStageOrders,
       liveGenerations = new Set(liveWorkflowOrders.map(order => JSON.stringify({retry: order.inputs?.workflowRetry || null, recoveryToken: order.inputs?.recoveryToken || null})));
@@ -6718,6 +6784,42 @@ export class AutopilotSupervisor {
         return classDisposition;
       }
       job = json(path.join(dir, "job.json"));
+      if (job.state?.status === "failed-nonretryable" && !revisionPending) {
+        const preflightFailure = providerPreflightFailureForAutomaticRecovery(job, this.root);
+        if (preflightFailure) {
+          const directive = loadFailurePolicy(this.root).classifications["provider-preflight-stale"]?.recovery,
+            attempts = job.state?.providerPreflightRetryAttempts || {},
+            priorAttempts = Number(attempts[preflightFailure.fingerprint]?.attempts || 0),
+            priorRecoveries = [...(job.state?.terminalRecoveryHistory || []), ...(job.state?.terminalRecovery ? [job.state.terminalRecovery] : [])],
+            alreadyRecovered = priorRecoveries.some(receipt => receipt?.failureFingerprint === preflightFailure.fingerprint &&
+              /^bounded S12 .*stale-preflight recovery$/.test(String(receipt.reason || "")));
+          if (!directive || alreadyRecovered || priorAttempts >= directive.maxAttemptsPerFingerprint) {
+            this.releaseLease(dir, "provider-preflight-refresh-bound-reached");
+            return {status: "failed-nonretryable", stage: "S12", reason: alreadyRecovered ? "bounded S08 refresh already consumed for this stale-preflight failure" : "bounded S08 refresh attempts exhausted for this stale-preflight fingerprint"};
+          }
+          const requestedAt = this.timestamp(), attempt = priorAttempts + 1;
+          this.persist(dir, job, {
+            status: "claimed",
+            failure: preflightFailure.failure,
+            deferredWorker: null,
+            failureDisposition: null,
+            providerPreflightRetry: {
+              status: "refresh-pending",
+              fingerprint: preflightFailure.fingerprint,
+              stage: preflightFailure.failure.stage,
+              refreshStage: directive.refreshStage,
+              attempt,
+              requestedAt,
+              source: preflightFailure.source,
+            },
+            providerPreflightRetryAttempts: {
+              ...attempts,
+              [preflightFailure.fingerprint]: {attempts: attempt, requestedAt, status: "refresh-pending"},
+            },
+          });
+          job = json(path.join(dir, "job.json"));
+        }
+      }
       if (job.state?.status === "failed-nonretryable"&&!revisionPending) {
         const cursorProjection = this.refreshCursorBeforeTerminalEligibility({dir, job});
         if (!cursorProjection.ok) {
@@ -6937,6 +7039,16 @@ export class AutopilotSupervisor {
           episode: job.episode,
           map,
         });
+      const pendingPreflightRetry = job.state?.providerPreflightRetry;
+      if (before?.id !== "S08" && pendingPreflightRetry?.status === "refresh-pending" && pendingPreflightRetry.refreshStage === "S08") {
+        const s08 = map.stages?.find(stage => stage.id === "S08"), journalName = s08?.journalNames?.[0] || s08?.stageRunnerName || s08?.name,
+          completedRefresh = journalName ? indexedTerminalEvent(readStageJournal(this.root), job.episode, journalName) : null,
+          freshStamp = inspectMediaPreflightFreshness({root: this.root, episode: job.episode, nowMs: this.now()});
+        if (completedRefresh?.event === "completed" && Date.parse(completedRefresh.updatedAt || "") > Date.parse(pendingPreflightRetry.requestedAt || "") && freshStamp.ok) {
+          this.persist(dir, job, {providerPreflightRetry: {...pendingPreflightRetry, status: "ready", refreshedAt: completedRefresh.updatedAt, refreshedFingerprint: freshStamp.fingerprint}});
+          job = json(path.join(dir, "job.json"));
+        }
+      }
       const stepPhase = map.phases?.find(phase => phase.steps?.includes(before?.id));
       if (before && stepPhase) before = {...before, phaseId: stepPhase.id, phaseName: stepPhase.name, phaseIndex: map.phases.indexOf(stepPhase), phaseSteps: stepPhase.steps};
       if (!before)
@@ -9165,6 +9277,14 @@ export class AutopilotSupervisor {
           stagesProgressed: job.state?.stagesProgressed || [],
         };
       }
+      const preflightRetry = job.state?.providerPreflightRetry;
+      if (result?.ok && before.id === "S08" && preflightRetry?.status === "refresh-pending" && preflightRetry.refreshStage === "S08") {
+        const freshness = inspectMediaPreflightFreshness({root: this.root, episode: job.episode, nowMs: this.now()});
+        if (freshness.ok) {
+          this.persist(dir, job, {providerPreflightRetry: {...preflightRetry, status: "ready", refreshedAt: this.timestamp(), refreshedFingerprint: freshness.fingerprint}});
+          job = json(path.join(dir, "job.json"));
+        }
+      }
       const after = this.executor.resolve({
           root: this.root,
           episode: job.episode,
@@ -9183,6 +9303,62 @@ export class AutopilotSupervisor {
           this.persist(dir, job, {status: "blocked-unknown-failure-classification", failure: {classification, stage: before.id, message: result.error || error.message, recordedAt: this.timestamp()}});
           this.releaseLease(dir, "unknown-failure-classification");
           return {status: "blocked-unknown-failure-classification", stage: before.id, classification};
+        }
+        if (classification === "provider-preflight-stale" && before.id === "S12") {
+          const recovery = resolvedFailure.recovery,
+            freshness = (() => {
+              try { return inspectMediaPreflightFreshness({root: this.root, episode: job.episode, nowMs: this.now()}); }
+              catch { return {fingerprint: null, failures: ["freshness-unavailable"]}; }
+            })(),
+            observedBindings = Array.isArray(result.preflightBindings)
+              ? [...new Set(result.preflightBindings.filter(value => typeof value === "string" && /^[A-Za-z0-9_-]+$/.test(value)))]
+              : [],
+            bindings = observedBindings.length ? observedBindings : freshness.failures.length ? freshness.failures : ["consumer-binding-unavailable"],
+            storedFingerprint = String(result.preflightFingerprint || ""),
+            fingerprint = /^[a-f0-9]{64}$/i.test(storedFingerprint) ? storedFingerprint.toLowerCase() : sha256Object({
+              episode: job.episode,
+              stage: before.id,
+              classification,
+              message: result.error || null,
+              bindings,
+              freshness: freshness.fingerprint,
+            }),
+            authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead}),
+            attempts = job.state?.providerPreflightRetryAttempts || {};
+          if (!recovery || recovery.kind !== "refresh-prerequisite-before-retry") {
+            this.persist(dir, job, {status: "failed-nonretryable", failure: {classification, stage: before.id, message: result.error || "stale preflight recovery policy is missing", recordedAt: this.timestamp()}});
+            this.releaseLease(dir, "provider-preflight-refresh-evidence-invalid");
+            return {status: "failed-nonretryable", stage: before.id, reason: "stale preflight recovery policy is missing or malformed"};
+          }
+          const used = Number(attempts[fingerprint]?.attempts || 0), requestedAt = this.timestamp(), attempt = used + 1,
+            failure = {
+              classification,
+              stage: before.id,
+              message: result.error || "media provider preflight is stale",
+              preflightFingerprint: fingerprint,
+              preflightBindings: bindings,
+              recordedAt: requestedAt,
+              engineContract: authority.manifest?.commit ? {commit: authority.manifest.commit, gatePinnedAt: authority.manifest.pinnedAt || null} : null,
+            };
+          if (used >= recovery.maxAttemptsPerFingerprint) {
+            this.persist(dir, job, {
+              status: "failed-nonretryable",
+              failure,
+              deferredWorker: null,
+              providerPreflightRetry: {status: "exhausted", fingerprint, stage: before.id, refreshStage: recovery.refreshStage, attempt: used},
+              providerPreflightRetryAttempts: {...attempts, [fingerprint]: {...attempts[fingerprint], attempts: used, status: "exhausted"}},
+            });
+            this.releaseLease(dir, "provider-preflight-refresh-bound-reached");
+            return {status: "failed-nonretryable", stage: before.id, reason: "bounded S08 refresh attempts exhausted for this stale-preflight fingerprint"};
+          }
+          this.persist(dir, job, {
+            status: "claimed",
+            failure,
+            deferredWorker: null,
+            providerPreflightRetry: {status: "refresh-pending", fingerprint, stage: before.id, refreshStage: recovery.refreshStage, attempt, requestedAt, source: "typed-consumer-failure"},
+            providerPreflightRetryAttempts: {...attempts, [fingerprint]: {attempts: attempt, requestedAt, status: "refresh-pending"}},
+          });
+          return {status: "progressed", stage: before.id, nextStage: recovery.refreshStage, providerPreflightRefresh: true, fingerprint};
         }
         const providerRetry = resolvedFailure.class === "transient",
           hostBlocker = resolvedFailure.class === "infrastructure" && classification === "quota-blocked" ? (result.blocker || probeHostCapabilities().blocker) : null,
@@ -9335,6 +9511,7 @@ export class AutopilotSupervisor {
         failureDisposition: null,
         blockedExternal: null,
         lastProgressStage: advanced ? before.id : job.state?.lastProgressStage,
+        ...(before.id === job.state?.providerPreflightRetry?.stage && job.state?.providerPreflightRetry?.status === "ready" ? {providerPreflightRetry: null} : {}),
         reasoningRuns: [
           ...(job.state?.reasoningRuns || []),
           ...(result.reasoningRuns || []),

@@ -334,6 +334,33 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "recovery": {
+          "$ref": "#/$defs/preflightRefreshRecovery"
+        }
+      },
+      "additionalProperties": false
+    },
+    "preflightRefreshRecovery": {
+      "type": "object",
+      "required": [
+        "kind",
+        "refreshStage",
+        "resumeFailedStage",
+        "maxAttemptsPerFingerprint"
+      ],
+      "properties": {
+        "kind": {
+          "const": "refresh-prerequisite-before-retry"
+        },
+        "refreshStage": {
+          "const": "S08"
+        },
+        "resumeFailedStage": {
+          "const": true
+        },
+        "maxAttemptsPerFingerprint": {
+          "const": 1
         }
       },
       "additionalProperties": false

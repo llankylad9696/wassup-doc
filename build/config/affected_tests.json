@@ -73,7 +73,8 @@
       "path": "build/tools/lib/recovery_resolver.mjs",
       "tests": [
         "build/tools/test_recovery_resume.mjs",
-        "engine/tests/test_history_sourcing_invalidation.mjs"
+        "engine/tests/test_history_sourcing_invalidation.mjs",
+        "build/tools/test_media_preflight_freshness.mjs"
       ]
     },
     {
@@ -441,7 +442,8 @@
       "tests": [
         "engine/tests/pool_batch_identity.test.mjs",
         "engine/tests/pool_harvest.test.mjs",
-        "build/tools/test_s14_batch_integrity.mjs"
+        "build/tools/test_s14_batch_integrity.mjs",
+        "build/tools/test_media_preflight_freshness.mjs"
       ]
     },
     {
@@ -799,14 +801,16 @@
         "build/tools/test_channel_doctor.mjs",
         "build/tools/test_w82_leases.mjs",
         "build/tools/test_job_revision.mjs",
-        "build/tools/test_agent_space_route.mjs"
+        "build/tools/test_agent_space_route.mjs",
+        "build/tools/test_media_preflight_freshness.mjs"
       ]
     },
     {
       "path": "build/config/failure_policy.json",
       "tests": [
         "build/tools/test_failure_policy.mjs",
-        "build/tools/test_rule_registry.mjs"
+        "build/tools/test_rule_registry.mjs",
+        "build/tools/test_media_preflight_freshness.mjs"
       ]
     },
     {
@@ -863,7 +867,8 @@
       "tests": [
         "build/tools/test_autopilot_drain.mjs",
         "build/tools/test_autopilot_supervisor.mjs",
-        "engine/tests/pool_batch_identity.test.mjs"
+        "engine/tests/pool_batch_identity.test.mjs",
+        "build/tools/test_media_preflight_freshness.mjs"
       ]
     },
     {
@@ -911,13 +916,15 @@
     {
       "path": "build/schemas/failure_policy.schema.json",
       "tests": [
-        "build/tools/test_failure_policy.mjs"
+        "build/tools/test_failure_policy.mjs",
+        "build/tools/test_media_preflight_freshness.mjs"
       ]
     },
     {
       "path": "build/tools/lib/failure_policy.mjs",
       "tests": [
-        "build/tools/test_failure_policy.mjs"
+        "build/tools/test_failure_policy.mjs",
+        "build/tools/test_media_preflight_freshness.mjs"
       ]
     },
     {
@@ -984,7 +991,8 @@
     {
       "path": "production/EXECUTION_MAP.json",
       "tests": [
-        "engine/tests/pool_batch_identity.test.mjs"
+        "engine/tests/pool_batch_identity.test.mjs",
+        "build/tools/test_media_preflight_freshness.mjs"
       ]
     },
     {
@@ -2561,6 +2569,18 @@
       "path": "engine/tests/stage_journal_lock.test.mjs",
       "tests": [
         "engine/tests/stage_journal_lock.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/media_preflight_freshness.mjs",
+      "tests": [
+        "build/tools/test_media_preflight_freshness.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_media_preflight_freshness.mjs",
+      "tests": [
+        "build/tools/test_media_preflight_freshness.mjs"
       ]
     }
   ],

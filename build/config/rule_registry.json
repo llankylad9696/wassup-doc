@@ -2752,6 +2752,29 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "stale-s08-preflight-refreshes-before-consumers",
+      "statement": "S08 preflight freshness is checked before downstream consumers; stale provider bindings trigger one bounded S08 refresh and resume the failed consumer, while genuine provider FAIL remains provider-retryable.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: Resolver checks the stamp's episode, provider registry/contracts/docs, live coverage, and TTL before downstream consumers. A stale stamp triggers one bounded S08 refresh before the failed consumer resumes; a real provider FAIL remains provider-retryable and deferred.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_preflight_freshness.mjs",
+          "symbol": "inspectMediaPreflightFreshness"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/autopilot_supervisor.mjs",
+          "symbol": "providerPreflightFailureForAutomaticRecovery"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_media_preflight_freshness.mjs",
+          "symbol": "stale registry binding makes S08 the next required stage"
+        }
+      ],
+      "status": "enforced"
     }
   ]
 }
