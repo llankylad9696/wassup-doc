@@ -650,6 +650,18 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
     const revCause={id:"d".repeat(64),kind:"job-revision",reason:"job input revision 1 invalidated this stage",details:{revision:1}},revised=syncWorkflowWorkOrders({root:revRoot,episode,jobId:revJob,stage:"S05",workflow:s05,retryCause:revCause});
     const revRow=Object.values(revised.orders).find(order=>order.stage==="S05"&&order.inputs.workflowRetry?.id===revCause.id);
     assert.notEqual(revRow.status,WorkOrderState.COMPLETED,"a revision re-runs the completed S05 step");assert.equal(revRow.reusedFromOrderId,undefined);
+    // A history-sourcing invalidation receipt does the same: Video 1 S13 reused its pre-invalidation shortlist order and never re-ran (2026-09-28).
+    const s13=[{id:"produce-media-shortlist",kind:"deterministic-producer",packageScript:"media:shortlist",args:[]}];
+    syncWorkflowWorkOrders({root:revRoot,episode,jobId:revJob,stage:"S13",workflow:s13});
+    const shortlist=Object.values(loadWorkOrderStore({root:revRoot,episode,jobId:revJob}).orders).find(order=>order.stage==="S13");
+    claimWorkOrder({root:revRoot,episode,jobId:revJob,id:shortlist.id,owner:"rev-owner"});completeWorkOrder({root:revRoot,episode,jobId:revJob,id:shortlist.id,owner:"rev-owner",result:{value:"old shortlist"}});
+    const receiptCause={id:"e".repeat(64),kind:"history-sourcing-invalidation",reason:"history sourcing receipt retired this stage",details:{receiptSha256:"f".repeat(64),generationPolicy:2}};
+    const reSourced=syncWorkflowWorkOrders({root:revRoot,episode,jobId:revJob,stage:"S13",workflow:s13,retryCause:receiptCause});
+    const s13Row=Object.values(reSourced.orders).find(order=>order.stage==="S13"&&order.inputs.workflowRetry?.id===receiptCause.id);
+    assert(s13Row,"the invalidation receipt mints a fresh S13 generation");
+    assert.notEqual(s13Row.status,WorkOrderState.COMPLETED,"an invalidation receipt re-runs the completed S13 shortlist step");
+    const {workflowRetryCauseForStage}=await import("./lib/autopilot_supervisor.mjs");
+    assert.equal(workflowRetryCauseForStage({state:{}},{id:"S13",state:"NOT_STARTED",event:{event:"invalidated",receiptSha256:"f".repeat(64),updatedAt:"2026-09-28T13:57:35.294Z"}})?.kind,"history-sourcing-invalidation","a receipt-retired stage yields a fresh-generation cause");
     fs.rmSync(revRoot,{recursive:true,force:true});
   }
   fs.rmSync(completedRoot,{recursive:true,force:true});fs.rmSync(liveRoot,{recursive:true,force:true});fs.rmSync(retryRoot,{recursive:true,force:true});

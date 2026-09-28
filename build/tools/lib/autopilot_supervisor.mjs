@@ -2758,6 +2758,15 @@ export function workflowRetryCauseForStage(job, stage, {isSpent = null} = {}) {
       generationPolicy: 2,
     }, state.revisionAdoptedAt);
 
+  // A history-sourcing invalidation receipt retired this stage's completion: like a job revision, it must start
+  // a fresh workflow generation, or the pre-invalidation COMPLETED orders are reused and the stage never re-runs
+  // (Video 1 S13 after the S12 re-source, 2026-09-28: "successful action did not advance canonical recovery").
+  if (stage?.event?.event === "invalidated" && stage.event.receiptSha256)
+    add("history-sourcing-invalidation", `history sourcing receipt ${String(stage.event.receiptSha256).slice(0, 12)} retired this stage`, {
+      receiptSha256: stage.event.receiptSha256,
+      generationPolicy: 2,
+    }, stage.event.updatedAt);
+
   if (!candidates.length && failureMatches && state.status === "claimed" && failure.recordedAt) add("stage-resume", "stage resumed after its recorded failure", {
     failureClassification: failure.classification || null,
     failureFingerprint: failure.inputFingerprint?.sha256 || null,
@@ -6382,7 +6391,7 @@ export class AutopilotSupervisor {
     // An outer retry cause created after failure is newer authority than an older live DAG.
     // Keep resuming when the live generation already carries that cause; otherwise let the
     // work-order ledger supersede the stale generation before publishing the new one.
-    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry", "provider-preflight-refresh"]),
+    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry", "provider-preflight-refresh", "history-sourcing-invalidation"]),
       supersedingStaleGeneration = retryCause && startsFreshGeneration.has(retryCause.kind) && activeStageOrders.some(order => order.inputs?.workflowRetry?.id !== retryCause.id),
       liveWorkflowOrders = supersedingStaleGeneration ? [] : activeStageOrders,
       liveGenerations = new Set(liveWorkflowOrders.map(order => JSON.stringify({retry: order.inputs?.workflowRetry || null, recoveryToken: order.inputs?.recoveryToken || null})));

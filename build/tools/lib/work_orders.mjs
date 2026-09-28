@@ -913,7 +913,7 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
         const nextStepIdentity = next.inputs?.workflowInputIdentity?.identitySha256;
         const sameS06Inputs = Boolean(priorStepIdentity && nextStepIdentity && priorStepIdentity === nextStepIdentity);
         const s06InputChangeRetry = next.stage === "S06" && workflowRetry.cause.kind === "input-change";
-        const invalidateCompletedSteps = workflowRetry.cause.kind === "job-revision" || s06InputChangeRetry;
+        const invalidateCompletedSteps = ["job-revision", "history-sourcing-invalidation"].includes(workflowRetry.cause.kind) || s06InputChangeRetry;
         const invalidateThisCompletedStep = invalidateCompletedSteps || (selectiveS06Retry && previous?.status === WorkOrderState.COMPLETED && !sameS06Inputs);
         if (previous?.status === WorkOrderState.COMPLETED && !invalidateThisCompletedStep) {
           next.status = WorkOrderState.COMPLETED;
