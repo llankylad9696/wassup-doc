@@ -575,7 +575,7 @@
           "steps": [
             {
               "id": "refresh-provider-preflight",
-              "kind": "provider-preflight",
+              "kind": "provider-health-probe",
               "packageScript": "media:preflight:s08",
               "args": []
             }

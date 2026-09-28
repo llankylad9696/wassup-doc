@@ -145,6 +145,9 @@ const DETERMINISTIC_STALENESS_KINDS = new Set([
   "deterministic-producer",
   "deterministic-validator",
   "deterministic-review-verifier",
+  // Zero-cost provider health probe (S08 preflight refresh after TTL/binding expiry): no paid or authored work,
+  // bounded, and required before any consumer may run. Paid remote producers stay class b.
+  "provider-health-probe",
 ]);
 
 // The config is intentionally optional for isolated legacy fixtures. Production roots carry the

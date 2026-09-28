@@ -143,3 +143,13 @@ console.log("test_staleness_reconciliation: PASS");
   assert.equal(cause.rebuildSafe, true);
   console.log("test_staleness_reconciliation: PASS (S08 preflight refresh is class a)");
 }
+{
+  const config = loadStalenessReconciliation(process.cwd());
+  const steps = config.stages.S08.causes.find(cause => cause.id === "provider-preflight-refresh").steps;
+  assert.deepEqual(steps.map(step => step.kind), ["provider-health-probe"], "S08 refresh is a zero-cost health probe step");
+  const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build/tools/lib/autopilot_supervisor.mjs"), "utf8");
+  const kinds = supervisorSource.match(/DETERMINISTIC_STALENESS_KINDS = new Set\(\[([\s\S]*?)\]\)/)[1];
+  assert.match(kinds, /"provider-health-probe"/);
+  assert.doesNotMatch(kinds, /"remote-producer"|"provider-preflight"/, "paid/remote producers never become class-a steps");
+  console.log("test_staleness_reconciliation: PASS (class a allows only deterministic steps and zero-cost health probes)");
+}
