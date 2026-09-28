@@ -47,6 +47,10 @@ function localImports(source) {
 // every literal path of every test (~29 s per test; ~87 min for the release all-suite, 2026-09-28). Test runs
 // require a clean committed tree, so file contents cannot change underneath one process.
 const isFileMemo = new Map(), textMemo = new Map(), closureMemo = new Map();
+// Runtime state is not test source: the canonical cache, release ledger, journals and job state change during every
+// release, so hashing them made recorded identities unmatchable at evidence time (2026-09-28). Tests that read
+// runtime state are already scoped to the candidate tree (runtimeRead), which is what binds them.
+export const VOLATILE_RUNTIME_INPUT = /^(?:build\/runtime\/|build\/analytics\/|build\/stage_journal\.json$|build\/episode_cursor\.json$|build\/STAGE_STATUS\.md$|production\/jobs\/|production\/completed\/)/;
 function isFileCached(absolute) {
   if (!isFileMemo.has(absolute)) { let ok = false; try { ok = fs.statSync(absolute).isFile(); } catch {} if (!ok) return false; isFileMemo.set(absolute, ok); }
   return isFileMemo.get(absolute);
@@ -131,7 +135,7 @@ export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null
     const source = readTextCached(file);
     for (const match of source.matchAll(literalPath)) {
       const target = normalize(match[1]);
-      if (!isFileCached(path.join(root, target))) continue;
+      if (VOLATILE_RUNTIME_INPUT.test(target) || !isFileCached(path.join(root, target))) continue;
       files.add(target);
       if (/\.(?:mjs|cjs|js)$/i.test(target)) for (const nested of dependencyClosure(root, target)) pending.push(nested);
     }

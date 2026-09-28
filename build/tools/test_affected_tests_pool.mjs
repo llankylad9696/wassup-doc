@@ -103,3 +103,12 @@ try {
   assert.equal(withMarker.stdout, without.stdout, "the release marker env var is excluded from test input identity");
   console.log("test_affected_tests_pool: PASS (release marker env excluded from identity)");
 }
+{
+  // Runtime state must never be a test input: it changes during every release (canonical cache, ledger, journal).
+  const {VOLATILE_RUNTIME_INPUT} = await import("./affected_tests.mjs");
+  const identity = canonicalTestInputIdentity(process.cwd(), "build/tools/test_adaptive_contract.mjs", {candidateTreeHash: "d".repeat(64)});
+  const volatile = identity.fileHashes.map(file => file.path).filter(file => VOLATILE_RUNTIME_INPUT.test(file));
+  assert.deepEqual(volatile, [], "runtime state files are excluded from test input identity");
+  assert.ok(VOLATILE_RUNTIME_INPUT.test("build/runtime/canonical_test_results.json") && VOLATILE_RUNTIME_INPUT.test("build/stage_journal.json"));
+  console.log("test_affected_tests_pool: PASS (runtime state excluded from identity)");
+}
