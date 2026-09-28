@@ -19,6 +19,9 @@ try {
   const ship = fs.readFileSync(path.resolve("plan/tools/ship_release.sh"), "utf8");
   assert.match(ship, /autopilot\.mjs" --stop --wait-ms/, "ship requests supervisor drain and bounded stop before channel sync");
   assert.doesNotMatch(ship, /Get-CimInstance Win32_Process[\s\S]{0,300}Stop-Process -Id/, "ship no longer force-stops autopilot by command-line substring");
+  assert.doesNotMatch(ship, /npm.cmd run engine:release -- --record-step/, "timing records use node directly: npm.cmd re-splits paths with spaces and the release checkout may start a release");
+  assert.match(ship, /--record-step[^
+]*|| say "note: timing record failed/, "timing records are non-blocking");
 
   const supervisorRoot = path.join(root, "supervisor");
   fs.mkdirSync(supervisorRoot, {recursive: true});

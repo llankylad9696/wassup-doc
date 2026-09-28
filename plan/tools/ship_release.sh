@@ -30,7 +30,9 @@ record_release_step() {
   local step="$1" started_ms="$2" started_at="$3" status="$4" ended_ms ended_at actual_ms
   ended_ms="$(clock_ms)"; ended_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"; actual_ms=$((ended_ms-started_ms))
   [ "$actual_ms" -ge 0 ] || actual_ms=0
-  (cd "$rel" && npm.cmd run engine:release -- --record-step "$step" --release-id "$hash" --episode "$episode" --timing-root "$channel" --started-at "$started_at" --ended-at "$ended_at" --actual-ms "$actual_ms" --status "$status" > /dev/null)
+  # Observational only: node (not npm.cmd, which re-splits paths with spaces through cmd) from the CURRENT engine
+  # (the release checkout may predate --record-step and would start a release). A timing failure never blocks a ship.
+  (cd "$root" && node build/tools/engine_release.mjs --record-step "$step" --release-id "$hash" --episode "$episode" --timing-root "$channel" --started-at "$started_at" --ended-at "$ended_at" --actual-ms "$actual_ms" --status "$status" > /dev/null 2>&1) || say "note: timing record failed for $step (non-blocking)"
 }
 stop_autopilot() {
   node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-before-autopilot-stop
