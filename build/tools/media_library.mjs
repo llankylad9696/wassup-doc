@@ -140,7 +140,10 @@ function withIndexLock(action) {
   const token = crypto.randomUUID();
   const owner = {pid: process.pid, host: os.hostname(), token, createdAt: new Date().toISOString()};
   let acquired = false;
-  for (let attempt = 0; attempt < 2000; attempt += 1) {
+  // Time-bounded (not attempt-bounded) so a loaded machine cannot turn contention into failure; on Windows a
+  // lock file being deleted by its owner makes open(wx) fail with EPERM/EACCES/EBUSY, which is contention too.
+  const deadline = Date.now() + 120000;
+  while (Date.now() < deadline) {
     try {
       const fd = fs.openSync(file, "wx", 0o600);
       try { fs.writeFileSync(fd, `${JSON.stringify(owner)}\n`); fs.fsyncSync(fd); }
@@ -148,6 +151,7 @@ function withIndexLock(action) {
       acquired = true;
       break;
     } catch (error) {
+      if (["EPERM", "EACCES", "EBUSY"].includes(error?.code)) { sleep(10); continue; }
       if (error?.code !== "EEXIST") throw error;
       const current = readJsonSafe(file, null);
       let stale = false;
@@ -266,13 +270,24 @@ function publishIndex(entries, previous) {
   return readIndexSnapshot();
 }
 
+const CAS_CONFLICT = "media library pointer compare-and-swap failed";
+// The lock serialises writers, but Windows delete-pending lock files can briefly let two writers overlap. The
+// pointer compare-and-swap still prevents a lost update; on a conflict, re-read and re-apply (bounded) instead
+// of failing the registration (seen under parallel load, 2026-09-28).
 function updateEntries(mutator) {
-  return withIndexLock(() => {
-    const current = readIndexSnapshot();
-    const entries = current.entries.map(entry => ({...entry}));
-    const result = mutator(entries, current);
-    return {result, index: publishIndex(entries, current)};
-  });
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return withIndexLock(() => {
+        const current = readIndexSnapshot();
+        const entries = current.entries.map(entry => ({...entry}));
+        const result = mutator(entries, current);
+        return {result, index: publishIndex(entries, current)};
+      });
+    } catch (error) {
+      if (attempt >= 20 || !String(error?.message || "").startsWith(CAS_CONFLICT)) throw error;
+      sleep(10 * attempt);
+    }
+  }
 }
 
 function scanImmutableRecords() {
