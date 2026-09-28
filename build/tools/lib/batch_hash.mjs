@@ -75,6 +75,47 @@ export function immutableBatchPayload(sheet) {
 
 export const computeBatchHash = (sheet) => hashJson(immutableBatchPayload(sheet));
 
+// S12's candidate file is later enriched with ranking and review-materialization fields. Keep a
+// compact identity stamp beside the producer output so recovery can distinguish that enrichment
+// from a changed candidate/source/rights set without weakening the canonical batch hash gate.
+const candidateSourceRightsFields = Object.freeze([
+  "id", "provider", "providerId", "query", "queryPass", "queryRole", "title", "mediaType",
+  "previewUrl", "downloadUrl", "recordUrl", "creator", "date", "width", "height", "duration",
+  "rawRights", "license", "rightsStatus", "downloadLocation",
+]);
+
+export function candidateBatchSemanticBinding(sheet) {
+  if (!sheet || sheet.schemaVersion !== 2 || typeof sheet.episode !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(String(sheet.batchHash || "")) ||
+      !sheet.items || typeof sheet.items !== "object" || Array.isArray(sheet.items))
+    throw new Error("candidate semantic binding requires a complete schema-v2 batch");
+  const itemNames = Object.keys(sheet.items).sort((a, b) => a.localeCompare(b));
+  if (!itemNames.length) throw new Error("candidate semantic binding requires candidate items");
+  const identities = [], sourceRights = [];
+  for (const itemName of itemNames) {
+    const candidates = sheet.items[itemName]?.candidates;
+    if (!Array.isArray(candidates)) throw new Error(`candidate semantic binding has no candidate array for ${itemName}`);
+    for (const candidate of candidates) {
+      if (!candidate || typeof candidate.id !== "string" || !candidate.id.trim())
+        throw new Error(`candidate semantic binding has an invalid candidate identity in ${itemName}`);
+      identities.push([itemName, candidate.id]);
+      sourceRights.push([itemName, Object.fromEntries(candidateSourceRightsFields.map(key => [key, candidate[key] ?? null]))]);
+    }
+  }
+  identities.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+  sourceRights.sort((a, b) => a[0].localeCompare(b[0]) || a[1].id.localeCompare(b[1].id));
+  return {
+    schemaVersion: 1,
+    kind: "candidate-batch-semantic-v1",
+    episode: sheet.episode,
+    batchHash: sheet.batchHash,
+    candidateIdentitySha256: hashJson(identities),
+    sourceRightsSha256: hashJson(sourceRights),
+    itemCount: itemNames.length,
+    candidateCount: identities.length,
+  };
+}
+
 // PER-ITEM HASH (P3, 2026-08-05, additive primitive -- computeBatchHash's output above is
 // UNCHANGED by this addition, so no existing gate check is affected). One edited plan item
 // currently invalidates the whole batch: computeBatchHash hashes every item's payload together,

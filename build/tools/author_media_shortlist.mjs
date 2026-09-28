@@ -24,7 +24,7 @@ import { episodeFrom } from "./lib/stage_journal.mjs";
 import { MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { ensureFreshRelevance, candidateRelevanceForRecord } from "./lib/relevance_derivation.mjs";
-import { computeBatchHash } from "./lib/batch_hash.mjs";
+import { candidateBatchSemanticBinding, computeBatchHash } from "./lib/batch_hash.mjs";
 import { createLocalCandidateAnalyzer } from "./lib/local_candidate_analysis.mjs";
 import { GEMINI_EMBEDDING_MODEL, rankCandidates } from "./lib/gemini_embedding.mjs";
 import {readJson as readSharedJson} from "./lib/files.mjs";
@@ -349,6 +349,7 @@ async function main() {
   const repeated = [...exposure.entries()].sort((a, b) => b[1] - a[1])[0];
   fs.writeFileSync(SHORTLIST, `${JSON.stringify({
     batchHash: sheet.batchHash,
+    candidateIdentityBinding: candidateBatchSemanticBinding(sheet),
     episode: EPISODE,
     producedBy: "author_media_shortlist.mjs",
     candidatesPerBeat: CANDIDATES_PER_BEAT,

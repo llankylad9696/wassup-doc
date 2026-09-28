@@ -420,6 +420,13 @@
       ]
     },
     {
+      "path": "build/tools/author_media_shortlist.mjs",
+      "tests": [
+        "build/tools/test_recovery_resume.mjs",
+        "build/tools/test_review_scoring.mjs"
+      ]
+    },
+    {
       "path": "build/tools/fetch_history_media.mjs",
       "tests": [
         "build/tools/test_fetch_history_media_identity.mjs",
@@ -815,6 +822,7 @@
     {
       "path": "build/config/staleness_reconciliation.json",
       "tests": [
+        "build/tools/test_staleness_reconciliation.mjs",
         "build/tools/test_autopilot_supervisor.mjs",
         "build/tools/test_rule_registry.mjs"
       ]

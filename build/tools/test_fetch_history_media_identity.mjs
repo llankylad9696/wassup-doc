@@ -54,4 +54,6 @@ test("fetch history identity helpers are import-safe and episode-scoped", async 
   const source = fs.readFileSync(TARGET, "utf8");
   assert.match(source, /const record = \{\s*episode: plan\.episode,/s,
     "new candidate records must carry the plan episode identity");
+  assert.match(source, /writeJson\(path\.join\(REVIEW, "candidate_identity\.json"\), candidateBatchSemanticBinding\(sheet\)\)/,
+    "S12 publishes the semantic identity sidecar for downstream enrichment-safe recovery");
 });

@@ -22,7 +22,7 @@ import { probeHostCapabilities } from "./host_capabilities.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
 import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./sourcing_policy.mjs";
 import { EVIDENCE_CARD_TIER, evidenceCardEligibility } from "./evidence_card.mjs";
-import { computeBatchHash } from "./batch_hash.mjs";
+import { candidateBatchSemanticBinding, computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
 import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, reconcileWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, liveWorkflowRetryCause, workflowRetryCauseSpent, WorkOrderState } from "./work_orders.mjs";
@@ -166,14 +166,19 @@ export function classifyStaleStage(stage, config) {
   const explicit = String(stage.staleCause || stage.staleRecovery?.cause || "").trim();
   const reason = staleText(stage.reason);
   const causes = Array.isArray(stageConfig.causes) ? stageConfig.causes : [];
-  const selected = causes.find(candidate => {
-    if (!candidate || typeof candidate !== "object") return false;
-    if (explicit && (candidate.id === explicit || candidate.cause === explicit)) return true;
-    const matches = Array.isArray(candidate.match) ? candidate.match : [];
-    return matches.some(token => reason.includes(staleText(token)));
-  }) || (stage.id === "S06" ? causes.find(candidate => candidate?.workflow === "declared-stage-workflow") : null) || config.default;
+  const selected = explicit
+    ? causes.find(candidate => candidate && typeof candidate === "object" &&
+        (candidate.causeCode === explicit || candidate.id === explicit || candidate.cause === explicit)) || config.default
+    : ["S12", "S13", "S14", "S15"].includes(stage.id)
+      ? config.default
+      : causes.find(candidate => {
+          if (!candidate || typeof candidate !== "object") return false;
+          const matches = Array.isArray(candidate.match) ? candidate.match : [];
+          return matches.some(token => reason.includes(staleText(token)));
+        }) || (stage.id === "S06" ? causes.find(candidate => candidate?.workflow === "declared-stage-workflow") : null) || config.default;
   return {
     id: String(selected.id || (selected === config.default ? "unclassified-stale" : "stale")),
+    causeCode: String(selected.causeCode || selected.id || (selected === config.default ? "unclassified-stale" : "stale")),
     class: String(selected.class || "c").toLowerCase(),
     rebuildSafe: selected.rebuildSafe === true,
     workflow: selected.workflow || null,
@@ -1654,17 +1659,20 @@ export function reconcileCandidateOutcomeBinding({root, episode, jobDir = null, 
   }
   const identitySha256 = planResult.candidateIdentitySha256;
   if (identitySha256 !== planResult.reboundCandidateIdentitySha256) return {ok: false, error: "candidate identity digest changed during outcome-only projection"};
+  const sourceRightsSha256 = candidateBatchSemanticBinding(planResult.candidates).sourceRightsSha256;
   const receiptBase = {
     schemaVersion: 1, status: "applying", kind: "candidate-outcome-rebind", episode,
     oldBatchHash, newBatchHash, planSha256: expectedPlanSha256, names: planResult.names,
     providerQueries: 0, poolsReused: planResult.names.length, candidateIdentitySha256: identitySha256,
-    reboundCandidateIdentitySha256: planResult.reboundCandidateIdentitySha256, startedAt: now(),
+    reboundCandidateIdentitySha256: planResult.reboundCandidateIdentitySha256, sourceRightsSha256, startedAt: now(),
   };
   atomicJson(receiptFile, receiptBase);
   for (const {file, doc} of downstream) {
     const nextDoc = {...doc};
     if (nextDoc.batchHash === oldBatchHash) nextDoc.batchHash = newBatchHash;
     if (nextDoc.candidateBatchHash === oldBatchHash) nextDoc.candidateBatchHash = newBatchHash;
+    if (path.basename(file) === "shortlist.json" && nextDoc.candidateIdentityBinding)
+      nextDoc.candidateIdentityBinding = candidateBatchSemanticBinding(planResult.candidates);
     atomicJson(file, nextDoc);
   }
   // reviewEvidence is bound to the immutable batch, but its artifact/content
@@ -1677,6 +1685,8 @@ export function reconcileCandidateOutcomeBinding({root, episode, jobDir = null, 
     }
   }
   atomicJson(candidatesFile, planResult.candidates);
+  // candidate_identity.json is S12's immutable evidence. The outcome receipt records that the
+  // S15 batch-hash change preserved those source/rights fields; do not rewrite the S12 sidecar.
   const applied = {...receiptBase, status: "applied", appliedAt: now()};
   atomicJson(receiptFile, applied);
   return {ok: true, changed: true, oldBatchHash, newBatchHash, names: planResult.names, providerQueries: 0, poolsReused: planResult.names.length, receiptFile};

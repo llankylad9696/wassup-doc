@@ -558,11 +558,13 @@
         "S08:fresh"
       ],
       "evidence": [
-        "assets/history/_review/candidates.json"
+        "assets/history/_review/candidates.json",
+        "assets/history/_review/candidate_identity.json"
       ],
       "progress": "assets/history/_review/candidate_progress.json",
       "recoveryCheckpoint": {
         "kind": "downstream-candidate-enrichment",
+        "semanticIdentity": "assets/history/_review/candidate_identity.json",
         "identityStage": "S13",
         "consumedThrough": "S14",
         "outcomeRebind": {
@@ -603,6 +605,7 @@
       "evidence": [
         "assets/history/_review/shortlist.json"
       ],
+      "recoveryValidator": "candidate-shortlist-current-v1",
       "next": "S14",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -629,6 +632,7 @@
       "evidence": [
         "assets/history/_review/strips"
       ],
+      "recoveryValidator": "candidate-review-artifacts-current-v1",
       "next": "S15",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",

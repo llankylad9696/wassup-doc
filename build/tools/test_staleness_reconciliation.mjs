@@ -61,8 +61,8 @@ const stage = (id, reason, evidence, extra = {}) => ({id, name: id, state: "COMP
 // S12/S13 deterministic enrichment/shortlist drift is a two-boundary chain. Each stage gets one
 // exact producer pass, and both journal events remain separate and hash-bound.
 {
-  const s12 = stage("S12", "downstream candidate enrichment binding is stale", ["assets/history/_review/candidates.json"]);
-  const s13 = stage("S13", "shortlist is missing", ["assets/history/_review/shortlist.json"]);
+  const s12 = stage("S12", "journal binding is stale: assets/history/_review/candidates.json", ["assets/history/_review/candidates.json"], {staleCause: "candidate-enrichment-binding"});
+  const s13 = stage("S13", "journal binding is stale: assets/history/_review/shortlist.json", ["assets/history/_review/shortlist.json"], {staleCause: "shortlist-deterministic"});
   const root = rootFixture("s12-s13", [s12, s13]);
   write(root, "assets/history/_review/candidates.json", "old candidates");
   let position = 0;
@@ -84,7 +84,7 @@ const stage = (id, reason, evidence, extra = {}) => ({id, name: id, state: "COMP
 // Provider-bound S12 drift is never silently treated as deterministic. Without a pre-existing
 // budget/authorization it stops before the provider preflight or source producer is called.
 {
-  const s12 = stage("S12", "journal binding is stale: assets/history/_review/candidates.json", ["assets/history/_review/candidates.json"]);
+  const s12 = stage("S12", "journal binding is stale: assets/history/_review/candidates.json", ["assets/history/_review/candidates.json"], {staleCause: "candidate-source-refresh"});
   const root = rootFixture("s12-provider", [s12]);
   let calls = 0;
   const supervisor = new AutopilotSupervisor({root, executor: {startup: () => ({ok: true}), resolve: () => s12, runPackage: () => { calls++; return {ok: true}; }}, reasoningAdapter: {run: () => ({ok: true})}});
@@ -98,7 +98,7 @@ const stage = (id, reason, evidence, extra = {}) => ({id, name: id, state: "COMP
 
 // The same stage/cause cannot reopen a loop after its one permitted deterministic pass.
 {
-  const s13 = stage("S13", "shortlist is stale", ["assets/history/_review/shortlist.json"]);
+  const s13 = stage("S13", "shortlist is stale", ["assets/history/_review/shortlist.json"], {staleCause: "shortlist-deterministic"});
   const root = rootFixture("repeat", [s13]);
   write(root, "assets/history/_review/shortlist.json", "old shortlist");
   let calls = 0;
@@ -118,6 +118,13 @@ const stage = (id, reason, evidence, extra = {}) => ({id, name: id, state: "COMP
   const loaded = loadStalenessReconciliation(root);
   assert.equal(classifyStaleStage(stage("S05", "artifact hash drift", []), loaded).class, "c");
   assert.equal(classifyStaleStage(stage("S03", "preflight hash drift", []), loaded).rebuildSafe, true);
+  assert.equal(classifyStaleStage(stage("S12", "stale journal binding", [], {staleCause: "candidate-enrichment-binding"}), loaded).class, "a", "structured S12 enrichment cause is deterministic despite generic stale wording");
+  assert.equal(classifyStaleStage(stage("S12", "candidate enrichment is stale", []), loaded).class, "c", "S12 reason keywords alone never authorize paid source refresh");
+  assert.equal(classifyStaleStage(stage("S12", "candidate enrichment is stale", [], {staleCause: "candidate-source-refresh"}), loaded).class, "b", "real S12 source drift uses the explicit provider-bound cause");
+  assert.equal(classifyStaleStage(stage("S13", "stale provider batch", [], {staleCause: "shortlist-deterministic"}), loaded).class, "a", "S13 cause code selects deterministic shortlist repair");
+  assert.equal(classifyStaleStage(stage("S14", "stale candidate file", [], {staleCause: "review-artifact-materialization"}), loaded).class, "b", "S14 cause code retains materialization cost semantics");
+  assert.equal(classifyStaleStage(stage("S15", "stale candidate file", [], {staleCause: "independent-review"}), loaded).class, "b", "S15 cause code retains independent review semantics");
+  assert.equal(classifyStaleStage(stage("S14", "required canonical stage S13 is not valid", [], {staleCause: "upstream-prerequisite-invalid"}), loaded).class, "c", "an invalid S12-S15 predecessor blocks downstream reconciliation without provider work");
   fs.rmSync(root, {recursive: true, force: true});
 }
 

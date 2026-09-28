@@ -14,7 +14,7 @@ import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
 import {validateSelection, requiredImageMinWidth} from "./lib/review.mjs";
 import {effectiveActionRequirement} from "./lib/action_intent.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
-import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {candidateBatchSemanticBinding,computeBatchHash} from "./lib/batch_hash.mjs";
 import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
@@ -1236,6 +1236,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     }
   }
   writeJson(path.join(REVIEW, "candidates.json"), sheet);
+  writeJson(path.join(REVIEW, "candidate_identity.json"), candidateBatchSemanticBinding(sheet));
   fs.rmSync(progressFile,{force:true});
   fs.rmSync(checkpointFile,{force:true});
   log(`Review sheet: ${path.relative(ROOT, path.join(REVIEW,"candidates.json"))} batch=${sheet.batchHash} (${reusedCount} item(s) reused unchanged from the prior batch, ${sourceItems.length - reusedCount} freshly searched)`);

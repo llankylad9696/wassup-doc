@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { verifyCensusFresh } from "./census_integrity.mjs";
-import { computeBatchHash } from "./batch_hash.mjs";
+import { candidateBatchSemanticBinding, computeBatchHash } from "./batch_hash.mjs";
 import { readJson } from "./files.mjs";
 import { validateCurrentInputBinding } from "./episode_intake.mjs";
 import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
@@ -430,12 +430,45 @@ function mediaReviewValidator(root, episode, evidence) {
     return { ok: true, reason: "complete hash-bound independent media review validates" };
   } catch (error) { return { ok: false, reason: `media review validation failed: ${error.message}` }; }
 }
+function mediaShortlistValidator(root, episode, evidence) {
+  try {
+    const shortlistFile = path.join(root, evidence[0] || "assets/history/_review/shortlist.json"),
+      candidatesFile = path.join(root, "assets/history/_review/candidates.json");
+    if (![shortlistFile, candidatesFile].every(fs.existsSync)) return {ok: false, reason: "candidate shortlist or S12 batch is missing"};
+    const shortlist = json(shortlistFile), sheet = json(candidatesFile), identity = candidateBatchSemanticBinding(sheet);
+    if (sheet.schemaVersion !== 2 || String(sheet.episode || "").toUpperCase() !== episode ||
+        String(shortlist.episode || "").toUpperCase() !== episode || shortlist.producedBy !== "author_media_shortlist.mjs" ||
+        !validHash(sheet.batchHash) || shortlist.batchHash !== sheet.batchHash || !shortlist.items || typeof shortlist.items !== "object")
+      return {ok: false, reason: "candidate shortlist is not bound to the current S12 batch"};
+    const planFile = path.resolve(root, String(sheet.plan || "")), relativePlan = normal(path.relative(root, planFile));
+    if (!relativePlan || relativePlan.startsWith("../") || !fs.existsSync(planFile) || sheet.planSha256 !== sha(planFile))
+      return {ok: false, reason: "candidate plan binding is stale or outside the project"};
+    if (shortlist.candidateIdentityBinding && !sameCandidateSemanticBinding(shortlist.candidateIdentityBinding, identity))
+      return {ok: false, reason: "shortlist candidate identity or source/rights binding changed"};
+    const identityFile = path.join(root, "assets/history/_review/candidate_identity.json");
+    if (fs.existsSync(identityFile) && !sameCandidateSemanticBinding(json(identityFile), identity))
+      return {ok: false, reason: "candidate source/rights identity differs from the S12 binding"};
+    for (const [name, ids] of Object.entries(shortlist.items)) {
+      const record = sheet.items?.[name];
+      if (!record || !Array.isArray(ids) || !ids.length || ids.some(id => !(record.candidates || []).some(candidate => candidate.id === id)))
+        return {ok: false, reason: `shortlist candidate membership is invalid for ${name}`};
+    }
+    return {ok: true, reason: "current shortlist batch, plan, and candidate membership validate"};
+  } catch (error) { return {ok: false, reason: `candidate shortlist validation failed: ${error.message}`}; }
+}
+function candidateReviewArtifactsValidator(root, episode) {
+  const candidatesStage = {id: "S12", evidence: ["assets/history/_review/candidates.json"]},
+    shortlistStage = {id: "S13", evidence: ["assets/history/_review/shortlist.json"]};
+  return validateDownstreamCandidateEnrichment(root, episode, candidatesStage, shortlistStage, {allowLegacyDerivedState: true});
+}
 const validators = Object.freeze({
   "media-census-current-v1": censusValidator,
   "aggregate-bridge-v1": aggregateBridgeValidator,
   "production-mode-startup-v1": productionModeStartupValidator,
   "preflight-startup-v1": preflightStartupValidator,
   "intake-startup-v1": intakeStartupValidator,
+  "candidate-shortlist-current-v1": mediaShortlistValidator,
+  "candidate-review-artifacts-current-v1": candidateReviewArtifactsValidator,
   "media-review-current-v1": mediaReviewValidator,
 });
 function validateDeclared(root, stage, episode, legacy = false) {
@@ -475,22 +508,66 @@ function conditionallySkipped(root, stage, episode) {
     return false;
   }
 }
-function bindingsMatch(root, event) {
+function sameCandidateSemanticBinding(left, right) {
+  return left?.schemaVersion === 1 && right?.schemaVersion === 1 &&
+    left?.kind === "candidate-batch-semantic-v1" && right?.kind === "candidate-batch-semantic-v1" &&
+    left?.episode === right?.episode && left?.batchHash === right?.batchHash &&
+    left?.candidateIdentitySha256 === right?.candidateIdentitySha256 &&
+    left?.sourceRightsSha256 === right?.sourceRightsSha256 &&
+    left?.itemCount === right?.itemCount && left?.candidateCount === right?.candidateCount;
+}
+function sameCandidateSemanticSources(left, right) {
+  return left?.schemaVersion === 1 && right?.schemaVersion === 1 &&
+    left?.kind === "candidate-batch-semantic-v1" && right?.kind === "candidate-batch-semantic-v1" &&
+    left?.episode === right?.episode &&
+    left?.candidateIdentitySha256 === right?.candidateIdentitySha256 &&
+    left?.sourceRightsSha256 === right?.sourceRightsSha256 &&
+    left?.itemCount === right?.itemCount && left?.candidateCount === right?.candidateCount;
+}
+
+function s12SemanticBindingMatch(root, event, stage) {
+  if (stage?.id !== "S12") return null;
+  const expected = evidenceFor(stage, event?.episode), candidateRel = expected.find(file => file.endsWith("/candidates.json")),
+    identityRel = normal(stage.recoveryCheckpoint?.semanticIdentity || expected.find(file => file.endsWith("/candidate_identity.json")));
+  if (!candidateRel || !identityRel) return null;
+  const candidateProof = (event.evidence || []).find(proof => normal(proof?.path) === candidateRel),
+    identityProof = (event.evidence || []).find(proof => normal(proof?.path) === identityRel);
+  if (!candidateProof || !identityProof || candidateProof.exists !== true || identityProof.exists !== true) return null;
+  const candidateFile = path.join(root, candidateRel), identityFile = path.join(root, identityRel);
+  try {
+    if (!fs.existsSync(candidateFile) || !fs.existsSync(identityFile) || sha(identityFile) !== identityProof.sha256)
+      return {ok: false, causeCode: "candidate-source-refresh", reason: "candidate identity evidence is missing or stale"};
+    if (sha(candidateFile) === candidateProof.sha256) return null;
+    const sheet = json(candidateFile), recorded = json(identityFile), current = candidateBatchSemanticBinding(sheet);
+    if (sameCandidateSemanticBinding(recorded, current))
+      return {ok: true, causeCode: "candidate-enrichment-binding", reason: "candidate batch identity matches its S12 semantic binding; only downstream enrichment changed"};
+    return {ok: false, causeCode: "candidate-source-refresh", reason: "candidate batch hash, identity set, or source/rights fields changed"};
+  } catch {
+    return {ok: false, causeCode: "candidate-source-refresh", reason: "candidate semantic identity could not be validated"};
+  }
+}
+
+function bindingsMatch(root, event, stage = null) {
   if (!Array.isArray(event?.evidence) || !event.evidence.length)
     return {
       ok: false,
       reason: "journal completion has no bound evidence hashes",
       missing: true,
     };
+  const semantic = s12SemanticBindingMatch(root, event, stage);
+  if (semantic && !semantic.ok) return semantic;
   for (const proof of event.evidence) {
     const file = path.join(root, proof.path);
+    if (semantic?.ok && normal(proof.path).endsWith("/candidates.json")) continue;
     if (!proof.exists || !fs.existsSync(file) || sha(file) !== proof.sha256)
-      return { ok: false, reason: `journal binding is stale: ${proof.path}` };
+      return { ok: false, reason: `journal binding is stale: ${proof.path}`, ...(stage?.id === "S12" ? {causeCode: "candidate-source-refresh"} : {}) };
   }
-  return { ok: true, reason: "journal evidence hashes match" };
+  return semantic?.ok
+    ? { ok: true, reason: `causeCode=candidate-enrichment-binding; ${semantic.reason}`, causeCode: semantic.causeCode }
+    : { ok: true, reason: "journal evidence hashes match" };
 }
 
-function validateDownstreamCandidateEnrichment(root, episode, stage, identityStage) {
+function validateDownstreamCandidateEnrichment(root, episode, stage, identityStage, {allowLegacyDerivedState = false, allowOutcomeRebind = false} = {}) {
   try {
     const candidateRel = evidenceFor(stage, episode)[0], shortlistRel = evidenceFor(identityStage, episode)[0];
     if (!candidateRel || !shortlistRel) return { ok: false, reason: "candidate enrichment checkpoint evidence is incomplete" };
@@ -499,8 +576,17 @@ function validateDownstreamCandidateEnrichment(root, episode, stage, identitySta
     const sheet = json(candidateFile), shortlist = json(shortlistFile);
     if (sheet.schemaVersion !== 2 || String(sheet.episode || "").toUpperCase() !== episode || String(shortlist.episode || "").toUpperCase() !== episode || shortlist.producedBy !== "author_media_shortlist.mjs")
       return { ok: false, reason: "candidate sheet or shortlist identity is invalid" };
-    if (!validHash(sheet.batchHash) || sheet.batchHash !== computeBatchHash(sheet) || shortlist.batchHash !== sheet.batchHash)
+    const canonicalBatchValid = validHash(sheet.batchHash) && sheet.batchHash === computeBatchHash(sheet);
+    if (!validHash(sheet.batchHash) || shortlist.batchHash !== sheet.batchHash || (!canonicalBatchValid && !allowLegacyDerivedState))
       return { ok: false, reason: "candidate immutable batch or shortlist binding is stale" };
+    if (shortlist.candidateIdentityBinding && !sameCandidateSemanticBinding(shortlist.candidateIdentityBinding, candidateBatchSemanticBinding(sheet)))
+      return {ok: false, reason: "shortlist candidate identity binding is stale"};
+    const identityFile = path.join(root, "assets/history/_review/candidate_identity.json");
+    if (fs.existsSync(identityFile)) {
+      const recordedIdentity = json(identityFile), currentIdentity = candidateBatchSemanticBinding(sheet), sameIdentity = sameCandidateSemanticBinding(recordedIdentity, currentIdentity),
+        outcomeOnlyRebind = allowOutcomeRebind && recordedIdentity.batchHash !== currentIdentity.batchHash && sameCandidateSemanticSources(recordedIdentity, currentIdentity);
+      if (!sameIdentity && !outcomeOnlyRebind) return {ok: false, reason: "candidate identity sidecar is stale"};
+    }
     const planFile = path.resolve(root, String(sheet.plan || ""));
     if (!normal(path.relative(root, planFile)) || normal(path.relative(root, planFile)).startsWith("../") || !fs.existsSync(planFile) || sheet.planSha256 !== sha(planFile))
       return { ok: false, reason: "candidate plan binding is stale or outside the project" };
@@ -522,7 +608,9 @@ function validateDownstreamCandidateEnrichment(root, episode, stage, identitySta
         }
       }
     }
-    return { ok: true, reason: "immutable candidate batch and current S13-S14 enrichment chain validate" };
+    return { ok: true, reason: allowLegacyDerivedState && !canonicalBatchValid
+      ? "causeCode=candidate-enrichment-binding; legacy S12 batch header matches current S13 identity and S14 completion"
+      : "immutable candidate batch and current S13-S14 enrichment chain validate" };
   } catch (error) {
     return { ok: false, reason: `candidate enrichment validation failed: ${error.message}` };
   }
@@ -541,13 +629,16 @@ export function validateOutcomeRebindCheckpoint(root, episode, stage, identitySt
       shortlistRel = evidenceFor(identityStage, episode)[0], shortlistFile = path.join(root, shortlistRel);
     if (!receiptRel || receiptRel.startsWith("../") || !fs.existsSync(receiptFile) || !fs.existsSync(candidateFile) || !fs.existsSync(shortlistFile))
       return {ok: false, reason: "outcome-rebind receipt or current candidate evidence is missing"};
-    const receipt = json(receiptFile), sheet = json(candidateFile), shortlist = json(shortlistFile), planFile = path.resolve(root, String(sheet.plan || ""));
+    const receipt = json(receiptFile), sheet = json(candidateFile), shortlist = json(shortlistFile), planFile = path.resolve(root, String(sheet.plan || "")),
+      identityFile = path.join(root, "assets/history/_review/candidate_identity.json"), currentIdentity = candidateBatchSemanticBinding(sheet), recordedIdentity = fs.existsSync(identityFile) ? json(identityFile) : null;
     if (receipt.schemaVersion !== 1 || receipt.status !== "applied" || String(receipt.episode || "").toUpperCase() !== String(episode).toUpperCase() ||
         receipt.providerQueries !== 0 || !validHash(receipt.oldBatchHash) || !validHash(receipt.newBatchHash) || receipt.newBatchHash !== sheet.batchHash ||
-        receipt.candidateIdentitySha256 !== receipt.reboundCandidateIdentitySha256 || sheet.batchHash !== computeBatchHash(sheet) || shortlist.batchHash !== sheet.batchHash ||
+        receipt.candidateIdentitySha256 !== receipt.reboundCandidateIdentitySha256 || receipt.sourceRightsSha256 !== currentIdentity.sourceRightsSha256 ||
+        !recordedIdentity || recordedIdentity.batchHash !== receipt.oldBatchHash || !sameCandidateSemanticSources(recordedIdentity, currentIdentity) ||
+        sheet.batchHash !== computeBatchHash(sheet) || shortlist.batchHash !== sheet.batchHash ||
         !fs.existsSync(planFile) || sheet.planSha256 !== sha(planFile) || !Number.isFinite(Date.parse(receipt.appliedAt || "")))
       return {ok: false, reason: "outcome-rebind receipt is not current, zero-call, or identity-preserving"};
-    const enrichment = validateDownstreamCandidateEnrichment(root, episode, stage, identityStage);
+    const enrichment = validateDownstreamCandidateEnrichment(root, episode, stage, identityStage, {allowOutcomeRebind: true});
     if (!enrichment.ok) return enrichment;
     return {ok: true, reason: "current outcome-rebind receipt and S13-S14 enrichment validate", receipt};
   } catch (error) {
@@ -649,7 +740,8 @@ export function resolveRecovery({
       );
     let state = RecoveryState.NOT_STARTED,
       reason = "no valid producer completion",
-      validator = null;
+      validator = null,
+      staleCause = null;
     if (conditionallySkipped(root, stage, episode)) {
       state = RecoveryState.COMPLETED_VALID;
       reason =
@@ -661,7 +753,7 @@ export function resolveRecovery({
           : RecoveryState.RUNNING;
       reason = active.note || active.error || "active journal run";
     } else if (event?.event === "completed") {
-      const binding = bindingsMatch(root, event);
+      const binding = bindingsMatch(root, event, stage);
       validator = stage.recoveryValidator
         ? validateDeclared(root, stage, episode, binding.missing)
         : null;
@@ -678,6 +770,7 @@ export function resolveRecovery({
             : binding.reason;
       } else {
         state = RecoveryState.COMPLETED_STALE;
+        staleCause = binding.causeCode || ({S12: "candidate-source-refresh", S13: "shortlist-deterministic", S14: "review-artifact-materialization", S15: "independent-review"})[stage.id] || null;
         reason = [
           binding.ok ? null : binding.reason,
           validator && !validator.ok ? validator.reason : null,
@@ -704,6 +797,9 @@ export function resolveRecovery({
         reason = "artifact exists without a producing-stage completion";
       }
     }
+    if (state === RecoveryState.COMPLETED_STALE && !staleCause)
+      staleCause = ({S12: "candidate-source-refresh", S13: "shortlist-deterministic", S14: "review-artifact-materialization", S15: "independent-review"})[stage.id] || null;
+    if (staleCause && !String(reason).startsWith(`causeCode=${staleCause};`)) reason = `causeCode=${staleCause}; ${reason}`;
     rows.push({
       id: stage.id,
       name: stage.name,
@@ -711,6 +807,7 @@ export function resolveRecovery({
       reason,
       event,
       validator,
+      ...(staleCause ? {staleCause} : {}),
     });
   }
   // Some evidence is deliberately volatile after it has served its ordered purpose. S08's
@@ -745,18 +842,25 @@ export function resolveRecovery({
     if(checkpoint?.kind!=="downstream-candidate-enrichment"||!checkpoint.identityStage||!checkpoint.consumedThrough)continue;
     const row=rows.find(item=>item.id===stage.id);
     if(row?.state!==RecoveryState.COMPLETED_STALE||row.event?.event!=="completed")continue;
-    const expected=evidenceFor(stage,episode),recorded=Array.isArray(row.event.evidence)?row.event.evidence:[];
-    const hasRecordedProof=expected.length>0&&expected.every(file=>recorded.some(item=>normal(item?.path)===file&&item?.exists===true&&validHash(item?.sha256)));
+    const expected=evidenceFor(stage,episode),recorded=Array.isArray(row.event.evidence)?row.event.evidence:[],
+      semanticIdentity=normal(checkpoint.semanticIdentity||expected.find(file=>file.endsWith("/candidate_identity.json"))||""),
+      hasRecordedProof=expected.length>0&&expected.filter(file=>file!==semanticIdentity||recorded.some(item=>normal(item?.path)===file)).every(file=>recorded.some(item=>normal(item?.path)===file&&item?.exists===true&&validHash(item?.sha256)));
     if(!hasRecordedProof)continue;
     const from=(map.stages||[]).findIndex(item=>item.id===stage.id),identityIndex=(map.stages||[]).findIndex(item=>item.id===checkpoint.identityStage),through=(map.stages||[]).findIndex(item=>item.id===checkpoint.consumedThrough);
     if(from<0||identityIndex<=from||through<identityIndex)continue;
     const identityStage=(map.stages||[])[identityIndex],chain=(map.stages||[]).slice(from+1,through+1).filter(item=>item.recoveryExcluded!==true).map(item=>rows.find(candidate=>candidate.id===item.id));
     const times=[row,...chain].map(item=>Date.parse(item?.event?.updatedAt||""));
     const ordered=times.every((value,index)=>Number.isFinite(value)&&(index===0||value>=times[index-1]));
-    const validation=validateDownstreamCandidateEnrichment(root,episode,stage,identityStage);
-    if(chain.length&&chain.every(item=>item?.state===RecoveryState.COMPLETED_VALID&&item?.event?.event==="completed")&&ordered&&validation.ok){
+    const hasSemanticIdentityProof=Boolean(semanticIdentity&&recorded.some(item=>normal(item?.path)===semanticIdentity)),
+      validation=validateDownstreamCandidateEnrichment(root,episode,stage,identityStage,{allowLegacyDerivedState:!hasSemanticIdentityProof}),
+      candidateRel=expected.find(file=>file.endsWith("/candidates.json")),candidateFile=candidateRel?path.join(root,candidateRel):null,
+      modifiedAt=candidateFile&&fs.existsSync(candidateFile)?fs.statSync(candidateFile).mtimeMs:NaN,
+      consumedEvent=chain.at(-1)?.event,
+      materializedDuringS14=!hasSemanticIdentityProof&&Number.isFinite(modifiedAt)&&Number.isFinite(Date.parse(consumedEvent?.startedAt||""))&&Number.isFinite(Date.parse(consumedEvent?.updatedAt||""))&&modifiedAt>=Date.parse(consumedEvent.startedAt)-5000&&modifiedAt<=Date.parse(consumedEvent.updatedAt)+5000;
+    if(chain.length&&chain.every(item=>item?.state===RecoveryState.COMPLETED_VALID&&item?.event?.event==="completed")&&ordered&&validation.ok&&(hasSemanticIdentityProof||materializedDuringS14)){
       row.state=RecoveryState.COMPLETED_VALID;
-      row.reason=`downstream candidate enrichment restored from immutable batch and current ${checkpoint.identityStage}-${checkpoint.consumedThrough} proof`;
+      row.staleCause="candidate-enrichment-binding";
+      row.reason=`causeCode=candidate-enrichment-binding; downstream candidate enrichment restored from the S12 batch identity and current ${checkpoint.identityStage}-${checkpoint.consumedThrough} proof`;
       row.validator=validation;
     }
   }
@@ -770,17 +874,27 @@ export function resolveRecovery({
     if (row?.state !== RecoveryState.COMPLETED_STALE || row.event?.event !== "completed" || identityRow?.event?.event !== "completed" || consumedRow?.event?.event !== "completed") continue;
     const from = (map.stages || []).findIndex(item => item.id === stage.id), identityIndex = (map.stages || []).findIndex(item => item.id === checkpoint.identityStage), through = (map.stages || []).findIndex(item => item.id === checkpoint.consumedThrough);
     if (from < 0 || identityIndex <= from || through < identityIndex) continue;
+    const consumedStage = (map.stages || [])[through], consumedBinding = bindingsMatch(root, consumedRow.event, consumedStage);
+    if (consumedRow.state === RecoveryState.COMPLETED_STALE && !consumedBinding.ok) continue;
     const times = [row, identityRow, consumedRow].map(item => Date.parse(item?.event?.updatedAt || "")), ordered = times.every((value, index) => Number.isFinite(value) && (index === 0 || value >= times[index - 1]));
     const validation = validateOutcomeRebindCheckpoint(root, episode, stage, (map.stages || [])[identityIndex], (map.stages || [])[through], checkpoint);
     const receiptAt = Date.parse(validation.receipt?.appliedAt || "");
     if (ordered && validation.ok && Number.isFinite(receiptAt) && receiptAt >= times[2]) {
       row.state = RecoveryState.COMPLETED_VALID;
-      row.reason = `candidate outcome rebind restored from zero-call receipt and current ${checkpoint.identityStage}-${checkpoint.consumedThrough} proof`;
+      row.staleCause = "candidate-enrichment-binding";
+      row.reason = `causeCode=candidate-enrichment-binding; candidate outcome rebind restored from zero-call receipt and current ${checkpoint.identityStage}-${checkpoint.consumedThrough} proof`;
       row.validator = validation;
       if (identityRow.state === RecoveryState.COMPLETED_STALE) {
         identityRow.state = RecoveryState.COMPLETED_VALID;
-        identityRow.reason = `shortlist binding restored from candidate outcome rebind receipt and current ${checkpoint.consumedThrough} proof`;
+        identityRow.staleCause = "candidate-enrichment-binding";
+        identityRow.reason = `causeCode=candidate-enrichment-binding; shortlist binding restored from candidate outcome rebind receipt and current ${checkpoint.consumedThrough} proof`;
         identityRow.validator = validation;
+      }
+      if (consumedRow.state === RecoveryState.COMPLETED_STALE) {
+        consumedRow.state = RecoveryState.COMPLETED_VALID;
+        consumedRow.staleCause = "candidate-enrichment-binding";
+        consumedRow.reason = `causeCode=candidate-enrichment-binding; S14 completion binding preserved by the zero-call outcome rebind`;
+        consumedRow.validator = validation;
       }
     }
   }
@@ -802,7 +916,9 @@ export function resolveRecovery({
         );
       if (unmet) {
         row.state = RecoveryState.COMPLETED_STALE;
-        row.reason = `required canonical stage ${unmet} is not valid`;
+        const predecessorCause = ["S12", "S13", "S14", "S15"].includes(row.id) ? "upstream-prerequisite-invalid" : null;
+        row.staleCause = predecessorCause;
+        row.reason = `${predecessorCause ? `causeCode=${predecessorCause}; ` : ""}required canonical stage ${unmet} is not valid`;
       }
     }
   // Recovery is an ordered frontier, not a search from the last valid row.
