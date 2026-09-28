@@ -1,0 +1,7 @@
+Implemented W107’s pool-only S15 exact-use review, binding candidate, artifact, use, rights, prompt, reviewer, and transmission-authorization evidence. S15 also checks current pool identities and global assignments; bounded conflict cores and consumed-frontier replay refusal are covered. W101’s interface and unselectable selector are unchanged.
+
+Changed [pool_exact_use_review.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W107/engine/stages/S15/media-review/lib/pool_exact_use_review.mjs), [media_review_stage.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W107/engine/stages/S15/media-review/media_review_stage.mjs), [llm_review_media.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W107/build/tools/llm_review_media.mjs), [verify_media_review.mjs](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W107/build/tools/verify_media_review.mjs), the W107 test, affected-test mapping, and rule registry.
+
+The legacy fixture confirms captured S13–S15 identities, fingerprints, journal bindings, and artifact hashes remain equal before and after pool-only inputs.
+
+Focused tests, syntax checks, `test:affected`, architecture, rule-registry, and execution-blueprint checks passed. `test:affected` reports the pre-existing control-packet diff as unmapped; I left it untouched.
