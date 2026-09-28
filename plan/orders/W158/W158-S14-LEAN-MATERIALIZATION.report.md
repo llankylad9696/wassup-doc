@@ -1,0 +1,5 @@
+Implemented lean, episode-scoped S14 materialization in [fetch_history_media.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W158/build/tools/fetch_history_media.mjs>) and [s14_review_materializer.mjs](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/W158/build/tools/lib/s14_review_materializer.mjs>). Range-capable video uses six seeks; fallback downloads are capped at eight MiB. S14 prefers qualifying image previews, preserves S15 evidence, reuses its cache, and records timing and disk use. S16 still fetches originals only for final selections.
+
+The fixture advertised a 900 MB video: the range probe requested one byte and created no source copy. A no-range fixture wrote only its 32-byte cap. For 411 unique assets, configured estimates project 4.82 GiB down to 51.4 MiB; estimated wall-time savings are 60–90% for video-heavy pools. These aren’t live measurements.
+
+Focused tests, syntax checks, affected tests, architecture, rule registry, blueprint, and undefined-identifier scan passed. No providers or Video 1 runtime were touched. Ready for the next episode after normal engine adoption; provider behavior remains unverified live.
