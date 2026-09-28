@@ -40,6 +40,10 @@ try {
   assert.equal(acknowledgeAutopilotDrain(boundaryRoot, process.pid), null, "the supervisor cannot acknowledge while a stage owner is live");
   write("boundary/build/stage_journal.json", {schemaVersion: 1, active: {}});
   assert.equal(acknowledgeAutopilotDrain(boundaryRoot, process.pid)?.status, "drained", "the completed package boundary permits drain acknowledgement");
+  // The supervisor's own production-autopilot wrapper row is not a stage package (an idle supervisor never drained, 2026-09-28).
+  write("boundary/build/runtime/autopilot_drain_request.json", {schemaVersion: 1, requestId: "idle-wrapper", supervisorPid: process.pid});
+  write("boundary/build/stage_journal.json", {schemaVersion: 1, active: {wrapper: {pid: process.pid, stage: "production-autopilot", episode: fixtureEpisode, runId: "wrapper"}}});
+  assert.equal(acknowledgeAutopilotDrain(boundaryRoot, process.pid)?.status, "drained", "an idle supervisor drains even though its own wrapper row is live");
 
   const guardedRoot = path.join(root, "guarded-stop");
   fs.mkdirSync(guardedRoot, {recursive: true});

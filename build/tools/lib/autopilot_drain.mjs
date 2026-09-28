@@ -26,12 +26,15 @@ export function isProcessAlive(pid) {
   catch (error) { return error?.code !== "ESRCH"; }
 }
 
+export const SUPERVISOR_WRAPPER_STAGE = "production-autopilot";
 function stageOwners(root) {
   const journal = readJson(path.join(root, "build", "stage_journal.json"));
   if (!journal) return [];
   if (!journal.active || typeof journal.active !== "object" || Array.isArray(journal.active))
     throw new Error("stage journal active-owner index is malformed; refusing autopilot stop");
-  return Object.values(journal.active).filter(event => Number.isInteger(Number(event?.pid)) && isProcessAlive(event.pid))
+  // The supervisor's own `production-autopilot` wrapper is the process being drained, not a stage package: counting it
+  // meant a drained, idle supervisor could never acknowledge and the ship waited out its 15-minute stop (2026-09-28).
+  return Object.values(journal.active).filter(event => event?.stage !== SUPERVISOR_WRAPPER_STAGE && Number.isInteger(Number(event?.pid)) && isProcessAlive(event.pid))
     .map(event => ({pid: Number(event.pid), stage: event.stage || null, episode: event.episode || null, runId: event.runId || null}));
 }
 
