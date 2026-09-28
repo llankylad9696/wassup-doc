@@ -5,10 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {computeBatchHash,immutableBatchPayload} from "./lib/batch_hash.mjs";
-import {asEngineDefect,assertBatchHash,classifyMaterializationError,mergeS14Annotations,ProviderMaterializationError,restoreS14ProgressAnnotations,writeCandidateBatchAtomic} from "./lib/candidate_batch_integrity.mjs";
+import {asEngineDefect,assertBatchHash,classifyMaterializationError,mergeS14Annotations,ProviderMaterializationError,restoreS14CandidateFieldsFromPreimage,restoreS14ProgressAnnotations,writeCandidateBatchAtomic} from "./lib/candidate_batch_integrity.mjs";
 import {download} from "./lib/http.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
 import {repairCandidateBatch} from "./repair_candidate_batch_integrity.mjs";
+import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
+import {materializeYoutubeSource,verifyMaterializedKind,youtubePresenterFaceRejection} from "./fetch_history_media.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "s14-batch-integrity-"));
@@ -107,6 +109,146 @@ try {
     expectedKind: "image",
     fetchImpl: async () => { throw new TypeError("internal programming error"); },
   }), error => error instanceof TypeError && classifyMaterializationError(error) === "engine-defect");
+
+  let rateLimitCalls = 0;
+  let rateLimitFailure;
+  const retryDelays = [];
+  const timeoutMs = 60_000;
+  const nativeSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (callback, milliseconds, ...args) => {
+    const delay = Number(milliseconds);
+    if (delay >= 1_000 && delay !== timeoutMs) {
+      retryDelays.push(delay);
+      return nativeSetTimeout(callback, 0, ...args);
+    }
+    return nativeSetTimeout(callback, milliseconds, ...args);
+  };
+  try {
+    await assert.rejects(download("https://provider.invalid/rate-limited.jpg", path.join(temp, "rate-limited.jpg"), {
+      expectedKind: "image",
+      timeoutMs,
+      fetchImpl: async () => {
+        rateLimitCalls += 1;
+        return new Response("rate limited", {status: 429, headers: {"retry-after": "2"}});
+      },
+    }), error => {
+      rateLimitFailure = error;
+      return error.status === 429 && error.retryAfterMs === 2_000 && classifyMaterializationError(error) === "provider-materialization-error";
+    });
+  } finally {
+    globalThis.setTimeout = nativeSetTimeout;
+  }
+  assert.equal(rateLimitCalls, 3, "429 download retries retain the parent's three-attempt budget");
+  assert.deepEqual(retryDelays, [2_000, 3_000], "download retry delays honor Retry-After and the increasing parent backoff");
+  assert.equal(rateLimitFailure.status, 429, "wrapped download failures retain the HTTP status");
+  assert.equal(rateLimitFailure.retryAfterMs, 2_000, "wrapped download failures retain Retry-After");
+
+  let ytDlpCalls = 0;
+  let ytDlpFailure;
+  await assert.rejects(materializeYoutubeSource("https://youtube.invalid/watch?v=fixture&access_token=secret-value", path.join(temp, "yt-dlp", "clip.mp4"), {
+    attempts: 2,
+    resolveBin: () => ({cmd: "yt-dlp", pre: []}),
+    spawn: () => { ytDlpCalls += 1; return {status: 1, stderr: "ERROR: HTTP Error 403 for https://youtube.invalid/watch?v=fixture&access_token=secret-value"}; },
+    sleep: async () => {},
+  }), error => {
+    ytDlpFailure = error;
+    return error instanceof ProviderMaterializationError && classifyMaterializationError(error) === "provider-materialization-error";
+  });
+  assert.equal(ytDlpCalls, 2, "yt-dlp HTTP failures exhaust only their bounded provider retry");
+  assert.equal(ytDlpFailure.code, "PROVIDER_REQUEST_FAILED");
+  assert(!ytDlpFailure.message.includes("secret-value"), "yt-dlp provider diagnostics redact signed URL secrets");
+
+  const faceRejection = youtubePresenterFaceRejection({hasFace: true, checked: 6, maxFaceAreaFraction: 0.45, threshold: 0.2}, false);
+  assert(faceRejection instanceof ProviderMaterializationError, "presenter-face rejection is a typed provider-content error");
+  assert.equal(faceRejection.code, "PROVIDER_CONTENT_PRESENTER_FACE");
+  assert.equal(classifyMaterializationError(faceRejection), "provider-materialization-error", "presenter-face rejection stays a candidate-local content skip");
+  assert.equal(youtubePresenterFaceRejection({hasFace: true}, true), null, "allowed presenter faces are not rejected");
+
+  const unreadableMedia = path.join(temp, "ffprobe", "candidate.mp4");
+  fs.mkdirSync(path.dirname(unreadableMedia), {recursive: true});
+  fs.writeFileSync(unreadableMedia, "not a video");
+  const missingFfprobe = Object.assign(new Error("spawn ffprobe ENOENT"), {code: "ENOENT"});
+  await assert.rejects(verifyMaterializedKind(unreadableMedia, "video", {probe: () => ({status: null, error: missingFfprobe})}),
+    error => asEngineDefect(error).failureClassification === "tool-crash");
+  await assert.rejects(verifyMaterializedKind(unreadableMedia, "video", {probe: () => ({status: null, signal: "SIGSEGV"})}),
+    error => asEngineDefect(error).failureClassification === "tool-crash");
+  assert.equal(await verifyMaterializedKind(unreadableMedia, "video", {probe: () => ({status: 1, stdout: ""})}), false,
+    "ffprobe's ordinary invalid-media exit remains a candidate-content rejection");
+
+  const restorePreimage = {
+    items: {fixture_item: {candidates: [
+      {id: "candidate-a", mediaType: "video", provider: "archive", providerId: "asset-a", sourceUrl: "https://archive.invalid/a"},
+      {id: "candidate-b", mediaType: "video", provider: "archive", providerId: "asset-b", sourceUrl: "https://archive.invalid/b"},
+    ]}},
+  };
+  const restoreWorking = structuredClone(restorePreimage);
+  restoreWorking.items.fixture_item.candidates.reverse();
+  const workingA = restoreWorking.items.fixture_item.candidates.find(candidate => candidate.id === "candidate-a");
+  const workingB = restoreWorking.items.fixture_item.candidates.find(candidate => candidate.id === "candidate-b");
+  workingA.reviewEvidence = {candidateId: "candidate-a", artifactSha256: "a".repeat(64)};
+  workingB.reviewEvidence = {candidateId: "candidate-b", artifactSha256: "b".repeat(64)};
+  const restoredByIdentity = restoreS14CandidateFieldsFromPreimage(restorePreimage, restoreWorking);
+  const restoredA = restoredByIdentity.items.fixture_item.candidates.find(candidate => candidate.id === "candidate-a");
+  const restoredB = restoredByIdentity.items.fixture_item.candidates.find(candidate => candidate.id === "candidate-b");
+  assert.equal(restoredA.reviewEvidence.candidateId, "candidate-a", "reordered S14 review annotations follow verified candidate identity");
+  assert.equal(restoredB.reviewEvidence.candidateId, "candidate-b", "reordered S14 review annotations never follow array position");
+  assert.equal(candidateIdentitySha256(restoredA), candidateIdentitySha256(workingA), "legacy candidate identity is unchanged by annotation recovery");
+  assert.equal(computeBatchHash(restoredByIdentity), computeBatchHash(restorePreimage), "identity-based annotation recovery preserves the sealed S12 batch hash");
+
+  const ambiguousPreimage = {items: {fixture_item: {candidates: [
+    {id: "duplicate-a", mediaType: "video", provider: "archive", providerId: "same-asset", sourceUrl: "https://archive.invalid/same"},
+    {id: "duplicate-b", mediaType: "video", provider: "archive", providerId: "same-asset", sourceUrl: "https://archive.invalid/same"},
+  ]}}};
+  const ambiguousWorking = structuredClone(ambiguousPreimage);
+  ambiguousWorking.items.fixture_item.candidates[0].reviewEvidence = {candidateId: "duplicate-a"};
+  ambiguousWorking.items.fixture_item.candidates[1].reviewEvidence = {candidateId: "duplicate-b"};
+  const ambiguousRestored = restoreS14CandidateFieldsFromPreimage(ambiguousPreimage, ambiguousWorking);
+  assert(ambiguousRestored.items.fixture_item.candidates.every(candidate => !Object.hasOwn(candidate, "reviewEvidence")),
+    "ambiguous verified identities discard annotations instead of guessing by index");
+  assert.equal(computeBatchHash(ambiguousRestored), computeBatchHash(ambiguousPreimage), "discarding ambiguous annotations preserves the S12 hash");
+
+  const identityRepairRoot = path.join(temp, "identity-repair");
+  const identityPlanFile = path.join(identityRepairRoot, "build", "media_plan.json");
+  const identityCandidateFile = path.join(identityRepairRoot, "assets", "history", "_review", "candidates.json");
+  const identityPreimageFile = path.join(identityRepairRoot, "build", "runtime", "s12-preimage.json");
+  fs.mkdirSync(path.dirname(identityPlanFile), {recursive: true});
+  fs.mkdirSync(path.dirname(identityCandidateFile), {recursive: true});
+  fs.mkdirSync(path.dirname(identityPreimageFile), {recursive: true});
+  fs.writeFileSync(identityPlanFile, `${JSON.stringify(plan)}\n`);
+  const identityCandidate = (id, sourceId) => ({
+    id, provider: "archive", providerId: sourceId, mediaType: "image",
+    sourceUrl: `https://archive.invalid/${sourceId}`, recordUrl: `https://archive.invalid/record/${sourceId}`,
+    title: `Fixture ${id}`, rightsStatus: "machine-recognized",
+  });
+  const identityPreimage = {
+    schemaVersion: 2, episode: fixtureEpisode, producerAgent: "fixture-producer", producerRunId: "fixture-s12-run",
+    plan: "build/media_plan.json", ...stampPlanBinding(identityPlanFile),
+    items: {fixture_item: {
+      beatId: "beat-fixture", allocationId: "allocation-fixture", rung: "historical-media", tier: "historical-media",
+      lane: "archive", productionClass: "documentary", mediaType: "image", queries: ["fixture query"],
+      expectedProviders: ["archive"], providersAttempted: [], candidates: [identityCandidate("candidate-a", "asset-a"), identityCandidate("candidate-b", "asset-b")],
+    }},
+  };
+  identityPreimage.batchHash = computeBatchHash(identityPreimage);
+  const identityWorking = structuredClone(identityPreimage);
+  identityWorking.items.fixture_item.candidates.reverse();
+  for (const candidate of identityWorking.items.fixture_item.candidates) {
+    candidate.reviewEvidence = {candidateId: candidate.id, artifactSha256: candidate.id === "candidate-a" ? "a".repeat(64) : "b".repeat(64)};
+    candidate.reviewSkipped = "item is not defined";
+  }
+  fs.writeFileSync(identityCandidateFile, `${JSON.stringify(identityWorking, null, 2)}\n`);
+  fs.writeFileSync(path.join(identityRepairRoot, "assets", "history", "_review", "shortlist.json"), `${JSON.stringify({batchHash: identityPreimage.batchHash, items: {fixture_item: ["candidate-a", "candidate-b"]}})}\n`);
+  fs.writeFileSync(identityPreimageFile, `${JSON.stringify(identityPreimage)}\n`);
+  const identityRepair = repairCandidateBatch({root: identityRepairRoot, expectedBatchHash: identityPreimage.batchHash, s12PreimageFile: "build/runtime/s12-preimage.json"});
+  assert.equal(identityRepair.ok, true, "the canonical S14 recovery writes a valid reordered candidate batch from its S12 preimage");
+  const identityRepairedSheet = JSON.parse(fs.readFileSync(identityCandidateFile, "utf8"));
+  const repairedCandidateA = identityRepairedSheet.items.fixture_item.candidates.find(candidate => candidate.id === "candidate-a");
+  const repairedCandidateB = identityRepairedSheet.items.fixture_item.candidates.find(candidate => candidate.id === "candidate-b");
+  assert.equal(repairedCandidateA.reviewEvidence.candidateId, "candidate-a", "canonical recovery keeps A's review evidence on A after array reorder");
+  assert.equal(repairedCandidateB.reviewEvidence.candidateId, "candidate-b", "canonical recovery keeps B's review evidence on B after array reorder");
+  assert.equal(repairedCandidateA.reviewSkipped, undefined, "canonical recovery still clears the known invalid S14 skip");
+  assert.equal(computeBatchHash(identityRepairedSheet), identityPreimage.batchHash, "canonical identity recovery preserves the legacy sealed batch hash");
+
   for (const error of [new ReferenceError("item is not defined"), new TypeError("bad internal call"), new SyntaxError("bad engine syntax"), new Error("unexpected internal failure")]) {
     assert.equal(classifyMaterializationError(error), "engine-defect");
     assert.equal(asEngineDefect(error).failureClassification, "tool-crash");

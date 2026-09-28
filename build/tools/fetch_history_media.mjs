@@ -8,8 +8,8 @@ import sharp from "sharp";
 import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp, flagValue, renameWithRetry} from "./lib/files.mjs";
-import {asEngineDefect,assertBatchHash,isProviderMaterializationError,mergeS14Annotations,restoreS14ProgressAnnotations,writeCandidateBatchAtomic} from "./lib/candidate_batch_integrity.mjs";
-import {download, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
+import {asEngineDefect,assertBatchHash,isProviderMaterializationError,mergeS14Annotations,ProviderMaterializationError,restoreS14ProgressAnnotations,writeCandidateBatchAtomic} from "./lib/candidate_batch_integrity.mjs";
+import {download, redactSensitiveText, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
 import {validateSelection, requiredImageMinWidth} from "./lib/review.mjs";
@@ -104,26 +104,33 @@ function resolveYtDlpBin() {
   return {cmd:"python", pre:["-m", "yt_dlp"]};
 }
 
+function isYtDlpTransportFailure(error) {
+  return /^(?:ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|UND_ERR_HEADERS_TIMEOUT|UND_ERR_SOCKET)$/i.test(String(error?.code || "")) ||
+    /network|fetch failed|socket|timed out|terminated|other side closed/i.test(String(error?.message || error));
+}
+
 // 176-item apply batches include ~35+ distinct YouTube sources fetched serially with no resume --
 // a single momentary 403 (YouTube-side signature/CDN hiccup, confirmed transient by immediate
 // manual retries succeeding against the same ID) previously killed the whole batch and forced a
 // full from-scratch re-download. Retry a bounded number of times with backoff before failing for
 // real, since the failure class is genuinely transient, not a code or data bug.
-async function materializeYoutubeSource(url, dest, {maxDurationSec = 300, attempts = 3} = {}) {
-  const {cmd, pre} = resolveYtDlpBin();
+export async function materializeYoutubeSource(url, dest, {maxDurationSec = 300, attempts = 3, resolveBin = resolveYtDlpBin, spawn = spawnSync, sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))} = {}) {
+  const {cmd, pre} = resolveBin();
   fs.mkdirSync(path.dirname(dest), {recursive:true});
   let lastError = "";
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    const result = spawnSync(cmd, [...pre, url, "-f", "bv*[height<=1080]+ba/b[height<=1080]", "--merge-output-format", "mp4", "--match-filter", `duration<=${maxDurationSec}`, "-o", dest, "--no-warnings"], {shell:false, windowsHide:true, encoding:"utf8", timeout:180000, maxBuffer:64e6});
+    const result = spawn(cmd, [...pre, url, "-f", "bv*[height<=1080]+ba/b[height<=1080]", "--merge-output-format", "mp4", "--match-filter", `duration<=${maxDurationSec}`, "-o", dest, "--no-warnings"], {shell:false, windowsHide:true, encoding:"utf8", timeout:180000, maxBuffer:64e6});
     if (result.status === 0 && fs.existsSync(dest)) {
       const bytes = fs.statSync(dest).size;
       return {bytes, contentType:"video/mp4", detectedKind:"video"};
     }
-    lastError = (result.stderr || result.error?.message || "unknown error").slice(-800);
+    if (result.error && !isYtDlpTransportFailure(result.error)) throw result.error;
+    if (result.signal || result.status == null && !result.error) throw new Error(`yt-dlp exited abnormally${result.signal ? ` with signal ${result.signal}` : ""}`);
+    lastError = redactSensitiveText(result.stderr || result.error?.message || "unknown error").slice(-800);
     if (fs.existsSync(dest)) fs.rmSync(dest, {force:true});
-    if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, attempt * 5000));
+    if (attempt < attempts) await sleep(attempt * 5000);
   }
-  throw new Error(`yt-dlp download failed after ${attempts} attempts: ${lastError}`);
+  throw new ProviderMaterializationError(`yt-dlp download failed after ${attempts} attempts: ${lastError}`, "PROVIDER_REQUEST_FAILED");
 }
 
 // Not a blanket no-faces rule -- a person in a commercial/ad/article, a shopper in b-roll, or
@@ -157,6 +164,14 @@ function rejectIfClipHasFace(mediaFile) {
   } finally {
     fs.rmSync(tmpDir, {recursive:true, force:true});
   }
+}
+
+export function youtubePresenterFaceRejection(faceCheck, faceAllowed) {
+  if (!faceCheck?.hasFace || faceAllowed) return null;
+  return new ProviderMaterializationError(
+    `youtube-transformative candidate rejected: presenter-style face detected in downloaded clip (checked ${faceCheck.checked} sampled frames, maxFaceAreaFraction=${Number(faceCheck.maxFaceAreaFraction||0).toFixed(3)} exceeds ${faceCheck.threshold}) -- this rejects a YouTuber/reviewer talking to camera, not incidental faces`,
+    "PROVIDER_CONTENT_PRESENTER_FACE",
+  );
 }
 
 // Entries registered before geometry was recorded (2026-08-08) have no width/duration on the index
@@ -267,6 +282,26 @@ export function sourcingKeyOf(item = {}, {episode = item?.episode || "", corpusF
 export function priorRecordMatchesEpisode(rawPriorRecord, episode) {
   return Boolean(rawPriorRecord && typeof rawPriorRecord === "object" && !Array.isArray(rawPriorRecord) &&
     typeof rawPriorRecord.episode === "string" && rawPriorRecord.episode === episode);
+}
+
+const PROBE_TIMEOUT_MS = 60000;
+export async function verifyMaterializedKind(file, expectedKind, {probe = spawnSync} = {}) {
+  if(!fs.existsSync(file)||fs.statSync(file).size<=0)return false;
+  if(expectedKind === "model3d") return isModel3dFormat(path.extname(file));
+  if(expectedKind==="image") {
+    try { const meta=await sharp(file).metadata(); return Boolean(meta?.width&&meta?.height); }
+    catch { return false; }
+  }
+  if(expectedKind==="document") {
+    const head=fs.readFileSync(file).subarray(0,8).toString("ascii");
+    if(head.startsWith("%PDF-"))return true;
+    return true; // documents may be image evidence; the downloader already sniffed it.
+  }
+  const result=probe("ffprobe",["-v","error","-show_entries","stream=codec_type","-of","json",file],{encoding:"utf8",timeout:PROBE_TIMEOUT_MS});
+  if(result.error)throw result.error;
+  if(result.signal||result.status==null||(result.status!==0&&result.status!==1))throw new Error(`ffprobe tool failed${result.signal?` with signal ${result.signal}`:` with exit code ${result.status}`}`);
+  if(result.status!==0)return false; // ffprobe exit 1 means the downloaded bytes are not readable media.
+  return (JSON.parse(result.stdout||"{}").streams||[]).some(stream=>stream.codec_type===expectedKind);
 }
 
 const directInvocation = process.argv[1]
@@ -1416,7 +1451,6 @@ async function buildPoolCandidates() {
 // yt-dlp do: a corrupt download can wedge the process forever, and with STRIPS_CONCURRENCY workers
 // all blocked the whole --strips run stalls with no error and no checkpoint movement. A timeout
 // leaves status !== 0, so the existing checks below turn it into a real failure.
-const PROBE_TIMEOUT_MS = 60000;
 // 720p: the lowest height that still resolves acceptably when scaled to the 1080p canvas (1.5x).
 // Below this a clip is routed to inset framing rather than shown full frame — see the note at the
 // video probe below. This is a ranking/routing threshold, not an acceptance gate.
@@ -1489,21 +1523,6 @@ function materializeSourceIdentity(selected,sourceUrl=reviewUrlOf(selected)) {
     rendition:{width:Number(selected.width||0),height:Number(selected.height||0),duration:Number(selected.duration||0)},
     local:local?{realpath:local,sha256:memoizedSha256File(local)}:null,
   }));
-}
-async function verifyMaterializedKind(file, expectedKind) {
-  if(!fs.existsSync(file)||fs.statSync(file).size<=0)return false;
-  try {
-    if(expectedKind === "model3d") return isModel3dFormat(path.extname(file));
-    if(expectedKind==="image") { const meta=await sharp(file).metadata(); return Boolean(meta?.width&&meta?.height); }
-    if(expectedKind==="document") {
-      const head=fs.readFileSync(file).subarray(0,8).toString("ascii");
-      if(head.startsWith("%PDF-"))return true;
-      return true; // documents may be image evidence; the downloader already sniffed it.
-    }
-    const probe=spawnSync("ffprobe",["-v","error","-show_entries","stream=codec_type","-of","json",file],{encoding:"utf8",timeout:PROBE_TIMEOUT_MS});
-    if(probe.status!==0)return false;
-    return (JSON.parse(probe.stdout||"{}").streams||[]).some(stream=>stream.codec_type===expectedKind);
-  } catch { return false; }
 }
 function linkOrCopyAtomic(source,dest) {
   if(fs.existsSync(dest)&&memoizedSha256File(dest)===memoizedSha256File(source))return;
@@ -1581,9 +1600,10 @@ async function reviewArtifactObject(selected,shared) {
   const faceCheckRequired=selected.provider==="youtube"&&YOUTUBE_POLICY.faceCheck?.mandatory!==false&&!faceAllowed;
   if(faceCheckRequired&&!faceCheck)faceCheck=rejectIfClipHasFace(shared.file);
   const artifactMeta=(file,artifactSha256,extra={})=>({schemaVersion:1,sourceKey:shared.sourceKey,mediaSha256:shared.mediaSha256,mediaType:selected.mediaType,artifactType,file:file?path.basename(file):null,artifactSha256:artifactSha256||null,faceCheck:faceCheck||null,...extra,updatedAt:timestamp()});
-  if(selected.provider==="youtube"&&faceCheck?.hasFace&&!faceAllowed) {
+  const faceRejection=selected.provider==="youtube"?youtubePresenterFaceRejection(faceCheck,faceAllowed):null;
+  if(faceRejection) {
     writeJson(metadataFile,artifactMeta(null,null));
-    throw new Error(`youtube-transformative candidate rejected: presenter-style face detected in downloaded clip (checked ${faceCheck.checked} sampled frames, maxFaceAreaFraction=${Number(faceCheck.maxFaceAreaFraction||0).toFixed(3)} exceeds ${faceCheck.threshold}) -- this rejects a YouTuber/reviewer talking to camera, not incidental faces`);
+    throw faceRejection;
   }
   const reusable=async()=>{
     if(!prior?.file||!prior?.artifactSha256)return null;

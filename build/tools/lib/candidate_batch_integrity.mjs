@@ -4,6 +4,7 @@ import path from "node:path";
 import {computeBatchHash} from "./batch_hash.mjs";
 import {redactPersistedSecrets} from "./secret_redaction.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {candidateIdentityFields, candidateIdentitySha256} from "./candidate_identity.mjs";
 
 export const PROVIDER_MATERIALIZATION_ERROR = "provider-materialization-error";
 export const ENGINE_DEFECT_ERROR = "engine-defect";
@@ -124,6 +125,28 @@ export function reverseKnownS14Annotations(sheet) {
   return {sheet, changed, reversalRule: "s14-clear-item-is-not-defined-reviewSkipped-v1"};
 }
 
+function verifiedCandidateIdentity(candidate) {
+  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return null;
+  const fields = candidateIdentityFields(candidate);
+  if (!String(fields.mediaType || "").trim() || !String(fields.provider || "").trim() ||
+      (fields.providerAssetId == null && !String(fields.sourceUrl || "").trim())) return null;
+  return candidateIdentitySha256(candidate);
+}
+
+function uniqueCandidatesByIdentity(candidates) {
+  const counts = new Map();
+  for (const candidate of candidates) {
+    const identity = verifiedCandidateIdentity(candidate);
+    if (identity) counts.set(identity, (counts.get(identity) || 0) + 1);
+  }
+  const unique = new Map();
+  for (const candidate of candidates) {
+    const identity = verifiedCandidateIdentity(candidate);
+    if (identity && counts.get(identity) === 1) unique.set(identity, candidate);
+  }
+  return unique;
+}
+
 /** Rebuild S14's candidate view from a validated S12 preimage, keeping only known S14 annotations. */
 export function restoreS14CandidateFieldsFromPreimage(preimage, annotatedSheet) {
   const restored = structuredClone(preimage);
@@ -136,8 +159,11 @@ export function restoreS14CandidateFieldsFromPreimage(preimage, annotatedSheet) 
     const currentCandidates = annotatedSheet.items[name]?.candidates;
     if (!Array.isArray(targetCandidates) || !Array.isArray(currentCandidates) || targetCandidates.length !== currentCandidates.length)
       throw new Error(`S14 preimage candidate count differs for ${name}`);
-    for (let index = 0; index < targetCandidates.length; index += 1) {
-      const target = targetCandidates[index], current = currentCandidates[index];
+    const targetByIdentity = uniqueCandidatesByIdentity(targetCandidates);
+    const currentByIdentity = uniqueCandidatesByIdentity(currentCandidates);
+    for (const [identity, target] of targetByIdentity) {
+      const current = currentByIdentity.get(identity);
+      if (!current) continue;
       for (const field of S14_CANDIDATE_ANNOTATIONS) {
         if (Object.hasOwn(current, field)) target[field] = structuredClone(current[field]);
       }

@@ -275,7 +275,10 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
       try { response = await request(url, {headers, signal: controller.signal}, timeoutMs, fetchImpl); }
       catch (error) {
         if (!isProviderTransportFailure(error)) throw error;
-        throw new ProviderMaterializationError(error?.message || String(error), "PROVIDER_REQUEST_FAILED", {cause: error});
+        const materializationError = new ProviderMaterializationError(error?.message || String(error), "PROVIDER_REQUEST_FAILED", {cause: error});
+        if (Number.isFinite(Number(error?.status))) materializationError.status = Number(error.status);
+        if (Number.isFinite(Number(error?.retryAfterMs))) materializationError.retryAfterMs = Number(error.retryAfterMs);
+        throw materializationError;
       }
       const length = Number(response.headers.get("content-length") || 0);
       if (length && length > maxBytes) throw new ProviderMaterializationError(`Download exceeds ${maxBytes} bytes: ${safeUrl(url)}`, "PROVIDER_CONTENT_TOO_LARGE");
