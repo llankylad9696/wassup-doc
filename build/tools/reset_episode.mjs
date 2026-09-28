@@ -6,13 +6,39 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {invalidateHistorySourcing} from "./lib/history_sourcing_invalidation.mjs";
 // TERMINAL_RESET_STAGE is the sentinel stage name this tool writes and stage_runner.mjs reads to
 // recognise a deliberately-wiped journal. It used to be an independent string literal in each file
 // (2026-08-06).
 import {TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),EP=(args.find(value=>/^(?:EP|Ep)\d{3,4}$/.test(value))||"").toUpperCase();
+const HISTORY_INVALIDATION_HELPER_SHA256="8b6e1b0f96d9e3f6a826db6692d6c49e711b886ef87aeca2778ab3f1f9ba618f";
 verifyGateIntegrity("reset_episode.mjs");
+if(args.includes("--sourcing-invalidation")){
+  const helper=path.join(ROOT,"build","tools","lib","history_sourcing_invalidation.mjs");
+  const helperSha=crypto.createHash("sha256").update(fs.readFileSync(helper)).digest("hex");
+  if(helperSha!==HISTORY_INVALIDATION_HELPER_SHA256)throw new Error("S12-S15 sourcing invalidation helper identity is not approved by reset_episode.mjs");
+  const options={};
+  for(let index=0;index<args.length;index++){
+    const key=args[index];
+    if(key==="--sourcing-invalidation")continue;
+    if(!["--episode","--reason"].includes(key)||options[key]!==undefined)throw new Error("usage: npm.cmd run history:invalidate -- --episode EP### --reason \"verbatim reason\"");
+    const value=args[index+1];
+    if(typeof value!=="string"||value.startsWith("--"))throw new Error("usage: npm.cmd run history:invalidate -- --episode EP### --reason \"verbatim reason\"");
+    options[key]=value;
+    index++;
+  }
+  if(!options["--episode"]||options["--reason"]===undefined)throw new Error("usage: npm.cmd run history:invalidate -- --episode EP### --reason \"verbatim reason\"");
+  try{
+    console.log(JSON.stringify(invalidateHistorySourcing({root:ROOT,episode:options["--episode"],reason:options["--reason"]})));
+  }catch(error){
+    console.error("history sourcing invalidation failed: "+error.message);
+    process.exitCode=1;
+  }
+  if(process.exitCode)process.exit(1);
+  process.exit(0);
+}
 const DRY=args.includes("--dry"),QUIET=args.includes("--quiet"),KEEP_INPUTS=false,PURGE_FINAL=false;
 const planArg=args.find(value=>value.startsWith("--json-plan="));
 const planFile=planArg?path.resolve(ROOT,planArg.slice("--json-plan=".length)):null;

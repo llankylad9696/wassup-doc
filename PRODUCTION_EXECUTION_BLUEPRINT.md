@@ -73,3 +73,10 @@ Task/model choices live in build/config/llm_routing.json; worker task execution 
 - S17 cannot substitute generated media for a factual, named, rights-bearing, or action-required source gap. S18 is the deterministic complete-coverage boundary before storyboard work.
 - P7 parallel work with P5/P6 is recorded as not implemented in production/EXECUTION_MAP.json. Do not describe or dispatch that concurrency until the map and executable supervisor implement it.
 - Release readiness, release identity, and production proof are different states. See build/audit/production_readiness_registry.json and AGENTS.md for the current operator route.
+
+### Explicit S12-S15 sourcing invalidation
+
+- When an S12 candidate batch fails integrity and no valid preimage is available, stop the watcher cleanly in its owning terminal, then run `npm.cmd run history:invalidate -- --episode EP### --reason \"<verbatim reason>\"` from the channel root.
+- The versioned operation moves the current S12 candidates, identity, progress, and resumable candidate checkpoints; S13 shortlist; S14 strips; and S15 selections and attestation into `build/runtime/history_sourcing_invalidations/<EP>/<id>/archive/`. Its hash-bound `receipt.json` records the exact reason and every archived or absent artifact. It does not edit the job, cursor, or historical stage journal.
+- The missing outputs make the old S12-S15 evidence bindings stale through the normal recovery resolver. Restart `npm.cmd run autopilot -- --watch`; it reaches S12 first, then recomputes S13 and proceeds through S14-S15 under the declared workflows.
+- The receipt does not grant provider spend or transmission authority. Existing class-b budgets and provider transmission checks still apply; without them the supervisor records the typed blocker and waits.
