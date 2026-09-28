@@ -92,3 +92,14 @@ try {
   assert.throws(() => runAffectedTests(root, tests, {status: () => "", continueOnFailure: false, stdio: "pipe", concurrency: 3}), /affected test failed: build\/tools\/test_fails\.mjs/);
   console.log("test_affected_tests_pool: PASS (shared inventory, ordered results, resource lanes, failure reporting)");
 } finally { fs.rmSync(root, {recursive: true, force: true}); }
+{
+  // Release coordination state must not change a test's input identity: the owning release exports its marker
+  // id to children, and identities recorded with it must match evidence computed without it (2026-09-28).
+  const {spawnSync} = await import("node:child_process");
+  const probe = `import {canonicalTestInputIdentity} from ${JSON.stringify(new URL("./affected_tests.mjs", import.meta.url).href)};process.stdout.write(canonicalTestInputIdentity(process.cwd(), "build/tools/test_rule_registry.mjs", {candidateTreeHash: "c".repeat(64)}).identitySha256);`;
+  const run = extra => spawnSync(process.execPath, ["--input-type=module", "-e", probe], {cwd: process.cwd(), encoding: "utf8", env: {...process.env, ...extra}, shell: false});
+  const without = run({}), withMarker = run({TQP_RELEASE_MARKER_ID: "release-marker-under-test"});
+  assert.equal(without.status, 0, without.stderr); assert.equal(withMarker.status, 0, withMarker.stderr);
+  assert.equal(withMarker.stdout, without.stdout, "the release marker env var is excluded from test input identity");
+  console.log("test_affected_tests_pool: PASS (release marker env excluded from identity)");
+}

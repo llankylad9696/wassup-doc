@@ -8,7 +8,7 @@ import os from "node:os";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
-import {releaseAwareConcurrency} from "./lib/release_marker.mjs";
+import {RELEASE_OWNER_ENV, releaseAwareConcurrency} from "./lib/release_marker.mjs";
 
 
 function git(root, args) {
@@ -48,7 +48,7 @@ function localImports(source) {
 // require a clean committed tree, so file contents cannot change underneath one process.
 const isFileMemo = new Map(), textMemo = new Map(), closureMemo = new Map();
 function isFileCached(absolute) {
-  if (!isFileMemo.has(absolute)) { let ok = false; try { ok = fs.statSync(absolute).isFile(); } catch {} isFileMemo.set(absolute, ok); }
+  if (!isFileMemo.has(absolute)) { let ok = false; try { ok = fs.statSync(absolute).isFile(); } catch {} if (!ok) return false; isFileMemo.set(absolute, ok); }
   return isFileMemo.get(absolute);
 }
 const hashMemo = new Map();
@@ -150,7 +150,7 @@ export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null
   })();
   const cacheScope = live ? "none" : (broadScan || runtimeRead || childProcessUse || mappedTest) ? "candidate" : "input-closure";
   const testEnv = Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1"})
-    .filter(([key]) => !key.startsWith("TEST_PLAN_"))
+    .filter(([key]) => !key.startsWith("TEST_PLAN_") && key !== RELEASE_OWNER_ENV)
     .sort(([a], [b]) => a.localeCompare(b)));
   const environmentSha256 = sha256(stable(testEnv));
   const runtime = {node: process.version, platform: process.platform, arch: process.arch, executable: process.execPath};
