@@ -912,7 +912,11 @@ export function resolveRecovery({
     const row=rows.find(item=>item.id==="S08");
     const s08EventAt=Date.parse(row?.event?.updatedAt||"");
     const refreshedAfterRequest=preflightRetryFailure.pendingRefresh&&Number.isFinite(s08EventAt)&&s08EventAt>preflightRetryFailure.at&&row?.validator?.ok===true;
-    if(row&&!refreshedAfterRequest&&[RecoveryState.COMPLETED_VALID,RecoveryState.COMPLETED_STALE].includes(row.state)&&
+    // A bare "history:candidates exit 1" is only a guess at a stale preflight. When the current S08 preflight
+    // validates (PASS, in TTL, bindings current) the S12 exit had another cause: forcing S08 stale parked Video 1
+    // at unclassified human input after an unrelated S12 crash (2026-09-28).
+    const legacyGuessRefuted=preflightRetryFailure.classification==="legacy-s12-stale-preflight"&&row?.validator?.ok===true;
+    if(row&&!refreshedAfterRequest&&!legacyGuessRefuted&&[RecoveryState.COMPLETED_VALID,RecoveryState.COMPLETED_STALE].includes(row.state)&&
         (preflightRetryFailure.pendingRefresh||!Number.isFinite(s08EventAt)||s08EventAt<=preflightRetryFailure.at)){
       row.state=RecoveryState.COMPLETED_STALE;
       row.staleCause="media-provider-preflight-stale";

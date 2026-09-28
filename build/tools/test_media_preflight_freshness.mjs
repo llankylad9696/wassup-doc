@@ -86,6 +86,18 @@ try {
   assert(expired.failures.includes("ttl"), "TTL expiry during a long episode makes S08 stale");
   assert.equal(resolve().firstRequired.id, "S08", "expired S08 is refreshed before S14 or S15 can run");
 
+  // A bare S12 "exit 1" is only a guess at a stale preflight: with a current S08 stamp it must not force S08 stale
+  // (an unrelated S12 crash parked Video 1 at unclassified human input, 2026-09-28).
+  write(stampPath, stamp());
+  write("production/jobs/legacy-guess/job.json", {jobId: "legacy-guess", episode: fixtureEpisode, revision: 1, state: {
+    status: "failed-nonretryable", failure: {classification: "nonretryable", stage: "S12", message: "history:candidates exit: exit 1", recordedAt: new Date(nowMs).toISOString()},
+  }});
+  const refutedGuess = resolve().stages.find(row => row.id === "S08");
+  assert.equal(refutedGuess.state, RecoveryState.COMPLETED_VALID, "a current S08 preflight refutes the legacy stale-preflight guess");
+  write(stampPath, stamp({expiresAt: new Date(nowMs - 30 * 60_000).toISOString()}));
+  assert.equal(resolve().stages.find(row => row.id === "S08").state, RecoveryState.COMPLETED_STALE, "an expired S08 preflight is still stale under the legacy S12 failure");
+  fs.rmSync(path.join(root, "production"), {recursive: true, force: true});
+
   const failed = stamp({status: "FAIL", expiresAt: undefined, providers: [{id: "pexels", liveProbe: true, status: "fail"}]});
   delete failed.expiresAt;
   write(stampPath, failed);
