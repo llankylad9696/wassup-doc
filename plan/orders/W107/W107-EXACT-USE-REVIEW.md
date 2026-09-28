@@ -19,3 +19,6 @@ The card's acceptance command; node --check on changed files; `npm.cmd run test:
 
 ## Final message (<150 words)
 What was built, files, the legacy-unchanged proof, tests and results.
+
+## Resume note
+A previous run of this order was cut off by an Agent.Space outage; partial changes are already in `.worktrees/W107`. Inspect them (git status/diff), keep what is correct, and finish the card.
