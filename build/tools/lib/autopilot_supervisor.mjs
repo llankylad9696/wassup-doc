@@ -1855,7 +1855,6 @@ export function changedFiles(before, after) {
 const STAGE_JOURNAL = "build/stage_journal.json", STAGE_STATUS = "build/STAGE_STATUS.md";
 const validStageRunId = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
 const hasOwn = (value,key) => Object.prototype.hasOwnProperty.call(value || {},key);
-const STAGE_HISTORY_CAP = 499;
 const PARENT_STAGE_RUN_KEYS = new Set(["runId","stage","status","agent","episode","pid","parentRunId","startedAt","updatedAt","next","command","details","note"]);
 function validParentStageRun(run,runId) {
   return run?.runId === runId && validStageRunId(runId) && ["started","running"].includes(run.status) &&
@@ -1899,34 +1898,19 @@ function timestampAdvances(before,after) {
   const oldTime=Date.parse(before || ""), newTime=Date.parse(after || "");
   return Number.isFinite(oldTime) && Number.isFinite(newTime) && newTime >= oldTime;
 }
-function addedHeartbeatEvents(priorHistory,nextHistory) {
-  if (!Array.isArray(priorHistory) || !Array.isArray(nextHistory) || nextHistory.length > STAGE_HISTORY_CAP) return null;
-  for(let overlap=Math.min(priorHistory.length,nextHistory.length);overlap>=0;overlap--) {
-    const retained=priorHistory.slice(priorHistory.length-overlap), prefix=nextHistory.slice(0,overlap), added=nextHistory.slice(overlap);
-    if (!added.length || !isDeepStrictEqual(retained,prefix)) continue;
-    if (isDeepStrictEqual([...priorHistory,...added].slice(-STAGE_HISTORY_CAP),nextHistory)) return added;
-  }
-  return null;
-}
 export function verifiedCurrentStageHeartbeat({root=process.cwd(),runId,before,after}={}) {
   if (!validStageRunId(runId) || !before?.journal || !after?.journal || typeof before.status !== "string" || typeof after.status !== "string") return false;
   const prior=before.journal, next=after.journal, priorRun=prior.active?.[runId], nextRun=next.active?.[runId];
   if (!validParentStageRun(priorRun,runId) || !validParentStageRun(nextRun,runId) || !timestampAdvances(prior.updatedAt,next.updatedAt)) return false;
   if (!stageStatusMatches(prior,before.status,runId) || !stageStatusMatches(next,after.status,runId)) return false;
-  const events=addedHeartbeatEvents(prior.history,next.history);
-  if (!events) return false;
-  let current={...priorRun};
-  for(const event of events) {
-    if (event?.event !== "running" || event.runId !== runId || event.status !== "running" || !timestampAdvances(current.updatedAt,event.updatedAt)) return false;
-    if (hasOwn(event,"note") && (typeof event.note !== "string" || (!hasOwn(current,"note") && !event.note))) return false;
-    if (hasOwn(current,"note") && !hasOwn(event,"note")) return false;
-    const expectedEvent={...current,status:"running",updatedAt:event.updatedAt};
-    if (hasOwn(event,"note")) expectedEvent.note=event.note;
-    if (!isDeepStrictEqual(event,{...expectedEvent,event:"running"})) return false;
-    current=expectedEvent;
-  }
-  if (!timestampAdvances(current.updatedAt,next.updatedAt) || !isDeepStrictEqual(nextRun,current)) return false;
-  const expected={...prior,updatedAt:next.updatedAt,active:{...prior.active,[runId]:current},history:next.history};
+  if (!Array.isArray(prior.history) || !isDeepStrictEqual(prior.history,next.history) || Date.parse(nextRun.updatedAt) <= Date.parse(priorRun.updatedAt) || nextRun.status !== "running") return false;
+  if (hasOwn(nextRun,"note") && typeof nextRun.note !== "string") return false;
+  if (!hasOwn(nextRun,"note") && hasOwn(priorRun,"note")) return false;
+  if (hasOwn(nextRun,"note") && !hasOwn(priorRun,"note") && !nextRun.note) return false;
+  const current={...priorRun,status:"running",updatedAt:nextRun.updatedAt};
+  if (hasOwn(nextRun,"note")) current.note=nextRun.note;
+  if (!isDeepStrictEqual(nextRun,current)) return false;
+  const expected={...prior,updatedAt:next.updatedAt,active:{...prior.active,[runId]:current},history:prior.history};
   if (!isDeepStrictEqual(next,expected)) return false;
   return true;
 }

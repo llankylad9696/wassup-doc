@@ -25,6 +25,13 @@ rel="$root/.worktrees/ENG-rel"
 channel="$(cd "$root/../channels/$slug" && pwd)"
 export PRODUCTION_AGENT=agent
 say() { echo "[ship $(date +%H:%M:%S)] $*"; }
+clock_ms() { date +%s%3N; }
+record_release_step() {
+  local step="$1" started_ms="$2" started_at="$3" status="$4" ended_ms ended_at actual_ms
+  ended_ms="$(clock_ms)"; ended_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"; actual_ms=$((ended_ms-started_ms))
+  [ "$actual_ms" -ge 0 ] || actual_ms=0
+  (cd "$rel" && npm.cmd run engine:release -- --record-step "$step" --release-id "$hash" --episode "$episode" --timing-root "$channel" --started-at "$started_at" --ended-at "$ended_at" --actual-ms "$actual_ms" --status "$status" > /dev/null)
+}
 stop_autopilot() {
   node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-before-autopilot-stop
   (cd "$channel" && node "$root/build/tools/autopilot.mjs" --stop --wait-ms "${SHIP_DRAIN_WAIT_MS:-900000}")
@@ -60,11 +67,20 @@ th() { (cd "$1" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>
 if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   say "reusing existing release $tag"
   relcommit="$(git -C "$root" rev-parse "$tag^{commit}")"
+  step_now="$(clock_ms)"; step_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+  record_release_step preship "$step_now" "$step_at" not-required
+  for step in affected critical all stress; do record_release_step "$step" "$step_now" "$step_at" not-required; done
 else
   # Fast gate first (1-3 min): affected tests since the last shipped release plus the repo-wide scanners, in
   # parallel. engine:release reports NEW failures only after 15-20 min (a release was lost that way 2026-09-26).
   say "preship check"
-  PRESHIP_ROOT="$rel" bash "$root/plan/tools/preship_check.sh" > "$root/.tmp/preship.log" 2>&1 || { tail -25 "$root/.tmp/preship.log"; say "preship FAILED (release not started)"; exit 7; }
+  step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+  if PRESHIP_ROOT="$rel" bash "$root/plan/tools/preship_check.sh" > "$root/.tmp/preship.log" 2>&1; then
+    record_release_step preship "$step_started_ms" "$step_started_at" completed
+  else
+    record_release_step preship "$step_started_ms" "$step_started_at" failed
+    tail -25 "$root/.tmp/preship.log"; say "preship FAILED (release not started)"; exit 7
+  fi
   say "$(grep '^preship: ' "$root/.tmp/preship.log" | tail -2 | tr '
 ' ' ')"
   # What the candidate engine's supervisor would do with the live jobs (read-only). A job that would stay idle is a
@@ -74,7 +90,7 @@ else
   if echo "$probe" | grep -q "probe-error:"; then say "probe: candidate-engine supervisor simulation failed"; exit 8; fi
   if echo "$probe" | grep -q "would stay idle" && [ "${SHIP_ALLOW_IDLE:-0}" != 1 ]; then say "probe: a live job would stay idle under this engine (set SHIP_ALLOW_IDLE=1 if intended)"; exit 8; fi
   say "engine:release at ${head:0:7}"
-  (cd "$rel" && npm.cmd run engine:release > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
+  (cd "$rel" && npm.cmd run engine:release -- --episode "$episode" --timing-root "$channel" > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
   # The release is pinned to the commit it tested: the evidence is committed on top of that commit inside
   # ENG-rel and tagged there, so the main branch may advance (even with engine edits) while a release runs.
   git -C "$rel" add "build/releases/$hash.json"
@@ -99,11 +115,23 @@ fi
 git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$relcommit"
 say "sync $slug to $tag"
-(cd "$rel" && node build/tools/channel_sync.mjs --channel "$slug" --engine-root "$root" --release "$tag") | tail -1
+step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+if (cd "$rel" && node build/tools/channel_sync.mjs --channel "$slug" --engine-root "$root" --release "$tag") | tail -1; then
+  record_release_step sync "$step_started_ms" "$step_started_at" completed
+else
+  record_release_step sync "$step_started_ms" "$step_started_at" failed
+  exit 1
+fi
 [ -z "$(git -C "$channel" diff --name-only --diff-filter=U)" ] || { say "merge conflicts in channel"; exit 4; }
 chash="$(cd "$channel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 [ "$chash" = "$hash" ] || { say "channel engine tree $chash != $hash (reset drifted engine-owned files)"; exit 5; }
-(cd "$channel" && npm.cmd run mode -- --adopt-release --episode "$episode" 2>&1 | tail -1)
+step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+if (cd "$channel" && npm.cmd run mode -- --adopt-release --episode "$episode" 2>&1 | tail -1); then
+  record_release_step adopt "$step_started_ms" "$step_started_at" completed
+else
+  record_release_step adopt "$step_started_ms" "$step_started_at" failed
+  exit 1
+fi
 git -C "$channel" add -f build/gate_manifest.json
 git -C "$channel" diff --cached --quiet || git -C "$channel" commit -q -m "channel: adopt engine release ${hash:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 say "adopted ${hash:0:7} in $slug"

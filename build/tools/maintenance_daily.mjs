@@ -10,6 +10,8 @@ import { inspectRateLimits } from "./lib/maintenance_rate_limits.mjs";
 import { runProviderContractWatch } from "./lib/provider_contract_watch.mjs";
 import { prepareOmniRouteRequest } from "./lib/omniroute_lifecycle.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
+import {episodeFrom} from "./lib/stage_journal.mjs";
+import {backfillStageTimingFromDurableRecords, summarizeStageTiming} from "./lib/stage_timing.mjs";
 
 const ROOT = process.cwd();
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
@@ -106,6 +108,10 @@ function summaryMarkdown(report) {
   const findings = report.findings || [];
   const lines = ["# Daily maintenance", "", `- Checked: ${report.checkedAt}`, `- Status: ${report.status}`, `- Catalog providers: ${Object.keys(report.catalogs?.providers || {}).length}`, `- Findings: ${findings.length}`, `- Route changes: ${(report.routeHealth?.changes || []).length}`, `- Upgrade proposals: ${(report.dependencies?.upgradeProposals || []).length}`, ""];
   if (report.skipped?.activeRender) lines.push(`Skipped live refresh because an active render was detected: ${report.skipped.stages.map((row) => row.stage).join(", ") || "unknown stage"}.`, "");
+  if (report.stageTiming) {
+    const top = report.stageTiming.topTimeSinks[0];
+      lines.push("## Episode stage timing", "", `- Episode: ${report.stageTiming.episode}`, `- Top time sink: ${top ? `${top.name} (${(top.wallClockMs / 60000).toFixed(1)} min)` : "no timing runs recorded"}`, `- Duration budget alerts: ${report.stageTiming.budgetExceeded.length} (observational; not a failure)`, `- Recovered evidence: ${report.stageTiming.recoveredRuns} stage run(s), ${report.stageTiming.reasoningObservations} reasoning-call observation(s), ${report.stageTiming.revisionRowsWithoutDuration || 0} revision row(s) without duration.`, "");
+  }
   if (findings.length) { lines.push("## Findings", ""); for (const finding of findings.slice(0, 25)) lines.push(`- [${finding.severity || "info"}] ${finding.type}: ${finding.message || finding.model || finding.task || "see report"}`); lines.push(""); }
   if (report.dependencies?.upgradeProposals?.length) { lines.push("## Dependency proposals", ""); for (const row of report.dependencies.upgradeProposals.slice(0, 20)) lines.push(`- ${row.name}: ${row.current || "unknown"} -> ${row.latest || row.wanted || "unknown"} (${row.changelog})`); lines.push(""); }
   return `${lines.join("\n")}\n`;
@@ -135,6 +141,11 @@ export function applyRoutingChanges(root, changes = [], { now = new Date() } = {
 export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch } = {}) {
   const startedAt = Date.now();
   const render = activeRender(root);
+  const cursor = readJson(path.join(root, "build", "episode_cursor.json"), {}), requestedEpisode = text(cursor?.episode || process.env.EPISODE_ID);
+  const currentEpisode = requestedEpisode ? episodeFrom(root, requestedEpisode) : null;
+    const timingBackfill = currentEpisode ? backfillStageTimingFromDurableRecords(root, currentEpisode) : null;
+    const stageTiming = currentEpisode ? summarizeStageTiming(root, currentEpisode, {nowMs: now.getTime()}) : null;
+    if (stageTiming && timingBackfill) stageTiming.revisionRowsWithoutDuration = timingBackfill.revisionsWithoutDuration;
   const routing = loadRouting(root);
   const secrets = keySecrets(root);
   let catalogs = { schemaVersion: 1, checkedAt: now.toISOString(), providers: {} };
@@ -173,7 +184,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   ];
   const report = {
     schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), providerDocsWatch, routeHealth, dependencies, rateLimits, findings,
+    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), providerDocsWatch, routeHealth, dependencies, rateLimits, findings, stageTiming,
     policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: false, noPackageInstalls: true },
   };
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");

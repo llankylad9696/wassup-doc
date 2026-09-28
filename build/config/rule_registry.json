@@ -84,6 +84,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/duration_budgets.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/engine_tree_policy.json",
       "tier": "HARDCODED"
     },
@@ -1282,6 +1286,58 @@
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-duration-budgets",
+      "statement": "build/config/duration_budgets.json is the protected source for per-stage and release-step wall-clock budgets and per-episode timing retention.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/duration_budgets.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "build/config/duration_budgets.json"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/stage_timing.mjs",
+          "symbol": "loadDurationBudgets"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "stage-timing-evidence-survives-heartbeats",
+      "statement": "Stage run timing events are retained in a bounded per-episode ledger; heartbeats update active state without adding history rows; budget overruns are observational events.",
+      "source": "W142-STAGE-TIMING work order: per-stage timing evidence must never be evicted by heartbeats; exceeding a duration budget is never a failure by itself.",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/stage_journal.mjs",
+          "symbol": "recordStageRunStart"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/stage_timing.mjs",
+          "symbol": "summarizeStageTiming"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_stage_timing.mjs",
+          "symbol": "heartbeat storm must not append stage journal history rows"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_autopilot_supervisor.mjs",
+          "symbol": "600 heartbeats leave stage event history unchanged"
+        }
+      ],
+      "status": "enforced"
     },
     {
       "id": "config-policy-engine-tree-policy",

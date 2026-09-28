@@ -11,6 +11,7 @@ import {RELEASE_OWNER_ENV, beginReleaseMarker, endReleaseMarker} from "./lib/rel
 import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, seedCanonicalTestCache} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
+import {recordReleaseStepTiming} from "./lib/stage_timing.mjs";
 
 function git(root, args, {allowFailure = false} = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
@@ -316,7 +317,21 @@ function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allowBaselin
   return row;
 }
 
-function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now = () => new Date()} = {}) {
+function timedReleaseStep(root, timingRoot, timingEpisode, releaseId, step, operation) {
+  const startedAt = new Date().toISOString(), startMs = Date.now();
+  let status = "completed";
+  try {
+    const result = operation();
+    if (Array.isArray(result) ? result.some(row => row.status === "failed") : result?.status === "failed") status = "failed";
+    return result;
+  } catch (error) { status = "failed"; throw error; }
+  finally {
+    const endedAt = new Date().toISOString();
+    recordReleaseStepTiming(timingRoot, {step, releaseId, episode: timingEpisode, actualMs: Date.now() - startMs, status, startedAt, endedAt, configRoot: root});
+  }
+}
+
+function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now = () => new Date(), timingRoot = root, timingEpisode = null} = {}) {
   const startStatus = repositoryStatus(root);
   if (startStatus) throw new Error(`engine:release requires a clean committed tree before validation:\n${startStatus}`);
   const head = git(root, ["rev-parse", "HEAD"]).stdout;
@@ -331,6 +346,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   if (fs.existsSync(releaseFile)) {
     const evidence = validateReusableRelease(root, releaseFile, tree.hash);
     appendReleaseLedger(root, {step: "release:reuse", sourceCommit: head, engineTreeHash: tree.hash, releaseSourceCommit: evidence.sourceCommit, status: "reused"});
+    for (const step of ["affected", "critical", "all", "stress"]) recordReleaseStepTiming(timingRoot, {step, releaseId: tree.hash, episode: timingEpisode, actualMs: 0, status: "not-required", configRoot: root});
     return {status: "reused", branch, sourceCommit: head, engineTreeHash: tree.hash, releaseFile: path.relative(root, releaseFile).replaceAll("\\", "/"), evidence, tagName: evidence.tagName, tagCommand: evidence.tagCommand};
   }
 
@@ -349,7 +365,7 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
   appendReleaseLedger(root, {step: "validation:canonical-plan", status: "planned", candidateEngineTreeHash: tree.hash,
     baselineCacheSeeded: seededBaselineResults, hotfixAdmission});
   appendReleaseLedger(root, {step: "validation:affected-tests", status: "started", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles});
-  const targetedResults = runAffectedTests(root, affected.tests, {run: runTest, continueOnFailure: true, stdio: "pipe"});
+  const targetedResults = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "affected", () => runAffectedTests(root, affected.tests, {run: runTest, continueOnFailure: true, stdio: "pipe"}));
   const targetedFailures = targetedResults.filter(row => row.status === "failed");
   const initialClassification = classifyTestFailures(root, comparison, targetedFailures, {run: runTest});
   appendReleaseLedger(root, {step: "validation:affected-tests", status: targetedFailures.length ? "completed-with-failures" : "passed", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles, results: targetedResults, comparison, newFailures: initialClassification.newFailures.map(row => row.test), preExistingFailures: initialClassification.preExistingFailures.map(row => row.test)});
@@ -357,9 +373,14 @@ function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now =
 
   const suiteCacheOptions = {candidateTreeHash: tree.hash, allowBaselineCache: hotfixAdmission.eligible, hotfixMode: hotfixAdmission.eligible};
   if (hotfixAdmission.eligible) appendReleaseLedger(root, {step: "validation:hotfix-admission", status: "admitted", ...hotfixAdmission});
-  const suites = [runReleaseSuite(root, "critical", policy.suites.critical, run, suiteCacheOptions), runReleaseSuite(root, "all", policy.suites.all, run, suiteCacheOptions)];
-  if (stressRequired) suites.push(runReleaseSuite(root, "stress", policy.suites.stress, run, {...suiteCacheOptions, allowBaselineCache: false}));
-  else suites.push({mode: "stress", status: "not-required", failed: 0, reason: "no declared supervisor/concurrency/lease/journal path changed since the previous release", changedPaths: stressChangedPaths});
+  const critical = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "critical", () => runReleaseSuite(root, "critical", policy.suites.critical, run, suiteCacheOptions));
+  const all = timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "all", () => runReleaseSuite(root, "all", policy.suites.all, run, suiteCacheOptions));
+  const suites = [critical, all];
+  if (stressRequired) suites.push(timedReleaseStep(root, timingRoot, timingEpisode, tree.hash, "stress", () => runReleaseSuite(root, "stress", policy.suites.stress, run, {...suiteCacheOptions, allowBaselineCache: false})));
+  else {
+    recordReleaseStepTiming(timingRoot, {step: "stress", releaseId: tree.hash, episode: timingEpisode, actualMs: 0, status: "not-required", configRoot: root});
+    suites.push({mode: "stress", status: "not-required", failed: 0, reason: "no declared supervisor/concurrency/lease/journal path changed since the previous release", changedPaths: stressChangedPaths});
+  }
   if (repositoryStatus(root)) throw new Error("protected validation changed repository state; release evidence was not written");
 
   const suiteFailures = [];
@@ -507,9 +528,25 @@ export function runEngineRelease(root = process.cwd(), options = {}) {
 }
 
 function main() {
-  const root = path.resolve(process.argv[2] || process.cwd());
+  const args = process.argv.slice(2), value = name => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] || "" : ""; };
+  if (args.includes("--record-step")) {
+    try {
+      const timingRoot = path.resolve(value("--timing-root") || process.cwd()), episode = value("--episode") || null;
+      const actualText = value("--actual-ms");
+      if (!/^\d+$/.test(actualText)) throw new Error("--actual-ms must be a nonnegative integer in milliseconds");
+      const event = recordReleaseStepTiming(timingRoot, {step: value("--record-step"), releaseId: value("--release-id"), episode, actualMs: Number(actualText), status: value("--status") || "completed", startedAt: value("--started-at") || undefined, endedAt: value("--ended-at") || undefined, configRoot: process.cwd()});
+      console.log(JSON.stringify({event: event.event, step: event.step, actualMs: event.actualMs, budgetMs: event.budgetMs, budgetExceeded: event.budgetExceeded}));
+      return;
+    } catch (error) { console.error(`engine:release timing: ${error.message}`); process.exitCode = 1; return; }
+  }
+  const excluded = new Set(["--episode", "--timing-root"]), positional = [];
+  for (let index = 0; index < args.length; index++) {
+    if (excluded.has(args[index])) { index++; continue; }
+    if (!args[index].startsWith("--")) positional.push(args[index]);
+  }
+  const root = path.resolve(positional[0] || process.cwd()), timingRoot = path.resolve(value("--timing-root") || root), timingEpisode = value("--episode") || null;
   try {
-    const result = runEngineRelease(root);
+    const result = runEngineRelease(root, {timingRoot, timingEpisode});
     console.log(JSON.stringify({status: result.status, branch: result.branch, sourceCommit: result.sourceCommit, engineTreeHash: result.engineTreeHash, releaseFile: result.releaseFile, tagName: result.tagName, tagCommand: result.tagCommand, suiteResultsHash: result.evidence.suiteResultsHash}, null, 2));
     console.log(`After committing ${result.releaseFile}, run the annotated tag command: ${result.tagCommand}`);
   } catch (error) {

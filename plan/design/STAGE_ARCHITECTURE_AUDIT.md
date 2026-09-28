@@ -16,6 +16,8 @@ Immediate decisions recommended: keep S15/S16/S18 independent; retain conditiona
 
 All `file:line` references are relative to this worktree and this HEAD. The blueprint matrix is corroborated by `production/EXECUTION_MAP.json`; production behavior was also traced through package targets and `build/tools`, because the pure `engine/stages` functions do not launch providers, ffmpeg, or the production supervisor.
 
+For the next measured review, run `npm run stage:timing -- --episode <id>` in the authorized episode checkout and use its per-stage wall clock, attempts, failures, budget alerts, and top time sinks. An empty ledger is unmeasured evidence; do not replace it with elapsed spans from mixed-timezone operator notes. Budget alerts are observational and do not change stage verdicts by themselves. The morning maintenance report and `npm run autopilot:status` surface the same timing summary.
+
 | Evidence | What it establishes | What it does not establish |
 | --- | --- | --- |
 | `plan/OVERNIGHT_20260926.md:158`; `plan/OVERNIGHT_20260927.md:44` | Recorded S12 progress: 48/470 items in 30 minutes, concurrency six, up to eighty candidates/item; operator projected two to two-and-a-half hours. | This is not a measured 150-minute completed stage. Linear extrapolation of the single sample is 294 minutes, so it cannot validate that projection. Items also include rungs, not independent allocations or distinct network requests. |

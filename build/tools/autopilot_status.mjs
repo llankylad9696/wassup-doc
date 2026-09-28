@@ -4,6 +4,8 @@ import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {readRepairQueue} from "./lib/automatic_repair.mjs";
 import {loadFailurePolicy, resolveFailureClassification} from "./lib/failure_policy.mjs";
+import {episodeFrom} from "./lib/stage_journal.mjs";
+import {summarizeStageTiming} from "./lib/stage_timing.mjs";
 
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
@@ -104,6 +106,14 @@ export function collectAutopilotStatus({root = process.cwd(), supervisorPolicy =
       unblocks: unblockFor(job, failure, taxonomy, root),
       location: location.relative,
     });
+  }
+  if (currentCursor?.episode) {
+    const episode = episodeFrom(root, currentCursor.episode);
+    if (episode) {
+      const timing = summarizeStageTiming(root, episode), top = timing.topTimeSinks[0];
+      if (top) rows.push({jobId: `timing-summary-${episode}`, episode, status: "timing-summary", currentStage: top.name, failureClass: "observational", nextEligibleAt: "—", unblocks: `top time sink ${(top.wallClockMs / 60000).toFixed(1)} min across ${top.attempts} attempt(s)`});
+      for (const alert of timing.budgetExceeded.slice(0, 10)) rows.push({jobId: `duration-budget-${alert.stage === "RELEASE" ? alert.step : alert.stage}-${alert.runId || alert.releaseId || "active"}`, episode, status: "duration-budget-exceeded", currentStage: alert.stage === "RELEASE" ? `release:${alert.step}` : alert.stage, failureClass: "observational; not a failure", nextEligibleAt: "—", unblocks: `${(alert.actualMs / 60000).toFixed(1)} min actual vs ${(alert.budgetMs / 60000).toFixed(1)} min budget; top time sink ${top?.name || "none"}`});
+    }
   }
   return rows.sort((a, b) => a.episode.localeCompare(b.episode) || a.jobId.localeCompare(b.jobId));
 }

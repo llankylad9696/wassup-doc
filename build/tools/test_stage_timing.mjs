@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {beginStage, readStageJournal} from "./lib/stage_journal.mjs";
+import {collectAutopilotStatus} from "./autopilot_status.mjs";
+import {appendStageTimingEvents, backfillStageTimingFromDurableRecords, formatStageTimingReport, recordReleaseStepTiming, recordStageRunStart, recordStageRunTerminal, summarizeStageTiming} from "./lib/stage_timing.mjs";
+
+const sourceRoot = process.cwd(), root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-timing-"));
+const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value)}\n`); return file; };
+try {
+  fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
+  fs.copyFileSync(path.join(sourceRoot, "build/config/duration_budgets.json"), path.join(root, "build/config/duration_budgets.json"));
+  write("production/jobs/fixture/job.json", {jobId: "fixture-job", episode: "EP900", state: {status: "running"}});
+  write("build/episode_cursor.json", {schemaVersion: 2, episode: "EP900"});
+
+  const tracker = beginStage("S01", {root, episode: "EP900", details: {timingStageId: "S01", timingTool: "fixture:stage"}});
+  for (let index = 0; index < 520; index++) tracker.heartbeat("fixture heartbeat");
+  tracker.complete();
+  const journal = readStageJournal(root), stageEvents = journal.history.filter(row => row.runId === tracker.runId);
+  assert.deepEqual(stageEvents.map(row => row.event), ["started", "completed"], "heartbeat storm must not append stage journal history rows");
+  const stageRows = fs.readFileSync(path.join(root, "build/runtime/stage_timing/EP900.jsonl"), "utf8").trim().split(/\r?\n/).map(JSON.parse);
+  assert.deepEqual(stageRows.filter(row => row.runId === tracker.runId).map(row => row.event), ["started", "completed"], "the timing ledger keeps one start and one terminal row for the run");
+
+  const at = "2026-09-28T10:00:00.000Z";
+  appendStageTimingEvents(root, [
+    {event: "started", eventId: "run-a:start", episode: "EP900", stage: "S12", runId: "run-a", tool: "fixture:s12", startedAt: at, recordedAt: at, status: "running"},
+    {event: "completed", eventId: "run-a:end", episode: "EP900", stage: "S12", runId: "run-a", tool: "fixture:s12", startedAt: at, endedAt: "2026-09-28T10:02:05.000Z", recordedAt: "2026-09-28T10:02:05.000Z", durationMs: 125000, actualMs: 125000, status: "completed"},
+    {event: "started", eventId: "run-b:start", episode: "EP900", stage: "S12", runId: "run-b", tool: "fixture:s12", startedAt: at, recordedAt: at, status: "running"},
+    {event: "failed", eventId: "run-b:end", episode: "EP900", stage: "S12", runId: "run-b", tool: "fixture:s12", startedAt: at, endedAt: "2026-09-28T10:01:00.000Z", recordedAt: "2026-09-28T10:01:00.000Z", durationMs: 60000, actualMs: 60000, status: "failed", cause: "fixture-failure"},
+  ]);
+ recordReleaseStepTiming(root, {step: "preship", releaseId: "fixture-release", episode: "EP900", actualMs: 6000000, startedAt: at, endedAt: "2026-09-28T11:40:00.000Z"});
+  recordStageRunStart(root, {episode: "EP900", stage: "S01", tool: "fixture:budget", runId: "budget-stage", startedAt: "2026-09-28T09:00:00.000Z"});
+  recordStageRunTerminal(root, {episode: "EP900", stage: "S01", tool: "fixture:budget", runId: "budget-stage", startedAt: "2026-09-28T09:00:00.000Z", endedAt: "2026-09-28T09:12:00.000Z", status: "completed"});
+ const report = summarizeStageTiming(root, "EP900", {nowMs: Date.parse("2026-09-28T12:00:00.000Z")});
+  const s12 = report.stages.find(row => row.stage === "S12");
+  assert.equal(s12.attempts, 2);
+  assert.equal(s12.failures, 1);
+  assert.equal(s12.wallClockMs, 185000);
+  assert.equal(report.topTimeSinks[0].name, "release:preship");
+  assert.equal(report.budgetExceeded[0].cause, "duration-budget-exceeded");
+  const s01 = report.stages.find(row => row.stage === "S01");
+  assert.equal(s01.attempts, 2);
+  assert.equal(s01.failures, 0, "exceeding a budget is observational and does not mark a completed stage failed");
+  assert.equal(report.budgetExceeded.find(row => row.stage === "S01").actualMs, 720000);
+  const formatted = formatStageTimingReport(report);
+  assert.match(formatted, /\| S12 \| 3\.1 \| 2 \| 1 \|/);
+  assert.match(formatted, /release:preship: 100\.0 min/);
+ assert.match(formatted, /observational; not a failure/);
+  const monitor = collectAutopilotStatus({root, supervisorPolicy: {intakeRoot: "production/inbox", activeRoot: "production/jobs", completedRoot: "production/completed"}, failurePolicy: {}, cursor: {episode: "EP900"}});
+  assert(monitor.some(row => row.status === "duration-budget-exceeded" && row.currentStage === "S01" && row.failureClass === "observational; not a failure"), "the director monitor surfaces budget overruns as observations");
+
+  appendStageTimingEvents(root, [{event: "started", eventId: "terminal-index-run:started", episode: "EP900", stage: "S08", runId: "terminal-index-run", tool: "fixture:s08", startedAt: at, recordedAt: at, status: "running"}]);
+  write("build/stage_journal.json", {history: [{event: "completed", stage: "S05", episode: "EP900", runId: "journal-run", startedAt: at, completedAt: "2026-09-28T10:01:00.000Z", updatedAt: "2026-09-28T10:01:00.000Z"}], terminalIndex: {EP900: {S08: {event: "completed", stage: "S08", episode: "EP900", runId: "terminal-index-run", startedAt: at, completedAt: "2026-09-28T10:02:00.000Z", updatedAt: "2026-09-28T10:02:00.000Z"}}}});
+  write("production/jobs/fixture/work_orders.json", {schemaVersion: 1, episode: "EP900", jobId: "fixture-job", orders: {workflow: {id: "workflow", type: "RUN_STAGE_WORKFLOW", stage: "S06", status: "completed", attempts: 1, claimedAt: null, updatedAt: "2026-09-28T10:03:00.000Z"}, duplicate: {id: "duplicate", type: "RUN_STAGE_WORKFLOW", stage: "S05", status: "completed", attempts: 1, claimedAt: null, updatedAt: "2026-09-28T10:01:00.000Z"}}, history: [{at, event: "claimed", orderId: "duplicate", attempt: 1}, {at: "2026-09-28T10:01:00.000Z", event: "completed", orderId: "duplicate", status: "completed"}, {at: "2026-09-28T10:02:00.000Z", event: "claimed", orderId: "workflow", attempt: 1}, {at: "2026-09-28T10:03:00.000Z", event: "completed", orderId: "workflow", status: "completed"}]});
+  write("production/jobs/fixture/revision_ledger.json", {schemaVersion: 1, episode: "EP900", revisions: [{at: "2026-09-28T10:04:00.000Z", invalidatedStages: [{id: "S06"}]}]});
+  const reasoningDir = path.join(root, "production/jobs/fixture/reasoning-runs");
+  const taskFile = write("production/jobs/fixture/reasoning-runs/reasoning-call.task.json", {runId: "reasoning-call", episode: "EP900", stage: "S07", workflowStep: "author-briefing"});
+  const resultFile = write("production/jobs/fixture/reasoning-runs/reasoning-call.result.json", {runId: "reasoning-call", episode: "EP900", ok: true});
+  fs.utimesSync(taskFile, new Date(0), new Date("2026-09-28T10:05:00.000Z"));
+  fs.utimesSync(resultFile, new Date(0), new Date("2026-09-28T10:05:05.000Z"));
+  const recovery = backfillStageTimingFromDurableRecords(root, "EP900");
+  assert.equal(recovery.recovered, 3, "journal history, terminalIndex, and a stage-level work order recover whole-stage intervals");
+  assert.equal(recovery.reasoningObservations, 1, "reasoning sidecars recover an explicitly scoped call interval");
+ assert.equal(recovery.revisionsWithoutDuration, 1, "revision timestamps are counted but never misreported as durations");
+ const recoveredRows = fs.readFileSync(path.join(root, "build/runtime/stage_timing/EP900.jsonl"), "utf8").trim().split(/\r?\n/).map(JSON.parse);
+  assert.equal(recoveredRows.filter(row => row.event === "recovered" && row.recovered === true).length, 3);
+  assert.equal(recoveredRows.filter(row => row.event === "work-order-observation" && row.notCountedAsStageDuration === true).length, 1, "overlapping work-order history is retained without double-counting its journal stage run");
+ assert.equal(recoveredRows.find(row => row.event === "reasoning-observation")?.recoverySource, "reasoning-run-sidecars");
+
+  const bounded = Array.from({length: 10025}, (_, index) => ({event: "recovered", eventId: `recovered-${index}`, episode: "EP901", stage: "S01", runId: `recovered-${index}`, tool: "migration", startedAt: at, endedAt: at, recordedAt: at, durationMs: 0, actualMs: 0, status: "completed", recovered: true}));
+  appendStageTimingEvents(root, bounded);
+  const boundedFile = path.join(root, "build/runtime/stage_timing/EP901.jsonl"), boundedRows = fs.readFileSync(boundedFile, "utf8").trim().split(/\r?\n/);
+  assert.equal(boundedRows.length, 10000, "each episode ledger is capped independently");
+  assert.equal(JSON.parse(boundedRows[0]).eventId, "recovered-25", "the oldest row is removed only from the overfull episode");
+  assert.equal(fs.readFileSync(path.join(root, "build/runtime/stage_timing/EP900.jsonl"), "utf8").trim().split(/\r?\n/).length, stageRows.length + 15, "one episode retention cap does not evict events for another episode");
+  console.log("test_stage_timing: PASS (heartbeat retention, per-episode bound, attempts, failures, sinks, budgets)");
+} finally {
+  const resolved = path.resolve(root), base = path.resolve(os.tmpdir()) + path.sep;
+  if (!resolved.startsWith(base)) throw new Error(`refusing to remove test directory outside temp root: ${resolved}`);
+  fs.rmSync(resolved, {recursive: true, force: true});
+}

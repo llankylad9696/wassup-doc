@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {beginStage,episodeFrom,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
 import {applyEngineGateDecision,engineStageForRunner,evaluateEngineGate,readEngineGateMode} from "./lib/engine_gate.mjs";
+import {stageIdForRunner} from "./lib/stage_timing.mjs";
 import {consumeThenEvict,ensureStageDiskBudget,loadDiskBudgetConfig,recordDiskBudgetLedger} from "./lib/disk_budget.mjs";
 import {readJson} from "./lib/files.mjs";
 
@@ -111,6 +112,7 @@ if (diskStage) {
 const journalStage=approvedScript==="mode"&&childArgv.includes("--reapprove-gates")
   ? "production-gate-reapproval"
   : stage;
+const timingStageId=journalStage===stage ? stageIdForRunner(process.cwd(),stage,approvedScript) : null;
 function bundledBinary(name){
   const arch=process.arch==="ia32"?"ia32":"x64";
   const candidates=name==="ffmpeg"
@@ -156,7 +158,7 @@ const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=cry
 // An approved stage may launch a tightly bound helper (for example preflight's media-provider
 // probe). The helper receives the same unforgeable token and this owner PID; stage_context
 // accepts only that exact descendant relationship, never a copied run ID by itself.
-const tracker=beginStage(journalStage,{next:redactSecretText(next,{env:childEnv}),command:redactPersistedSecrets(childArgv,{env:childEnv}),details:{internalTokenHash,approvedScript,declaredStage:journalStage===stage?undefined:stage,allowDescendants:true}});
+const tracker=beginStage(journalStage,{next:redactSecretText(next,{env:childEnv}),command:redactPersistedSecrets(childArgv,{env:childEnv}),details:{internalTokenHash,approvedScript,timingStageId:timingStageId||undefined,timingTool:approvedScript,declaredStage:journalStage===stage?undefined:stage,allowDescendants:true}});
 childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
 const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
 const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});

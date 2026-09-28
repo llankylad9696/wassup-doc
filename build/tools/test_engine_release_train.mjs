@@ -77,6 +77,7 @@ function seedEngineRepo(root = engineRoot, {testPath = "build/tools/test_fixture
   fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
   fs.copyFileSync(path.join(repoRoot, "build/config/engine_tree_policy.json"), path.join(root, "build/config/engine_tree_policy.json"));
   fs.copyFileSync(path.join(repoRoot, "build/config/engine_release_policy.json"), path.join(root, "build/config/engine_release_policy.json"));
+  fs.copyFileSync(path.join(repoRoot, "build/config/duration_budgets.json"), path.join(root, "build/config/duration_budgets.json"));
   fs.copyFileSync(path.join(repoRoot, ".gitattributes"), path.join(root, ".gitattributes"));
   write(root, ".gitignore", "/build/runtime/\n/build/tool_invocation_log.json\n/build/gate_manifest.json\n/build/stage_journal.json\n/build/episode_cursor.json\n/build/STAGE_STATUS.md\n/PIPELINE_STATE.md\n/build/intake/\n/build/preflight_result.json\n/build/preflight_pass.json\n/build/media_preflight_result.json\n/build/media_preflight_pass.json\n/production/jobs/\n/production/reservations/\n/production/completed/\n");
   write(root, "build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: [

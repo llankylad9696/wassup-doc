@@ -6,6 +6,7 @@ import { refreshGemini, refreshAgentSpace, refreshAi33, refreshAssemblyAi, crede
 import { inspectRoutes } from "./lib/maintenance_routes.mjs";
 import { collectDependencies } from "./lib/maintenance_dependencies.mjs";
 import { applyRoutingChanges, runDaily } from "./maintenance_daily.mjs";
+import { appendStageTimingEvents } from "./lib/stage_timing.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "maintenance-daily-"));
 const write = (rel, value) => { const file = path.join(root, rel); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value)}\n`); return file; };
@@ -13,6 +14,14 @@ const retiredProvider = ["deep", "seek"].join("");
 write(".env", "GEMINI_API_KEY=gemini-secret-value-1234567890\nGEMINI_API_KEY_2=disabled-secret-value-1234567890\nAGENT_SPACE_API_KEY=agent-secret-value-1234567890\nAI33_API_KEY=ai33-secret-value-1234567890\nASSEMBLYAI_API_KEY=assembly-secret-value-1234567890\n");
 write("build/config/llm_routing.json", { schemaVersion: 1, tasks: { "media-review": { provider: "gemini", model: "gemini-old", fallback: ["gemini-new"] }, "paid-task": { provider: "agentspace", model: "paid-old", fallback: ["paid-new"] }, "legacy-task": { provider: retiredProvider, model: "retired-v4" } }, deprecatedProviders: { [retiredProvider]: "provider-deprecated" }, geminiModelFallback: [], gemmaModelFallback: [], geminiModelLimits: { "gemini-old": { rpm: 4, rpd: 16 } } });
 write("package.json", { name: "fixture", type: "module" });
+fs.copyFileSync(path.join(process.cwd(), "build/config/duration_budgets.json"), path.join(root, "build/config/duration_budgets.json"));
+ write("build/episode_cursor.json", {schemaVersion: 2, episode: "EP900"});
+ write("production/jobs/daily-timing/job.json", {jobId: "daily-timing", episode: "EP900", state: {status: "running"}});
+write("build/stage_journal.json", {schemaVersion: 1, active: {}, history: [], terminalIndex: {EP900: {S13: {event: "completed", stage: "S13", episode: "EP900", runId: "daily-recovered-s13", startedAt: "2026-09-22T10:00:00.000Z", completedAt: "2026-09-22T10:01:00.000Z", updatedAt: "2026-09-22T10:01:00.000Z"}}}});
+appendStageTimingEvents(root, [
+  {event: "started", eventId: "daily-s12-start", episode: "EP900", stage: "S12", runId: "daily-s12", tool: "fixture:s12", startedAt: "2026-09-28T10:00:00.000Z", recordedAt: "2026-09-28T10:00:00.000Z", status: "running"},
+  {event: "completed", eventId: "daily-s12-end", episode: "EP900", stage: "S12", runId: "daily-s12", tool: "fixture:s12", startedAt: "2026-09-28T10:00:00.000Z", endedAt: "2026-09-28T10:02:00.000Z", recordedAt: "2026-09-28T10:02:00.000Z", durationMs: 120000, actualMs: 120000, status: "completed"},
+]);
 
 assert.deepEqual(credentialNames({ GEMINI_API_KEY: "a", GEMINI_API_KEY_2: "b", GEMINI_API_KEY_3: "PENDING" }), ["GEMINI_API_KEY", "GEMINI_API_KEY_2"]);
 const calls = [];
@@ -60,6 +69,9 @@ assert.equal(deps.upgradeProposals[0].autoApplied, false);
 
 const report = await runDaily({ root, now: new Date("2026-09-23T04:00:00Z"), fetchImpl, autoApply: true, dependencyCollector: () => deps });
 assert.equal(report.status, "FINDINGS");
+ assert.equal(report.stageTiming.episode, "EP900", "the daily report includes timings for the current authorized episode");
+assert.equal(report.stageTiming.recoveredRuns, 1, "the morning report backfills a terminalIndex interval before summarizing");
+ assert.equal(report.stageTiming.topTimeSinks[0].name, "S12");
 const reportText = fs.readFileSync(path.join(root, "build/runtime/maintenance/daily_report.json"), "utf8");
 assert(!/gemini-secret|disabled-secret|agent-secret|ai33-secret|assembly-secret/.test(reportText));
 const first = reportText;
@@ -67,6 +79,8 @@ const report2 = await runDaily({ root, now: new Date("2026-09-23T04:00:00Z"), fe
 assert.equal(fs.readFileSync(path.join(root, "build/runtime/maintenance/daily_report.json"), "utf8").includes("gemini-secret"), false);
 assert.equal(report2.routeHealth.changes.length, report.routeHealth.changes.length, "re-running is idempotent for the same catalog");
 assert.notEqual(first.length, 0);
+assert.match(fs.readFileSync(path.join(root, "build/runtime/maintenance/daily_summary.md"), "utf8"), /Episode stage timing/);
+assert.match(fs.readFileSync(path.join(root, "build/runtime/maintenance/daily_summary.md"), "utf8"), /Recovered evidence: 1 stage run/);
 fs.rmSync(root, { recursive: true, force: true });
 // Qualified free replacements are recommendations only; maintenance never edits the approved policy.
 const applyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "maint-apply-"));

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "ledger": {
+    "maxEventsPerEpisode": 10000,
+    "maxReleaseEvents": 2000
+  },
+  "stages": {
+    "S01": { "budgetMs": 600000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S02": { "budgetMs": 600000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S03": { "budgetMs": 900000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S04": { "budgetMs": 900000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S05": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S06": { "budgetMs": 5400000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S07": { "budgetMs": 1200000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S08": { "budgetMs": 900000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S09": { "budgetMs": 9000000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S10": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S11": { "budgetMs": 2700000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S12": { "budgetMs": 14400000, "basis": "initial four-hour limit for the historically longest sourcing stage" },
+    "S13": { "budgetMs": 3600000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S14": { "budgetMs": 5400000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S15": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S16": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S17": { "budgetMs": 5400000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S18": { "budgetMs": 1200000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S19": { "budgetMs": 3600000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S20": { "budgetMs": 3600000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S21": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S22": { "budgetMs": 2700000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S23": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S24": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S25": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S26": { "budgetMs": 900000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S27": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S28": { "budgetMs": 3600000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S29": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" },
+    "S30": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" }
+  },
+  "releaseSteps": {
+    "preship": { "budgetMs": 5400000 },
+    "affected": { "budgetMs": 1800000 },
+    "critical": { "budgetMs": 3600000 },
+    "all": { "budgetMs": 5400000 },
+    "stress": { "budgetMs": 10800000 },
+    "sync": { "budgetMs": 1800000 },
+    "adopt": { "budgetMs": 900000 }
+  }
+}

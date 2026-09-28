@@ -6,6 +6,7 @@ import {jobDirectoryForEpisode} from "./job_store.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
 import {candidateBatchPoolBinding,candidateBatchSemanticBinding,computeBatchHash} from "./batch_hash.mjs";
+import {recordActiveStageBudgetExceeded,recordStageRunStart,recordStageRunTerminal} from "./stage_timing.mjs";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
@@ -167,8 +168,8 @@ function mutate(root,fn) {
     let journal=initial(root);
     if(fs.existsSync(file)){try { journal=JSON.parse(fs.readFileSync(file,"utf8")); } catch(error) { throw new Error(`stage journal is corrupt; recover it from evidence before continuing: ${error.message}`); }}
     if(!journal||journal.schemaVersion!==1||typeof journal.active!=="object"||!Array.isArray(journal.history)||journal.terminalIndex!=null&&(typeof journal.terminalIndex!=="object"||Array.isArray(journal.terminalIndex)))throw new Error("stage journal has an unsupported shape; refusing to erase handoff history");
-    // Upgrade every still-retained legacy terminal event before the rolling diagnostic history
-    // is trimmed again. Already-evicted proof is recovered only by map-declared validators.
+    // Keep the small global journal history for diagnostics. Complete per-episode run timings
+    // live in stage_timing/<episode>.jsonl and are not evicted by unrelated heartbeats or runs.
     backfillTerminalIndex(journal);
     journal=fn(journal) || journal;
     journal.updatedAt=now(); journal.episode=journalEpisodeAuthority(root,journal.episode || "");
@@ -243,6 +244,7 @@ export function recordJobInputRevision(root=process.cwd(), {episode, jobId, revi
 export function beginStage(stage,{root=process.cwd(),episode="",next="",command=process.argv.slice(1),details={}}={}) {
   if (!stage || String(stage).trim().length < 2) throw new Error("stage name required");
   const runId=crypto.randomUUID();
+  const timingStage=String(details?.timingStageId || stage), timingTool=String(details?.timingTool || stage), closedTimingRuns=[];
   const base={runId,stage:String(stage),status:"started",agent:actor(),episode:episodeFrom(root,episode),pid:process.pid,parentRunId:process.env.PARENT_STAGE_RUN_ID || null,startedAt:now(),updatedAt:now(),next:String(next || ""),command:(command || []).map(redact),details};
   mutate(root,journal=>{
     journal.active ||= {};
@@ -259,6 +261,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       if (active.status === "parked") {
         const superseded={...active,event:"superseded",supersededAt:now(),updatedAt:now()};
         journal.history.push(superseded); indexTerminal(journal,superseded);
+        closedTimingRuns.push({active,endedAt:superseded.updatedAt,status:"superseded",cause:"stage-superseded"});
         delete journal.active[activeRunId];
         continue;
       }
@@ -267,6 +270,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       const interrupted = {...active,status:"interrupted",failedAt:now(),updatedAt:now(),error:pidDead ? `recorded pid ${active.pid} is no longer running (forcibly interrupted before cleanup) -- recovered immediately without waiting out the heartbeat timeout` : "stale heartbeat recovered by an idempotent rerun"};
       journal.history.push({...interrupted,event:"interrupted"});
       indexTerminal(journal,{...interrupted,event:"interrupted"});
+      closedTimingRuns.push({active,endedAt:interrupted.updatedAt,status:"interrupted",cause:"stale-stage-recovered"});
       journal.lastFailure = interrupted;
       delete journal.active[activeRunId];
     }
@@ -274,21 +278,36 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
     journal.history.push({...base,event:"started"});
     return journal;
   });
+  for (const closed of closedTimingRuns) recordStageRunTerminal(root,{episode:closed.active.episode,stage:closed.active.details?.timingStageId || closed.active.stage,tool:closed.active.details?.timingTool || closed.active.stage,runId:closed.active.runId,startedAt:closed.active.startedAt,endedAt:closed.endedAt,status:closed.status,cause:closed.cause});
+  recordStageRunStart(root,{episode:base.episode,stage:timingStage,tool:timingTool,runId,startedAt:base.startedAt});
   let finished=false;
-  const update=(status,payload={})=>mutate(root,journal=>{
-    const current=journal.active?.[runId] || base;
-    const event={...current,...payload,status,updatedAt:now()};
-    const historyEvent={...event,event:status};
-    journal.history.push(historyEvent);
-    indexTerminal(journal,historyEvent);
-    if (status === "completed") { event.completedAt=event.updatedAt; journal.lastCompleted=event; delete journal.active[runId]; }
-    else if (status === "failed" || status === "interrupted") { event.failedAt=event.updatedAt; journal.lastFailure=event; delete journal.active[runId]; }
-    else journal.active[runId]=event;
+  const update=(status,payload={}, {recordHistory=true}={})=>{
+    let timingTerminal=null;
+    const journal=mutate(root,journal=>{
+      const current=journal.active?.[runId] || base;
+      const event={...current,...payload,status,updatedAt:now()};
+      if (recordHistory) {
+        const historyEvent={...event,event:status};
+        journal.history.push(historyEvent);
+        indexTerminal(journal,historyEvent);
+      }
+      if (status === "completed") { event.completedAt=event.updatedAt; journal.lastCompleted=event; delete journal.active[runId]; }
+      else if (status === "failed" || status === "interrupted") { event.failedAt=event.updatedAt; journal.lastFailure=event; delete journal.active[runId]; }
+      else if (status === "superseded") delete journal.active[runId];
+      else journal.active[runId]=event;
+      if (recordHistory && ["completed","failed","interrupted","parked","superseded"].includes(status)) timingTerminal={episode:event.episode,stage:event.details?.timingStageId || event.stage,tool:event.details?.timingTool || event.stage,runId:event.runId,startedAt:event.startedAt,endedAt:event.updatedAt,status,cause:payload.cause || (status === "failed" ? "stage-failed" : status === "interrupted" ? "stage-interrupted" : status === "parked" ? "human-review-required" : "stage-superseded")};
+      return journal;
+    });
+    if (timingTerminal) recordStageRunTerminal(root,timingTerminal);
     return journal;
-  });
+  };
   return {
     runId,
-    heartbeat(note="") { if (!finished) update("running",note ? {note:String(note)} : {}); },
+    heartbeat(note="") {
+      if (finished) return;
+      const journal=update("running",note ? {note:String(note)} : {},{recordHistory:false}), current=journal.active?.[runId];
+      if (current) recordActiveStageBudgetExceeded(root,{episode:current.episode,stage:current.details?.timingStageId || current.stage,tool:current.details?.timingTool || current.stage,runId,startedAt:current.startedAt,at:current.updatedAt});
+    },
     complete({evidence=[],next:nextOverride="",summary="",details:more={}}={}) {
       if (finished) return; finished=true;
       const proof=(evidence || []).map(value=>{const absolute=path.resolve(root,value);return {path:path.relative(root,absolute),exists:fs.existsSync(absolute),sha256:hashPath(absolute)};});
