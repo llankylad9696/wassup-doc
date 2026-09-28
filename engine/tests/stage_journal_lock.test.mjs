@@ -63,3 +63,9 @@ test("a heartbeat never blocks or throws on a held journal lock (S13 was killed 
   fs.rmSync(lock, {force: true});
   tracker.complete({summary: "fixture"});
 });
+
+test("release sync waits (bounded) for a just-stopped supervisor's live wrapper row", () => {
+  const source = fs.readFileSync(new URL("../../build/tools/lib/channel_runtime_state.mjs", import.meta.url), "utf8");
+  assert.match(source, /const ownerDeadline = Date\.now\(\) \+ 120_000;/, "live owners get a bounded wait before the sync refuses (refused 20 s early, 2026-09-29)");
+  assert.match(source, /if \(!ownerProcessAlive\(row\?\.pid\)\) active\.delete\(key\)/, "dead owners never block the sync");
+});
