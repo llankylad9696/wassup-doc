@@ -781,6 +781,9 @@ export function resolveRecovery({
     } else if (event?.event === "superseded") {
       state = RecoveryState.NOT_STARTED;
       reason = `stage input fingerprint changed in adopted job revision ${event.revision || ""}`.trim();
+    } else if (event?.event === "invalidated") {
+      state = RecoveryState.NOT_STARTED;
+      reason = `stage completion retired by history sourcing receipt ${event.receiptSha256}`;
     } else if (event?.event === "failed" || event?.event === "interrupted") {
       state = event.nonretryable
         ? RecoveryState.FAILED_NONRETRYABLE

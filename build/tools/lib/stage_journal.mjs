@@ -80,7 +80,7 @@ function initial(root) {
   return {schemaVersion:1,project:path.basename(root),episode:episodeFrom(root),updatedAt:now(),lastCompleted:null,active:{},terminalIndex:{},history:[]};
 }
 
-const terminalEvents=new Set(["completed","failed","interrupted","parked","superseded"]);
+const terminalEvents=new Set(["completed","failed","interrupted","parked","superseded","invalidated"]);
 
 // Auto-reconciliation is diagnostic/control-plane history, not a producer completion.  Keep its
 // stage identity outside the canonical journal-name aliases so recovery_resolver cannot mistake
@@ -241,6 +241,38 @@ export function recordJobInputRevision(root=process.cwd(), {episode, jobId, revi
   });
 }
 
+export function recordHistorySourcingInvalidation(root=process.cwd(), {episode, jobId, receiptPath, receiptSha256, recordedAt, invalidatedStages=[]}={}) {
+  const normalizedEpisode=String(episode||"").toUpperCase(), expectedStages=["S12","S13","S14","S15"], receiptPathValue=typeof receiptPath==="string"?receiptPath.replaceAll("\\","/"):"";
+  if(!/^EP\d{3,4}$/.test(normalizedEpisode)||typeof jobId!=="string"||!jobId.trim()||!Array.isArray(invalidatedStages)||JSON.stringify(invalidatedStages)!==JSON.stringify(expectedStages)||!/^([a-f0-9]{64})$/i.test(String(receiptSha256||""))||!receiptPathValue||path.isAbsolute(receiptPathValue)||receiptPathValue.split("/").some(part=>!part||part==="."||part==="..")||!Number.isFinite(Date.parse(recordedAt||"")))
+    throw new Error("history sourcing invalidation journal event is malformed");
+  const mapFile=path.join(root,"production","EXECUTION_MAP.json");
+  let map;
+  try { map=JSON.parse(fs.readFileSync(mapFile,"utf8")); } catch { throw new Error("execution map is unreadable during history sourcing invalidation"); }
+  const stages=expectedStages.map(id=>{
+    const row=(map.stages||[]).find(item=>item.id===id),stage=row?.stageRunnerName;
+    if(typeof stage!=="string"||!stage.trim()||!Array.isArray(row?.evidence)||!row.evidence.length)throw new Error(`execution map is missing ${id} journal identity or evidence`);
+    return {id,stage};
+  });
+  return mutate(root,journal=>{
+    journal.historySourcingInvalidations ||= [];
+    if(!Array.isArray(journal.historySourcingInvalidations))throw new Error("stage journal historySourcingInvalidations is malformed");
+    const existing=journal.historySourcingInvalidations.find(row=>row.episode===normalizedEpisode&&row.receiptSha256===receiptSha256);
+    if(existing){
+      if(existing.receiptPath!==receiptPathValue||existing.jobId!==jobId||JSON.stringify(existing.invalidatedStages)!==JSON.stringify(expectedStages)||existing.recordedAt!==recordedAt)
+        throw new Error("history sourcing invalidation receipt identity conflicts with its journal record");
+      return journal;
+    }
+    const operation={episode:normalizedEpisode,jobId,receiptPath:receiptPathValue,receiptSha256,recordedAt,invalidatedStages:[...expectedStages]};
+    journal.historySourcingInvalidations.push(operation);
+    for(const {id,stage} of stages){
+      const event={event:"invalidated",stage,stageId:id,episode:normalizedEpisode,jobId,reason:"history-sourcing-invalidation",receiptPath:receiptPathValue,receiptSha256,invalidatedStages:[...expectedStages],updatedAt:recordedAt};
+      journal.history.push(event);
+      indexTerminal(journal,event);
+    }
+    return journal;
+  });
+}
+
 export function beginStage(stage,{root=process.cwd(),episode="",next="",command=process.argv.slice(1),details={}}={}) {
   if (!stage || String(stage).trim().length < 2) throw new Error("stage name required");
   const runId=crypto.randomUUID();
@@ -387,5 +419,6 @@ export function stageTrustworthy(stage,{root=process.cwd(),episode=episodeFrom(r
   const events=[...(journal.history || []).filter(e=>e.stage===stage&&(!episode||e.episode===episode)),...indexed].sort((a,b)=>String(a.updatedAt).localeCompare(String(b.updatedAt)));
   const last=events[events.length-1];
   if (last && (last.event==="failed" || last.event==="interrupted")) return {ok:false,reason:`most recent recorded run of stage "${stage}" ended ${last.event} at ${last.updatedAt} (run ${last.runId}) with no newer completed run -- rerun the idempotent stage before trusting its output`};
+  if (last?.event==="invalidated") return {ok:false,reason:`most recent completion of stage "${stage}" was invalidated by sourcing receipt ${last.receiptSha256} -- rerun the stage before trusting its output`};
   return {ok:true,reason:null};
 }

@@ -72,7 +72,8 @@
     {
       "path": "build/tools/lib/recovery_resolver.mjs",
       "tests": [
-        "build/tools/test_recovery_resume.mjs"
+        "build/tools/test_recovery_resume.mjs",
+        "engine/tests/test_history_sourcing_invalidation.mjs"
       ]
     },
     {
@@ -244,7 +245,8 @@
     {
       "path": "build/tools/lib/stage_journal.mjs",
       "tests": [
-        "engine/tests/pool_batch_identity.test.mjs"
+        "engine/tests/pool_batch_identity.test.mjs",
+        "engine/tests/test_history_sourcing_invalidation.mjs"
       ]
     },
     {
@@ -1615,7 +1617,8 @@
     {
       "path": "build/tools/lib/recovery_resolver.mjs",
       "tests": [
-        "build/tools/test_recovery_resume.mjs"
+        "build/tools/test_recovery_resume.mjs",
+        "engine/tests/test_history_sourcing_invalidation.mjs"
       ]
     },
     {
@@ -2531,6 +2534,18 @@
     },
     {
       "path": "build/tools/reset_episode.mjs",
+      "tests": [
+        "engine/tests/test_history_sourcing_invalidation.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/history_sourcing_requeue.mjs",
+      "tests": [
+        "engine/tests/test_history_sourcing_invalidation.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/test_history_sourcing_invalidation.mjs",
       "tests": [
         "engine/tests/test_history_sourcing_invalidation.mjs"
       ]

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {HISTORY_SOURCING_INVALIDATION, validateHistorySourcingInvalidationReceipt} from "./history_sourcing_invalidation.mjs";
+import {recordHistorySourcingInvalidation} from "./stage_journal.mjs";
 
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const slash = value => String(value).replaceAll("\\", "/");
@@ -86,14 +87,27 @@ export async function requeueHistorySourcingFromReceipt({root = process.cwd(), r
 
   const receiptPath = slash(path.relative(base, receiptFile));
   const history = Array.isArray(state.transitionHistory) ? state.transitionHistory : [];
-  if (history.some(row => row?.type === "sourcing-invalidation-requeue" && row.receiptPath === receiptPath && row.receiptSha256 === receipt.receiptSha256))
-    return {status: "already-requeued", episode: receipt.episode, jobId: receipt.jobId, receiptPath, receiptSha256: receipt.receiptSha256};
-
   const failure = state.failure || job.failure || {};
   const failureStage = String(failure.stage || "").toUpperCase();
   const invalidatedStages = receipt.invalidatedStages.filter(stage => HISTORY_SOURCING_INVALIDATION.stages.includes(stage));
-  if (!invalidatedStages.includes(failureStage))
+  const previousRequeue = [...history].reverse().find(row => row?.type === "sourcing-invalidation-requeue" && row.receiptPath === receiptPath && row.receiptSha256 === receipt.receiptSha256);
+  recordHistorySourcingInvalidation(base, {
+    episode: receipt.episode,
+    jobId: receipt.jobId,
+    receiptPath,
+    receiptSha256: receipt.receiptSha256,
+    recordedAt: receipt.recordedAt,
+    invalidatedStages,
+  });
+  if (!invalidatedStages.includes(failureStage)) {
+    if (previousRequeue) return {status: "already-requeued", episode: receipt.episode, jobId: receipt.jobId, receiptPath, receiptSha256: receipt.receiptSha256};
     return {status: "not-requeued", reason: "failure-stage-outside-invalidated-range", episode: receipt.episode, jobId: receipt.jobId, failureStage: failureStage || null, receiptPath, receiptSha256: receipt.receiptSha256};
+  }
+  if (previousRequeue) {
+    const currentFailureAt = Date.parse(failure.recordedAt || failure.failedAt || ""), previousRequeueAt = Date.parse(previousRequeue.recordedAt || "");
+    if (!Number.isFinite(currentFailureAt) || !Number.isFinite(previousRequeueAt) || currentFailureAt <= previousRequeueAt)
+      return {status: "already-requeued", episode: receipt.episode, jobId: receipt.jobId, receiptPath, receiptSha256: receipt.receiptSha256};
+  }
 
   const recordedAt = new Date(now()).toISOString();
   const transition = {
