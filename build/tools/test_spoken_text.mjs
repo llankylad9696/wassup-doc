@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {createAi33PronunciationDictionary} from "./lib/ai33_pronunciation_dictionary.mjs";
-import {assertSpokenTextAllowed, toSpokenText, validateSpokenText} from "./lib/spoken_text.mjs";
+import {assertSpokenTextAllowed, comparePronunciationLexicon, toSpokenText, validatePronunciationLexicon, validateSpokenText} from "./lib/spoken_text.mjs";
 import {requireAi33NarrationProfile, validateAi33NarrationProfile} from "./lib/narration_profile.mjs";
 import {validateScriptPackage, writeScriptAuthoringManifest} from "./validate_script_package.mjs";
 
@@ -29,6 +29,14 @@ assert.equal(toSpokenText("King Henry VIII"), "King Henry the eighth");
 assert.equal(toSpokenText("H.Q.", {abbreviations: [{abbreviation: "H.Q.", expansion: "headquarters"}]}), "headquarters");
 assert.equal(toSpokenText("U.S. vs. H.Q.", {abbreviations: [{abbreviation: "H.Q.", expansion: "headquarters"}]}), "United States versus headquarters");
 assert.equal(toSpokenText("126", {locale: "en-GB"}), "one hundred and twenty-six");
+const lexicon=[{term:"Mead",pronunciation:"meed",asrVariants:["made"]},{term:"Colorado River Compact",pronunciation:"color-ADD-oh river compact"}];
+assert.deepEqual(validatePronunciationLexicon(lexicon),[]);
+assert.equal(comparePronunciationLexicon("Mead signed the Colorado River Compact.","Mead signed the Colorado River Compact.",lexicon).passed,true,"canonical proper nouns pass ASR pronunciation comparison");
+assert.equal(comparePronunciationLexicon("Mead met the team.","Mead made a promise to the team.",lexicon).checks[0].status,"pass","a common homophone elsewhere does not override a recognized canonical proper noun");
+const mispronounced=comparePronunciationLexicon("Mead signed the Colorado River Compact.","Made signed the Colorado River Compact.",lexicon);
+assert.equal(mispronounced.checks.find(row=>row.term==="Mead").status,"possible-mispronunciation","a lexicon ASR variant is escalated");
+assert.match(validatePronunciationLexicon([{term:"Mead",pronunciation:"meed"},{term:"mead",pronunciation:"meed"}]).join(" "),/duplicates/);
+assert.throws(()=>comparePronunciationLexicon("Mead", "", lexicon),/script and ASR transcript are required/);
 for (const notation of ["2026-09-27", "12 km", "18.5%", "£4.25"]) {
   assert(validateSpokenText(`Narration ${notation}.`).length > 0, `${notation} must be rejected in spoken narration`);
 }
@@ -135,6 +143,13 @@ try {
 
 const ttsSource = fs.readFileSync(fileURLToPath(new URL("./tts_ai33.mjs", import.meta.url)), "utf8");
 assert.match(ttsSource, /assertSpokenTextAllowed\(dialogue\.text/);
-assert.match(ttsSource, /assertSpokenTextAllowed\(text/);
+assert.match(ttsSource, /assertSpokenTextAllowed\(transcriptText/);
 assert.match(ttsSource, /spokenAbbreviations/);
+assert.match(ttsSource, /voice_id:profile\.voiceId/);
+const audioReviewSource = fs.readFileSync(fileURLToPath(new URL("./llm_review_audio.mjs", import.meta.url)), "utf8");
+const narrationVerifierSource = fs.readFileSync(fileURLToPath(new URL("./verify_narration_review.mjs", import.meta.url)), "utf8");
+assert.match(audioReviewSource, /manifest\.voiceId !== profile\.voiceId/);
+assert.match(audioReviewSource, /manifest\.narrationProfileSha256 !== profileSha256/);
+assert.match(narrationVerifierSource, /manifest\.voiceId!==profile\.voiceId/);
+assert.match(narrationVerifierSource, /manifest\.narrationProfileSha256!==profileSha256/);
 console.log("test_spoken_text: PASS (conversion, validation, S06 exemptions, TTS guards, mocked AI33 dictionary)");

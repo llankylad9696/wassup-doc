@@ -55,7 +55,7 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 "$TMP_CONCAT"
 
 echo "=== Mixing reviewed timed music underneath (sidechain-ducked, master §3.6) ==="
 DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$TMP_CONCAT")
-node build/tools/mix_final_audio.mjs --episode "$EPISODE_ID" --input "$TMP_CONCAT" --output "$TMP_FINAL" --duration "$DUR" --manifest assets/audio/music/music_manifest.json
+node build/tools/mix_final_audio.mjs --episode "$EPISODE_ID" --input "$TMP_CONCAT" --output "$TMP_FINAL" --duration "$DUR" --manifest assets/audio/music/music_manifest.json --ambience-manifest build/ambience_manifest.json
 
 echo "=== Final ==="
 node build/tools/verify_final_media.mjs "$EPISODE_ID" --candidate

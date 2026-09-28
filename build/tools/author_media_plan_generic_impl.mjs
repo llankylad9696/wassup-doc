@@ -14,6 +14,7 @@ import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionAtTime } from "./lib/section_boundaries.mjs";
 import {evidenceSourcesForBeat, loadEpisodeResearchLedger} from "./lib/media_plan_evidence.mjs";
+import {withWatermarkMustAvoid} from "./lib/media_enhance.mjs";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -280,6 +281,7 @@ for (const shot of shots) {
     sourcingProfile: cls.mediaType === "document" ? "documentary-evidence-first" : "contextual-default",
     timelineStartSec: shot.start,
     timelineEndSec: shot.end,
+    evidenceClaimIds: [...new Set((scriptBeats.get(shot.topic.section)?.claimIds || []).map(String))],
     fallbackLadder,
     excludedTierRationales,
     evidenceBearing: evidenceCard.eligible || cls.productionClass === "source-document" || cls.productionClass === "product-proof" || cls.mediaType === "document",
@@ -292,12 +294,12 @@ for (const shot of shots) {
       ? `Show inspectable, correctly attributed evidence for ${subject}; do not substitute a merely thematic image for a factual proof beat.`
       : `Show concrete media plausibly connected to ${subject} and this narration moment while preserving editorial clarity.`,
     mustShow,
-    mustAvoid: [
+    mustAvoid: withWatermarkMustAvoid([
       "an unrelated subject presented as if it were the named or thematic subject",
       "a different named entity, event, product, place, or era presented as the one discussed",
       "fabricated, hallucinated, or unreadable text presented as evidence",
       "misleading context that implies a fact, location, date, identity, or action the source does not establish"
-    ],
+    ]),
     mediaType: cls.mediaType,
     searchPasses,
     queryFamilies: searchPasses.flatMap(pass => pass.queries),

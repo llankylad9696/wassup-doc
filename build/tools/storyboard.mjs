@@ -94,6 +94,7 @@ import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { auditAdaptiveStoryboard, scorecardFloorsForBeat } from "./lib/adaptive_contract.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
 import { validateImageTreatmentBinding } from "./lib/image_treatment.mjs";
+import { evaluateVisualStandards, loadChannelStandards } from "./lib/channel_standards.mjs";
 verifyGateIntegrity("storyboard.mjs");
 
 const ROOT = process.cwd();
@@ -143,11 +144,11 @@ function validateBeats(doc, stage) {
   catch (error) { die(`${stage}: ${error.message}`); }
   const adaptiveContract = creativeContract.adaptiveContract;
   const scriptBeatsFile = path.join(ROOT, "scripts", doc.episode, "beats.json");
-  let scriptBeatIds;
+  let scriptBeatIds, scriptBeatsDoc;
   try {
-    const scriptDoc = readSharedJson(scriptBeatsFile);
-    scriptBeatIds = new Set((Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats || []).map(beat => beat?.id).filter(Boolean));
-    readEpisodeItemStructure({ root: ROOT, beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${doc.episode}/beats.json` });
+    scriptBeatsDoc = readSharedJson(scriptBeatsFile);
+    scriptBeatIds = new Set((Array.isArray(scriptBeatsDoc) ? scriptBeatsDoc : scriptBeatsDoc.beats || []).map(beat => beat?.id).filter(Boolean));
+    readEpisodeItemStructure({ root: ROOT, beats: Array.isArray(scriptBeatsDoc) ? scriptBeatsDoc : scriptBeatsDoc.beats, source: `scripts/${doc.episode}/beats.json` });
   } catch (error) { die(`${stage}: cannot read canonical script beats for lineage (${error.message})`); }
 
   // WEIGHTED CHANNEL PROFILE (2026-07-13 architecture upgrade, doc P1 "Dynamic audience and
@@ -790,6 +791,16 @@ function validateBeats(doc, stage) {
   const tko = beats.filter(b => b.type === "takeover");
   const holdMax = prof.pacing?.takeoverHoldMax ?? 8;
   for (const b of tko) if (b.holdSec && b.holdSec > holdMax) errs.push(`beat ${b.id}: takeover hold ${b.holdSec}s > profile max ${holdMax}s`);
+  if(stage==="final"){
+    const channelProfileFile=path.join(ROOT,"build","intelligence","channel_profile.json");
+    if(fs.existsSync(channelProfileFile)){
+      let channelProfile;try{channelProfile=readSharedJson(channelProfileFile);}catch(error){die(`${stage}: channel profile is unreadable: ${error.message}`);}
+      try{
+        const standards=loadChannelStandards(ROOT,channelProfile,{required:Boolean(channelProfile?.channel_id)});
+        if(standards){const visual=evaluateVisualStandards({standards,storyboard:doc,phase:"lock",beatsDoc:scriptBeatsDoc});errs.push(...visual.errors.map(error=>`[STORYBOARD_VISUAL_BUDGET] ${error}`));}
+      }catch(error){die(`${stage}: channel visual standards could not evaluate the locked timeline: ${error.message}`);}
+    }
+  }
   if (errs.length) { for (const e of errs) console.error("  ✘ " + e); die(`${stage}: ${errs.length} violations`); }
   console.log(`✓ ${stage}: ${beats.length} beats structurally valid against profile "${doc.styleProfile}"`);
   return { prof, beats };

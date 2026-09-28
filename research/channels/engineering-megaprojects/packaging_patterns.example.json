@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "nicheId": "engineering-megaprojects",
+  "measuredAt": "2026-09-24",
+  "researchEvidence": {
+    "method": "Competitor title, outlier and thumbnail observations were recorded from the channel research snapshot. Patterns describe reusable structures; they do not authorize copying source images or claims.",
+    "sourceFiles": [
+      { "path": "research/channels/engineering-megaprojects/competitors.md", "sha256": "b92f637abf5d8ca0c6e66e11177b449097320a9b1b63b5e4ba09cf94b1fb2e31" },
+      { "path": "research/channels/engineering-megaprojects/packaging.md", "sha256": "5d2dc5ccc586a2cfbb8cbf3d72b7e0226f6dded0c92252668db5a5a25813af6d" },
+      { "path": "research/channels/engineering-megaprojects/visual_measurements.json", "sha256": "747c87fb15f7893235b7841d04f15cf39a89552fa242e37ff4e69fa2cfb2a24e" },
+      { "path": "research/channels/engineering-megaprojects/keywords.md", "sha256": "2817d2e50a2b05e575d19e243853276853ceb76270f4c6141f87f6819fcefebd" }
+    ]
+  },
+  "keywordResearch": {
+    "measuredAt": "2026-09-24",
+    "source": "vidIQ vidiq_keyword_research, country=US; global monthly estimate and returned US volume are kept distinct",
+    "keywords": [
+      { "keyword": "hoover dam", "monthlySearches": 108188, "usSearches": 14235, "competitionScore": 48.1, "overallScore": 65.8, "growthPct": 19.7, "source": "research/channels/engineering-megaprojects/keywords.md", "measuredAt": "2026-09-24" },
+      { "keyword": "lake mead", "monthlySearches": 66734, "usSearches": 30334, "competitionScore": 43.8, "overallScore": 65.7, "growthPct": 0, "source": "research/channels/engineering-megaprojects/keywords.md", "measuredAt": "2026-09-24" },
+      { "keyword": "colorado river", "monthlySearches": 29570, "usSearches": 2957, "competitionScore": 66, "overallScore": 53.6, "growthPct": 57.1, "source": "research/channels/engineering-megaprojects/keywords.md", "measuredAt": "2026-09-24" },
+      { "keyword": "hoover dam history", "monthlySearches": 12110, "competitionScore": 15.7, "overallScore": 70.3, "growthPct": 164.1, "source": "research/channels/engineering-megaprojects/keywords.md", "measuredAt": "2026-09-24" },
+      { "keyword": "engineering disasters", "monthlySearches": 135451, "usSearches": 22114, "competitionScore": 48.5, "overallScore": 66.6, "growthPct": 59, "source": "research/channels/engineering-megaprojects/keywords.md", "measuredAt": "2026-09-24" },
+      { "keyword": "dam construction", "monthlySearches": 10939, "competitionScore": 37.8, "overallScore": 61.1, "growthPct": 164.1, "source": "research/channels/engineering-megaprojects/keywords.md", "measuredAt": "2026-09-24" }
+    ]
+  },
+  "patterns": [
+    {
+      "id": "intervention-result-banner",
+      "sourceVideos": [
+        {
+          "videoId": "h3OG5VgcxY0",
+          "title": "Engineers Buried Old Tires In This Desert River — What Happened To Water Was Unreal",
+          "url": "https://www.youtube.com/watch?v=h3OG5VgcxY0",
+          "channel": "Make Tech Future",
+          "views": 1209774,
+          "outlierScore": 16.2,
+          "baselineType": "channel-average",
+          "metricSource": "NexLev youtube_channel_outliers viewRatio, reported in competitors.md; visual record and title are in visual_measurements.json",
+          "evidenceFile": "research/channels/engineering-megaprojects/competitors.md",
+          "thumbnailEvidenceFile": "research/channels/engineering-megaprojects/packaging.md",
+          "measuredAt": "2026-09-24"
+        }
+      ],
+      "thumbnailAnatomy": {
+        "composition": "contrast-versus",
+        "subjectFraming": "real or realistic site image; the unusual intervention and its consequence read together",
+        "subjectScale": "large enough to identify at phone size",
+        "textWordCountMax": 4,
+        "textPlacement": "lower banner; optional red number box beside a short white or black result claim",
+        "colourContrast": "red, cream and charcoal with one directional red arrow",
+        "focalObject": "the intervention at the real site",
+        "emotionStakesCue": "an odd action produces a measurable, surprising result",
+        "backgroundTreatment": "authentic location; before/after only when both states are evidenced"
+      },
+      "titleFormula": {
+        "id": "odd-action-unexpected-result",
+        "structure": "[Engineers/person] [odd action] [object] — What Happened To [result] Was [unexpected outcome]",
+        "maxCharacters": 100,
+        "powerWords": ["buried", "what happened", "unreal"],
+        "curiosityGap": "name the unusual intervention and hold back its verified consequence",
+        "numberUsage": "one number only when the script supports its scope and source"
+      },
+      "adaptationLimits": ["Use the episode's locked hero stills; never reuse the competitor thumbnail.", "Do not claim a result that the evidence does not establish."]
+    },
+    {
+      "id": "constrained-choice-paradox",
+      "sourceVideos": [
+        {
+          "videoId": "5jDETzXYhpk",
+          "title": "Dubai Can't Fix the Burj Khalifa — And It Can't Tear It Down Either",
+          "url": "https://www.youtube.com/watch?v=5jDETzXYhpk",
+          "channel": "City Files",
+          "views": 923832,
+          "outlierScore": 59.4,
+          "baselineType": "channel-average",
+          "metricSource": "NexLev youtube_channel_outliers viewRatio, reported in competitors.md; collaboration is noted in that source",
+          "evidenceFile": "research/channels/engineering-megaprojects/competitors.md",
+          "thumbnailEvidenceFile": "research/channels/engineering-megaprojects/packaging.md",
+          "measuredAt": "2026-09-24"
+        }
+      ],
+      "thumbnailAnatomy": {
+        "composition": "text-led-curiosity",
+        "subjectFraming": "one landmark dominates the right side with a visible constraint cue attached to it",
+        "subjectScale": "large and unmistakable at phone size",
+        "textWordCountMax": 4,
+        "textPlacement": "left-side two-part claim in black and red blocks",
+        "colourContrast": "dark storm tones with warm highlights and high-contrast type",
+        "focalObject": "the landmark and the object that blocks its repair or removal",
+        "emotionStakesCue": "two credible options are both constrained",
+        "backgroundTreatment": "dark, dramatic site context; keep the landmark recognizable"
+      },
+      "titleFormula": {
+        "id": "cannot-fix-cannot-remove",
+        "structure": "[Place] Can't [fix/repair] [landmark] — And It Can't [remove/replace] It Either",
+        "maxCharacters": 100,
+        "powerWords": ["can't fix", "can't remove", "either"],
+        "curiosityGap": "explain why both apparent solutions are blocked",
+        "numberUsage": "no number unless the source material gives the number a clear denominator"
+      },
+      "adaptationLimits": ["The competitor result includes a collaboration; do not treat its outlier score as a solo-channel forecast.", "Use a paradox only when both constraints are supported by current evidence."]
+    },
+    {
+      "id": "structure-stakes-warning",
+      "sourceVideos": [
+        {
+          "videoId": "PU4z-1l_Bu0",
+          "title": "China Built a Dam That Killed 170,000 People, Then Hid It for 30 Years",
+          "url": "https://www.youtube.com/watch?v=PU4z-1l_Bu0",
+          "channel": "Dennis Farley",
+          "views": 143447,
+          "outlierScore": 6.8,
+          "baselineType": "channel-average",
+          "metricSource": "Computed in competitors.md from listed views divided by the channel's mean views",
+          "evidenceFile": "research/channels/engineering-megaprojects/competitors.md",
+          "thumbnailEvidenceFile": "research/channels/engineering-megaprojects/packaging.md",
+          "measuredAt": "2026-09-24"
+        }
+      ],
+      "thumbnailAnatomy": {
+        "composition": "object-hero",
+        "subjectFraming": "one dramatic engineering structure state, framed as the clear hero object",
+        "subjectScale": "structure fills most of the frame",
+        "textWordCountMax": 4,
+        "textPlacement": "stacked warning copy on the left, with white and red emphasis",
+        "colourContrast": "storm-dark background with white and red warning text",
+        "focalObject": "the dam or spillway",
+        "emotionStakesCue": "credible physical danger or failure consequence",
+        "backgroundTreatment": "storm or flood treatment; any reconstruction must be visibly identified"
+      },
+      "titleFormula": {
+        "id": "structure-consequence-accountability",
+        "structure": "[Authority] Built [structure] That [verified consequence], Then [verified response] for [duration]",
+        "maxCharacters": 100,
+        "powerWords": ["built", "killed", "hid"],
+        "curiosityGap": "show the consequence and leave the documented response to explain",
+        "numberUsage": "human tolls, durations and costs require an explicit, sourced scope"
+      },
+      "adaptationLimits": ["Never use casualty, concealment or disaster language without claim-level evidence.", "Do not fabricate a historic failure image; use episode evidence or a labelled reconstruction."]
+    }
+  ]
+}

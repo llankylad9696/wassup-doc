@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
 import os from "node:os";
-import {defaultTestConcurrency, isSerialOnlyTest, testTimeoutMs} from "./lib/test_timeouts.mjs";
-import {globPathMatches} from "./lib/engine_tree.mjs";
+import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
+import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource} from "./lib/hardening_test_catalog.mjs";
+import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 
 
 function git(root, args) {
@@ -17,10 +19,7 @@ function git(root, args) {
 function normalize(relative) { return String(relative).replaceAll("\\", "/").replace(/^\.\//, ""); }
 
 export function affectedTestArguments(test) {
-  const name = path.posix.basename(normalize(test));
-  if (name === "test_execution_blueprint.mjs") return ["--temp-map-projection"];
-  if (name === "test_treatment_fixture_render.mjs") return ["--pixel-only", "--fast"];
-  return [];
+  return hardeningTestArguments(test);
 }
 
 export function repositoryStatus(root = process.cwd()) {
@@ -28,26 +27,7 @@ export function repositoryStatus(root = process.cwd()) {
 }
 
 function walkTests(root) {
-  const found = [];
-  const visit = relative => {
-    const directory = path.join(root, relative);
-    if (!fs.existsSync(directory)) return;
-    for (const entry of fs.readdirSync(directory, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
-      const child = normalize(path.join(relative, entry.name));
-      if (entry.isDirectory()) {
-        if (["node_modules", ".git", ".worktrees", "runtime", "releases"].includes(entry.name)) continue;
-        visit(child);
-      } else if (/^test_.*\.mjs$/i.test(entry.name) && (
-        child.startsWith("build/tools/")
-        || child.startsWith("engine/tests/")
-        || child.startsWith("engine-tests/")
-      )) {
-        found.push(child);
-      }
-    }
-  };
-  for (const base of ["build/tools", "engine/tests", "engine-tests"]) visit(base);
-  return found.sort((a, b) => a.localeCompare(b));
+  return discoverHardeningTests(root).map(normalize);
 }
 
 function localImports(source) {
@@ -91,6 +71,174 @@ function dependencyClosure(root, entry, cache = new Map()) {
   return visited;
 }
 
+const CACHE_FILE = "build/runtime/canonical_test_results.json";
+const TEST_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "build/tools/lib/test_timeouts.mjs", "build/tools/affected_tests.mjs", "build/tools/verify_project_hardening.mjs", "build/config/affected_tests.json", "package.json", "package-lock.json", "production/EXECUTION_MAP.json"];
+const identityMemo = new Map();
+const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const testChildEnvironment = () => Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1"}).filter(([key]) => !key.startsWith("TEST_PLAN_")));
+function stable(value) {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (!value || typeof value !== "object") return JSON.stringify(value);
+  return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stable(value[key])).join(",") + "}";
+}
+function addInputFiles(root, relative, output) {
+  const file = path.join(root, relative);
+  if (!fs.existsSync(file)) return;
+  const stat = fs.statSync(file);
+  if (stat.isFile()) { output.add(normalize(relative)); return; }
+  if (!stat.isDirectory()) return;
+  for (const entry of fs.readdirSync(file, {withFileTypes: true})) {
+    const child = path.posix.join(normalize(relative), entry.name);
+    if (entry.isDirectory()) addInputFiles(root, child, output);
+    else if (entry.isFile()) output.add(child);
+  }
+}
+
+export function canonicalTestInputIdentity(root, test, {candidateTreeHash = null} = {}) {
+  const relativeTest = normalize(test), command = hardeningTestCommand(relativeTest, `<ROOT>/${relativeTest}`).slice(1);
+  const memoKey = `${path.resolve(root)}\0${relativeTest}\0${stable(command)}\0${process.version}\0${process.platform}\0${process.arch}\0${candidateTreeHash || ""}`;
+  if (identityMemo.has(memoKey)) return identityMemo.get(memoKey);
+  const files = new Set([...dependencyClosure(root, relativeTest), ...TEST_HARNESS_INPUTS]);
+  for (const directory of ["build/config", "build/schemas", "build/contracts", "build/fixtures"]) addInputFiles(root, directory, files);
+  const literalPath = /["'`]((?:build|engine|engine-tests|production|plan|research|scripts|metadata|assets|videos|fonts)\/[^"'`]+)["'`]/g;
+  const pending = [...files].filter(file => /\.(?:mjs|cjs|js)$/i.test(file)), visited = new Set();
+  while (pending.length) {
+    const relative = pending.pop();
+    if (visited.has(relative)) continue;
+    visited.add(relative);
+    const file = path.join(root, relative);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(literalPath)) {
+      const target = normalize(match[1]);
+      if (!fs.existsSync(path.join(root, target)) || !fs.statSync(path.join(root, target)).isFile()) continue;
+      files.add(target);
+      if (/\.(?:mjs|cjs|js)$/i.test(target)) for (const nested of dependencyClosure(root, target)) pending.push(nested);
+    }
+  }
+  const fileHashes = [...files].filter(relative => fs.existsSync(path.join(root, relative)) && fs.statSync(path.join(root, relative)).isFile())
+    .sort((a, b) => a.localeCompare(b)).map(relative => ({path: relative, sha256: sha256(fs.readFileSync(path.join(root, relative)))}));
+  const sourceText = [...visited].map(relative => { try { return fs.readFileSync(path.join(root, relative), "utf8"); } catch { return ""; } }).join("\n");
+  const basename = path.posix.basename(relativeTest);
+  const live = /^test_live_.*\.mjs$/i.test(basename) || /^test_.*integration_live.*\.mjs$/i.test(basename);
+  const broadScan = /(?:git\s+(?:status|diff|ls-files)|readdirSync\s*\(\s*(?:ROOT|repoRoot|process\.cwd\s*\(\)))/i.test(sourceText);
+  const runtimeRead = /build[\\/]runtime|production[\\/]jobs|production[\\/]completed/i.test(sourceText);
+  const childProcessUse = /(?:node:child_process|child_process|\bspawn(?:Sync)?\s*\(|\bexecFile(?:Sync)?\s*\()/i.test(sourceText);
+  const mappedTest = (() => {
+    try { return JSON.parse(fs.readFileSync(path.join(root, "build/config/affected_tests.json"), "utf8")).mappings.some(row => row.tests?.map(normalize).includes(relativeTest)); }
+    catch { return true; }
+  })();
+  const cacheScope = live ? "none" : (broadScan || runtimeRead || childProcessUse || mappedTest) ? "candidate" : "input-closure";
+  const testEnv = Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1"})
+    .filter(([key]) => !key.startsWith("TEST_PLAN_"))
+    .sort(([a], [b]) => a.localeCompare(b)));
+  const environmentSha256 = sha256(stable(testEnv));
+  const runtime = {node: process.version, platform: process.platform, arch: process.arch, executable: process.execPath};
+  const inputClosureSha256 = sha256(stable(fileHashes));
+  const identityBasis = {test: relativeTest, command, inputClosureSha256, environmentSha256, runtime, cacheScope,
+    ...(cacheScope === "candidate" ? {candidateTreeHash} : {})};
+  const identity = {test: relativeTest, command, fileHashes, inputClosureSha256, environmentSha256, runtime, cacheScope, identitySha256: sha256(stable(identityBasis))};
+  identityMemo.set(memoKey, identity);
+  return identity;
+}
+
+function readTestCache(root) {
+  try { const value = JSON.parse(fs.readFileSync(path.join(root, CACHE_FILE), "utf8")); return value.schemaVersion === 1 && Array.isArray(value.records) ? value : {schemaVersion: 1, records: []}; }
+  catch { return {schemaVersion: 1, records: []}; }
+}
+function writeTestCache(root, cache) {
+  const file = path.join(root, CACHE_FILE), temp = `${file}.${process.pid}.tmp`;
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(temp, `${JSON.stringify(cache)}\n`, {flag: "w"});
+  fs.renameSync(temp, file);
+}
+export function getCanonicalTestCache(root, test, {candidateTreeHash = null, allowBaseline = false} = {}) {
+  if (!candidateTreeHash) return null;
+  const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash});
+  if (identity.cacheScope === "none") return null;
+  const records = readTestCache(root).records.filter(row => row.test === identity.test && row.identitySha256 === identity.identitySha256 && row.status === "passed" && row.sourceIsolation === true);
+  const current = records.find(row => row.sourceEngineTreeHash === candidateTreeHash);
+  if (current) return {...current, reused: "same-candidate"};
+  if (allowBaseline && identity.cacheScope === "input-closure") {
+    const baseline = records.find(row => row.trustedBaseline === true && row.inputClosureSha256 === identity.inputClosureSha256 && row.environmentSha256 === identity.environmentSha256);
+    if (baseline) return {...baseline, reused: "input-closure"};
+  }
+  return null;
+}
+function canonicalTestRecord(root, test, {candidateTreeHash, sourceCommit = null, status, outputSha256, durationMs = null, startedAt = null, endedAt = null, sourceIsolation = false} = {}) {
+  if (status !== "passed" || sourceIsolation !== true || !candidateTreeHash || !/^[a-f0-9]{64}$/i.test(String(outputSha256 || ""))) return null;
+  const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash});
+  if (identity.cacheScope === "none") return null;
+  return {schemaVersion: 1, test: identity.test, identitySha256: identity.identitySha256,
+    inputClosureSha256: identity.inputClosureSha256, environmentSha256: identity.environmentSha256, command: identity.command,
+    runtime: identity.runtime, fileHashes: identity.fileHashes, status, outputSha256, durationMs, startedAt, endedAt, sourceIsolation: true,
+    sourceEngineTreeHash: candidateTreeHash, sourceCommit, recordedAt: new Date().toISOString(), cacheScope: identity.cacheScope, trustedBaseline: false};
+}
+export function recordCanonicalTestResults(root, results = []) {
+  const records = results.map(row => canonicalTestRecord(root, row.test, row)).filter(Boolean);
+  if (!records.length) return [];
+  const cache = readTestCache(root);
+  for (const record of records) cache.records = [...cache.records.filter(row => row.identitySha256 !== record.identitySha256), record];
+  cache.records = cache.records.slice(-5000);
+  writeTestCache(root, cache);
+  return records;
+}
+export function recordCanonicalTestResult(root, test, options = {}) {
+  return recordCanonicalTestResults(root, [{test, ...options}])[0] || null;
+}
+export function seedCanonicalTestCache(root, previousEvidence) {
+  const plan = previousEvidence?.testPlan;
+  if (!plan || plan.schemaVersion !== 1 || !Array.isArray(plan.results) || !Array.isArray(plan.inputs) || !/^[a-f0-9]{64}$/i.test(String(plan.planSha256 || ""))) return 0;
+  const {planSha256, ...planBody} = plan;
+  if (sha256(stable(planBody)) !== planSha256) return 0;
+  const cache = readTestCache(root);
+  let added = 0;
+  const planInputs = new Map(plan.inputs.map(row => [row.path, row.sha256]));
+  for (const row of plan.results) {
+    if (row.status !== "passed" || row.sourceIsolation !== true || !row.inputIdentity || !row.outputSha256 || !row.resultSha256 || row.execution !== "executed") continue;
+    const identity = row.inputIdentity, fileHashes = (identity.inputPaths || []).map(inputPath => {
+      const inputHash = planInputs.get(inputPath);
+      if (!inputHash) throw new Error("trusted baseline test plan omits input " + inputPath + " for " + row.test);
+      return {path: inputPath, sha256: inputHash};
+    }).sort((a, b) => a.path.localeCompare(b.path));
+    if (sha256(stable(fileHashes)) !== identity.inputClosureSha256) throw new Error("trusted baseline test plan input closure hash mismatch for " + row.test);
+    const record = {schemaVersion: 1, test: row.test, identitySha256: identity.identitySha256,
+      inputClosureSha256: identity.inputClosureSha256, environmentSha256: identity.environmentSha256, command: identity.command,
+      runtime: identity.runtime, fileHashes, status: "passed", outputSha256: row.outputSha256,
+      durationMs: row.durationMs || null, sourceIsolation: true, sourceEngineTreeHash: previousEvidence.engineTreeHash,
+      sourceCommit: previousEvidence.sourceCommit, recordedAt: previousEvidence.generatedAt, cacheScope: identity.cacheScope, trustedBaseline: true,
+      baselineRelease: {engineTreeHash: previousEvidence.engineTreeHash, tagName: previousEvidence.tagName, planSha256: plan.planSha256, resultSha256: row.resultSha256}};
+    cache.records = [...cache.records.filter(existing => existing.identitySha256 !== record.identitySha256), record];
+    added += 1;
+  }
+  cache.records = cache.records.slice(-5000);
+  if (added) writeTestCache(root, cache);
+  return added;
+}
+export function canonicalTestEvidence(root, tests, {candidateTreeHash = null} = {}) {
+  const cache = readTestCache(root), results = [], inputFiles = new Map();
+  for (const test of tests) {
+    const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash});
+    const row = cache.records.find(value => value.test === identity.test && value.identitySha256 === identity.identitySha256 && value.status === "passed" && value.sourceIsolation === true);
+    if (!row) throw new Error(`canonical test evidence is missing a current isolated PASS for ${test}`);
+    const reusedResult = row.sourceEngineTreeHash === candidateTreeHash ? null : row.baselineRelease || null;
+    const resultSha256 = sha256(stable({test: identity.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
+      outputSha256: row.outputSha256, sourceIsolation: row.sourceIsolation, sourceEngineTreeHash: row.sourceEngineTreeHash, sourceCommit: row.sourceCommit}));
+    for (const file of identity.fileHashes) {
+      const prior = inputFiles.get(file.path);
+      if (prior && prior.sha256 !== file.sha256) throw new Error(`canonical test input changed while building evidence: ${file.path}`);
+      inputFiles.set(file.path, file);
+    }
+    const {fileHashes, ...compactIdentity} = identity;
+    compactIdentity.inputPaths = fileHashes.map(file => file.path);
+    results.push({test: identity.test, status: row.status, sourceIsolation: row.sourceIsolation, inputIdentity: compactIdentity, outputSha256: row.outputSha256,
+      durationMs: row.durationMs || null, startedAt: row.startedAt || null, endedAt: row.endedAt || null,
+      sourceEngineTreeHash: row.sourceEngineTreeHash, sourceCommit: row.sourceCommit,
+      execution: reusedResult ? "reused" : "executed", reusedResult, resultSha256});
+  }
+  return {results, inputs: [...inputFiles.values()].sort((a, b) => a.path.localeCompare(b.path))};
+}
+
 export function loadAffectedTestMap(root = process.cwd()) {
   const file = path.join(root, "build/config/affected_tests.json");
   const map = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -129,6 +277,56 @@ function changedFilesFromGit(root, base) {
   return [...names];
 }
 
+function changedPathsForPreship(root, base, head) {
+  return String(git(root, ["diff", "--name-only", "-z", `${base}`, `${head}`, "--", "build", "production", "src", "engine"]))
+    .split("\0").filter(Boolean).map(normalize);
+}
+
+function stageTestsForChangedEnginePaths(root, changedPaths) {
+  const stages = new Set([...changedPaths.join("\n").matchAll(/(?:^|[\/._-])S(\d{2})(?=$|[\/._-])/gmi)].map(match => Number(match[1])));
+  if (!stages.size) return [];
+  const found = [];
+  const visit = directory => {
+    if (!fs.existsSync(directory)) return;
+    for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) visit(file);
+      else if (entry.isFile() && entry.name.endsWith(".mjs")) {
+        const name = entry.name.toLowerCase();
+        const matches = stage => {
+          if ([...name.matchAll(/(?:^|[^a-z0-9])s(\d{2})(?=$|[^a-z0-9])/g)].some(match => Number(match[1]) === stage)) return true;
+          return [...name.matchAll(/s(\d{2})_s(\d{2})/g)].some(match => stage >= Math.min(Number(match[1]), Number(match[2])) && stage <= Math.max(Number(match[1]), Number(match[2])));
+        };
+        if ([...stages].some(matches)) found.push(normalize(path.relative(root, file)));
+      }
+    }
+  };
+  visit(path.join(root, "engine/tests"));
+  return found;
+}
+
+export function selectPreshipTests(root, {base = "HEAD", head = "HEAD"} = {}) {
+  const changedPaths = changedPathsForPreship(root, base, head);
+  const affected = selectAffectedTests(root, changedPaths).tests;
+  const critical = CRITICAL_TESTS.map(test => test.includes("/") ? normalize(test) : `build/tools/${test}`);
+  const stageTests = stageTestsForChangedEnginePaths(root, changedPaths);
+  const removedPaths = String(git(root, ["diff", "--name-only", "--diff-filter=DR", `${base}`, `${head}`]))
+    .split(/\r?\n/).filter(Boolean).map(normalize);
+  const pathTests = [];
+  if (removedPaths.length) {
+    for (const test of walkTests(root)) {
+      const source = fs.readFileSync(path.join(root, test), "utf8");
+      if (removedPaths.some(relative => source.includes(path.posix.basename(relative)))) pathTests.push(test);
+    }
+  }
+  const universal = [
+    "build/tools/test_execution_blueprint.mjs", "build/tools/test_architecture_regressions.mjs",
+    "build/tools/test_schema_check.mjs", "build/tools/test_failure_policy.mjs",
+  ];
+  return [...new Set([...affected, ...stageTests, ...critical, ...pathTests, ...universal])]
+    .filter(Boolean).sort((a, b) => a.localeCompare(b));
+}
+
 // Parallel pool for the real runner. The release ran its affected tests one at a time (64 tests, 6 minutes,
 // 2026-09-26); the pool runs them at defaultTestConcurrency with serial-only tests afterwards. Repository
 // mutation is checked for the whole batch; on a mutation the batch is re-run serially for exact attribution.
@@ -136,7 +334,7 @@ function runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure
   const before = status(root);
   const child = spawnSync(process.execPath, [fileURLToPathSafe(import.meta.url), "--pool-json", String(concurrency), ...(timeoutMs ? ["--timeout-ms", String(timeoutMs)] : []), "--", ...tests], {
     cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024,
-    env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
+    env: testChildEnvironment(),
   });
   let rows;
   try { rows = JSON.parse(String(child.stdout || "").trim().split(/\r?\n/).at(-1)); } catch { rows = null; }
@@ -154,28 +352,70 @@ async function poolMain(args) {
   const tests = args.slice(args.indexOf("--") + 1), root = process.cwd(), rows = new Array(tests.length);
   const runOne = index => new Promise(resolve => {
     const test = tests[index], chunks = [];
-    const child = spawn(process.execPath, [path.join(root, test), ...affectedTestArguments(test)], {cwd: root, env: process.env, windowsHide: true, shell: false});
+    const command = hardeningTestCommand(test, path.join(root, test));
+    const child = spawn(command[0], command.slice(1), {cwd: root, env: testChildEnvironment(), windowsHide: true, shell: false});
     const timer = setTimeout(() => child.kill(), timeoutArg || testTimeoutMs(test));
     child.stdout.on("data", chunk => chunks.push(chunk)); child.stderr.on("data", chunk => chunks.push(chunk));
-    child.on("close", code => { clearTimeout(timer); rows[index] = {test, status: code === 0 ? "passed" : "failed", exitCode: code, error: code === null ? "timed out or killed" : null, output: Buffer.concat(chunks).toString("utf8").slice(-6000)}; resolve(); });
+    child.on("close", code => { clearTimeout(timer); const output = Buffer.concat(chunks); rows[index] = {test, status: code === 0 ? "passed" : "failed", exitCode: code, error: code === null ? "timed out or killed" : null, outputSha256: sha256(output), output: output.toString("utf8").slice(-6000)}; resolve(); });
     child.on("error", error => { clearTimeout(timer); rows[index] = {test, status: "failed", exitCode: null, error: error.message, output: ""}; resolve(); });
   });
-  const parallel = tests.map((test, index) => index).filter(index => !isSerialOnlyTest(tests[index])), serial = tests.map((test, index) => index).filter(index => isSerialOnlyTest(tests[index]));
-  let next = 0;
-  await Promise.all(Array.from({length: Math.min(concurrency, parallel.length)}, async () => { while (next < parallel.length) await runOne(parallel[next++]); }));
-  for (const index of serial) await runOne(index);
+  const lanes = new Map();
+  for (let index = 0; index < tests.length; index += 1) {
+    const resource = hardeningTestResource(tests[index]), queue = lanes.get(resource) || [];
+    queue.push(index); lanes.set(resource, queue);
+  }
+  const runLane = async (queue, workers) => {
+    let next = 0;
+    await Promise.all(Array.from({length: Math.min(workers, queue.length)}, async () => {
+      while (next < queue.length) await runOne(queue[next++]);
+    }));
+  };
+  await Promise.all([...lanes.entries()].map(([resource, queue]) => runLane(queue, resource === "general" ? concurrency : 1)));
   console.log(JSON.stringify(rows));
 }
 
-export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null} = {}) {
+export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync, status = repositoryStatus, continueOnFailure = false, stdio = "inherit", concurrency = null, cache = true, allowBaselineCache = false} = {}) {
+  if (cache && run === spawnSync && tests.length && status(root) === "") {
+    let candidateTreeHash = process.env.TEST_PLAN_CANDIDATE_TREE_HASH || null;
+    try { candidateTreeHash ||= computeEngineTreeHash(root, "HEAD").hash; } catch { candidateTreeHash = null; }
+    if (candidateTreeHash) {
+      const hits = new Map(), fresh = [];
+      for (const test of tests) {
+        const hit = getCanonicalTestCache(root, test, {candidateTreeHash, allowBaseline: allowBaselineCache});
+        if (hit) hits.set(test, hit);
+        else fresh.push(test);
+      }
+      const freshResults = fresh.length
+        ? runAffectedTests(root, fresh, {timeoutMs, run, status, continueOnFailure: true, stdio: "pipe", concurrency, cache: false})
+        : [];
+      const freshByTest = new Map(freshResults.map(row => [row.test, row]));
+      const headResult = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+      const sourceCommit = headResult.status === 0 ? String(headResult.stdout || "").trim() : null;
+      const cacheResults = [];
+      for (const row of freshResults) {
+        const outputSha256 = row.outputSha256 || sha256(row.output || "");
+        if (row.status === "passed") cacheResults.push({test: row.test, candidateTreeHash, sourceCommit, status: row.status, outputSha256, sourceIsolation: true});
+      }
+      recordCanonicalTestResults(root, cacheResults);
+      const results = tests.map(test => {
+        const hit = hits.get(test);
+        if (hit) return {test, status: "passed", exitCode: 0, error: null, output: "", outputSha256: hit.outputSha256, reused: hit.reused, sourceIsolation: true};
+        return freshByTest.get(test);
+      });
+      const failed = results.find(row => row?.status !== "passed");
+      if (failed && !continueOnFailure) throw new Error(`affected test failed: ${failed?.test || "unknown"} (exit ${failed?.exitCode ?? "unknown"}${failed?.error ? `: ${failed.error}` : ""})`);
+      return results;
+    }
+  }
   const poolSize = concurrency ?? defaultTestConcurrency(os.cpus().length);
   if (run === spawnSync && poolSize > 1 && tests.length > 1) return runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency: poolSize});
   const results = [];
   for (const test of tests) {
     const before = status(root);
-    const result = run(process.execPath, [path.join(root, test), ...affectedTestArguments(test)], {
+    const command = hardeningTestCommand(test, path.join(root, test));
+    const result = run(command[0], command.slice(1), {
       cwd: root,
-      env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
+      env: testChildEnvironment(),
       stdio,
       windowsHide: true,
       shell: false,
@@ -186,12 +426,14 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
     const passed = !result.error && result.status === 0;
     const stdout = Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "");
     const stderr = Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "");
+    const combinedOutput = `${stdout}${stderr}`;
     const row = {
       test,
       status: passed ? "passed" : "failed",
       exitCode: Number.isInteger(result.status) ? result.status : null,
       error: result.error?.message || null,
-      output: `${stdout}${stderr}`.slice(-6000),
+      outputSha256: sha256(combinedOutput),
+      output: combinedOutput.slice(-6000),
     };
     if (!passed && !continueOnFailure) throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})`);
     results.push(row);
@@ -206,9 +448,16 @@ function main() {
   const explicit = [];
   for (let index = 0; index < args.length; index += 1) if (args[index] === "--file" && args[index + 1]) explicit.push(args[++index]);
   const base = value("--base");
+  const head = value("--head") || "HEAD";
   let changed = explicit.length ? explicit : changedFilesFromGit(root, base);
   if (args.includes("--all")) changed = walkTests(root);
-  const plan = selectAffectedTests(root, changed);
+  const tests = args.includes("--preship")
+    ? selectPreshipTests(root, {base: base || "HEAD", head})
+    : selectAffectedTests(root, changed).tests;
+  const plan = args.includes("--preship")
+    ? {changedFiles: changedPathsForPreship(root, base || "HEAD", head), tests, unmappedFiles: []}
+    : selectAffectedTests(root, changed);
+  plan.tests = tests;
   if (args.includes("--dry-run")) {
     console.log(JSON.stringify({status: "planned", ...plan}, null, 2));
     return;

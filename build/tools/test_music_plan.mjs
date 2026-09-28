@@ -16,7 +16,7 @@ const plan = {
   skillsInvoked: ["media-use", "premium-video-production"],
   motifBible: {primaryMotif: "Warm restrained percussion signals measured consumer scrutiny.", palette: ["felt piano", "soft marimba"]},
   cues: [{
-    id: "cue-01", mode: "suno-generated", beatIds: ["beat-01"], startSec: 0, endSec: 12,
+    id: "cue-01", mode: "suno-generated", beatIds: ["beat-01"], startSec: 0, endSec: 12, chapterId: "opening", chapterTurn: true, heroMoment: false,
     narrativeFunction: "Establish a measured investigative documentary opening.", emotionalArc: "calm curiosity to focused concern",
     intensity: {start: 2, peak: 4, end: 3}, motifId: "investigation", continuityGroup: "opening",
     transitionIn: "gentle fade", transitionOut: "soft resolve", narrationDensity: "medium",

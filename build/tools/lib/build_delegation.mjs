@@ -10,6 +10,14 @@ import {renameWithRetry} from "./files.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
 
 const STATE_RELATIVE = "build/runtime/build_delegation.json";
+export const BUILD_DELEGATION_SCHEMA_VERSION = 2;
+export const BUILD_DELEGATION_REQUIRED_FIELDS = Object.freeze([
+  "schemaVersion", "delegationId", "status", "authority", "authorizedBy", "approvals", "userStatement", "userStatementSha256",
+]);
+export const BUILD_DELEGATION_FIELD_MIGRATIONS = Object.freeze({
+  userStatement: {fromVersion: 1, migrate: migrateBuildDelegationRecord},
+  userStatementSha256: {fromVersion: 1, migrate: migrateBuildDelegationRecord},
+});
 export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
   "protected-engineering-repair",
   "protected-validation",
@@ -99,14 +107,37 @@ function withLock(root, fn) {
   }
 }
 
+export function migrateBuildDelegationRecord(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  if (raw.schemaVersion === 2) return raw;
+  if (raw.schemaVersion !== 1) throw new Error(`unsupported build delegation schema ${raw.schemaVersion}`);
+  if (typeof raw.userStatement === "string" && typeof raw.userStatementSha256 === "string")
+    return {...raw, schemaVersion: BUILD_DELEGATION_SCHEMA_VERSION, migration: {from: 1, to: 2, kind: "bound-user-statement"}};
+  // Schema 1 predates verbatim statement binding. Preserve its prior, explicit delegation
+  // identity and capabilities without inventing a statement; statement-gated transmission
+  // authorization remains unavailable for this migrated legacy record.
+  return {
+    ...raw,
+    schemaVersion: BUILD_DELEGATION_SCHEMA_VERSION,
+    userStatement: null,
+    userStatementSha256: null,
+    migration: {from: 1, to: 2, kind: "legacy-unbound-user-statement"},
+  };
+}
+
+export const BUILD_DELEGATION_SCHEMA_MIGRATIONS = Object.freeze({1: migrateBuildDelegationRecord});
+
 function validateState(raw) {
   if (!raw || typeof raw !== "object") throw new Error("build delegation state is malformed");
-  if (raw.schemaVersion !== 1) throw new Error(`unsupported build delegation schema ${raw.schemaVersion}`);
+  if (raw.schemaVersion !== BUILD_DELEGATION_SCHEMA_VERSION) throw new Error(`unsupported build delegation schema ${raw.schemaVersion}`);
   if (!raw.delegationId || raw.authorizedBy !== "user" || raw.authority !== "delegated-by-user")
     throw new Error("build delegation state lacks explicit user delegation provenance");
-  const statement = userStatementBinding(raw.userStatement);
-  if (raw.userStatementSha256 !== statement.userStatementSha256)
-    throw new Error("build delegation user statement hash does not match its verbatim text");
+  const legacyUnbound = raw.migration?.from === 1 && raw.migration?.to === 2 && raw.migration?.kind === "legacy-unbound-user-statement" && raw.userStatement === null && raw.userStatementSha256 === null;
+  if (!legacyUnbound) {
+    const statement = userStatementBinding(raw.userStatement);
+    if (raw.userStatementSha256 !== statement.userStatementSha256)
+      throw new Error("build delegation user statement hash does not match its verbatim text");
+  }
   if (!["active", "revoked", "expired"].includes(raw.status)) throw new Error("build delegation state has an invalid status");
   if (!Array.isArray(raw.approvals)) throw new Error("build delegation approvals must be an array");
   if (raw.capabilities !== undefined && !Array.isArray(raw.capabilities)) throw new Error("build delegation capabilities must be an array");
@@ -118,7 +149,7 @@ function validateState(raw) {
 function readRaw(root) {
   const file = stateFile(root);
   if (!fs.existsSync(file)) return null;
-  return validateState(JSON.parse(fs.readFileSync(file, "utf8")));
+  return validateState(migrateBuildDelegationRecord(JSON.parse(fs.readFileSync(file, "utf8"))));
 }
 
 function activeState(root) {
@@ -284,7 +315,7 @@ export function activateBuildDelegation({
     if (prior?.status === "active") throw new Error(`build delegation ${prior.delegationId} is already active`);
     const now = isoNow();
     const state = {
-      schemaVersion: 1,
+      schemaVersion: BUILD_DELEGATION_SCHEMA_VERSION,
       status: "active",
       authority: "delegated-by-user",
       authorizedBy,

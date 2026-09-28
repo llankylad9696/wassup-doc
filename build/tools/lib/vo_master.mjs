@@ -24,6 +24,7 @@ function voicePolicy(policy, voiceId) {
     mudCut: { ...base.mudCut, ...override.mudCut },
     presenceLift: { ...base.presenceLift, ...override.presenceLift },
     deEsser: { ...base.deEsser, ...override.deEsser },
+    breathAttenuation: { ...base.breathAttenuation, ...override.breathAttenuation },
     compressor: { ...base.compressor, ...override.compressor },
     clickReduction: { ...base.clickReduction, ...override.clickReduction },
     noiseReduction: { ...base.noiseReduction, ...override.noiseReduction },
@@ -42,7 +43,7 @@ export function buildVoMasterFilter({ policy = loadVoMasterPolicy(), voiceId = n
   const filters = voicePolicy(policy, voiceId);
   const highPassHz = filterNumber(filters.highPassHz, "highPassHz", { min: 50, max: 120 });
   const mud = filters.mudCut, presence = filters.presenceLift, deEsser = filters.deEsser;
-  const compressor = filters.compressor, limiter = filters.limiter;
+  const compressor = filters.compressor, limiter = filters.limiter, breath = filters.breathAttenuation;
   const maxReduction = filterNumber(compressor.maxGainReductionDb, "compressor.maxGainReductionDb", { min: 0, max: 8 });
   const thresholdDb = filterNumber(compressor.thresholdDb, "compressor.thresholdDb", { min: -24, max: -3 });
   const ratio = filterNumber(compressor.ratio, "compressor.ratio", { min: 1.5, max: 4 });
@@ -55,6 +56,13 @@ export function buildVoMasterFilter({ policy = loadVoMasterPolicy(), voiceId = n
     `equalizer=f=${filterNumber(presence.frequencyHz, "presenceLift.frequencyHz", { min: 3000, max: 5000 })}:t=q:w=${filterNumber(presence.q, "presenceLift.q", { min: 0.3, max: 3 })}:g=${filterNumber(presence.gainDb, "presenceLift.gainDb", { min: 0, max: 4 })}`,
     `deesser=i=${filterNumber(deEsser.intensity, "deEsser.intensity", { min: 0, max: 1 })}:m=${filterNumber(deEsser.max, "deEsser.max", { min: 0, max: 1 })}:f=${filterNumber(deEsser.frequency, "deEsser.frequency", { min: 0, max: 1 })}`
   ];
+  if (breath?.enabled) {
+    const thresholdDb = filterNumber(breath.thresholdDb, "breathAttenuation.thresholdDb", { min: -60, max: -24 });
+    const threshold = dbToLinear(thresholdDb).toFixed(6);
+    const ratio = filterNumber(breath.ratio, "breathAttenuation.ratio", { min: 1, max: 4 });
+    const rangeDb = filterNumber(breath.rangeDb, "breathAttenuation.rangeDb", { min: -9, max: 0 });
+    chain.push(`agate=threshold=${threshold}:ratio=${ratio}:attack=${filterNumber(breath.attackMs, "breathAttenuation.attackMs", { min: 5, max: 80 })}:release=${filterNumber(breath.releaseMs, "breathAttenuation.releaseMs", { min: 80, max: 500 })}:range=${dbToLinear(rangeDb).toFixed(6)}:makeup=1:mode=downward:link=average`);
+  }
   if (filters.clickReduction?.enabled) {
     chain.push(`adeclick=window=${filterNumber(filters.clickReduction.window, "clickReduction.window", { min: 10, max: 100 })}:overlap=${filterNumber(filters.clickReduction.overlap, "clickReduction.overlap", { min: 50, max: 95 })}:threshold=${filterNumber(filters.clickReduction.threshold, "clickReduction.threshold", { min: 1, max: 10 })}`);
   }

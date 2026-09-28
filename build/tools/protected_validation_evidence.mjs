@@ -125,6 +125,7 @@ export function createProtectedValidationEvidence({
   stressRequired,
   changedPaths = [],
   previousRelease = null,
+  testPlan = null,
   generatedAt = new Date().toISOString(),
 }) {
   const evidence = {
@@ -140,6 +141,7 @@ export function createProtectedValidationEvidence({
     stressRequired: Boolean(stressRequired),
     changedPaths: [...new Set(changedPaths)].sort((a, b) => a.localeCompare(b)),
     previousRelease,
+    ...(testPlan ? {testPlan} : {}),
   };
   evidence.suiteResultsHash = sha256(evidence.suites);
   validateProtectedValidationEvidence(evidence, {engineTreeHash});
@@ -179,6 +181,79 @@ export function validateProtectedValidationEvidence(evidence, {
     throw new Error("delegated validation evidence must declare whether stress validation was required");
   }
   if (evidence.suiteResultsHash !== sha256(evidence.suites)) throw new Error("delegated validation evidence suite-results hash is invalid");
+  if (evidence.testPlan != null) {
+    const plan = evidence.testPlan;
+    if (!plan || plan.schemaVersion !== 1 || plan.candidateEngineTreeHash !== evidence.engineTreeHash ||
+        !Array.isArray(plan.inputs) || !Array.isArray(plan.results) || !plan.suites || typeof plan.suites !== "object" ||
+        plan.stressRequired !== evidence.stressRequired || !SHA256.test(String(plan.planSha256 || ""))) {
+      throw new Error("canonical test plan is malformed or bound to a different engine tree");
+    }
+    const {planSha256, ...planBody} = plan;
+    if (sha256(planBody) !== planSha256) throw new Error("canonical test plan hash is invalid");
+    for (const name of ["targeted", "critical", "all", "stress"]) {
+      if (!Array.isArray(plan.suites[name]) || plan.suites[name].some(test => typeof test !== "string" || !test.endsWith(".mjs") || test.startsWith("/") ||
+          test.includes("\\") || test.split("/").some(part => !part || part === "." || part === ".."))) {
+        throw new Error("canonical test plan " + name + " suite inventory is malformed");
+      }
+      if (new Set(plan.suites[name]).size !== plan.suites[name].length) throw new Error("canonical test plan " + name + " suite contains duplicates");
+    }
+    if (!plan.suites.critical.length || !plan.suites.all.length ||
+        [...plan.suites.critical, ...plan.suites.stress].some(test => !plan.suites.all.includes(test))) {
+      throw new Error("canonical test plan does not preserve critical and stress coverage inside the all-suite inventory");
+    }
+    const inputByPath = new Map();
+    for (const row of plan.inputs) {
+      if (!row || typeof row.path !== "string" || row.path.startsWith("/") || row.path.split("/").some(part => !part || part === "." || part === "..") ||
+          !SHA256.test(String(row.sha256 || "")) || inputByPath.has(row.path)) throw new Error("canonical test plan input manifest is malformed");
+      inputByPath.set(row.path, row.sha256);
+    }
+    const expectedTests = new Set([...plan.suites.targeted, ...plan.suites.critical, ...plan.suites.all, ...(plan.stressRequired ? plan.suites.stress : [])]);
+    const seenTests = new Set();
+    for (const row of plan.results) {
+      if (!row || typeof row.test !== "string" || !expectedTests.has(row.test) || seenTests.has(row.test) || !["passed", "failed"].includes(row.status) ||
+          row.sourceIsolation !== true || !SHA256.test(String(row.outputSha256 || "")) || !SHA256.test(String(row.resultSha256 || "")) ||
+          !row.inputIdentity || !["executed", "reused"].includes(row.execution) || !SHA1.test(String(row.sourceCommit || "")) ||
+          !SHA256.test(String(row.sourceEngineTreeHash || ""))) throw new Error("canonical test plan result row is malformed or outside declared coverage");
+      const identity = row.inputIdentity;
+      if (!Array.isArray(identity.inputPaths) || new Set(identity.inputPaths).size !== identity.inputPaths.length ||
+          !SHA256.test(String(identity.inputClosureSha256 || "")) || !SHA256.test(String(identity.environmentSha256 || "")) ||
+          !SHA256.test(String(identity.identitySha256 || "")) || !Array.isArray(identity.command) ||
+          !identity.runtime || typeof identity.runtime.node !== "string" || typeof identity.runtime.platform !== "string" ||
+          typeof identity.runtime.arch !== "string" || typeof identity.runtime.executable !== "string" ||
+          !["input-closure", "candidate"].includes(identity.cacheScope)) throw new Error("canonical test plan input identity is malformed for " + row.test);
+      const closureRows = identity.inputPaths.map(inputPath => {
+        const inputHash = inputByPath.get(inputPath);
+        if (!inputHash) throw new Error("canonical test plan omits " + inputPath + ", an input to " + row.test);
+        return {path: inputPath, sha256: inputHash};
+      }).sort((a, b) => a.path.localeCompare(b.path));
+      if (sha256(closureRows) !== identity.inputClosureSha256) throw new Error("canonical test plan input closure hash is invalid for " + row.test);
+      const expectedIdentity = {
+        test: row.test,
+        command: identity.command,
+        inputClosureSha256: identity.inputClosureSha256,
+        environmentSha256: identity.environmentSha256,
+        runtime: identity.runtime,
+        cacheScope: identity.cacheScope,
+        ...(identity.cacheScope === "candidate" ? {candidateTreeHash: plan.candidateEngineTreeHash} : {}),
+      };
+      if (sha256(expectedIdentity) !== identity.identitySha256) throw new Error("canonical test plan identity hash is invalid for " + row.test);
+      const resultSha = sha256({test: row.test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
+        outputSha256: row.outputSha256, sourceIsolation: row.sourceIsolation, sourceEngineTreeHash: row.sourceEngineTreeHash, sourceCommit: row.sourceCommit});
+      if (resultSha !== row.resultSha256) throw new Error("canonical test plan result hash is invalid for " + row.test);
+      if (row.sourceEngineTreeHash === plan.candidateEngineTreeHash) {
+        if (row.execution !== "executed" || row.reusedResult != null) throw new Error("current-candidate test result has invalid reuse evidence for " + row.test);
+      } else if (row.execution !== "reused" || row.reusedResult?.engineTreeHash !== row.sourceEngineTreeHash ||
+          row.status !== "passed" ||
+          row.reusedResult?.resultSha256 !== row.resultSha256 || !SHA256.test(String(row.reusedResult?.planSha256 || "")) ||
+          !/^engine-release-[0-9a-f]{64}$/i.test(String(row.reusedResult?.tagName || ""))) {
+        throw new Error("reused test result is not bound to a prior annotated release for " + row.test);
+      }
+      seenTests.add(row.test);
+    }
+    if (seenTests.size !== expectedTests.size || [...expectedTests].some(test => !seenTests.has(test))) {
+      throw new Error("canonical test plan does not cover every declared test exactly once");
+    }
+  }
   if (!evidence.protectedFiles || typeof evidence.protectedFiles !== "object" || Array.isArray(evidence.protectedFiles)) throw new Error("delegated validation evidence must bind protected-file hashes");
   if (protectedFiles) {
     for (const [relative, expected] of Object.entries(protectedFiles)) {

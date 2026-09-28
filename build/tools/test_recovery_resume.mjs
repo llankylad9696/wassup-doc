@@ -22,8 +22,8 @@ const done=(name,evidence=[])=>journal.history.push({stage:name,event:"completed
 const map={stages:[stage("S01","one",["a.json"]),stage("S02","two",["b.json"]),stage("S18","census",["build/storyboard/media_census.json"],{recoveryAuthoritativeCheckpoint:true,recoveryValidator:"media-census-current-v1"}),stage("S22","bridge",["build/storyboard/final.json","build/storyboard_lock.json","build/storyboard_compiled.json","build/media_geometry.json","build/render_input.json","build/data.mjs","build/snap_report.json"],{recoveryValidator:"aggregate-bridge-v1",script:"storyboard:bridge"})]};
 
 // Titanic Works Video 1 was already inside S06 when the execution boundary changed. Keep the
-// original thirty ordered journal rows and five-step S06 work-order DAG; only its supervisor
-// projection moves to P3/S06. These literal IDs are the already-issued production order IDs.
+// original thirty ordered journal rows and S06 step DAG; the supervisor projection moves to
+// P3/S06. S06 order IDs now bind each step's declared input closure as well as its map contract.
 {
   const canonicalMap = JSON.parse(fs.readFileSync(path.join(ROOT, "production/EXECUTION_MAP.json"), "utf8"));
   const video1Episode = "EP001", jobId = "titanic-works-video-1";
@@ -111,15 +111,12 @@ const map={stages:[stage("S01","one",["a.json"]),stage("S02","two",["b.json"]),s
   assert.deepEqual(journalHistory.map(event => event.stage), ["recovery-resume", "production-mode", "production-preflight", "episode-intake", "transcription"], "the fixture journal keeps S01-S05 terminal evidence in order");
   const workflow = s06.persistentSupervisor.workflow;
   assert.deepEqual(workflow.map(row => row.id), ["author-evidence-queries", "research-evidence", "research-live-evidence", "merge-verify-research-evidence", "author-script-evidence", "bind-script-authoring-identity", "validate-script-evidence"], "S06 workflow step identities and order are the declared set (W92 added live research + verified merge)");
-  assert.deepEqual(workflowWorkOrderPlan({episode: video1Episode, jobId, stage: "S06", workflow}).map(order => order.id), [
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-34396017fd17652c",
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-1707e7c77ce0d319",
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-4c3eb45f77256f44",
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-ba45f9672826cf65",
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-9e045408a9e4b632",
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-637fd22fe1ee6c3f",
-    "WO-EP001-S06-RUN_STAGE_WORKFLOW-f1a17a8897bc1f16",
-  ], "S06 work-order identities are byte-stable for the declared workflow (phase consolidation changes none; W92's live-research steps are new)");
+  const s06Plan = workflowWorkOrderPlan({root, episode: video1Episode, jobId, stage: "S06", workflow}),
+    s06PlanAgain = workflowWorkOrderPlan({root, episode: video1Episode, jobId, stage: "S06", workflow});
+  assert.deepEqual(s06Plan.map(order => order.id), s06PlanAgain.map(order => order.id),
+    "S06 order IDs remain deterministic for the same declared step and input closures");
+  assert(s06Plan.every(order => /^[a-f0-9]{64}$/.test(order.inputs.workflowInputIdentity?.identitySha256 || "")),
+    "every S06 work-order identity binds its exact step contract, declared inputs, and predecessor identity");
   const cursorStep = phasePosition(canonicalMap, resolved.firstRequired.id);
   assert.equal(cursorStep.stepId, "S06", "the cursor projection retains the legacy S06 step id");
   assert.equal(cursorStep.id, "P3", "the live S06 cursor resolves through its new P3 phase projection");

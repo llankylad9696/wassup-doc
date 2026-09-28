@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {spawn} from "node:child_process";
+import {fileURLToPath, pathToFileURL} from "node:url";
+import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
+import {acknowledgeAutopilotDrain, registerAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "autopilot-drain-"));
+const fixtureEpisode = `EP${String(Date.now()).slice(-3)}`;
+const write = (relative, value) => {
+  const file = path.join(root, ...relative.split("/"));
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, `${JSON.stringify(value)}\n`);
+};
+
+try {
+  const ship = fs.readFileSync(path.resolve("plan/tools/ship_release.sh"), "utf8");
+  assert.match(ship, /autopilot\.mjs" --stop --wait-ms/, "ship requests supervisor drain and bounded stop before channel sync");
+  assert.doesNotMatch(ship, /Get-CimInstance Win32_Process[\s\S]{0,300}Stop-Process -Id/, "ship no longer force-stops autopilot by command-line substring");
+
+  const supervisorRoot = path.join(root, "supervisor");
+  fs.mkdirSync(supervisorRoot, {recursive: true});
+  write("supervisor/build/runtime/autopilot_drain_request.json", {schemaVersion: 1, requestId: "fixture-drain", supervisorPid: process.pid});
+  let claimCalls = 0;
+  const supervisor = new AutopilotSupervisor({root: supervisorRoot, processId: process.pid, executor: {resolve() { claimCalls += 1; }}, reasoningAdapter: {}});
+  const drainResult = supervisor.run();
+  assert.equal(drainResult.status, "drain-requested", "a drain request stops the supervisor before it claims more work");
+  assert.equal(claimCalls, 0);
+
+  const boundaryRoot = path.join(root, "boundary");
+  fs.mkdirSync(boundaryRoot, {recursive: true});
+  registerAutopilotWatcher(boundaryRoot, process.pid);
+  write("boundary/build/runtime/autopilot_drain_request.json", {schemaVersion: 1, requestId: "active-stage", supervisorPid: process.pid});
+  write("boundary/build/stage_journal.json", {schemaVersion: 1, active: {run: {pid: process.pid, stage: "S12", episode: fixtureEpisode, runId: "run"}}});
+  assert.equal(acknowledgeAutopilotDrain(boundaryRoot, process.pid), null, "the supervisor cannot acknowledge while a stage owner is live");
+  write("boundary/build/stage_journal.json", {schemaVersion: 1, active: {}});
+  assert.equal(acknowledgeAutopilotDrain(boundaryRoot, process.pid)?.status, "drained", "the completed package boundary permits drain acknowledgement");
+
+  const guardedRoot = path.join(root, "guarded-stop");
+  fs.mkdirSync(guardedRoot, {recursive: true});
+  registerAutopilotWatcher(guardedRoot, process.pid);
+  write("guarded-stop/build/stage_journal.json", {schemaVersion: 1, active: {network: {pid: process.pid, stage: "S12", episode: fixtureEpisode, runId: "network-run"}}});
+  let unsafeStopCalls = 0;
+  assert.throws(() => stopAutopilot({root: guardedRoot, waitMs: 30, pollMs: 5, stopTree() { unsafeStopCalls += 1; return true; }}), /no stage owner was killed/);
+  assert.equal(unsafeStopCalls, 0, "a stage without a durable boundary is never force-stopped when drain times out");
+
+  const stopRoot = path.join(root, "stop");
+  fs.mkdirSync(stopRoot, {recursive: true});
+  const moduleUrl = pathToFileURL(fileURLToPath(new URL("./lib/autopilot_drain.mjs", import.meta.url))).href;
+  const grandchildFile = path.join(root, "grandchild.pid");
+  const childCode = `
+    import {spawn} from "node:child_process";
+    import {registerAutopilotWatcher,autopilotDrainRequested,acknowledgeAutopilotDrain} from ${JSON.stringify(moduleUrl)};
+    import fs from "node:fs";
+    const root=${JSON.stringify(stopRoot)}, pidFile=${JSON.stringify(grandchildFile)};
+    const grandchild=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"ignore",windowsHide:true,shell:false});
+    fs.writeFileSync(pidFile,String(grandchild.pid));
+    registerAutopilotWatcher(root);
+    setInterval(()=>{if(autopilotDrainRequested(root)){acknowledgeAutopilotDrain(root);}},20);
+  `;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", childCode], {stdio: "ignore", windowsHide: true, shell: false});
+  const readyUntil = Date.now() + 5000;
+  while ((!fs.existsSync(path.join(stopRoot, "build/runtime/autopilot_watch_owner.json")) || !fs.existsSync(grandchildFile)) && Date.now() < readyUntil)
+    await new Promise(resolve => setTimeout(resolve, 10));
+  assert.ok(fs.existsSync(grandchildFile), "fixture supervisor and descendant started");
+  const grandchildPid = Number(fs.readFileSync(grandchildFile, "utf8"));
+  let treeStopCalls = 0;
+  const result = stopAutopilot({root: stopRoot, waitMs: 5000, pollMs: 10, stopTree(pid) {
+    treeStopCalls += 1;
+    assert.equal(pid, child.pid, "stop targets the registered supervisor PID");
+    for (const target of [child.pid, grandchildPid]) { try { process.kill(target, "SIGTERM"); } catch {} }
+    return true;
+  }});
+  assert.equal(result.status, "stopped");
+  assert.equal(result.stageOwners.length, 0);
+  assert.equal(treeStopCalls, 1, "stop tears down the supervisor process tree only after drain acknowledgement");
+  await new Promise(resolve => child.once("exit", resolve));
+} finally {
+  fs.rmSync(root, {recursive: true, force: true});
+}
+
+console.log("autopilot drain: PASS (stop claiming, wait for package boundary, terminate descendants after drain)");

@@ -359,7 +359,7 @@ let s09PromptBytes = 0;
 // S27 acceptance is hash-bound, and mutation of any reviewed input prevents an acceptance stamp.
 {
   const root = tempRoot("creative-qa-hash-"); const episode = episodeId(746);
-  const inputFiles = ["build/semantic_qa_pass.json", `build/semantic_qa/${episode}/review_sheet.json`, "build/storyboard/final.json", `videos/${episode}/standards_audit.json`];
+  const inputFiles = ["build/semantic_qa_pass.json", `build/semantic_qa/${episode}/review_sheet.json`, "build/final_watchthrough_pass.json", "build/storyboard/final.json", `videos/${episode}/standards_audit.json`];
   for (const [index, relative] of inputFiles.entries()) write(root, relative, {fixture: index});
   const inputBindings = Object.fromEntries(inputFiles.map(relative => [relative, digest(fs.readFileSync(path.join(root, relative)))]));
   write(root, "build/creative_qa_verdict_draft.json", {schemaVersion: 1, episode, verdict: "accept", summary: "The current creative intent is coherent, visible in the bound frames, and supported by current review evidence.", issues: [], inputBindings});

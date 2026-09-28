@@ -35,6 +35,35 @@ export function requireMusicTaskGeneratedAt(task, requestId = null) {
   return generatedAt;
 }
 
+/** Read only explicitly named provider stems; ordinary output tracks remain candidates. */
+export function musicTaskStems(task = {}) {
+  const roots = [
+    task.stems, task.stemUrls, task.stem_urls, task.audioStems, task.audio_stems,
+    task.data?.stems, task.data?.stemUrls, task.data?.stem_urls, task.data?.audioStems, task.data?.audio_stems,
+  ].filter(value => value && typeof value === "object");
+  const records = [], seen = new Set();
+  const audioUrl = value => /^https?:\/\/.+\.(?:mp3|wav|m4a|aac|ogg|flac)(?:\?.*)?$/i.test(String(value || ""));
+  const add = (name, value, parent = {}) => {
+    if (Array.isArray(value)) { value.forEach((row, index) => add(`${name}-${index + 1}`, row, parent)); return; }
+    if (typeof value === "string") {
+      if (audioUrl(value) && !seen.has(value)) { seen.add(value); records.push({name: String(name || `stem-${records.length + 1}`), url: value, ...(parent.outputIndex !== undefined ? {outputIndex: Number(parent.outputIndex)} : {})}); }
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    const url = value.url || value.audioUrl || value.audio_url || value.fileUrl || value.file_url || value.downloadUrl || value.download_url;
+    if (audioUrl(url)) {
+      if (seen.has(url)) return;
+      seen.add(url);
+      const rawIndex = value.outputIndex ?? value.output_index ?? value.candidateIndex ?? value.candidate_index ?? parent.outputIndex;
+      records.push({name: String(value.name || value.role || value.type || value.stem || name || `stem-${records.length + 1}`), url, ...(rawIndex !== undefined ? {outputIndex: Number(rawIndex)} : {})});
+      return;
+    }
+    for (const [key, row] of Object.entries(value)) add(key, row, value);
+  };
+  roots.forEach((value, index) => add("stem", value, {rootIndex:index}));
+  return records.filter(row => row.name && Number.isFinite(row.outputIndex ?? 0));
+}
+
 export function createAi33MusicClient(root = process.cwd(), { client = null } = {}) {
   const transport = client || createAi33Client(root);
   return {
@@ -49,11 +78,13 @@ export function createAi33MusicClient(root = process.cwd(), { client = null } = 
       const created = await transport.postJson("/v1s/task/music-generation", body);
       const complete = await transport.poll(created, { timeoutMs });
       const requestId = complete.taskId || created.taskId || created.task_id || created.data?.taskId || created.data?.task_id || null;
-      const urls = transport.outputUrls(complete.task);
+      const stems = musicTaskStems(complete.task);
+      const stemUrls = new Set(stems.map(row => row.url));
+      const urls = transport.outputUrls(complete.task).filter(url => !stemUrls.has(url));
       if (!urls.length) throw new Ai33MusicProvenanceError("ai33-audio-missing", `AI33 music task ${requestId || "unknown"} completed without audio URL`, { requestId, task: complete.task });
       const model = musicTaskModel(complete.task);
       const generatedAt = musicTaskGeneratedAt(complete.task);
-      return { ...complete, requestId, model, generatedAt, urls };
+      return { ...complete, requestId, model, generatedAt, urls, stems };
     },
     async download(url, destination) {
       return transport.download(url, destination);

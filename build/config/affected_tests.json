@@ -197,7 +197,8 @@
       "tests": [
         "build/tools/test_build_delegation.mjs",
         "build/tools/test_engine_release_train.mjs",
-        "build/tools/test_rule_registry.mjs"
+        "build/tools/test_rule_registry.mjs",
+        "build/tools/test_runtime_record_migrations.mjs"
       ]
     },
     {
@@ -745,7 +746,9 @@
         "build/tools/test_w82_leases.mjs",
         "build/tools/test_work_orders.mjs",
         "build/tools/test_job_revision.mjs",
-        "build/tools/test_no_local_media_retention.mjs"
+        "build/tools/test_no_local_media_retention.mjs",
+        "build/tools/test_runtime_record_migrations.mjs",
+        "build/tools/test_autopilot_drain.mjs"
       ]
     },
     {
@@ -813,10 +816,32 @@
       "path": "build/tools/lib/work_orders.mjs",
       "tests": [
         "build/tools/test_work_orders.mjs",
+        "build/tools/test_runtime_record_migrations.mjs",
         "build/tools/test_autopilot_supervisor.mjs",
         "build/tools/test_stage_input_fingerprint.mjs",
         "build/tools/test_failure_policy.mjs",
         "build/tools/test_rule_registry.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/job_state.mjs",
+      "tests": [
+        "build/tools/test_runtime_record_migrations.mjs",
+        "build/tools/test_autopilot_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/autopilot_drain.mjs",
+      "tests": [
+        "build/tools/test_autopilot_drain.mjs",
+        "build/tools/test_autopilot_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/autopilot.mjs",
+      "tests": [
+        "build/tools/test_autopilot_drain.mjs",
+        "build/tools/test_autopilot_supervisor.mjs"
       ]
     },
     {
@@ -1573,6 +1598,135 @@
       ]
     },
     {
+      "path": "production/EXECUTION_MAP.json",
+      "tests": [
+        "build/tools/test_execution_blueprint.mjs"
+      ]
+    },
+    {
+      "path": "build/config/delivery_profiles.json",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs",
+        "build/tools/test_execution_blueprint.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/delivery_profiles.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/final_media_audit.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/final_watchthrough.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/final_watchthrough_extraction.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/episode_media_retention.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/audit_final_media.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/audit_final_watchthrough.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/llm_review_final_watchthrough.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/project_close.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs",
+        "build/tools/test_zero_touch_delivery.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/mix_final_audio.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs",
+        "build/tools/test_zero_touch_delivery.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/render_chapter.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs",
+        "build/tools/test_render_bridge.mjs",
+        "build/tools/test_hyperframes_catalog.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/render_fingerprint.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/delivery_integrity.mjs",
+      "tests": [
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/delivery_verify.mjs",
+      "tests": [
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/delivery_finalize.mjs",
+      "tests": [
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/config/engine_tree_policy.json",
+      "tests": [
+        "build/tools/test_w87_runtime_write_inventory.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/gate_integrity.mjs",
+      "tests": [
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_delivery_quality.mjs",
+      "tests": [
+        "build/tools/test_delivery_quality.mjs"
+      ]
+    },
+    {
       "path": "plan/tools/preship_check.sh",
       "tests": [
         "build/tools/test_preship_test_requirement.mjs"
@@ -2027,6 +2181,31 @@
       "path": "build/tools/test_gemini_live_client.mjs",
       "tests": [
         "build/tools/test_gemini_live_client.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/autopilot_supervisor.mjs",
+      "tests": [
+        "build/tools/test_autopilot_drain.mjs",
+        "build/tools/test_autopilot_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "plan/tools/ship_release.sh",
+      "tests": [
+        "build/tools/test_autopilot_drain.mjs"
+      ]
+    },
+    {
+      "path": "plan/tools/shadow_run.mjs",
+      "tests": [
+        "plan/tools/test_shadow_run.mjs"
+      ]
+    },
+    {
+      "path": "plan/tools/test_shadow_run.mjs",
+      "tests": [
+        "plan/tools/test_shadow_run.mjs"
       ]
     }
   ],

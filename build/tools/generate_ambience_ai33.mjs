@@ -56,6 +56,7 @@ const ROLES = Object.freeze({
   "aircraft-cabin": ["mechanical", "aircraft cabin hum", "steady", "distant"],
   "server-room-digital": ["digital", "server fan wash", "synthetic", "steady"],
   "space-room-tone": ["spatial", "filtered synthetic air", "filtered noise", "vast"],
+  "documentary-room-tone": ["quiet", "office room tone", "room", "neutral", "steady"],
   "ocean-deep-sea": ["deep", "deep ocean pressure", "aqueous", "vast"],
   river: ["aqueous", "river movement", "organic", "calm"],
   forest: ["organic", "forest air", "wide granular bed", "watchful"],
@@ -116,7 +117,7 @@ export function buildAmbiencePrompt({ role, durationSec, descriptors = null, son
 }
 
 function roleRows(plan = []) {
-  const rows = Array.isArray(plan) ? plan : plan.beds || plan.cues || [];
+  const rows = Array.isArray(plan) ? plan : [...(plan.beds || plan.cues || []), ...(plan.roomToneBedPlan ? [plan.roomToneBedPlan] : [])];
   const groups = new Map();
   for (const row of rows) {
     const role = text(row.role || row.ambienceRole).toLowerCase();
@@ -232,7 +233,7 @@ export async function generateAmbienceBeds({ root = process.cwd(), episode, plan
       for (const row of group.rows) beds.push({ ...row, role: group.role, file: path.relative(root, accepted.file).replaceAll("\\", "/"), fileSha256: accepted.sha256, source: "ai33-reviewed-generated", status: "selected-reviewed", provenance: accepted.provenance, review: { ...accepted.review, producerRunId, reviewerRunId } });
       roles.push({ role: group.role, source: "ai33-reviewed-generated", status: "selected", attempt: accepted.attempt, provenance: accepted.provenance });
     }
-    return { schemaVersion: 1, episode: String(episode).toUpperCase(), producerRunId, reviewerRunId, generatedAt: now(), roles, beds, transientFiles: generatedFiles.map(file => ({ path: path.relative(root, file).replaceAll("\\", "/"), sha256: sha256File(file), lifetime: "transient-candidate" })), generationAttempts: attempts, maxGenerationsPerRole: maxPerRole, maxGenerationsPerEpisode: maxEpisode };
+    return { schemaVersion: 1, episode: String(episode).toUpperCase(), producerRunId, reviewerRunId, generatedAt: now(), roomToneBed: beds.some(row => row.roomTone === true && row.status !== "intentional-silence" && Boolean(row.file)), roles, beds, transientFiles: generatedFiles.map(file => ({ path: path.relative(root, file).replaceAll("\\", "/"), sha256: sha256File(file), lifetime: "transient-candidate" })), generationAttempts: attempts, maxGenerationsPerRole: maxPerRole, maxGenerationsPerEpisode: maxEpisode };
   } catch (error) {
     for (const file of generatedFiles) fs.rmSync(file, { force: true });
     throw error;

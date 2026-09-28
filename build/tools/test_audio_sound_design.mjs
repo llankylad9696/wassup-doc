@@ -16,7 +16,7 @@ const bed = planAmbienceBed({ id: "scene-a", startSec: 0, durationSec: 4, locati
 assert.equal(bed.role, "river");
 assert.deepEqual(bed.sourceChain, ["ai33-reviewed-generated", "approved-channel-kit", "installed-dependency-pixabay", "openverse-audio-cc0-pdm", "freesound-cc0"]);
 assert(bed.levelDb >= -32 && bed.levelDb <= -28);
-assert.equal(planAmbienceBeds([{ id: "a", durationSec: 2 }, { id: "b", durationSec: 2 }]).beds.length, 2);
+const plannedAmbience=planAmbienceBeds([{ id: "a", startSec: 0, durationSec: 2 }, { id: "b", startSec: 2, durationSec: 2 }]);assert.equal(plannedAmbience.beds.length, 2);assert.equal(plannedAmbience.roomToneBedPlan.roomTone,true);assert.equal(plannedAmbience.roomToneBedPlan.startSec,0);assert.equal(plannedAmbience.roomToneBedPlan.endSec,4);
 
 let requested;
 const openverse = await searchOpenverseAudio("deep sea", {

@@ -2,30 +2,78 @@
 // The release's affected-tests phase runs as a parallel pool (it ran one test at a time: 64 tests, 6 minutes,
 // 2026-09-26). Results keep order, failures are reported (or thrown), serial-only tests run after the pool.
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {runAffectedTests} from "./affected_tests.mjs";
+import {canonicalTestEvidence, canonicalTestInputIdentity, getCanonicalTestCache, recordCanonicalTestResult, runAffectedTests, seedCanonicalTestCache} from "./affected_tests.mjs";
+import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource} from "./lib/hardening_test_catalog.mjs";
 import {isSerialOnlyTest, testTimeoutMs} from "./lib/test_timeouts.mjs";
+import {createProtectedValidationEvidence, stableStringify, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 
 assert.equal(isSerialOnlyTest("engine/tests/test_pipeline_e2e_fixture.mjs"), true, "the two-render fixture runs alone");
 assert.equal(testTimeoutMs("test_pipeline_e2e_fixture.mjs"), 360_000, "the fixture has a bounded six-minute timeout");
+assert.equal(hardeningTestResource("build/tools/test_engine_release_train.mjs"), "git-heavy");
+assert.equal(hardeningTestResource("engine/tests/test_pipeline_e2e_fixture.mjs"), "gpu");
+assert.deepEqual(hardeningTestCommand("build/tools/tests/control_plane_writer.test.mjs", "fixture").slice(1, 3), ["--test", "fixture"], "node:test entries use their canonical runner invocation");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "affected-pool-"));
 const write = (relative, body) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, body); };
 try {
+  const identityTest = "build/tools/test_identity.mjs", baselineTree = "1".repeat(64), candidateTree = "2".repeat(64), sourceCommit = "a".repeat(40);
+  write("build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: []}));
+  write("build/tools/dependency.mjs", "export const value = 1;\n");
+  write(identityTest, "import {value} from './dependency.mjs'; console.log(value);\n");
+  const identity = canonicalTestInputIdentity(root, identityTest, {candidateTreeHash: baselineTree});
+  assert.equal(identity.cacheScope, "input-closure", "a closed, unmapped deterministic test is baseline-reusable");
+  recordCanonicalTestResult(root, identityTest, {candidateTreeHash: baselineTree, sourceCommit, status: "passed", outputSha256: "b".repeat(64), sourceIsolation: true});
+  const cacheEvidence = canonicalTestEvidence(root, [identityTest], {candidateTreeHash: baselineTree});
+  const testPlanBody = {schemaVersion: 1, candidateEngineTreeHash: baselineTree, stressRequired: false,
+    suites: {targeted: [identityTest], critical: [identityTest], all: [identityTest], stress: []},
+    inputs: cacheEvidence.inputs, results: cacheEvidence.results};
+  const testPlan = {...testPlanBody, planSha256: crypto.createHash("sha256").update(stableStringify(testPlanBody)).digest("hex")};
+  const suiteRows = ["critical", "all"].map(mode => ({mode, status: "passed", failed: 0, outputSha256: "c".repeat(64), outputLineCount: 1}));
+  suiteRows.push({mode: "stress", status: "not-required", failed: 0});
+  const baselineEvidence = createProtectedValidationEvidence({sourceCommit, engineTreeHash: baselineTree, protectedFiles: {}, suites: suiteRows,
+    stressRequired: false, testPlan, generatedAt: "2026-09-27T00:00:00.000Z"});
+  baselineEvidence.tagName = "engine-release-" + baselineTree;
+  assert.equal(validateProtectedValidationEvidence(baselineEvidence, {engineTreeHash: baselineTree}), baselineEvidence, "canonical test plan validates against the candidate hash");
+  assert.equal(seedCanonicalTestCache(root, baselineEvidence), 1, "a validated result can seed the next candidate cache");
+  assert.equal(getCanonicalTestCache(root, identityTest, {candidateTreeHash: candidateTree, allowBaseline: true})?.reused, "input-closure",
+    "cross-release reuse requires matching test, dependency closure, runtime and environment identities");
+  const corruptEvidence = structuredClone(baselineEvidence);
+  corruptEvidence.testPlan.results[0].inputIdentity.inputClosureSha256 = "d".repeat(64);
+  const {planSha256: _discardedPlanHash, ...corruptPlanBody} = corruptEvidence.testPlan;
+  corruptEvidence.testPlan.planSha256 = crypto.createHash("sha256").update(stableStringify(corruptPlanBody)).digest("hex");
+  assert.throws(() => validateProtectedValidationEvidence(corruptEvidence, {engineTreeHash: baselineTree}), /input closure hash is invalid/,
+    "re-hashing a tampered plan cannot hide an incomplete or altered input proof");
+  write("build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: [{path: "build/tools/producer.mjs", tests: [identityTest]}]}));
+  const mappedTree = "5".repeat(64);
+  const mappedIdentity = canonicalTestInputIdentity(root, identityTest, {candidateTreeHash: mappedTree});
+  assert.equal(mappedIdentity.cacheScope, "candidate", "override-mapped tests bind their cache to the exact candidate tree");
+  recordCanonicalTestResult(root, identityTest, {candidateTreeHash: mappedTree, sourceCommit, status: "passed", outputSha256: "e".repeat(64), sourceIsolation: true});
+  assert.equal(getCanonicalTestCache(root, identityTest, {candidateTreeHash: "6".repeat(64), allowBaseline: true}), null,
+    "candidate-bound tests cannot inherit baseline passes");
+
   const log = path.join(root, "order.log").replaceAll("\\", "/");
-  const stamp = name => `import fs from "node:fs"; fs.appendFileSync(${JSON.stringify(log)}, ${JSON.stringify(name + ",")});`;
+  const stamp = (name, delay = 0) => `import fs from "node:fs"; const log=${JSON.stringify(log)}; fs.appendFileSync(log,${JSON.stringify(`start-${name}\n`)}); setTimeout(()=>fs.appendFileSync(log,${JSON.stringify(`end-${name}\n`)}),${delay});`;
   write("build/tools/test_ok_a.mjs", `${stamp("a")} setTimeout(() => {}, 300);`);
   write("build/tools/test_ok_b.mjs", `${stamp("b")} setTimeout(() => {}, 300);`);
   write("build/tools/test_fails.mjs", `${stamp("f")} console.error("boom"); process.exit(3);`);
-  write("build/tools/test_engine_release_train.mjs", `${stamp("serial")}`);
-  const tests = ["build/tools/test_engine_release_train.mjs", "build/tools/test_ok_a.mjs", "build/tools/test_fails.mjs", "build/tools/test_ok_b.mjs"];
+  write("build/tools/test_engine_release_train.mjs", `${stamp("git-heavy", 500)}`);
+  write("build/tools/test_treatment_fixture_render.mjs", `${stamp("gpu-a", 250)}`);
+  write("build/tools/test_pipeline_e2e_fixture.mjs", `${stamp("gpu-b", 250)}`);
+  const tests = ["build/tools/test_engine_release_train.mjs", "build/tools/test_ok_a.mjs", "build/tools/test_fails.mjs", "build/tools/test_ok_b.mjs", "build/tools/test_treatment_fixture_render.mjs", "build/tools/test_pipeline_e2e_fixture.mjs"];
   const rows = runAffectedTests(root, tests, {status: () => "", continueOnFailure: true, stdio: "pipe", concurrency: 3});
   assert.deepEqual(rows.map(row => row.test), tests, "results keep the requested order");
-  assert.deepEqual(rows.map(row => row.status), ["passed", "passed", "failed", "passed"], "each test's own outcome is reported");
+  assert.deepEqual(rows.map(row => row.status), ["passed", "passed", "failed", "passed", "passed", "passed"], "each test's own outcome is reported");
   assert.equal(rows[2].exitCode, 3); assert.match(rows[2].output, /boom/);
-  assert.equal(fs.readFileSync(log, "utf8").split(",").filter(Boolean).at(-1), "serial", "serial-only tests run after the parallel pool");
+  const events = fs.readFileSync(log, "utf8").trim().split(/\r?\n/);
+  assert(events.indexOf("start-git-heavy") < events.indexOf("end-gpu-a"), "Git-heavy fixture overlaps GPU lane");
+  assert(events.indexOf("start-gpu-a") < events.indexOf("end-git-heavy"), "GPU fixture overlaps Git-heavy lane");
+  assert(events.indexOf("end-gpu-a") < events.indexOf("start-gpu-b"), "GPU fixtures remain on one exclusive lane");
+  const nested = path.join(root, "build/tools/tests/control_plane_writer.test.mjs"); fs.mkdirSync(path.dirname(nested), {recursive: true}); fs.writeFileSync(nested, "import test from 'node:test'; test('fixture',()=>{});\n");
+  assert(discoverHardeningTests(root).includes("build/tools/tests/control_plane_writer.test.mjs"), "nested node:test files join the canonical all-suite inventory");
   assert.throws(() => runAffectedTests(root, tests, {status: () => "", continueOnFailure: false, stdio: "pipe", concurrency: 3}), /affected test failed: build\/tools\/test_fails\.mjs/);
-  console.log("test_affected_tests_pool: PASS (parallel pool, ordered results, failure reporting, serial-only tail)");
+  console.log("test_affected_tests_pool: PASS (shared inventory, ordered results, resource lanes, failure reporting)");
 } finally { fs.rmSync(root, {recursive: true, force: true}); }

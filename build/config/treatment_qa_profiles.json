@@ -41,6 +41,7 @@
         "The named place, route endpoints, or choropleth regions match the treatment parameters.",
         "The map canvas contains clearly rendered land, water, and road features rather than only overlays on a dark background.",
         "The route variant visibly grows its yellow route line from the 10% frame through the 50% and 90% frames.",
+        "Map title, place/endpoint labels, and attribution remain readable when the 1080p frame is downscaled to a 390px mobile viewport.",
         "The choropleth variant visibly shades the named countries with distinct region-fill colours.",
         "Local PMTiles extract boundaries have continuous land fill matching the Natural Earth layer at left and right edges.",
         "Every route label keeps at least 16 pixels of clearance from the route stroke at 10%, 50%, and 90%."

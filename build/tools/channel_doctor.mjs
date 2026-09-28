@@ -11,7 +11,7 @@ import {loadChannelStandards} from "./lib/channel_standards.mjs";
 import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
 import {probeDurationMs} from "./lib/media_duration.mjs";
 import {validateSotManifest} from "./lib/sot_phase_b.mjs";
-import {validateSpokenText} from "./lib/spoken_text.mjs";
+import {validateSpokenText, validatePronunciationLexicon} from "./lib/spoken_text.mjs";
 import {resolveClaudeCli} from "./lib/claude_local_client.mjs";
 import {validateCreativeAuthorPolicy} from "./lib/autopilot_supervisor.mjs";
 import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./lib/capability_lease.mjs";
@@ -266,6 +266,8 @@ function checkNarration(data) {
   const voiceValidation = validateAi33NarrationProfile(narration);
   if (!voiceValidation.ok)
     return fail("narration-profile", `Narration profile is invalid: ${voiceValidation.errors.join("; ")}.`, "Have the user select the AI33 voice, record its stable voiceId and selectionSource=user, use en-GB, and set the profile status to locked.");
+  const lexiconErrors=validatePronunciationLexicon(narration.pronunciationLexicon ?? []);
+  if (lexiconErrors.length) return fail("narration-profile", `Narration pronunciation lexicon is invalid: ${lexiconErrors.join("; ")}`, "Use unique term entries with a spoken pronunciation guide and optional ASR variants in the channel narration profile.");
   return pass("narration-profile", "Narration profile is locked with a voice id.");
 }
 

@@ -183,6 +183,29 @@ export function minimumComparisons(item = {}) {
   return item.tier === "logo-api" ? 2 : 4;
 }
 
+export function adaptiveSearchCoverage(candidates = [], {minimumCandidates = 4, expectedProviders = [], queryRoles = []} = {}) {
+  const unique = new Map();
+  for (const candidate of Array.isArray(candidates) ? candidates : []) {
+    const identity = String(candidate?.downloadUrl || candidate?.recordUrl || candidate?.id || "").trim();
+    if (identity && !unique.has(identity)) unique.set(identity, candidate);
+  }
+  const rows = [...unique.values()];
+  const providers = new Set(rows.map(candidate => String(candidate?.provider || "").trim()).filter(Boolean));
+  const roles = new Set(rows.map(candidate => String(candidate?.queryRole || "").trim()).filter(Boolean));
+  const providerFloor = Math.min(2, new Set((Array.isArray(expectedProviders) ? expectedProviders : []).map(String).filter(Boolean)).size || 1);
+  const roleFloor = Math.min(2, new Set((Array.isArray(queryRoles) ? queryRoles : []).map(String).filter(Boolean)).size || 1);
+  const candidateFloor = Math.max(1, Number(minimumCandidates) || 4);
+  return {
+    candidateCount: rows.length,
+    providerCount: providers.size,
+    queryRoleCount: roles.size,
+    candidateFloor,
+    providerFloor,
+    queryRoleFloor: roleFloor,
+    complete: rows.length >= candidateFloor && providers.size >= providerFloor && roles.size >= roleFloor,
+  };
+}
+
 export function requiredSearchRoles(item = {}) {
   return item.sourcingProfile === "documentary-evidence-first" ? DOCUMENTARY_SEARCH_ROLES : REQUIRED_SEARCH_ROLES;
 }

@@ -8,7 +8,8 @@ import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {runEngineRelease} from "./engine_release.mjs";
 import {discoverHardeningTests} from "./lib/hardening_test_catalog.mjs";
-import {affectedTestArguments, selectAffectedTests} from "./affected_tests.mjs";
+import {affectedTestArguments, recordCanonicalTestResults, selectAffectedTests} from "./affected_tests.mjs";
+import {CRITICAL_TESTS, STRESS_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, engineTreeEntries, isEngineOwnedPath, isRuntimeStatePath} from "./lib/engine_tree.mjs";
 import {ensureRuntimeIgnored, quiesceRuntimeState, statusEntries} from "./lib/channel_runtime_state.mjs";
 import {GATE_FILES, GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
@@ -52,6 +53,16 @@ function recordRun(executable, args, options) {
   assert.ok(String(options?.cwd || "").startsWith(tempRoot), `release validation escaped its temporary fixture root: ${options?.cwd}`);
   const result = spawnSync(executable, args, options);
   testsRun.push({executable, args, cwd: options?.cwd || null, exitCode: result.status, error: result.error?.message || null});
+  if (result.status === 0 && path.basename(String(args[0] || "")) === "verify_project_hardening.mjs") {
+    const root = options.cwd, mode = args.includes("--critical") ? "critical" : args.includes("--stress") ? "stress" : "all";
+    const candidateTreeHash = computeEngineTreeHash(root, "HEAD").hash, sourceCommit = git(root, "rev-parse", "HEAD");
+    const rows = planHardeningSuite(root, mode).map(name => {
+      const test = name.includes("/") ? name.replaceAll("\\", "/") : "build/tools/" + name;
+      return {test, candidateTreeHash, sourceCommit, status: "passed",
+        outputSha256: crypto.createHash("sha256").update(mode + ":" + test).digest("hex"), sourceIsolation: true};
+    });
+    recordCanonicalTestResults(root, rows);
+  }
   return result;
 }
 
@@ -93,6 +104,10 @@ function seedEngineRepo(root = engineRoot, {testPath = "build/tools/test_fixture
     if (fs.existsSync(path.join(root, relative))) continue;
     const fixture = /(^|\/)test_[^/]+\.mjs$/i.test(relative) ? "// fixture test stub\n" : "# fixture protected file\n";
     write(root, relative, fixture);
+  }
+  for (const relative of [...CRITICAL_TESTS, ...STRESS_TESTS]) {
+    const testPath = relative.includes("/") ? relative : "build/tools/" + relative;
+    if (!fs.existsSync(path.join(root, testPath))) write(root, testPath, "// canonical suite fixture test stub\n");
   }
   const hashes = hashGateFiles(root);
   write(root, "build/gate_manifest.json", JSON.stringify({pinnedBy: "user", files: Object.fromEntries(GATE_FILES.map(relative => [relative, hashes[relative]]))}, null, 2));

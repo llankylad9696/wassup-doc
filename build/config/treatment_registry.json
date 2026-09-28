@@ -873,11 +873,7 @@
       "qaProfile": "map-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": false,
-      "hold": {
-        "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
-        "since": "2026-09-23"
-      }
+      "enabledByDefault": true
     },
     {
       "id": "map-route",
@@ -974,11 +970,7 @@
       "qaProfile": "map-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": false,
-      "hold": {
-        "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
-        "since": "2026-09-23"
-      }
+      "enabledByDefault": true
     },
     {
       "id": "map-choropleth",

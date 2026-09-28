@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "defaultProfileId": "youtube-1080-sdr",
+  "profiles": {
+    "youtube-1080-sdr": {
+      "video": {
+        "codec": "h264",
+        "profile": "High",
+        "width": 1920,
+        "height": 1080,
+        "pixelFormat": "yuv420p",
+        "colorSpace": "bt709",
+        "colorPrimaries": "bt709",
+        "colorTransfer": "bt709",
+        "colorRange": "tv",
+        "frameRate": 30,
+        "bitRateKbps": 16000,
+        "maxRateKbps": 16000,
+        "bufferSizeKbps": 32000
+      },
+      "audio": {
+        "codec": "aac",
+        "profile": "LC",
+        "sampleRateHz": 48000,
+        "channels": 2,
+        "bitRateKbps": 320,
+        "bitRateToleranceKbps": 16
+      },
+      "quality": {
+        "maximumStreamStartDriftSeconds": 0.05,
+        "maximumAvDriftSeconds": 0.1,
+        "maximumBlackRunSeconds": 0.05,
+        "freezeDetectionThresholdDb": -50,
+        "freezeDetectionMinimumSeconds": 1,
+        "maximumFreezeRunSeconds": 1,
+        "frameCountTolerance": 1
+      },
+      "uploadMaster": {
+        "width": 2560,
+        "height": 1440,
+        "scaleFlags": "lanczos",
+        "videoBitRateKbps": 24000,
+        "audioMode": "copy"
+      }
+    }
+  }
+}

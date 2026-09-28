@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {FINAL_WATCHTHROUGH_DIRECTORY, FINAL_WATCHTHROUGH_PASS, atomicJson, finalWatchthroughSheetPath, validateFinalWatchthroughBundle, safeProjectFile, sha256File} from "./final_watchthrough.mjs";
 
 const MEDIA_EXTENSIONS = new Set([
   ".3g2", ".3gp", ".aac", ".aif", ".aiff", ".avi", ".avif", ".bmp", ".bin", ".caf", ".exr",
@@ -197,3 +198,122 @@ export function purgeTerminalEpisodeMedia({root = process.cwd()} = {}) {
   if (close?.status === "complete" && /^EP\d{3}$/i.test(close.episode || "")) episodes.add(String(close.episode).toUpperCase());
   return [...episodes].sort().map(episode => purgeEpisodeMedia({root: base, episode}));
 }
+
+
+export function episodeMediaPurgeReceiptPath(episode) {
+  return `build/runtime/episode-media-retention/${String(episode || "").toUpperCase()}.json`;
+}
+
+export function readEpisodeMediaPurgeReceipt({root = process.cwd(), episode} = {}) {
+  const relative = episodeMediaPurgeReceiptPath(episode), file = safeProjectFile(root, relative, "episode-media purge receipt");
+  if (!fs.existsSync(file)) return null;
+  if (!fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink()) throw new Error("episode-media purge receipt is not a regular project file");
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+function expectedPurgeArtifacts({root, episode, completion} = {}) {
+  const ep = String(episode || "").toUpperCase(), uploadRelative = `videos/${ep}/${ep}_UPLOAD_1440P.mp4`, upload = completion?.uploadMaster;
+  if (upload?.path !== uploadRelative || !/^[a-f0-9]{64}$/i.test(String(upload?.sha256 || ""))) throw new Error("S30 completion does not name the exact transient 1440p upload master");
+  const watchBinding = completion?.finalWatchthrough?.reviewSheet, expectedSheet = finalWatchthroughSheetPath(ep);
+  if (watchBinding?.path !== expectedSheet || !/^[a-f0-9]{64}$/i.test(String(watchBinding?.sha256 || ""))) throw new Error("S30 completion does not bind the current final-watch-through sheet");
+  const sheetFile = safeProjectFile(root, expectedSheet, "final watch-through sheet");
+  if (!fs.existsSync(sheetFile) || sha256File(sheetFile) !== watchBinding.sha256) throw new Error("final watch-through sheet changed after S29 completion");
+  const sheet = JSON.parse(fs.readFileSync(sheetFile, "utf8"));
+  if (sheet.episode !== ep || !Array.isArray(sheet.samples) || !sheet.samples.length) throw new Error("final watch-through sheet is not current for the S30 episode");
+  const frames = sheet.samples.flatMap(sample => (sample.frames || []).map(frame => ({path: frame.path, sha256: frame.sha256})));
+  if (!frames.length || frames.some(frame => typeof frame.path !== "string" || !frame.path.startsWith(`videos/${ep}/${FINAL_WATCHTHROUGH_DIRECTORY}/`) || !frame.path.endsWith(".png") || !/^[a-f0-9]{64}$/i.test(String(frame.sha256 || "")))) throw new Error("final watch-through sheet names an invalid transient frame");
+  const artifacts = [{path: uploadRelative, sha256: upload.sha256}, ...frames];
+  if (new Set(artifacts.map(row => row.path)).size !== artifacts.length) throw new Error("S30 transient-media purge list contains duplicate paths");
+  return {artifacts, sheet, sheetFile, sampleDirectory: `videos/${ep}/${FINAL_WATCHTHROUGH_DIRECTORY}`};
+}
+
+function inspectPurgeReceipt({root, episode, completion, receipt, deliveryCompleteSha256} = {}) {
+  const ep = String(episode || "").toUpperCase(), status = receipt?.status;
+  if (!/^EP\d{3}$/.test(ep) || completion?.episode !== ep || completion?.status !== "production-delivery-complete" ||
+      receipt?.schemaVersion !== 1 || receipt.episode !== ep || !["PURGING", "PURGED"].includes(status) ||
+      receipt.deliveryCompleteSha256 !== deliveryCompleteSha256) throw new Error("S30 purge receipt is not bound to the current delivery completion");
+  const expected = expectedPurgeArtifacts({root, episode: ep, completion}), actual = Array.isArray(receipt.artifacts) ? receipt.artifacts : [];
+  const normalized = rows => rows.map(row => `${row.path}\0${row.sha256}`).sort();
+  if (JSON.stringify(normalized(actual)) !== JSON.stringify(normalized(expected.artifacts))) throw new Error("S30 purge receipt does not exactly match the completion-bound upload master and sampled frames");
+  const expectedByName = new Map(expected.artifacts.filter(row => row.path.startsWith(`${expected.sampleDirectory}/`)).map(row => [path.basename(row.path), row]));
+  const sampleDirectory = safeProjectFile(root, expected.sampleDirectory, "final watch-through transient folder");
+  if (fs.existsSync(sampleDirectory)) {
+    const stat = fs.lstatSync(sampleDirectory);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("S30 final watch-through folder is not a regular directory");
+    const discovered = fs.readdirSync(sampleDirectory, {withFileTypes: true});
+    if (discovered.some(entry => !entry.isFile() || entry.isSymbolicLink() || !expectedByName.has(entry.name))) throw new Error("S30 final watch-through folder contains unexpected or non-file media");
+    if (status === "PURGED" && discovered.length) throw new Error("S30 purge receipt claims completion while transient frames remain");
+  } else if (status === "PURGING" && !fs.existsSync(path.dirname(sampleDirectory))) {
+    // A recursive external removal is never used; only accept a missing parent after a durable receipt.
+  }
+  for (const row of expected.artifacts) {
+    const file = safeProjectFile(root, row.path, "transient episode media");
+    if (!fs.existsSync(file)) {
+      if (status === "PURGED") continue;
+      continue; // PURGING records the exact pre-delete hashes and can resume a partial unlink.
+    }
+    if (status === "PURGED") throw new Error(`S30 purge receipt claims completion while transient media remains: ${row.path}`);
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.isSymbolicLink() || sha256File(file) !== row.sha256) throw new Error(`S30 transient episode media changed after purge intent: ${row.path}`);
+  }
+  if (status === "PURGED" && fs.existsSync(sampleDirectory)) throw new Error("S30 purge receipt claims completion while the sampled-frame folder remains");
+  return {...receipt, expectedArtifacts: expected.artifacts, sampleDirectory: expected.sampleDirectory,
+    purgedFrameHashes: Object.fromEntries(expected.artifacts.filter(row => row.path.startsWith(`${expected.sampleDirectory}/`)).map(row => [row.path, row.sha256]))};
+}
+
+export function validateEpisodeMediaPurgeReceipt({root = process.cwd(), episode, completion, receipt, deliveryCompleteSha256} = {}) {
+  return inspectPurgeReceipt({root, episode, completion, receipt, deliveryCompleteSha256});
+}
+
+export function purgeTransientEpisodeMedia({root = process.cwd(), episode, completion} = {}) {
+  const ep = String(episode || "").toUpperCase(), completionRelative = "build/delivery_complete.json";
+  if (!/^EP\d{3}$/.test(ep) || completion?.episode !== ep || completion?.status !== "production-delivery-complete") throw new Error("transient episode media purge requires a current delivery completion");
+  const completionFile = safeProjectFile(root, completionRelative, "delivery completion");
+  if (!fs.existsSync(completionFile) || JSON.parse(fs.readFileSync(completionFile, "utf8")).episode !== ep) throw new Error("S30 requires the persisted current S29 delivery completion");
+  const deliveryCompleteSha256 = sha256File(completionFile), receiptRelative = episodeMediaPurgeReceiptPath(ep), receiptFile = safeProjectFile(root, receiptRelative, "episode-media purge receipt");
+  let receipt = readEpisodeMediaPurgeReceipt({root, episode: ep});
+  if (receipt) {
+    receipt = inspectPurgeReceipt({root, episode: ep, completion, receipt, deliveryCompleteSha256});
+    if (receipt.status === "PURGED") return receipt;
+  } else {
+    const {artifacts, sampleDirectory} = expectedPurgeArtifacts({root, episode: ep, completion}), uploadRelative = `videos/${ep}/${ep}_UPLOAD_1440P.mp4`;
+    const mediaPassFile = safeProjectFile(root, "build/final_media_pass.json", "final media pass");
+    if (!fs.existsSync(mediaPassFile)) throw new Error("S30 cannot purge an upload master without its retained final-media evidence");
+    const mediaPass = JSON.parse(fs.readFileSync(mediaPassFile, "utf8"));
+    if (mediaPass.uploadMaster?.path !== uploadRelative || mediaPass.uploadMaster?.sha256 !== completion.uploadMaster.sha256) throw new Error("1440p upload master no longer matches the S29 final-media evidence");
+    const watchthrough = validateFinalWatchthroughBundle({root, episode: ep, finalSha256: completion.final?.sha256});
+    if (watchthrough.sheetRelative !== completion.finalWatchthrough.reviewSheet.path || watchthrough.sheetSha256 !== completion.finalWatchthrough.reviewSheet.sha256) throw new Error("final watch-through sheet is not the S29-bound review sheet");
+    for (const row of artifacts) {
+      const file = safeProjectFile(root, row.path, "transient episode media");
+      if (!fs.existsSync(file) || !fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink() || sha256File(file) !== row.sha256) throw new Error(`S30 transient episode media changed before purge: ${row.path}`);
+    }
+    const sampleDirectoryFile = safeProjectFile(root, sampleDirectory, "final watch-through transient folder");
+    if (!fs.existsSync(sampleDirectoryFile) || !fs.lstatSync(sampleDirectoryFile).isDirectory() || fs.lstatSync(sampleDirectoryFile).isSymbolicLink()) throw new Error("final watch-through transient folder is missing before S30 purge");
+    const expectedNames = new Set(artifacts.filter(row => row.path.startsWith(`${sampleDirectory}/`)).map(row => path.basename(row.path)));
+    const discovered = fs.readdirSync(sampleDirectoryFile, {withFileTypes: true});
+    if (discovered.length !== expectedNames.size || discovered.some(entry => !entry.isFile() || entry.isSymbolicLink() || !expectedNames.has(entry.name))) throw new Error("S30 final watch-through folder contains missing or unexpected media");
+    receipt = {schemaVersion: 1, episode: ep, status: "PURGING", deliveryCompleteSha256,
+      artifacts: artifacts.map(row => ({...row, bytes: fs.statSync(safeProjectFile(root, row.path)).size})),
+      sampleDirectory, intentRecordedAt: new Date().toISOString()};
+    atomicJson(root, receiptRelative, receipt);
+  }
+  receipt = inspectPurgeReceipt({root, episode: ep, completion, receipt, deliveryCompleteSha256});
+  if (receipt.status === "PURGED") return receipt;
+  for (const row of receipt.expectedArtifacts) {
+    const file = safeProjectFile(root, row.path, "transient episode media");
+    if (!fs.existsSync(file)) continue;
+    if (!fs.lstatSync(file).isFile() || fs.lstatSync(file).isSymbolicLink() || sha256File(file) !== row.sha256) throw new Error(`S30 transient episode media changed before resumed purge: ${row.path}`);
+    fs.rmSync(file, {force: false});
+    if (fs.existsSync(file)) throw new Error(`S30 could not purge transient episode media: ${row.path}`);
+  }
+  const sampleDirectory = safeProjectFile(root, receipt.sampleDirectory, "final watch-through transient folder");
+  if (fs.existsSync(sampleDirectory)) {
+    if (!fs.lstatSync(sampleDirectory).isDirectory() || fs.lstatSync(sampleDirectory).isSymbolicLink() || fs.readdirSync(sampleDirectory).length) throw new Error("S30 sampled-frame directory changed during purge");
+    fs.rmdirSync(sampleDirectory);
+  }
+  receipt = {...receipt, status: "PURGED", purgedAt: new Date().toISOString()};
+  delete receipt.expectedArtifacts; delete receipt.purgedFrameHashes;
+  atomicJson(root, receiptRelative, receipt);
+  return inspectPurgeReceipt({root, episode: ep, completion, receipt, deliveryCompleteSha256});
+}
+

@@ -259,6 +259,10 @@ try {
   assert.equal(check(report, "S09", "narration-profile").status, "FAIL", "unlocked narration voice fails before creative stages");
   assert.match(check(report, "S09", "narration-profile").fix, /status to locked/);
   write(f.channel, "build/config/narration_profile.json", {schemaVersion: 1, status: "locked", voiceId: "fixture-voice-01", selectionSource: "user", language: "en-GB"});
+  write(f.channel, "build/config/narration_profile.json", {schemaVersion: 1, status: "locked", voiceId: "fixture-voice-01", selectionSource: "user", language: "en-GB", pronunciationLexicon: [{term: "Mead", pronunciation: "meed"}, {term: "mead", pronunciation: "meed"}]});
+  report = run(f);
+  assert.equal(check(report, "S09", "narration-profile").status, "FAIL", "duplicate pronunciation terms are rejected in the profile");
+  write(f.channel, "build/config/narration_profile.json", {schemaVersion: 1, status: "locked", voiceId: "fixture-voice-01", selectionSource: "user", language: "en-GB", pronunciationLexicon: []});
 
   f.profile.channel_standards_file = "research/channels/missing/channel_standards.json";
   write(f.channel, "build/intelligence/channel_profile.json", f.profile);

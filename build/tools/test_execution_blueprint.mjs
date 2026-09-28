@@ -174,6 +174,32 @@ const s06 = map.stages.find(stage => stage.id === "S06");
 const s09 = map.stages.find(stage => stage.id === "S09");
 const s11 = map.stages.find(stage => stage.id === "S11");
 const s15 = map.stages.find(stage => stage.id === "S15");
+const s26 = map.stages.find(stage => stage.id === "S26");
+const s27 = map.stages.find(stage => stage.id === "S27");
+const s28 = map.stages.find(stage => stage.id === "S28");
+const s27Workflow = s27?.outerSupervisor?.workflow || [];
+const s28Workflow = s28?.outerSupervisor?.workflow || [];
+const s27StepIds = s27Workflow.map(step => step.id);
+if (s27?.next !== "S28" || s27StepIds.indexOf("return-through-guarded-assembly") < 0 ||
+    s27StepIds.indexOf("refresh-final-assembly-route") <= s27StepIds.indexOf("return-through-guarded-assembly") ||
+    s27StepIds.indexOf("extract-final-watchthrough-samples") <= s27StepIds.indexOf("refresh-final-assembly-route") ||
+    s27StepIds.indexOf("verify-final-watchthrough-review") <= s27StepIds.indexOf("extract-final-watchthrough-samples") ||
+    s27StepIds.indexOf("verify-final-creative-qa-verdict") <= s27StepIds.indexOf("verify-final-watchthrough-review")) {
+  fail.push("S27 must review per-beat frames, run guarded concat, refresh S26, review sampled assembled-final frames, and verify creative QA in that order");
+}
+if (s26?.transitions?.["semantic-review-required"] !== "S27" || s26?.transitions?.["fresh-final-pass"] !== "S28" ||
+    s28?.requires?.[0] !== "S26:fresh-final-pass" ||
+    JSON.stringify(s28Workflow.map(step => step.id)) !== JSON.stringify(["audit-final-file-and-create-upload-master", "verify-delivery-identities"]) ||
+    !s28?.evidence?.includes("videos/EP###/EP###_UPLOAD_1440P.mp4") || !s28?.evidence?.includes("build/final_media_pass.json") ||
+    !s28?.evidence?.includes("build/final_watchthrough_pass.json")) {
+  fail.push("S26-S28 delivery route must gate S28 on the fresh S25 summary and bind final-file QA plus the 1440p upload master");
+}
+const deliveryProfile = JSON.parse(read("build/config/delivery_profiles.json"));
+const defaultDelivery = deliveryProfile.profiles?.[deliveryProfile.defaultProfileId];
+if (deliveryProfile.defaultProfileId !== "youtube-1080-sdr" || defaultDelivery?.video?.width !== 1920 || defaultDelivery?.video?.height !== 1080 ||
+    defaultDelivery?.video?.frameRate !== 30 || defaultDelivery?.video?.bitRateKbps !== 16000 || defaultDelivery?.audio?.sampleRateHz !== 48000 ||
+    defaultDelivery?.audio?.bitRateKbps !== 320 || defaultDelivery?.uploadMaster?.width !== 2560 || defaultDelivery?.uploadMaster?.height !== 1440 ||
+    defaultDelivery?.uploadMaster?.videoBitRateKbps !== 24000) fail.push("approved delivery profile must remain 1080p/30 H.264 with the separate 1440p upload master");
 const s09PlanInputs = (s09?.persistentSupervisor?.workflow || s09?.outerSupervisor?.workflow || []).find(step => step.id === "author-media-plan")?.inputs || [];
 for (const input of [
   "scripts/EP###/beats.json",

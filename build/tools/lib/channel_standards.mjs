@@ -348,8 +348,14 @@ function family(row) { const text=(String(row.treatmentId||"")+" "+String(row.tr
 function className(row) { const text=(String(row.tier||"")+" "+String(row.productionClass||"")+" "+String(row.treatmentClass||"")).toLowerCase();return/archiv|historical/.test(text)?"archival":/stock/.test(text)?"stock":/generated|ai.image/.test(text)?"generated":/designed|motion.graphic|map|chart|diagram|object.3d/.test(text)?"designed":/evidence.card/.test(text)?"evidence":/sot|interview/.test(text)?"sot":""; }
 function sectionName(time,duration) { return time<30?"hook_0_30s":time<120?"build_30_120s":time>=duration-60?"final_60s":"body"; }
 
-export function evaluateVisualStandards({standards,plan={},storyboard={},reviewPass=null,phase="storyboard"}={}) {
-  const duration=Number(storyboard.durationSec||plan.durationSec||0),planned=phase==="plan",candidates=(plan.items||[]).filter(row=>row.lane==="visual-primary"&&(planned||["selected","generated-selected","designed-selected","owned-selected"].includes(row.outcome))),seenAllocations=new Set(),primary=candidates.filter(row=>{if(!planned)return true;const key=String(row.allocationId||row.beatId||`${row.timelineStartSec}:${row.timelineEndSec}`);if(seenAllocations.has(key))return false;seenAllocations.add(key);return true;}).sort((a,b)=>Number(a.timelineStartSec)-Number(b.timelineStartSec));
+export function evaluateVisualStandards({standards,plan={},storyboard={},reviewPass=null,phase="storyboard",beatsDoc={}}={}) {
+  const duration=Number(storyboard.durationSec||plan.durationSec||0),planned=phase==="plan",locked=phase==="lock";
+  const lockedRows=(storyboard.beats||[]).flatMap(beat=>{
+    const rows=Array.isArray(beat.segments)&&beat.segments.length?beat.segments.map(segment=>({...segment.media,beatId:beat.id,beat,segment})): [{...(beat.media||{}),beatId:beat.id,beat}];
+    return rows.filter(row=>row&&row.mediaType!="audio").map(row=>({lane:"visual-primary",outcome:"selected",...row,timelineStartSec:Number(row.timelineStartSec??row.segment?.timelineStartSec??row.beat?.timelineStartSec),timelineEndSec:Number(row.timelineEndSec??row.segment?.timelineEndSec??row.beat?.timelineEndSec)}));
+  }).sort((a,b)=>Number(a.timelineStartSec)-Number(b.timelineStartSec));
+  const candidates=locked?lockedRows:(plan.items||[]).filter(row=>row.lane==="visual-primary"&&(planned||["selected","generated-selected","designed-selected","owned-selected"].includes(row.outcome))),seenAllocations=new Set(),primary=candidates.filter(row=>{if(locked||!planned)return true;const key=String(row.allocationId||row.beatId||`${row.timelineStartSec}:${row.timelineEndSec}`);if(seenAllocations.has(key))return false;seenAllocations.add(key);return true;}).sort((a,b)=>Number(a.timelineStartSec)-Number(b.timelineStartSec));
+  const errors=[],warnings=[],metrics={},storyboardErrors=[];
   const observed={},keys=["hook_0_30s","build_30_120s","body","final_60s"];
   for(const key of keys){const start=key==="hook_0_30s"?0:key==="build_30_120s"?30:key==="final_60s"?Math.max(0,duration-60):120,end=key==="hook_0_30s"?Math.min(30,duration):key==="build_30_120s"?Math.min(120,duration):key==="final_60s"?duration:Math.max(120,duration-60),rows=primary.filter(row=>Number(row.timelineStartSec)>=start&&Number(row.timelineStartSec)<end);observed["visual.cutsPerMinute."+key]=rows.filter(row=>Number(row.timelineStartSec)>start+.05).length*60/Math.max(1,end-start);observed["visual.shotLengthSec."+key]=percentile(rows.map(row=>Number(row.timelineEndSec)-Number(row.timelineStartSec)),.5);}
   const classes=planned?[]:primary.map(className).filter(Boolean),counts=Object.fromEntries([...new Set(classes)].map(name=>[name,classes.filter(value=>value===name).length]));
@@ -361,25 +367,39 @@ export function evaluateVisualStandards({standards,plan={},storyboard={},reviewP
   for(const name of Object.keys(standards.metrics).filter(key=>key.startsWith("visual.familyShare."))){
     const type=name.slice("visual.familyShare.".length);observed[name]=planned?null:treatmentFamilies.filter(value=>value===type).length/familyDenominator;
   }
-  const beats=storyboard.beats||[],all=[...beats,...(storyboard.editorialScenes||[])],media=all.map(row=>row.media||row),families=media.map(family);
+  const beats=storyboard.beats||[],sceneRows=[...beats,...(storyboard.editorialScenes||[])],all=sceneRows.flatMap(scene=>{
+    const rows=Array.isArray(scene.segments)&&scene.segments.length?scene.segments.map(segment=>({...segment.media,segment})): [{...(scene.media||{})}];
+    return rows.filter(row=>row&&row.mediaType!=="audio").map(row=>({...scene,...row,id:scene.id,media:row,timelineStartSec:Number(row.timelineStartSec??row.segment?.timelineStartSec??scene.timelineStartSec),timelineEndSec:Number(row.timelineEndSec??row.segment?.timelineEndSec??scene.timelineEndSec)}));
+  }),media=all.map(row=>row.media),families=media.map(family);
   const reviewedBeats=new Map((reviewPass?.verdicts||[]).map(row=>[String(row.beat),row.verdict]));
-  let factual=0,covered=0,recon=0,labelled=0,charts=0,chartCited=0,maps=0,routeClaims=0,routeSupported=0,trackedClaims=0,trackedSupported=0,text=0,transitions=0,maxChartGap=0;
+  let factual=0,covered=0,recon=0,labelled=0,charts=0,chartCited=0,maps=0,routeClaims=0,routeSupported=0,trackedClaims=0,trackedSupported=0,text=0,transitions=sceneRows.filter(scene=>scene.transition&&!/cut/i.test(String(scene.transition.kind||scene.transition))).length,maxChartGap=0;
   for(let i=0;i<media.length;i++){
     const row=media[i],scene=all[i],sources=row.sourceIds||row.evidenceSources||scene.sourceIds||scene.evidenceSources||[],kind=families[i];
     if(row.text||row.onScreenText||row.titleCard)text++;
-    if(scene.transition&&!/cut/i.test(String(scene.transition.kind||scene.transition)))transitions++;
     if(scene.factual===true||scene.claimType==="factual"||scene.evidenceBearing){factual++;if(sources.length)covered++;}
     if(kind==="3d"){recon++;if(/illustrative reconstruction/i.test(String(row.label||row.reconstructionLabel||row.onScreenText||"")))labelled++;}
     if(kind==="chart"){
       charts++;
       const chartContext=row.chartContext||scene.chartContext||{};
       if((row.source||chartContext.source)&&(row.date||chartContext.date)&&(row.units||row.unit||chartContext.units)&&(row.definition||row.metricDefinition||chartContext.definition))chartCited++;
-      const changes=row.evidenceChanges||row.valueReveals||scene.evidenceChanges||[];
-      const sorted=[...changes].map(Number).filter(Number.isFinite).sort((a,b)=>a-b),duration=Number(scene.durationSec||row.durationSec||0);
-      if(duration>6){if(sorted.length){let previous=0;for(const at of sorted)maxChartGap=Math.max(maxChartGap,at-previous);maxChartGap=Math.max(maxChartGap,duration-sorted.at(-1));}else maxChartGap=Math.max(maxChartGap,duration);}
+      const changes=row.evidenceChanges||row.valueReveals||row.treatmentParams?.evidenceChanges||scene.evidenceChanges||[];
+      const sorted=[...changes].map(Number).sort((a,b)=>a-b),span=Number.isFinite(Number(row.timelineStartSec))&&Number.isFinite(Number(row.timelineEndSec))?Number(row.timelineEndSec)-Number(row.timelineStartSec):Number(scene.durationSec||row.durationSec||0);
+      if(changes.some(value=>!Number.isFinite(Number(value))||Number(value)<0||Number(value)>span))storyboardErrors.push(`${scene.id||row.beatId}: chart evidence changes must be finite offsets inside the locked hold`);
+      if(span>6){if(sorted.length){let previous=0;for(const at of sorted)maxChartGap=Math.max(maxChartGap,at-previous);maxChartGap=Math.max(maxChartGap,span-sorted.at(-1));}else maxChartGap=Math.max(maxChartGap,span);}
     }
     const route=kind==="map"&&(scene.routeClaim===true||row.routeClaim===true||/route|distance|from .* to /i.test(String(scene.claim||row.claim||"")));
-    if(route){routeClaims++;if((row.origin&&row.destination&&row.direction&&row.labelsBound===true)||(scene.origin&&scene.destination&&scene.direction&&scene.labelsBound===true))routeSupported++;}
+    if(route){
+      routeClaims++;
+      const params=row.treatmentParams||row.params||scene.treatmentParams||scene.params||{};
+      const origin=row.origin||scene.origin||row.routeEndpoints?.origin||scene.routeEndpoints?.origin;
+      const destination=row.destination||scene.destination||row.routeEndpoints?.destination||scene.routeEndpoints?.destination;
+      const boundRoute=row.treatmentId==="map-route"&&Array.isArray(params.coordinates)&&params.coordinates.length>=2&&
+        String(params.startLabel||"").trim().toLowerCase()===String(origin||"").trim().toLowerCase()&&
+        String(params.endLabel||"").trim().toLowerCase()===String(destination||"").trim().toLowerCase()&&
+        String(params.attribution||"").trim().length>0;
+      if(boundRoute||(origin&&destination&&row.direction&&row.labelsBound===true)||(origin&&destination&&scene.direction&&scene.labelsBound===true))routeSupported++;
+      else storyboardErrors.push(`${scene.id||row.beatId}: route claim must bind ordered origin and destination labels to a source-attributed map-route treatment`);
+    }
     const tracked=kind==="tracked-annotation"||scene.trackedClaim===true||row.trackedClaim===true;
     if(tracked){
       trackedClaims++;
@@ -403,11 +423,73 @@ export function evaluateVisualStandards({standards,plan={},storyboard={},reviewP
   observed["visual.transitionsPerMinute"]=duration?transitions*60/duration:null;
   observed["visual.musicChangesPerMinute"]=duration?(storyboard.audioAllocations||[]).filter(row=>row.kind==="music-change"||row.eventType==="music-change").length*60/duration:0;
   observed["visual.sfxPerMinute"]=duration?(storyboard.audioAllocations||[]).filter(row=>row.kind==="sfx"||row.eventType==="sfx").length*60/duration:0;
-  observed["visual.firstPlaceLocatorSec"]=maps?Number(beats.find(row=>family(row.media||row)==="map")?.timelineStartSec||0):null;
-  const errors=[],warnings=[],metrics={};
-  for(const [name,value] of Object.entries(observed)){const standard=standards.metrics[name];if(!standard)continue;if(phase==="plan"&&!/^visual\.(cutsPerMinute|shotLengthSec)\./.test(name))continue;if(phase==="lock"&&name==="visual.trackedAnnotationCoverage")continue;const row=result(name,value,standard);metrics[name]=row;if(["hard-fail","variation-fail"].includes(row.status)||(row.status==="missing"&&standard.hardness==="hard"))errors.push(name+": missing/outside hard or variation band");else if(["soft-warn","missing"].includes(row.status))warnings.push(name+": "+row.status);}
+  const namedPlaces=all.map((beat,index)=>({beat,index,media:beat.media||{},at:Number(beat.timelineStartSec||0)})).filter(row=>Boolean(String(row.beat.namedPlace||row.media.namedPlace||row.beat.placeClaim||row.media.placeClaim||"").trim()));
+  const locatorTimes=all.filter(row=>row.treatmentId==="map-locator"||row.catalogTreatmentId==="map-locator").map(row=>Number(row.timelineStartSec||0)).sort((a,b)=>a-b);
+  observed["visual.firstPlaceLocatorSec"]=namedPlaces.length?(locatorTimes.length?Math.max(0,locatorTimes[0]-namedPlaces[0].at):null):null;
+  for(const beat of beats){
+    const mediaRows=[beat.media,...(beat.segments||[]).map(segment=>segment.media)].filter(Boolean);
+    for(const row of mediaRows){
+      const start=Number(row.timelineStartSec??beat.timelineStartSec),end=Number(row.timelineEndSec??beat.timelineEndSec),span=end-start;
+      if((row.evidenceBearing===true||beat.evidenceBearing===true)&&row.mediaType==="image"&&span>6){
+        const changes=row.evidenceChanges||beat.evidenceChanges||[];
+        const sorted=[...changes].map(Number).sort((a,b)=>a-b);
+        let maxGap=sorted.length?Math.max(sorted[0],...sorted.slice(1).map((at,index)=>at-sorted[index]),span-sorted.at(-1)):span;
+        if(sorted.some(at=>!Number.isFinite(at)||at<0||at>span)||maxGap>6)storyboardErrors.push(`${beat.id}: static evidence must refresh at least every 6 seconds within its locked hold`);
+      }
+    }
+  }
+  if(locked)for(const row of primary){
+    const span=Number(row.timelineEndSec)-Number(row.timelineStartSec),key=sectionName(Number(row.timelineStartSec),duration),band=standards.metrics[`visual.shotLengthSec.${key}`]?.hardGate;
+    if(band&&(!Number.isFinite(span)||span<Number(band.floor)||span>Number(band.ceiling)))storyboardErrors.push(`${row.beatId||row.id}: locked shot length ${Number.isFinite(span)?span.toFixed(2):"invalid"}s is outside the ${key} hard band ${band.floor}-${band.ceiling}s`);
+  }
+  const audioRows=storyboard.audioAllocations||[], audioById=new Map(audioRows.map(row=>[String(row.allocationId||row.id||""),row]).filter(([id])=>id));
+  const audioKind=row=>String(row?.kind||row?.eventType||row?.mediaType||row?.type||"").toLowerCase();
+  const audioAtSeam=(id,seamSec)=>{const row=audioById.get(String(id||""));if(!row||!/(?:sfx|accent|transition)/.test(audioKind(row)))return false;const start=Number(row.timelineStartSec??row.startSec),end=Number(row.timelineEndSec??row.endSec);return Number.isFinite(start)&&Number.isFinite(end)&&end>=seamSec-1.5&&start<=seamSec+1.5;};
+  const referencedAccents=new Set();
+  const canonicalBeats=Array.isArray(beatsDoc)?beatsDoc:(beatsDoc.beats||[]),canonicalMeta=metadata(beatsDoc),canonicalPayoffIds=new Set();
+  const addPayoffId=value=>{if(value!=null&&String(value).trim())canonicalPayoffIds.add(String(value));};
+  addPayoffId(canonicalMeta.firstMechanismPayoffBeatId||beatsDoc.firstMechanismPayoffBeatId);
+  for(const loop of canonicalMeta.openLoops||beatsDoc.openLoops||[])addPayoffId(loop.payoffBeatId||loop.closedAtBeatId);
+  for(const sourceBeat of canonicalBeats)if(sourceBeat.payoff===true||sourceBeat.payoffBeat===true||/^(?:payoff|mechanism-payoff|turn-payoff)$/i.test(String(sourceBeat.narrativeRole||sourceBeat.role||"")))addPayoffId(sourceBeat.id);
+  const canonicalPayoffsByStoryboardId=new Set();
+  for(const beat of beats){
+    if(!beat.scriptBeatId||!canonicalPayoffIds.has(String(beat.scriptBeatId)))continue;
+    canonicalPayoffsByStoryboardId.add(String(beat.id));
+    if(beat.payoffBeat!==true)storyboardErrors.push(`${beat.id}: canonical script payoff ${beat.scriptBeatId} must be explicitly marked payoffBeat:true`);
+  }
+  for(const id of canonicalPayoffIds)if(!beats.some(beat=>String(beat.scriptBeatId||"")===id))storyboardErrors.push(`canonical script payoff ${id} has no bound storyboard beat`);
+  for(let index=0;index<beats.length;index++){
+    const beat=beats[index],moment=beat.heroMoment&&typeof beat.heroMoment==="object"?beat.heroMoment:null,beatTime=Number(beat.timelineStartSec||0);
+    if(canonicalPayoffsByStoryboardId.has(String(beat.id))||beat.payoff===true||beat.payoffBeat===true||/^(?:payoff|mechanism-payoff|turn-payoff)$/i.test(String(beat.narrativeRole||beat.role||""))){
+      if(!moment||!String(moment.rationale||"").trim()||!String(moment.type||"").trim())storyboardErrors.push(`${beat.id}: each payoff beat needs an earned hero treatment and rationale`);
+      const accentId=moment?.audioAccentAllocationId;
+      if(!accentId||!audioAtSeam(accentId,beatTime))storyboardErrors.push(`${beat.id}: payoff hero needs a bound audio accent at its locked timeline`);
+      if(accentId)referencedAccents.add(String(accentId));
+    }
+    const transition=beat.transition;
+    const transitionId=typeof transition==="string"?transition:String(transition?.treatmentId||transition?.kind||beat.transitionTreatmentId||"");
+    if(transitionId&&!/^(?:hard-cut|cut|none)$/i.test(transitionId)){
+      const next=beats[index+1],seamSec=Number(beat.timelineEndSec);
+      const reason=String(transition?.reason||beat.transitionReason||beat.creativeIntent?.transitionReason||"");
+      if(reason.trim().length<20)storyboardErrors.push(`${beat.id}: authored transition needs a substantive reason for its exact seam`);
+      const supportId=transition?.audioSupportAllocationId||beat.audioSupportAllocationId;
+      if(!next||!Number.isFinite(seamSec)||Math.abs(seamSec-Number(next.timelineStartSec))>.05)storyboardErrors.push(`${beat.id}: transition must bind to an adjacent, gap-free outgoing beat`);
+      if(!supportId||!audioAtSeam(supportId,seamSec))storyboardErrors.push(`${beat.id}: authored transition needs a bound SFX/audio accent within 1.5 seconds of the seam`);
+      if(supportId)referencedAccents.add(String(supportId));
+    }
+  }
+  const opening=beats.filter(beat=>Number(beat.timelineStartSec)<30),hasColdHero=opening.some(beat=>beat.heroMoment&&typeof beat.heroMoment==="object"),hasColdMotion=opening.some(beat=>[beat.media,...(beat.segments||[]).map(row=>row.media)].filter(Boolean).some(row=>Boolean(row.motionTreatment&&!/^(?:hold|static|none)$/i.test(row.motionTreatment))||["map-locator","map-route","chart","object-3d","globe-corridor"].includes(row.treatmentId))),hasColdStakes=opening.some(beat=>{const reveal=beat.stakesReveal,ids=beat.media?.sourceIds||beat.media?.evidenceSources||beat.sourceIds||[];return reveal&&typeof reveal==="object"&&String(reveal.rationale||reveal.claim||"").trim().length>=12&&ids.includes(reveal.sourceId);});
+  if(phase==="lock"||phase==="storyboard"){
+    if(!hasColdHero)storyboardErrors.push("first 30 seconds need a hero visual with a documented type and rationale");
+    if(!hasColdMotion)storyboardErrors.push("first 30 seconds need at least one moving visual treatment");
+    if(!hasColdStakes)storyboardErrors.push("first 30 seconds need a sourced stakes reveal bound to the beat's source id");
+  }
+  for(const row of audioRows)if(/sfx/.test(audioKind(row))&&!referencedAccents.has(String(row.allocationId||row.id||"")))storyboardErrors.push(`${row.allocationId||row.id||"SFX cue"}: SFX must support an authored seam or payoff beat`);
+  if(namedPlaces.length&&locatorTimes.length&&locatorTimes[0]-namedPlaces[0].at>30)storyboardErrors.push("first named place locator must occur within 30 seconds of the first named place beat");
+  errors.push(...storyboardErrors);
+  for(const [name,value] of Object.entries(observed)){const standard=standards.metrics[name];if(!standard)continue;if(phase==="plan"&&!/^visual\.(cutsPerMinute|shotLengthSec)\./.test(name))continue;if(phase==="lock"&&name==="visual.trackedAnnotationCoverage")continue;if(name==="visual.firstPlaceLocatorSec"&&value===null&&!namedPlaces.length)continue;const row=result(name,value,standard);metrics[name]=row;if(["hard-fail","variation-fail"].includes(row.status)||(row.status==="missing"&&standard.hardness==="hard"))errors.push(name+": missing/outside hard or variation band");else if(["soft-warn","missing"].includes(row.status))warnings.push(name+": "+row.status);}
   const sectionRows=Object.fromEntries(keys.map(key=>[key,{cutsPerMinute:observed["visual.cutsPerMinute."+key],medianShotSec:observed["visual.shotLengthSec."+key],treatmentCounts:Object.fromEntries([...new Set(families)].map(value=>[value,families.filter((row,i)=>row===value&&sectionName(Number(all[i].timelineStartSec||0),duration)===key).length]))}]));
-  return{ok:!errors.length,errors,warnings,observed,metrics,sections:sectionRows,sourceClassMix:Object.fromEntries(Object.entries(counts).map(([name,value])=>[name,round(value/Math.max(1,classes.length))])),qualityBars:{factual,covered,recon,labelled,charts,chartCited,maps},variation:{visualOpener:families[0]||""}};
+  return{ok:!errors.length,errors,warnings,observed,metrics,sections:sectionRows,sourceClassMix:Object.fromEntries(Object.entries(counts).map(([name,value])=>[name,round(value/Math.max(1,classes.length))])),qualityBars:{factual,covered,recon,labelled,charts,chartCited,maps},variation:{visualOpener:families[0]||""},coldOpen:{hero:hasColdHero,movingTreatment:hasColdMotion,stakesReveal:hasColdStakes}};
 }
 
 function pastAudits(root,standards,episode,count) {
@@ -417,7 +499,7 @@ function pastAudits(root,standards,episode,count) {
 
 export function auditEpisodeStandards({root=process.cwd(),episode,standards,scriptText="",narrationText="",beatsDoc={},sourcesDoc={},title="",plan={},storyboard={},reviewPass=null,inputHashes={}}={}) {
   validateChannelStandards(standards);
-  const script=evaluateScriptStandards({standards,scriptText,narrationText,beatsDoc,sourcesDoc,title,deferMeasuredWpm:false}),visual=evaluateVisualStandards({standards,plan,storyboard,reviewPass});
+  const script=evaluateScriptStandards({standards,scriptText,narrationText,beatsDoc,sourcesDoc,title,deferMeasuredWpm:false}),visual=evaluateVisualStandards({standards,plan,storyboard,reviewPass,beatsDoc});
   const similarity=auditScriptSimilarity({root,episode,scriptText,structureFingerprint:script.structureFingerprint,standards}),prior=pastAudits(root,standards,episode,standards.variation.windowEpisodes-1);
   const variationNow={...script.variation,...visual.variation},variationErrors=[],variationRows={};
   for(const feature of standards.variation.features){const value=variationNow[feature]||"",limit=Number(standards.variationRequirements?.[feature]?.windowEpisodes||standards.variation.windowEpisodes),minimum=Number(standards.variationRequirements?.[feature]?.distinctWithinWindow||standards.variation.minimumDistinct),history=prior.slice(-Math.max(0,limit-1)).map(row=>row.variation?.[feature]).filter(Boolean),distinct=new Set([...history,value].filter(Boolean));if(!value)variationErrors.push(feature+": missing descriptor");if(value&&history.length>=minimum-1&&distinct.size<minimum)variationErrors.push(feature+": insufficient variation across rolling window");variationRows[feature]={value:value||null,previous:history,distinctCount:distinct.size,status:history.length?"checked":"warmup"};}

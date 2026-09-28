@@ -7,7 +7,7 @@ export const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync
 export function chapterFingerprint(root,chDir){
   root=path.resolve(root);chDir=path.resolve(chDir);const indexFile=path.join(chDir,"index.html"),inputFile=path.join(chDir,sliceBasename(resolveEpisodeMode(root).mode));
   if(!fs.existsSync(indexFile)||!fs.existsSync(inputFile))return null;
-  const html=fs.readFileSync(indexFile,"utf8"),pkgFile=path.join(root,"package.json"),refs=new Set([indexFile,inputFile,...(fs.existsSync(pkgFile)?[pkgFile]:[])]);
+  const html=fs.readFileSync(indexFile,"utf8"),pkgFile=path.join(root,"package.json"),deliveryProfile=path.join(root,"build/config/delivery_profiles.json"),refs=new Set([indexFile,inputFile,...(fs.existsSync(pkgFile)?[pkgFile]:[]),...(fs.existsSync(deliveryProfile)?[deliveryProfile]:[])]);
   // TRANSITIVE CSS (2026-08-06): the fingerprint only ever walked references made by index.html
   // itself. If a chapter ever links a stylesheet, everything that stylesheet references (a
   // background image, a font, an @import) was invisible -- change one of those and the fingerprint

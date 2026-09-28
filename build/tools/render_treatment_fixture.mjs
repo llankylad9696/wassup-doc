@@ -19,6 +19,7 @@ import { trackSubject } from "./lib/subject_tracking.mjs";
 import { FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
 import { resolveTurntableBrowser } from "./lib/model3d_turntable.mjs";
 import { resolveCreativeContract } from "./lib/creative_director.mjs";
+import { brandComponentAttributes, validateBrandComponentEvidence } from "../treatments/brand_components.mjs";
 import {
   loadTreatmentRegistry,
   loadTreatmentRenderer,
@@ -369,6 +370,7 @@ function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto
   for (const variant of ["split", "grid", "before-after", "ranked-strip"]) add("comparison", variant, { variant, items: variant === "split" || variant === "before-after" ? comparisonItems.slice(0, 2) : comparisonItems, highlightIndex: 1, currentIndex: 1 });
   for (const [variant, params] of Object.entries(diagramFixtures())) add("diagram", variant, params);
   const commonMap = { ...maps, attribution: maps.attribution || "© OpenStreetMap contributors, Protomaps" };
+  add("brand-components", "channel-tokens", {}, null, {componentFixture:true});
   add("map-locator", "default", { ...commonMap, title: "Where it happened", label: "Cape Town", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.48, -33.92], zoom: 9.1, bearing: 0, pitch: 0 }, regionRing: [[18.22,-34.12],[18.82,-34.12],[18.82,-33.67],[18.22,-33.67],[18.22,-34.12]] });
   add("map-route", "default", { ...commonMap, title: "Cape Town route", coordinates: [[18.05, -33.99], [18.42, -33.91], [18.92, -33.78]], startLabel: "Atlantic edge", endLabel: "Cape Flats", waypoints: [{ index: 1, label: "City Bowl" }], zoom: 9.1, pitch: 0, bearing: 0 });
   add("map-choropleth", "default", { ...commonMap, title: "Southern Africa values", regionsGeoJsonFile: maps.regionsGeoJsonFile, regionsGeoJsonSha256: maps.regionsGeoJsonSha256, regionIdProperty: "ADM0_A3", regions: [{ id: "ZAF", label: "South Africa", value: 72 }, { id: "LSO", label: "Lesotho", value: 41 }, { id: "ZWE", label: "Zimbabwe", value: 58 }, { id: "NAM", label: "Namibia", value: 49 }], legendTitle: "Fixture measure", sourceLine: "Source: Natural Earth 1:110m fixture", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.55, -33.88], zoom: 8.8, bearing: 0, pitch: 0 } });
@@ -394,9 +396,18 @@ function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto
     "comparison:split", `diagram:${Object.keys(diagramFixtures())[0]}`,
     "map-locator:default", "map-route:default", "map-choropleth:default", "globe-corridor:default",
     "object-3d:reveal", "object-3d:callouts", "tracked-annotation:ring", "tracked-annotation:spotlight",
-    "still-motion:parallax", "still-motion:legacy-baseline", "atmosphere:combined-effects",
+    "still-motion:parallax", "still-motion:legacy-baseline", "atmosphere:combined-effects", "brand-components:channel-tokens",
   ]);
   return cases.filter(row => fastVariants.has(`${row.treatmentId}:${row.variant}`));
+}
+
+function brandComponentFixture() {
+  const palette=LOOK.palette,display=LOOK.typography.display||"Arial",body=LOOK.typography.body||display;
+  const panel=palette.surface||palette.ink||"#132433",paper=palette.paper||palette.text||"#F8F4EA",signal=palette.signal||palette.accent||"#FFC53D";
+  const attrs=id=>brandComponentAttributes(id);
+  const html=`<div class="brand-fixture-grid"><div class="brand-fixture-card brand-title" ${attrs("title-card")}>AN ENGINEERING MYSTERY</div><div class="brand-fixture-card brand-source" ${attrs("source-card")}>Source: Public Works Archive · verified record</div><div class="brand-fixture-card brand-lower" ${attrs("lower-third")}><span data-role="main">Dr. Ada Example</span><span class="brand-lower-detail">Structural engineer · Cape Town</span></div><div class="brand-fixture-card brand-chapter" ${attrs("chapter-card")}>The Route That Changed Everything</div></div>`;
+  const css=`.brand-fixture-grid{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:32px;padding:80px 120px;background:#07111F}.brand-fixture-card{display:flex;align-items:center;min-width:0;padding:34px 42px;background:${panel};border-left:9px solid ${signal};color:${paper};box-shadow:0 12px 36px #0008;overflow-wrap:anywhere}.brand-title{font:800 64px/1.04 "${display}"}.brand-source{font:600 36px/1.2 "${body}"}.brand-lower{flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;font-family:"${body}"}.brand-lower [data-role="main"]{font:750 48px/1.05 "${display}"}.brand-lower-detail{font:500 34px/1.2 "${body}";color:${paper}}.brand-chapter{font:700 56px/1.1 "${display}"}`;
+  return {html,css,timeline:"",assets:[],qa:{expectText:["AN ENGINEERING MYSTERY","Source: Public Works Archive · verified record","Dr. Ada Example","The Route That Changed Everything"],expectElements:["brand-components"]}};
 }
 
 function legacyStillFragment(item, beat) {
@@ -422,7 +433,7 @@ export async function buildTreatmentFixtureComposition({fast = false} = {}) {
   const cases = makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto, {fast});
   const registry = loadTreatmentRegistry(ROOT);
   const loaded = new Map();
-  for (const id of [...new Set(cases.filter(item => !item.legacyBaseline).map(item => item.treatmentId))]) {
+  for (const id of [...new Set(cases.filter(item => !item.legacyBaseline && !item.componentFixture).map(item => item.treatmentId))]) {
     const treatment = registry.treatments.find(row => row.id === id);
     if (!treatment) throw new Error(`fixture: unregistered treatment ${id}`);
     loaded.set(id, await loadTreatmentRenderer(ROOT, treatment));
@@ -440,9 +451,11 @@ export async function buildTreatmentFixtureComposition({fast = false} = {}) {
     const renderParams = item.treatmentId === "tracked-annotation"
       ? { ...item.params, keyframes: item.params.keyframes.map(row => ({ ...row, t: Number(row.t) + start })) }
       : item.params;
-    let fragment = item.legacyBaseline
-      ? legacyStillFragment(item, beat)
-      : renderTreatmentFragment(loaded.get(item.treatmentId), { params: renderParams, look: LOOK, media: item.media, beat, canvas: CANVAS });
+    let fragment = item.componentFixture
+      ? brandComponentFixture()
+      : item.legacyBaseline
+        ? legacyStillFragment(item, beat)
+        : renderTreatmentFragment(loaded.get(item.treatmentId), { params: renderParams, look: LOOK, media: item.media, beat, canvas: CANVAS });
     fragment = stageFixtureFragmentAssets(`${item.treatmentId}-${item.variant}`, fragment);
     // Keep the tracked subject and its overlay in one treatment stacking
     // context. Hoisting the video above the section lets the later full-frame
@@ -632,8 +645,22 @@ async function collectDomEvidence(cases) {
           const mainBox = rectInfo(stat?.querySelector('[data-role="main"]'));
           const secondaryBox = rectInfo(stat?.querySelector('[data-role="secondary"]'));
           const mapRoot = root?.querySelector('[data-treatment^="map-"]');
+          const mapTextRows = [...(mapRoot?.querySelectorAll('[data-role="map-title"],[data-role="map-label"],[data-role="map-waypoint"],[data-role="map-attribution"]') || [])].map(node => ({ role: node.dataset.role, kind: node.dataset.kind || null, text: node.textContent?.trim() || "", visible: visible(node), fontSizePx: Number.parseFloat(getComputedStyle(node).fontSize) }));
+          const color = value => { const parts = String(value).match(/[\d.]+/g)?.map(Number) || []; return parts.length >= 3 ? [parts[0] / 255, parts[1] / 255, parts[2] / 255, parts.length > 3 ? parts[3] : 1] : null; };
+          const luminance = rgb => rgb.slice(0, 3).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4).reduce((sum, value, index) => sum + value * [.2126,.7152,.0722][index], 0);
+          const brandComponents = [...(root?.querySelectorAll('[data-brand-component-id]') || [])].map(node => {
+            const id=node.dataset.brandComponentId,target=id==="lower-third"?(node.querySelector('[data-role="main"]')||node):node;
+            const backgroundNode=id==="lower-third"?(node.querySelector('[data-role="content"]')||node):node;
+            const foreground=color(getComputedStyle(target).color),background=color(getComputedStyle(backgroundNode).backgroundColor),box=rectInfo(target);
+            if(foreground&&background&&background[3]<1)for(let i=0;i<3;i++)background[i]=background[i]*background[3]+(1-background[3]);
+            const ratio=foreground&&background?(()=>{const a=luminance(foreground),b=luminance(background);return(Math.max(a,b)+.05)/(Math.min(a,b)+.05);})():null;
+            return{id,version:Number(node.dataset.brandComponentVersion),text:target.textContent?.trim()||"",fontSizePx:Number.parseFloat(getComputedStyle(target).fontSize),visible:visible(target),contrastRatio:ratio,box};
+          });
           const routePoints = JSON.parse(mapRoot?.dataset.routeScreenLine || '[]');
           const routeLabels = [...(mapRoot?.querySelectorAll('[data-role="map-waypoint"]') || [])].map(node => ({ kind: node.dataset.kind, text: node.textContent?.trim() || "", rect: rectInfo(node) }));
+          const routeLabelPairsClear = routeLabels.every((label, index) => routeLabels.slice(index + 1).every(other => !overlaps(label.rect, other.rect)));
+          const routeGeometryValid = !mapRoot || routePoints.length >= 2;
+          const mapAttributionVisible = !mapRoot || mapTextRows.some(row => row.role === "map-attribution" && row.visible && /contributors|source|natural earth/i.test(row.text));
           const pointToRect = (point, box) => Math.hypot(Math.max(box.left - point[0], 0, point[0] - box.right), Math.max(box.top - point[1], 0, point[1] - box.bottom));
           const routeLabelClearancePx = routeLabels.map(label => routePoints.length ? Math.min(...routePoints.map(point => pointToRect(point, label.rect))) : null);
           const globeMarkers = [...(treatmentRoot?.querySelectorAll('[data-role="globe-endpoint-marker"]') || [])].map(node => ({ endpoint: node.dataset.endpoint, visible: visible(node), rect: rectInfo(node), color: getComputedStyle(node).backgroundColor }));
@@ -658,8 +685,13 @@ async function collectDomEvidence(cases) {
             objectCallouts,
             statLayout: stat ? { accentBox, mainBox, secondaryBox, accentHitsMain: overlaps(accentBox, mainBox), accentHitsSecondary: overlaps(accentBox, secondaryBox), mainHitsSecondary: overlaps(mainBox, secondaryBox) } : null,
             mapExtractBoundarySamples: JSON.parse(mapRoot?.dataset.extractBoundarySamples || '[]'),
+            mapTextRows,
+            brandComponents,
             routeLabelClearancePx,
             routeLabels,
+            routeLabelPairsClear,
+            routeGeometryValid,
+            mapAttributionVisible,
             globeMarkers,
             stillBackgroundTransform: transformInfo(stillBackground),
             stillForegroundTransform: transformInfo(stillForeground),
@@ -678,7 +710,11 @@ async function collectDomEvidence(cases) {
       const ready = item.treatmentId !== "object-3d" || samples.every(sample => sample.object3dReady === "true");
       const statNoOverlap = item.treatmentId !== "stat-callout" || !["countdown-rank", "verdict"].includes(item.variant) || samples.every(sample => sample.statLayout && !sample.statLayout.accentHitsMain && !sample.statLayout.mainHitsSecondary && (item.variant !== "countdown-rank" || !sample.statLayout.accentHitsSecondary));
       const globeEndpointsVisible = item.treatmentId !== "globe-corridor" || samples.every(sample => sample.globeMarkers.length === 2 && sample.globeMarkers.every(row => row.visible && row.rect?.left >= 0 && row.rect?.right <= 1920 && row.rect?.top >= 0 && row.rect?.bottom <= 1080));
-      const routeLabelsClear = item.treatmentId !== "map-route" || samples.every(sample => sample.routeLabelClearancePx.length === sample.routeLabels.length && sample.routeLabelClearancePx.every(value => Number.isFinite(value) && value >= 16));
+      const routeLabelsClear = item.treatmentId !== "map-route" || samples.every(sample => sample.routeLabelClearancePx.length === sample.routeLabels.length && sample.routeLabelClearancePx.every(value => Number.isFinite(value) && value >= 16) && sample.routeLabelPairsClear);
+      const routeGeometryValid = item.treatmentId !== "map-route" || samples.every(sample => sample.routeGeometryValid);
+      const mapAttributionVisible = !item.treatmentId.startsWith("map-") || samples.every(sample => sample.mapAttributionVisible);
+      const mobileMapTextLegible = !item.treatmentId.startsWith("map-") || samples.slice(1).every(sample => { const visible = sample.mapTextRows.filter(row => row.visible); return visible.length >= 2 && visible.every(row => row.text && row.fontSizePx * (390 / 1920) >= 8.5); });
+      const componentRows=samples.flatMap(sample=>sample.brandComponents||[]),brandLayoutErrors=validateBrandComponentEvidence(componentRows),brandLayoutPassed=!brandLayoutErrors.length;
       const trackedLayerClean = item.treatmentId !== "tracked-annotation" || samples.every(sample => sample.trackedSceneClass === false);
       const revealDistanceShrinks = item.treatmentId !== "object-3d" || item.variant !== "reveal" || samples[2].object3dCameraDistance < samples[0].object3dCameraDistance;
       const parallaxMatrices = samples.map(sample => {
@@ -686,7 +722,7 @@ async function collectDomEvidence(cases) {
         return bg && fg ? { scaleDelta: Math.abs(bg[0] - fg[0]), translationDeltaPx: Math.hypot(bg[4] - fg[4], bg[5] - fg[5]) } : null;
       });
       const parallaxSeparated = item.treatmentId !== "still-motion" || item.variant !== "parallax" || item.fixtureProvenance && parallaxMatrices.every(row => row && (row.scaleDelta >= .035 || row.translationDeltaPx >= 8));
-      rows.push({ treatmentId: item.treatmentId, variant: item.variant, samples, parallaxMatrices: item.variant === "parallax" ? parallaxMatrices : undefined, checks: { noRejectedWaits: samples.every(sample => !sample.rejected.length), textPresent, labelVisible, barLabelTimed, ready, statNoOverlap, globeEndpointsVisible, routeLabelsClear, trackedLayerClean, revealDistanceShrinks, parallaxSeparated }, passed: samples.every(sample => !sample.rejected.length) && textPresent && labelVisible && barLabelTimed && ready && statNoOverlap && globeEndpointsVisible && routeLabelsClear && trackedLayerClean && revealDistanceShrinks && parallaxSeparated });
+      rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), samples, parallaxMatrices: item.variant === "parallax" ? parallaxMatrices : undefined, brandLayoutErrors, checks: { noRejectedWaits: samples.every(sample => !sample.rejected.length), textPresent, labelVisible, barLabelTimed, ready, statNoOverlap, globeEndpointsVisible, routeLabelsClear, routeGeometryValid, mapAttributionVisible, mobileMapTextLegible, brandLayoutPassed, trackedLayerClean, revealDistanceShrinks, parallaxSeparated }, passed: samples.every(sample => !sample.rejected.length) && textPresent && labelVisible && barLabelTimed && ready && statNoOverlap && globeEndpointsVisible && routeLabelsClear && routeGeometryValid && mapAttributionVisible && mobileMapTextLegible && brandLayoutPassed && trackedLayerClean && revealDistanceShrinks && parallaxSeparated });
     }
     return rows;
   } finally {
@@ -893,6 +929,7 @@ function comparePixels(a, b) {
 async function makeContactSheets(cases, frameFiles) {
   const byTreatment = new Map();
   cases.forEach((item, index) => {
+    if(item.componentFixture)return;
     const rows = byTreatment.get(item.treatmentId) || [];
     rows.push({ item, frames: frameFiles.slice(index * 3, index * 3 + 3) });
     byTreatment.set(item.treatmentId, rows);
@@ -943,7 +980,7 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
     const globeMarkerPixels = item.treatmentId === "globe-corridor" ? a.map((frame, sample) => (dom?.samples?.[sample]?.globeMarkers || []).map(marker => ({ endpoint: marker.endpoint, count: globeMarkerPixelCount(frame, marker) }))) : [];
     const checks = {
       notBlank: visual.every(metric => metric.lumaVariance >= 8),
-      motionPresent: motion >= .35,
+      motionPresent: item.componentFixture || motion >= .35,
       webglDrew: !webgl || visual.every(metric => metric.backgroundDistance >= 12),
       deterministic: determinism.every(value => value >= 35),
       noEdgeReveal: !still || item.variant === "parallax" || visual.every(metric => metric.edgeRevealFraction < .18),
@@ -963,7 +1000,7 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
       revealGrows: item.treatmentId !== "object-3d" || item.variant !== "reveal" || modelFrames[2].modelPixels > modelFrames[0].modelPixels * 1.05,
       lineConnected: !lineConnectivity || (lineConnectivity.largest >= 80 && lineConnectivity.spanFraction >= .45 && lineConnectivity.largestFraction >= .68),
     };
-    rows.push({ treatmentId: item.treatmentId, variant: item.variant, beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, fixtureProvenance: item.fixtureProvenance || null, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism, sourceBorder, mapPalette: mapMetrics, mapExtractSeams: mapSeams, routePixels: routeCounts, overlayAlignment: alignments, modelFrames, trackedGhosts, globeMarkerPixels, lineConnectivity, outsideSubjectLuma: item.treatmentId === "tracked-annotation" ? a.map(backgroundLumaOutsideSubject) : [] }, checks, passed: Object.values(checks).every(Boolean) });
+    rows.push({ treatmentId: item.treatmentId, variant: item.variant, componentFixture:Boolean(item.componentFixture), beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, fixtureProvenance: item.fixtureProvenance || null, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism, sourceBorder, mapPalette: mapMetrics, routePixels: routeCounts, overlayAlignment: alignments, modelFrames, trackedGhosts, globeMarkerPixels, lineConnectivity, outsideSubjectLuma: item.treatmentId === "tracked-annotation" ? a.map(backgroundLumaOutsideSubject) : [] }, checks, passed: Object.values(checks).every(Boolean) });
   }
   const ring = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "ring");
   const spotlight = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "spotlight");
@@ -1043,12 +1080,13 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
   const moduleStillRows = stillRows.filter(row => row.variant !== "legacy-baseline");
   const legacyStill = stillRows.find(row => row.variant === "legacy-baseline");
   const stillMotionModuleApproved = Boolean(legacyStill?.passed) && moduleStillRows.length === 4 && moduleStillRows.every(row => row.passed && row.checks.noEdgeReveal && row.checks.subjectInFrame && row.checks.sourceCoverFit && row.dom?.checks.parallaxSeparated);
-  const pixelTreatmentPassed = Object.fromEntries([...new Set(results.map(row => row.treatmentId))].map(id => [id, results.filter(row => row.treatmentId === id).every(row => row.passed)]));
+  const componentFixtureResult = results.find(row => row.componentFixture) || null;
+  const pixelTreatmentPassed = Object.fromEntries([...new Set(results.filter(row => !row.componentFixture).map(row => row.treatmentId))].map(id => [id, results.filter(row => row.treatmentId === id).every(row => row.passed)]));
   const treatmentPassed = Object.fromEntries(Object.keys(pixelTreatmentPassed).map(id => [id, pixelTreatmentPassed[id] && s27.rows.find(row => row.treatmentId === id)?.passed === true]));
-  const pixelChecksPassed = Object.values(pixelTreatmentPassed).every(Boolean);
+  const pixelChecksPassed = Object.values(pixelTreatmentPassed).every(Boolean) && Boolean(componentFixtureResult?.passed);
   const allPassed = pixelChecksPassed && s27.status === "passed" && Object.values(treatmentPassed).every(Boolean);
   const summary = {
-    schemaVersion: 3,
+    schemaVersion: 5,
     status: pixelOnly ? pixelChecksPassed ? "pixel-passed-review-pending" : "failed" : allPassed ? "passed" : "failed",
     pixelOnly,
     fast,
@@ -1068,6 +1106,12 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
     peakMemoryNote: "HyperFrames CLI did not expose child-process peak memory telemetry.",
     thresholds: { lumaVariance: 8, motionMad: .35, webglBackgroundDistance: 12, determinismPsnrDb: 35, stillEdgeRevealFraction: .18, stillSubjectPixels: 20, sourceBorderPixels: 0, mapExtractBoundaryMaxChannelDiff: 30, globeEndpointMarkerPixels: 35, routeLabelClearancePx: 16, objectCalloutFontSizePx: 28, objectMarginFraction: .08, chartLineConnectedFraction: .68 },
     pixelTreatmentPassed,
+    brandComponentFixture: componentFixtureResult ? {
+      passed: componentFixtureResult.passed,
+      checks: {...componentFixtureResult.checks,...(componentFixtureResult.dom?.checks||{})},
+      errors: componentFixtureResult.dom?.brandLayoutErrors || [],
+      components: [...new Set((componentFixtureResult.dom?.samples||[]).flatMap(sample => (sample.brandComponents||[]).map(component => component.id)))],
+    } : null,
     treatmentPassed,
     stillMotionModuleApproved,
     globeEnabledByDefault: false,

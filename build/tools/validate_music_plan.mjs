@@ -84,6 +84,10 @@ export function validateMusicPlan(plan, root = ROOT) {
     if (!policy.allowedCueModes.includes(cue.mode)) errors.push(`${label}: mode must be ${policy.allowedCueModes.join(", ")}`);
     for (const field of policy.requiredCueFields) if (cue[field] === undefined || cue[field] === null || cue[field] === "") errors.push(`${label}: missing ${field}`);
     if (!Array.isArray(cue.beatIds) || !cue.beatIds.length) errors.push(`${label}: beatIds[] is empty`);
+    if (typeof cue.chapterId !== "string" || !cue.chapterId.trim()) errors.push(`${label}: chapterId is required for chapter-turn scoring`);
+    if (typeof cue.chapterTurn !== "boolean") errors.push(`${label}: chapterTurn must be an explicit boolean`);
+    if (typeof cue.heroMoment !== "boolean") errors.push(`${label}: heroMoment must be an explicit boolean`);
+    if (cue.heroMoment === true && Number.isFinite(cue.intensity?.start) && Number.isFinite(cue.intensity?.peak) && Number.isFinite(cue.intensity?.end) && cue.intensity.peak <= Math.max(cue.intensity.start, cue.intensity.end)) errors.push(`${label}: a heroMoment must have an earned intensity peak above its start and end`);
     if (!Number.isFinite(cue.startSec) || !Number.isFinite(cue.endSec) || cue.startSec < 0 || cue.endSec <= cue.startSec) errors.push(`${label}: invalid startSec/endSec`);
     if (priorEnd !== null && Math.abs(cue.startSec - priorEnd) > 0.05) errors.push(`${label}: timeline has an unplanned gap/overlap after ${priorEnd}s; represent silence as an explicit cue`);
     priorEnd = cue.endSec;
@@ -109,6 +113,11 @@ export function validateMusicPlan(plan, root = ROOT) {
     const mix = {...policy.mixDefaults, ...(cue.mix || {})};
     if (!Number.isFinite(mix.integratedLufs) || mix.integratedLufs > limits.integratedLufsMax || mix.integratedLufs < limits.integratedLufsMin) errors.push(`${label}: integratedLufs must be between ${limits.integratedLufsMin} and ${limits.integratedLufsMax} to leave narration headroom`);
     if (!Number.isFinite(mix.narrationDuckingDb) || mix.narrationDuckingDb > limits.narrationDuckingDbMax || mix.narrationDuckingDb < limits.narrationDuckingDbMin) errors.push(`${label}: narrationDuckingDb must be between ${limits.narrationDuckingDbMin} and ${limits.narrationDuckingDbMax}`);
+  }
+  if (Array.isArray(plan.cues) && plan.cues.length && plan.cues[0].chapterTurn !== true) errors.push("the first cue must key the score to its opening chapter turn");
+  for (let index = 1; index < (plan.cues || []).length; index += 1) {
+    const cue = plan.cues[index], prior = plan.cues[index - 1];
+    if (cue.chapterId && prior.chapterId && cue.chapterId !== prior.chapterId && cue.chapterTurn !== true) errors.push(`${cue.id || `cue ${index}`}: chapterId changes without chapterTurn=true`);
   }
   if (errors.length) throw new Error(`MUSIC PLAN FAIL:\n- ${errors.join("\n- ")}`);
   return {cues: plan.cues.length, generated: plan.cues.filter(cue => cue.mode === "suno-generated").length, scoreFields: SCORE_FIELDS};

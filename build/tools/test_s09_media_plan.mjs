@@ -65,6 +65,7 @@ try {
   const evidence = evidenceSourcesForBeat({claimIds: ["C1", "C2", "C3"], sourceIds: ["S1", "S2", "S3"]}, {ledger, scriptSources});
   assert.deepEqual(evidence.map(row => row.id).sort(), ["S1", "S2"], "only verified claim-bearing supported sources are used");
   assert.equal(evidence.find(row => row.id === "S1").claimText, "Use the reviewed wording for claim one.");
+  assert.deepEqual(evidence.find(row => row.id === "S1").claimIds, ["C1"], "evidence source preserves claim identity for the on-screen truth gate");
   assert.equal(evidence.find(row => row.id === "S1").title, undefined);
   assert.equal(evidence.find(row => row.id === "S1").name, "Script title", "script source metadata wins when present");
   assert.equal(evidence.find(row => row.id === "S2").claimText, "Fallback claim wording for claim two.");

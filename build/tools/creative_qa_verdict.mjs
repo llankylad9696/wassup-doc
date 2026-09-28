@@ -6,7 +6,7 @@ import {fileURLToPath} from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson, renameWithRetry} from "./lib/files.mjs";
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const filesFor = episode => ["build/semantic_qa_pass.json", `build/semantic_qa/${episode}/review_sheet.json`, "build/storyboard/final.json", `videos/${episode}/standards_audit.json`];
+const filesFor = episode => ["build/semantic_qa_pass.json", `build/semantic_qa/${episode}/review_sheet.json`, "build/final_watchthrough_pass.json", "build/storyboard/final.json", `videos/${episode}/standards_audit.json`];
 export function verifyCreativeQaVerdict({root = process.cwd(), episode, draftFile = "build/creative_qa_verdict_draft.json", passFile = "build/creative_qa_pass.json"} = {}) {
   const ep = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(ep)) throw new Error("creative QA requires explicit EP###");

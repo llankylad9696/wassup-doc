@@ -118,9 +118,12 @@ export function deriveSectionEmotionPlan(sections = [], { policy = readSectionSo
     const wps = timing.wordCount / Math.max(0.1, timing.endSec - timing.startSec);
     const arousal = clamp(Number(profile.arousal ?? profile.intensity?.peak ?? 5) + (wps >= Number(policy.pacing?.highWps ?? 2.6) ? Number(policy.pacing?.arousalBoostHigh ?? 2) : 0), 1, 10);
     const key = sectionKey(section, index);
+    const chapterId = text(section.chapterId || section.chapterTitle || section.chapter || section.title || key);
+    const chapterTurn = !previous || previous.chapterId !== chapterId;
+    const heroMoment = section.heroMoment === true || section.isHeroMoment === true || section.payoff === true;
     const evidence = (scored.scores.find(row => row.role === role)?.evidence || []).concat(decision.startsWith("hysteresis") ? [{ source: "hysteresis", term: previous.role, weight: 0, matched: previous.role }] : []);
     rows.push({
-      id: key, sectionId: key, startSec: timing.startSec, endSec: timing.endSec, durationSec: timing.endSec - timing.startSec,
+      id: key, sectionId: key, chapterId, chapterTurn, heroMoment, startSec: timing.startSec, endSec: timing.endSec, durationSec: timing.endSec - timing.startSec,
       role, sectionName, valence: profile.valence, arousal, wordsPerSecond: Number(wps.toFixed(3)), wordsPerMinute: Number((wps * 60).toFixed(2)), evidence, decision,
       identityId: identityConfig?.id || identity.id || "documentary-neutral", identityDescriptors: [...(identityConfig?.descriptors || []), ...(identity.descriptors || [])].filter(Boolean),
       instrumentation: [...(profile.instrumentation || []), ...(identityConfig?.instrumentationModifiers || [])].filter((item, itemIndex, all) => all.indexOf(item) === itemIndex),
@@ -129,7 +132,7 @@ export function deriveSectionEmotionPlan(sections = [], { policy = readSectionSo
       adaptiveAudio: audioContract ? { musicPresence: Boolean(audioContract.musicPresence), musicIntensityCeiling: intensityCeiling, voDominanceMarginDb: audioContract.voDominanceMarginDb, ambienceLevelDb: audioContract.ambienceLevelDb, ambienceDensityPerMinute: audioContract.ambienceDensityPerMinute, sfxDensityPerMinute: audioContract.sfxDensityPerMinute, stingerDensityPerMinute: audioContract.stingerDensityPerMinute, riserDensityPerMinute: audioContract.riserDensityPerMinute, whooshDensityPerMinute: audioContract.whooshDensityPerMinute } : null,
       adaptiveContractSha256: adaptiveContract?.contractSha256 || null,
     });
-    previous = { role, endSec: timing.endSec, section, hasEvidence: candidateHasEvidence, contextKey };
+    previous = { role, endSec: timing.endSec, section, hasEvidence: candidateHasEvidence, contextKey, chapterId };
   }
   return { schemaVersion: 1, identity: identityConfig?.id || identity.id || "documentary-neutral", sections: rows, planSha256: hash(rows) };
 }
@@ -141,6 +144,7 @@ function cueFor(section, index, plan, motifId) {
   return {
     id: `section-${String(index + 1).padStart(2, "0")}-${section.id.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`,
     mode: section.adaptiveAudio?.musicPresence === false ? "silence" : "suno-generated", ...(section.adaptiveAudio?.musicPresence === false ? { status: "intentional-silence" } : {}), beatIds: [section.id], sectionName: section.sectionName, startSec: section.startSec, endSec: end,
+    chapterId: section.chapterId, chapterTurn: section.chapterTurn === true, heroMoment: section.heroMoment === true,
     narrativeFunction: section.narrativeFunction, emotionalArc: `${role}; valence ${section.valence}/10, arousal ${section.arousal}/10${section.identityDescriptors.length ? `; sonic identity ${section.identityDescriptors.join(", ")}` : ""}`, intensity: section.intensity,
     motifId, continuityGroup: index === 0 || previous?.role !== role ? `section-${index + 1}` : `section-${index}`,
     transitionIn: section.transitionIn, transitionOut: section.transitionOut, narrationDensity: section.wordsPerSecond >= 2.6 ? "high" : section.wordsPerSecond >= 1.6 ? "medium" : "low",

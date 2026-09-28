@@ -18,7 +18,8 @@ import {candidateBatchSemanticBinding,computeBatchHash} from "./lib/batch_hash.m
 import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
+import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, adaptiveSearchCoverage, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
+import {mediaSearchConcurrencyPolicy, mediaSearchProviderConcurrency} from "./lib/provider_rate_limits.mjs";
 import {assessProviderCoverage,coverageStampBinding,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
@@ -300,7 +301,6 @@ const env = loadEnv(ROOT);
 // not only Wikimedia (which sets it explicitly). See provider_docs_audit.json internet-archive entry.
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
  if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=fs.existsSync(preflightFile)?readJson(preflightFile):{},registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");
-const SEARCH_CONCURRENCY = 6;
 // STRIPS_CONCURRENCY (2026-07-30, user-directed: "is there no way we can leverage our current setup
 // to speed up stripping etc"). --strips's materialization loop (download + ffmpeg per shortlisted
 // candidate) was fully sequential -- one candidate at a time, no concurrency at all, unlike the
@@ -311,20 +311,6 @@ const SEARCH_CONCURRENCY = 6;
 // overlapping without saturating a 12-core machine on ffmpeg alone.
 const STRIPS_CONCURRENCY = 8;
 const MATERIALIZE_PROVIDER_CONCURRENCY = Object.freeze({youtube:1,unsplash:1});
-async function runBounded(jobs, worker, limit = SEARCH_CONCURRENCY) {
-  const results = new Array(jobs.length);
-  let cursor = 0;
-  await Promise.all(Array.from({length: Math.min(limit, jobs.length)}, async () => {
-    while (true) {
-      const index = cursor++;
-      if (index >= jobs.length) return;
-      try { results[index] = {ok:true, value:await worker(jobs[index])}; }
-      catch (error) { results[index] = {ok:false, error}; }
-    }
-  }));
-  return results;
-}
-
 // Sourcing can contain many aliases of one provider asset across otherwise independent beats.
 // Keep the global machine budget bounded while rotating providers, so a large Pixabay/Library
 // alias group cannot occupy every transfer lane and starve documentary providers. This scheduler
@@ -368,10 +354,7 @@ async function runProviderFairBounded(jobs, worker, {globalConcurrency, provider
 // cache could be written and a large plan could create thousands of in-flight calls.  Keep the
 // total deliberately below the 12-lane machine budget, cap each provider independently, and
 // rotate providers so one large provider queue cannot starve the others.
-const QUERY_GLOBAL_CONCURRENCY = 10;
 const QUERY_WINDOW_ITEMS = 8;
-const QUERY_DEFAULT_PROVIDER_CONCURRENCY = 2;
-const QUERY_PROVIDER_CONCURRENCY = Object.freeze({youtube: 2, unsplash: 1});
 const QUERY_PROVIDER_CIRCUIT_MS = 30 * 60 * 1000;
 // Keep these in step with provider_clients.mjs's normalized provider cache (v3) and the local
 // candidate ranking key (v7).  They are part of the in-memory semantic key so a future adapter or
@@ -423,7 +406,8 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
     queues.get(providerId).push(job);
   }
   const activeByProvider = new Map(providerOrder.map(providerId => [providerId, 0]));
-  const providerCap = providerId => QUERY_PROVIDER_CONCURRENCY[providerId] || QUERY_DEFAULT_PROVIDER_CONCURRENCY;
+  const concurrencyPolicy = caches.concurrencyPolicy || mediaSearchConcurrencyPolicy(process.cwd());
+  const providerCap = providerId => mediaSearchProviderConcurrency(concurrencyPolicy, providerId);
   let active = 0, remaining = jobs.length, nextProvider = 0;
   return new Promise(resolve => {
     const circuitError = providerId => {
@@ -444,7 +428,7 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
     };
     const pump = () => {
       for (const providerId of providerOrder) drainCircuitQueue(providerId);
-      while (active < QUERY_GLOBAL_CONCURRENCY && remaining > 0) {
+      while (active < concurrencyPolicy.maxGlobal && remaining > 0) {
         let selectedProvider = null, selectedIndex = -1;
         for (let offset = 0; offset < providerOrder.length; offset += 1) {
           const index = (nextProvider + offset) % providerOrder.length;
@@ -915,7 +899,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
   const preservedRepairNames = new Set();
   const pendingEntries = [];
   const sourceQueryTelemetry = createSourceQueryTelemetry();
-  const queryCaches = {successful: new Map(), inFlight: new Map(), providerCircuits: new Map(), sourceQueryTelemetry};
+  const queryCaches = {successful: new Map(), inFlight: new Map(), providerCircuits: new Map(), sourceQueryTelemetry, concurrencyPolicy: mediaSearchConcurrencyPolicy(ROOT)};
   const flushCandidateWindow = async () => {
     if (!pendingEntries.length) return;
     const entries = pendingEntries.splice(0);
@@ -925,11 +909,51 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     if(unauthorizedProviders.length) {
       throw new Error(`current-batch preflight authorizes zero-network candidate reuse only; fresh provider query job(s) require a live acquisition-window preflight for: ${unauthorizedProviders.join(", ")}`);
     }
-    const queryResults = await runCandidateQueryScheduler(queryJobs, queryCaches);
-    let resultCursor = 0;
-    for (const entry of freshEntries) {
-      entry.results = queryResults.slice(resultCursor, resultCursor + entry.jobs.length);
-      resultCursor += entry.jobs.length;
+    const executeQueryRows = async rows => {
+      if (!rows.length) return;
+      const results = await runCandidateQueryScheduler(rows.map(row => row.job), queryCaches);
+      for (const [index, row] of rows.entries()) {
+        const {entry, job} = row, attempt = results[index];
+        if (attempt.ok) {
+          const result = attempt.value;
+          entry.record.providersAttempted.push({
+            provider: job.provider.id, query: job.query, queryPass: job.queryPass, queryRole: job.queryRole,
+            returnedCount: result.candidates.length, totalAvailable: result.totalAvailable,
+            next: result.next || null, responseShape: result.responseShape, status: "ok",
+          });
+          entry.record.candidates.push(...result.candidates.map(candidate => ({...candidate, queryPass: job.queryPass, queryRole: job.queryRole})));
+        } else {
+          const failure = {
+            item: entry.item.name, provider: job.provider.id, query: job.query, queryPass: job.queryPass, queryRole: job.queryRole,
+            required: job.provider.required, error: attempt.error?.message || String(attempt.error),
+          };
+          entry.record.providersAttempted.push({...failure, status: "error"});
+          sheet.providerFailures.push(failure);
+        }
+      }
+    };
+    const entriesNeedingAllQueries = freshEntries.filter(entry => !entry.adaptiveDepth);
+    await executeQueryRows(entriesNeedingAllQueries.flatMap(entry => entry.jobs.map(job => ({entry, job}))));
+    const adaptiveEntries = freshEntries.filter(entry => entry.adaptiveDepth);
+    const passOf = job => Number(String(job.queryPass || "").match(/^\d+/)?.[0] || 0);
+    const maxPass = Math.max(0, ...adaptiveEntries.flatMap(entry => entry.jobs.map(passOf)));
+    for (let pass = 1; pass <= maxPass; pass += 1) {
+      const rows = adaptiveEntries.flatMap(entry => entry.adaptiveDepthComplete ? [] : entry.jobs
+        .filter(job => passOf(job) === pass).map(job => ({entry, job})));
+      await executeQueryRows(rows);
+      for (const entry of adaptiveEntries) {
+        if (entry.adaptiveDepthComplete) continue;
+        const coverage = adaptiveSearchCoverage(entry.record.candidates, {
+          minimumCandidates: sharedMinimumComparisons(entry.item),
+          expectedProviders: entry.record.expectedProviders,
+          queryRoles: entry.jobs.map(job => job.queryRole),
+        });
+        entry.adaptiveDepthComplete = coverage.complete;
+        if (coverage.complete) sourceQueryTelemetry.adaptiveDepthStops = [
+          ...(sourceQueryTelemetry.adaptiveDepthStops || []),
+          {item: entry.item.name, reason: "candidate-floor-and-diversity-met", afterQueryPass: pass, coverage},
+        ];
+      }
     }
     // Query results for later entries may already be cached, but commits/checkpoints remain in
     // original plan order and stop at the earliest hard failure.
@@ -949,27 +973,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         reusedCount++;
         continue;
       }
-      const {record, jobs, results, outcome} = entry;
-      for (let index = 0; index < jobs.length; index += 1) {
-        const {provider, query, queryPass, queryRole} = jobs[index];
-        const attempt = results[index];
-        if (attempt.ok) {
-          const result = attempt.value;
-          record.providersAttempted.push({
-            provider: provider.id, query, queryPass, queryRole,
-            returnedCount: result.candidates.length, totalAvailable: result.totalAvailable,
-            next: result.next || null, responseShape: result.responseShape, status: "ok",
-          });
-          record.candidates.push(...result.candidates.map(candidate => ({...candidate, queryPass, queryRole})));
-        } else {
-          const failure = {
-            item: item.name, provider: provider.id, query, queryPass, queryRole,
-            required: provider.required, error: attempt.error?.message || String(attempt.error),
-          };
-          record.providersAttempted.push({...failure, status: "error"});
-          sheet.providerFailures.push(failure);
-        }
-      }
+      const {record, outcome} = entry;
       const seen = new Set();
       const uniqueCandidates = record.candidates.filter(candidate => {
         const key = candidate.downloadUrl || candidate.recordUrl || candidate.id;
@@ -1214,7 +1218,8 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       }
     }
     if (coverageRepair || actionSourceRepair || targetedSourceRefresh) preservedRepairNames.add(item.name);
-    pendingEntries.push({kind: "fresh", item, currentSourcingKey, record, jobs, itemLimit, outcome, localHardFailures});
+    pendingEntries.push({kind: "fresh", item, currentSourcingKey, record, jobs, itemLimit, outcome, localHardFailures,
+      adaptiveDepth: outcome === "selected" && !gapNames.has(item.name) && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh});
     if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
   }
   await flushCandidateWindow();

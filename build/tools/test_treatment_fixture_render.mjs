@@ -13,15 +13,17 @@ const pixelOnly = process.argv.includes("--pixel-only");
 const fast = process.argv.includes("--fast");
 const cachedSummary = fs.existsSync(summaryFile) ? JSON.parse(fs.readFileSync(summaryFile, "utf8")) : null;
 const expectedRenderFps = pixelOnly ? Math.min(PROJECT_FPS, 5) : PROJECT_FPS;
-const summary = (process.argv.includes("--existing") || pixelOnly) && cachedSummary?.schemaVersion === 3 && (!pixelOnly || (
+const summary = (process.argv.includes("--existing") || pixelOnly) && cachedSummary?.schemaVersion === 5 && (!pixelOnly || (
   cachedSummary.pixelOnly === true && cachedSummary.status === "pixel-passed-review-pending" &&
   cachedSummary.renderFps === expectedRenderFps && (!fast || (cachedSummary.fast === true && cachedSummary.beatCount >= 18))
 ))
   ? cachedSummary
   : await buildAndRenderTreatmentFixture({ pixelOnly, fast });
 
-assert.equal(summary.schemaVersion, 3);
+assert.equal(summary.schemaVersion, 5);
 assert.equal(summary.pixelChecksPassed, true, `fixture pixel/DOM failures: ${JSON.stringify(summary.failures)}`);
+assert.equal(summary.brandComponentFixture?.passed, true, `brand component pixel/layout failures: ${JSON.stringify(summary.brandComponentFixture?.errors)}`);
+assert.deepEqual([...(summary.brandComponentFixture?.components || [])].sort(), ["title-card", "lower-third", "source-card", "chapter-card"].sort());
 assert.equal(summary.status, pixelOnly ? "pixel-passed-review-pending" : "passed", `fixture failures: ${JSON.stringify(summary.failures)}`);
 assert.equal(summary.pixelOnly, pixelOnly);
 assert.equal(summary.fast, fast);
@@ -32,6 +34,7 @@ assert.ok(summary.beatCount >= (fast ? 18 : 40), fast ? "fast fixture renders re
 assert.equal(Object.keys(summary.contactSheets).length, 13, "all 13 treatment contact sheets must be present");
 for (const row of summary.results) {
   assert.equal(row.passed, true, `${row.treatmentId}/${row.variant} failed`);
+  assert.equal(row.dom?.checks.brandLayoutPassed, true, `${row.treatmentId}/${row.variant} brand component layout failed: ${JSON.stringify(row.dom?.brandLayoutErrors)}`);
   assert.equal(row.checks.notBlank, true);
   assert.equal(row.checks.motionPresent, true);
   assert.equal(row.checks.webglDrew, true);
@@ -48,6 +51,13 @@ const route = summary.results.find(row => row.treatmentId === "map-route");
 if (fast) assert.ok(route?.metrics.mapPalette.slice(1).every(metric => metric.roads >= 8), "fast pixel samples must retain route basemap roads at 50% and 90%");
 assert.equal(route?.checks.routeGrows, true, "map-route colour coverage must grow at 10%/50%/90%");
 assert.equal(route?.dom?.checks.routeLabelsClear, true, "map-route labels must clear the route stroke at every sample");
+assert.equal(route?.dom?.checks.routeGeometryValid, true, "map-route must render a nonempty ordered route geometry at every sample");
+assert.equal(route?.dom?.checks.mapAttributionVisible, true, "map-route must show its source attribution at every sample");
+for (const id of ["map-locator", "map-route"]) assert.equal(summary.domEvidence.find(row => row.treatmentId === id)?.checks.mobileMapTextLegible, true, `${id} title/place/endpoint labels and attribution must pass mobile downscale legibility QA`);
+for (const id of ["map-locator", "map-route"]) {
+  const components = summary.domEvidence.find(row => row.treatmentId === id)?.samples.flatMap(sample => sample.brandComponents.map(component => component.id)) || [];
+  assert(components.includes("title-card") && components.includes("source-card"), `${id} fixture must render versioned title and source brand components`);
+}
 const choropleth = summary.results.find(row => row.treatmentId === "map-choropleth");
 assert.equal(choropleth?.checks.choroplethFill, true, "choropleth region fill colours must be present");
 for (const row of summary.results.filter(item => item.treatmentId === "callout" || item.treatmentId === "still-motion")) {

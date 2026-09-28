@@ -178,7 +178,7 @@ function chunkInputs(inputs, {beatChunk, allBeats, census, includeEditorial = fa
       content = JSON.stringify({...census, allocations: (census.allocations || []).filter(item => activeAllocations.has(item.allocationId))});
     } else if (row.path === "scripts/EP###/beats.json" || /scripts\/EP\d{3}\/beats\.json$/.test(row.path)) {
       const doc = JSON.parse(content), source = Array.isArray(doc) ? doc : doc.beats || [];
-      content = JSON.stringify({beats: source.filter(beat => activeIds.has(beat.id))});
+      content = JSON.stringify(Array.isArray(doc) ? {beats: source.filter(beat => activeIds.has(beat.id))} : {...doc, beats: source.filter(beat => activeIds.has(beat.id))});
     } else if (row.path === "build/media_plan.json") {
       const doc = JSON.parse(content); content = JSON.stringify({...doc, items: (doc.items || []).filter(item => activeIds.has(item.scriptBeatId))});
     } else if (row.path === "build/storyboard/outer_supervisor_editorial_scaffold.json" && !includeEditorial) {
@@ -325,10 +325,17 @@ export function bindStoryboardIntent({intent, scaffold, census, editorialScaffol
     if (row.treatment?.catalogFallback) beat.media.catalogFallback = structuredClone(row.treatment.catalogFallback);
     const transitionId = row.transitionTreatmentId || row.treatment?.transitionTreatmentId;
     if (transitionId) {
-      beat.transition = {kind: transitionId, treatmentId: transitionId, reason: row.transitionReason || row.rationale, params: structuredClone(beat.media.catalogTransitionParamsById[transitionId])};
+      beat.transition = {kind: transitionId, treatmentId: transitionId, reason: row.transitionReason || row.rationale, ...(row.transitionAudioSupportAllocationId ? {audioSupportAllocationId: row.transitionAudioSupportAllocationId} : {}), params: structuredClone(beat.media.catalogTransitionParamsById[transitionId])};
     }
+    if (row.payoffBeat === true) beat.payoffBeat = true;
+    if (row.stakesReveal && typeof row.stakesReveal === "object") beat.stakesReveal = structuredClone(row.stakesReveal);
     if (row.heroMoment) {
-      beat.heroMoment = {type: beat.media?.sourceType === "designed-scene" ? "full-takeover" : "evidence-reveal", rationale: row.rationale};
+      const hero = row.heroMoment && typeof row.heroMoment === "object" ? row.heroMoment : {};
+      beat.heroMoment = {
+        type: hero.type || (beat.media?.sourceType === "designed-scene" ? "full-takeover" : "evidence-reveal"),
+        rationale: hero.rationale || row.rationale,
+        ...(hero.audioAccentAllocationId || row.audioAccentAllocationId ? {audioAccentAllocationId: hero.audioAccentAllocationId || row.audioAccentAllocationId} : {}),
+      };
     } else beat.heroMoment = false;
   }
   const layerConflicts = storyboard.beats.flatMap(beat => validateImageTreatmentBinding({root, episode: storyboard.episode, media: beat.media || {}}).map(reason => ({type: "image-treatment-layer-unbound", beatId: beat.id, reason})));
@@ -437,7 +444,7 @@ export function promptFor(task, inputs, repairFeedback = null, root = ROOT) {
     : task.creativeAuthorTask === "creative-media-plan-intent-draft"
       ? `\n\nMEDIA INTENT FORMAT: return only JSON {"schemaVersion":1,"episode":"${task.episode}","beats":[{"scriptBeatId":"exact canonical id","visualIntent":"...","mustShow":["..."],"mustAvoid":["..."],"evidenceIntent":"...","rationale":"..."}]}. Cover each provided canonical script beat exactly once. Minimums for every beat: visualIntent at least ${MEDIA_INTENT_MINIMUMS.visualIntentChars} characters; mustShow at least ${MEDIA_INTENT_MINIMUMS.mustShowItems} item, each at least ${MEDIA_INTENT_MINIMUMS.mustShowItemChars} characters; mustAvoid at least ${MEDIA_INTENT_MINIMUMS.mustAvoidItems} item, each at least ${MEDIA_INTENT_MINIMUMS.mustAvoidItemChars} characters; evidenceIntent at least ${MEDIA_INTENT_MINIMUMS.evidenceIntentChars} characters and name the claim/source basis; rationale at least ${MEDIA_INTENT_MINIMUMS.rationaleChars} characters. Every beat must be as specific as the first, including the final beat; do not let later beats become terse. evidenceIntent describes the claim and its source basis, never "Reuses sources." Do not invent source records, search results, providers, selection IDs, or timestamps.`
       : task.creativeAuthorTask === "creative-music-plan-draft"
-        ? `\n\nMUSIC PLAN: return only a complete JSON plan accepted by build/tools/validate_music_plan.mjs, including schemaVersion, episode, skillsInvoked ["media-use","premium-video-production"], motifBible, sectionEmotionPlan, and cues[]. Honor the exact script/transcript section order and boundaries. Make sparse restrained choices; intentional silence is valid. Never invent source evidence or alter timeline boundaries.`
+        ? `\n\nMUSIC PLAN: return only a complete JSON plan accepted by build/tools/validate_music_plan.mjs, including schemaVersion, episode, skillsInvoked ["media-use","premium-video-production"], motifBible, sectionEmotionPlan, and cues[]. Honor the exact script/transcript section order and boundaries. Make sparse restrained choices; intentional silence is valid. Every cue must carry chapterId, chapterTurn (true at the opening and each authored chapter change), heroMoment (true only for an authored payoff), motifId, and intensity {start,peak,end}; intensity is the energy curve keyed to the chapter/hero fields. A heroMoment must have an earned intensity peak above its start and end. Keep transitions and motif variation compatible with the locked chapter timing. Never invent source evidence or alter timeline boundaries.`
         : task.creativeAuthorTask === "creative-sfx-plan-draft"
           ? `\n\nSFX PLAN: return only a complete JSON plan accepted by build/tools/validate_sfx_plan.mjs with schemaVersion, episode, and cues[]. Prefer cues:[] unless the supplied evidence establishes an eligible exact cue. Never invent owned-library assets, rights, provider-miss evidence, timing, or volume.`
           : task.creativeAuthorTask === "creative-final-qa-verdict"
@@ -445,7 +452,10 @@ export function promptFor(task, inputs, repairFeedback = null, root = ROOT) {
             : "\n\nReturn one JSON object only that satisfies the declared artifact contract.";
   const typedFeedback = repairFeedback || task.repairContext || null;
   const feedback = typedFeedback ? `\n\nTYPED BINDING/VALIDATION CONFLICT FEEDBACK (decide explicitly; do not ignore or silently replace intent):\n${JSON.stringify(typedFeedback)}` : "";
-  return `${common}${tailored}${feedback}\n\nReturn strict JSON only. No markdown or prose outside JSON.`;
+  const storyboardContracts = task.creativeAuthorTask === "creative-storyboard-intent-draft"
+    ? "\n\nSTORYBOARD HARD CONTRACTS: Treat the supplied canonical scripts/<EP>/beats.json payoff metadata as authoritative: mark the firstMechanismPayoffBeatId, every openLoops payoffBeatId, and each explicitly flagged payoff beat with payoffBeat:true and heroMoment:true. Each such beat needs an earned treatment, substantive hero rationale, and audioAccentAllocationId copied from a real audioAllocations row at that beat's time. In the first 30 seconds, include a hero visual, a moving treatment, and one stakesReveal object {sourceId,claim,rationale}; sourceId must already be attached to that beat's evidence. Name any named place or factual place claim in namedPlace/placeClaim so its first locator can be audited. For every chart, provide source/date/units/definition and evidenceChanges within the hold. For every non-cut transition, include transitionAudioSupportAllocationId from a real SFX/audio accent row near the exact seam and a substantive transitionReason. Never invent an allocation id, claim, source, or timing."
+    : "";
+  return `${common}${tailored}${storyboardContracts}${feedback}\n\nReturn strict JSON only. No markdown or prose outside JSON.`;
 }
 
 function writeAtomic(file, content) {

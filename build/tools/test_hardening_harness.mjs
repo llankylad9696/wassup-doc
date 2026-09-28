@@ -52,10 +52,13 @@ assert.match(verifier, /process\.exit\(1\)/, "discovered failures must fail the 
 const hardeningCatalog = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "lib", "hardening_test_catalog.mjs"), "utf8");
 assert.match(verifier, /discoverHardeningTests\(ROOT\)/, "full offline verification must use the shared test discovery");
 assert.match(hardeningCatalog, /\^test_\.\*\\\.mjs\$/i, "full offline verification must discover test entrypoints rather than keep a stale hand list");
-assert.match(verifier, /test_execution_blueprint\.mjs/);
-assert.match(verifier, /--temp-map-projection/);
-assert.match(verifier, /test_worker_scheduler_failure\.mjs/, "the worker failure boundary must remain in explicit critical/stress coverage");
-assert.match(verifier, /test_work_orders\.mjs/, "durable work-order recovery must remain in explicit critical/stress coverage");
+assert.match(hardeningCatalog, /test_execution_blueprint\.mjs/);
+assert.match(hardeningCatalog, /--temp-map-projection/);
+assert.match(hardeningCatalog, /test_worker_scheduler_failure\.mjs/, "the worker failure boundary must remain in explicit critical/stress coverage");
+assert.match(hardeningCatalog, /test_work_orders\.mjs/, "durable work-order recovery must remain in explicit critical/stress coverage");
+assert.match(hardeningCatalog, /test_engine_release_train\.mjs[\s\S]{0,80}git-heavy/);
+assert.match(hardeningCatalog, /test_pipeline_e2e_fixture\.mjs[\s\S]{0,60}gpu/);
+assert.match(fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8"), /affected_tests\.mjs --preship/, "preship must use the canonical test inventory");
 assert.match(verifier, /LIVE_TEST_PATTERNS/, "offline CI must classify live/provider tests instead of paying for them accidentally");
 assert.match(verifier, /--include-live/, "live tests require an explicit opt-in");
 {const {testTimeoutMs} = await import("./lib/test_timeouts.mjs");

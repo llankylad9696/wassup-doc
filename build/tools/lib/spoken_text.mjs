@@ -429,3 +429,41 @@ export function assertSpokenTextAllowed(text, {label = "text", ...options} = {})
   if (findings.length) throw new Error(`SPOKEN TEXT REFUSED:\n- ${findings.map(finding => formatSpokenTextFinding(finding, {label})).join("\n- ")}`);
   return text;
 }
+
+const lexiconKey = value => String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Validate the channel-owned pronunciation list used by narration review. */
+export function validatePronunciationLexicon(entries) {
+  if (!Array.isArray(entries)) return ["pronunciationLexicon must be an array"];
+  const errors = [], seen = new Set();
+  for (const [index, entry] of entries.entries()) {
+    const label = `pronunciationLexicon[${index}]`;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) { errors.push(`${label} must be an object`); continue; }
+    if (typeof entry.term !== "string" || !entry.term.trim()) errors.push(`${label}.term must be a non-empty string`);
+    if (typeof entry.pronunciation !== "string" || !entry.pronunciation.trim()) errors.push(`${label}.pronunciation must be a non-empty spoken guide`);
+    if (entry.asrVariants !== undefined && (!Array.isArray(entry.asrVariants) || entry.asrVariants.some(value => typeof value !== "string" || !value.trim()))) errors.push(`${label}.asrVariants must be an array of non-empty strings`);
+    const key = lexiconKey(entry.term);
+    if (key && seen.has(key)) errors.push(`${label}.term duplicates an earlier lexicon entry`);
+    if (key) seen.add(key);
+  }
+  return errors;
+}
+
+/** Compare channel lexicon terms present in the script with the current narration ASR text. */
+export function comparePronunciationLexicon(scriptText, asrText, entries) {
+  const errors = validatePronunciationLexicon(entries);
+  if (errors.length) throw new Error(errors.join("; "));
+  if (!String(scriptText || "").trim() || !String(asrText || "").trim()) throw new Error("script and ASR transcript are required for pronunciation comparison");
+  const script = ` ${lexiconKey(scriptText)} `, asr = ` ${lexiconKey(asrText)} `;
+  const checks = [];
+  for (const entry of entries) {
+    const term = lexiconKey(entry.term);
+    if (!term || !script.includes(` ${term} `)) continue;
+    const variants = (entry.asrVariants || []).map(lexiconKey).filter(Boolean);
+    const recognizedVariant = variants.find(variant => asr.includes(` ${variant} `));
+    const recognizedCanonical = asr.includes(` ${term} `);
+    const status = recognizedCanonical ? "pass" : recognizedVariant ? "possible-mispronunciation" : "missing-from-asr";
+    checks.push({term: entry.term, expectedPronunciation: entry.pronunciation, status, recognizedAs: recognizedVariant || (recognizedCanonical ? entry.term : null)});
+  }
+  return {checked: checks.length, passed: checks.every(row => row.status === "pass"), checks, findings: checks.filter(row => row.status !== "pass")};
+}

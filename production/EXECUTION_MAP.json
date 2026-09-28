@@ -1400,10 +1400,14 @@
         "build/semantic_qa_pass.json",
         "build/creative_qa_pass.json",
         "build/semantic_qa/EP###/review_sheet.json",
+        "build/final_watchthrough_pass.json",
+        "build/final_watchthrough_review.json",
+        "build/semantic_qa/EP###/final_watchthrough_sheet.json",
+        "videos/EP###/EP###_FINAL.mp4",
         "videos/EP###/standards_audit.json"
       ],
-      "next": "S25",
-      "nextMeaning": "rerun guarded assembly; slice/render reuse valid fingerprints, visual QA verifies semantic evidence, then concat and ytmeta continue",
+      "next": "S28",
+      "nextMeaning": "after per-beat review, run guarded assembly; refresh S26 from its fresh summary, review sampled segments from the assembled final, then continue to delivery QA",
       "independentReview": true,
       "owner": "independent-outer-supervisor-reviewer",
       "creativeAuthor": {"decisionSteps": ["author-final-creative-qa-verdict"], "implementation": "Gemini independently judges frames; deterministic verifier hash-binds accept/reject before S25"},
@@ -1436,6 +1440,61 @@
             ]
           },
           {
+            "id": "return-through-guarded-assembly",
+            "kind": "producer",
+            "packageScript": "run:episode",
+            "args": [
+              "EP###"
+            ]
+          },
+          {
+            "id": "refresh-final-assembly-route",
+            "kind": "deterministic-validator",
+            "packageScript": "run-summary:route",
+            "args": [
+              "EP###"
+            ]
+          },
+          {
+            "id": "extract-final-watchthrough-samples",
+            "kind": "producer",
+            "packageScript": "audit:semantic:final-extract",
+            "args": [
+              "EP###"
+            ],
+            "artifact": "build/semantic_qa/EP###/final_watchthrough_sheet.json",
+            "inputs": [
+              "videos/EP###/EP###_FINAL.mp4",
+              "build/semantic_qa/EP###/review_sheet.json",
+              "build/storyboard/final.json",
+              "scripts/EP###/beats.json"
+            ]
+          },
+          {
+            "id": "independent-final-watchthrough-review",
+            "kind": "independent-review-draft",
+            "owner": "outer-supervisor",
+            "artifact": "build/final_watchthrough_review.json",
+            "inputs": [
+              "build/semantic_qa/EP###/final_watchthrough_sheet.json",
+              "videos/EP###/EP###_FINAL.mp4"
+            ],
+            "packageScript": "audit:semantic:final-watchthrough:llm",
+            "args": [
+              "EP###"
+            ]
+          },
+          {
+            "id": "verify-final-watchthrough-review",
+            "kind": "deterministic-review-verifier",
+            "packageScript": "audit:semantic:final-verify",
+            "args": [
+              "EP###",
+              "--verify"
+            ],
+            "artifact": "build/final_watchthrough_pass.json"
+          },
+          {
             "id": "author-final-creative-qa-verdict",
             "kind": "author",
             "owner": "creative-author",
@@ -1444,23 +1503,16 @@
             "inputs": [
               "build/semantic_qa_pass.json",
               "build/semantic_qa/EP###/review_sheet.json",
+              "build/final_watchthrough_pass.json",
               "build/storyboard/final.json",
               "videos/EP###/standards_audit.json"
             ],
-            "instruction": "Independently decide accept or reject for current creative intent after Gemini frame QA has passed. Bind the verdict to exact current input hashes and identify specific residual creative issues. Return strict JSON {schemaVersion,episode,verdict,summary,issues[]} only. Never convert failed/missing Gemini evidence into acceptance."
+            "instruction": "Independently decide accept or reject for current creative intent after both Gemini's per-beat frame QA and its sampled final-file watch-through have passed. Inspect the final watch-through evidence and bind the verdict to its exact current input hashes. Identify specific residual creative issues. Return strict JSON {schemaVersion,episode,verdict,summary,issues[]} only. Never convert failed/missing Gemini evidence into acceptance."
           },
           {
             "id": "verify-final-creative-qa-verdict",
             "kind": "deterministic-validator",
             "packageScript": "creative-qa:verify",
-            "args": [
-              "EP###"
-            ]
-          },
-          {
-            "id": "return-through-guarded-assembly",
-            "kind": "producer",
-            "packageScript": "run:episode",
             "args": [
               "EP###"
             ]
@@ -1480,11 +1532,15 @@
         "build/run_summary_identity.json",
         "build/run_summary_route.json",
         "build/final_media_pass.json",
+        "build/final_watchthrough_pass.json",
+        "build/final_watchthrough_review.json",
+        "build/semantic_qa/EP###/final_watchthrough_sheet.json",
         "build/audio_mix_EP###.json",
         "build/semantic_qa_pass.json",
         "build/visual_qa_pass.json",
         "build/youtube_meta_pass.json",
         "videos/EP###/EP###_FINAL.mp4",
+        "videos/EP###/EP###_UPLOAD_1440P.mp4",
         "videos/EP###/standards_audit.json",
         "videos/EP###/YOUTUBE.md",
         "videos/EP###/thumbnails/package.json",
@@ -1494,6 +1550,29 @@
       "owner": "deterministic-control-plane",
       "script": "delivery:verify",
       "stageRunnerName": "delivery-verification",
+      "outerSupervisor": {
+        "owner": "outer-supervisor",
+        "classification": "agent-owned-outer-supervisor-stage",
+        "reason": "S28 binds final-file QA and the generated upload master before deterministic delivery verification.",
+        "workflow": [
+          {
+            "id": "audit-final-file-and-create-upload-master",
+            "kind": "deterministic-validator",
+            "packageScript": "audit:final-media",
+            "args": [
+              "EP###"
+            ]
+          },
+          {
+            "id": "verify-delivery-identities",
+            "kind": "deterministic-validator",
+            "packageScript": "delivery:verify",
+            "args": [
+              "EP###"
+            ]
+          }
+        ]
+      },
       "unattended": {
         "safe": true,
         "reason": "local hash-bound verification of current final and independently produced QA evidence"
@@ -1530,10 +1609,15 @@
       ],
       "next": null,
       "owner": "deterministic-control-plane",
-      "nonDestructive": true,
+      "nonDestructive": false,
+      "cleanupScope": [
+        "episode candidate, preview, strip, selected/generated media, audio stems, slices, and intermediate renders",
+        "videos/EP###/EP###_UPLOAD_1440P.mp4",
+        "videos/EP###/_final_watchthrough/*.png"
+      ],
       "unattended": {
         "safe": true,
-        "reason": "purges episode media bytes and writes a retention handoff; it never invokes project reset"
+        "reason": "after final delivery verification, purge the declared episode media and hash-bound transient upload/review media; retain the delivered final video and required small evidence; never invokes project reset"
       }
     }
   ],

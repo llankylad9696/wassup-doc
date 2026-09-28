@@ -158,6 +158,56 @@ assert.deepEqual(workflowOrders[1].dependencies,[workflowOrders[0].id],"workflow
 const recoveryWorkflow=syncWorkflowWorkOrders({root:workflowRoot,episode,jobId:"workflow-job",stage:"S19",recoveryToken:"s15-recovery-new-token",workflow:[{id:"music",kind:"audio-worker",packageScript:"run:music"},{id:"sfx",kind:"audio-worker",packageScript:"run:sfx"}]});
 assert.notEqual(Object.values(recoveryWorkflow.orders).find(order=>order.inputs?.stepId==="music"&&order.inputs?.recoveryToken==="s15-recovery-new-token")?.id,workflowOrders[0].id,"a new explicit recovery token creates a distinct workflow identity");
 
+const s06WorkflowRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-s06-")),s06Job="s06-selective-job";
+const s06Put=(relative,value)=>{const file=path.join(s06WorkflowRoot,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
+s06Put("scripts/"+episode+"/script.md","Narration revision one.\n");
+s06Put("research/"+episode+"/evidence_queries.json","{\"items\":[]}\n");
+s06Put("research/"+episode+"/evidence_research.json","{\"results\":[]}\n");
+const s06Workflow=[
+  {id:"author-evidence-queries",kind:"author",packageScript:"query-plan",inputs:["scripts/"+episode+"/script.md"]},
+  {id:"research-evidence",kind:"producer",packageScript:"research",args:["--input","research/"+episode+"/evidence_queries.json"]},
+  {id:"author-script-evidence",kind:"author",packageScript:"script",inputs:["scripts/"+episode+"/script.md","research/"+episode+"/evidence_research.json"]},
+];
+const completeS06Workflow=(job,orders)=>{
+  for(const order of orders){
+    const owner="s06-workflow-fixture";
+    claimWorkOrder({root:s06WorkflowRoot,episode,jobId:job,id:order.id,owner});
+    completeWorkOrder({root:s06WorkflowRoot,episode,jobId:job,id:order.id,owner,result:{ok:true}});
+  }
+};
+const s06Initial=syncWorkflowWorkOrders({root:s06WorkflowRoot,episode,jobId:s06Job,stage:"S06",workflow:s06Workflow});
+completeS06Workflow(s06Job,Object.values(s06Initial.orders));
+const formattingRetry={kind:"s06-authoring-input-drift",id:crypto.createHash("sha256").update("s06-formatting-retry").digest("hex"),reason:"repair authored package formatting"};
+const s06FormattingReuse=syncWorkflowWorkOrders({root:s06WorkflowRoot,episode,jobId:s06Job,stage:"S06",workflow:s06Workflow,retryCause:formattingRetry});
+const s06FormattingOrders=Object.values(s06FormattingReuse.orders).filter(order=>order.inputs?.workflowRetry?.id===formattingRetry.id);
+assert(s06FormattingOrders.length===s06Workflow.length&&s06FormattingOrders.every(order=>order.status===WorkOrderState.COMPLETED&&order.reusedFromOrderId),
+  "a formatting-only author retry preserves every completed S06 step whose declared input identity remains current");
+
+const s06SelectiveJob="s06-selective-step-job";
+const s06SelectiveInitial=syncWorkflowWorkOrders({root:s06WorkflowRoot,episode,jobId:s06SelectiveJob,stage:"S06",workflow:s06Workflow});
+completeS06Workflow(s06SelectiveJob,Object.values(s06SelectiveInitial.orders));
+s06Put("research/"+episode+"/evidence_queries.json","{\"items\":[{\"query\":\"revised source query\"}]}\n");
+const selectiveDrift={kind:"s06-authoring-input-drift",id:crypto.createHash("sha256").update("s06-research-input-drift").digest("hex"),reason:"evidence query input changed"};
+const s06SelectivePlan=syncWorkflowWorkOrders({root:s06WorkflowRoot,episode,jobId:s06SelectiveJob,stage:"S06",workflow:s06Workflow,retryCause:selectiveDrift});
+const s06SelectiveOrders=Object.values(s06SelectivePlan.orders).filter(order=>order.inputs?.workflowRetry?.id===selectiveDrift.id),
+  s06SelectiveByStep=new Map(s06SelectiveOrders.map(order=>[order.inputs.stepId,order]));
+assert.equal(s06SelectiveOrders.length,s06Workflow.length,"step-level S06 drift publishes the full replacement DAG");
+assert.equal(s06SelectiveByStep.get("author-evidence-queries").status,WorkOrderState.COMPLETED,"an unchanged authored query step is reused");
+assert(s06SelectiveByStep.get("author-evidence-queries").reusedFromOrderId,"reused S06 query step proves its completed predecessor");
+assert(s06SelectiveOrders.filter(order=>["research-evidence","author-script-evidence"].includes(order.inputs.stepId)).every(order=>order.status!==WorkOrderState.COMPLETED&&!order.reusedFromOrderId),
+  "a changed research input invalidates that research step and only its dependent authoring step");
+
+const s06ChangedJob="s06-input-change-job";
+const s06ChangedInitial=syncWorkflowWorkOrders({root:s06WorkflowRoot,episode,jobId:s06ChangedJob,stage:"S06",workflow:s06Workflow});
+completeS06Workflow(s06ChangedJob,Object.values(s06ChangedInitial.orders));
+s06Put("scripts/"+episode+"/script.md","Narration revision two.\n");
+const changedInputRetry={kind:"input-change",id:crypto.createHash("sha256").update("s06-input-retry").digest("hex"),reason:"script input changed"};
+const s06ChangedPlan=syncWorkflowWorkOrders({root:s06WorkflowRoot,episode,jobId:s06ChangedJob,stage:"S06",workflow:s06Workflow,retryCause:changedInputRetry});
+const s06ChangedOrders=Object.values(s06ChangedPlan.orders).filter(order=>order.inputs?.workflowRetry?.id===changedInputRetry.id);
+assert(s06ChangedOrders.length===s06Workflow.length&&s06ChangedOrders.every(order=>order.status!==WorkOrderState.COMPLETED&&!order.reusedFromOrderId),
+  "a changed narration input invalidates the S06 query, research, and authored-package chain");
+fs.rmSync(s06WorkflowRoot,{recursive:true,force:true});
+
 // A sealed S15 frontier must heal stale pre-seal S12-S14 workflow rows atomically. This
 // mirrors the live store's nine ready plus two pending rows and preserves only an explicit
 // post-seal workflow carrying a genuinely new recovery token.
@@ -577,7 +627,7 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   for(const step of workflow){const row=Object.values(loadWorkOrderStore({root:completedRoot,episode,jobId:completedJob}).orders).find(order=>order.stage==="S06"&&order.inputs.stepId===step.id&&!order.inputs.workflowRetry);claimWorkOrder({root:completedRoot,episode,jobId:completedJob,id:row.id,owner:`s06-complete-${step.id}`});completeWorkOrder({root:completedRoot,episode,jobId:completedJob,id:row.id,owner:`s06-complete-${step.id}`,result:{ok:true}});}
   const changedCause={id:"e".repeat(64),kind:"input-change",reason:"S06 input changed",details:{inputFingerprint:"f".repeat(64)}},changed=syncWorkflowWorkOrders({root:completedRoot,episode,jobId:completedJob,stage:"S06",workflow,retryCause:changedCause}),changedRows=Object.values(changed.orders).filter(order=>order.stage==="S06"&&order.inputs.workflowRetry?.id===changedCause.id);
   assert(changedRows.every(order=>order.status!==WorkOrderState.COMPLETED&&!order.reusedFromOrderId),"S06 input-change retry invalidates completed authoring and research work instead of copying stale completion");
-  assert.equal(changed.history.filter(event=>event.event==="s06-completed-workflow-invalidated-by-input-change").length,2,"S06 invalidation is recorded for each completed predecessor");
+  assert.equal(changed.history.filter(event=>event.event==="s06-workflow-step-invalidated-by-input-change").length,2,"S06 invalidation is recorded for each completed predecessor");
   {
     // A retry generation whose step failed WITHIN its attempt budget (interrupted worker) is requeued on re-entry,
     // with its dependency-blocked successors, instead of throwing and stranding the stage.

@@ -18,6 +18,16 @@
     "opencode-go": {"adapter": "opencode-go", "scope": "account-subscription"},
     "generic": {"adapter": "generic", "scope": "credential-or-account-endpoint"}
   },
+  "mediaAcquisition": {
+    "searchConcurrency": {
+      "maxGlobal": 10,
+      "defaultPerProvider": 2,
+      "perProvider": {
+        "youtube": 2,
+        "unsplash": 1
+      }
+    }
+  },
   "geminiPerKeyModels": {
     "gemma-4-31b-it": {"rpm": 24, "tpm": 12800, "rpd": 11520},
     "gemma-4-26b-a4b-it": {"rpm": 24, "tpm": 12800, "rpd": 11520},

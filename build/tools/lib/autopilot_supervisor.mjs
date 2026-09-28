@@ -34,6 +34,8 @@ import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
 import { creativeCallsUsed, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs, isCreativeAuthorRouteAllowed } from "./llm_client.mjs";
 import {runStaleStateSweep} from "./stale_state.mjs";
 import {purgeEpisodeMedia} from "./episode_media_retention.mjs";
+import {JOB_STATE_SCHEMA_VERSION, migrateJobStateRecord} from "./job_state.mjs";
+import {autopilotDrainRequested} from "./autopilot_drain.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -129,7 +131,10 @@ export const readJson = (file) => {
   const raw = fs.readFileSync(file, "utf8");
   return JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
 };
-const json = readJson;
+const json = file => {
+  const value = readJson(file);
+  return path.basename(file).toLowerCase() === "job.json" ? migrateJobStateRecord(value) : value;
+};
 const sha = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const fileDigest = sha;
@@ -5081,6 +5086,7 @@ export class AutopilotSupervisor {
     job.state = {
       ...(job.state || {}),
       ...statePatch,
+      schemaVersion: JOB_STATE_SCHEMA_VERSION,
       updatedAt: this.timestamp(),
       heartbeatAt: this.timestamp(),
     };
@@ -5909,6 +5915,9 @@ export class AutopilotSupervisor {
     }
   }
   claim(policy) {
+    // A ship drain may be written after run() checks its boundary but before this
+    // claim pass begins. Honor it before sweeping, moving inbox jobs or leasing one.
+    if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
     // Channel roots are Git repos/worktrees; a bare fixture root (tests) has no runtime ledger to sweep.
     if (fs.existsSync(path.join(this.root, ".git"))) {
       const sweep = runStaleStateSweep({root: this.root, deep: false, phase: "autopilot-claim"});
@@ -6613,16 +6622,24 @@ export class AutopilotSupervisor {
     return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
   }
   run({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false } = {}) {
-    if (!fs.existsSync(path.join(this.root, "production", "EXECUTION_MAP.json")))
-      return this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
+    const drainResult = last => ({status: "drain-requested", drainedAfterBoundary: Boolean(last), stage: last?.stage || last?.boundary?.id || null, lastResult: last || null});
+    if (autopilotDrainRequested(this.root, this.processId)) return drainResult(null);
+    if (!fs.existsSync(path.join(this.root, "production", "EXECUTION_MAP.json"))) {
+      const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
+      return autopilotDrainRequested(this.root, this.processId) ? drainResult(result) : result;
+    }
     const mapFile = path.join(this.root, "production", "EXECUTION_MAP.json"),
       phases = fs.existsSync(mapFile) ? json(mapFile).phases : null;
-    if (!Array.isArray(phases) || !phases.length)
-      return this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
+    if (!Array.isArray(phases) || !phases.length) {
+      const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
+      return autopilotDrainRequested(this.root, this.processId) ? drainResult(result) : result;
+    }
     const phaseSteps = [];
     let refreshCursorBefore = true;
     for (;;) {
+      if (autopilotDrainRequested(this.root, this.processId)) return {...drainResult(phaseSteps.at(-1)), ...(phaseSteps.length ? {phaseSteps} : {})};
       const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady, refreshCursorBefore});
+      if (autopilotDrainRequested(this.root, this.processId)) return {...drainResult(result), ...(phaseSteps.length ? {phaseSteps} : {})};
       if (result?.status !== "progressed" || dryRun) return phaseSteps.length ? {...result, phaseSteps} : result;
       if (result.phaseId) phaseSteps.push({stage: result.stage || null, nextStage: result.nextStage || null});
       else if (result.phaseCompleted) phaseSteps.push({stage: result.stage || null, nextStage: result.nextStage || null});
@@ -6635,10 +6652,14 @@ export class AutopilotSupervisor {
     }
   }
   runStageBoundary({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false, refreshCursorBefore = true } = {}) {
+    if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
     const policy = readPolicy(this.root),
       claim = this.claim(policy);
     if (!claim) return { status: "idle" };
     if (typeof claim !== "string") return claim;
+    // Recheck after the filesystem claim scan, so a request arriving during that
+    // scan cannot acquire a lease or start another package step.
+    if (autopilotDrainRequested(this.root, this.processId)) return {status: "drain-requested"};
     const dir = claim;
     if (!this.acquireLease(dir, null, policy)) return { status: "leased" };
     let job, revisionPending=false;

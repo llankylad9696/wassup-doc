@@ -132,6 +132,12 @@ if (!fs.existsSync(MEDIA_GEOMETRY_FILE)) {
   process.exit(2);
 }
 const MEDIA_GEOMETRY = readJson(MEDIA_GEOMETRY_FILE);
+const GEOMETRY_BY_RENDER_FILE = new Map();
+for (const [source, entry] of Object.entries(MEDIA_GEOMETRY.assets || {})) {
+  for (const renderFile of [entry?.renderFile, entry?.enhancement?.renderFile]) {
+    if (renderFile) GEOMETRY_BY_RENDER_FILE.set(String(renderFile).replaceAll("\\", "/").replace(/^\.\//, ""), entry);
+  }
+}
 const mediaRows = STORYBOARD_BEATS.map((beat) => {
   const media = structuredClone(beat?.media || {});
   const key = String(media.file || "").replaceAll("\\", "/").replace(/^\.\//, "");
@@ -147,7 +153,19 @@ const mediaEnhancements = await applyConfiguredMediaEnhancements({ root, mediaRo
 const enhancedMediaByBeat = new Map(mediaEnhancements.rows.map((row) => [row.allocationId, row]));
 STORYBOARD_BEATS = STORYBOARD_BEATS.map((beat) => ({
   ...beat,
-  media: enhancedMediaByBeat.get(beat?.id) || beat?.media,
+  media: (() => {
+    const media = enhancedMediaByBeat.get(beat?.id) || beat?.media;
+    if (!media?.file) return media;
+    const key = String(media.sourceFile || media.file).replaceAll("\\", "/").replace(/^\.\//, "");
+    const geometry = MEDIA_GEOMETRY.assets?.[key];
+    if (!geometry || !geometry.grade || !geometry.renderFile) throw new Error(`gen: ${key} has no current grade/render provenance in build/media_geometry.json`);
+    const renderFile = String(geometry.renderFile).replaceAll("\\", "/").replace(/^\.\//, "");
+    const absoluteRenderFile = path.resolve(ROOT, renderFile);
+    if (path.isAbsolute(renderFile) || renderFile.split("/").includes("..") || !fs.existsSync(absoluteRenderFile)) throw new Error(`gen: grade derivative is missing or unsafe for ${key}: ${renderFile}`);
+    const expectedRenderSha = geometry.visualQuality?.renderedSha256;
+    if (!expectedRenderSha || fileSha256(absoluteRenderFile) !== expectedRenderSha) throw new Error(`gen: grade derivative hash is missing or stale for ${key}: ${renderFile}`);
+    return {...media, renderFile, gradeProvenance: geometry.grade};
+  })(),
 }));
 const CONTAINED_FRAMINGS = new Set(["pillarbox-blur", "letterbox-blur", "document-fit", "detail-crop", "inset-card"]);
 
@@ -253,13 +271,24 @@ function backdropLayer(name, {id, start, dur}) {
 
 function framingFor(assetPath) {
   const key = String(assetPath).replaceAll("\\", "/").replace(/^\.\//, "");
-  const entry = MEDIA_GEOMETRY.assets?.[key];
+  const entry = MEDIA_GEOMETRY.assets?.[key] || GEOMETRY_BY_RENDER_FILE.get(key);
   if (!entry || !entry.framing) {
     console.error(`gen: ${key} has no measured framing in build/media_geometry.json` +
       `${entry?.error ? ` (${entry.error})` : ""} — re-run the geometry stage; this asset must not render on a guess.`);
     process.exit(2);
   }
   return entry;
+}
+
+function renderAssetFile(media, beatId) {
+  const source = String(media?.file || "").replaceAll("\\", "/").replace(/^\.\//, "");
+  const geometry = MEDIA_GEOMETRY.assets?.[source];
+  const renderFile = String(media?.renderFile || geometry?.renderFile || "").replaceAll("\\", "/").replace(/^\.\//, "");
+  if (!source || path.isAbsolute(source) || source.split("/").includes("..") || !fs.existsSync(path.resolve(ROOT, source))) throw new Error(`locked storyboard beat ${beatId} source asset is missing or unsafe: ${source}`);
+  if (!geometry?.grade || !renderFile || path.isAbsolute(renderFile) || renderFile.split("/").includes("..") || !fs.existsSync(path.resolve(ROOT, renderFile))) throw new Error(`locked storyboard beat ${beatId} has no safe grade-bound render asset for ${source}`);
+  const expectedSha = geometry.visualQuality?.renderedSha256;
+  if (!expectedSha || fileSha256(path.resolve(ROOT, renderFile)) !== expectedSha) throw new Error(`locked storyboard beat ${beatId} grade-bound render asset hash is stale: ${renderFile}`);
+  return renderFile;
 }
 
 /**
@@ -538,7 +567,7 @@ function adaptLegacyTreatment({ treatment, namespace, exportName }) {
       const source = params?.source || params?.sources?.[0] || {};
       const sourceText = [source.name, source.publisher, source.date].map(value => String(value || "").trim()).filter(Boolean);
       return {
-        html: `<div class="tr-evidence-card" data-treatment="evidence-card" data-beat="${htmlAttr(beatId)}" style="position:absolute;inset:0;width:${Number(canvas?.width) || 1920}px;height:${Number(canvas?.height) || 1080}px;overflow:hidden">${body}</div>`,
+        html: `<div class="tr-evidence-card" data-treatment="evidence-card" data-beat="${htmlAttr(beatId)}" data-brand-component-id="source-card" data-brand-component-version="1" style="position:absolute;inset:0;width:${Number(canvas?.width) || 1920}px;height:${Number(canvas?.height) || 1080}px;overflow:hidden">${body}</div>`,
         css: `${selector}{position:absolute;inset:0;overflow:hidden}`,
         timeline: `tl.fromTo(${JSON.stringify(selector)},{opacity:0,scale:.96,y:18},{opacity:1,scale:1,y:0,duration:${enterDuration.toFixed(4)},ease:'power3.out'},t0);tl.to(${JSON.stringify(selector)},{opacity:0,duration:${exitDuration.toFixed(4)},ease:'power2.in'},t0+${Math.max(0, duration - exitDuration).toFixed(4)});`,
         assets,
@@ -1199,7 +1228,8 @@ export function buildChapter(ch){
       // pixel-compared them, found MAD 0.0 (byte-identical), and flagged false duplication in
       // every chapter that hit this path (confirmed correct usage already exists two lines below
       // at media.foregroundFile.replaceAll("\\", "/") -- one backslash).
-      const asset = media.file.replaceAll("\\", "/");
+      const sourceAsset = String(media.sourceFile || media.file).replaceAll("\\", "/");
+      const asset = renderAssetFile({...media, file: sourceAsset}, b.id);
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
         throw new Error(`hook storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo=/\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
@@ -1750,7 +1780,8 @@ export function buildChapter(ch){
       // pixel-compared them, found MAD 0.0 (byte-identical), and flagged false duplication in
       // every chapter that hit this path (confirmed correct usage already exists two lines below
       // at media.foregroundFile.replaceAll("\\", "/") -- one backslash).
-      const asset = media.file.replaceAll("\\", "/");
+      const sourceAsset = String(media.sourceFile || media.file).replaceAll("\\", "/");
+      const asset = renderAssetFile({...media, file: sourceAsset}, b.id);
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
         throw new Error(`locked storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo = /\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
@@ -1766,7 +1797,7 @@ export function buildChapter(ch){
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
-        const sourceCredit = media.clipUseDecision?.credit?.text || (youtubeCreditFor(asset) ? `Source: ${youtubeCreditFor(asset)}` : null);
+        const sourceCredit = media.clipUseDecision?.credit?.text || (youtubeCreditFor(sourceAsset) ? `Source: ${youtubeCreditFor(sourceAsset)}` : null);
         if (sourceCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, sourceCredit, { entire: media.creditOverlay?.requiredForEntireClip === true, position: media.clipUseDecision?.credit?.position || media.creditOverlay?.position || "top-left" });
       } else {
         emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
@@ -1811,7 +1842,8 @@ export function buildChapter(ch){
       // pixel-compared them, found MAD 0.0 (byte-identical), and flagged false duplication in
       // every chapter that hit this path (confirmed correct usage already exists two lines below
       // at media.foregroundFile.replaceAll("\\", "/") -- one backslash).
-      const asset = media.file.replaceAll("\\", "/");
+      const sourceAsset = String(media.sourceFile || media.file).replaceAll("\\", "/");
+      const asset = renderAssetFile({...media, file: sourceAsset}, b.id);
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)))
         throw new Error(`locked storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo = /\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
@@ -1825,7 +1857,7 @@ export function buildChapter(ch){
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
-        const sourceCredit = media.clipUseDecision?.credit?.text || (youtubeCreditFor(asset) ? `Source: ${youtubeCreditFor(asset)}` : null);
+        const sourceCredit = media.clipUseDecision?.credit?.text || (youtubeCreditFor(sourceAsset) ? `Source: ${youtubeCreditFor(sourceAsset)}` : null);
         if (sourceCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, sourceCredit, { entire: media.creditOverlay?.requiredForEntireClip === true, position: media.clipUseDecision?.credit?.position || media.creditOverlay?.position || "top-left" });
       } else {
         emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
@@ -2223,7 +2255,7 @@ export function buildChapter(ch){
       sc.start >= it.announce && sc.start < Math.min((it.exit ?? it.end) - 0.35, end - 0.15));
     if(scBlocked) continue;
     if(sc.start>=start && sc.start<end){
-      const inner=`<div class="full"><div class="sec-wrap">
+      const inner=`<div class="full"><div class="sec-wrap" data-brand-component-id="chapter-card" data-brand-component-version="1">
         <div class="sec-kick" data-el="k">${esc(sc.kicker)}</div>
         <div class="sec-h" data-el="h">${esc(sc.title)}</div>
         <div class="sec-rule" data-el="r"></div>
@@ -2262,7 +2294,7 @@ export function buildChapter(ch){
       if (outroBeats.length) renderBeatSequence(outroBeats, outroBeats[0].timelineStartSec, SPECIAL.summary.start, "outromedia");
     }
     // summary section
-    {const s=SPECIAL.summary; const inner=`<div class="full" style="padding:0 180px"><div class="sec-wrap">
+    {const s=SPECIAL.summary; const inner=`<div class="full" style="padding:0 180px"><div class="sec-wrap" data-brand-component-id="chapter-card" data-brand-component-version="1">
       <div class="sec-kick" data-el="k">${esc(s.kicker)}</div>
       <div class="sec-h" data-el="h">${esc(s.title)}</div>
       <div class="sec-rule" data-el="r"></div>
@@ -2281,7 +2313,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{y:30,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.1)});`);
     }
     // prescription section
-    {const s=SPECIAL.prescription; const inner=`<div class="full" style="padding:0 180px"><div class="sec-wrap">
+    {const s=SPECIAL.prescription; const inner=`<div class="full" style="padding:0 180px"><div class="sec-wrap" data-brand-component-id="chapter-card" data-brand-component-version="1">
       <div class="sec-kick" data-el="k">${esc(s.kicker)}</div>
       <div class="sec-h" data-el="h">${esc(s.title)}</div>
       <div class="sec-rule" data-el="r"></div>

@@ -17,6 +17,7 @@ import * as locator from "../treatments/map-locator.mjs";
 import * as route from "../treatments/map-route.mjs";
 import * as choropleth from "../treatments/map-choropleth.mjs";
 import * as globe from "../treatments/globe-corridor.mjs";
+import {validateBrandComponentMarkup} from "../treatments/brand_components.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ATTRIBUTION = "© OpenStreetMap contributors, Protomaps";
@@ -127,6 +128,13 @@ const locatorFragment = assertFragment(locator, locatorParams, ATTRIBUTION);
 const routeFragment = assertFragment(route, routeParams, ATTRIBUTION);
 const choroplethFragment = assertFragment(choropleth, choroplethParams, ATTRIBUTION);
 const globeFragment = assertFragment(globe, globeParams, globeParams.textureAttribution);
+for (const fragment of [locatorFragment, routeFragment]) {
+  assert.match(fragment.html, /data-brand-component-id="title-card" data-brand-component-version="1"/);
+  assert.match(fragment.html, /data-brand-component-id="source-card" data-brand-component-version="1"/);
+  assert.deepEqual(validateBrandComponentMarkup(fragment.html), []);
+}
+assert.deepEqual(validateBrandComponentMarkup('<div data-brand-component-id="unknown" data-brand-component-version="1"></div>'), ["unknown brand component id unknown"]);
+assert.deepEqual(validateBrandComponentMarkup('<div data-brand-component-id="title-card" data-brand-component-version="9"></div>'), ["title-card component version 9 is not current (1)"]);
 for (const fragment of [locatorFragment, routeFragment, choroplethFragment]) {
   assert.match(fragment.timeline, /map\.jumpTo/);
   assert.match(fragment.timeline, /map\.on\("idle"/);

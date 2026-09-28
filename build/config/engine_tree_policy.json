@@ -59,6 +59,8 @@
     "build/run_summary_identity.json",
     "build/run_summary_route.json",
     "build/final_media_pass.json",
+    "build/final_watchthrough_pass.json",
+    "build/final_watchthrough_review.json",
     "build/audio_mix_EP*.json",
     "build/semantic_qa/**",
     "build/semantic_qa_pass.json",

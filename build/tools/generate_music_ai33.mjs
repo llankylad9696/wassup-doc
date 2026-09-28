@@ -180,6 +180,11 @@ if (!applying) {
       group.candidates = group.candidates.filter(row => Number(row.requestIndex) !== index);
       const complete = await client.generateInstrumental({prompt, timeoutMs: 45 * 60 * 1000});
       const urls = complete.urls;
+      const stemRows = Array.isArray(complete.stems) ? complete.stems : [];
+      const zeroBasedStemIndexes = stemRows.some(row => Number(row.outputIndex) === 0);
+      if (urls.length > 1 && stemRows.some(row => row.outputIndex === undefined)) throw new Error("AI33 returned provider stems without a candidate binding; refusing to attach unbound stem files");
+      const validStemIndexes = new Set(urls.map((_, index) => zeroBasedStemIndexes ? index : index + 1));
+      if (stemRows.some(row => row.outputIndex !== undefined && !validStemIndexes.has(Number(row.outputIndex)))) throw new Error("AI33 provider stem references an unknown candidate output index");
       const generatedAt = complete.generatedAt || null;
       const model = complete.model || null;
       const generationProvenanceReason = [
@@ -191,6 +196,16 @@ if (!applying) {
         const extension = path.extname(new URL(url).pathname).slice(0, 8) || ".mp3";
         const out = path.join(candidatesDir, `${candidateId}${extension}`);
         await client.download(url, out);
+        const candidateStems = stemRows.filter(row => row.outputIndex === undefined ? urls.length === 1 : Number(row.outputIndex) === (zeroBasedStemIndexes ? urlIndex : urlIndex + 1));
+        const stems = [];
+        for (const stem of candidateStems) {
+          const stemExtension = path.extname(new URL(stem.url).pathname).slice(0, 8) || ".wav";
+          const stemName = safeName(stem.name || `stem-${stems.length + 1}`);
+          const stemFile = path.join(candidatesDir, "stems", candidateId, `${stemName}${stemExtension}`);
+          fs.mkdirSync(path.dirname(stemFile), {recursive:true});
+          await client.download(stem.url, stemFile);
+          stems.push({name:stem.name||stemName,file:path.relative(ROOT,stemFile),fileSha256:sha256File(stemFile),providerSupplied:true});
+        }
         group.candidates.push({
           candidateId,
           requestIndex: index,
@@ -203,8 +218,9 @@ if (!applying) {
            generationProvenanceReason,
            taskId: complete.taskId,
            requestId: complete.taskId,
-           generatedAt,
-           prompt,
+          generatedAt,
+          prompt,
+          ...(stems.length ? {stems} : {}),
           instrumental: true,
           status: "candidate",
         });
@@ -278,7 +294,14 @@ if (!applying) {
     const provenanceReason = pick.generationProvenanceReason ?? pick.modelReason ?? (!pick.generatedAt ? "candidate generation record did not expose generatedAt" : null);
     const rights = {basis: "generated", provider: pick.provider ?? null, model: pick.model ?? null, generatedAt: pick.generatedAt ?? null, requestId: pick.requestId ?? pick.taskId ?? null};
     const provenance = {basis: "generated", provider: pick.provider ?? null, model: pick.model ?? null, generatedAt: pick.generatedAt ?? null, requestId: pick.requestId ?? pick.taskId ?? null, sourceCandidate: pick.candidateId, prompt: pick.prompt ?? null, reason: provenanceReason};
-    manifest.cues.push({id: cue.id, mode: cue.mode, file: path.relative(ROOT, destination), fileSha256: sha256File(destination), sourceCandidate: pick.candidateId, provider: pick.provider, model: pick.model ?? null, taskId: pick.taskId, requestId: pick.requestId ?? pick.taskId ?? null, generatedAt: pick.generatedAt ?? null, prompt: pick.prompt, rights, provenance, instrumental: true, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, motifId: cue.motifId, continuityGroup: cue.continuityGroup, mix, review: selections[cue.id], status: "selected-reviewed"});
+    const stems = [];
+    for (const stem of pick.stems || []) {
+      const source = path.resolve(ROOT, stem.file), extension = path.extname(source) || ".wav";
+      const stemFile = path.join(ROOT, "videos", String(plan.episode).toUpperCase(), "build", "audio-stems", "music", safeName(cue.id), `${safeName(stem.name)}${extension}`);
+      fs.mkdirSync(path.dirname(stemFile), {recursive:true}); fs.copyFileSync(source, stemFile);
+      stems.push({name:stem.name,file:path.relative(ROOT,stemFile),fileSha256:sha256File(stemFile),sourceCandidate:pick.candidateId,providerSupplied:true});
+    }
+    manifest.cues.push({id: cue.id, mode: cue.mode, file: path.relative(ROOT, destination), fileSha256: sha256File(destination), ...(stems.length?{stems}:{}), sourceCandidate: pick.candidateId, provider: pick.provider, model: pick.model ?? null, taskId: pick.taskId, requestId: pick.requestId ?? pick.taskId ?? null, generatedAt: pick.generatedAt ?? null, prompt: pick.prompt, rights, provenance, instrumental: true, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, motifId: cue.motifId, continuityGroup: cue.continuityGroup, mix, review: selections[cue.id], status: "selected-reviewed"});
     console.log(`MUSIC SELECTED ${cue.id}: ${pick.candidateId}`);
   }
   writeJson(path.join(selectedDir, "music_manifest.json"), manifest);

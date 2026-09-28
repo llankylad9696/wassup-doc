@@ -35,11 +35,13 @@ assert.throws(() => assertAmbiencePromptSafe("instrumental bed for ADELE"), erro
 
 let calls = 0;
 const generated = await generateAmbienceBeds({ root, episode: epA, plan, producerRunId: "producer-901", reviewerRunId: "review-901", policy: { maxGenerationsPerRole: 2, maxGenerationsPerEpisode: 8 }, outputDir: path.join(root, "build/runtime/media-cache/ambience", epA, "run"), ai33: {
-  async generateInstrumental({ prompt, durationSec, includeDuration }) { assert.equal(durationSec, 7); assert.equal(includeDuration, true); calls += 1; const file = fixtureAudio(`build/runtime/media-cache/ambience/${epA}/run/source-${calls}.wav`, 100 + calls); return { task: { model: "suno-fixture", createdAt: "2026-09-23T00:00:00.000Z" }, taskId: `task-${calls}`, requestId: `task-${calls}`, model: "suno-fixture", generatedAt: "2026-09-23T00:00:00.000Z", urls: [`https://fixture.test/source-${calls}.wav`], prompt, file }; },
+  async generateInstrumental({ prompt, durationSec, includeDuration }) { assert([7,8].includes(durationSec)); assert.equal(includeDuration, true); calls += 1; const file = fixtureAudio(`build/runtime/media-cache/ambience/${epA}/run/source-${calls}.wav`, 100 + calls); return { task: { model: "suno-fixture", createdAt: "2026-09-23T00:00:00.000Z" }, taskId: `task-${calls}`, requestId: `task-${calls}`, model: "suno-fixture", generatedAt: "2026-09-23T00:00:00.000Z", urls: [`https://fixture.test/source-${calls}.wav`], prompt, file }; },
   async download(_url, destination) { const source = path.join(root, "build/runtime/media-cache/ambience", epA, "run", `source-${calls}.wav`); fs.copyFileSync(source, destination); },
 }, reviewer: async ({ file }) => ({ auditioned: true, reviewerRunId: "review-901", observedAudio: "steady low texture suitable under narration", checks: { noVocalsOrLyrics: true, noRecognizableMelody: true, steadyUnderNarration: true, noAbruptTransients: true, loopSeamPass: true }, file }) });
 assert.equal(generated.roles[0].source, "ai33-reviewed-generated");
-assert.equal(calls, 1, "one generation per used role; longest role duration is requested");
+assert.equal(calls, 2, "scene ambience and the dedicated room-tone source are generated once per role");
+assert.equal(generated.roomToneBed, true);
+assert(generated.beds.some(row => row.roomTone && row.startSec === 0 && row.endSec === 11), "room-tone candidate covers the full episode timeline");
 assert.match(generated.beds[0].provenance.promptSha256, /^[a-f0-9]{64}$/);
 assert.equal(generated.beds[0].provenance.model, "suno-fixture");
 
@@ -49,7 +51,7 @@ const retried = await generateAmbienceBeds({ root, episode: epB, plan: planAmbie
   async generateInstrumental() { retryCalls += 1; const file = fixtureAudio(`build/runtime/media-cache/ambience/${epB}/run/source-${retryCalls}.wav`, 120 + retryCalls); return { task: { model: "suno-fixture", createdAt: "2026-09-23T00:00:00.000Z" }, taskId: `retry-${retryCalls}`, requestId: `retry-${retryCalls}`, model: "suno-fixture", generatedAt: "2026-09-23T00:00:00.000Z", urls: [`https://fixture.test/retry-${retryCalls}.wav`] }; },
   async download(_url, destination) { fs.copyFileSync(path.join(root, "build/runtime/media-cache/ambience", epB, "run", `source-${retryCalls}.wav`), destination); },
 }, reviewer: async () => ({ auditioned: true, reviewerRunId: "review-902", observedAudio: "fails the ambient review", checks: { noVocalsOrLyrics: true, noRecognizableMelody: false, steadyUnderNarration: true, noAbruptTransients: true, loopSeamPass: true } }), fallbackResolvers: { channelKit: async () => ({ file: fallbackFile, fileSha256: hash(fallbackFile), license: "owned", approved: true }) } });
-assert.equal(retryCalls, 2, "a failed bed gets at most one regeneration");
+assert.equal(retryCalls, 4, "each used role gets at most one regeneration, including room tone");
 assert.equal(retried.roles[0].status, "fallback");
 assert.equal(retried.roles[0].reason.code, "ambience-review-failed");
 

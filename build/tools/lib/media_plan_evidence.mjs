@@ -41,18 +41,20 @@ export function evidenceSourcesForBeat(beat = {}, {ledger = {claims: new Map(), 
     }
     for (const sourceId of supportedIds) {
       if (beatSourceIds.size && !beatSourceIds.has(sourceId)) continue;
-      const claims = claimTextBySource.get(sourceId) || [];
-      if (!claims.includes(claimText)) claims.push(claimText);
-      claimTextBySource.set(sourceId, claims);
+      const entry = claimTextBySource.get(sourceId) || {claimTexts: [], claimIds: []};
+      if (!entry.claimTexts.includes(claimText)) entry.claimTexts.push(claimText);
+      if (!entry.claimIds.includes(claimId)) entry.claimIds.push(claimId);
+      claimTextBySource.set(sourceId, entry);
     }
   }
 
-  return [...claimTextBySource].map(([id, claimTexts]) => {
+  return [...claimTextBySource].map(([id, entry]) => {
     const source = scriptSources.get(id) || ledger.sources.get(id);
     if (!source) return null;
     return {
       id,
-      claimText: claimTexts.join(" "),
+      claimText: entry.claimTexts.join(" "),
+      claimIds: entry.claimIds,
       name: source.title || source.name || source.publisher || id,
       publisher: source.publisher || source.creator || source.organization || source.title,
       date: source.date || source.publishedAt || source.accessedAt || source.accessed,

@@ -279,7 +279,12 @@ export function planAmbienceBeds(scenes = [], options = {}) {
     rows.push(row);
     previous = { role: row.role, scene, endSec: row.endSec, spanSec, bedGroupId: row.bedGroupId };
   }
-  return { schemaVersion: 2, policy: { ...AMBIENCE_POLICY }, adaptiveContractSha256: contract?.contractSha256 || null, sectionBoundaries: boundaries, beds: rows, planSha256: hash(rows) };
+  const roomToneBedPlan = durationSec > 0 ? {
+    schemaVersion: 1, id: "episode-room-tone", role: "documentary-room-tone", roomTone: true,
+    startSec: 0, endSec: durationSec, durationSec: 8, levelDb: -38, crossfadeSec: 0.3, loop: true,
+    matchedEvidence: [{ source: "mix-policy", term: "continuous narration room tone", weight: 1 }],
+  } : null;
+  return { schemaVersion: 2, policy: { ...AMBIENCE_POLICY }, adaptiveContractSha256: contract?.contractSha256 || null, sectionBoundaries: boundaries, beds: rows, roomToneBedPlan, planSha256: hash({ beds: rows, roomToneBedPlan }) };
 }
 
 /** Resolve only the next eligible source. Resolvers return a reviewed row or null. */

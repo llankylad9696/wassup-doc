@@ -72,6 +72,10 @@
       "tier": "AUTO"
     },
     {
+      "file": "build/config/delivery_profiles.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/engine_gate.json",
       "tier": "HARDCODED"
     },
@@ -2221,6 +2225,63 @@
           "file": "build/tools/test_rule_registry.mjs",
           "symbol": "assertPolicyConfigIsRegistered"
         }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "audio-mix-validates-ambience-beds",
+      "statement": "The final mix binds ambience bed coverage, timing, provenance, and audio files to the current episode duration.",
+      "source": "PRODUCTION_MASTER.md: - S19 and S20 consume validated episode plans, preserve exact provenance and timing, and permit policy-valid owned/silence/zero-generation paths.",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/mix_final_audio.mjs", "symbol": "validateAmbienceBeds"},
+        {"kind": "validator", "file": "build/tools/lib/audio_timeline.mjs", "symbol": "validateAmbienceBeds"},
+        {"kind": "test", "file": "build/tools/test_audio_timeline.mjs", "symbol": "validateAmbienceBeds"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "storyboard-lock-enforces-visual-standards",
+      "statement": "Storyboard lock checks the complete visual standards contract before accepting the reviewed board.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: | S21 storyboard cycles | S18, S19, S20; census and approved audio plans | storyboard:cycle; configured creative author and independent reviewer | build/storyboard; build/storyboard_cycle_lock.json | Bounded reviewed revisions; lock on the first clean independent pass. |",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/storyboard.mjs", "symbol": "evaluateVisualStandards"},
+        {"kind": "validator", "file": "build/tools/lib/channel_standards.mjs", "symbol": "evaluateVisualStandards"},
+        {"kind": "test", "file": "build/tools/test_channel_standards.mjs", "symbol": "evaluateVisualStandards"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "delivery-final-file-quality-binds-upload-master",
+      "statement": "S28 independently verifies final-file cadence, sync, black/freeze runs, clipping, composited text, asset closure, upload profile, and final watch-through.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: | S28 delivery verification | Fresh final pass from S26 plus current S27 and final media/package | run audit:final-media on the 1080p final, verify cadence/sync/black/freeze/clipping and asset closure, create the 1440p upload master, then run delivery:verify to bind delivery identities | build/final_media_pass.json; videos/EP###/EP###_UPLOAD_1440P.mp4; build/delivery_verification.json; QA/audio/meta pass records | Binds final-file QA, independent final watch-through, upload profile and current delivery evidence. |",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/lib/final_media_audit.mjs", "symbol": "validateFinalMediaDiagnostics"},
+        {"kind": "gate", "file": "build/tools/lib/delivery_integrity.mjs", "symbol": "validateFinalMediaPass"},
+        {"kind": "test", "file": "build/tools/test_delivery_quality.mjs", "symbol": "validateFinalMediaDiagnostics"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "delivery-packaging-binds-measured-winners",
+      "statement": "S28 rejects delivery packaging without current channel research and package artifacts bound to measured title and thumbnail patterns.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: | S28 delivery verification | Fresh final pass from S26 plus current S27 and final media/package | run audit:final-media on the 1080p final, verify cadence/sync/black/freeze/clipping and asset closure, create the 1440p upload master, then run delivery:verify to bind delivery identities | build/final_media_pass.json; videos/EP###/EP###_UPLOAD_1440P.mp4; build/delivery_verification.json; QA/audio/meta pass records | Binds final-file QA, independent final watch-through, upload profile and current delivery evidence. |",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/lib/delivery_integrity.mjs", "symbol": "validatePackagingOutputs"},
+        {"kind": "validator", "file": "build/tools/lib/youtube_packaging.mjs", "symbol": "validatePatternBoundTitles"},
+        {"kind": "test", "file": "build/tools/test_youtube_packaging.mjs", "symbol": "validatePatternBoundTitles"},
+        {"kind": "test", "file": "build/tools/test_zero_touch_delivery.mjs", "symbol": "validateDeliveryInputs"}
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "config-governance-delivery-profiles",
+      "statement": "build/config/delivery_profiles.json is the current approved delivery profile source and remains protected by the hardcoded gate tier.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/delivery_profiles.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {"kind": "gate", "file": "build/tools/lib/gate_integrity.mjs", "symbol": "build/config/delivery_profiles.json"},
+        {"kind": "validator", "file": "build/tools/lib/delivery_profiles.mjs", "symbol": "loadDeliveryProfile"},
+        {"kind": "test", "file": "build/tools/test_rule_registry.mjs", "symbol": "assertConfigTierCoverage"}
       ],
       "status": "enforced",
       "configTier": "HARDCODED"

@@ -8,6 +8,32 @@ const asObject = value => value && typeof value === "object" ? value : {};
 export function sanitizeSerialized(value) { if (Array.isArray(value)) return value.map(sanitizeSerialized); if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k,v]) => [k, /(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)/i.test(k) ? "[REDACTED]" : sanitizeSerialized(v)])); if (typeof value !== "string") return value; return value.replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi,"$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi,"Bearer [REDACTED]"); }
 export const DEFAULT_FALLBACK = { baseMs: 1000, maxMs: 120000, maxAttempts: 5, jitterRatio: 0.2 };
 
+export function mediaSearchConcurrencyPolicy(root, file = "build/config/provider_rate_limits.json") {
+  const configPath = path.join(root, file);
+  let config;
+  try { config = JSON.parse(fs.readFileSync(configPath, "utf8")); }
+  catch (error) { throw new Error(`media search concurrency policy is unreadable: ${configPath}: ${error.message}`); }
+  const policy = config?.mediaAcquisition?.searchConcurrency;
+  const positiveInteger = value => Number.isInteger(Number(value)) && Number(value) >= 1;
+  if (!policy || !positiveInteger(policy.maxGlobal) || Number(policy.maxGlobal) > 32 ||
+      !positiveInteger(policy.defaultPerProvider) || Number(policy.defaultPerProvider) > Number(policy.maxGlobal) ||
+      !policy.perProvider || typeof policy.perProvider !== "object" || Array.isArray(policy.perProvider))
+    throw new Error("media search concurrency policy is missing or malformed");
+  const perProvider = {};
+  for (const [provider, value] of Object.entries(policy.perProvider)) {
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/i.test(provider) || !positiveInteger(value) || Number(value) > Number(policy.maxGlobal))
+      throw new Error(`media search concurrency cap is invalid for provider ${provider}`);
+    perProvider[provider] = Number(value);
+  }
+  return {maxGlobal: Number(policy.maxGlobal), defaultPerProvider: Number(policy.defaultPerProvider), perProvider};
+}
+
+export function mediaSearchProviderConcurrency(policy, providerId) {
+  if (!policy || !Number.isInteger(policy.maxGlobal) || !Number.isInteger(policy.defaultPerProvider) || !policy.perProvider)
+    throw new Error("validated media search concurrency policy is required");
+  return Math.min(policy.maxGlobal, policy.perProvider[String(providerId || "")] || policy.defaultPerProvider);
+}
+
 export function scopeIdHash(value) { return value == null || value === "" ? null : sha(value); }
 export function canonicalScopeKey({provider, scope, scopeId, scopeIdHash: idHash, model = "*", endpoint = "*"} = {}) {
   return [String(provider || "generic").toLowerCase(), String(scope || "endpoint"), idHash || scopeIdHash(scopeId) || "*", model || "*", endpoint || "*"].join("/");

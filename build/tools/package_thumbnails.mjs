@@ -3,11 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import sharp from "sharp";
-import { buildTitleVariants, chooseReviewedHero, composeThumbnail } from "./lib/thumbnail_compose.mjs";
+import { composeThumbnail } from "./lib/thumbnail_compose.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { generateAgentSpaceImage, imageRequestSha256 } from "./lib/agent_space_client.mjs";
 import { recordApprovedImageRouteFailure, selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
 import { generateCodexImage } from "./generate_image_codex.mjs";
+import { packagingPatternsRelativePath, validatePackagingPatterns, validatePatternBoundThumbnailConcepts, validatePatternBoundTitles } from "./lib/youtube_packaging.mjs";
 
 const clean = value => String(value ?? "").trim();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -22,13 +23,14 @@ export class ThumbnailBackgroundRouteError extends Error {
   }
 }
 
-export function buildThumbnailGenerationPrompt({ episode, title, hook, look, reviewedHero } = {}) {
+export function buildThumbnailGenerationPrompt({ episode, title, hook, look, reviewedHero, patternAnatomy } = {}) {
   return [
     "Use case: faceless documentary YouTube thumbnail background scene.",
     `Episode: ${clean(episode) || "unspecified"}.`,
     `Title or central hook: ${clean(title) || clean(hook) || "specific documentary question"}.`,
     `Hook guidance: ${clean(hook) || "show one clear, intriguing subject with negative space for code-rendered text"}.`,
     `Look palette: background ${clean(look?.background) || "deep blue"}, accent ${clean(look?.accent) || "warm yellow"}, danger ${clean(look?.danger) || "red"}.`,
+    patternAnatomy ? `Proven outlier anatomy to complete: ${JSON.stringify(patternAnatomy)}.` : "",
     reviewedHero ? "Use the reviewed hero only as subject, crop, lighting, and colour guidance; preserve no logos or readable labels." : "Create an original scene with a clear focal subject and usable negative space.",
     "Create no words, captions, logos, labels, counterfeit packaging, fake evidence, watermarks, or readable brand marks in the image. All thumbnail text will be rendered by code.",
     "Photoreal, high-contrast, editorial, original composition, 16:9-safe crop with the focal subject to the right and a clean text-safe side.",
@@ -89,9 +91,9 @@ export function resolveThumbnailLook({ root = process.cwd(), packageData = {} } 
  * The returned bytes are deliberately not usable until the existing generated-image
  * registration and independent-review path attests the registered file.
  */
-export async function generateThumbnailBackground({ root = process.cwd(), episode, title, hook, look, reviewedHero = null, outputFile, profile, apiKey = null, requestJsonImpl, requestImpl, availability, codexGenerate = generateCodexImage, codexLauncher, codexSpawn } = {}) {
+export async function generateThumbnailBackground({ root = process.cwd(), episode, title, hook, look, reviewedHero = null, patternAnatomy = null, outputFile, profile, apiKey = null, requestJsonImpl, requestImpl, availability, codexGenerate = generateCodexImage, codexLauncher, codexSpawn } = {}) {
   const selected = selectApprovedImageRoute(profile, { mode: "automatic", availability, root });
-  const prompt = buildThumbnailGenerationPrompt({ episode, title, hook, look, reviewedHero });
+  const prompt = buildThumbnailGenerationPrompt({ episode, title, hook, look, reviewedHero, patternAnatomy });
   const file = ensureInside(root, outputFile || path.join(".tmp", "thumbnail_generated", `${clean(episode).toLowerCase() || "thumbnail"}.png`));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   let result;
@@ -155,16 +157,57 @@ function approvedGeneratedBackground({ root, packageData, generated }) {
   return { file: path.relative(root, registeredFile).replaceAll("\\", "/"), registeredFile: approval.registeredFile, reviewAttestation: approval.reviewAttestation };
 }
 
+export function collectEpisodeHeroFrames({ root = process.cwd(), episode, storyboard } = {}) {
+  if (String(storyboard?.episode || "").toUpperCase() !== String(episode || "").toUpperCase()) throw new Error("thumbnail hero frames require the current locked storyboard");
+  const rows = [];
+  for (const beat of storyboard.beats || []) {
+    if (!beat.heroMoment) continue;
+    const mediaRows = [beat.media, ...(beat.segments || []).map(segment => segment.media)].filter(Boolean);
+    for (const media of mediaRows) {
+      const file = String(media.file || "");
+      if (!/\.(?:png|jpe?g|webp|avif|tiff?)$/i.test(file)) continue;
+      const absolute = ensureInside(root, file);
+      if (!fs.existsSync(absolute)) throw new Error(`locked hero still is missing: ${file}`);
+      const digest = sha256(fs.readFileSync(absolute));
+      if (media.fileSha256 && media.fileSha256 !== digest) throw new Error(`locked hero still changed after review: ${file}`);
+      if (!rows.some(row => row.file === file)) rows.push({ file: file.replaceAll("\\", "/"), sha256: digest, beatId: beat.id, cutout: media.cutoutFile || null });
+    }
+  }
+  return rows;
+}
+
 export async function packageThumbnails({ root = process.cwd(), episode, packageData, outputDir, source, generateBackground = false, apiKey = null, requestJsonImpl, requestImpl, availability, codexGenerate, codexLauncher, codexSpawn } = {}) {
   const { look, source: brandLookSource } = resolveThumbnailLook({ root, packageData });
-  let background = source || packageData.heroAsset || packageData.background || chooseReviewedHero({ root, preferredNames: packageData.heroAssetNames || [] });
+  const storyboardFile = path.join(root, "build", "storyboard", "final.json");
+  if (!fs.existsSync(storyboardFile)) throw new Error("thumbnail package requires the locked storyboard final.json");
+  const heroFrames = collectEpisodeHeroFrames({ root, episode, storyboard: readJson(storyboardFile) });
+  const channelProfileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+  if (!fs.existsSync(channelProfileFile)) throw new Error("thumbnail package requires the channel-owned profile and niche id");
+  const channelProfile = readJson(channelProfileFile);
+  const patternsRelative = packagingPatternsRelativePath(channelProfile);
+  const patternsFile = ensureInside(root, patternsRelative);
+  if (!fs.existsSync(patternsFile)) throw new Error(`channel measured packaging patterns are required: ${patternsRelative}`);
+  const patternsDoc = readJson(patternsFile), patternValidation = validatePackagingPatterns(patternsDoc, { nicheId: channelProfile.niche_id });
+  const patternSha256 = sha256(fs.readFileSync(patternsFile));
+  const requestedConcepts = validatePatternBoundThumbnailConcepts(packageData.thumbnailConcepts, patternsDoc);
+  const titleVariants = validatePatternBoundTitles(packageData.titleVariants, patternsDoc);
+  const expectedCompositions=["object-hero","contrast-versus","text-led-curiosity"];
+  if(requestedConcepts.some((row,index)=>row.concept!==expectedCompositions[index]))throw new Error("thumbnailConcepts must follow object-hero, contrast-versus, text-led-curiosity composition order");
+  const requestedSources = requestedConcepts.map(row => clean(row.heroAsset)).filter(Boolean);
+  const heroFiles = new Set(heroFrames.map(row => row.file));
+  if (requestedSources.some(file => !heroFiles.has(file.replaceAll("\\", "/")))) throw new Error("thumbnail concept hero assets must come from locked episode hero beats");
+  const explicitBackground = source || packageData.heroAsset || packageData.background || null;
+  if (explicitBackground && !heroFiles.has(String(explicitBackground).replaceAll("\\", "/"))) throw new Error("thumbnail background must be a still from a locked episode hero beat");
+  const conceptBackgrounds = requestedConcepts.map(row => row.heroAsset);
+  if (explicitBackground && !requestedConcepts.length) conceptBackgrounds.fill(explicitBackground);
+  let background = explicitBackground || conceptBackgrounds[0] || null;
   let generatedBackground = null;
   if (generateBackground) {
     const profile = readJson(path.join(root, "build", "config", "generated_image_profile.json"));
     const generatedOutput = path.join(".tmp", "thumbnail_generated", `${episode.toLowerCase()}.png`);
     let generated;
     try {
-      generated = await generateThumbnailBackground({ root, episode, title: packageData.title || packageData.titleOptions?.[0], hook: packageData.hook || packageData.thumbnailHook, look, reviewedHero: background, profile, apiKey, requestJsonImpl, requestImpl, availability, codexGenerate, codexLauncher, codexSpawn, outputFile: generatedOutput });
+      generated = await generateThumbnailBackground({ root, episode, title: packageData.title || packageData.titleVariants?.[0]?.text, hook: packageData.hook || packageData.thumbnailHook, look, reviewedHero: background, patternAnatomy: requestedConcepts[0].patternAnatomy, profile, apiKey, requestJsonImpl, requestImpl, availability, codexGenerate, codexLauncher, codexSpawn, outputFile: generatedOutput });
       const approved = approvedGeneratedBackground({ root, packageData, generated });
       background = approved.file;
       generatedBackground = { ...generated, ...approved, transient: false };
@@ -173,23 +216,25 @@ export async function packageThumbnails({ root = process.cwd(), episode, package
       throw error;
     }
   }
-  const copy = (packageData.thumbnailCopy || packageData.thumbnailTexts || []).slice(0, 3);
+  const copy = requestedConcepts.map(row => clean(row.thumbnailCopy));
   if (copy.length !== 3) throw new Error("thumbnail package requires exactly three thumbnailCopy strings");
-  if (!background) throw new ThumbnailBackgroundRouteError("THUMBNAIL_BACKGROUND_MISSING", "thumbnail package requires a reviewed hero, approved generated background, or --background");
+  if (!background && !generateBackground) throw new ThumbnailBackgroundRouteError("THUMBNAIL_BACKGROUND_MISSING", "no reviewed still is attached to a locked hero beat; use an approved generated background only when needed");
   const concepts = [
-    { variantId: "A-object-hero", concept: "object-hero", intent: "One reviewed hero object with a short factual hook." },
-    { variantId: "B-contrast-versus", concept: "contrast-versus", intent: "High-contrast subject emphasis with a directional comparison cue." },
-    { variantId: "C-text-led-curiosity", concept: "text-led-curiosity", intent: "Short curiosity copy leads while a detail crop supports it." },
+    { variantId: "A-object-hero", concept: "object-hero", intent: "One reviewed hero object following its measured pattern anatomy." },
+    { variantId: "B-contrast-versus", concept: "contrast-versus", intent: "High-contrast subject emphasis following its measured pattern anatomy." },
+    { variantId: "C-text-led-curiosity", concept: "text-led-curiosity", intent: "Short curiosity copy following its measured pattern anatomy." },
   ];
   const variants = [];
   for (let index = 0; index < copy.length; index += 1) {
-    const composed = await composeThumbnail({ root, background, text: copy[index], shortHook: packageData.shortHook || packageData.thumbnailHook, output: path.join(outputDir, `${episode.toLowerCase()}-thumbnail-${index + 1}.jpg`), look, variant: index });
-    variants.push({ ...composed, ...concepts[index] });
+    const conceptBackground = generatedBackground ? background : conceptBackgrounds[index] || background;
+    const composed = await composeThumbnail({ root, background: conceptBackground, text: copy[index], shortHook: packageData.shortHook || packageData.thumbnailHook, output: path.join(outputDir, `${episode.toLowerCase()}-thumbnail-${index + 1}.jpg`), look, variant: index, cutout: heroFrames.find(row => row.file === conceptBackground)?.cutout || null });
+    const patternConcept = requestedConcepts[index];
+    variants.push({ ...composed, ...concepts[index], source: conceptBackground, heroBeatId: heroFrames.find(row => row.file === conceptBackground)?.beatId || null,
+      patternId: patternConcept.patternId, sourceVideoIds: patternConcept.patternSourceVideoIds, patternSourceVideoIds: patternConcept.patternSourceVideoIds, patternAnatomy: patternConcept.patternAnatomy,
+      patternRef: { path: patternsRelative, sha256: patternSha256, nicheId: patternValidation.nicheId } });
   }
-  const titles = packageData.titleVariants?.length >= 5 ? packageData.titleVariants.slice(0, 5) : buildTitleVariants({ titleOptions: packageData.titleOptions || packageData.titles || [], description: packageData.description });
-  if (titles.length < 5) throw new Error("package requires five supported title variants at <=60 characters");
   const contactSheet = await buildThumbnailContactSheet({ root, outputDir, variants, look });
-  return { schemaVersion: 1, episode, source: background, brandLookSource, generatedMediaPolicy: "reviewed-hero-or-Agent.Space-generated-background; registration-and-independent-review-required; no counterfeit labels", thumbnailTest: "YouTube Test & compare", thumbnails: variants, contactSheet, titleVariants: titles, ...(generatedBackground ? { generatedBackground } : {}) };
+  return { schemaVersion: 3, episode, source: background, episodeHeroFrames: heroFrames, packagingPatterns: { path: patternsRelative, sha256: patternSha256, nicheId: patternValidation.nicheId }, brandLookSource, generatedMediaPolicy: "locked-episode-hero-frames-first; gpt-image-2.5-flare-or-gpt-image-2-only-when-needed; registration-and-independent-review-required; no counterfeit labels", thumbnailTest: "YouTube Test & compare", thumbnails: variants, contactSheet, titleVariants, ...(generatedBackground ? { generatedBackground } : {}) };
 }
 
 export async function buildThumbnailContactSheet({ root = process.cwd(), outputDir, variants, look = {} } = {}) {

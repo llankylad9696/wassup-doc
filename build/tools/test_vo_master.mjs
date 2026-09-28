@@ -13,7 +13,7 @@ const before = path.join(temp, "before.wav"), after = path.join(temp, "after.wav
 const make = spawnSync(ffmpeg, ["-y", "-f", "lavfi", "-i", "sine=frequency=190:sample_rate=48000:duration=4", "-f", "lavfi", "-i", "anoisesrc=color=white:sample_rate=48000:duration=4", "-filter_complex", "[0:a]volume=0.5[a];[1:a]volume=0.015[b];[a][b]amix=inputs=2:normalize=0[mix]", "-map", "[mix]", "-c:a", "pcm_s16le", before], { encoding: "utf8", shell: false });
 assert.equal(make.status, 0, make.stderr);
 const filter = buildVoMasterFilter({ policy: loadVoMasterPolicy(root) });
-assert.match(filter, /highpass=f=75/); assert.match(filter, /deesser/); assert.match(filter, /acompressor/); assert.match(filter, /alimiter/);
+assert.match(filter, /highpass=f=75/); assert.match(filter, /deesser/); assert.match(filter, /agate=threshold=.*mode=downward/); assert.match(filter, /acompressor/); assert.match(filter, /alimiter/);
 const render = spawnSync(ffmpeg, ["-y", "-i", before, "-af", filter, "-c:a", "pcm_s16le", after], { encoding: "utf8", shell: false });
 assert.equal(render.status, 0, render.stderr);
 const metrics = measureVoMasterPair(before, after, { ffmpegPath: ffmpeg });

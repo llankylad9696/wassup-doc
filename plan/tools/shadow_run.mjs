@@ -10,6 +10,7 @@ import { mapInput as mapS10 } from "../../engine/adapters/mappers/S10.mjs";
 import { mapInput as mapS11 } from "../../engine/adapters/mappers/S11.mjs";
 import { mapInput as mapS12 } from "../../engine/adapters/mappers/S12.mjs";
 import { runMediaProviderPreflight } from "../../engine/stages/S08/media-provider-preflight/index.mjs";
+import { runMediaPlan } from "../../engine/stages/S09/media-plan/index.mjs";
 import { runOwnedLibrary } from "../../engine/stages/S10/owned-library/index.mjs";
 import { runOwnedLibraryReview } from "../../engine/stages/S11/owned-library-review/index.mjs";
 import { runCandidates } from "../../engine/stages/S12/candidates/index.mjs";
@@ -32,12 +33,14 @@ import { runDeliveryVerification } from "../../engine/stages/S28/delivery-verifi
 import { runDeliveryFinalization } from "../../engine/stages/S29/delivery-finalization/index.mjs";
 import { runProjectClose } from "../../engine/stages/S30/project-close/index.mjs";
 import { allocationsFromMediaPlan } from "../../engine/stages/shared/media_plan_allocations.mjs";
+import { digest } from "../../engine/stages/S08/media-provider-preflight/media_common.mjs";
 import { mockFrameReview, mockMediaReview, mockSourceBatch, mockStoryboardAuthor, mockStoryboardReview } from "../../engine/tests/fixtures/pipeline_mock_responses.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const MAX_COPY_FILE_BYTES = 25 * 1024 * 1024;
 const OMIT_DIRS = new Set([".git", "node_modules", ".tmp"]);
 const OMIT_FILES = new Set([".env", ".env.local", "credentials.md"]);
+const STAGE_IDS = Array.from({length: 30}, (_, index) => `S${String(index + 1).padStart(2, "0")}`);
 const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
 const sha256File = (file) => sha256(fs.readFileSync(file));
 
@@ -50,6 +53,18 @@ function writeJson(root, relative, value) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, `${JSON.stringify(value, null, 2)}\n`);
   return target;
+}
+
+function resolveFuturePath(target) {
+  let ancestor = path.resolve(target);
+  const suffix = [];
+  while (!fs.existsSync(ancestor)) {
+    suffix.unshift(path.basename(ancestor));
+    const parent = path.dirname(ancestor);
+    if (parent === ancestor) break;
+    ancestor = parent;
+  }
+  return path.resolve(fs.realpathSync(ancestor), ...suffix);
 }
 
 function copyProjectTree(sourceRoot, destinationRoot) {
@@ -107,11 +122,141 @@ function currentHead() {
 }
 
 function channelSourceRoot(channel) {
-  if (!/^[a-z0-9][a-z0-9-]*$/i.test(channel)) throw new Error("channel must be a simple channel slug");
+  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(channel)) throw new Error("channel must be a simple channel slug");
   const checkoutParent = path.basename(path.dirname(ROOT)).toLowerCase() === ".worktrees"
     ? path.resolve(ROOT, "../../..")
     : path.resolve(ROOT, "..");
   return path.join(checkoutParent, "channels", channel);
+}
+
+function activeJob(root, episode) {
+  let reservation = null;
+  try { reservation = readJson(root, "production/reservations/" + episode + "/reservation.json"); } catch {}
+  const candidates = ["production/jobs", "production/inbox"].flatMap(base => {
+    try { return fs.readdirSync(path.join(root, ...base.split("/")), {withFileTypes: true}).filter(entry => entry.isDirectory()).map(entry => `${base}/${entry.name}/job.json`); }
+    catch { return []; }
+  });
+  const matches = [];
+  for (const relative of candidates) {
+    try {
+      const job = readJson(root, relative);
+      if (job.jobId && String(job.episode || "").toUpperCase() === episode && job.state?.status !== "completed")
+        matches.push({jobId: job.jobId, relativePath: relative, manifest: job});
+    } catch {}
+  }
+  if (reservation?.jobId) {
+    const reserved = matches.filter(row => row.jobId === reservation.jobId);
+    const active = reserved.filter(row => row.relativePath.startsWith("production/jobs/"));
+    if (active.length === 1) return active[0];
+    if (active.length > 1) throw new Error(`copied channel has ambiguous active job manifests for reserved job ${reservation.jobId}`);
+    const inbox = reserved.filter(row => row.relativePath.startsWith("production/inbox/"));
+    if (inbox.length === 1) return inbox[0];
+    if (inbox.length > 1) throw new Error(`copied channel has ambiguous inbox manifests for reserved job ${reservation.jobId}`);
+    throw new Error(`copied channel has no active job manifest matching reservation ${reservation.jobId}`);
+  }
+  const active = matches.filter(row => row.relativePath.startsWith("production/jobs/"));
+  if (active.length === 1) return active[0];
+  if (active.length > 1) throw new Error(`copied channel has ambiguous active job manifests bound to ${episode}`);
+  const inbox = matches.filter(row => row.relativePath.startsWith("production/inbox/"));
+  if (inbox.length === 1) return inbox[0];
+  if (inbox.length > 1) throw new Error(`copied channel has ambiguous inbox job manifests bound to ${episode}`);
+  throw new Error(`copied channel has no active job manifest bound to ${episode}`);
+}
+
+function stageIndex(stage) {
+  const index = STAGE_IDS.indexOf(stage);
+  if (index < 0) throw new Error("fromStage must be one of S01-S30");
+  return index;
+}
+
+function readJobInputText(shadowRoot, job, inputName) {
+  const relative = job.manifest.inputs?.[inputName];
+  if (typeof relative !== "string" || !relative.trim()) return null;
+  const jobDir = path.dirname(path.join(shadowRoot, ...job.relativePath.split("/")));
+  const target = path.resolve(jobDir, relative);
+  const insideJob = path.relative(jobDir, target);
+  if (!insideJob || path.isAbsolute(insideJob) || insideJob === ".." || insideJob.startsWith(`..${path.sep}`)) throw new Error(`copied job input path escapes its job directory: ${inputName}`);
+  try {
+    const value = fs.readFileSync(target, "utf8").replace(/^\uFEFF/, "").replace(/\s+/g, " ").trim();
+    return value || null;
+  } catch { return null; }
+}
+
+function recordMockedSetupStages(report, fromStage, shadowRoot, job, cursor, profile) {
+  const start = stageIndex(fromStage);
+  if (start > 6) return;
+  const transcriptPath = `videos/${report.episode}/build/transcript/audio.json`;
+  if (start <= 4 && !fs.existsSync(path.join(shadowRoot, ...transcriptPath.split("/")))) {
+    const text = readJobInputText(shadowRoot, job, "script") || readJobInputText(shadowRoot, job, "audio") || "A fixture story follows the evidence through one clear cause and effect.";
+    const language = profile.audience?.language || "en-GB";
+    writeJson(shadowRoot, transcriptPath, {schemaVersion: 1, episode: report.episode, text, language, segments: [{start: 0, end: 1, text}]});
+  }
+  const transcript = (() => { try { return readJson(shadowRoot, transcriptPath); } catch { return null; } })();
+  const beatsPath = `scripts/${report.episode}/beats.json`;
+  if (start <= 5 && !fs.existsSync(path.join(shadowRoot, ...beatsPath.split("/"))) && transcript?.segments?.length) {
+    const narration = transcript.segments.map(segment => String(segment.text || "").trim()).filter(Boolean).join(" ") || "A fixture story follows the evidence through one clear cause and effect.";
+    writeJson(shadowRoot, beatsPath, {schemaVersion: 1, episode: report.episode, beats: [{id: "fixture-beat", sectionTitle: "The evidence", narration, visualIntent: "Show the evidence behind the explanation", approxDurationSec: 1}]});
+    fs.mkdirSync(path.join(shadowRoot, "scripts", report.episode), {recursive: true});
+    fs.writeFileSync(path.join(shadowRoot, "scripts", report.episode, "narration.txt"), `${narration}\n`);
+  }
+  const mediaPlanPath = "build/media_plan.json";
+  if (start <= 6 && !fs.existsSync(path.join(shadowRoot, ...mediaPlanPath.split("/")))) {
+    const beats = (() => { try { return readJson(shadowRoot, beatsPath).beats; } catch { return []; } })();
+    const transcriptEnd = Math.max(0, ...(transcript?.segments ?? []).map(segment => Number(segment.end) || 0));
+    const durationSec = Math.max(1, transcriptEnd, ...beats.map(beat => Number(beat.approxDurationSec) || 0));
+    let cursorSec = 0;
+    const items = beats.map((beat, index) => {
+      const share = durationSec / Math.max(1, beats.length);
+      const startSec = cursorSec;
+      const endSec = index === beats.length - 1 ? durationSec : Math.min(durationSec, startSec + share);
+      cursorSec = endSec;
+      return {name: `${beat.id}-shot001-shadow`, allocationId: `${beat.id}-primary`, scriptBeatId: beat.id, timelineStartSec: startSec, timelineEndSec: endSec, visualIntent: beat.visualIntent || beat.sectionTitle || "Fixture evidence", evidenceSources: [{id: "offline-shadow-evidence"}]};
+    });
+    if (items.length) writeJson(shadowRoot, mediaPlanPath, {schemaVersion: 3, episode: report.episode, durationSec, items});
+  }
+  for (const id of STAGE_IDS.slice(start, 7)) {
+    const evidence = id === "S01" ? [job.relativePath, "build/episode_cursor.json"]
+      : id === "S05" ? [transcriptPath]
+        : id === "S06" ? [beatsPath, `scripts/${report.episode}/narration.txt`]
+          : id === "S07" ? [mediaPlanPath] : [];
+    const hashes = evidence.map(relative => {
+      const file = path.join(shadowRoot, ...relative.split("/"));
+      return {path: relative, exists: fs.existsSync(file), sha256: fs.existsSync(file) ? sha256File(file) : null};
+    });
+    const missing = hashes.filter(item => !item.exists);
+    if (missing.length) report.defects.push({stages: [id], classification: "missing-input-evidence", summary: `${id} shadow setup has missing copied evidence: ${missing.map(item => item.path).join(", ")}`});
+    report.stageResults.push({id, status: missing.length ? "blocked" : "mocked", evidence: hashes, sourceCursorStage: cursor.stage?.id, providerCalls: 0});
+  }
+  const modelFixtures = {S05: "offline-transcript-fixture", S06: "offline-script-fixture", S07: "offline-media-plan-fixture"};
+  report.mockedResponses.setup = {stages: STAGE_IDS.slice(start, 7), providerCalls: 0, mode: "copied inputs with offline mock outputs", models: Object.fromEntries(Object.entries(modelFixtures).filter(([id]) => stageIndex(id) >= start))};
+}
+
+function writeMockCandidatePrerequisites({shadowRoot, channel, runId, episode, mediaPlan, identity, includeShortlist = false}) {
+  const sourceMock = mockSourceBatch({kind: `${channel}-shadow`}, mediaPlan.items, identity), candidateRows = {}, shortlistItems = {};
+  for (const [index, item] of mediaPlan.items.entries()) {
+    if (Object.prototype.hasOwnProperty.call(candidateRows, item.name)) throw new Error(`S12 plan item name is duplicated in the candidate ledger: ${item.name}`);
+    const mock = sourceMock.results[index];
+    candidateRows[item.name] = {
+      allocationId: item.allocationId,
+      candidates: [{
+        id: mock.candidateId,
+        identitySha256: mock.sha256,
+        provider: sourceMock.provider,
+        providerId: mock.candidateId,
+        sourceUrl: `https://example.test/${channel}/${mock.candidateId}`,
+        recordUrl: `https://example.test/${channel}/${mock.candidateId}`,
+        mediaType: mock.mediaType,
+        rights: mock.rights,
+        reviewEvidence: {mediaSha256: mock.sha256, artifactSha256: sha256(`candidate-review:${mock.candidateId}`)},
+        localPreview: `assets/history/_review/strips/${mock.candidateId}.jpg`,
+      }],
+    };
+    shortlistItems[item.name] = [mock.candidateId];
+  }
+  const candidateLedger = {schemaVersion: 2, episode, producerRunId: `${runId}-source-mock`, batchHash: sha256(JSON.stringify(candidateRows)), items: candidateRows};
+  writeJson(shadowRoot, "assets/history/_review/candidates.json", candidateLedger);
+  if (includeShortlist) writeJson(shadowRoot, "assets/history/_review/shortlist.json", {schemaVersion: 1, episode, batchHash: sha256(JSON.stringify(shortlistItems)), items: shortlistItems});
+  return sourceMock;
 }
 
 function requireSucceeded(stageId, output) {
@@ -153,13 +298,15 @@ function stageSummary(id, output, extra = {}) {
 }
 
 export async function shadowRun({ channel, fromStage, sourceRoot = channelSourceRoot(channel), outputRoot = path.join(ROOT, ".tmp", "shadow-runs") }) {
+  if (typeof channel !== "string" || !/^[a-z0-9][a-z0-9_-]*$/i.test(channel)) throw new Error("channel must be a simple channel slug");
+  const requestedStageIndex = stageIndex(fromStage);
   const startedAt = new Date().toISOString();
-  const runId = `${channel}-${Date.now()}`;
+  const runId = `${channel}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
   const runRoot = path.join(outputRoot, runId);
   const shadowRoot = path.join(runRoot, "channel");
-  fs.mkdirSync(runRoot, { recursive: true });
   const report = { schemaVersion: 1, runId, channel, fromStage, status: "running", startedAt, sourceRoot, shadowRoot, stageResults: [], mockedResponses: {}, defects: [], limitations: ["S25 assembly, S27 frame observations and S28 media measurements are schema-valid mocks; this run does not render or create a delivery MP4."] };
   let activeStage = null;
+  let outputSafe = false;
   const runStage = (id, callback, extra) => {
     activeStage = id;
     const output = requireSucceeded(id, callback());
@@ -169,167 +316,312 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
   const persistReport = () => {
     report.finishedAt = new Date().toISOString();
     report.activeStage = activeStage;
+    if (!outputSafe) { report.reportPath = null; return; }
     report.reportPath = path.join(runRoot, "report.json");
     fs.writeFileSync(report.reportPath, `${JSON.stringify(report, null, 2)}\n`);
   };
 
   try {
-    if (fromStage !== "S12") throw new Error("This shadow adapter currently supports fromStage S12, the authorized Video 1 checkpoint.");
     if (!fs.statSync(sourceRoot).isDirectory()) throw new Error(`Channel source does not exist: ${sourceRoot}`);
+    const sourceAbsolute = fs.realpathSync(sourceRoot), runAbsolute = resolveFuturePath(runRoot);
+    const outputRelativeToSource = path.relative(sourceAbsolute, runAbsolute);
+    if (!outputRelativeToSource || (!path.isAbsolute(outputRelativeToSource) && outputRelativeToSource !== ".." && !outputRelativeToSource.startsWith(`..${path.sep}`))) throw new Error("shadow output must be outside the source channel tree");
+    fs.mkdirSync(runRoot, { recursive: true });
+    outputSafe = true;
     report.copy = copyProjectTree(sourceRoot, shadowRoot);
     const cursor = readJson(shadowRoot, "build/episode_cursor.json");
-    const episode = cursor.episode;
+    const episode = String(cursor.episode || "").toUpperCase();
+    if (!/^EP\d{3,}$/i.test(episode)) throw new Error("copied channel cursor has no canonical active episode");
     if (cursor.stage?.id !== fromStage) throw new Error(`Copied channel cursor is ${cursor.stage?.id ?? "unknown"}; requested ${fromStage}.`);
-    if (cursor.recovery?.lastValidCompleted?.id !== "S11") throw new Error("Copied channel does not bind S11 as the last valid completed stage.");
+    const previousStage = requestedStageIndex === 0 ? null : STAGE_IDS[requestedStageIndex - 1];
+    const lastValidCompleted = cursor.recovery?.lastValidCompleted?.id ?? null;
+    if (lastValidCompleted !== previousStage) throw new Error(`Copied channel does not bind ${previousStage ?? "no prior stage"} as the last valid completed stage.`);
+    const job = activeJob(shadowRoot, episode);
+    const profile = (() => { try { return readJson(shadowRoot, "build/intelligence/channel_profile.json"); } catch { return {}; } })();
     report.episode = episode;
-    report.sourceCursor = { generatedAt: cursor.generatedAt, stage: cursor.stage, lastValidCompleted: cursor.recovery.lastValidCompleted };
+    report.startingState = {jobId: job.jobId, jobPath: job.relativePath, jobStatus: job.manifest.state?.status || null, stage: fromStage, cursorGeneratedAt: cursor.generatedAt, lastValidCompleted};
+    report.sourceCursor = { generatedAt: cursor.generatedAt, stage: cursor.stage, lastValidCompleted: cursor.recovery?.lastValidCompleted || null };
+    recordMockedSetupStages(report, fromStage, shadowRoot, job, cursor, profile);
 
-    const mediaPlan = readJson(shadowRoot, "build/media_plan.json");
-    const profile = readJson(shadowRoot, "build/intelligence/channel_profile.json");
-    const beatPackage = readJson(shadowRoot, `scripts/${episode}/beats.json`);
+    const optionalJson = (relative) => { try { return readJson(shadowRoot, relative); } catch { return null; } };
+    const mediaPlan = optionalJson("build/media_plan.json");
+    const beatPackage = optionalJson(`scripts/${episode}/beats.json`);
     const transcriptSourcePath = `videos/${episode}/build/transcript/audio.json`;
-    const transcriptSource = readJson(shadowRoot, transcriptSourcePath);
+    const transcriptSource = optionalJson(transcriptSourcePath);
     const reviewSourcePath = "assets/history/_review/library_review.json";
     const reviewAttestationPath = "assets/history/_review/library_review_attestation.json";
-    const libraryReviewSource = readJson(shadowRoot, reviewSourcePath);
-    const libraryReviewAttestation = readJson(shadowRoot, reviewAttestationPath);
-    if (!Array.isArray(mediaPlan.items) || mediaPlan.items.length === 0) throw new Error("S09 channel media plan has no serialized items.");
-    const durationMs = Math.round(Number(mediaPlan.durationSec) * 1000);
-    if (!Number.isSafeInteger(durationMs) || durationMs <= 0) throw new Error("S09 media plan durationSec is invalid.");
-    if (!Array.isArray(beatPackage.beats) || beatPackage.beats.length === 0) throw new Error("Episode beat package is missing real beats.");
-    if (!Array.isArray(transcriptSource.segments) || transcriptSource.segments.length === 0) throw new Error("Completed S05 transcript has no real segments.");
-    if (profile.audience?.language !== "en-GB") throw new Error(`Expected the real en-GB channel profile; got ${profile.audience?.language ?? "unset"}.`);
+    const libraryReviewSource = optionalJson(reviewSourcePath) ?? {};
+    const libraryReviewAttestation = optionalJson(reviewAttestationPath);
+    const needsSourcingInputs = requestedStageIndex <= 19;
+    const needsStoryboardInputs = requestedStageIndex <= 20;
+    if (needsSourcingInputs && (!Array.isArray(mediaPlan?.items) || mediaPlan.items.length === 0)) throw new Error("S09 channel media plan has no serialized items.");
+    if (needsStoryboardInputs && (!Array.isArray(beatPackage?.beats) || beatPackage.beats.length === 0)) throw new Error("Episode beat package is missing real beats.");
+    if (needsSourcingInputs && (!Array.isArray(transcriptSource?.segments) || transcriptSource.segments.length === 0)) throw new Error("Completed S05 transcript has no real segments.");
+    const sourceRenderInput = optionalJson("build/render_input.json");
+    const sourceRunSummary = optionalJson("build/run_summary_identity.json");
+    const sourceStoryboard = optionalJson("build/storyboard/final.json");
+    const sourceFinalMedia = optionalJson("build/delivery_verification.json")?.finalMedia;
+    const renderEndFrame = Math.max(0, ...(sourceRenderInput?.scenes ?? []).map(scene => Number(scene.endFrame) || 0));
+    const durationMs = Math.round(Number(mediaPlan?.durationSec) * 1000) || Number(sourceFinalMedia?.durationMs) || Math.round(renderEndFrame * 1000 / Number(sourceRenderInput?.fps || 30)) || 1000;
+    if (!Number.isSafeInteger(durationMs) || durationMs <= 0) throw new Error("copied episode evidence has no usable positive duration");
+    if (needsSourcingInputs && (typeof profile.audience?.language !== "string" || !profile.audience.language.trim())) throw new Error("copied channel profile has no audience language");
 
     const exactHead = currentHead();
-    const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: `shadow-${runId}`, projectIdentity: profile.channel_id ?? channel, episodeIdentity: episode, channel: profile.channel_name, profile: profile.format_id };
-    const planHash = sha256File(path.join(shadowRoot, "build/media_plan.json"));
-    const plan = { ...base, schemaVersion: mediaPlan.schemaVersion, stageId: "S09", status: "succeeded", planHash, durationMs, plan: { ...mediaPlan, durationMs } };
-    const resolved = allocationsFromMediaPlan(plan);
-    if (resolved.errors.length > 0) throw new Error(`S09 source plan could not be normalized: ${resolved.errors.join("; ")}`);
-    report.prerequisites = {
-      planHash,
-      planItems: mediaPlan.items.length,
-      uniqueAllocations: resolved.allocations.length,
-      realBeats: beatPackage.beats.length,
-      realTranscriptSegments: transcriptSource.segments.length,
-      language: profile.audience.language,
-      libraryReviewRows: Object.keys(libraryReviewSource.items ?? {}).length,
-      libraryReviewAttestationHash: sha256File(path.join(shadowRoot, reviewAttestationPath)),
-    };
-
-    const providers = {
-      history: { status: "ready", detail: "offline shadow sourcing fixture", response: { schemaVersion: 1, resultCount: mediaPlan.items.length } },
-      gemini: { status: "ready", detail: "offline shadow review fixture", response: { schemaVersion: 1, decision: "fixture-only" } },
-      assemblyai: { status: "ready", detail: "offline shadow transcript fixture", response: { schemaVersion: 1, language: profile.audience.language } },
-    };
-    const preflight = requireSucceeded("S08", runMediaProviderPreflight({ ...base, brief: { topic: profile.channel_name }, policy: { allowZeroEgress: true, offlineFixture: true }, providers, ttlMs: 60000 }));
-    report.mockedPrerequisites = { providerPreflight: { stageId: preflight.stageId, status: preflight.status, providers: Object.keys(providers), noEgress: true } };
-    const evidenceContext = (prior) => createEvidenceContext({ root: shadowRoot, episode, head: exactHead, identity: base, prior });
-    const ownedInventoryInput = mapS10(evidenceContext({ S09: plan }));
-    const ownedInventory = requireSucceeded("S10", runOwnedLibrary({ ...base, ...ownedInventoryInput }));
-    const libraryReviewInput = mapS11(evidenceContext({ S10: ownedInventory }));
-    const libraryReview = requireSucceeded("S11", runOwnedLibraryReview({ ...base, ...libraryReviewInput }));
-    report.hydratedPrerequisites = { S10: { status: ownedInventory.status, inventoryItems: ownedInventory.inventory.items.length }, S11: { status: libraryReview.status, reviewRows: libraryReviewInput.reviews.length, realReviewMapRows: report.prerequisites.libraryReviewRows } };
-
-    activeStage = "S12";
-    const sourceMock = mockSourceBatch({ kind: `${channel}-shadow` }, mediaPlan.items, base);
-    const candidateRows = {};
-    for (const [index, item] of mediaPlan.items.entries()) {
-      if (Object.prototype.hasOwnProperty.call(candidateRows, item.name)) throw new Error(`S12 plan item name is duplicated in the candidate ledger: ${item.name}`);
-      const mock = sourceMock.results[index];
-      candidateRows[item.name] = {
-        allocationId: item.allocationId,
-        candidates: [{
-          id: mock.candidateId,
-          identitySha256: mock.sha256,
-          provider: sourceMock.provider,
-          providerId: mock.candidateId,
-          sourceUrl: `https://example.test/${channel}/${mock.candidateId}`,
-          recordUrl: `https://example.test/${channel}/${mock.candidateId}`,
-          mediaType: mock.mediaType,
-          rights: mock.rights,
-          reviewEvidence: { mediaSha256: mock.sha256, artifactSha256: sha256(`candidate-review:${mock.candidateId}`) },
-          localPreview: `assets/history/_review/strips/${mock.candidateId}.jpg`,
-        }],
-      };
+    const runIdentity = sourceRunSummary?.runIdentity ?? sourceRenderInput?.runIdentity ?? sourceStoryboard?.runIdentity ?? cursor.runIdentity ?? job.manifest.runIdentity ?? `shadow-${runId}`;
+    const projectIdentity = sourceRunSummary?.projectIdentity ?? sourceRenderInput?.projectIdentity ?? sourceStoryboard?.projectIdentity ?? profile.channel_id ?? channel;
+    const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity, projectIdentity, episodeIdentity: episode, channel: profile.channel_name ?? channel, profile: profile.format_id ?? "unknown" };
+    let plan = null, resolved = { allocations: [], errors: [] }, planHash = null;
+    if (needsSourcingInputs) {
+      planHash = sha256File(path.join(shadowRoot, "build/media_plan.json"));
+      plan = { ...base, schemaVersion: mediaPlan.schemaVersion, stageId: "S09", status: "succeeded", planHash, durationMs, plan: { ...mediaPlan, durationMs } };
+      resolved = allocationsFromMediaPlan(plan);
+      if (resolved.errors.length > 0) throw new Error(`S09 source plan could not be normalized: ${resolved.errors.join("; ")}`);
+      report.prerequisites = { planHash, planItems: mediaPlan.items.length, uniqueAllocations: resolved.allocations.length, realBeats: beatPackage.beats.length, realTranscriptSegments: transcriptSource.segments.length, language: profile.audience.language, libraryReviewRows: Object.keys(libraryReviewSource.items ?? {}).length, libraryReviewAttestationHash: libraryReviewAttestation ? sha256File(path.join(shadowRoot, reviewAttestationPath)) : null };
+    } else if (needsStoryboardInputs) {
+      if (!Array.isArray(mediaPlan?.items) || !Array.isArray(beatPackage?.beats)) throw new Error("S21 requires the copied media plan and real episode beats.");
+      planHash = sha256File(path.join(shadowRoot, "build/media_plan.json"));
+      plan = { ...base, schemaVersion: mediaPlan.schemaVersion, stageId: "S09", status: "succeeded", planHash, durationMs, plan: { ...mediaPlan, durationMs } };
+      resolved = allocationsFromMediaPlan(plan);
+      if (resolved.errors.length > 0) throw new Error(`S09 source plan could not be normalized: ${resolved.errors.join("; ")}`);
     }
-    const candidateLedger = { schemaVersion: 2, episode, producerRunId: `${runId}-source-mock`, batchHash: sha256(JSON.stringify(candidateRows)), items: candidateRows };
-    writeJson(shadowRoot, "assets/history/_review/candidates.json", candidateLedger);
-    const mappedCandidates = mapS12(evidenceContext({ S08: preflight, S09: plan, S11: libraryReview }));
-    const candidates = runStage("S12", () => runCandidates({ ...base, ...mappedCandidates }), { mockedCandidates: sourceMock.results.length });
-    report.mockedResponses.sourcing = { provider: sourceMock.provider, model: sourceMock.model, requestId: sourceMock.requestId, resultCount: sourceMock.results.length };
-    writeJson(shadowRoot, "assets/history/_review/candidate_progress.json", candidates.progress);
 
-    const shortlist = runStage("S13", () => runMediaShortlist({ ...base, plan, candidates }));
-    report.stageResults.at(-1).assignments = shortlist.assignments.length;
-    writeJson(shadowRoot, "assets/history/_review/shortlist.json", shortlist.shortlist);
-    const reviewArtifacts = runStage("S14", () => runReviewArtifacts({ ...base, shortlist, artifacts: shortlist.assignments.map((assignment) => ({ assignmentIdentity: assignment.assignmentIdentity, artifactSha256: sha256(`shadow-strip:${assignment.assignmentIdentity}`), readable: true, kind: "fixture-strip" })) }), { artifacts: shortlist.assignments.length });
-    writeJson(shadowRoot, "assets/history/_review/shadow_review_artifacts.json", reviewArtifacts.manifest);
+    let preflight = null;
+    if (needsSourcingInputs) {
+      const providers = {
+        history: { status: "ready", detail: "offline shadow sourcing fixture", response: { schemaVersion: 1, resultCount: mediaPlan.items.length } },
+        gemini: { status: "ready", detail: "offline shadow review fixture", response: { schemaVersion: 1, decision: "fixture-only" } },
+        assemblyai: { status: "ready", detail: "offline shadow transcript fixture", response: { schemaVersion: 1, language: profile.audience.language } },
+      };
+      const runPreflight = () => runMediaProviderPreflight({ ...base, brief: { topic: profile.channel_name }, policy: { allowZeroEgress: true, offlineFixture: true }, providers, ttlMs: 60000 });
+      preflight = requestedStageIndex <= 7 ? runStage("S08", runPreflight, {mockedProviders: Object.keys(providers), noEgress: true}) : requireSucceeded("S08", runPreflight());
+      report.mockedPrerequisites = { providerPreflight: { stageId: preflight.stageId, status: preflight.status, providers: Object.keys(providers), noEgress: true } };
+      if (requestedStageIndex <= 8) runStage("S09", () => runMediaPlan({ ...base, preflight, durationMs, allocations: resolved.allocations }), {evidencePath: "build/media_plan.json", copiedPlanHash: planHash, providerCalls: 0});
+    }
+    const evidenceContext = (prior) => createEvidenceContext({ root: shadowRoot, episode, head: exactHead, identity: base, prior });
+    let ownedInventory = null, libraryReview = null, ownedInventoryInput = null, libraryReviewInput = null;
+    if (requestedStageIndex <= 19) {
+      ownedInventoryInput = mapS10(evidenceContext({ S09: plan }));
+      const runInventory = () => runOwnedLibrary({ ...base, ...ownedInventoryInput });
+      ownedInventory = requestedStageIndex <= 9 ? runStage("S10", runInventory) : requireSucceeded("S10", runInventory());
+      libraryReviewInput = mapS11(evidenceContext({ S10: ownedInventory }));
+      const runLibraryReview = () => runOwnedLibraryReview({ ...base, ...libraryReviewInput });
+      libraryReview = requestedStageIndex <= 10 ? runStage("S11", runLibraryReview) : requireSucceeded("S11", runLibraryReview());
+      report.hydratedPrerequisites = { S10: { status: ownedInventory.status, inventoryItems: ownedInventory.inventory.items.length }, S11: { status: libraryReview.status, reviewRows: libraryReviewInput.reviews.length, realReviewMapRows: report.prerequisites.libraryReviewRows } };
+    }
 
-    const mediaReviewMock = mockMediaReview(base, shortlist.assignments);
-    report.mockedResponses.mediaReview = { provider: mediaReviewMock.provider, model: mediaReviewMock.model, requestId: mediaReviewMock.requestId, decisionCount: mediaReviewMock.decisions.length };
-    const mediaReview = runStage("S15", () => runMediaReview({ ...base, plan, shortlist, artifacts: reviewArtifacts, producerId: "offline-history-producer", reviewerId: mediaReviewMock.provider, decisions: mediaReviewMock.decisions }));
-    writeJson(shadowRoot, "assets/history/_review/selections.json", mediaReview.attestation);
-    const selections = runStage("S16", () => runApplySelections({ ...base, plan, review: mediaReview, candidates }));
-    writeJson(shadowRoot, "assets/history/history_manifest.json", selections.manifest);
-    const generated = runStage("S17", () => runGeneratedResiduals({ ...base, manifest: selections, residuals: [] }));
-    const census = runStage("S18", () => runMediaCensus({ ...base, plan, manifest: selections, generated, transcriptDurationMs: durationMs }), { intervals: resolved.allocations.length });
-    writeJson(shadowRoot, "build/storyboard/media_census.json", census.census);
+    let candidates = null, shortlist = null, reviewArtifacts = null, mediaReview = null, selections = null, generated = null;
+    let census = null, music = null, sfx = null;
+    if (requestedStageIndex <= 19) {
+      activeStage = requestedStageIndex <= 11 ? "S12" : fromStage;
+      let sourceMock = null;
+      if (requestedStageIndex <= 11) {
+        sourceMock = writeMockCandidatePrerequisites({shadowRoot, channel, runId, episode, mediaPlan, identity: base});
+      } else if (!fs.existsSync(path.join(shadowRoot, "assets/history/_review/candidates.json"))) {
+        sourceMock = writeMockCandidatePrerequisites({shadowRoot, channel, runId, episode, mediaPlan, identity: base, includeShortlist: true});
+        report.mockedPrerequisites.candidates = {
+          stageId: "S12", status: "synthetic-offline-prerequisite", providerCalls: 0,
+          reason: "copied channel has no complete candidates.json; S12 and S13 synthetic identities exist only in the isolated shadow copy",
+          itemCount: mediaPlan.items.length, candidateCount: sourceMock.results.length,
+        };
+        report.mockedPrerequisites.shortlist = {stageId: "S13", status: "synthetic-offline-prerequisite", providerCalls: 0, source: "shadow-generated S12 fixture"};
+      }
+      const mappedCandidates = mapS12(evidenceContext({ S08: preflight, S09: plan, S11: libraryReview }));
+      const candidateRunner = () => runCandidates({ ...base, ...mappedCandidates });
+      candidates = requestedStageIndex <= 11 ? runStage("S12", candidateRunner, {mockedCandidates: sourceMock.results.length}) : requireSucceeded("S12", candidateRunner());
+      if (sourceMock) {
+        report.mockedResponses.sourcing = { provider: sourceMock.provider, model: sourceMock.model, requestId: sourceMock.requestId, resultCount: sourceMock.results.length };
+        writeJson(shadowRoot, "assets/history/_review/candidate_progress.json", candidates.progress);
+      }
 
-    const music = runStage("S19", () => runMusic({ ...base, census, durationMs, cues: [] }));
-    writeJson(shadowRoot, "build/music_plan.json", music.manifest);
-    const sfx = runStage("S20", () => runSfx({ ...base, census, music, durationMs, cues: [] }));
-    writeJson(shadowRoot, "build/sfx_generation_plan.json", sfx.manifest);
+      const shortlistRunner = () => runMediaShortlist({ ...base, plan, candidates });
+      shortlist = requestedStageIndex <= 12 ? runStage("S13", shortlistRunner) : requireSucceeded("S13", shortlistRunner());
+      if (requestedStageIndex <= 12) {
+        report.stageResults.at(-1).assignments = shortlist.assignments.length;
+        const planItemByAllocation = new Map();
+        for (const item of mediaPlan.items) if (!planItemByAllocation.has(item.allocationId)) planItemByAllocation.set(item.allocationId, item);
+        const shortlistItems = {};
+        for (const assignment of shortlist.assignments) {
+          const item = planItemByAllocation.get(assignment.allocationId);
+          if (!item || typeof assignment.candidateId !== "string") throw new Error(`S13 shadow assignment cannot bind allocation ${assignment.allocationId} to a media-plan item`);
+          shortlistItems[item.name] = [assignment.candidateId];
+        }
+        writeJson(shadowRoot, "assets/history/_review/shortlist.json", {schemaVersion: 1, episode, batchHash: shortlist.shortlistHash, items: shortlistItems});
+      }
+      const reviewArtifactRows = shortlist.assignments.map((assignment) => ({ assignmentIdentity: assignment.assignmentIdentity, artifactSha256: sha256(`shadow-strip:${assignment.assignmentIdentity}`), readable: true, kind: "fixture-strip" }));
+      if (requestedStageIndex <= 13) {
+        reviewArtifacts = runStage("S14", () => runReviewArtifacts({ ...base, shortlist, artifacts: reviewArtifactRows }), { artifacts: shortlist.assignments.length });
+        writeJson(shadowRoot, "assets/history/_review/shadow_review_artifacts.json", reviewArtifacts.manifest);
+      } else {
+        const manifest = readJson(shadowRoot, "assets/history/_review/shadow_review_artifacts.json");
+        reviewArtifacts = { stageId: "S14", status: "succeeded", manifest, artifacts: manifest.artifacts, artifactManifestHash: sha256File(path.join(shadowRoot, "assets/history/_review/shadow_review_artifacts.json")) };
+      }
 
-    const storyboardScenes = sceneDrafts(beatPackage, mediaPlan, resolved.allocations);
-    if (storyboardScenes.length === 0) throw new Error("S21 could not bind real planned allocations to script beats.");
-    const storyboardAuthorMock = mockStoryboardAuthor(base, storyboardScenes);
-    const storyboardReviewMock = mockStoryboardReview(base);
-    report.mockedResponses.storyboard = { author: { provider: storyboardAuthorMock.provider, model: storyboardAuthorMock.model, requestId: storyboardAuthorMock.requestId, sceneCount: storyboardAuthorMock.scenes.length }, reviewer: { provider: storyboardReviewMock.provider, model: storyboardReviewMock.model, requestId: storyboardReviewMock.requestId, findings: storyboardReviewMock.findings.length } };
-    const storyboard = runStage("S21", () => runStoryboard({ ...base, census, music, sfx, durationMs, producerId: storyboardAuthorMock.provider, revisions: [{ revisionId: storyboardAuthorMock.revisionId, scenes: storyboardAuthorMock.scenes, review: { reviewerId: storyboardReviewMock.reviewerId, clean: storyboardReviewMock.clean, findings: storyboardReviewMock.findings } }] }), { scenes: storyboardAuthorMock.scenes.length });
-    writeJson(shadowRoot, "build/storyboard/final.json", storyboard.storyboard);
-    writeJson(shadowRoot, "build/storyboard_cycle_lock.json", storyboard.lock);
+      if (requestedStageIndex <= 14) {
+        const mediaReviewMock = mockMediaReview(base, shortlist.assignments);
+        report.mockedResponses.mediaReview = { provider: mediaReviewMock.provider, model: mediaReviewMock.model, requestId: mediaReviewMock.requestId, decisionCount: mediaReviewMock.decisions.length };
+        mediaReview = runStage("S15", () => runMediaReview({ ...base, plan, shortlist, artifacts: reviewArtifacts, producerId: "offline-history-producer", reviewerId: mediaReviewMock.provider, decisions: mediaReviewMock.decisions }));
+        writeJson(shadowRoot, "assets/history/_review/selections.json", mediaReview.attestation);
+      } else {
+        const attestation = readJson(shadowRoot, "assets/history/_review/selections.json");
+        mediaReview = { stageId: "S15", status: "succeeded", selections: attestation.selections, attestation, selectionHash: sha256File(path.join(shadowRoot, "assets/history/_review/selections.json")) };
+      }
 
-    const transcript = { ...base, schemaVersion: 1, stageId: "S05", status: "succeeded", transcriptHash: sha256File(path.join(shadowRoot, transcriptSourcePath)), transcript: transcriptSource };
-    const bridge = runStage("S22", () => runBridge({ ...base, storyboard, census, music, sfx, transcript, fps: 30 }));
-    writeJson(shadowRoot, "build/storyboard_compiled.json", bridge.compiled);
-    writeJson(shadowRoot, "build/media_geometry.json", bridge.geometry);
-    writeJson(shadowRoot, "build/render_input.json", bridge.renderInput);
-    fs.mkdirSync(path.join(shadowRoot, "build"), { recursive: true });
-    fs.writeFileSync(path.join(shadowRoot, "build/data.mjs"), bridge.dataModule);
-    writeJson(shadowRoot, "build/snap_report.json", bridge.snapReport);
+      if (requestedStageIndex <= 15) {
+        selections = runStage("S16", () => runApplySelections({ ...base, plan, review: mediaReview, candidates }));
+        writeJson(shadowRoot, "assets/history/history_manifest.json", selections.manifest);
+      } else {
+        const manifest = readJson(shadowRoot, "assets/history/history_manifest.json");
+        selections = { stageId: "S16", status: "succeeded", manifest, manifestHash: sha256File(path.join(shadowRoot, "assets/history/history_manifest.json")) };
+      }
 
-    const composition = runStage("S23", () => runCompositionGeneration({ ...base, bridge, episodeMode: { name: "offline-shadow", channel: profile.channel_id } }), { chapters: bridge.renderInput.scenes.length });
-    writeJson(shadowRoot, "build/render_plan.json", composition.renderPlan);
-    const audit = runStage("S24", () => runSliceAndAudit({ ...base, composition }));
-    writeJson(shadowRoot, "build/audit_pass.json", { slices: audit.slices, audits: audit.audits, auditPassHash: audit.auditPassHash });
+      if (requestedStageIndex <= 16) {
+        generated = runStage("S17", () => runGeneratedResiduals({ ...base, manifest: selections, residuals: [] }));
+        writeJson(shadowRoot, "assets/generated/generated_image_manifest.json", generated.manifest);
+      } else {
+        const manifest = readJson(shadowRoot, "assets/generated/generated_image_manifest.json");
+        generated = { stageId: "S17", status: "succeeded", manifest, generated: manifest.generated || [], generatedManifestHash: sha256File(path.join(shadowRoot, "assets/generated/generated_image_manifest.json")) };
+      }
 
-    const mockFinalHash = sha256(`${runId}:schema-valid-mock-final-media`);
-    const assembly = runStage("S25", () => runGuardedAssembly({ ...base, audit, capability: { id: `${runId}-assembly`, kind: "assembly", oneUse: true, consumed: false, scope: { runIdentity: base.runIdentity, projectIdentity: base.projectIdentity, episodeIdentity: episode } }, assembly: { assemblyId: `${runId}-mock-mp4`, status: "succeeded", outputMedia: { path: `videos/${episode}/${episode}_FINAL.mp4`, mp4Hash: mockFinalHash } } }));
-    writeJson(shadowRoot, "build/run_summary_identity.json", assembly.runSummary);
-    fs.writeFileSync(path.join(shadowRoot, "build/RUN_SUMMARY.md"), `# Shadow assembly\n\nMocked S25 output ${mockFinalHash}\n`);
+      if (requestedStageIndex <= 17) {
+        census = runStage("S18", () => runMediaCensus({ ...base, plan, manifest: selections, generated, transcriptDurationMs: durationMs }), { intervals: resolved.allocations.length });
+        writeJson(shadowRoot, "build/storyboard/media_census.json", census.census);
+      } else {
+        const censusFile = path.join(shadowRoot, "build/storyboard/media_census.json"), value = readJson(shadowRoot, "build/storyboard/media_census.json");
+        census = { stageId: "S18", status: "succeeded", census: value.census || value, censusHash: sha256File(censusFile), completeCoverage: true };
+      }
 
-    const semanticRoute = runStage("S26", () => runSummaryRouting({ ...base, assembly }));
-    if (semanticRoute.route !== ROUTE_TYPES.SEMANTIC_REVIEW) throw new Error("S26 did not route the mocked assembly to semantic review.");
-    writeJson(shadowRoot, "build/run_summary_route.json", semanticRoute.routing);
-    const renderedChapters = composition.chapters.map((chapter) => ({ chapterId: chapter.chapterId, renderHash: mockFinalHash, frames: [{ frameIndex: Math.floor(chapter.frameCount / 2), sha256: sha256(`${chapter.chapterId}:frame`) }] }));
-    const frameReviewMock = mockFrameReview(base, renderedChapters);
-    report.mockedResponses.frameReview = { provider: frameReviewMock.provider, model: frameReviewMock.model, requestId: frameReviewMock.requestId, chapterCount: frameReviewMock.reviews.length };
-    const qa = runStage("S27", () => runSemanticQa({ ...base, route: semanticRoute, storyboard, assembly, renderedChapters, producerId: "offline-shadow-assembly", reviewerId: "gemini-frame-review-fixture", reviews: frameReviewMock.reviews }), { reviewedChapters: frameReviewMock.reviews.length });
-    writeJson(shadowRoot, `build/semantic_qa/${episode}/review_sheet.json`, qa.reviewSheet);
-    writeJson(shadowRoot, "build/semantic_qa_pass.json", qa.reviewSheet);
-    const finalRoute = runStage("S26", () => runSummaryRouting({ ...base, assembly, semanticQa: qa }));
-    if (finalRoute.route !== ROUTE_TYPES.FRESH_FINAL_VERIFICATION) throw new Error("S26 did not route passing QA to fresh final verification.");
-    writeJson(shadowRoot, "build/run_summary_route.json", finalRoute.routing);
+      if (requestedStageIndex <= 18) {
+        music = runStage("S19", () => runMusic({ ...base, census, durationMs, cues: [] }));
+        writeJson(shadowRoot, "build/music_plan.json", music.manifest);
+      } else {
+        const musicFile = path.join(shadowRoot, "build/music_plan.json"), manifest = readJson(shadowRoot, "build/music_plan.json");
+        music = { stageId: "S19", status: "succeeded", manifest, plan: manifest, musicManifestHash: sha256File(musicFile) };
+      }
 
-    const audioHash = sha256(`${runId}:schema-valid-mock-audio-mix`);
-    const title = `${profile.channel_name} shadow run`;
-    const runMap = { runIdentity: base.runIdentity, projectIdentity: base.projectIdentity, episodeIdentity: episode, exactHead, verified: true };
-    const delivery = runStage("S28", () => runDeliveryVerification({ ...base, route: finalRoute, assembly, qa, finalMedia: { path: `videos/${episode}/${episode}_FINAL.mp4`, sha256: mockFinalHash, bytes: 1, durationMs, decode: true, audioMix: true, metadata: true }, audioEvidence: { mixHash: audioHash, verified: true, source: "schema-valid shadow mock" }, metadataEvidence: { title, finalMediaSha256: mockFinalHash, verified: true }, runMap }));
-    writeJson(shadowRoot, "build/delivery_verification.json", delivery);
-    writeJson(shadowRoot, "build/final_media_pass.json", { sha256: mockFinalHash, verified: true });
-    const completion = runStage("S29", () => runDeliveryFinalization({ ...base, verification: delivery }));
-    writeJson(shadowRoot, "build/delivery_complete.json", completion);
+      if (requestedStageIndex <= 19) {
+        sfx = runStage("S20", () => runSfx({ ...base, census, music, durationMs, cues: [] }));
+        writeJson(shadowRoot, "build/sfx_generation_plan.json", sfx.manifest);
+      } else {
+        const sfxFile = path.join(shadowRoot, "build/sfx_generation_plan.json"), manifest = readJson(shadowRoot, "build/sfx_generation_plan.json");
+        sfx = { stageId: "S20", status: "succeeded", manifest, plan: manifest, sfxManifestHash: sha256File(sfxFile) };
+      }
+    } else {
+      const censusFile = path.join(shadowRoot, "build/storyboard/media_census.json"), censusValue = readJson(shadowRoot, "build/storyboard/media_census.json");
+      const musicFile = path.join(shadowRoot, "build/music_plan.json"), musicManifest = readJson(shadowRoot, "build/music_plan.json");
+      const sfxFile = path.join(shadowRoot, "build/sfx_generation_plan.json"), sfxManifest = readJson(shadowRoot, "build/sfx_generation_plan.json");
+      census = { stageId: "S18", status: "succeeded", census: censusValue.census || censusValue, censusHash: sha256File(censusFile), completeCoverage: true };
+      music = { stageId: "S19", status: "succeeded", manifest: musicManifest, plan: musicManifest, musicManifestHash: sha256File(musicFile) };
+      sfx = { stageId: "S20", status: "succeeded", manifest: sfxManifest, plan: sfxManifest, sfxManifestHash: sha256File(sfxFile) };
+      report.hydratedPrerequisites = {...report.hydratedPrerequisites, S18: census.censusHash, S19: music.musicManifestHash, S20: sfx.sfxManifestHash};
+    }
+
+    let storyboard = null, bridge = null, composition = null, audit = null, assembly = null;
+    let semanticRoute = null, qa = null, finalRoute = null, delivery = null, completion = null;
+    const mockFinalHash = sourceRunSummary?.outputMedia?.mp4Hash ?? sourceRunSummary?.outputMedia?.sha256 ?? sha256(`${runId}:schema-valid-mock-final-media`);
+    if (requestedStageIndex <= 20) {
+      const storyboardScenes = sceneDrafts(beatPackage, mediaPlan, resolved.allocations);
+      if (storyboardScenes.length === 0) throw new Error("S21 could not bind real planned allocations to script beats.");
+      const storyboardAuthorMock = mockStoryboardAuthor(base, storyboardScenes);
+      const storyboardReviewMock = mockStoryboardReview(base);
+      report.mockedResponses.storyboard = { author: { provider: storyboardAuthorMock.provider, model: storyboardAuthorMock.model, requestId: storyboardAuthorMock.requestId, sceneCount: storyboardAuthorMock.scenes.length }, reviewer: { provider: storyboardReviewMock.provider, model: storyboardReviewMock.model, requestId: storyboardReviewMock.requestId, findings: storyboardReviewMock.findings.length } };
+      storyboard = runStage("S21", () => runStoryboard({ ...base, census, music, sfx, durationMs, producerId: storyboardAuthorMock.provider, revisions: [{ revisionId: storyboardAuthorMock.revisionId, scenes: storyboardAuthorMock.scenes, review: { reviewerId: storyboardReviewMock.reviewerId, clean: storyboardReviewMock.clean, findings: storyboardReviewMock.findings } }] }), { scenes: storyboardAuthorMock.scenes.length });
+      writeJson(shadowRoot, "build/storyboard/final.json", storyboard.storyboard);
+      writeJson(shadowRoot, "build/storyboard_cycle_lock.json", storyboard.lock);
+    } else {
+      const value = readJson(shadowRoot, "build/storyboard/final.json");
+      const lock = optionalJson("build/storyboard_cycle_lock.json") ?? optionalJson("build/storyboard_lock.json");
+      if (!lock) throw new Error("S21 starting evidence is missing its storyboard lock.");
+      storyboard = { stageId: "S21", status: "succeeded", locked: true, storyboard: value.storyboard ?? value, lock, storyboardHash: value.storyboardHash ?? lock.storyboardHash ?? digest(value.storyboard ?? value) };
+    }
+
+    const transcript = transcriptSource ? { ...base, schemaVersion: 1, stageId: "S05", status: "succeeded", transcriptHash: sha256File(path.join(shadowRoot, transcriptSourcePath)), transcript: transcriptSource } : null;
+    if (requestedStageIndex <= 21) {
+      if (!transcript) throw new Error("S22 requires copied S05 transcript evidence.");
+      bridge = runStage("S22", () => runBridge({ ...base, storyboard, census, music, sfx, transcript, fps: 30 }));
+      writeJson(shadowRoot, "build/storyboard_compiled.json", bridge.compiled);
+      writeJson(shadowRoot, "build/media_geometry.json", bridge.geometry);
+      writeJson(shadowRoot, "build/render_input.json", bridge.renderInput);
+      fs.mkdirSync(path.join(shadowRoot, "build"), { recursive: true });
+      fs.writeFileSync(path.join(shadowRoot, "build/data.mjs"), bridge.dataModule);
+      writeJson(shadowRoot, "build/snap_report.json", bridge.snapReport);
+    } else {
+      const renderInput = readJson(shadowRoot, "build/render_input.json"), compiled = readJson(shadowRoot, "build/storyboard_compiled.json");
+      const geometry = readJson(shadowRoot, "build/media_geometry.json"), snapReport = readJson(shadowRoot, "build/snap_report.json");
+      bridge = { stageId: "S22", status: "succeeded", compiled, geometry, renderInput, renderInputHash: snapReport.renderInputHash, geometryHash: snapReport.geometryHash, snapReport, dataModule: fs.readFileSync(path.join(shadowRoot, "build/data.mjs"), "utf8") };
+    }
+
+    if (requestedStageIndex <= 22) {
+      composition = runStage("S23", () => runCompositionGeneration({ ...base, bridge, episodeMode: { name: "offline-shadow", channel: profile.channel_id ?? channel } }), { chapters: bridge.renderInput.scenes.length });
+      writeJson(shadowRoot, "build/render_plan.json", composition.renderPlan);
+    } else {
+      const renderPlan = readJson(shadowRoot, "build/render_plan.json");
+      composition = { stageId: "S23", status: "succeeded", chapters: renderPlan.chapters, renderPlan, renderPlanHash: digest(renderPlan), chapterSetHash: renderPlan.chapterSetHash };
+    }
+    if (requestedStageIndex <= 23) {
+      audit = runStage("S24", () => runSliceAndAudit({ ...base, composition }));
+      writeJson(shadowRoot, "build/audit_pass.json", { slices: audit.slices, audits: audit.audits, auditPassHash: audit.auditPassHash });
+    } else {
+      const savedAudit = readJson(shadowRoot, "build/audit_pass.json");
+      audit = { stageId: "S24", status: "succeeded", ...savedAudit, renderPlanHash: composition.renderPlanHash, chapterSetHash: composition.chapterSetHash };
+    }
+
+    if (requestedStageIndex <= 24) {
+      assembly = runStage("S25", () => runGuardedAssembly({ ...base, audit, capability: { id: `${runId}-assembly`, kind: "assembly", oneUse: true, consumed: false, scope: { runIdentity: base.runIdentity, projectIdentity: base.projectIdentity, episodeIdentity: episode } }, assembly: { assemblyId: `${runId}-mock-mp4`, status: "succeeded", outputMedia: { path: `videos/${episode}/${episode}_FINAL.mp4`, mp4Hash: mockFinalHash } } }));
+      writeJson(shadowRoot, "build/run_summary_identity.json", assembly.runSummary);
+      fs.writeFileSync(path.join(shadowRoot, "build/RUN_SUMMARY.md"), `# Shadow assembly\n\nMocked S25 output ${mockFinalHash}\n`);
+    } else {
+      const runSummary = readJson(shadowRoot, "build/run_summary_identity.json");
+      assembly = { stageId: "S25", status: "succeeded", resultStatus: runSummary.resultStatus, runSummary, runSummaryHash: digest(runSummary), outputMedia: runSummary.outputMedia };
+    }
+
+    if (requestedStageIndex <= 25) {
+      semanticRoute = runStage("S26", () => runSummaryRouting({ ...base, assembly }));
+      if (semanticRoute.route !== ROUTE_TYPES.SEMANTIC_REVIEW) throw new Error("S26 did not route the mocked assembly to semantic review.");
+      writeJson(shadowRoot, "build/run_summary_route.json", semanticRoute.routing);
+    } else if (requestedStageIndex === 26) {
+      const routing = readJson(shadowRoot, "build/run_summary_route.json");
+      semanticRoute = { ...base, stageId: "S26", status: "succeeded", route: routing.route, routing, routeHash: digest(routing) };
+      if (semanticRoute.route !== ROUTE_TYPES.SEMANTIC_REVIEW) throw new Error("S27 requires current semantic-review routing evidence.");
+    }
+
+    if (requestedStageIndex <= 26) {
+      const renderedChapters = composition.chapters.map((chapter) => ({ chapterId: chapter.chapterId, renderHash: mockFinalHash, frames: [{ frameIndex: Math.floor(chapter.frameCount / 2), sha256: sha256(`${chapter.chapterId}:frame`) }] }));
+      const frameReviewMock = mockFrameReview(base, renderedChapters);
+      report.mockedResponses.frameReview = { provider: frameReviewMock.provider, model: frameReviewMock.model, requestId: frameReviewMock.requestId, chapterCount: frameReviewMock.reviews.length };
+      qa = runStage("S27", () => runSemanticQa({ ...base, route: semanticRoute, storyboard, assembly, renderedChapters, producerId: "offline-shadow-assembly", reviewerId: "gemini-frame-review-fixture", reviews: frameReviewMock.reviews }), { reviewedChapters: frameReviewMock.reviews.length });
+      writeJson(shadowRoot, `build/semantic_qa/${episode}/review_sheet.json`, qa.reviewSheet);
+      writeJson(shadowRoot, "build/semantic_qa_pass.json", qa.reviewSheet);
+    } else {
+      const reviewSheet = optionalJson(`build/semantic_qa/${episode}/review_sheet.json`) ?? readJson(shadowRoot, "build/semantic_qa_pass.json");
+      qa = { stageId: "S27", status: "succeeded", completeCoverage: true, zeroFails: true, reviewSheet, semanticQaHash: digest(reviewSheet) };
+    }
+
+    if (requestedStageIndex <= 26) {
+      finalRoute = runStage("S26", () => runSummaryRouting({ ...base, assembly, semanticQa: qa }));
+      if (finalRoute.route !== ROUTE_TYPES.FRESH_FINAL_VERIFICATION) throw new Error("S26 did not route passing QA to fresh final verification.");
+      writeJson(shadowRoot, "build/run_summary_route.json", finalRoute.routing);
+    } else {
+      const routing = readJson(shadowRoot, "build/run_summary_route.json");
+      finalRoute = { ...base, stageId: "S26", status: "succeeded", route: routing.route, routing, routeHash: digest(routing) };
+      if (finalRoute.route !== ROUTE_TYPES.FRESH_FINAL_VERIFICATION) throw new Error("S28 requires current fresh-final-verification routing evidence.");
+    }
+
+    if (requestedStageIndex <= 27) {
+      const audioHash = sha256(`${runId}:schema-valid-mock-audio-mix`);
+      const title = `${profile.channel_name ?? channel} shadow run`;
+      const runMap = { runIdentity: base.runIdentity, projectIdentity: base.projectIdentity, episodeIdentity: episode, exactHead, verified: true };
+      delivery = runStage("S28", () => runDeliveryVerification({ ...base, route: finalRoute, assembly, qa, finalMedia: { path: `videos/${episode}/${episode}_FINAL.mp4`, sha256: mockFinalHash, bytes: 1, durationMs, decode: true, audioMix: true, metadata: true }, audioEvidence: { mixHash: audioHash, verified: true, source: "schema-valid shadow mock" }, metadataEvidence: { title, finalMediaSha256: mockFinalHash, verified: true }, runMap }));
+      writeJson(shadowRoot, "build/delivery_verification.json", delivery);
+      writeJson(shadowRoot, "build/final_media_pass.json", { sha256: mockFinalHash, verified: true });
+    } else {
+      delivery = readJson(shadowRoot, "build/delivery_verification.json");
+    }
+    if (requestedStageIndex <= 28) {
+      completion = runStage("S29", () => runDeliveryFinalization({ ...base, verification: delivery }));
+      writeJson(shadowRoot, "build/delivery_complete.json", completion);
+    } else {
+      completion = readJson(shadowRoot, "build/delivery_complete.json");
+    }
 
     const retainedPaths = ["build/run_summary_identity.json", `build/semantic_qa/${episode}/review_sheet.json`, "build/delivery_verification.json", "build/delivery_complete.json", "build/render_input.json", "assets/history/history_manifest.json"];
     const retainedEvidence = retainedPaths.map((relative) => ({ path: relative, sha256: sha256File(path.join(shadowRoot, ...relative.split("/"))) }));
@@ -337,12 +629,12 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
     writeJson(shadowRoot, "build/project_close.json", close.close);
     const mediaRetention = purgeEpisodeMedia({ root: shadowRoot, episode });
     report.mediaRetention = { filesRemoved: mediaRetention.filesRemoved, bytesFreed: mediaRetention.bytesFreed };
-    report.defects.push({ stages: ["S13", "S18"], summary: "The live media plan stores 470 sourcing items as duplicate rows for 235 allocationIds. Consumers assumed allocations[] and either missed all coverage or counted the duplicate intervals twice.", fix: "Shared media-plan adapter accepts serialized items, converts seconds to milliseconds, deduplicates identical allocationIds and blocks conflicting intervals; fixture regression test covers the real shape." });
-    if (ownedInventoryInput.library.length === 0) report.defects.push({ stages: ["S10"], summary: "The real owned-library inventory has zero files, a valid documented-miss state, but S10 rejected the empty library array as invalid.", fix: "S10 now accepts an empty array while still requiring the library field to be an array; the regression fixture proves it emits a successful empty inventory." });
+    if (requestedStageIndex <= 19) report.defects.push({ stages: ["S13", "S18"], summary: "The live media plan stores duplicate rows for shared allocationIds. The shadow path exercises canonical allocation conversion and deduplication while blocking conflicting intervals." });
+    if (ownedInventoryInput?.library?.length === 0) report.defects.push({ stages: ["S10"], summary: "The copied owned-library inventory is empty and valid; the shadow stage accepts an empty array while still requiring the library field to be an array." });
     report.status = close.status === "succeeded" && close.closed ? "succeeded" : "failed";
     report.closed = close.closed;
     report.destructiveReset = close.destructiveReset;
-    report.summary = { lastStage: "S30", stagesRun: report.stageResults.map((item) => item.id), allocationCount: resolved.allocations.length, candidateCount: candidates.batch.candidates.length, assignments: shortlist.assignments.length, scenes: storyboardScenes.length, chapters: composition.chapters.length, durationMs };
+    report.summary = { lastStage: "S30", stagesRun: report.stageResults.map((item) => item.id), allocationCount: resolved.allocations.length, candidateCount: candidates?.batch?.candidates?.length ?? null, assignments: shortlist?.assignments?.length ?? null, scenes: storyboard?.storyboard?.scenes?.length ?? composition?.chapters?.length ?? null, chapters: composition?.chapters?.length ?? null, durationMs };
   } catch (error) {
     report.status = "failed";
     report.failure = { stage: activeStage, message: error.message, stack: error.stack };

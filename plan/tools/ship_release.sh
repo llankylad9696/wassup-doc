@@ -27,7 +27,8 @@ export PRODUCTION_AGENT=agent
 say() { echo "[ship $(date +%H:%M:%S)] $*"; }
 stop_autopilot() {
   node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-before-autopilot-stop
-  powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -match 'production-autopilot|autopilot\\.mjs' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" || true
+  (cd "$channel" && node "$root/build/tools/autopilot.mjs" --stop --wait-ms "${SHIP_DRAIN_WAIT_MS:-900000}")
+  node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-after-autopilot-stop
 }
 start_autopilot() {
   exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
@@ -82,9 +83,8 @@ fi
 [ "$(th "$root" "$relcommit")" = "$hash" ] || { say "tagged commit engine tree != release $hash"; exit 3; }
 say "stopping autopilot for $slug"
 stop_autopilot
-sleep 2
-# Stopping the autopilot can kill a writer mid-lock (2026-09-27: a dead-owner stage_journal.json.lock, 3 s old,
-# blocked sync). The sweeper only clears dead-owner locks >= 30 s old, so wait that out once and sweep before sync.
+# A safely drained package can still leave a dead-owner lock. The sweeper only clears dead-owner locks >= 30 s old,
+# so wait that out once and sweep before sync.
 if ls "$channel"/build/*.lock "$channel"/build/runtime/*.lock >/dev/null 2>&1; then
   say "waiting 31 s for dead-owner locks to become sweepable"; sleep 31
   node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-after-autopilot-stop > /dev/null || true

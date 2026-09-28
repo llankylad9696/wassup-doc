@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {test} from "node:test";
 import {fileURLToPath, pathToFileURL} from "node:url";
+import {adaptiveSearchCoverage} from "./lib/sourcing_policy.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const TARGET = path.join(ROOT, "build", "tools", "fetch_history_media.mjs");
@@ -50,6 +51,20 @@ test("fetch history identity helpers are import-safe and episode-scoped", async 
   assert.equal(helpers.priorRecordMatchesEpisode({}, episodeA), false);
   assert.equal(helpers.priorRecordMatchesEpisode(null, episodeA), false);
   assert.equal(helpers.priorRecordMatchesEpisode([], episodeA), false);
+
+  const oneProvider = Array.from({length: 4}, (_, index) => ({id: `same-${index}`, provider: "pexels", queryRole: "literal-subject"}));
+  assert.equal(adaptiveSearchCoverage(oneProvider, {minimumCandidates: 4, expectedProviders: ["pexels", "pixabay"], queryRoles: ["literal-subject", "visible-action"]}).complete, false,
+    "adaptive acquisition continues when the candidate count is high but provider/query diversity is missing");
+  const diverse = [
+    {id: "a", provider: "pexels", queryRole: "literal-subject"},
+    {id: "b", provider: "pexels", queryRole: "visible-action"},
+    {id: "c", provider: "pixabay", queryRole: "literal-subject"},
+    {id: "d", provider: "pixabay", queryRole: "visible-action"},
+    {id: "a-duplicate", downloadUrl: "a", provider: "pixabay", queryRole: "contextual-substitute"},
+  ];
+  const covered = adaptiveSearchCoverage(diverse, {minimumCandidates: 4, expectedProviders: ["pexels", "pixabay"], queryRoles: ["literal-subject", "visible-action", "contextual-substitute"]});
+  assert.equal(covered.complete, true, "adaptive acquisition may stop when unique comparisons, provider spread, and query-role spread are satisfied");
+  assert.equal(covered.candidateCount, 4, "duplicate provider URLs do not inflate the comparison floor");
 
   const source = fs.readFileSync(TARGET, "utf8");
   assert.match(source, /const record = \{\s*episode: plan\.episode,/s,

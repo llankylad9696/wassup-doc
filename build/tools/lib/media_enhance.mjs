@@ -94,6 +94,18 @@ export function enhanceStillSync({
 
 export const prepareMediaEnhancementForGeometry = enhanceStillSync;
 
+export const WATERMARK_MUST_AVOID = "A persistent third-party watermark, broadcaster/network logo, or source bug; do not mistake authentic scene signage or the subject's own real-world logo for a watermark.";
+export function withWatermarkMustAvoid(mustAvoid = []) {
+  const existing = Array.isArray(mustAvoid) ? mustAvoid.map(value => String(value || "").trim()).filter(Boolean) : [];
+  return [...new Set([...existing, WATERMARK_MUST_AVOID])];
+}
+export function watermarkReviewStatus({mustAvoid = [], mustAvoidEvidence = []} = {}) {
+  if (!Array.isArray(mustAvoid) || !mustAvoid.includes(WATERMARK_MUST_AVOID)) return {status: "not-required", reason: "the selected media plan has no bound watermark review requirement"};
+  const evidence = (Array.isArray(mustAvoidEvidence) ? mustAvoidEvidence : []).filter(row => row?.exclusion === WATERMARK_MUST_AVOID);
+  if (evidence.length && evidence.every(row => row.verifiedAbsent === true && String(row.evidence || "").trim().length >= 12)) return {status: "pass", evidence: evidence.map(row => String(row.evidence).trim())};
+  return {status: "fail", reason: evidence.length ? "the independent reviewer did not verify watermark/logo absence for every selected use" : "the selected visual has no hash-bound independent watermark/logo review"};
+}
+
 /**
  * Materialization seam for W24. The caller supplies already-reviewed rows; this function never
  * searches, selects, or replaces a row without retaining its reviewed original identity.

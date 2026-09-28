@@ -38,6 +38,18 @@ function candidateFileErrors(root, cueId, row) {
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return [...errors, `${cueId}/${row.candidateId}: candidate file is missing`];
   const actual = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
   if (actual !== expected) errors.push(`${cueId}/${row.candidateId}: candidate file hash changed`);
+  if (row.stems !== undefined && !Array.isArray(row.stems)) errors.push(`${cueId}/${row.candidateId}: provider stems must be an array`);
+  const stemNames = new Set();
+  for (const stem of Array.isArray(row.stems) ? row.stems : []) {
+    const name = text(stem?.name), stemFile = text(stem?.file).replaceAll("\\", "/"), stemHash = text(stem?.fileSha256).toLowerCase();
+    if (!name || stemNames.has(name) || stem.providerSupplied !== true || !stemFile || !/^[a-f0-9]{64}$/.test(stemHash)) { errors.push(`${cueId}/${row.candidateId}: provider stem name, provenance, or hash is invalid`); continue; }
+    stemNames.add(name);
+    const stemPath = path.resolve(root, stemFile);
+    if (stemPath !== base && !stemPath.startsWith(`${base}${path.sep}`)) { errors.push(`${cueId}/${row.candidateId}/${name}: stem path escapes the project`); continue; }
+    if (!fs.existsSync(stemPath) || !fs.statSync(stemPath).isFile()) { errors.push(`${cueId}/${row.candidateId}/${name}: provider stem file is missing`); continue; }
+    const stemActual = crypto.createHash("sha256").update(fs.readFileSync(stemPath)).digest("hex");
+    if (stemActual !== stemHash) errors.push(`${cueId}/${row.candidateId}/${name}: provider stem hash changed`);
+  }
   return errors;
 }
 
@@ -82,4 +94,62 @@ export function validateMusicCandidateManifest({
     }
   }
   return {ok: errors.length === 0, errors: [...new Set(errors)], producerRunIds};
+}
+
+/** Bind a complete per-candidate audition set and preserve explicit human selection. */
+export function compareMusicCandidates({candidateRows = [], auditions = [], pick = null, automaticWinnerSelectionAllowed = false, scoreFields = []} = {}) {
+  const errors = [], byId = new Map();
+  for (const audition of auditions) {
+    const id = text(audition?.candidateId);
+    if (!id || byId.has(id)) errors.push(`candidate audition id is missing or duplicated: ${id || "unknown"}`);
+    else byId.set(id, audition);
+  }
+  for (const candidate of candidateRows) {
+    const audition = byId.get(text(candidate?.candidateId));
+    if (!audition || audition.auditioned !== true || String(audition.observedMusic || "").trim().length < 40 || String(audition.reason || "").trim().length < 30) {
+      errors.push(`${candidate?.candidateId || "unknown"}: complete audition, concrete observation, and substantive candidate-specific reason required`);
+      continue;
+    }
+    if (audition.fileSha256 !== candidate.fileSha256) errors.push(`${candidate.candidateId}: audition is not bound to the candidate audio hash`);
+    for (const field of scoreFields) {
+      const score = Number(audition.scorecard?.[field]);
+      if (!Number.isFinite(score) || score < 0 || score > 10) errors.push(`${candidate.candidateId}: audition scorecard.${field} must be 0-10`);
+    }
+  }
+  if (byId.size !== candidateRows.length || candidateRows.some(row => !byId.has(text(row?.candidateId)))) errors.push("every current music candidate must be auditioned exactly once");
+  let selected = text(pick) || null;
+  if (selected && !candidateRows.some(row => text(row?.candidateId) === selected)) errors.push("explicit music pick is not in the current candidate batch");
+  if (!selected && automaticWinnerSelectionAllowed && candidateRows.length && scoreFields.length) {
+    selected = [...candidateRows].sort((left, right) => {
+      const average = row => scoreFields.reduce((sum, field) => sum + Number(byId.get(text(row.candidateId))?.scorecard?.[field] || 0), 0) / scoreFields.length;
+      return average(right) - average(left) || text(left.candidateId).localeCompare(text(right.candidateId));
+    })[0].candidateId;
+  }
+  const rejected = candidateRows.filter(row => text(row.candidateId) !== selected).map(candidate => {
+    const audition = byId.get(text(candidate.candidateId)) || {};
+    const failedDimension = scoreFields.map(field => [field, Number(audition.scorecard?.[field])]).filter(([, score]) => Number.isFinite(score)).sort((a, b) => a[1] - b[1])[0]?.[0] || "comparative-fit";
+    return {candidateId: candidate.candidateId, failedDimension, note: String(audition.reason || "Audition evidence unavailable.").slice(0, 300)};
+  });
+  return {ok: errors.length === 0, errors: [...new Set(errors)], pick: selected, auditions, rejected};
+}
+
+/** Record a cue's rights basis at the music-selection boundary, including non-generated modes. */
+export function musicCueRightsRecord(cue = {}, pick = null) {
+  const mode = text(cue.mode), cueId = text(cue.id);
+  if (!cueId) throw new Error("music cue rights record requires a cue id");
+  if (mode === "suno-generated") {
+    if (!pick?.candidateId) throw new Error(`${cueId}: selected generated cue has no candidate rights record`);
+    const rights = {basis:"generated",provider:pick.provider||null,model:pick.model||null,generatedAt:pick.generatedAt||null,requestId:pick.requestId||pick.taskId||null};
+    if(!rights.provider||!rights.model||!rights.generatedAt||!rights.requestId)throw new Error(`${cueId}: generated music rights provenance is incomplete`);
+    return {cueId,mode,candidateId:pick.candidateId,rights,provenance:{...rights,sourceCandidate:pick.candidateId,prompt:pick.prompt||null,reason:pick.generationProvenanceReason||pick.modelReason||(!pick.generatedAt?"candidate generation record did not expose generatedAt":null)}};
+  }
+  if (mode === "owned-library") {
+    if(String(cue.rightsEvidence||"").trim().length<12)throw new Error(`${cueId}: owned music rights evidence is missing`);
+    return {cueId,mode,rights:{basis:"owned-library",evidence:cue.rightsEvidence,file:cue.file||null,fileSha256:cue.fileSha256||null}};
+  }
+  if (mode === "silence") {
+    if(String(cue.reason||"").trim().length<12)throw new Error(`${cueId}: intentional-silence reason is missing`);
+    return {cueId,mode,rights:{basis:"intentional-silence",reason:cue.reason}};
+  }
+  throw new Error(`${cueId}: music cue mode ${mode || "(missing)"} has no registered rights basis`);
 }

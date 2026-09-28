@@ -21,6 +21,14 @@ const titles = buildTitleVariants({ titleOptions: ["The 10 Signals That Changed 
 assert.equal(titles.length, 5); assert(titles.every(title => title.length <= 60));
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "thumbnail-compose-")), background = path.join(root, "hero.png");
 await sharp({ create: { width: 1920, height: 1080, channels: 3, background: "#263846" } }).png().toFile(background);
+const nicheId="thumbnail-fixture",patternsPath=`research/channels/${nicheId}/packaging_patterns.json`;
+const patterns={schemaVersion:1,nicheId,measuredAt:"2026-09-24",researchEvidence:{sourceFiles:["competitors.md","packaging.md","keywords.md"].map(name=>({path:`research/channels/fixture-niche/${name}`,sha256:"a".repeat(64)}))},keywordResearch:{measuredAt:"2026-09-24",source:"fixture measured keyword export",keywords:["signal","mission","engineering"].map(keyword=>({keyword,source:"vidIQ search export",monthlySearches:1000,measuredAt:"2026-09-24"}))},patterns:["object-hero","contrast-versus","text-led-curiosity"].map((composition,index)=>({id:`pattern-${index+1}`,sourceVideos:[{videoId:`winner-${index+1}`,title:`Winner ${index+1}`,url:`https://youtube.com/watch?v=winner-${index+1}`,channel:"fixture channel",views:200000,outlierScore:20,baselineType:"channel-average",metricSource:"fixture outlier viewRatio",evidenceFile:"research/channels/fixture-niche/competitors.md",measuredAt:"2026-09-24"}],thumbnailAnatomy:{composition,subjectFraming:"single focal subject",subjectScale:"large",textWordCountMax:4,textPlacement:"left",colourContrast:"warm over dark",focalObject:"signal source",emotionStakesCue:"uncertainty",backgroundTreatment:"episode hero still"},titleFormula:{id:`formula-${index+1}`,structure:"How [source] changed [mission]",maxCharacters:60,powerWords:["changed"],curiosityGap:"unexpected signal",numberUsage:"only when sourced"}}))};
+function writePatternSetup(targetRoot){
+  fs.mkdirSync(path.join(targetRoot,"build","intelligence"),{recursive:true});fs.writeFileSync(path.join(targetRoot,"build","intelligence","channel_profile.json"),JSON.stringify({niche_id:nicheId}));
+  fs.mkdirSync(path.dirname(path.join(targetRoot,patternsPath)),{recursive:true});fs.writeFileSync(path.join(targetRoot,patternsPath),JSON.stringify(patterns));
+  fs.mkdirSync(path.join(targetRoot,"build","storyboard"),{recursive:true});fs.writeFileSync(path.join(targetRoot,"build","storyboard","final.json"),JSON.stringify({episode:FIXTURE_EPISODE,beats:[{id:"hero",heroMoment:{type:"signal"},media:{file:"hero.png"}}]}));
+}
+writePatternSetup(root);
 const rows = []; for (let index = 0; index < 3; index += 1) rows.push(await composeThumbnail({ root, background: "hero.png", text: ["SIGNAL FOUND", "DATA VS CLAIMS", "MISSION REVEALED"][index], output: `out/thumb-${index + 1}.jpg`, variant: index, look: { background: "#12202b", accent: "#f3c969", text: "#ffffff", shadow: "#071016" } }));
 assert.equal(rows.length, 3); assert(rows.every(row => row.width === 1280 && row.height === 720 && row.format === "jpeg" && row.bytes < 2 * 1024 * 1024 && row.legibleAt168x94));
 assert.deepEqual(rows.map(row => row.layout), ["A", "B", "C"]);
@@ -33,8 +41,8 @@ const thumbnailPackage = await packageThumbnails({
   root, episode: FIXTURE_EPISODE, source: "hero.png", outputDir: "out/package",
   packageData: {
     title: "Signal analysis",
-    thumbnailCopy: ["SIGNAL FOUND", "DATA VS CLAIMS", "MISSION REVEALED"],
-    titleOptions: ["The Signals That Changed the Mission", "How This Signal Changed the Timeline", "The Evidence Behind the Signal", "Mission Timeline Explained", "Five Observations Explained"],
+    thumbnailConcepts: ["object-hero","contrast-versus","text-led-curiosity"].map((concept,index)=>({concept,patternId:`pattern-${index+1}`,sourceVideoIds:[`winner-${index+1}`],heroAsset:"hero.png",thumbnailCopy:["SIGNAL FOUND","DATA VS CLAIMS","MISSION REVEALED"][index]})),
+    titleVariants: ["The Signals That Changed the Mission", "How This Signal Changed the Timeline", "The Evidence Behind the Signal", "Mission Timeline Explained", "Five Observations Explained"].map((text,index)=>({text,patternId:"pattern-1",formulaId:"formula-1",sourceVideoIds:["winner-1"]})),
     description: "signal mission timeline evidence observations", shortHook: "What did it reveal?",
     look: { background: "#12202b", accent: "#f3c969", danger: "#ff304f", text: "#ffffff", shadow: "#071016" },
   },
@@ -89,10 +97,12 @@ assert(contrast("#f3c969", "#071016") >= 4.5);
 const generatedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "thumbnail-generated-route-"));
 try {
   fs.mkdirSync(path.join(generatedRoot, "build", "config"), { recursive: true });
+  writePatternSetup(generatedRoot);
+  await sharp({ create: { width: 1920, height: 1080, channels: 3, background: "#263846" } }).png().toFile(path.join(generatedRoot,"hero.png"));
   fs.writeFileSync(path.join(generatedRoot, "build", "config", "generated_image_profile.json"), JSON.stringify({ routeOrder: ["agent-space-api", "codex-in-house"], routes: { "agent-space-api": { provider: "agent-space", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2.5-flare", "gpt-image-2"] }, "codex-in-house": { provider: "codex-subscription", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2"] } } }));
   const mockPng = Buffer.from("89504e470d0a1a0a", "hex");
   await assert.rejects(
-    () => packageThumbnails({ root: generatedRoot, episode: FIXTURE_EPISODE, packageData: { thumbnailCopy: ["SIGNAL FOUND", "DATA VS CLAIMS", "MISSION REVEALED"], titleOptions: ["Signal Timeline Explained", "Why This Signal Matters", "Mission Evidence Explained", "Timeline Facts Today", "Five Observations"], look: { background: "#12202b", accent: "#f3c969" } }, outputDir: "out", generateBackground: true, apiKey: "test-key", requestJsonImpl: async () => ({ id: "mock-request", data: [{ b64_json: mockPng.toString("base64") }] }) }),
+    () => packageThumbnails({ root: generatedRoot, episode: FIXTURE_EPISODE, packageData: {thumbnailConcepts:["object-hero","contrast-versus","text-led-curiosity"].map((concept,index)=>({concept,patternId:`pattern-${index+1}`,sourceVideoIds:[`winner-${index+1}`],heroAsset:"hero.png",thumbnailCopy:["SIGNAL FOUND","DATA VS CLAIMS","MISSION REVEALED"][index]})),titleVariants:["Signal Timeline Explained","Why This Signal Matters","Mission Evidence Explained","Timeline Facts Today","Five Observations"].map((text,index)=>({text,patternId:"pattern-1",formulaId:"formula-1",sourceVideoIds:["winner-1"]})),look:{background:"#12202b",accent:"#f3c969"}}, outputDir: "out", generateBackground: true, apiKey: "test-key", requestJsonImpl: async () => ({ id: "mock-request", data: [{ b64_json: mockPng.toString("base64") }] }) }),
     error => error.code === "THUMBNAIL_GENERATED_REVIEW_REQUIRED" || error.code === "THUMBNAIL_GENERATED_REGISTRATION_MISSING"
   );
   assert(!fs.existsSync(path.join(generatedRoot, ".tmp", "thumbnail_generated", "ep999.png")));

@@ -7,8 +7,9 @@ import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
 import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
-import {selectAffectedTests, runAffectedTests, repositoryStatus} from "./affected_tests.mjs";
-import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence} from "./protected_validation_evidence.mjs";
+import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, seedCanonicalTestCache} from "./affected_tests.mjs";
+import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
+import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 
 function git(root, args, {allowFailure = false} = {}) {
   const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
@@ -214,6 +215,30 @@ function belongsToProtectedAll(policy, test) {
   return (policy.protectedAllTestPaths || []).some(pattern => globPathMatches(pattern, test));
 }
 
+function canonicalTestName(name) {
+  const relative = String(name).replaceAll("\\", "/");
+  return relative.includes("/") ? relative : "build/tools/" + relative;
+}
+
+export function assessHotfixAdmission(root, {head, previousRelease, changedPaths = [], affected = null} = {}) {
+  const deny = reason => ({eligible: false, reason});
+  if (!previousRelease?.tag || !previousRelease.evidence?.testPlan) return deny("no validated annotated baseline with canonical test evidence");
+  if (!Array.isArray(affected?.tests) || !affected.tests.length) return deny("change has no mapped reproducer or impacted tests");
+  if (affected.unmappedFiles?.length) return deny("change set includes unmapped engine paths");
+  const paths = [...new Set(changedPaths.map(value => String(value).replaceAll("\\", "/")))];
+  if (!paths.length || paths.length > 3) return deny("change set is empty or exceeds the narrow hotfix file limit");
+  const producerPaths = paths.filter(value => /^build\/tools\/(?!lib\/|test_)[^/]+\.mjs$/i.test(value));
+  const testPaths = paths.filter(value => /^(?:build\/tools|engine\/tests|engine-tests)\/(?:[^/]+\/)*test_[^/]+\.mjs$/i.test(value));
+  if (producerPaths.length !== 1 || producerPaths.length + testPaths.length !== paths.length || testPaths.length > 2) {
+    return deny("only one leaf producer and up to two directly scoped regression tests qualify");
+  }
+  if (paths.some(relative => GATE_FILES_HARDCODED.includes(relative))) return deny("protected hardening or policy files changed");
+  const status = git(root, ["diff", "--name-status", "-M", previousRelease.tag, head, "--"]).stdout;
+  const statuses = status.split(/\r?\n/).filter(Boolean).map(row => row.split(/\t/, 1)[0]);
+  if (statuses.some(value => value !== "M")) return deny("test discovery changed through an add, delete, copy, or rename");
+  return {eligible: true, reason: "single mapped leaf producer with known dependency closure", changedPaths: paths, impactedTests: affected.tests};
+}
+
 function queueRepairOrder(root, failure, now) {
   const date = now().toISOString().slice(0, 10);
   const slug = path.posix.basename(failure.test).replace(/\.mjs$/i, "").replace(/[^a-z0-9_-]+/gi, "-");
@@ -258,13 +283,15 @@ function validateReusableRelease(root, file, expectedTreeHash) {
   return evidence;
 }
 
-function runReleaseSuite(root, mode, args, run) {
+function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allowBaselineCache = false, hotfixMode = false} = {}) {
   const startedAt = new Date().toISOString();
   const started = Date.now();
   appendReleaseLedger(root, {step: `suite:${mode}`, status: "started"});
   const result = run(process.execPath, [path.join(root, "build/tools/verify_project_hardening.mjs"), ...args], {
     cwd: root,
-    env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1"},
+    env: {...process.env, CI: process.env.CI || "1", NODE_NO_WARNINGS: "1", TEST_PLAN_CANDIDATE_TREE_HASH: candidateTreeHash,
+      ...(allowBaselineCache ? {TEST_PLAN_ALLOW_BASELINE_CACHE: "1"} : {}),
+      ...(hotfixMode ? {TEST_PLAN_HOTFIX_MODE: "1"} : {})},
     stdio: "pipe",
     windowsHide: true,
     shell: false,
@@ -316,6 +343,10 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, runTest
   appendReleaseLedger(root, {step: "release:change-set", previousRelease: previous ? {tag: previous.tag, engineTreeHash: previous.engineTreeHash} : null, changedPathCount: changedPaths.length, stressChangedPaths, stressRequired});
 
   const affected = selectAffectedTests(root, changedPaths);
+  const hotfixAdmission = assessHotfixAdmission(root, {head, previousRelease: previous, changedPaths, affected});
+  const seededBaselineResults = previous ? seedCanonicalTestCache(root, previous.evidence) : 0;
+  appendReleaseLedger(root, {step: "validation:canonical-plan", status: "planned", candidateEngineTreeHash: tree.hash,
+    baselineCacheSeeded: seededBaselineResults, hotfixAdmission});
   appendReleaseLedger(root, {step: "validation:affected-tests", status: "started", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles});
   const targetedResults = runAffectedTests(root, affected.tests, {run: runTest, continueOnFailure: true, stdio: "pipe"});
   const targetedFailures = targetedResults.filter(row => row.status === "failed");
@@ -323,8 +354,10 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, runTest
   appendReleaseLedger(root, {step: "validation:affected-tests", status: targetedFailures.length ? "completed-with-failures" : "passed", tests: affected.tests, unmappedEnginePaths: affected.unmappedFiles, results: targetedResults, comparison, newFailures: initialClassification.newFailures.map(row => row.test), preExistingFailures: initialClassification.preExistingFailures.map(row => row.test)});
   if (repositoryStatus(root)) throw new Error("change-targeted validation left the engine tree dirty; release evidence was not written");
 
-  const suites = [runReleaseSuite(root, "critical", policy.suites.critical, run), runReleaseSuite(root, "all", policy.suites.all, run)];
-  if (stressRequired) suites.push(runReleaseSuite(root, "stress", policy.suites.stress, run));
+  const suiteCacheOptions = {candidateTreeHash: tree.hash, allowBaselineCache: hotfixAdmission.eligible, hotfixMode: hotfixAdmission.eligible};
+  if (hotfixAdmission.eligible) appendReleaseLedger(root, {step: "validation:hotfix-admission", status: "admitted", ...hotfixAdmission});
+  const suites = [runReleaseSuite(root, "critical", policy.suites.critical, run, suiteCacheOptions), runReleaseSuite(root, "all", policy.suites.all, run, suiteCacheOptions)];
+  if (stressRequired) suites.push(runReleaseSuite(root, "stress", policy.suites.stress, run, {...suiteCacheOptions, allowBaselineCache: false}));
   else suites.push({mode: "stress", status: "not-required", failed: 0, reason: "no declared supervisor/concurrency/lease/journal path changed since the previous release", changedPaths: stressChangedPaths});
   if (repositoryStatus(root)) throw new Error("protected validation changed repository state; release evidence was not written");
 
@@ -362,6 +395,47 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, runTest
     ...classifiedFailures.filter(row => row.blocking).map(row => `${row.releaseBucket} ${row.test}${row.protectedSuites.length ? ` (protected ${row.protectedSuites.join(", ")} suite)` : ""}`),
     ...suiteFailures.filter(row => !row.test).map(row => `protected ${row.mode} suite failed: ${row.error}`),
   ];
+  let testPlan = null;
+  if (!blockingReasons.length) {
+    const criticalTests = planHardeningSuite(root, "critical").map(canonicalTestName);
+    const allTests = planHardeningSuite(root, "all").map(canonicalTestName);
+    const stressTests = planHardeningSuite(root, "stress").map(canonicalTestName);
+    const canonicalTests = [...new Set([...affected.tests.map(canonicalTestName), ...criticalTests, ...allTests, ...(stressRequired ? stressTests : [])])].sort((a, b) => a.localeCompare(b));
+    const targetedFailureByTest = new Map(targetedFailures.map(row => [canonicalTestName(row.test), row]));
+    const canonicalEvidence = canonicalTestEvidence(root, canonicalTests.filter(test => !targetedFailureByTest.has(test)), {candidateTreeHash: tree.hash});
+    const inputByPath = new Map(canonicalEvidence.inputs.map(row => [row.path, row]));
+    const failedRows = [];
+    for (const [test, failed] of targetedFailureByTest) {
+      const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash: tree.hash});
+      for (const file of identity.fileHashes) inputByPath.set(file.path, file);
+      const {fileHashes, ...compactIdentity} = identity;
+      compactIdentity.inputPaths = fileHashes.map(row => row.path);
+      const row = {test, status: "failed", sourceIsolation: true, inputIdentity: compactIdentity, outputSha256: failed.outputSha256,
+        durationMs: failed.durationMs || null, startedAt: failed.startedAt || null, endedAt: failed.endedAt || null,
+        sourceEngineTreeHash: tree.hash, sourceCommit: head, execution: "executed", reusedResult: null};
+      row.resultSha256 = sha256({test, identitySha256: identity.identitySha256, inputClosureSha256: identity.inputClosureSha256,
+        outputSha256: row.outputSha256, sourceIsolation: true, sourceEngineTreeHash: tree.hash, sourceCommit: head});
+      failedRows.push(row);
+    }
+    canonicalEvidence.results.push(...failedRows);
+    canonicalEvidence.results.sort((a, b) => a.test.localeCompare(b.test));
+    canonicalEvidence.inputs = [...inputByPath.values()].sort((a, b) => a.path.localeCompare(b.path));
+    const testPlanBody = {
+      schemaVersion: 1,
+      candidateEngineTreeHash: tree.hash,
+      stressRequired,
+      suites: {
+        targeted: [...new Set(affected.tests.map(canonicalTestName))],
+        critical: criticalTests,
+        all: allTests,
+        stress: stressTests,
+      },
+      inputs: canonicalEvidence.inputs,
+      results: canonicalEvidence.results,
+    };
+    testPlan = {...testPlanBody, planSha256: sha256(stableStringify(testPlanBody))};
+    appendReleaseLedger(root, {step: "validation:canonical-plan", status: "complete", planSha256: testPlan.planSha256, logicalTestCount: canonicalTests.length});
+  }
   const releaseReport = {
     schemaVersion: 1,
     status: blockingReasons.length ? "blocked" : "ready",
@@ -373,6 +447,7 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, runTest
     protectedSuiteFailures: suiteFailures,
     queuedRepairOrders,
     suites,
+    testPlanSha256: testPlan?.planSha256 || null,
     blockingReasons,
   };
   if (blockingReasons.length) {
@@ -397,6 +472,7 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, runTest
       stressRequired,
       changedPaths,
       previousRelease: previous ? {tag: previous.tag, engineTreeHash: previous.engineTreeHash, commit: previous.commit} : null,
+      testPlan,
       generatedAt: now().toISOString(),
     }),
     releaseRecordVersion: 1,

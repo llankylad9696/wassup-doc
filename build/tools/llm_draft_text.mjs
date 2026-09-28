@@ -16,6 +16,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_draft_text.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import {flagValue} from "./lib/files.mjs";
+import { packagingPatternsRelativePath, validatePackagingPatterns } from "./lib/youtube_packaging.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -59,13 +60,35 @@ const runYoutubeMetadata = async () => {
   const outFile = path.resolve(ROOT, arg("--out") || "build/drafts/youtube_metadata_draft.json");
   if (!fs.existsSync(briefFile)) { console.error(`missing ${path.relative(ROOT, briefFile)}`); process.exit(1); }
   const brief = JSON.parse(fs.readFileSync(briefFile, "utf8"));
+  const profileFile = path.join(ROOT, "build", "intelligence", "channel_profile.json");
+  if (!fs.existsSync(profileFile)) throw new Error("channel profile is required for measured packaging patterns");
+  const profile = JSON.parse(fs.readFileSync(profileFile, "utf8"));
+  const patternsRelative = packagingPatternsRelativePath(profile);
+  const patternsFile = path.resolve(ROOT, patternsRelative);
+  if (!patternsFile.startsWith(`${path.resolve(ROOT)}${path.sep}`) || !fs.existsSync(patternsFile)) throw new Error("channel measured packaging patterns are required before metadata drafting");
+  const patterns = JSON.parse(fs.readFileSync(patternsFile, "utf8"));
+  validatePackagingPatterns(patterns, { nicheId: profile.niche_id });
+  const storyboardFile=path.join(ROOT,"build","storyboard","final.json");
+  if(!fs.existsSync(storyboardFile))throw new Error("locked storyboard hero frames are required before metadata packaging drafts");
+  const storyboard=JSON.parse(fs.readFileSync(storyboardFile,"utf8"));
+  if(String(storyboard.episode||"").toUpperCase()!==String(brief.episode||"").toUpperCase())throw new Error("metadata brief and locked storyboard episode do not match");
+  const heroAssets=[];
+  for(const beat of storyboard.beats||[]){if(!beat.heroMoment)continue;for(const media of [beat.media,...(beat.segments||[]).map(row=>row.media)].filter(Boolean)){if(/\.(?:png|jpe?g|webp|avif|tiff?)$/i.test(String(media.file||""))&&!heroAssets.some(row=>row.file===media.file))heroAssets.push({file:media.file,beatId:beat.id});}}
+  if(!heroAssets.length)throw new Error("locked storyboard has no still image attached to a hero moment for thumbnail concepts");
   const prompt = `Draft YouTube metadata options for a documentary episode. This is a DRAFT set of OPTIONS for a human
 editor to pick from and revise -- not the final published metadata.
 Episode topic: ${brief.topic || "(none recorded)"}
+Locale: ${brief.locale || "use the channel profile locale"}
 Key findings: ${(brief.keyFindings || []).join("; ") || "(none recorded)"}
+Measured channel packaging patterns and outlier sources (copy structures/anatomy; do not invent a formula): ${JSON.stringify(patterns.patterns)}
+Measured SEO keywords: ${JSON.stringify(patterns.keywordResearch)}
+Locked episode hero stills (choose exact file paths and keep each concept bound to its beat): ${JSON.stringify(heroAssets)}
+
+Write only supported, non-repetitive metadata. Do not introduce facts absent from the supplied findings. Approximate chapter times are editorial suggestions only; final chapters are measured from rendered files.
+Every title must cite a supplied patternId, its exact formulaId, and one or more sourceVideoIds from that pattern. Every thumbnail concept must instantiate one supplied composition and patternId, cite sourceVideoIds, use a locked episode heroAsset supplied by the caller, and keep thumbnailCopy within the measured text-word limit. Tags and description keywords must come from the measured keyword research above. The downstream compiler rejects missing or invented citations.
 
 Reply with ONLY a JSON object:
-{"titleOptions": ["<option 1>", "<option 2>", "<option 3>"], "description": "<200-400 word description>", "chapters": [{"label": "<chapter name>", "approxSec": 0}], "thumbnailCopy": ["<short phrase 1>", "<short phrase 2>"], "tags": ["<tag>", ...], "pinnedCommentDraft": "<1-3 sentence pinned comment>"}`;
+{"titleVariants": [{"text": "<title <=60 chars>", "patternId": "<measured pattern>", "formulaId": "<that pattern's formula id>", "sourceVideoIds": ["<source video id>"]}], "description": "<200-400 word supported description>", "hashtags": ["#<measured channel keyword>"], "locale": "<BCP-47 locale from the channel profile>", "thumbnailConcepts": [{"concept": "object-hero|contrast-versus|text-led-curiosity", "patternId": "<measured pattern>", "sourceVideoIds": ["<source video id>"], "heroAsset": "<locked hero image path>", "thumbnailCopy": "<copy within pattern limit>"}], "tags": ["<exact measured search keyword>"], "pinnedCommentDraft": "<1-3 sentence pinned comment>"}`;
   const result = await callDraft("youtube-metadata-draft", prompt, brief.episode);
   let parsed;
   const cleanedText = result.text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();

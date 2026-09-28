@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson} from "./lib/files.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
+import { validateBrandComponentMarkup } from "../treatments/brand_components.mjs";
 verifyGateIntegrity("audit_layout.mjs");
 
 const probeCache = new Map();
@@ -245,7 +246,7 @@ function parseChapter(file) {
   // durAnchored: chapter duration proven by the track-1 slice (or the track-0 VO in
   // documentary format), not inferred from card ends — an unanchored duration makes every
   // timing gate vacuous (Gate 2Q fails on it).
-  return { cards, sfx, assets, brolls, durAnchored: !!durM,
+  return { cards, sfx, assets, brolls, brandErrors: validateBrandComponentMarkup(html), durAnchored: !!durM,
     chapterDur: durM ? parseFloat(durM[1]) : Math.max(0, ...cards.map(c => c.start + c.dur)) };
 }
 
@@ -260,8 +261,9 @@ if (!chapters.length) { console.error(`no chapters with index.html under ${chapt
 const results = [];
 let anyFail = false;
 for (const ch of chapters) {
-  const { cards, sfx, assets, brolls, chapterDur, durAnchored } = parseChapter(ch.file);
+  const { cards, sfx, assets, brolls, brandErrors, chapterDur, durAnchored } = parseChapter(ch.file);
   const fails = [], warns = [];
+  for (const error of brandErrors) fails.push(`BRAND COMPONENT ${error}`);
   const overlay = cards.filter(c => !isChrome(c));
   const normal = overlay.filter(c => !isFullFrame(c));
 

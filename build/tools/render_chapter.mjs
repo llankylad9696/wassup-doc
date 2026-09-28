@@ -19,6 +19,7 @@ import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
 import {createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
 import {verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
+import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {readJson, renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
@@ -179,8 +180,8 @@ function renderOne(chDir) {
   state("render", key, "start");
   ensureChapterJunctions(chDir);
   const idx = path.join(chDir, "index.html");
-  const fpsM = fs.readFileSync(idx, "utf8").match(/data-fps="(\d+)"/);
-  const fps = fpsM ? fpsM[1] : "25";
+  const profileEntry=loadDeliveryProfile(ROOT);
+  const fps=String(profileEntry.profile.video.frameRate);
   const out = path.join(chDir, "render.mp4");
   // Quality selection (EP018 debug log, Issue 4): HyperFrames has a hardcoded 10-min ffmpeg
   // encode timeout; at "high" this machine encodes ~5-7fps, so chapters >130s time out
@@ -229,7 +230,7 @@ function renderOne(chDir) {
   }
   const provenancePath=path.join(chDir,"render_provenance.json"),inputFingerprint=chapterFingerprint(ROOT,chDir);
   if(!inputFingerprint){state("render",key,"fail","could not fingerprint render inputs");return false;}
-  const provenance={schemaVersion:1,episode:epOf(chDir).toUpperCase(),chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256(out),bytes:size,durationSeconds:dur,quality,fps:Number(fps)};
+  const provenance={schemaVersion:1,episode:epOf(chDir).toUpperCase(),chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256(out),bytes:size,durationSeconds:dur,quality,fps:Number(fps),deliveryProfile:{id:profileEntry.id,sha256:profileEntry.sha256}};
   const provenanceTemp=`${provenancePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});
   renameWithRetry(provenanceTemp,provenancePath,{removeSourceOnFailure:true});

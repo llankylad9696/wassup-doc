@@ -13,17 +13,23 @@ import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
 import {buildSectionBoundaries, sectionNameFor} from "./lib/section_boundaries.mjs";
 import {loadVoMasterPolicy} from "./lib/vo_master.mjs";
 import {buildSotMixCues,readSotManifest} from "./lib/sot_phase_b.mjs";
+import {build1080MasterArgs,loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
+import {requireAi33NarrationProfile} from "./lib/narration_profile.mjs";
 
 verifyGateIntegrity("mix_final_audio.mjs");
 const root=process.cwd(),args=process.argv.slice(2),value=flag=>flagValue(args,flag);
+const deliveryProfile=loadDeliveryProfile(root);
 const adaptiveContract=loadPersistedAdaptiveContract(root);
 const baseVoPolicy=loadVoMasterPolicy(root);
+const narrationProfileFile=path.join(root,"build","config","narration_profile.json"),narrationProfile=requireAi33NarrationProfile(JSON.parse(fs.readFileSync(narrationProfileFile,"utf8")));
+const narrationProfileSha256=crypto.createHash("sha256").update(fs.readFileSync(narrationProfileFile)).digest("hex");
 const bodyVoice=adaptiveContract?.values?.sections?.body?.voice;
 const adaptiveVoPolicy=bodyVoice?{...baseVoPolicy,filters:{...baseVoPolicy.filters,presenceLift:{...baseVoPolicy.filters.presenceLift,gainDb:Number(bodyVoice.presenceEqDb)},deEsser:{...baseVoPolicy.filters.deEsser,intensity:Number(bodyVoice.deEssStrength)}}}:baseVoPolicy;
 const projectFile = (relative, label) => { const target = path.resolve(root, relative); if (path.isAbsolute(relative) || (target !== root && !target.startsWith(`${root}${path.sep}`))) throw new Error(`${label} must remain inside the project`); return target; };
-const episode=String(value("--episode")).toUpperCase(),input=path.resolve(root,value("--input")),output=path.resolve(root,value("--output")),manifest=value("--manifest")||"assets/audio/music/music_manifest.json",sfxManifest=value("--sfx-manifest")||"assets/audio/sfx/generated_sfx_manifest.json",ambienceManifest=value("--ambience-manifest"),sotManifestFile=value("--sot")||`scripts/${episode}/sot.json`,audioQaFile=value("--audio-qa"),autoplaceFile=value("--sfx-autoplace"),duration=Number(value("--duration")),runId=String(process.env.STAGE_RUN_ID||"");
+const episode=String(value("--episode")).toUpperCase(),input=path.resolve(root,value("--input")),output=path.resolve(root,value("--output")),manifest=value("--manifest")||"assets/audio/music/music_manifest.json",sfxManifest=value("--sfx-manifest")||"assets/audio/sfx/generated_sfx_manifest.json",ambienceManifest=value("--ambience-manifest")||"build/ambience_manifest.json",sotManifestFile=value("--sot")||`scripts/${episode}/sot.json`,audioQaFile=value("--audio-qa"),autoplaceFile=value("--sfx-autoplace"),duration=Number(value("--duration")),runId=String(process.env.STAGE_RUN_ID||"");
 if(!/^EP\d{3}$/.test(episode)||!value("--input")||!value("--output")||!fs.existsSync(input)||!Number.isFinite(duration)||duration<=0||!runId)throw new Error("usage: mix_final_audio --episode EP### --input <concat.mp4> --output <final.mp4> --duration <sec> [--manifest <music_manifest.json>] inside a stage run");
-const timeline=validateMusicTimeline({root,episode,manifestFile:manifest,expectedDuration:duration}),generatedSfx=validateSfxOverlays({root,episode,manifestFile:sfxManifest}),ambience=ambienceManifest?validateAmbienceBeds({root,episode,manifestFile:ambienceManifest,expectedDuration:duration}):{files:[],cues:[]};
+if(path.relative(root,output).replaceAll("\\","/")!==`videos/${episode}/_tmp_final.mp4`)throw new Error("final audio mix output must target this episode's guarded concat temporary file");
+const timeline=validateMusicTimeline({root,episode,manifestFile:manifest,expectedDuration:duration}),generatedSfx=validateSfxOverlays({root,episode,manifestFile:sfxManifest}),ambience=validateAmbienceBeds({root,episode,manifestFile:ambienceManifest,expectedDuration:duration});
 const sotBinding=readSotManifest(root,episode,{file:sotManifestFile}),voiceClips=sotBinding?buildSotMixCues(sotBinding.document,{root,episode,durationSec:duration}):[];
 const sectionBoundaries=buildSectionBoundaries({durationSec:duration,sections:timeline.cues});
 if (autoplaceFile) await materializeSfxAutoplace({root, episode, planFile: autoplaceFile});
@@ -44,9 +50,9 @@ const renderAndMeasureStems = (rows, iteration) => {
     sfx:rows.filter(row=>row.type==="sfx").map(row=>row.gain),
   };
   droppedSfx=rows.filter(row=>row.type==="sfx"&&row.dropped).map(row=>Number(row.id.split("-").pop()));
-  const mixPlan=buildAudioMixPlan(timeline,sfx,ambience,{ elementGains, droppedSfx, voiceClips, voPolicy:adaptiveVoPolicy, root });
+  const mixPlan=buildAudioMixPlan(timeline,sfx,ambience,{ elementGains, droppedSfx, voiceClips, voPolicy:adaptiveVoPolicy, voiceId:narrationProfile.voiceId, root });
   const candidate=path.join(stemRoot,`mix-${iteration}.mp4`); renderMix(mixPlan,candidate);
-    const stemPlan=buildAudioStemPlan(timeline,sfx,ambience,{ durationSec: duration, elementGains, droppedSfx, voiceClips, voPolicy:adaptiveVoPolicy, root });
+    const stemPlan=buildAudioStemPlan(timeline,sfx,ambience,{ durationSec: duration, elementGains, droppedSfx, voiceClips, voPolicy:adaptiveVoPolicy, voiceId:narrationProfile.voiceId, root });
   const targets=[
     {id:"vo",type:"vo",label:stemPlan.labels.vo},
     ...(stemPlan.labels.bed?[{id:"bed",type:"bed",label:stemPlan.labels.bed}]:[]),
@@ -57,7 +63,7 @@ const renderAndMeasureStems = (rows, iteration) => {
   const measured=[];
   for (let index=0; index<targets.length; index += 1) {
     const target=targets[index],stemFile=path.join(stemRoot,`iteration-${iteration}-stem-${index}.wav`);
-    const targetPlan=buildAudioStemPlan(timeline,sfx,ambience,{ durationSec: duration, elementGains, droppedSfx, voiceClips, targetLabel: target.label, voPolicy:adaptiveVoPolicy, root });
+    const targetPlan=buildAudioStemPlan(timeline,sfx,ambience,{ durationSec: duration, elementGains, droppedSfx, voiceClips, targetLabel: target.label, voPolicy:adaptiveVoPolicy, voiceId:narrationProfile.voiceId, root });
     const ffargs=["-y","-i",input];
     for(const file of targetPlan.inputs) ffargs.push("-stream_loop","-1","-i",file);
     ffargs.push("-filter_complex",`${targetPlan.filterComplex};${target.label}aformat=sample_fmts=s16:sample_rates=48000:channel_layouts=mono[stem_out]`,"-map","[stem_out]","-t",String(duration),stemFile);
@@ -90,9 +96,10 @@ const renderAndMeasureStems = (rows, iteration) => {
   }
   return { candidate, mixPlan, metrics:{ ...measureRenderedAudio(candidate,{ffmpegPath:ffmpeg}), windows } };
 };
-let plan=buildAudioMixPlan(timeline,sfx,ambience,{ elementGains, droppedSfx, voiceClips, voPolicy:adaptiveVoPolicy, root });
+let plan=buildAudioMixPlan(timeline,sfx,ambience,{ elementGains, droppedSfx, voiceClips, voPolicy:adaptiveVoPolicy, voiceId:narrationProfile.voiceId, root });
 try {
-  if(plan.passthrough) fs.copyFileSync(input,output);
+  const preProfileOutput=path.join(stemRoot,"pre-profile.mp4");
+  if(plan.passthrough) fs.copyFileSync(input,preProfileOutput);
   else {
     const initialRows=[
       ...timeline.cues.filter(cue=>cue.mode!=="silence").map((_,index)=>({id:`music-${index}`,type:"music",gain:1})),
@@ -102,8 +109,10 @@ try {
     const remediation=remediateVoiceFirst({ elements:initialRows, maxIterations:3, qaOptions:{adaptiveContract}, measure:rows=>renderAndMeasureStems(rows, rows.reduce((max,row)=>Math.max(max,row._iteration||0),0)+1).metrics });
     const final=renderAndMeasureStems(remediation.elements, 9);
     validateAudioMetrics(final.metrics,{adaptiveContract});
-    fs.copyFileSync(final.candidate,output); plan=final.mixPlan;
+    fs.copyFileSync(final.candidate,preProfileOutput); plan=final.mixPlan;
   }
+  const encoded=spawnSync(ffmpeg,build1080MasterArgs({input:preProfileOutput,output,profile:deliveryProfile.profile}),{stdio:"inherit",shell:false,windowsHide:true,timeout:7200000});
+  if(encoded.error||encoded.status!==0)throw new Error(`delivery-profile master encoding failed: ${encoded.stderr||encoded.error?.message||encoded.status}`);
 } finally { fs.rmSync(stemRoot,{recursive:true,force:true}); }
 const audioQaPath = audioQaFile ? projectFile(audioQaFile, "audio QA") : null;
 let audioQa = audioQaPath ? validateAudioMetrics(JSON.parse(fs.readFileSync(audioQaPath, "utf8")),{adaptiveContract}) : null;
@@ -118,6 +127,6 @@ if (ambience.files?.length) {
   if (!ambienceEviction.ok) throw new Error(`ambience zero-retention eviction failed: ${JSON.stringify(ambienceEviction.failures)}`);
 }
 const evictedAmbience = new Map(ambienceEviction.evicted.map(row => [row.path, row]));
-const doc={schemaVersion:1,episode,runId,mixedAt:new Date().toISOString(),adaptiveContractSha256:adaptiveContract?.contractSha256||null,musicManifest:path.relative(root,timeline.manifestFile).replaceAll("\\","/"),musicManifestSha256:timeline.manifestSha256,sfxManifest:path.relative(root,sfx.manifestFile).replaceAll("\\","/"),sfxManifestSha256:sfx.manifestSha256,...(sotBinding?{sotManifest:sotBinding.file,sotManifestSha256:sotBinding.sha256,sotClips:voiceClips.map(cue=>({id:cue.id,path:path.relative(root,cue.path).replaceAll("\\","/"),sha256:cue.fileSha256,startSec:cue.startSec,endSec:cue.endSec,audioMode:cue.audioMode}))}:{}),...(ambienceManifest?{ambienceManifest:path.relative(root,ambience.manifestFile).replaceAll("\\","/"),ambienceManifestSha256:ambience.manifestSha256,ambienceFiles:ambience.files.map(({relative,sha256,cueId,source})=>({cueId,path:relative,sha256,source,retentionState:source==="ai33-reviewed-generated"?(evictedAmbience.has(relative)?"evicted-after-mix":"eviction-not-required"):"retained-fallback"}))}:{}),...(audioQaBinding?{audioQa:audioQaBinding,audioQaStatus:audioQa.status}:{}),...(ownedSfx.autoplaceFile?{sfxAutoplace:path.relative(root,ownedSfx.autoplaceFile).replaceAll("\\","/"),sfxAutoplaceSha256:ownedSfx.autoplaceSha256,sfxAutoplaceLibrary:path.relative(root,ownedSfx.libraryFile).replaceAll("\\","/")}:{}),input:path.relative(root,input).replaceAll("\\","/"),inputSha256:sha(input),outputSha256:sha(output),durationSec:timeline.durationSec,passthrough:plan.passthrough,mastering:plan.mastering||null,ducking:plan.ducking||null,files:[...timeline.files,...sfx.files,...(sotBinding?.document.clips||[]).map(clip=>({cueId:clip.id,path:clip.file,sha256:clip.fileSha256||sha(projectFile(clip.file,"SOT audio"))}))].map(({relative,sha256,cueId,path:rel})=>({cueId,path:relative||rel,sha256}))};
+const doc={schemaVersion:1,episode,runId,mixedAt:new Date().toISOString(),adaptiveContractSha256:adaptiveContract?.contractSha256||null,deliveryProfile:{id:deliveryProfile.id,path:deliveryProfile.path,sha256:deliveryProfile.sha256},narrationVoiceId:narrationProfile.voiceId,narrationProfile:"build/config/narration_profile.json",narrationProfileSha256,musicManifest:path.relative(root,timeline.manifestFile).replaceAll("\\","/"),musicManifestSha256:timeline.manifestSha256,musicStems:timeline.stemFiles.map(({cueId,name,relative,sha256})=>({cueId,name,path:relative,sha256,providerSupplied:true})),sfxManifest:path.relative(root,sfx.manifestFile).replaceAll("\\","/"),sfxManifestSha256:sfx.manifestSha256,...(sotBinding?{sotManifest:sotBinding.file,sotManifestSha256:sotBinding.sha256,sotClips:voiceClips.map(cue=>({id:cue.id,path:path.relative(root,cue.path).replaceAll("\\","/"),sha256:cue.fileSha256,startSec:cue.startSec,endSec:cue.endSec,audioMode:cue.audioMode}))}:{}),ambienceManifest:path.relative(root,ambience.manifestFile).replaceAll("\\","/"),ambienceManifestSha256:ambience.manifestSha256,ambienceFiles:ambience.files.map(({relative,sha256,cueId,source})=>({cueId,path:relative,sha256,source,retentionState:source==="ai33-reviewed-generated"?(evictedAmbience.has(relative)?"evicted-after-mix":"eviction-not-required"):"retained-fallback"})),...(audioQaBinding?{audioQa:audioQaBinding,audioQaStatus:audioQa.status}:{}),...(ownedSfx.autoplaceFile?{sfxAutoplace:path.relative(root,ownedSfx.autoplaceFile).replaceAll("\\","/"),sfxAutoplaceSha256:ownedSfx.autoplaceSha256,sfxAutoplaceLibrary:path.relative(root,ownedSfx.libraryFile).replaceAll("\\","/")}:{}),input:path.relative(root,input).replaceAll("\\","/"),inputSha256:sha(input),outputSha256:sha(output),durationSec:timeline.durationSec,passthrough:plan.passthrough,mastering:plan.mastering||null,ducking:plan.ducking||null,files:[...timeline.files,...sfx.files,...(sotBinding?.document.clips||[]).map(clip=>({cueId:clip.id,path:clip.file,sha256:clip.fileSha256||sha(projectFile(clip.file,"SOT audio"))}))].map(({relative,sha256,cueId,path:rel})=>({cueId,path:relative||rel,sha256}))};
 const temp=`${attestationFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,attestationFile,{removeSourceOnFailure:true});console.log(`AUDIO MIX PASS ${episode}: ${timeline.cues.length} timed cue(s), ${timeline.files.length} audio file(s)`);
 for (const file of [...(ownedSfx.files || [])]) { try { fs.rmSync(file.path || file, {force:true}); } catch {} }

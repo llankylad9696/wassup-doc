@@ -272,7 +272,8 @@ const helpers = loadPureHelpers();
 // decides whether a checkpoint/sheet row is reused or dispatched fresh.
 function extractCallSite(source) {
   const startMarker = "    const checkpointPriorRecord = priorCheckpoint?.items?.[item.name];";
-  const endMarker = "    // A scoped ITEM10 authorization is allowed to open exactly one fresh";
+  // Stop after the production reuse decision and before the fresh-search path is initialized.
+  const endMarker = "    const authoredSearchPasses = normalizeSearchPasses(item);";
   const start = source.indexOf(startMarker);
   const end = source.indexOf(endMarker, start);
   assert.notEqual(start, -1, "production episode-binding call-site must be present");

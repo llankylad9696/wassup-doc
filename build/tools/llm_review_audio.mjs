@@ -18,13 +18,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import {flagValue} from "./lib/files.mjs";
+import {flagValue, sha256File} from "./lib/files.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { readJson as readSharedJson } from "./lib/files.mjs";
 verifyGateIntegrity("llm_review_audio.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { comparePronunciationLexicon, validatePronunciationLexicon } from "./lib/spoken_text.mjs";
+import { episodeFrom } from "./lib/stage_journal.mjs";
+import { compareMusicCandidates } from "./lib/music_candidate_manifest.mjs";
 
 const ROOT = process.cwd();
 const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
@@ -110,10 +113,43 @@ const runNarration = async () => {
   if (!fs.existsSync(manifestFile)) { console.error(`missing ${path.relative(ROOT, manifestFile)}`); process.exit(1); }
   const manifest = read(manifestFile);
   const audioFile = path.resolve(ROOT, manifest.file);
-  if (!fs.existsSync(audioFile)) { console.error(`narration audio missing: ${manifest.file}`); process.exit(1); }
+  const insideRoot = file => file === ROOT || file.startsWith(`${ROOT}${path.sep}`);
+  if (!insideRoot(audioFile) || !fs.existsSync(audioFile)) { console.error(`narration audio missing or outside project: ${manifest.file}`); process.exit(1); }
+  const episode = String(manifest.episode || episodeFrom(ROOT) || "").toUpperCase();
+  const script = String(manifest.transcript || "").trim();
+  const profileFile = path.join(ROOT, "build", "config", "narration_profile.json");
+  const holdFile = `${manifestFile}.human-review.json`;
+  const humanHold = (reasonCode, detail) => {
+    fs.writeFileSync(holdFile, `${JSON.stringify({schemaVersion: 1, kind: "narration-qc-human-review", status: "required", reasonCode, detail, episode: episode || null, manifest: path.relative(ROOT, manifestFile).replaceAll("\\", "/"), manifestSha256: crypto.createHash("sha256").update(fs.readFileSync(manifestFile)).digest("hex"), audioSha256: sha256File(audioFile), createdAt: new Date().toISOString()}, null, 2)}\n`);
+    console.error(`NARRATION HUMAN REVIEW REQUIRED (${reasonCode}): ${detail}`);
+    process.exit(1);
+  };
+  if (!/^EP\d{3}$/.test(episode) || !script) humanHold("missing-bound-script", "Narration QC requires the episode identity and exact spoken script in the manifest.");
+  if (!insideRoot(profileFile) || !fs.existsSync(profileFile)) humanHold("narration-profile-missing", "The channel narration profile is unavailable.");
+  const profile = read(profileFile), profileSha256 = sha256File(profileFile);
+  if (profile.status !== "locked" || !profile.voiceId) humanHold("voice-profile-unlocked", "The user-approved narration voice must remain locked before audio review.");
+  const lexicon = profile.pronunciationLexicon ?? [];
+  const lexiconErrors = validatePronunciationLexicon(lexicon);
+  if (lexiconErrors.length) humanHold("pronunciation-lexicon-invalid", lexiconErrors.join("; "));
+  if (manifest.voiceId !== profile.voiceId) humanHold("voice-id-drift", "Narration audio was rendered without the exact user-approved channel voice id.");
+  if (manifest.narrationProfileSha256 !== profileSha256) humanHold("narration-profile-drift", "The narration profile changed after this audio was produced.");
+  const asrFile = path.resolve(ROOT, arg("--asr-json") || manifest.asrTranscriptFile || path.join("videos", episode, "build", "transcript", "audio.json"));
+  if (!insideRoot(asrFile) || !fs.existsSync(asrFile)) humanHold("asr-transcript-missing", "Run the configured AssemblyAI transcription against this exact narration audio before review.");
+  const asr = read(asrFile), audioSha256 = sha256File(audioFile), asrTranscript = String(asr.text || (asr.segments || []).map(row => row.text || "").join(" ")).trim();
+  if (asr.engine !== "assemblyai-v2" || !asr.audioSha256 || asr.audioSha256 !== audioSha256 || !asrTranscript) humanHold("asr-transcript-unbound", "The ASR transcript must come from AssemblyAI, contain words, and hash-bind this exact narration file.");
+  let properNounComparison;
+  try { properNounComparison = comparePronunciationLexicon(script, asrTranscript, lexicon); }
+  catch (error) { humanHold("pronunciation-comparison-invalid", error.message); }
   const prompt = `You are an independent narration reviewer for a documentary voiceover track.
 Bound transcript this audio must match:
-${manifest.transcript || "(no transcript recorded)"}
+${script}
+
+AssemblyAI ASR transcript for this exact audio (audio SHA-256 ${audioSha256}):
+${asrTranscript}
+
+Channel pronunciation lexicon. Check these proper nouns in the audio against the spoken guide and the ASR result:
+${JSON.stringify(lexicon)}
+Deterministic proper-noun comparison: ${JSON.stringify(properNounComparison)}
 
 Listen to the attached audio in full. Reply with ONLY a JSON object, no prose outside it:
 {
@@ -124,15 +160,22 @@ Listen to the attached audio in full. Reply with ONLY a JSON object, no prose ou
   "notes": "<substantive listening notes, min 30 chars, cite concrete moments>",
   "scorecard": {"clarity": 0-10, "naturalness": 0-10, "pacing": 0-10, "toneFit": 0-10, "pronunciation": 0-10, "technicalQuality": 0-10}
 }`;
-  const { parsed, authoredBy } = await callAudio("narration-review", prompt, audioFile, manifest.episode, "notes");
+  const { parsed, authoredBy } = await callAudio("narration-review", prompt, audioFile, episode, "notes");
   const out = {
     reviewerRole: "independent-narration-critic",
     listenedThrough: parsed.listenedThrough === true,
-    transcriptMatch: parsed.transcriptMatch === true,
-    pronunciationChecked: parsed.pronunciationChecked === true,
+    transcriptMatch: parsed.transcriptMatch === true && properNounComparison.passed,
+    pronunciationChecked: parsed.pronunciationChecked === true && properNounComparison.passed,
     noAudioArtifacts: parsed.noAudioArtifacts === true,
     notes: parsed.notes,
     scorecard: parsed.scorecard,
+    episode,
+    audioSha256,
+    scriptSha256: crypto.createHash("sha256").update(script).digest("hex"),
+    narrationProfileSha256: profileSha256,
+    asrTranscriptFile: path.relative(ROOT, asrFile).replaceAll("\\", "/"),
+    asrTranscriptSha256: sha256File(asrFile),
+    properNounComparison,
     authoredBy,
   };
   fs.writeFileSync(outFile, `${JSON.stringify(out, null, 2)}\n`);
@@ -171,12 +214,12 @@ Listen to the attached sound. Reply with ONLY a JSON object:
 const runMusic = async () => {
   const planFile = path.resolve(ROOT, arg("--plan") || "build/music_plan.json");
   if (!fs.existsSync(planFile)) { console.error(`missing ${path.relative(ROOT, planFile)}`); process.exit(1); }
-  const plan = read(planFile);
+  const plan = read(planFile), policy = read(path.join(ROOT, "build", "config", "music_scoring_policy.json"));
   const reviewDir = path.join(ROOT, "assets", "audio", "music", "_review");
   const candidatesFile = path.join(reviewDir, "candidates.json");
   const selectionsFile = path.join(reviewDir, "selections.json");
   if (!fs.existsSync(candidatesFile)) { console.error(`missing ${path.relative(ROOT, candidatesFile)}`); process.exit(1); }
-  const candidates = read(candidatesFile);
+  const candidates = read(candidatesFile), candidatesSha256 = sha256File(candidatesFile), planSha256 = sha256File(planFile);
   let selectionDoc = { selections: {} };
   if (fs.existsSync(selectionsFile)) { try { selectionDoc = read(selectionsFile); } catch { /* start fresh */ } }
   // If an existing selections.json lacks a "selections" property, `selectionDoc.selections ||
@@ -184,7 +227,11 @@ const runMusic = async () => {
   // `selectionDoc.selections = selections` made it point to itself -- a circular reference that
   // crashes JSON.stringify on the first flush. Always give it a real, non-aliased object.
   if (!selectionDoc.selections || typeof selectionDoc.selections !== "object") selectionDoc.selections = {};
-  const selections = selectionDoc.selections;
+  const reusablePicks = selectionDoc.candidateManifestSha256 === candidatesSha256 && selectionDoc.planSha256 === planSha256;
+  const selections = reusablePicks ? selectionDoc.selections : {};
+  selectionDoc.selections = selections;
+  selectionDoc.candidateManifestSha256 = candidatesSha256;
+  selectionDoc.planSha256 = planSha256;
   const fields = ["narrativeFit", "emotionalArc", "motifContinuity", "transitionFit", "narrationCompatibility", "editability", "quality"];
   const flush = () => { selectionDoc.selections = selections; fs.mkdirSync(reviewDir, { recursive: true }); fs.writeFileSync(selectionsFile, `${JSON.stringify(selectionDoc, null, 2)}\n`); };
   const cueList = plan.cues?.filter((row) => row.mode === "suno-generated") || [];
@@ -193,21 +240,29 @@ const runMusic = async () => {
     const group = candidates.candidates?.find((row) => row.cueId === cue.id);
     const rows = group?.candidates || [];
     if (!rows.length) { console.error(`music cue ${cue.id}: no candidates found`); process.exit(1); }
-    const pick = rows[0];
-    const audioFile = path.resolve(ROOT, pick.file);
-    if (!fs.existsSync(audioFile)) { console.error(`music cue ${cue.id}: candidate audio missing ${pick.file}`); process.exit(1); }
-    const prompt = `You are an independent music critic for a documentary cue. Cue intent: ${cue.description || cue.mood || "(none recorded)"}.
-Listen to the attached track in full. Reply with ONLY a JSON object:
-{"auditioned": true, "observedMusic": "<what you actually hear, concrete, min 40 chars>", "reason": "<why it fits or fails the cue intent, min 30 chars>", "scorecard": {${fields.map((f) => `"${f}": 0-10`).join(", ")}}}`;
-    const { parsed, authoredBy } = await callAudio("music-review", prompt, audioFile, plan.episode, "observedMusic");
-    const rejected = rows.filter((row) => row.candidateId !== pick.candidateId).slice(0, 3).map((row) => ({
-      candidateId: row.candidateId, failedDimension: "narrativeFit", note: `not the reviewed pick for ${cue.id}; ${row.title || row.description || "no description"}`.slice(0, 200),
-    }));
-    selections[cue.id] = {
-      pick: pick.candidateId, reviewerRole: "independent-critic", auditioned: parsed.auditioned === true,
-      observedMusic: parsed.observedMusic, reason: parsed.reason, scorecard: parsed.scorecard, rejected, authoredBy,
-    };
-    console.log(`  ${cue.id}: pick ${pick.candidateId}, ${String(parsed.observedMusic || "").slice(0, 70)}`);
+    const prior = reusablePicks ? selections[cue.id] || {} : {}, auditionRows = [];
+    for (const candidate of rows) {
+      const audioFile = path.resolve(ROOT, candidate.file);
+      if (!fs.existsSync(audioFile)) { console.error(`music cue ${cue.id}: candidate audio missing ${candidate.file}`); process.exit(1); }
+      const prompt = `You are an independent comparative music critic for a documentary cue.
+Cue intent: ${cue.description || cue.mood || "(none recorded)"}.
+Chapter: ${cue.chapterId || cue.sectionName || "(unlabeled)"}; chapter turn: ${cue.chapterTurn === true}; authored hero moment: ${cue.heroMoment === true}.
+Motif: ${cue.motifId || "(none)"}; energy curve: ${JSON.stringify(cue.intensity || {})}; transitions: ${cue.transitionIn || "(none)"} / ${cue.transitionOut || "(none)"}.
+Candidate identity: ${candidate.candidateId}; title: ${candidate.title || "(untitled)"}.
+Listen to this candidate in full. Describe only audible details and give a specific comparative reason against the exact cue intent. Reply with ONLY JSON:
+{"auditioned":true,"observedMusic":"<literal audible description, at least 40 characters>","reason":"<specific comparative fit/rejection reason, at least 30 characters>","scorecard":{${fields.map((f) => `"${f}":0-10`).join(",")}}}`;
+      const { parsed, authoredBy } = await callAudio("music-review", prompt, audioFile, plan.episode, "observedMusic");
+      auditionRows.push({candidateId:candidate.candidateId,fileSha256:candidate.fileSha256,auditioned:parsed.auditioned===true,observedMusic:parsed.observedMusic,reason:parsed.reason,scorecard:parsed.scorecard,authoredBy});
+      const interim = compareMusicCandidates({candidateRows:rows.slice(0,auditionRows.length),auditions:auditionRows,scoreFields:fields});
+      selections[cue.id] = { ...(selections[cue.id]||{}), pick:prior.pick||null, reviewerRole:"independent-critic", auditions:[...auditionRows], rejected:interim.rejected };
+      flush();
+    }
+    const comparison = compareMusicCandidates({candidateRows:rows,auditions:auditionRows,pick:prior.pick||null,automaticWinnerSelectionAllowed:policy.policy?.automaticWinnerSelectionAllowed===true,scoreFields:fields});
+    if (!comparison.ok) throw new Error(`music cue ${cue.id} comparative audition refused: ${comparison.errors.join("; ")}`);
+    const selected = auditionRows.find(row=>row.candidateId===comparison.pick);
+    selections[cue.id] = { ...(selections[cue.id]||{}), pick:comparison.pick, reviewerRole:"independent-critic", auditions:comparison.auditions, rejected:comparison.rejected,
+      ...(selected?{auditioned:selected.auditioned,observedMusic:selected.observedMusic,reason:selected.reason,scorecard:selected.scorecard,authoredBy:selected.authoredBy}:{}) };
+    console.log(`  ${cue.id}: auditioned ${rows.length} candidates${comparison.pick?`; explicit pick ${comparison.pick}`:"; explicit human pick required"}`);
     flush();
   }, MEDIA_REVIEW_LANES);
 

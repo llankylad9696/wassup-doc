@@ -19,6 +19,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
 
 let cachedPolicy;
 
@@ -165,4 +166,154 @@ export function motionFitsFraming(motionTreatment, framing, policy) {
     ok: false,
     reason: `motionTreatment ${JSON.stringify(motionTreatment)} is not compatible with framing ${JSON.stringify(framing)} (allowed: ${allowed.join(", ")})`,
   };
+}
+
+const VISUAL_FINGERPRINT_SIZE = 32;
+const VISUAL_EMBEDDING_GRID = 8;
+
+/** Build a stable, local appearance embedding and DCT perceptual hash from decoded RGB pixels. */
+export function fingerprintRgbPixels(pixels, width, height, channels = 3) {
+  if (!(pixels instanceof Uint8Array) || width !== VISUAL_FINGERPRINT_SIZE || height !== VISUAL_FINGERPRINT_SIZE || channels < 3 || pixels.length < width * height * channels) {
+    throw new Error("visual fingerprint requires a 32x32 RGB pixel buffer");
+  }
+  const gray = new Float64Array(width * height);
+  for (let i = 0; i < gray.length; i += 1) {
+    const offset = i * channels;
+    gray[i] = pixels[offset] * 0.299 + pixels[offset + 1] * 0.587 + pixels[offset + 2] * 0.114;
+  }
+
+  const coefficients = [];
+  for (let v = 0; v < 8; v += 1) for (let u = 0; u < 8; u += 1) {
+    let sum = 0;
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+      sum += gray[y * width + x] * Math.cos(((2 * x + 1) * u * Math.PI) / (2 * width)) * Math.cos(((2 * y + 1) * v * Math.PI) / (2 * height));
+    }
+    coefficients.push({u, v, value: sum});
+  }
+  const lowFrequency = coefficients.filter(row => row.u + row.v > 0).map(row => row.value).sort((a, b) => a - b);
+  const median = lowFrequency[Math.floor(lowFrequency.length / 2)];
+  let bits = 0n, bitIndex = 0n;
+  for (const row of coefficients) {
+    if (row.u + row.v === 0) continue;
+    if (row.value >= median) bits |= 1n << bitIndex;
+    bitIndex += 1n;
+    if (bitIndex === 64n) break;
+  }
+
+  const luminance = [], chromaRG = [], chromaBG = [];
+  for (let gy = 0; gy < VISUAL_EMBEDDING_GRID; gy += 1) for (let gx = 0; gx < VISUAL_EMBEDDING_GRID; gx += 1) {
+    let r = 0, g = 0, b = 0, count = 0;
+    for (let y = gy * 4; y < (gy + 1) * 4; y += 1) for (let x = gx * 4; x < (gx + 1) * 4; x += 1) {
+      const offset = (y * width + x) * channels;
+      r += pixels[offset]; g += pixels[offset + 1]; b += pixels[offset + 2]; count += 1;
+    }
+    r /= count; g /= count; b /= count;
+    luminance.push((r * 0.299 + g * 0.587 + b * 0.114) / 255);
+    chromaRG.push((r - g) / 255); chromaBG.push((b - g) / 255);
+  }
+  const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const yMean = mean(luminance), rgMean = mean(chromaRG), bgMean = mean(chromaBG);
+  const vector = [yMean, rgMean, bgMean, ...luminance.map(value => value - yMean), ...chromaRG.map(value => value - rgMean), ...chromaBG.map(value => value - bgMean)];
+  const length = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0));
+  const embedding = length > 1e-9 ? vector.map(value => Number((value / length).toFixed(6))) : vector.map(() => 0);
+  return {algorithm: "dct-phash64+spatial-color-embedding-v1", perceptualHash: bits.toString(16).padStart(16, "0"), embedding};
+}
+
+export async function fingerprintVisualFile(file) {
+  const {data, info} = await sharp(file).rotate().toColourspace("srgb").resize(VISUAL_FINGERPRINT_SIZE, VISUAL_FINGERPRINT_SIZE, {fit: "fill", kernel: "lanczos3"}).removeAlpha().raw().toBuffer({resolveWithObject: true});
+  return fingerprintRgbPixels(data, info.width, info.height, info.channels);
+}
+
+export async function fingerprintRgbFrame(pixels, width, height, channels = 3) {
+  const {data, info} = await sharp(pixels, {raw: {width, height, channels}}).resize(VISUAL_FINGERPRINT_SIZE, VISUAL_FINGERPRINT_SIZE, {fit: "fill", kernel: "lanczos3"}).raw().toBuffer({resolveWithObject: true});
+  return fingerprintRgbPixels(data, info.width, info.height, info.channels);
+}
+
+export function compareVisualFingerprints(a, b) {
+  if (!a?.perceptualHash || !b?.perceptualHash || !Array.isArray(a.embedding) || !Array.isArray(b.embedding) || a.embedding.length !== b.embedding.length) {
+    throw new Error("visual comparison requires two complete, compatible fingerprints");
+  }
+  let differing = BigInt(`0x${a.perceptualHash}`) ^ BigInt(`0x${b.perceptualHash}`), hammingDistance = 0;
+  while (differing) { hammingDistance += Number(differing & 1n); differing >>= 1n; }
+  const cosineSimilarity = a.embedding.reduce((sum, value, index) => sum + value * b.embedding[index], 0);
+  return {hammingDistance, cosineSimilarity: Number(cosineSimilarity.toFixed(6))};
+}
+
+export function findVisualNearDuplicates(mediaRows, {maximumHammingDistance = 6, minimumEmbeddingSimilarity = 0.97} = {}) {
+  const rows = Array.isArray(mediaRows) ? mediaRows : [], pairs = [];
+  for (let leftIndex = 0; leftIndex < rows.length; leftIndex += 1) for (let rightIndex = leftIndex + 1; rightIndex < rows.length; rightIndex += 1) {
+    const left = rows[leftIndex], right = rows[rightIndex];
+    let best = null;
+    for (const a of left.fingerprints || []) for (const b of right.fingerprints || []) {
+      const comparison = compareVisualFingerprints(a, b);
+      if (!best || comparison.hammingDistance < best.hammingDistance || (comparison.hammingDistance === best.hammingDistance && comparison.cosineSimilarity > best.cosineSimilarity)) best = comparison;
+    }
+    if (best && best.hammingDistance <= maximumHammingDistance && best.cosineSimilarity >= minimumEmbeddingSimilarity) {
+      pairs.push({left: left.file, right: right.file, leftAllocationId: left.allocationId || null, rightAllocationId: right.allocationId || null, ...best, status: "near-duplicate"});
+    }
+  }
+  return pairs;
+}
+
+/** A detected corner overlay is safe only when the renderer's normal cover crop removes it. */
+export function watermarkCropDecision(overlay, {sourceWidth, sourceHeight, canvasWidth, canvasHeight, framing = "full-bleed", evidence = false, reconstruction = false} = {}) {
+  if (!overlay || ![sourceWidth, sourceHeight, canvasWidth, canvasHeight].every(value => Number.isFinite(Number(value)) && Number(value) > 0)) throw new Error("watermark crop decision requires a detected box and measured source/canvas dimensions");
+  if (evidence || reconstruction) return {action: "reject", reason: "evidence and reconstruction sources may not be cropped to conceal a mark"};
+  if (framing !== "full-bleed") return {action: "reject", reason: `the measured ${framing} framing does not apply a cover crop that can conceal a mark`};
+  const sourceAspect = Number(sourceWidth) / Number(sourceHeight), canvasAspect = Number(canvasWidth) / Number(canvasHeight);
+  let visible = {left: 0, top: 0, right: 1, bottom: 1};
+  if (sourceAspect > canvasAspect) {
+    const visibleWidth = canvasAspect / sourceAspect;
+    visible.left = (1 - visibleWidth) / 2; visible.right = visible.left + visibleWidth;
+  } else if (sourceAspect < canvasAspect) {
+    const visibleHeight = sourceAspect / canvasAspect;
+    visible.top = (1 - visibleHeight) / 2; visible.bottom = visible.top + visibleHeight;
+  }
+  const rect = {left: Number(overlay.x) / Number(sourceWidth), top: Number(overlay.y) / Number(sourceHeight), right: (Number(overlay.x) + Number(overlay.width)) / Number(sourceWidth), bottom: (Number(overlay.y) + Number(overlay.height)) / Number(sourceHeight)};
+  const outside = rect.right <= visible.left || rect.left >= visible.right || rect.bottom <= visible.top || rect.top >= visible.bottom;
+  return outside
+    ? {action: "crop", reason: "the existing measured cover crop removes the detected corner mark", visibleCrop: visible}
+    : {action: "reject", reason: "the detected mark remains visible after the measured cover crop", visibleCrop: visible};
+}
+
+/**
+ * Verify that every claim-bearing script beat keeps a cited evidence visual on screen for its
+ * complete locked interval. The timeline is derived from the final storyboard, never inferred from
+ * filenames or a render-time substitute.
+ */
+export function verifyClaimEvidenceTiming({scriptBeats = [], claimBindings = [], storyboardBeats = [], toleranceSec = 0.05} = {}) {
+  const errors = [], rows = [], bindings = new Map((Array.isArray(claimBindings) ? claimBindings : []).map(row => [String(row?.beatId || ""), row]));
+  for (const scriptBeat of Array.isArray(scriptBeats) ? scriptBeats : []) {
+    const claimIds = Array.isArray(scriptBeat?.claimIds) ? scriptBeat.claimIds.map(String) : [];
+    if (!claimIds.length) continue;
+    const beatId = String(scriptBeat?.id || ""), binding = bindings.get(beatId), sourceIds = Array.isArray(binding?.sourceIds) ? binding.sourceIds.map(String) : [];
+    if (!beatId || !binding || !sourceIds.length) {
+      errors.push(`${beatId || "claim beat"}: verified claims lack a current source binding`);
+      continue;
+    }
+    const scenes = (Array.isArray(storyboardBeats) ? storyboardBeats : []).filter(scene => String(scene?.scriptBeatId || "") === beatId);
+    if (!scenes.length) { errors.push(`${beatId}: no storyboard interval is bound to the claim-bearing script beat`); continue; }
+    const intervals = scenes.map(scene => {
+      const media = scene?.media || {}, start = Number(media.timelineStartSec ?? scene.timelineStartSec), end = Number(media.timelineEndSec ?? scene.timelineEndSec);
+      const mediaClaimIds = Array.isArray(media.evidenceClaimIds) ? media.evidenceClaimIds.map(String) : [];
+      const evidenceSources = Array.isArray(media.evidenceSources) ? media.evidenceSources : [];
+      const coveredClaims = claimIds.filter(claimId => evidenceSources.some(source => Array.isArray(source?.claimIds) && source.claimIds.map(String).includes(claimId)));
+      const sourcesOk = sourceIds.every(sourceId => evidenceSources.some(source => String(source?.id || "") === sourceId));
+      const claimsOk = claimIds.every(claimId => mediaClaimIds.includes(claimId) && coveredClaims.includes(claimId));
+      const evidenceOk = media.evidenceBearing === true || media.sourceType === "evidence-card";
+      const validTime = Number.isFinite(start) && Number.isFinite(end) && end > start;
+      if (!validTime) errors.push(`${beatId}/${scene?.id || "visual"}: evidence visual has no positive locked on-screen interval`);
+      if (!evidenceOk || !claimsOk || !sourcesOk) errors.push(`${beatId}/${scene?.id || "visual"}: on-screen media does not bind every spoken claim to its cited evidence source`);
+      return {start, end, ok: validTime && evidenceOk && claimsOk && sourcesOk};
+    });
+    const ordered = intervals.filter(row => row.ok).sort((a, b) => a.start - b.start), expectedStart = Math.min(...intervals.map(row => row.start)), expectedEnd = Math.max(...intervals.map(row => row.end));
+    let coveredUntil = expectedStart;
+    for (const row of ordered) {
+      if (row.start > coveredUntil + toleranceSec) break;
+      coveredUntil = Math.max(coveredUntil, row.end);
+    }
+    if (ordered.length !== intervals.length || coveredUntil < expectedEnd - toleranceSec) errors.push(`${beatId}: cited evidence is not on screen across the complete claim interval`);
+    rows.push({scriptBeatId: beatId, claimIds, sourceIds, interval: {startSec: expectedStart, endSec: expectedEnd}, status: errors.some(error => error.startsWith(`${beatId}:`) || error.startsWith(`${beatId}/`)) ? "FAIL" : "PASS"});
+  }
+  return {schemaVersion: 1, status: errors.length ? "FAIL" : "PASS", checkedClaims: rows.reduce((sum, row) => sum + row.claimIds.length, 0), rows, errors};
 }

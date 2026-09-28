@@ -181,10 +181,15 @@ function transitionCuesFor(beat, durationSec) {
   const rows = [];
   for (const transition of transitions) {
     const transitionType = text(transition?.type || transition?.kind || transition?.transitionType).toLowerCase().replaceAll("_", "-");
+    const seamId = text(transition?.seamId || transition?.id);
+    const reason = text(transition?.authoredReason || transition?.transitionReason || transition?.reason);
+    if (!seamId || reason.length < 12) continue;
+    const authoredSeam = { seamId, type: transitionType || "hard-cut", reason, ...(transition?.anchor ? { anchor: text(transition.anchor) } : {}) };
+    const anchor = `transition-seam:${seamId}`;
     if (["hard-cut", "hard", "cut"].includes(transitionType)) {
       if (transition?.major === true || transition?.majorVisual === true || transition?.meaningful === true) {
         const atSec = Number(transition?.atSec ?? transition?.timeSec ?? 0);
-        if (Number.isFinite(atSec) && atSec >= 0 && atSec <= Number(durationSec) + .001) rows.push({ atSec, kind: "whoosh", intensity: Number(transition?.intensity ?? .45), anchor: transition?.anchor || "major-visual-transition" });
+        if (Number.isFinite(atSec) && atSec >= 0 && atSec <= Number(durationSec) + .001) rows.push({ atSec, kind: "whoosh", intensity: Number(transition?.intensity ?? .45), anchor, authoredSeam });
       }
       continue;
     }
@@ -193,7 +198,7 @@ function transitionCuesFor(beat, durationSec) {
     const reveal = Number(transition?.revealAtSec ?? transition?.landingAtSec ?? transition?.atSec ?? transition?.timeSec ?? 0);
     const peakOffset = Number(transition?.peakOffsetSec ?? transition?.measuredPeakOffsetSec ?? (rule.kind === "riser" ? transition?.durationSec : 0));
     const atSec = Number.isFinite(reveal) ? reveal - (Number.isFinite(peakOffset) && peakOffset > 0 ? peakOffset : 0) : 0;
-    if (Number.isFinite(atSec) && atSec >= 0 && atSec <= Number(durationSec) + .001) rows.push({ atSec, kind: rule.kind, intensity: Number(transition?.intensity ?? .55), anchor: transition?.anchor || rule.reason });
+    if (Number.isFinite(atSec) && atSec >= 0 && atSec <= Number(durationSec) + .001) rows.push({ atSec, kind: rule.kind, intensity: Number(transition?.intensity ?? .55), anchor, authoredSeam });
   }
   return rows;
 }
@@ -373,11 +378,12 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
     const quietIntensity = Number(quietRules.quietIntensityMax ?? eventPolicy.editorialCues?.quietIntensityMax ?? 0.22);
     for (const sourceCue of normalizedAll) {
       if (!KIND_SET.has(sourceCue.kind)) continue;
+      const seamCue = transitionRows.find(row => row.kind === sourceCue.kind && row.anchor === sourceCue.anchor && Math.abs(row.atSec - sourceCue.atSec) < 0.001);
       const cue = quiet ? { ...sourceCue, intensity: Math.min(sourceCue.intensity, quietIntensity) } : sourceCue;
       const shifted = shiftFromNarration(timing.start + cue.atSec, intervals, policy);
       if (shifted.dropped) continue;
       const metrics = sectionFor({ atSec: shifted.atSec, beat, sectionEmotionPlan, sectionSoundPolicy: soundPolicy });
-      candidates.push({ cue, kind: cue.kind, beat: { ...beat, id: timing.id }, beatId: timing.id, startSec: shifted.atSec, shiftReason: shifted.reason, sectionName: sectionNameFor(beat, shifted.atSec, boundaries) || "body", sectionRole: metrics.role, sectionDensityFactor: metrics.factor, sectionArousal: metrics.arousal });
+      candidates.push({ cue, kind: cue.kind, beat: { ...beat, id: timing.id }, beatId: timing.id, startSec: shifted.atSec, shiftReason: shifted.reason, sectionName: sectionNameFor(beat, shifted.atSec, boundaries) || "body", sectionRole: metrics.role, sectionDensityFactor: metrics.factor, sectionArousal: metrics.arousal, ...(seamCue ? { editorialEvent: "transition-seam", authoredSeam: seamCue.authoredSeam } : {}) });
     }
 
     const targets = storyboardSfxTargets({ beat, durationSec: timing.duration, existingCues: normalizedAll, editorialPolicy: eventPolicy.editorialCues || {} });
@@ -437,6 +443,7 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
     if (Number.isFinite(Number(row.peakAtSec))) output.peakAtSec = round(row.peakAtSec);
     if (row.alignment) output.alignment = row.alignment;
     if (row.editorialEvent) output.editorialEvent = row.editorialEvent;
+    if (row.editorialEvent === "transition-seam") output.authoredSeam = row.authoredSeam;
     if (row.sotId) output.sotId = row.sotId;
     return [{ ...output, ...(row.shiftReason && row.shiftReason !== "gap-or-no-word" ? { timingNote: row.shiftReason } : {}) }];
   });

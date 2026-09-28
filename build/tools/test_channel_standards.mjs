@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   applyStandardsUpdate, auditEpisodeStandards, auditScriptSimilarity,
-  buildChannelStandards, competitorSnapshotLearningProposal, evaluateScriptStandards, learningProposal,
+  buildChannelStandards, competitorSnapshotLearningProposal, evaluateScriptStandards, evaluateVisualStandards, learningProposal,
   validateChannelStandards, validateCompetitorSnapshot, verifyLearningProposalEvidence,
 } from "./lib/channel_standards.mjs";
 
@@ -81,13 +81,57 @@ try{
   const treatmentIds=["map-locator","chart","tracked-annotation","object-3d","archival-still","stock-video","text-card","diagram"];
   const episode=makeEpisodeId("004");
   const plan={episode,durationSec:360,items:beatRows.map((beat,index)=>({beatId:beat.id,scriptBeatId:beat.id,lane:"visual-primary",outcome:"selected",tier:"owned-library",mediaType:"image",productionClass:index===5?"stock":"archival",treatmentId:treatmentIds[index],timelineStartSec:index*45,timelineEndSec:(index+1)*45,sourceIds:["source-a"]}))};
-  const storyboard={durationSec:360,beats:beatRows.map((beat,index)=>({id:beat.id,timelineStartSec:index*45,durationSec:45,factual:true,sourceIds:["source-a"],media:{treatmentId:treatmentIds[index],productionClass:index===5?"stock":"archival",sourceIds:["source-a"],durationSec:45,label:index===3?"Illustrative reconstruction":undefined,chartContext:index===1?{source:"Synthetic source",date:"2026",units:"m",definition:"synthetic value"}:undefined,annotationTargetId:index===2?"moving-span":undefined,treatmentParams:index===2?{keyframes:[{x:.2,y:.4},{x:.7,y:.5}],label:"Span",style:"label-follow"}:undefined,evidenceChanges:index===1?[5,10,15,20,25,30,35,40]:undefined}})),audioAllocations:[]};
+  const storyboard={durationSec:360,beats:beatRows.map((beat,index)=>({id:beat.id,scriptBeatId:beat.id,timelineStartSec:index*45,durationSec:45,factual:true,sourceIds:["source-a"],...( [2,3,5].includes(index)?{payoffBeat:true,heroMoment:{type:"evidence-reveal",rationale:"The payoff exposes the exact evidence that resolves the open engineering question.",audioAccentAllocationId:`payoff-${beat.id}`}}:{}),media:{mediaType:"image",treatmentId:treatmentIds[index],productionClass:index===5?"stock":"archival",sourceIds:["source-a"],durationSec:45,label:index===3?"Illustrative reconstruction":undefined,chartContext:index===1?{source:"Synthetic source",date:"2026",units:"m",definition:"synthetic value"}:undefined,annotationTargetId:index===2?"moving-span":undefined,treatmentParams:index===2?{keyframes:[{x:.2,y:.4},{x:.7,y:.5}],label:"Span",style:"label-follow"}:undefined,evidenceChanges:index===1?[5,10,15,20,25,30,35,40]:undefined}})),audioAllocations:[2,3,5].map(index=>({allocationId:`payoff-b${index+1}`,kind:"sfx",timelineStartSec:index*45-.3,timelineEndSec:index*45+.6}))};
+  storyboard.beats[0].heroMoment={type:"evidence-reveal",rationale:"The opening reveals the source detail that explains the engineering stakes."};
+  storyboard.beats[0].stakesReveal={sourceId:"source-a",claim:"Boats cannot pass beneath the bridge.",rationale:"The restricted river passage creates the opening engineering stake."};
+  storyboard.beats[0].namedPlace="Cape Town";
+  storyboard.beats[0].media.motionTreatment="detail-push";
   const reviewPass={episode,verdicts:beatRows.map(beat=>({beat:beat.id,verdict:"PASS"}))};
   const visualRoot=path.join(root,"synthetic-episode");
   fs.mkdirSync(visualRoot,{recursive:true});
   const episodePass=auditEpisodeStandards({root:visualRoot,episode,standards:broad,scriptText,narrationText:narration,beatsDoc:beats,sourcesDoc:sources,title,plan,storyboard,reviewPass});
   assert.equal(episodePass.status,"PASS","script/visual/S27 synthetic PASS: "+episodePass.errors.join("; "));
   assert(episodePass.s27Rubric.some(row=>row.score>0&&row.status==="PASS"));
+
+  const lockedStoryboard=structuredClone(storyboard);
+  lockedStoryboard.beats.forEach((row,index)=>{row.timelineStartSec=index*45;row.timelineEndSec=(index+1)*45;row.media.timelineStartSec=index*45;row.media.timelineEndSec=(index+1)*45;});
+  lockedStoryboard.beats[0].payoffBeat=true;
+  lockedStoryboard.beats[0].heroMoment.audioAccentAllocationId="hero-accent";
+  for(const index of [2,3,5])lockedStoryboard.beats[index].heroMoment.audioAccentAllocationId=`payoff-b${index+1}`;
+  lockedStoryboard.beats[0].transition={kind:"soft-dissolve",reason:"Carry the river's blocked passage into the mechanism reveal.",audioSupportAllocationId:"seam-accent"};
+  lockedStoryboard.audioAllocations=[
+    {allocationId:"hero-accent",kind:"sfx",timelineStartSec:.3,timelineEndSec:1.1},
+    {allocationId:"seam-accent",kind:"sfx",timelineStartSec:44.8,timelineEndSec:45.4},
+    ...[2,3,5].map(index=>({allocationId:`payoff-b${index+1}`,kind:"sfx",timelineStartSec:index*45-.3,timelineEndSec:index*45+.6})),
+  ];
+  const lockPass=evaluateVisualStandards({standards:broad,storyboard:lockedStoryboard,phase:"lock"});
+  assert.equal(lockPass.ok,true,"locked-timeline contracts pass: "+lockPass.errors.join("; "));
+  assert.deepEqual(lockPass.coldOpen,{hero:true,movingTreatment:true,stakesReveal:true});
+  const canonicalPayoffDoc={beats:[{id:"b1"}],channelStandards:{firstMechanismPayoffBeatId:"b1"}};
+  assert.equal(evaluateVisualStandards({standards:broad,storyboard:lockedStoryboard,phase:"lock",beatsDoc:canonicalPayoffDoc}).ok,true,"script-declared first payoff must inherit the hero contract");
+  const unmarkedPayoff=structuredClone(lockedStoryboard);unmarkedPayoff.beats[0].payoffBeat=false;
+  assert(evaluateVisualStandards({standards:broad,storyboard:unmarkedPayoff,phase:"lock",beatsDoc:canonicalPayoffDoc}).errors.some(message=>message.includes("must be explicitly marked payoffBeat:true")));
+  const noPayoffAudio=structuredClone(lockedStoryboard);noPayoffAudio.audioAllocations=noPayoffAudio.audioAllocations.filter(row=>row.allocationId!=="hero-accent");
+  assert(evaluateVisualStandards({standards:broad,storyboard:noPayoffAudio,phase:"lock",beatsDoc:canonicalPayoffDoc}).errors.some(message=>message.includes("payoff hero needs a bound audio accent")));
+  const staticEvidence=structuredClone(lockedStoryboard);staticEvidence.beats[0].media.evidenceBearing=true;
+  assert(evaluateVisualStandards({standards:broad,storyboard:staticEvidence,phase:"lock"}).errors.some(message=>message.includes("static evidence must refresh at least every 6 seconds")));
+  staticEvidence.beats[0].media.evidenceChanges=[5,10,15,20,25,30,35,40];
+  assert.equal(evaluateVisualStandards({standards:broad,storyboard:staticEvidence,phase:"lock"}).errors.some(message=>message.includes("static evidence must refresh")),false);
+  const strictShot=structuredClone(broad);strictShot.metrics["visual.shotLengthSec.body"].hardGate={floor:1,ceiling:4};strictShot.metrics["visual.shotLengthSec.body"].variationBand={floor:1,ceiling:4};
+  assert(evaluateVisualStandards({standards:strictShot,storyboard:lockedStoryboard,phase:"lock"}).errors.some(message=>message.includes("locked shot length")));
+  const strictMapShare=structuredClone(broad);strictMapShare.metrics["visual.familyShare.map"].hardGate={floor:0,ceiling:.1};strictMapShare.metrics["visual.familyShare.map"].variationBand={floor:0,ceiling:.1};
+  assert(evaluateVisualStandards({standards:strictMapShare,storyboard:lockedStoryboard,phase:"lock"}).errors.some(message=>message.includes("visual.familyShare.map")));
+  const invalidChart=structuredClone(lockedStoryboard);invalidChart.beats[1].media.evidenceChanges=[5,46];
+  assert(evaluateVisualStandards({standards:broad,storyboard:invalidChart,phase:"lock"}).errors.some(message=>message.includes("chart evidence changes must be finite offsets inside the locked hold")));
+  const badRoute=structuredClone(lockedStoryboard);
+  Object.assign(badRoute.beats[0].media,{routeClaim:true,origin:"Harare",destination:"Bulawayo",claim:"Route from Harare to Bulawayo",treatmentId:"map-route",treatmentParams:{startLabel:"Bulawayo",endLabel:"Harare",coordinates:[[31,-18],[28,-25]],attribution:"Source: fixture"}});
+  assert(evaluateVisualStandards({standards:broad,storyboard:badRoute,phase:"lock"}).errors.some(message=>message.includes("route claim must bind ordered origin and destination")));
+  const badSeam=structuredClone(lockedStoryboard);badSeam.beats[0].transition.audioSupportAllocationId="missing-accent";
+  assert(evaluateVisualStandards({standards:broad,storyboard:badSeam,phase:"lock"}).errors.some(message=>message.includes("needs a bound SFX/audio accent")));
+  const badOpening=structuredClone(lockedStoryboard);badOpening.beats[0].stakesReveal.sourceId="wrong-source";
+  assert.equal(evaluateVisualStandards({standards:broad,storyboard:badOpening,phase:"lock"}).coldOpen.stakesReveal,false);
+  const badPlace=structuredClone(lockedStoryboard);badPlace.beats[0].media.treatmentId="chart";
+  assert(evaluateVisualStandards({standards:broad,storyboard:badPlace,phase:"lock"}).errors.some(message=>message.includes("visual.firstPlaceLocatorSec")));
 
   const driftRoot=path.join(root,"drift-episode");fs.mkdirSync(driftRoot,{recursive:true});
   const driftStandards=relax(source);

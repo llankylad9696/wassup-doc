@@ -11,7 +11,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {normalizeAssemblyAiLanguage} from "./lib/assemblyai_language.mjs";
 import {probeDurationMs} from "./lib/media_duration.mjs";
-import {flagValue, renameWithRetry} from "./lib/files.mjs";
+import {flagValue, renameWithRetry, sha256File} from "./lib/files.mjs";
 import {assemblyAiRequest} from "./lib/assemblyai_http.mjs";
 import {loadEnv as loadResolvedEnv, credential} from "./lib/env.mjs";
 verifyGateIntegrity("transcribe_aai.mjs");
@@ -205,7 +205,7 @@ const segments = toSegments(result.words || []);
 // PROVENANCE ATTESTATION (2026-07-12): the output shape is identical to transcribe_fast.py's
 // by design (drop-in contract, see header) — a file's shape can never prove which engine ran.
 // `engine` is the only reliable signal audit_all.mjs's PROVENANCE gate can check; never remove.
-const out = { text: result.text || "", segments, language: result.language_code || providerLanguage, engine: "assemblyai-v2", audioDurationMs, providerTranscriptId: result.id || id, transcribed_at: new Date().toISOString() };
+const out = { text: result.text || "", segments, language: result.language_code || providerLanguage, engine: "assemblyai-v2", audioDurationMs, audioFile: path.relative(ROOT, path.resolve(audioPath)).replaceAll("\\", "/"), audioSha256: sha256File(audioPath), providerTranscriptId: result.id || id, transcribed_at: new Date().toISOString() };
 // Naming-contract fix (2026-07-11): gen.mjs/audit_all.mjs/audit_gloss.mjs all hardcode
 // videos/EpXXX/build/transcript/audio.json as the read path, regardless of the source audio
 // file's own name (TH_Converted.mp3 per master §2 step 2). Writing only "<inputbasename>.json"

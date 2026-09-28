@@ -129,7 +129,7 @@ export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, f
   });
   writeJsonAtomic(path.join(root, "build", "intelligence", "channel_profile.json"), profile);
   writeJsonAtomic(path.join(root, "build", "config", "narration_profile.json"), {
-    schemaVersion: 1, status: "unlocked", voiceId: null, voiceName: null, selectionSource: null, language: "en-GB",
+    schemaVersion: 1, status: "unlocked", voiceId: null, voiceName: null, selectionSource: null, language: "en-GB", pronunciationLexicon: [],
     source: "channel bootstrap", notes: "Select and independently lock the channel voice before production.",
   });
   writeJsonAtomic(path.join(root, "build", "channel_project.json"), {

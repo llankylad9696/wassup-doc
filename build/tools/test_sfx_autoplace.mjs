@@ -8,6 +8,7 @@ import { normalizeCues, deriveDefaultCues } from "./lib/sfx_cues.mjs";
 import { autoPlaceSfx, shiftFromNarration } from "./lib/sfx_autoplace.mjs";
 import { validateSfxPlan } from "./validate_sfx_plan.mjs";
 import { authorSfxAutoplace } from "./author_sfx_autoplace.mjs";
+import { validateSfxAutoplace } from "./lib/audio_timeline.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "sfx-autoplace-"));
 const episode = "EP901";
@@ -102,6 +103,13 @@ const authored = authorSfxAutoplace({ root, episode, renderInput: { episode, bea
 assert.equal(authored.cues.length, 1);
 assert.equal(authored.cues[0].mode, "owned-library");
 assert.equal(authored.cues[0].fileSha256, kitHash);
+const reviewLibrary={review:{reviewedCueNames:["kit-hit"]},cues:[{name:"kit-hit",file:"assets/kit.wav",fileSha256:kitHash,sha256:kitHash,status:"approved"}]};
+fs.writeFileSync(path.join(root,"build","sfx_library.json"),JSON.stringify(reviewLibrary));
+const seamPlanFile=path.join(root,"build","sfx_seam_plan.json"),seamPlan={schemaVersion:1,episode,cues:[{...authored.cues[0],editorialEvent:"transition-seam",authoredSeam:{seamId:"cut-1",type:"hard-cut",reason:"too short"}}]};
+fs.writeFileSync(seamPlanFile,JSON.stringify(seamPlan));
+assert.throws(()=>validateSfxAutoplace({root,episode,autoplaceFile:"build/sfx_seam_plan.json",libraryFile:"build/sfx_library.json"}),/authored seam id, type, or reason/);
+seamPlan.cues[0].authoredSeam.reason="this cut marks the chapter reveal";fs.writeFileSync(seamPlanFile,JSON.stringify(seamPlan));
+assert.doesNotThrow(()=>validateSfxAutoplace({root,episode,autoplaceFile:"build/sfx_seam_plan.json",libraryFile:"build/sfx_library.json"}));
 
 const sectionSoundPolicy = JSON.parse(fs.readFileSync(path.resolve("build/config/section_sound_policy.json"), "utf8"));
 const audioEventPolicy = JSON.parse(fs.readFileSync(path.resolve("build/config/audio_event_policy.json"), "utf8"));
@@ -115,7 +123,7 @@ const editorial = autoPlaceSfx({
     { id: "chapter-over-cap", kind: "chapter-turn", chapterStart: true, startSec: 100, durationSec: 10, sectionRole: "conflict-action", arousal: 9, cues: [] },
     { id: "sot", kind: "sot", sotId: "interview-1", startSec: 360, durationSec: 10, sectionRole: "conflict-action", arousal: 9, cues: [], mixDirective: { sotId: "interview-1", duckMusicDb: -18, ambienceDb: -30, narrationGap: { leadInMs: 200, leadOutMs: 300 } } },
     { id: "quiet-reveal", kind: "reveal", treatmentId: "stat-callout", revealAtSec: 8, startSec: 390, durationSec: 10, sectionRole: "sad-reflective-loss", arousal: 2, cues: [] },
-    { id: "transitions", kind: "visual", startSec: 400, durationSec: 10, sectionRole: "conflict-action", arousal: 9, cues: [], transitions: [{ type: "hard-cut", major: true, atSec: 1 }, { type: "hard-cut", atSec: 2 }] },
+    { id: "transitions", kind: "visual", startSec: 400, durationSec: 10, sectionRole: "conflict-action", arousal: 9, cues: [], transitions: [{ id: "chapter-threshold", type: "hard-cut", major: true, atSec: 1, reason: "the visual crosses into the next chapter" }, { id: "unexplained-cut", type: "hard-cut", major: true, atSec: 2 }] },
   ],
 });
 const risers = editorial.cues.filter(cue => cue.kind === "riser");
@@ -131,6 +139,9 @@ assert.equal(sotRiser.startSec + sotRiser.durationSeconds, sotRiser.peakAtSec, "
 assert(!risers.some(cue => cue.beatId === "chapter-over-cap"), "the five-minute riser cap should suppress a third build");
 assert(!editorial.cues.some(cue => cue.beatId === "quiet-reveal"), "quiet sections receive no added stingers or risers");
 assert.deepEqual(editorial.cues.filter(cue => cue.beatId === "transitions").map(cue => cue.kind), ["whoosh"], "only a declared major visual cut receives a whoosh");
+const seamCue = editorial.cues.find(cue => cue.beatId === "transitions");
+assert.equal(seamCue.editorialEvent, "transition-seam");
+assert.deepEqual(seamCue.authoredSeam, { seamId: "chapter-threshold", type: "hard-cut", reason: "the visual crosses into the next chapter" });
 assert(editorial.cues.every(cue => cue.duckDb <= audioEventPolicy.ducking.underNarrationGainDbDefault), "SFX gain stays under the VO margin");
 const sotBoundary = editorial.sotMixBoundaries[0];
 assert(sotBoundary && sotBoundary.duckMusicDb === -18 && sotBoundary.leadInMs === 200 && sotBoundary.leadOutMs === 300);

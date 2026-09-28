@@ -18,6 +18,7 @@
     },
     "clickReduction": { "enabled": true, "window": 55, "overlap": 75, "threshold": 2 },
     "noiseReduction": { "enabled": true, "reductionDb": 4, "noiseFloorDb": -50, "trackNoise": true },
+    "breathAttenuation": { "enabled": true, "thresholdDb": -42, "ratio": 1.5, "attackMs": 24, "releaseMs": 260, "rangeDb": -3 },
     "limiter": { "limitDbtp": -1, "attackMs": 5, "releaseMs": 50 }
   },
   "measurement": {

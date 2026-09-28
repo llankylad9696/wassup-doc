@@ -1,0 +1,123 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+
+const REQUEST_FILE = "build/runtime/autopilot_drain_request.json";
+const STATUS_FILE = "build/runtime/autopilot_drain_status.json";
+const OWNER_FILE = "build/runtime/autopilot_watch_owner.json";
+const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function readJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { if (error?.code === "ENOENT") return null; throw error; }
+}
+
+function atomicJson(file, value) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(temp, file);
+}
+
+export function isProcessAlive(pid) {
+  if (!Number.isInteger(Number(pid)) || Number(pid) <= 0) return false;
+  try { process.kill(Number(pid), 0); return true; }
+  catch (error) { return error?.code !== "ESRCH"; }
+}
+
+function stageOwners(root) {
+  const journal = readJson(path.join(root, "build", "stage_journal.json"));
+  if (!journal) return [];
+  if (!journal.active || typeof journal.active !== "object" || Array.isArray(journal.active))
+    throw new Error("stage journal active-owner index is malformed; refusing autopilot stop");
+  return Object.values(journal.active).filter(event => Number.isInteger(Number(event?.pid)) && isProcessAlive(event.pid))
+    .map(event => ({pid: Number(event.pid), stage: event.stage || null, episode: event.episode || null, runId: event.runId || null}));
+}
+
+export function registerAutopilotWatcher(root, pid = process.pid) {
+  const file = path.join(root, ...OWNER_FILE.split("/"));
+  const owner = {schemaVersion: 1, pid: Number(pid), startedAt: new Date().toISOString()};
+  atomicJson(file, owner);
+  return owner;
+}
+
+export function removeAutopilotWatcher(root, pid = process.pid) {
+  const file = path.join(root, ...OWNER_FILE.split("/"));
+  const current = readJson(file);
+  if (current?.pid === Number(pid)) fs.rmSync(file, {force: true});
+}
+
+export function autopilotDrainRequested(root, pid = process.pid) {
+  const request = readJson(path.join(root, ...REQUEST_FILE.split("/")));
+  return request?.schemaVersion === 1 && request.supervisorPid === Number(pid) ? request : null;
+}
+
+export function acknowledgeAutopilotDrain(root, pid = process.pid) {
+  const request = autopilotDrainRequested(root, pid);
+  if (!request) return null;
+  const owners = stageOwners(root);
+  if (owners.length) return null;
+  const status = {schemaVersion: 1, requestId: request.requestId, supervisorPid: Number(pid), status: "drained", drainedAt: new Date().toISOString(), stageOwners: []};
+  atomicJson(path.join(root, ...STATUS_FILE.split("/")), status);
+  const requestFile = path.join(root, ...REQUEST_FILE.split("/"));
+  if (readJson(requestFile)?.requestId === request.requestId) fs.rmSync(requestFile, {force: true});
+  return status;
+}
+
+function liveSupervisorPids(root) {
+  const pids = new Set();
+  const owner = readJson(path.join(root, ...OWNER_FILE.split("/")));
+  if (isProcessAlive(owner?.pid)) pids.add(Number(owner.pid));
+  for (const base of ["production/jobs", "production/inbox"]) {
+    const directory = path.join(root, ...base.split("/"));
+    let entries = [];
+    try { entries = fs.readdirSync(directory, {withFileTypes: true}); } catch { continue; }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const lease = readJson(path.join(directory, entry.name, ".supervisor-lease", "owner.json"));
+      if (lease && lease.released !== true && isProcessAlive(lease.pid)) pids.add(Number(lease.pid));
+    }
+  }
+  return [...pids];
+}
+
+function stopDescendants(pid) {
+  if (process.platform === "win32") {
+    const result = spawnSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {encoding: "utf8", windowsHide: true, shell: false});
+    return result.status === 0 || !isProcessAlive(pid);
+  }
+  try { process.kill(pid, "SIGTERM"); return true; }
+  catch (error) { return error?.code === "ESRCH"; }
+}
+
+export function stopAutopilot({root = process.cwd(), waitMs = 15 * 60 * 1000, pollMs = 250, now = () => Date.now(), stopTree = stopDescendants} = {}) {
+  const started = now(), supervisorPids = liveSupervisorPids(root);
+  if (supervisorPids.length > 1) throw new Error(`multiple live autopilot supervisors own this channel (${supervisorPids.join(", ")}); refusing to stop ambiguously`);
+  const supervisorPid = supervisorPids[0] || null;
+  const requestId = crypto.randomUUID();
+  if (supervisorPid) {
+    atomicJson(path.join(root, ...REQUEST_FILE.split("/")), {schemaVersion: 1, requestId, supervisorPid, requestedAt: new Date().toISOString(), action: "drain-and-stop"});
+  }
+  let treeStopped = false;
+  while (now() - started <= waitMs) {
+    const owners = stageOwners(root);
+    if (supervisorPid) {
+      const status = readJson(path.join(root, ...STATUS_FILE.split("/")));
+      if (status?.requestId === requestId && status.status === "drained" && owners.length === 0) {
+        if (!treeStopped && isProcessAlive(supervisorPid)) treeStopped = stopTree(supervisorPid);
+        if (!isProcessAlive(supervisorPid) && stageOwners(root).length === 0)
+          return {status: "stopped", supervisorPid, requestId, stageOwners: [], descendantsStopped: treeStopped};
+      } else if (!isProcessAlive(supervisorPid) && owners.length === 0) {
+        return {status: "stopped", supervisorPid, requestId, stageOwners: [], descendantsStopped: false, reason: "supervisor-exited-after-package-boundary"};
+      }
+    } else if (!owners.length) {
+      return {status: "stopped", supervisorPid: null, requestId, stageOwners: [], descendantsStopped: false, reason: "no-live-supervisor-or-stage-owner"};
+    }
+    sleep(Math.min(pollMs, Math.max(1, waitMs - (now() - started))));
+  }
+  const owners = stageOwners(root);
+  throw new Error(`autopilot drain timed out after ${waitMs}ms; no stage owner was killed; liveStageOwners=${JSON.stringify(owners)}`);
+}
+
+export const AUTOPILOT_DRAIN_FILES = Object.freeze({request: REQUEST_FILE, status: STATUS_FILE, owner: OWNER_FILE});

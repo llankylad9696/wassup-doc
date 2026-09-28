@@ -5,6 +5,7 @@
   "selectionSource": null,
   "voiceName": null,
   "language": "en-GB",
+  "pronunciationLexicon": [],
   "source": "channel bootstrap",
   "notes": "Select and independently lock the channel voice before production."
 }

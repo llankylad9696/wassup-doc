@@ -336,6 +336,11 @@ for (const [index, allocation] of allocations.entries()) {
     qaProfileId: item?.qaProfileId || (isEvidenceCard ? "evidence-card-v1" : isDesigned ? "designed-scene-v1" : allocation.selectedMediaType === "video" ? "video-v1" : "still-motion-v1"),
     treatmentRationale: item?.treatmentRationale || rationale,
   };
+  media.evidenceBearing = allocation.evidenceBearing === true;
+  media.evidenceClaimIds = [...new Set((Array.isArray(allocation.evidenceClaimIds) ? allocation.evidenceClaimIds : []).map(String))];
+  media.evidenceSources = structuredClone(Array.isArray(allocation.evidenceSources) ? allocation.evidenceSources : []);
+  media.mustAvoid = structuredClone(Array.isArray(item?.mustAvoid) ? item.mustAvoid : []);
+  media.mustAvoidEvidence = structuredClone(allocation.selectionVisualReview?.mustAvoidEvidence || manifestEntry?.mustAvoidEvidence || []);
   if (isDesigned) {
     media.sourceType = isEvidenceCard ? "evidence-card" : "designed-scene";
     media.designRationale = item?.designNote || rationale;
