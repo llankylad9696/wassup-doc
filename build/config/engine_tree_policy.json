@@ -17,6 +17,7 @@
     "production/BACKDROP_LIBRARY.json",
     "production/OWNED_SFX_LIBRARY.json",
     "research/**",
+    "research/_archive/**",
     "scripts/EP*/**",
     "videos/**",
     "assets/TH_Converted.mp3",

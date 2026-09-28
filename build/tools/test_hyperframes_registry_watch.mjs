@@ -6,11 +6,11 @@ import { checkHyperFramesRegistry, inspectHyperFramesRegistryWatch } from "./lib
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "hyperframes-registry-watch-"));
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); return file; };
-const policy = { domains: { hyperframesRegistry: { maxAgeSeconds: 86400, baselineInventoryFile: "plan/orders/W63/catalog_inventory.json", adoptedTreatmentsFile: "build/config/hyperframes_catalog_adopted.json", inventoryFile: "build/runtime/maintenance/hyperframes_registry_inventory.json", reviewFile: "build/runtime/maintenance/hyperframes_registry_review.json", pinnedVersion: "0.8.67", autoAdopt: false } } };
+const policy = { domains: { hyperframesRegistry: { maxAgeSeconds: 86400, baselineInventoryFile: "build/fixtures/orders/W63/catalog_inventory.json", adoptedTreatmentsFile: "build/config/hyperframes_catalog_adopted.json", inventoryFile: "build/runtime/maintenance/hyperframes_registry_inventory.json", reviewFile: "build/runtime/maintenance/hyperframes_registry_review.json", pinnedVersion: "0.8.67", autoAdopt: false } } };
 write("package.json", { devDependencies: { hyperframes: "0.8.67" } });
 write("node_modules/hyperframes/package.json", { version: "0.8.67", bin: { hyperframes: "bin/hyperframes.mjs" } });
 write("node_modules/hyperframes/bin/hyperframes.mjs", "// pinned fixture CLI\n");
-write("plan/orders/W63/catalog_inventory.json", { pinnedHyperFramesVersion: "0.8.67", records: [
+write("build/fixtures/orders/W63/catalog_inventory.json", { pinnedHyperFramesVersion: "0.8.67", records: [
   { sourceCollection: "HeyGen HyperFrames registry / CLI catalog", sourceRecordType: "component", name: "known-component", title: "Known", description: "Existing item" },
   { sourceCollection: "HeyGen HyperFrames registry / CLI catalog", sourceRecordType: "block", name: "known-block", title: "Known block" },
   { sourceCollection: "HeyGen HyperFrames registry / CLI catalog", sourceRecordType: "template", name: "not-a-registry-item" },

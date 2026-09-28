@@ -156,7 +156,7 @@ const run=async()=>{
   assert.throws(()=>validateAuthoredCatalogTransition({item:index.items.find(row=>row.id==="whip-pan-cut"),policy:profile.catalogPolicy,reason:"A specific seam explains this movement across the old bridge."}),/excluded by this channel policy/);
   assert.equal(validateAuthoredCatalogTransition({item:index.items.find(row=>row.id==="source-panel"),policy:profile.catalogPolicy,reason:"The authored seam marks the shift from original plans to present-day structure."}).allowed,true);
 
-  const policy={domains:{hyperframesRegistry:{maxAgeSeconds:86400,pinnedVersion:"0.8.67",autoAdopt:false,baselineInventoryFile:"plan/orders/W63/catalog_inventory.json",adoptedTreatmentsFile:"build/config/hyperframes_catalog_adopted.json",inventoryFile:"build/runtime/maintenance/hyperframes_registry_inventory.json",indexFile:"build/runtime/maintenance/hyperframes_catalog_index.json",reviewFile:"build/runtime/maintenance/hyperframes_registry_review.json"}}};
+  const policy={domains:{hyperframesRegistry:{maxAgeSeconds:86400,pinnedVersion:"0.8.67",autoAdopt:false,baselineInventoryFile:"build/fixtures/orders/W63/catalog_inventory.json",adoptedTreatmentsFile:"build/config/hyperframes_catalog_adopted.json",inventoryFile:"build/runtime/maintenance/hyperframes_registry_inventory.json",indexFile:"build/runtime/maintenance/hyperframes_catalog_index.json",reviewFile:"build/runtime/maintenance/hyperframes_registry_review.json"}}};
   write("package.json",{devDependencies:{hyperframes:"0.8.67"}});write("node_modules/hyperframes/package.json",{version:"0.8.67",bin:{hyperframes:"bin/hyperframes.mjs"}});write("node_modules/hyperframes/bin/hyperframes.mjs","fixture");
   write("node_modules/hyperframes/dist/cli.js",'const chromeArgs = [\n    "--no-sandbox",\n];\n');
   const isolatedCli=createNetworkIsolatedHyperFramesCli(root);
@@ -179,7 +179,7 @@ const run=async()=>{
   assert.match(renderChapterSource,/verifyGenericCatalogChapter/);
   assert.match(renderChapterSource,/createNetworkIsolatedHyperFramesCli/);
   assert.match(renderChapterSource,/runHyperFrames\(d,\s*\["check"/);
-  write("plan/orders/W63/catalog_inventory.json",{pinnedHyperFramesVersion:"0.8.67",records:metadata});write("build/config/hyperframes_catalog_adopted.json",{items:adopted.items});
+  write("build/fixtures/orders/W63/catalog_inventory.json",{pinnedHyperFramesVersion:"0.8.67",records:metadata});write("build/config/hyperframes_catalog_adopted.json",{items:adopted.items});
   const watched=checkHyperFramesRegistry({root,policy,now:new Date("2026-09-25T13:00:00Z"),runHyperFrames:()=>({status:0,stdout:JSON.stringify(registry),stderr:""})});
   assert.equal(watched.indexCount,5);assert.equal(read(policy.domains.hyperframesRegistry.indexFile).counts.total,5);
   assert.equal(inspectHyperFramesRegistryWatch({root,policy,now:new Date("2026-09-25T13:01:00Z")}).fresh,true);

@@ -9,6 +9,7 @@ import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOT
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
 import {getCanonicalTestCache, recordCanonicalTestResults} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
+import {releaseAwareConcurrency, releaseMarkerStatus} from "./lib/release_marker.mjs";
 
 const ROOT = process.cwd();
 const TOOLS = path.join(ROOT, "build", "tools");
@@ -133,7 +134,9 @@ function runOne(name, round = null) {
 // mutation check runs over the whole batch, and any mutation re-runs the suite serially so the mutating
 // test is still attributed exactly. Tests with shared heavy state stay serial. HARDENING_CONCURRENCY=1
 // restores the fully serial run.
-const ALL_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.HARDENING_CONCURRENCY || defaultTestConcurrency(os.cpus().length))));
+const RELEASE_ACTIVE = releaseMarkerStatus(ROOT).active;
+const ALL_CONCURRENCY = releaseAwareConcurrency(ROOT, Math.max(1, Math.min(8, Number(process.env.HARDENING_CONCURRENCY || defaultTestConcurrency(os.cpus().length)))));
+if (RELEASE_ACTIVE) console.log("HARDENING_RELEASE_MARKER active concurrency=1");
 function runOneAsync(name) {
   const canonicalName = name.includes("/") ? name.replaceAll("\\", "/") : "build/tools/" + name;
   const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);

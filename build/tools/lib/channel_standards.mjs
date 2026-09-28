@@ -55,7 +55,7 @@ function sectionMap(visual) {
 
 function learningSources(root) {
   const rows = [];
-  for (const relative of ["plan/orders/W37/W37-ADAPT.report.md", "plan/orders/W48/W48-SPOKEN.report.md"]) {
+  for (const relative of ["build/fixtures/orders/W37/W37-ADAPT.report.md", "build/fixtures/orders/W48/W48-SPOKEN.report.md"]) {
     const bytes = fs.readFileSync(path.join(root, relative));
     rows.push({path: relative, sha256: hash(bytes), claim: relative.includes("W37") ? "W37 adaptive contract and bounded channel override" : "W48 spoken-number gate"});
   }

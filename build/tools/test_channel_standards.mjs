@@ -28,8 +28,9 @@ try{
   write("research/channels/"+channel+"/video1_brief.md","Measured voice pace and a sourced engineering promise guide the episode.");
   write("build/intelligence/channel_profile.json",{channel_id:channel,name:"Synthetic Canal",domain_strategy:"engineering-megaprojects",audience:{knowledgeLevel:"general",locale:"en-US"}});
   write("production/AUDIENCE_STYLE.md","Synthetic audience fixture.");
-  write("plan/orders/W37/W37-ADAPT.report.md","W37 adaptive channel layer fixture.");
-  write("plan/orders/W48/W48-SPOKEN.report.md","W48 spoken numbers fixture.");
+  for (const relative of ["build/fixtures/orders/W37/W37-ADAPT.report.md", "build/fixtures/orders/W48/W48-SPOKEN.report.md"]) {
+    const target=path.join(root,relative);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.resolve(relative),target);
+  }
   const source=buildChannelStandards({root,channel});
   validateChannelStandards(source);
   const schema=JSON.parse(fs.readFileSync("build/schemas/channel_standards.schema.json","utf8"));

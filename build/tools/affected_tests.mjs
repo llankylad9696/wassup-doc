@@ -8,6 +8,7 @@ import os from "node:os";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
+import {releaseAwareConcurrency} from "./lib/release_marker.mjs";
 
 
 function git(root, args) {
@@ -407,7 +408,7 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       return results;
     }
   }
-  const poolSize = concurrency ?? defaultTestConcurrency(os.cpus().length);
+  const poolSize = releaseAwareConcurrency(root, concurrency ?? defaultTestConcurrency(os.cpus().length));
   if (run === spawnSync && poolSize > 1 && tests.length > 1) return runAffectedTestsPool(root, tests, {timeoutMs, status, continueOnFailure, concurrency: poolSize});
   const results = [];
   for (const test of tests) {

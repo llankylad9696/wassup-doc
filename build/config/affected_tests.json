@@ -2225,6 +2225,46 @@
       "tests": [
         "engine/tests/pool_flow_contract.test.mjs"
       ]
+    },
+    {
+      "path": "build/fixtures/orders/W23/**",
+      "tests": [
+        "build/tools/test_w23_cv.mjs"
+      ]
+    },
+    {
+      "path": "build/fixtures/orders/W37/**",
+      "tests": [
+        "build/tools/test_channel_standards.mjs",
+        "build/tools/test_creative_routing.mjs"
+      ]
+    },
+    {
+      "path": "build/fixtures/orders/W48/**",
+      "tests": [
+        "build/tools/test_channel_standards.mjs",
+        "build/tools/test_creative_routing.mjs"
+      ]
+    },
+    {
+      "path": "build/fixtures/orders/W63/**",
+      "tests": [
+        "build/tools/test_hyperframes_catalog.mjs",
+        "build/tools/test_hyperframes_registry_watch.mjs",
+        "build/tools/test_maintenance.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_capability_lease_fingerprint.mjs",
+      "tests": [
+        "build/tools/test_capability_lease_fingerprint.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_release_marker.mjs",
+      "tests": [
+        "build/tools/test_release_marker.mjs"
+      ]
     }
   ],
   "excludedTests": []

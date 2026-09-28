@@ -10,13 +10,14 @@ import {runEngineRelease} from "./engine_release.mjs";
 import {discoverHardeningTests} from "./lib/hardening_test_catalog.mjs";
 import {affectedTestArguments, recordCanonicalTestResults, selectAffectedTests} from "./affected_tests.mjs";
 import {CRITICAL_TESTS, STRESS_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
-import {computeEngineTreeHash, engineTreeEntries, isEngineOwnedPath, isRuntimeStatePath} from "./lib/engine_tree.mjs";
+import {computeEngineTreeHash, engineTreeEntries, isChannelOwnedPath, isEngineOwnedPath, isRuntimeStatePath} from "./lib/engine_tree.mjs";
 import {ensureRuntimeIgnored, quiesceRuntimeState, statusEntries} from "./lib/channel_runtime_state.mjs";
 import {GATE_FILES, GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {activateBuildDelegation, readBuildDelegation} from "./lib/build_delegation.mjs";
 import {adoptedEngineRelease} from "./lib/automatic_repair.mjs";
 import {sha256, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 import {resolveExactHead} from "../../engine/tests/support/exact_head.mjs";
+import {releaseMarkerStatus} from "./lib/release_marker.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "engine-release-train-"));
@@ -51,6 +52,7 @@ function tagRelease(root, release) {
 
 function recordRun(executable, args, options) {
   assert.ok(String(options?.cwd || "").startsWith(tempRoot), `release validation escaped its temporary fixture root: ${options?.cwd}`);
+  assert.equal(releaseMarkerStatus(options.cwd).active, true, "engine:release keeps its PID marker active while tests run");
   const result = spawnSync(executable, args, options);
   testsRun.push({executable, args, cwd: options?.cwd || null, exitCode: result.status, error: result.error?.message || null});
   if (result.status === 0 && path.basename(String(args[0] || "")) === "verify_project_hardening.mjs") {
@@ -266,6 +268,7 @@ function testFailureClassification() {
   write(protectedRoot, "src/core.mjs", "export const engine = 2;\n");
   commit(protectedRoot, "engine change with protected pre-existing test failure");
   assert.throws(() => runRelease({root: protectedRoot, runTest: spawnSync}), /PRE-EXISTING build\/tools\/test_fixture\.mjs \(protected all suite\)/);
+  assert.equal(releaseMarkerStatus(protectedRoot).active, false, "a failed engine:release also removes its marker");
   const protectedHash = computeEngineTreeHash(protectedRoot, "HEAD").hash;
   const protectedReport = JSON.parse(fs.readFileSync(path.join(protectedRoot, "build/runtime/engine_release_reports", `${protectedHash}.json`), "utf8"));
   assert.equal(protectedReport.testFailures.preExisting[0].blocking, true, "protected all-suite failures block even when pre-existing");
@@ -325,6 +328,7 @@ try {
   seedEngineRepo();
   const first = runRelease();
   assert.equal(first.status, "created");
+  assert.equal(releaseMarkerStatus(engineRoot).active, false, "successful engine:release removes its marker on exit");
   assert.equal(first.evidence.stressRequired, true, "the first release exercises stress coverage as the baseline");
   assert.deepEqual(first.evidence.suites.map(row => row.mode), ["critical", "all", "stress"]);
   assert.match(first.evidence.suites.find(row => row.mode === "critical")?.outputSha256 || "", /^[a-f0-9]{64}$/,
@@ -408,9 +412,15 @@ try {
   const channelGateManifest = {pinnedBy: "user", files: Object.fromEntries(GATE_FILES.map(relative => [relative, channelGateHashes[relative]]))};
   write(channelRoot, "build/gate_manifest.json", JSON.stringify(channelGateManifest, null, 2));
   write(channelRoot, "production/CHANNEL_PROFILE.md", "# channel-specific identity\n");
+  write(channelRoot, "research/_archive/legacy-plan.md", "channel-owned archive fixture\n");
   channelGateManifest.files["production/CHANNEL_PROFILE.md"] = hashGateFiles(channelRoot)["production/CHANNEL_PROFILE.md"];
   write(channelRoot, "build/gate_manifest.json", JSON.stringify(channelGateManifest, null, 2));
   commit(channelRoot, "channel profile customization");
+  const channelPolicy = JSON.parse(fs.readFileSync(path.join(channelRoot, "build/config/engine_tree_policy.json"), "utf8"));
+  assert(channelPolicy.channelOwnedPaths.includes("research/_archive/**"), "the archive path is declared explicitly in engine ownership policy");
+  assert.equal(isChannelOwnedPath("research/_archive/legacy-plan.md", channelRoot), true, "research archive paths are explicitly channel-owned");
+  assert.equal(isEngineOwnedPath("research/_archive/legacy-plan.md", channelRoot), false, "channel-owned archive paths are excluded from guards and protected-file comparisons");
+  assert.equal(computeEngineTreeHash(channelRoot, "HEAD").hash, first.engineTreeHash, "channel archive files do not change the engine tree identity");
   write(tempRoot, "channels/registry.json", JSON.stringify({schemaVersion: 1, engine: {root: engineRoot, branch: "engine"}, channels: {fixture: {slug: "fixture", root: channelRoot, branch: channelBranch, engineBranch: "engine"}}}, null, 2));
   write(channelRoot, "build/stage_journal.json", "{\"history\":[{\"channel\":true}]}\n");
   write(channelRoot, "build/episode_cursor.json", "{\"stage\":\"S04\"}\n");
@@ -429,6 +439,7 @@ try {
   assert.ok(report.runtimeStateUntracked > 0, "channel_sync untracks runtime state while applying a released engine");
   assert.equal(fs.readFileSync(path.join(channelRoot, "build/stage_journal.json"), "utf8"), "{\"history\":[{\"channel\":true}]}\n", "channel_sync preserves local stage journal state");
   assert.equal(fs.readFileSync(path.join(channelRoot, "build/episode_cursor.json"), "utf8"), "{\"stage\":\"S04\"}\n", "channel_sync preserves the local episode cursor");
+  assert.equal(fs.readFileSync(path.join(channelRoot, "research/_archive/legacy-plan.md"), "utf8"), "channel-owned archive fixture\n", "channel_sync preserves archived channel evidence during engine overlay");
   assert.equal(fs.readFileSync(path.join(channelRoot, "build/runtime/provider_watch/conflict.json"), "utf8"), "local channel runtime value\n", "channel_sync preserves an ignored runtime path that collides with a newly tracked release path");
   assert.equal(fs.existsSync(path.join(channelRoot, "build/runtime/provider_watch/incoming-only.json")), false, "channel_sync removes engine runtime files that had no local channel state");
   assert.equal(fs.readFileSync(path.join(channelRoot, "build/runtime/media-cache/unrelated.bin"), "utf8"), "unrelated cache remains in place\n", "channel_sync leaves unrelated ignored runtime data in place without copying it");
@@ -484,6 +495,14 @@ try {
 
   const selection = selectAffectedTests(engineRoot, ["src/core.mjs"]);
   assert.deepEqual(selection.tests, ["build/tools/test_fixture.mjs"], "affected test selection combines path overrides with import discovery");
+  for (const [fixture, test] of [
+    ["build/fixtures/orders/W23/W23-CV.benchmark.json", "build/tools/test_w23_cv.mjs"],
+    ["build/fixtures/orders/W37/W37-ADAPT.report.md", "build/tools/test_channel_standards.mjs"],
+    ["build/fixtures/orders/W48/W48-SPOKEN.report.md", "build/tools/test_creative_routing.mjs"],
+    ["build/fixtures/orders/W63/catalog_inventory.json", "build/tools/test_hyperframes_catalog.mjs"],
+    ["build/tools/test_capability_lease_fingerprint.mjs", "build/tools/test_capability_lease_fingerprint.mjs"],
+    ["build/tools/test_release_marker.mjs", "build/tools/test_release_marker.mjs"],
+  ]) assert(selectAffectedTests(repoRoot, [fixture]).tests.includes(test), `${fixture} selects its owning regression ${test}`);
   assert.deepEqual(affectedTestArguments("build/tools/test_execution_blueprint.mjs"), ["--temp-map-projection"], "targeted blueprint tests use an isolated map projection");
   assert.deepEqual(affectedTestArguments("build/tools/test_treatment_fixture_render.mjs"), ["--pixel-only", "--fast"], "targeted render fixtures stay bounded and never open provider review");
   assert.deepEqual(affectedTestArguments("build/tools/test_provider_contracts.mjs"), [], "unconfigured test entrypoints retain their ordinary invocation");

@@ -7,6 +7,7 @@ import {spawnSync} from "node:child_process";
 import {pathToFileURL} from "node:url";
 import {GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {changedEnginePaths, computeEngineTreeHash, engineTreeEntries, globPathMatches, isEngineOwnedPath} from "./lib/engine_tree.mjs";
+import {beginReleaseMarker, endReleaseMarker} from "./lib/release_marker.mjs";
 import {selectAffectedTests, runAffectedTests, repositoryStatus, canonicalTestEvidence, canonicalTestInputIdentity, seedCanonicalTestCache} from "./affected_tests.mjs";
 import {createProtectedValidationEvidence, protectedSuiteOutputEvidence, validateProtectedValidationEvidence, verifyAnnotatedReleaseEvidence, sha256, stableStringify} from "./protected_validation_evidence.mjs";
 import {planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
@@ -315,7 +316,7 @@ function runReleaseSuite(root, mode, args, run, {candidateTreeHash, allowBaselin
   return row;
 }
 
-export function runEngineRelease(root = process.cwd(), {run = spawnSync, runTest = spawnSync, now = () => new Date()} = {}) {
+function runEngineReleaseBody(root, {run = spawnSync, runTest = spawnSync, now = () => new Date()} = {}) {
   const startStatus = repositoryStatus(root);
   if (startStatus) throw new Error(`engine:release requires a clean committed tree before validation:\n${startStatus}`);
   const head = git(root, ["rev-parse", "HEAD"]).stdout;
@@ -496,6 +497,12 @@ export function runEngineRelease(root = process.cwd(), {run = spawnSync, runTest
   const reportPath = writeReleaseReport(root, releaseReport);
   appendReleaseLedger(root, {step: "release:evidence-written", status: "passed", sourceCommit: head, engineTreeHash: tree.hash, path: path.relative(root, releaseFile).replaceAll("\\", "/"), reportPath, suiteResultsHash: evidence.suiteResultsHash});
   return {status: "created", branch, sourceCommit: head, engineTreeHash: tree.hash, releaseFile: path.relative(root, releaseFile).replaceAll("\\", "/"), evidence, reportPath, tagName, tagCommand};
+}
+
+export function runEngineRelease(root = process.cwd(), options = {}) {
+  const marker = beginReleaseMarker(root);
+  try { return runEngineReleaseBody(root, options); }
+  finally { endReleaseMarker(root, marker); }
 }
 
 function main() {

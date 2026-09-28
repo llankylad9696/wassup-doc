@@ -7,6 +7,8 @@ import { spawnSync } from "node:child_process";
 import ffmpegPath from "ffmpeg-static";
 
 const root = process.cwd();
+const priorBenchmark = JSON.parse(fs.readFileSync(path.join(root, "build/fixtures/orders/W23/W23-CV.benchmark.json"), "utf8"));
+assert.equal(priorBenchmark.workOrder, "W23-CV", "historical W23 comparison evidence lives in engine-owned build fixtures");
 const python = path.resolve(root, "build/runtime/venv-cv/Scripts/python.exe");
 const script = path.resolve(root, "build/tools/track_subject.py");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "w25-cv-benchmark-"));
@@ -164,7 +166,7 @@ try {
     diagnostics: { frameIndexing: textured.parsed.frameIndexing, coordinateUnits: textured.parsed.coordinateUnits, smoothing: textured.parsed.smoothing, decodedSourceFrames: textured.parsed.decodedSourceFrames },
     saliency: { contribBackend: saliency.backend, fallbackBackend: numpySaliency.backend },
     deterministic: { texturedKeyframesEqual: true, backend: textured.parsed.backend },
-    before: { source: "plan/orders/W23/W23-CV.benchmark.json", csrtMeanIoU: 0.06091350872410016, templateFallbackMeanIoU: 0.011111110182098807, note: "legacy lavfi/yuv420p fixture decoded as an all-black frame and had a causal EMA; retained as historical evidence" },
+    before: { source: "build/fixtures/orders/W23/W23-CV.benchmark.json", csrtMeanIoU: 0.06091350872410016, templateFallbackMeanIoU: 0.011111110182098807, note: "legacy lavfi/yuv420p fixture decoded as an all-black frame and had a causal EMA; retained as historical evidence" },
   };
   const benchmarkFile = path.join(temp, "W25-TRK.benchmark.json");
   fs.writeFileSync(benchmarkFile, `${JSON.stringify(benchmark, null, 2)}\n`, "utf8");

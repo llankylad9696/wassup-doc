@@ -34,7 +34,7 @@
     },
     "hyperframesRegistry": {
       "maxAgeSeconds": 86400,
-      "baselineInventoryFile": "plan/orders/W63/catalog_inventory.json",
+      "baselineInventoryFile": "build/fixtures/orders/W63/catalog_inventory.json",
       "adoptedTreatmentsFile": "build/config/hyperframes_catalog_adopted.json",
       "inventoryFile": "build/runtime/maintenance/hyperframes_registry_inventory.json",
       "indexFile": "build/runtime/maintenance/hyperframes_catalog_index.json",

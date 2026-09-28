@@ -96,8 +96,8 @@ let s09PromptBytes = 0;
     "research/channels/engineering-megaprojects/comments/improvement_rules.md",
     "research/channels/engineering-megaprojects/video1_brief.md",
     "production/AUDIENCE_STYLE.md",
-    "plan/orders/W37/W37-ADAPT.report.md",
-    "plan/orders/W48/W48-SPOKEN.report.md",
+    "build/fixtures/orders/W37/W37-ADAPT.report.md",
+    "build/fixtures/orders/W48/W48-SPOKEN.report.md",
   ];
   for (const relative of fixtureInputs) {
     const target = path.join(root, relative);

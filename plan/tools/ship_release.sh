@@ -26,15 +26,15 @@ channel="$(cd "$root/../channels/$slug" && pwd)"
 export PRODUCTION_AGENT=agent
 say() { echo "[ship $(date +%H:%M:%S)] $*"; }
 stop_autopilot() {
-  node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-before-autopilot-stop
+  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-before-autopilot-stop
   (cd "$channel" && node "$root/build/tools/autopilot.mjs" --stop --wait-ms "${SHIP_DRAIN_WAIT_MS:-900000}")
-  node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-after-autopilot-stop
+  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-stop
 }
 start_autopilot() {
   exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
   wch="$(cygpath -w "$channel")"; wexe="$(cygpath -w "$exe")"
   powershell.exe -NoProfile -Command "\$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; \$cmd = 'cmd.exe /c \"cd /d \"$wch\" && set PRODUCTION_AGENT=agent&& set \"CODEX_CLI_PATH=$wexe\"&& npm.cmd run autopilot -- --watch 1>>build\\runtime\\autopilot_watch.stdout.log 2>>build\\runtime\\autopilot_watch.stderr.log\"'; \$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=\$cmd; ProcessStartupInformation=\$si}; 'autopilot pid=' + \$r.ProcessId"
-  node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-after-autopilot-start
+  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-start
 }
 if [ "$only_restart" = 1 ]; then say "restarting autopilot for $slug"; stop_autopilot; sleep 2; start_autopilot; exit 0; fi
 
@@ -87,7 +87,7 @@ stop_autopilot
 # so wait that out once and sweep before sync.
 if ls "$channel"/build/*.lock "$channel"/build/runtime/*.lock >/dev/null 2>&1; then
   say "waiting 31 s for dead-owner locks to become sweepable"; sleep 31
-  node "$root/plan/tools/stale_state_sweep.mjs" --root "$channel" --phase ship-after-autopilot-stop > /dev/null || true
+  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-stop > /dev/null || true
 fi
 git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$relcommit"

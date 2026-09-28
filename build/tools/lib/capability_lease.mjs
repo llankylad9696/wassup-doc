@@ -5,23 +5,77 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {resolveEngineRoot, resolveEnvFile, resolveSkillsRoot} from "./env.mjs";
 import {renameWithRetry} from "./files.mjs";
-import {computeEngineTreeHash, isEngineOwnedPath} from "./engine_tree.mjs";
+import {computeEngineTreeHash, globPathMatches, loadEngineTreePolicy} from "./engine_tree.mjs";
 import {assertValid} from "./schema_check.mjs";
 
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const REQUIRED_SKILLS = ["hyperframes", "hyperframes-core", "hyperframes-animation", "hyperframes-keyframes", "hyperframes-creative", "media-use", "hyperframes-cli", "hyperframes-registry"];
 
-function liveEngineHash(engineRoot) {
+function gitPaths(root, args, label) {
+  const result = spawnSync("git", args, {cwd: root, encoding: "buffer", windowsHide: true, shell: false, maxBuffer: 64 * 1024 * 1024});
+  if (result.error || result.status !== 0) throw new Error(`cannot enumerate ${label}: ${result.error?.message || String(result.stderr || result.status)}`);
+  return String(result.stdout || "").split("\0").filter(Boolean).map(value => value.replaceAll("\\", "/"));
+}
+
+function hasGitMetadata(directory) {
+  try { fs.lstatSync(path.join(directory, ".git")); return true; }
+  catch (error) { if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return false; throw error; }
+}
+
+function isIgnoredDirectory(root, relative) {
+  const result = spawnSync("git", ["check-ignore", "-q", "--", relative], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  if (result.status === 0) return true;
+  if (result.status === 1 && !result.error) return false;
+  throw new Error(`cannot classify ignored engine directory ${relative}: ${result.error?.message || String(result.stderr || result.status)}`);
+}
+
+export function computeLiveEngineHash(engineRoot) {
   const committed = computeEngineTreeHash(engineRoot, "HEAD");
-  const listed = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {cwd: engineRoot, encoding: "buffer", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024});
-  if (listed.error || listed.status !== 0) throw new Error(`cannot enumerate live engine tree: ${listed.error?.message || String(listed.stderr || listed.status)}`);
-  const paths = [...new Set(String(listed.stdout).split("\0").filter(Boolean).map(value => value.replaceAll("\\", "/")))].filter(value => isEngineOwnedPath(value, engineRoot)).sort();
+  const policy = loadEngineTreePolicy(engineRoot);
+  const excluded = [...policy.channelOwnedPaths, ...policy.runtimeStatePaths, ...policy.releaseArtifactPaths, ...(policy.directorPaths || [])];
+  const isOwned = relative => !excluded.some(pattern => globPathMatches(pattern, relative));
+  const paths = new Set();
+  const insideNestedRepo = relative => {
+    const parts = relative.split("/");
+    let current = engineRoot;
+    for (const part of parts.slice(0, -1)) {
+      current = path.join(current, part);
+      if (hasGitMetadata(current)) return true;
+    }
+    return hasGitMetadata(path.join(engineRoot, relative));
+  };
+  const addFile = relative => {
+    if (!isOwned(relative) || insideNestedRepo(relative)) return;
+    const file = path.join(engineRoot, relative), stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error(`engine fingerprint refuses non-file path: ${relative}`);
+    paths.add(relative);
+  };
+  const mayContainOwnedFiles = relative => isOwned(relative) || isOwned(`${relative}/.engine-tree-entry`);
+  const walkUntrackedDirectory = relative => {
+    const directory = path.join(engineRoot, relative), stat = fs.lstatSync(directory);
+    if (!stat.isDirectory() || stat.isSymbolicLink() || hasGitMetadata(directory) || !mayContainOwnedFiles(relative) || isIgnoredDirectory(engineRoot, relative)) return;
+    for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+      if (entry.name === ".git") continue;
+      const child = `${relative}/${entry.name}`.replaceAll("\\", "/");
+      const absolute = path.join(engineRoot, child);
+      if (entry.isDirectory()) walkUntrackedDirectory(child);
+      else if (entry.isFile()) addFile(child);
+      else if (entry.isSymbolicLink() && isOwned(child)) throw new Error(`engine fingerprint refuses non-file path: ${child}`);
+    }
+  };
+
+  for (const relative of gitPaths(engineRoot, ["ls-files", "--cached", "-z"], "tracked engine paths")) addFile(relative);
+  for (const listed of gitPaths(engineRoot, ["ls-files", "--others", "--exclude-standard", "--directory", "-z"], "untracked engine paths")) {
+    const directory = listed.endsWith("/");
+    const relative = directory ? listed.slice(0, -1) : listed;
+    if (directory) walkUntrackedDirectory(relative);
+    else addFile(relative);
+  }
   const digest = crypto.createHash("sha256").update(`live-engine-v1\0${committed.hash}\n`);
-  for (const relative of paths) {
+  for (const relative of [...paths].sort()) {
     const file = path.join(engineRoot, relative);
     const stat = fs.lstatSync(file);
-    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error(`engine fingerprint refuses non-file path: ${relative}`);
     digest.update(`${relative}\0${stat.mode & 0o111}\0`);
     digest.update(fs.readFileSync(file));
     digest.update("\n");
