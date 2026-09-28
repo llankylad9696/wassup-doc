@@ -92,6 +92,8 @@ else
   if echo "$probe" | grep -q "probe-error:"; then say "probe: candidate-engine supervisor simulation failed"; exit 8; fi
   if echo "$probe" | grep -q "would stay idle" && [ "${SHIP_ALLOW_IDLE:-0}" != 1 ]; then say "probe: a live job would stay idle under this engine (set SHIP_ALLOW_IDLE=1 if intended)"; exit 8; fi
   say "engine:release at ${head:0:7}"
+  # The release marker records this ship as its parent: a release orphaned by a stopped ship is stopped by the next one.
+  TQP_SHIP_PARENT_PID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"; export TQP_SHIP_PARENT_PID
   (cd "$rel" && node build/tools/engine_release.mjs --episode "$episode" --timing-root "$channel" > .tmp/release.log 2>&1) || { grep -E 'HARDENING_SUMMARY|blocked|affected test failed' "$rel/.tmp/release.log" | tail -5; say "release FAILED"; exit 1; }
   # The release is pinned to the commit it tested: the evidence is committed on top of that commit inside
   # ENG-rel and tagged there, so the main branch may advance (even with engine edits) while a release runs.

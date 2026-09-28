@@ -23,6 +23,7 @@ try {
     assert.doesNotMatch(ship, /Get-CimInstance Win32_Process[\s\S]{0,300}Stop-Process -Id/, "ship no longer force-stops autopilot by command-line substring");
     assert.doesNotMatch(ship, /npm\.cmd run engine:release -- --record-step/, "timing records use node directly: npm.cmd re-splits paths with spaces and the release checkout may start a release");
     assert.match(ship, /--record-step[^\n]*\|\| say "note: timing record failed/, "timing records are non-blocking");
+    assert.match(ship, /export TQP_SHIP_PARENT_PID/, "the release marker records its ship parent so a stopped ship leaves no orphan release holding the marker");
     assert.doesNotMatch(ship, /npm\.cmd run [^\n]*"\$(channel|root|rel)"/, "ship never passes path arguments through npm.cmd (cmd re-splits paths containing spaces)");
   });
 

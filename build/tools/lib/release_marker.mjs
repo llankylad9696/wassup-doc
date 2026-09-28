@@ -17,7 +17,25 @@ function pidIsAlive(pid) {
   catch (error) { return error?.code === "EPERM"; }
 }
 
-export function releaseMarkerStatus(root = process.cwd()) {
+// A ship that is stopped (TaskStop / Ctrl-C) can leave its engine_release child alive, holding the marker and
+// running against a checkout the next ship rewrites (2026-09-28: a stopped ship's orphan refused the next release).
+// ship_release.sh exports its own PID; a release whose ship parent is dead is an orphan and is stopped after
+// its command line is verified to be engine_release.mjs (never a PID-reused stranger).
+export const RELEASE_PARENT_ENV = "TQP_SHIP_PARENT_PID";
+function commandLineOf(pid) {
+  if (process.platform === "win32") {
+    const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}").CommandLine`], {encoding: "utf8", windowsHide: true, shell: false});
+    return result.status === 0 ? String(result.stdout || "").trim() : "";
+  }
+  try { return fs.readFileSync(`/proc/${Number(pid)}/cmdline`, "utf8").replaceAll(String.fromCharCode(0), " "); } catch { return ""; }
+}
+export function stopOrphanedRelease(pid, {commandLine = commandLineOf} = {}) {
+  if (!/engine_release\.mjs/.test(commandLine(pid))) return false;
+  if (process.platform === "win32") return spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {windowsHide: true, shell: false}).status === 0;
+  try { process.kill(pid, "SIGTERM"); return true; } catch { return false; }
+}
+
+export function releaseMarkerStatus(root = process.cwd(), {stopOrphan = stopOrphanedRelease} = {}) {
   const file = releaseMarkerPath(root);
   let raw;
   try { raw = fs.readFileSync(file, "utf8"); }
@@ -29,7 +47,12 @@ export function releaseMarkerStatus(root = process.cwd()) {
   if (marker?.schemaVersion !== 1 || !Number.isSafeInteger(marker.pid) || marker.pid < 1 || typeof marker.markerId !== "string") {
     return {active: true, malformed: true, file};
   }
-  if (pidIsAlive(marker.pid)) return {active: true, marker, file};
+  if (pidIsAlive(marker.pid)) {
+    const orphaned = Number.isSafeInteger(marker.parentPid) && marker.parentPid > 0 && !pidIsAlive(marker.parentPid);
+    if (!orphaned || !stopOrphan(marker.pid)) return {active: true, marker, file};
+    try { if (fs.readFileSync(file, "utf8") === raw) fs.rmSync(file, {force: true}); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+    return {active: false, stale: true, orphaned: true, marker, file};
+  }
 
   try {
     if (fs.readFileSync(file, "utf8") === raw) fs.rmSync(file, {force: true});
@@ -43,7 +66,8 @@ export function beginReleaseMarker(root = process.cwd(), now = new Date()) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const status = releaseMarkerStatus(root);
     if (status.active) throw new Error(`engine release already in progress${status.malformed ? " (marker is malformed)" : ` (pid ${status.marker.pid})`}`);
-    const marker = {schemaVersion: 1, pid: process.pid, markerId: crypto.randomUUID(), startedAt: now.toISOString()};
+    const parentPid = Number(process.env[RELEASE_PARENT_ENV]) || null;
+    const marker = {schemaVersion: 1, pid: process.pid, markerId: crypto.randomUUID(), startedAt: now.toISOString(), ...(parentPid ? {parentPid} : {})};
     let descriptor;
     try { descriptor = fs.openSync(file, "wx"); }
     catch (error) { if (error?.code === "EEXIST") continue; throw error; }

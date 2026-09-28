@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
-import {beginReleaseMarker, endReleaseMarker, releaseAwareConcurrency, releaseMarkerPath, releaseMarkerStatus} from "./lib/release_marker.mjs";
+import {beginReleaseMarker, endReleaseMarker, releaseAwareConcurrency, releaseMarkerPath, releaseMarkerStatus, stopOrphanedRelease} from "./lib/release_marker.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "engine-release-marker-"));
 const lane = path.join(os.tmpdir(), `engine-release-marker-lane-${process.pid}`);
@@ -36,6 +36,19 @@ try {
   fs.writeFileSync(file, JSON.stringify({schemaVersion: 1, pid: 99_999_999, markerId: "dead-owner", startedAt: "2026-09-28T01:00:00.000Z"}));
   assert.equal(releaseAwareConcurrency(root, 4), 4, "a dead PID makes the marker stale and restores normal concurrency");
   assert.equal(fs.existsSync(file), false, "stale markers are removed after PID liveness checks");
+
+  // A live release whose ship parent died is an orphan: stopped (only after command-line verification) and cleared.
+  const stopped = [];
+  fs.writeFileSync(file, JSON.stringify({schemaVersion: 1, pid: process.pid, parentPid: 99_999_998, markerId: "orphan", startedAt: "2026-09-28T01:00:00.000Z"}));
+  assert.equal(releaseMarkerStatus(root, {stopOrphan: pid => { stopped.push(pid); return true; }}).orphaned, true, "a dead ship parent marks the live release orphaned");
+  assert.deepEqual(stopped, [process.pid]);
+  assert.equal(fs.existsSync(file), false, "the orphan's marker is cleared so the next ship can release");
+  fs.writeFileSync(file, JSON.stringify({schemaVersion: 1, pid: process.pid, parentPid: process.pid, markerId: "owned", startedAt: "2026-09-28T01:00:00.000Z"}));
+  assert.equal(releaseMarkerStatus(root, {stopOrphan: () => { throw new Error("must not stop a release whose ship is alive"); }}).active, true);
+  fs.writeFileSync(file, JSON.stringify({schemaVersion: 1, pid: process.pid, parentPid: 99_999_998, markerId: "unverified", startedAt: "2026-09-28T01:00:00.000Z"}));
+  assert.equal(releaseMarkerStatus(root, {stopOrphan: () => false}).active, true, "an unverified process is never treated as a stopped orphan");
+  assert.equal(stopOrphanedRelease(123456, {commandLine: () => "node unrelated.mjs"}), false, "a PID-reused stranger is never killed");
+  fs.rmSync(file, {force: true});
 
   fs.writeFileSync(file, "{malformed");
   assert.equal(releaseAwareConcurrency(root, 4), 1, "a malformed marker fails safely into serial test mode");
