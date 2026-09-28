@@ -13,3 +13,6 @@ Make preship results recorded against the candidate engine tree hash reusable by
 
 ## Final message (<150 words)
 Design, files, measured/expected savings, tests.
+
+## Addendum (2026-09-28)
+Now that the all-suite takes ~6.5 min (was >60), preship must also run the all suite (release parity), so a failure like test_current_production_docs is caught before a 10-25 min release starts, and the release then reuses those results by identity.
