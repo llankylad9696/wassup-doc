@@ -202,7 +202,7 @@ function computeLegacyFixtureSnapshot() {
     write("engine/production/EXECUTION_MAP.json", `${JSON.stringify({schemaVersion: 3, failureInputFingerprint: {}, stages: [{id: "S12", requires: [], inputs: ["build/media_plan.json", "assets/history/_review/candidates.json", "build/stage_journal.json"]}]}, null, 2)}\n`);
     const flowIdentity = createFlowIdentity({flowId: FLOW_IDS.LEGACY, episode: "fixture-episode", channelId: "fixture-channel", strategyId: "fixture-strategy", profileSha256: sha("fixture-profile")});
     const semanticBinding = candidateBatchSemanticBinding(sheet);
-    const fingerprint = computeStageInputFingerprint({root: temp, episode: "fixture-episode", stage: "S12", gitHead: "fixture-engine-revision"});
+    assert.match(computeStageInputFingerprint({root: temp, episode: "fixture-episode", stage: "S12", gitHead: "fixture-engine-revision"}).sha256, /^[a-f0-9]{64}$/);
     const terminal = indexedTerminalEvent(journal, "fixture-episode", "S12");
     return {
       defaultFlowId: resolveMediaFlow().flowId,
@@ -211,7 +211,7 @@ function computeLegacyFixtureSnapshot() {
       batchHash: sheet.batchHash,
       itemHash: computeItemHash("allocation_fixture", sheet),
       semanticBindingSha256: sha(JSON.stringify(semanticBinding)),
-      stageInputFingerprintSha256: fingerprint.sha256,
+      // The S12 stage input fingerprint hashes engine files by design (a release re-fingerprints), so it is not pinned.
       stageJournalBindingSha256: hashPath(journalFile),
       terminalEventSha256: sha(JSON.stringify(terminal)),
       mediaPlanArtifactSha256: sha(planText),
