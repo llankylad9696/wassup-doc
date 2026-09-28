@@ -7,6 +7,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {invalidateHistorySourcing} from "./lib/history_sourcing_invalidation.mjs";
+import {requeueHistorySourcingFromReceipt} from "./lib/history_sourcing_requeue.mjs";
 // TERMINAL_RESET_STAGE is the sentinel stage name this tool writes and stage_runner.mjs reads to
 // recognise a deliberately-wiped journal. It used to be an independent string literal in each file
 // (2026-08-06).
@@ -23,15 +24,29 @@ if(args.includes("--sourcing-invalidation")){
   for(let index=0;index<args.length;index++){
     const key=args[index];
     if(key==="--sourcing-invalidation")continue;
-    if(!["--episode","--reason"].includes(key)||options[key]!==undefined)throw new Error("usage: npm.cmd run history:invalidate -- --episode EP### --reason \"verbatim reason\"");
+    if(!["--episode","--reason","--requeue-from-receipt"].includes(key)||options[key]!==undefined)throw new Error("usage: npm.cmd run history:invalidate -- --episode EP### --reason \"verbatim reason\" | --requeue-from-receipt <path|latest> [--episode EP###]");
     const value=args[index+1];
-    if(typeof value!=="string"||value.startsWith("--"))throw new Error("usage: npm.cmd run history:invalidate -- --episode EP### --reason \"verbatim reason\"");
+    if(typeof value!=="string"||value.startsWith("--"))throw new Error("usage: npm.cmd run history:invalidate -- --episode EP### --reason \"verbatim reason\" | --requeue-from-receipt <path|latest> [--episode EP###]");
     options[key]=value;
     index++;
   }
+  if(options["--requeue-from-receipt"]!==undefined){
+    if(options["--reason"]!==undefined)throw new Error("--reason cannot be combined with --requeue-from-receipt");
+    if(options["--episode"]&&!/^(?:EP|Ep)\d{3,4}$/.test(options["--episode"]))throw new Error("--episode must be EP### when requeueing from a receipt");
+    try{
+      console.log(JSON.stringify(await requeueHistorySourcingFromReceipt({root:ROOT,receiptReference:options["--requeue-from-receipt"],episode:options["--episode"]||null})));
+    }catch(error){
+      console.error("history sourcing requeue failed: "+error.message);
+      process.exitCode=1;
+    }
+    if(process.exitCode)process.exit(1);
+    process.exit(0);
+  }
   if(!options["--episode"]||options["--reason"]===undefined)throw new Error("usage: npm.cmd run history:invalidate -- --episode EP### --reason \"verbatim reason\"");
   try{
-    console.log(JSON.stringify(invalidateHistorySourcing({root:ROOT,episode:options["--episode"],reason:options["--reason"]})));
+    const invalidation=invalidateHistorySourcing({root:ROOT,episode:options["--episode"],reason:options["--reason"]});
+    const requeue=await requeueHistorySourcingFromReceipt({root:ROOT,receiptReference:invalidation.receiptPath,episode:invalidation.episode,expectedReceiptSha256:invalidation.receiptSha256});
+    console.log(JSON.stringify({...invalidation,requeue}));
   }catch(error){
     console.error("history sourcing invalidation failed: "+error.message);
     process.exitCode=1;

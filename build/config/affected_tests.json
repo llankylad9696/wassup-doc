@@ -2530,6 +2530,12 @@
       ]
     },
     {
+      "path": "build/tools/reset_episode.mjs",
+      "tests": [
+        "engine/tests/test_history_sourcing_invalidation.mjs"
+      ]
+    },
+    {
       "path": "build/tools/test_s14_batch_integrity.mjs",
       "tests": [
         "build/tools/test_s14_batch_integrity.mjs"

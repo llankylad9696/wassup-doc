@@ -7,8 +7,9 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {resolveRecovery, RecoveryState} from "../../build/tools/lib/recovery_resolver.mjs";
 import {hashPath} from "../../build/tools/lib/stage_journal.mjs";
-import {staleProviderAuthorization} from "../../build/tools/lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor, staleProviderAuthorization} from "../../build/tools/lib/autopilot_supervisor.mjs";
 import {invalidateHistorySourcing, validateHistorySourcingInvalidationReceipt} from "../../build/tools/lib/history_sourcing_invalidation.mjs";
+import {requeueHistorySourcingFromReceipt} from "../../build/tools/lib/history_sourcing_requeue.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "history-sourcing-invalidation-"));
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -51,7 +52,13 @@ try {
   const jobPath = write("production/jobs/job-742/job.json", {
     jobId: "fixture-job-742",
     episode: fixtureEpisode,
-    state: {status: "repair-required", lastProgressStage: "S15", staleReconciliation: {stage: "S12", status: "stopped"}},
+    state: {
+      status: "blocked-infrastructure",
+      lastProgressStage: "S15",
+      failure: {classification: "engine-not-ready", stage: "S15", message: "candidate batch hash is stale or tampered", recordedAt: "2026-09-28T11:00:00.000Z"},
+      failureDisposition: {class: "infrastructure", environmentFingerprint: "unchanged"},
+      staleReconciliation: {stage: "S12", status: "stopped"},
+    },
   });
   const history = map.stages.map(stage => ({
     event: "completed",
@@ -90,6 +97,31 @@ try {
   assert.equal(hash(fs.readFileSync(jobPath)), jobBefore, "the job manifest is not edited");
   assert.equal(hash(fs.readFileSync(path.join(root, "build/stage_journal.json"))), journalBefore, "historical stage records are not edited");
 
+  const requeued = await requeueHistorySourcingFromReceipt({root, receiptReference: result.receiptPath, episode: fixtureEpisode, expectedReceiptSha256: result.receiptSha256, now: () => Date.parse("2026-09-28T12:01:00.000Z")});
+  assert.equal(requeued.status, "requeued", "a valid S15 invalidation receipt requeues the matching blocked job");
+  const requeuedJob = read("production/jobs/job-742/job.json");
+  assert.equal(requeuedJob.state.status, "ready", "the supervisor writer persists the job as ready");
+  assert.equal(requeuedJob.state.failure, null, "the invalidated S15 failure is cleared");
+  assert.equal(requeuedJob.state.failureDisposition, null, "the stale infrastructure disposition is cleared");
+  assert.deepEqual(requeuedJob.state.transitionHistory.at(-1), {
+    type: "sourcing-invalidation-requeue",
+    fromStatus: "blocked-infrastructure",
+    toStatus: "ready",
+    status: "ready",
+    reason: "sourcing-invalidation",
+    episode: fixtureEpisode,
+    stage: "S15",
+    receiptPath: result.receiptPath,
+    receiptSha256: result.receiptSha256,
+    recordedAt: "2026-09-28T12:01:00.000Z",
+  }, "the canonical job state records the typed receipt-bound status transition");
+  const supervisor = new AutopilotSupervisor({root, executor: null, reasoningAdapter: null});
+  assert.equal(supervisor.isClaimable(path.join(root, "production/jobs/job-742"), {}), true, "the requeued job is claimable without an environment fingerprint change");
+  const requeuedJobBeforeMismatch = hash(fs.readFileSync(jobPath));
+  const otherEpisode = "EP" + String(Number(fixtureEpisode.slice(2)) + 1).padStart(3, "0");
+  assert.equal((await requeueHistorySourcingFromReceipt({root, receiptReference: result.receiptPath, episode: otherEpisode})).reason, "episode-mismatch", "a receipt cannot requeue a different requested episode");
+  assert.equal(hash(fs.readFileSync(jobPath)), requeuedJobBeforeMismatch, "an episode mismatch leaves job state unchanged");
+
   for (const item of receipt.artifacts) {
     if (item.status !== "archived") continue;
     assert.equal(fs.existsSync(path.join(root, item.sourcePath)), false, item.sourcePath + " is moved out of active evidence");
@@ -98,6 +130,7 @@ try {
     else assert.equal(fs.readFileSync(path.join(archived, "strip.png"), "utf8"), "fixture-strip-bytes", "the strip directory is preserved byte-for-byte");
   }
   const recovered = resolveRecovery({root, episode: fixtureEpisode, map, journal, gateState: {ok: true}});
+  assert.equal(recovered.firstRequired.id, "S12", "missing invalidated S12-S15 evidence makes S12 the next required stage");
   assert.deepEqual(recovered.stages.map(row => row.id), ["S12", "S13", "S14", "S15"]);
   assert.ok(recovered.stages.every(row => row.state === RecoveryState.COMPLETED_STALE), "missing archived outputs make every old S12-S15 journal binding stale");
   assert.equal(recovered.stages[0].staleCause, "candidate-source-refresh");
@@ -106,10 +139,27 @@ try {
   assert.equal(staleProviderAuthorization({state: {}}, s12), false, "an invalidation receipt does not mint provider budget");
   assert.equal(staleProviderAuthorization({state: {providerBudget: {S12: {authorized: true, remainingCalls: 1}}}}, s12), true, "the existing scoped provider budget remains the supervisor authorization");
 
+  const requeuedJobBeforeRepeat = hash(fs.readFileSync(jobPath));
+  write("build/stage_journal.json", {...journal, active: {"run-requeue": {stage: "media-review", episode: fixtureEpisode, status: "running"}}});
+  await assert.rejects(() => requeueHistorySourcingFromReceipt({root, receiptReference: result.receiptPath}), /active media-review owner/, "requeue refuses a live S15 stage owner");
+  write("build/stage_journal.json", journal);
+  assert.equal((await requeueHistorySourcingFromReceipt({root, receiptReference: "latest", episode: fixtureEpisode})).status, "already-requeued", "reapplying the latest matching receipt is idempotent");
+  assert.equal(hash(fs.readFileSync(jobPath)), requeuedJobBeforeRepeat, "an idempotent replay does not rewrite job state");
+
   const tampered = {...receipt, reason: reason + " altered"};
   write(result.receiptPath, tampered);
   assert.equal(validateHistorySourcingInvalidationReceipt(root, path.join(root, result.receiptPath)), false, "receipt edits fail the receipt hash check");
-  console.log("test_history_sourcing_invalidation: PASS (typed receipt, safe archive, S12-S15 staleness, and unchanged provider-budget gate)");
+  write("assets/history/_review/candidates.json", {fixture: "second invalidation", episode: fixtureEpisode});
+  const s20Job = read("production/jobs/job-742/job.json");
+  s20Job.state = {...s20Job.state, status: "blocked-infrastructure", lastProgressStage: "S14", failure: {classification: "engine-not-ready", stage: "S20", message: "later-stage failure", recordedAt: "2026-09-28T13:00:00.000Z"}, failureDisposition: {class: "infrastructure"}};
+  write("production/jobs/job-742/job.json", s20Job);
+  const s20JobBefore = hash(fs.readFileSync(jobPath));
+  const laterReceipt = invalidateHistorySourcing({root, episode: fixtureEpisode, reason, now: () => "2026-09-28T13:30:00.000Z"});
+  const s20Result = await requeueHistorySourcingFromReceipt({root, receiptReference: laterReceipt.receiptPath, episode: fixtureEpisode, expectedReceiptSha256: laterReceipt.receiptSha256});
+  assert.equal(s20Result.status, "not-requeued", "a later-stage failure is outside the receipt invalidation range");
+  assert.equal(s20Result.reason, "failure-stage-outside-invalidated-range");
+  assert.equal(hash(fs.readFileSync(jobPath)), s20JobBefore, "an S20 job remains byte-for-byte untouched");
+  console.log("test_history_sourcing_invalidation: PASS (verified archive, S12-S15 requeue, idempotence, owner and identity refusals, and unchanged provider-budget gate)");
 } finally {
   const resolved = path.resolve(root), base = path.resolve(os.tmpdir()) + path.sep;
   if (!resolved.startsWith(base)) throw new Error("refusing to remove test fixture outside the OS temp directory");
