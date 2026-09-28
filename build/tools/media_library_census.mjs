@@ -8,7 +8,9 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
 import {rootDeclarations, assetRole, roleServesItem} from "./lib/media_role.mjs";
 import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
-import {loadIndex, metadataInventory} from "./media_library.mjs";
+import {applyRightsSnapshot, loadIndex, metadataInventory} from "./media_library.mjs";
+import {FLOW_IDS, resolveMediaFlow} from "./lib/media_flow_identity.mjs";
+import {MEDIA_LIBRARY_RIGHTS_SNAPSHOT_FILE} from "./lib/media_library_contract.mjs";
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
 const value = flag => {
@@ -52,6 +54,9 @@ for (const file of [PLAN, CONFIG]) if (!fs.existsSync(file)) throw new Error(`mi
 const plan = readSharedJson(PLAN);
 const config = readSharedJson(CONFIG);
 if (plan.schemaVersion !== 3 || !Array.isArray(plan.items)) throw new Error("schema-v3 media plan required");
+const flow = plan.flowId === undefined ? resolveMediaFlow() : resolveMediaFlow({requestedFlowId: plan.flowId});
+if (!flow.ok) throw new Error(`media library flow refused: ${flow.reason.code}`);
+const poolFirst = flow.flowId === FLOW_IDS.POOL_FIRST;
 if (config.schemaVersion !== 2 || !Array.isArray(config.roots) || !config.roots.length) throw new Error("media library roots config is invalid: schema 2 declares a media role per root");
 const declarations = rootDeclarations(config);
 for (const declaration of declarations) if (!declaration.role) throw new Error(`media library root "${declaration.path}" declares no media role -- kind compatibility alone once offered decorative backdrops as evidence candidates for every video beat, so an undeclared root fails closed`);
@@ -87,9 +92,23 @@ const searchedRoots = [];
 for (const declaration of declarations) { const root = inside(declaration.path); searchedRoots.push({root: path.relative(ROOT, root), exists: fs.existsSync(root), role: declaration.role}); walk(root); }
 
 const inventory = [];
-const libraryRecords = fs.existsSync(LIBRARY_INDEX) ? loadIndex() : {entries: []};
+let libraryRecords = poolFirst ? loadIndex({rebuild: true}) : (fs.existsSync(LIBRARY_INDEX) ? loadIndex() : {entries: []});
 if (!libraryRecords || !Array.isArray(libraryRecords.entries)) throw new Error("media library index entries must be an array");
-const metadataLibrary = metadataInventory(libraryRecords);
+let metadataLibrary;
+if (poolFirst) {
+  const rightsSnapshotPath = inside(MEDIA_LIBRARY_RIGHTS_SNAPSHOT_FILE);
+  if (!fs.existsSync(rightsSnapshotPath)) throw new Error("pool-first S10 requires a current library rights snapshot");
+  const rightsSnapshot = readSharedJson(rightsSnapshotPath);
+  applyRightsSnapshot(rightsSnapshot);
+  libraryRecords = loadIndex();
+  metadataLibrary = metadataInventory(libraryRecords, {requireCurrentRights: true});
+} else {
+  metadataLibrary = metadataInventory(libraryRecords);
+}
+const libraryIdentity = poolFirst ? {
+  metadataLibraryIndexSha256: libraryRecords.indexSha256,
+  rightsSnapshotSha256: libraryRecords.rightsSnapshotSha256,
+} : {};
 const recordsBySha = new Map();
 const recordsByPath = new Map();
 for (const record of libraryRecords.entries) {
@@ -181,6 +200,7 @@ const document = {
   searchedRoots,
   files: inventory,
   metadataLibrary,
+  ...libraryIdentity,
   items: Object.fromEntries(items.map(item => [item.name, {
     beatId: item.beatId,
     allocationId: item.allocationId,
@@ -194,7 +214,7 @@ const document = {
   }])),
   generatedAt: new Date().toISOString(),
 };
-document.batchHash = hash({schemaVersion: document.schemaVersion, episode: document.episode, planSha256: document.planSha256, configSha256: document.configSha256, producerAgent: document.producerAgent, producerRunId: document.producerRunId, searchedRoots: document.searchedRoots, files: document.files, metadataLibrary: document.metadataLibrary, items: document.items});
+document.batchHash = hash({schemaVersion: document.schemaVersion, episode: document.episode, planSha256: document.planSha256, configSha256: document.configSha256, producerAgent: document.producerAgent, producerRunId: document.producerRunId, searchedRoots: document.searchedRoots, files: document.files, metadataLibrary: document.metadataLibrary, ...libraryIdentity, items: document.items});
 fs.mkdirSync(path.dirname(OUT), {recursive: true});
 const temporary = `${OUT}.${process.pid}.tmp`;
 fs.writeFileSync(temporary, `${JSON.stringify(document, null, 2)}\n`, {flag: "wx"});

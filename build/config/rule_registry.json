@@ -603,6 +603,29 @@
       "status": "enforced"
     },
     {
+      "id": "media-library-current-rights",
+      "statement": "Persistent media library entries use immutable metadata records and an atomic channel-bound index; missing, unreachable, expired, stale, or hash-drifted rights evidence makes an entry unavailable.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W103 metadata-only library and rights reconciliation cutover checks.",
+      "enforcement": [
+        {
+          "kind": "guard",
+          "file": "build/tools/media_library.mjs",
+          "symbol": "rebuildMetadataIndex"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_library_contract.mjs",
+          "symbol": "currentRightsState"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/metadata_library_rights.test.mjs",
+          "symbol": "assertMetadataLibraryRightsContract"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "channel-identity-remains-user-owned",
       "statement": "Channel name, niche, audience, editorial voice, format, and narration voice remain user-owned channel profile choices; ordinary profile choices do not add shared-engine branches.",
       "source": "docs/CHANNEL_LAUNCH_PLAYBOOK.md: 1. The user chooses the channel name, niche, audience, editorial voice, format, and narration voice. Keep those values in channel-owned profiles and files. The shared engine must not acquire a channel-specific branch for an ordinary profile choice.\ndocs/CHANNELS.md: Use npm.cmd run channel:init -- --channel <slug> --name \"<Channel Name>\" --domain <registered-strategy> from the engine checkout. The initializer creates or resolves the channel worktree and writes neutral bootstrap content; review and commit channel-owned identity before a real episode. The selected domain must be registered in build/config/domain_strategies.json. A channel name, topic, voice, audience, and branding are user-owned choices.",

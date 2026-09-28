@@ -286,7 +286,14 @@
     {
       "path": "build/tools/media_library.mjs",
       "tests": [
-        "build/tools/test_no_local_media_retention.mjs"
+        "build/tools/test_no_local_media_retention.mjs",
+        "engine/tests/metadata_library_rights.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/media_library_contract.mjs",
+      "tests": [
+        "engine/tests/metadata_library_rights.test.mjs"
       ]
     },
     {
@@ -570,7 +577,8 @@
       "path": "build/tools/media_library_census.mjs",
       "tests": [
         "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_no_local_media_retention.mjs"
+        "build/tools/test_no_local_media_retention.mjs",
+        "engine/tests/metadata_library_rights.test.mjs"
       ]
     },
     {
@@ -1580,6 +1588,24 @@
       "tests": [
         "engine/tests/test_pipeline_e2e_fixture.mjs",
         "build/tools/test_engine_release_train.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S10/owned-library/library_stage.mjs",
+      "tests": [
+        "engine/tests/metadata_library_rights.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/stages/S16/apply-selections/apply_selections_stage.mjs",
+      "tests": [
+        "engine/tests/metadata_library_rights.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/metadata_library_rights.test.mjs",
+      "tests": [
+        "engine/tests/metadata_library_rights.test.mjs"
       ]
     },
     {

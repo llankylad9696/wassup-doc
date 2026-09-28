@@ -1,45 +1,33 @@
-// EPISODE-TO-EPISODE MEDIA REUSE LIBRARY (2026-07-17, user-directed; repointed self-contained
-// 2026-07-22 per user directive -- Wassup Doc no longer references a parent/sibling project).
-//
-// After a candidate is genuinely independently reviewed and applied to an episode, remember it
-// here so a future beat with the same subject can reuse the exact same file instead of
-// re-searching, re-stripping, and re-reviewing external providers from scratch. This does not
-// bypass review: a library match is offered back into the normal candidate pool (see
-// fetch_history_media.mjs) and still goes through the same selection schema. It only removes
-// the redundant *search* when a verified answer already exists.
-//
-// CANONICAL_ROOT was previously the shared TQP hyper parent path (cross-project reuse with
-// sibling channels). Those siblings are retired and Wassup Doc is now a standalone project
-// with its own git repo -- this library is now self-contained inside it. Durability is
-// preserved by reset_episode.mjs's own explicit mediaRoots allowlist (assets/stock, archive,
-// history, openmedia, generated, cutouts, sfx, bgm) -- build/media_library was never on that
-// list and still isn't, so reset never touches it, regardless of which ROOT it lives under.
+// Episode-to-episode reuse keeps metadata and safe re-fetch recipes in immutable records.
+// Candidate bytes stay in transient episode storage; only explicitly allow-listed small assets
+// use the separate disk-budget exception.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { probeGeometry } from "./lib/media_geometry.mjs";
-import {renameWithRetry} from "./lib/files.mjs";
+import os from "node:os";
+import {probeGeometry} from "./lib/media_geometry.mjs";
+import {renameWithRetry, sha256File} from "./lib/files.mjs";
+import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
+import {
+  MEDIA_LIBRARY_INDEX_SCHEMA_VERSION,
+  MEDIA_LIBRARY_INDEX_FILE,
+  MEDIA_LIBRARY_LOCK_FILE,
+  MEDIA_LIBRARY_RECORDS_DIR,
+  canonicalRecordUrl,
+  currentRightsState,
+  isRegisteredMediaAdapter,
+  libraryChannelId,
+  mediaLibraryPolicy,
+  sha256Canonical,
+} from "./lib/media_library_contract.mjs";
 
-/**
- * Measure a library file once, at registration, and remember it on the entry.
- *
- * Library candidates are the ONE provider whose bytes are already on local disk when they enter a
- * candidate pool, so their width and duration are knowable for free -- yet they were the only
- * candidates offered with width/height/duration null. Every deterministic gate that consumes those
- * fields (the minWidth floor, the video slot-coverage arithmetic) therefore had no input to judge
- * and silently skipped them, so a library clip too short for its slot reached a paid reviewer and
- * failed later at selection. Same shape as the minWidth propagation defect: a hard requirement
- * cannot be enforced upstream if its decision input never arrives.
- */
+/** Measure a library file once, at registration, and remember it on the entry. */
 export function measureLibraryFile(absolute, mediaType) {
   const probe = probeGeometry(absolute);
-  if (probe.error) return { width: null, height: null, duration: null, geometryError: probe.error };
+  if (probe.error) return {width: null, height: null, duration: null, geometryError: probe.error};
   return {
     width: probe.width,
     height: probe.height,
-    // Only a video has a duration worth reporting. ffprobe gives a single-frame still a nominal
-    // frame-length duration (0.04s at 25fps), and passing that on would describe every image as a
-    // clip far too short for any slot.
     duration: mediaType === "video" && probe.durationSec > 0 ? probe.durationSec : null,
     geometryError: null,
   };
@@ -49,113 +37,325 @@ export const CANONICAL_ROOT = process.cwd();
 export const LIBRARY_ROOT = path.join(CANONICAL_ROOT, "build", "media_library");
 export const MEDIA_DIR = path.join(LIBRARY_ROOT, "small-assets");
 const LEGACY_MEDIA_DIR = path.join(LIBRARY_ROOT, "media");
-export const INDEX_FILE = path.join(LIBRARY_ROOT, "index.json");
+export const INDEX_FILE = path.join(CANONICAL_ROOT, MEDIA_LIBRARY_INDEX_FILE);
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-function declaredOwnedRoots(root = CANONICAL_ROOT) {
-  const config = readJsonSafe(path.join(root, "build", "config", "media_library_roots.json"), {});
-  return (config.roots || []).map(row => typeof row === "string" ? row : row?.path).filter(Boolean)
-    .map(relative => path.resolve(root, relative)).filter(absolute => absolute.startsWith(`${path.resolve(root)}${path.sep}`));
+function readJsonSafe(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
 }
 
-function isDeclaredOwnedPath(file, root = CANONICAL_ROOT) {
-  const absolute = path.resolve(root, file || "");
-  return declaredOwnedRoots(root).some(directory => absolute.startsWith(`${directory}${path.sep}`));
+function recordsDirectory(root = CANONICAL_ROOT) {
+  const policy = mediaLibraryPolicy(root);
+  const target = path.resolve(root, policy.recordsDirectory || MEDIA_LIBRARY_RECORDS_DIR);
+  const base = path.resolve(root);
+  if (target === base || !target.startsWith(`${base}${path.sep}`)) throw new Error("metadataLibrary.recordsDirectory must remain inside the channel project");
+  return target;
+}
+
+function lockFile(root = CANONICAL_ROOT) {
+  const policy = mediaLibraryPolicy(root);
+  const target = path.resolve(root, policy.lockFile || MEDIA_LIBRARY_LOCK_FILE);
+  const base = path.resolve(root);
+  if (target === base || !target.startsWith(`${base}${path.sep}`)) throw new Error("metadataLibrary.lockFile must remain inside the channel project");
+  return target;
+}
+
+function pointerRawSha256() {
+  if (!fs.existsSync(INDEX_FILE)) return null;
+  return crypto.createHash("sha256").update(fs.readFileSync(INDEX_FILE)).digest("hex");
+}
+
+function pointerBody(pointer) {
+  const {indexSha256: ignored, ...body} = pointer;
+  return body;
+}
+
+function rightsSnapshotHash(entries) {
+  return sha256Canonical(entries.map(entry => ({id: entry.id, sourceSha256: entry.sourceSha256 || null, rightsValidation: entry.rightsValidation || null}))
+    .sort((a, b) => a.id.localeCompare(b.id)));
+}
+
+function readV3Pointer(pointer) {
+  const channelId = libraryChannelId(CANONICAL_ROOT);
+  if (pointer.schemaVersion !== MEDIA_LIBRARY_INDEX_SCHEMA_VERSION || pointer.channelId !== channelId ||
+      !Number.isSafeInteger(pointer.revision) || pointer.revision < 1 || !Array.isArray(pointer.records) ||
+      !Array.isArray(pointer.entries) ||
+      !/^[a-f0-9]{64}$/.test(String(pointer.indexSha256 || "")) || sha256Canonical(pointerBody(pointer)) !== pointer.indexSha256) {
+    throw new Error("media library metadata index pointer is invalid or belongs to another channel");
+  }
+  const recordsRoot = recordsDirectory();
+  const entries = [];
+  const seen = new Set();
+  let previousId = "";
+  for (const [index, ref] of pointer.records.entries()) {
+    if (!ref || typeof ref.id !== "string" || !ref.id || ref.id <= previousId || seen.has(ref.id) ||
+        !/^[a-f0-9]{64}$/.test(String(ref.recordSha256 || ""))) {
+      throw new Error(`media library pointer record ${index} is malformed or out of order`);
+    }
+    previousId = ref.id;
+    seen.add(ref.id);
+    const recordFile = path.join(recordsRoot, `${ref.recordSha256}.json`);
+    let record;
+    try { record = JSON.parse(fs.readFileSync(recordFile, "utf8")); }
+    catch { throw new Error(`media library pointer references a missing or invalid metadata record: ${ref.recordSha256}`); }
+    if (record.channelId !== channelId || record.entry?.id !== ref.id || sha256Canonical(record) !== ref.recordSha256) {
+      throw new Error(`media library metadata record failed its channel/content hash check: ${ref.recordSha256}`);
+    }
+    entries.push({...record.entry, recordSha256: ref.recordSha256});
+  }
+  if (pointer.rightsSnapshotSha256 !== rightsSnapshotHash(entries)) throw new Error("media library rights snapshot hash does not match its immutable records");
+  if (sha256Canonical(pointer.entries) !== sha256Canonical(entries)) throw new Error("media library index metadata does not match its immutable records");
+  return {
+    schemaVersion: MEDIA_LIBRARY_INDEX_SCHEMA_VERSION,
+    channelId,
+    revision: pointer.revision,
+    indexSha256: pointer.indexSha256,
+    rightsSnapshotSha256: pointer.rightsSnapshotSha256,
+    records: pointer.records,
+    entries,
+  };
+}
+
+function readIndexSnapshot() {
+  if (!fs.existsSync(INDEX_FILE)) return {schemaVersion: MEDIA_LIBRARY_INDEX_SCHEMA_VERSION, entries: [], revision: 0, channelId: libraryChannelId(CANONICAL_ROOT), rawSha256: null};
+  let raw;
+  try { raw = JSON.parse(fs.readFileSync(INDEX_FILE, "utf8")); }
+  catch { throw new Error("media library index is malformed"); }
+  if (raw.schemaVersion === MEDIA_LIBRARY_INDEX_SCHEMA_VERSION) return {...readV3Pointer(raw), rawSha256: pointerRawSha256()};
+  if (raw.schemaVersion === 2 && Array.isArray(raw.entries)) {
+    return {...raw, entries: raw.entries, revision: 0, channelId: libraryChannelId(CANONICAL_ROOT), rawSha256: pointerRawSha256(), legacy: true};
+  }
+  throw new Error("media library index schema is unsupported");
+}
+
+function ownerAlive(lock) {
+  if (!Number.isInteger(lock?.pid) || lock.host !== os.hostname()) return true;
+  try { process.kill(lock.pid, 0); return true; }
+  catch (error) { return error?.code !== "ESRCH"; }
+}
+
+function withIndexLock(action) {
+  const file = lockFile();
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const token = crypto.randomUUID();
+  const owner = {pid: process.pid, host: os.hostname(), token, createdAt: new Date().toISOString()};
+  let acquired = false;
+  for (let attempt = 0; attempt < 2000; attempt += 1) {
+    try {
+      const fd = fs.openSync(file, "wx", 0o600);
+      try { fs.writeFileSync(fd, `${JSON.stringify(owner)}\n`); fs.fsyncSync(fd); }
+      finally { fs.closeSync(fd); }
+      acquired = true;
+      break;
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+      const current = readJsonSafe(file, null);
+      let stale = false;
+      try { stale = !current ? Date.now() - fs.statSync(file).mtimeMs > 30000 : !ownerAlive(current); } catch {}
+      if (stale) { try { fs.rmSync(file, {force: true}); } catch {} continue; }
+      sleep(10);
+    }
+  }
+  if (!acquired) throw new Error("timed out waiting for the media library metadata index lock");
+  try { return action(); }
+  finally {
+    const current = readJsonSafe(file, null);
+    if (current?.token === token) fs.rmSync(file, {force: true});
+  }
+}
+
+function cleanMetadata(value, depth = 0) {
+  if (depth > 8) return null;
+  if (value === null || typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    if (/^data:/i.test(value) || value.length > 4096) return "[omitted]";
+    return value.replace(/https?:\/\/[^\s"'<>]+/gi, match => {
+      const safe = canonicalRecordUrl(match.replace(/[),.;]+$/, ""));
+      return safe || "[omitted-url]";
+    });
+  }
+  if (Array.isArray(value)) return value.slice(0, 128).map(child => cleanMetadata(child, depth + 1));
+  if (typeof value !== "object") return null;
+  const denied = /(?:source.?url|download|signed|cookie|credential|authorization|token|secret|local.?file|local.?path|media.?bytes|thumbnail|preview|binary|^file$|^path$)/i;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !denied.test(key))
+    .slice(0, 128)
+    .map(([key, child]) => [key.slice(0, 128), cleanMetadata(child, depth + 1)]));
+}
+
+function canonicalRecipe({provider, providerId, recordUrl, sourceSha256}) {
+  const adapterId = String(provider || "").trim().toLowerCase();
+  const providerItemId = providerId == null ? "" : String(providerId).trim();
+  const canonicalUrl = canonicalRecordUrl(recordUrl);
+  if (!canonicalUrl || !providerItemId || !isRegisteredMediaAdapter(adapterId, CANONICAL_ROOT)) return null;
+  return {
+    adapterId,
+    providerItemId,
+    recordUrl: canonicalUrl,
+    // Compatibility names are consumed by the legacy S12 re-fetch adapter; both are stable IDs.
+    provider: adapterId,
+    providerId: providerItemId,
+    sha256: sourceSha256,
+  };
+}
+
+function hasRefetchRecipe(value) {
+  return Boolean(value && typeof value === "object" && value.adapterId && value.providerItemId &&
+    canonicalRecordUrl(value.recordUrl) && /^[a-f0-9]{64}$/.test(String(value.sha256 || "")));
+}
+
+function metadataRecord(entry) {
+  const safeEntry = redactPersistedSecrets(cleanMetadata(entry));
+  delete safeEntry.recordSha256;
+  delete safeEntry.localFile;
+  delete safeEntry.ownedRootFile;
+  delete safeEntry.sourceUrl;
+  delete safeEntry.downloadLocation;
+  if (!hasRefetchRecipe(safeEntry.refetchRecipe)) safeEntry.refetchRecipe = null;
+  return {channelId: libraryChannelId(CANONICAL_ROOT), entry: safeEntry};
+}
+
+function writeImmutableRecord(entry) {
+  const record = metadataRecord(entry);
+  const encoded = `${JSON.stringify(record, null, 2)}\n`;
+  const policy = mediaLibraryPolicy(CANONICAL_ROOT);
+  if (Buffer.byteLength(encoded) > policy.maxRecordBytes) throw new Error(`media library metadata record exceeds ${policy.maxRecordBytes} bytes`);
+  const recordSha256 = sha256Canonical(record);
+  const directory = recordsDirectory();
+  fs.mkdirSync(directory, {recursive: true});
+  const file = path.join(directory, `${recordSha256}.json`);
+  if (fs.existsSync(file)) {
+    const old = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (sha256Canonical(old) !== recordSha256 || JSON.stringify(old) !== JSON.stringify(record)) throw new Error(`immutable media library record collision: ${recordSha256}`);
+    return recordSha256;
+  }
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, encoded, {flag: "wx"});
+  renameWithRetry(temp, file, {removeSourceOnFailure: true});
+  return recordSha256;
+}
+
+function atomicWritePointer(pointer) {
+  const temp = `${INDEX_FILE}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.mkdirSync(path.dirname(INDEX_FILE), {recursive: true});
+  fs.writeFileSync(temp, `${JSON.stringify(pointer, null, 2)}\n`, {flag: "wx"});
+  renameWithRetry(temp, INDEX_FILE, {removeSourceOnFailure: true});
+}
+
+function publishIndex(entries, previous) {
+  const expectedRawSha256 = previous.rawSha256;
+  const refs = entries.map(entry => ({id: entry.id, recordSha256: writeImmutableRecord(entry)}))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const recordEntries = refs.map(ref => {
+    const record = JSON.parse(fs.readFileSync(path.join(recordsDirectory(), `${ref.recordSha256}.json`), "utf8"));
+    return {...record.entry, recordSha256: ref.recordSha256};
+  });
+  const body = {
+    schemaVersion: MEDIA_LIBRARY_INDEX_SCHEMA_VERSION,
+    channelId: libraryChannelId(CANONICAL_ROOT),
+    revision: Number(previous.revision || 0) + 1,
+    parentIndexSha256: previous.indexSha256 || expectedRawSha256 || null,
+    rightsSnapshotSha256: rightsSnapshotHash(recordEntries),
+    records: refs,
+    entries: recordEntries,
+  };
+  const pointer = {...body, indexSha256: sha256Canonical(body)};
+  if (pointerRawSha256() !== expectedRawSha256) throw new Error("media library pointer compare-and-swap failed; immutable records left for rebuild");
+  atomicWritePointer(pointer);
+  return readIndexSnapshot();
+}
+
+function updateEntries(mutator) {
+  return withIndexLock(() => {
+    const current = readIndexSnapshot();
+    const entries = current.entries.map(entry => ({...entry}));
+    const result = mutator(entries, current);
+    return {result, index: publishIndex(entries, current)};
+  });
+}
+
+function scanImmutableRecords() {
+  const directory = recordsDirectory();
+  if (!fs.existsSync(directory)) return [];
+  const channelId = libraryChannelId(CANONICAL_ROOT);
+  const newest = new Map();
+  for (const name of fs.readdirSync(directory).filter(value => value.endsWith(".json")).sort()) {
+    const match = name.match(/^([a-f0-9]{64})\.json$/);
+    if (!match) throw new Error(`unexpected file in media library metadata records: ${name}`);
+    let record;
+    try { record = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8")); }
+    catch { throw new Error(`immutable media library record is malformed: ${name}`); }
+    const actual = sha256Canonical(record);
+    if (actual !== match[1] || record.channelId !== channelId || typeof record.entry?.id !== "string") {
+      throw new Error(`immutable media library record failed its hash or channel check: ${name}`);
+    }
+    const prior = newest.get(record.entry.id);
+    const revision = String(record.entry.updatedAt || record.entry.addedAt || "");
+    const priorRevision = String(prior?.entry.updatedAt || prior?.entry.addedAt || "");
+    if (!prior || revision > priorRevision || (revision === priorRevision && actual > prior.recordSha256)) newest.set(record.entry.id, {entry: record.entry, recordSha256: actual});
+  }
+  return [...newest.values()].map(row => ({...row.entry, recordSha256: row.recordSha256})).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Rebuild a stale/missing pointer from immutable metadata records, recovering committed orphans. */
+export function rebuildMetadataIndex() {
+  return withIndexLock(() => {
+    let previous;
+    try {
+      previous = readIndexSnapshot();
+      if (!previous.legacy && previous.revision > 0) return previous;
+    } catch {
+      previous = {schemaVersion: MEDIA_LIBRARY_INDEX_SCHEMA_VERSION, entries: [], revision: 0, channelId: libraryChannelId(CANONICAL_ROOT), rawSha256: pointerRawSha256()};
+    }
+    const entries = previous.legacy ? previous.entries : scanImmutableRecords();
+    if (previous.legacy && entries.length) {
+      // Imported local paths and direct media URLs are deliberately not carried into the new index.
+      for (const entry of entries) {
+        delete entry.localFile;
+        delete entry.ownedRootFile;
+        delete entry.sourceUrl;
+        delete entry.downloadLocation;
+        entry.refetchRecipe = canonicalRecipe({provider: entry.provider, providerId: entry.providerId, recordUrl: entry.recordUrl, sourceSha256: entry.sourceSha256 || entry.fileSha256}) || null;
+        entry.rightsValidation ||= {status: "unknown", sourceReachable: false, reason: "legacy-rights-not-revalidated"};
+      }
+    }
+    return publishIndex(entries, previous);
+  });
+}
+
+export function loadIndex({rebuild = false} = {}) {
+  if (fs.existsSync(LEGACY_MEDIA_DIR)) fs.rmSync(LEGACY_MEDIA_DIR, {recursive: true, force: true});
+  if (rebuild) return rebuildMetadataIndex();
+  return readIndexSnapshot();
 }
 
 // Same generic-word exclusion idea as provider_clients.mjs's relevanceTerms(): anchor matching
 // on real subject nouns, not framing/scene words that are shared by every query.
 const STOPWORDS = new Set([
-  "close","up","shot","shots","view","photo","photos","image","images","video","videos",
-  "kitchen","pantry","home","jar","jars","bottle","bottles","tin","tins","bowl","bowls",
-  "container","containers","texture","background","closeup","clean","plating","hand","hands",
-  "holding","pouring","scene","setting","indoor","indoors","table","counter","surface",
-  "macro","footage","clip","clips","stock","product","products","food","foods","fresh",
-  "item","beat","the","and","for","with","that","this","from",
+  "close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos",
+  "kitchen", "pantry", "home", "jar", "jars", "bottle", "bottles", "tin", "tins", "bowl", "bowls",
+  "container", "containers", "texture", "background", "closeup", "clean", "plating", "hand", "hands",
+  "holding", "pouring", "scene", "setting", "indoor", "indoors", "table", "counter", "surface",
+  "macro", "footage", "clip", "clips", "stock", "product", "products", "food", "foods", "fresh",
+  "item", "beat", "the", "and", "for", "with", "that", "this", "from",
 ]);
 
 export function tagsFor(text) {
   return [...new Set(String(text || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 4 && !STOPWORDS.has(term)))];
 }
 
-function readJsonSafe(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
-}
-
-function writeJsonAtomic(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
-  renameWithRetry(temp, file, {removeSourceOnFailure: true});
-}
-
-export function loadIndex() {
-  const index = readJsonSafe(INDEX_FILE, { schemaVersion: 2, entries: [] });
-  if (!Array.isArray(index.entries)) return {schemaVersion: 2, entries: []};
-  let changed = index.schemaVersion !== 2;
-  for (const entry of index.entries) {
-    if (!entry || typeof entry !== "object") continue;
-    if (!entry.refetchRecipe && (entry.provider || entry.providerId || entry.recordUrl || entry.sourceUrl)) {
-      entry.refetchRecipe = {
-        kind: "provider", provider: entry.provider || null,
-        providerId: entry.providerId != null ? String(entry.providerId) : null,
-        sourceUrl: entry.sourceUrl || entry.directUrl || entry.recordUrl || "",
-        recordUrl: entry.recordUrl || "", sha256: entry.sourceSha256 || null,
-      };
-      changed = true;
-    }
-    if (Object.hasOwn(entry, "localFile")) {
-      if (!entry.refetchRecipe && isDeclaredOwnedPath(entry.localFile)) {
-        entry.refetchRecipe = {kind: "owned-root", localFile: entry.localFile, sha256: entry.sourceSha256 || entry.fileSha256};
-      }
-      delete entry.localFile;
-      changed = true;
-    }
-  }
-  if (fs.existsSync(LEGACY_MEDIA_DIR)) fs.rmSync(LEGACY_MEDIA_DIR, {recursive: true, force: true});
-  if (changed) { index.schemaVersion = 2; saveIndex(index); }
-  return index;
-}
-
-function saveIndex(index) {
-  writeJsonAtomic(INDEX_FILE, index);
-}
-
-// Score a library entry against a requested beat's tags/mustShow/mediaType. Purely a ranking
-// heuristic to surface candidates for review -- the actual accept/reject decision still runs
-// through review.mjs's validateSelection like any other candidate.
-export function findMatches({ tags = [], mustShow = [], mediaType }, { minScore = 2, limit = 5 } = {}) {
-  const index = loadIndex();
-  const wantTags = new Set(tags);
-  const mustShowTags = new Set(mustShow.flatMap(tagsFor));
-  const scored = [];
-  for (const entry of index.entries) {
-    if (mediaType && entry.mediaType !== mediaType) continue;
-    if (!entry.smallAssetPath && !entry.ownedRootFile && !hasRefetchRecipe(entry.refetchRecipe)) continue;
-    const entryTags = new Set(entry.subjectTags || []);
-    let score = 0;
-    for (const tag of wantTags) if (entryTags.has(tag)) score += 1;
-    for (const tag of mustShowTags) if (entryTags.has(tag)) score += 2; // mustShow overlap counts double
-    if (score >= minScore) scored.push({ ...entry, matchScore: score });
-  }
-  scored.sort((a, b) => b.matchScore - a.matchScore);
-  return scored.slice(0, limit);
-}
-
-function hasRefetchRecipe(value) {
-  return Boolean(value && typeof value === "object" && (value.sourceUrl || value.providerId || value.localFile));
-}
-
-export function metadataInventory(index = loadIndex()) {
-  return index.entries.map(record => ({
+function metadataRow(record) {
+  return {
     id: record.id,
     fileSha256: record.fileSha256,
     sourceSha256: record.sourceSha256 || record.refetchRecipe?.sha256 || null,
     mediaType: record.mediaType,
     provider: record.provider ?? null,
     providerId: record.providerId ?? record.refetchRecipe?.providerId ?? null,
-    sourceUrl: record.refetchRecipe?.sourceUrl || record.sourceUrl || record.recordUrl || null,
-    refetchRecipe: record.refetchRecipe || null,
+    sourceUrl: record.refetchRecipe?.recordUrl || record.recordUrl || null,
+    recordUrl: record.refetchRecipe?.recordUrl || record.recordUrl || null,
+    refetchRecipe: hasRefetchRecipe(record.refetchRecipe) ? record.refetchRecipe : null,
     smallAssetPath: record.smallAssetPath || null,
     assetClass: record.assetClass || null,
     subjectTags: record.subjectTags || [],
@@ -163,17 +363,100 @@ export function metadataInventory(index = loadIndex()) {
     intendedUse: record.intendedUse || "",
     license: record.license || null,
     rightsEvidence: record.rightsEvidence || null,
+    rightsEvidenceSha256: record.rightsEvidenceSha256 || null,
     rightsStatus: record.rightsStatus || null,
     attribution: record.attribution || "",
     width: record.width ?? null,
     height: record.height ?? null,
     duration: record.duration ?? null,
-  })).filter(row => row.id && row.fileSha256 && row.refetchRecipe);
+  };
 }
 
-// Copy a finalized, applied episode asset into the shared library and index it. Call only
-// after applySelections() has genuinely committed the file (real review evidence, real
-// attestation) -- this function does not itself verify anything, it remembers a verified fact.
+export function metadataInventory(index = loadIndex(), {requireCurrentRights = false, now = Date.now()} = {}) {
+  if (!Array.isArray(index?.entries)) throw new Error("media library index entries must be an array");
+  const policy = mediaLibraryPolicy(CANONICAL_ROOT);
+  const included = index.entries.filter(record => {
+    if (!record.id || !record.fileSha256 || !hasRefetchRecipe(record.refetchRecipe)) return false;
+    if (requireCurrentRights && !currentRightsState(record, {now, maxAgeHours: policy.rightsMaxAgeHours}).available) return false;
+    return true;
+  });
+  return included.map(record => {
+    const row = metadataRow(record);
+    if (requireCurrentRights) Object.assign(row, {
+      recordSha256: record.recordSha256,
+      rightsValidation: record.rightsValidation,
+      rightsSnapshotSha256: index.rightsSnapshotSha256,
+    });
+    return row;
+  });
+}
+
+// Score a library entry against a requested beat's tags/mustShow/mediaType. This remains a
+// ranking hint; exact-use review and current rights checks stay downstream.
+export function findMatches({tags = [], mustShow = [], mediaType}, {minScore = 2, limit = 5, requireCurrentRights = false, now = Date.now()} = {}) {
+  const index = loadIndex();
+  const policy = mediaLibraryPolicy(CANONICAL_ROOT);
+  const wantTags = new Set(tags);
+  const mustShowTags = new Set(mustShow.flatMap(tagsFor));
+  const scored = [];
+  for (const entry of index.entries) {
+    if (mediaType && entry.mediaType !== mediaType) continue;
+    if (!hasRefetchRecipe(entry.refetchRecipe)) continue;
+    if (requireCurrentRights && !currentRightsState(entry, {now, maxAgeHours: policy.rightsMaxAgeHours}).available) continue;
+    const entryTags = new Set(entry.subjectTags || []);
+    let score = 0;
+    for (const tag of wantTags) if (entryTags.has(tag)) score += 1;
+    for (const tag of mustShowTags) if (entryTags.has(tag)) score += 2;
+    if (score >= minScore) scored.push({...entry, matchScore: score});
+  }
+  scored.sort((a, b) => b.matchScore - a.matchScore || a.id.localeCompare(b.id));
+  return scored.slice(0, limit);
+}
+
+function smallAssetTarget(assetClass, mediaType, byteSize, fileHash, extension) {
+  if (assetClass == null) return null;
+  const config = readJsonSafe(path.join(CANONICAL_ROOT, "build", "config", "disk_budget.json"), {});
+  const persistence = config.smallAssetPersistence || {};
+  const allowedTypes = persistence.allowedClasses?.[assetClass];
+  const maxFileBytes = Number(persistence.maxFileBytes), maxTotalBytes = Number(persistence.maxTotalBytes);
+  const smallDir = path.resolve(CANONICAL_ROOT, persistence.libraryPath || "build/media_library/small-assets");
+  if (smallDir === CANONICAL_ROOT || !smallDir.startsWith(`${CANONICAL_ROOT}${path.sep}`)) throw new Error("disk_budget.json small-asset libraryPath must remain inside the project");
+  if (!Array.isArray(allowedTypes) || !allowedTypes.includes(mediaType)) throw new Error(`media_library refuses persistent binary class ${assetClass} for ${mediaType}`);
+  if (!Number.isSafeInteger(maxFileBytes) || !Number.isSafeInteger(maxTotalBytes)) throw new Error("disk_budget.json small-asset persistence caps are invalid");
+  if (byteSize > maxFileBytes) throw new Error(`media_library refuses ${byteSize}-byte asset; per-file cap is ${maxFileBytes}`);
+  const persistedFiles = new Map();
+  const collectTree = directory => {
+    if (!fs.existsSync(directory)) return;
+    for (const row of fs.readdirSync(directory, {withFileTypes: true})) {
+      const child = path.join(directory, row.name);
+      if (row.isDirectory() && !row.isSymbolicLink()) collectTree(child);
+      else if (row.isFile()) persistedFiles.set(path.resolve(child).toLowerCase(), fs.statSync(child).size);
+    }
+  };
+  collectTree(smallDir);
+  for (const manifestRelative of persistence.externalManifestPaths || []) {
+    const manifest = readJsonSafe(path.resolve(CANONICAL_ROOT, manifestRelative), null);
+    const visit = value => {
+      if (!value || typeof value !== "object") return;
+      if (Array.isArray(value)) { for (const child of value) visit(child); return; }
+      for (const [key, child] of Object.entries(value)) {
+        if (key === "file" && typeof child === "string") {
+          const file = path.resolve(CANONICAL_ROOT, child);
+          if (file.startsWith(`${CANONICAL_ROOT}${path.sep}`)) try { if (fs.statSync(file).isFile()) persistedFiles.set(file.toLowerCase(), fs.statSync(file).size); } catch {}
+        } else if (child && typeof child === "object") visit(child);
+      }
+    };
+    visit(manifest);
+  }
+  const existingBytes = [...persistedFiles.values()].reduce((sum, bytes) => sum + bytes, 0);
+  const existingPath = path.join(smallDir, `${fileHash}${extension}`);
+  if (existingBytes + (fs.existsSync(existingPath) ? 0 : byteSize) > maxTotalBytes) throw new Error(`media_library refuses asset; total small-asset cap ${maxTotalBytes} bytes would be exceeded`);
+  fs.mkdirSync(smallDir, {recursive: true});
+  return {directory: smallDir, existingPath};
+}
+
+// S16 registration stores the applied content hash and a safe re-fetch recipe. It never copies
+// candidate bytes into the persistent metadata library.
 export function registerEntry({
   sourceFile, provider, providerId, recordUrl, license, mediaType,
   beatId, allocationId, intendedUse, mustShow = [], verifiedContent, storyFunction = null,
@@ -182,151 +465,228 @@ export function registerEntry({
   downloadLocation = "",
 }) {
   if (!fs.existsSync(sourceFile)) throw new Error(`media_library.registerEntry: source file missing: ${sourceFile}`);
-  const fileHash = crypto.createHash("sha256").update(fs.readFileSync(sourceFile)).digest("hex");
+  const fileHash = sha256File(sourceFile);
   const byteSize = fs.statSync(sourceFile).size;
   const recipeSha = /^[a-f0-9]{64}$/i.test(String(sourceSha256 || "")) ? String(sourceSha256).toLowerCase() : fileHash;
-  const recipe = {
-    kind: provider === "owned-library" ? "owned-root" : "provider",
-    provider: provider || null,
-    providerId: providerId != null ? String(providerId) : null,
-    sourceUrl: sourceUrl || "",
-    recordUrl: recordUrl || "",
-    downloadLocation: downloadLocation || "",
-    sha256: recipeSha,
-  };
+  const recipe = canonicalRecipe({provider, providerId, recordUrl, sourceSha256: recipeSha});
   let smallAssetPath = null;
   if (assetClass != null) {
-    const config = readJsonSafe(path.join(CANONICAL_ROOT, "build", "config", "disk_budget.json"), {});
-    const persistence = config.smallAssetPersistence || {};
-    const allowedTypes = persistence.allowedClasses?.[assetClass];
-    const maxFileBytes = Number(persistence.maxFileBytes), maxTotalBytes = Number(persistence.maxTotalBytes);
-    const smallDir = path.resolve(CANONICAL_ROOT, persistence.libraryPath || "build/media_library/small-assets");
-    if (smallDir === CANONICAL_ROOT || !smallDir.startsWith(`${CANONICAL_ROOT}${path.sep}`)) throw new Error("disk_budget.json small-asset libraryPath must remain inside the project");
-    if (!Array.isArray(allowedTypes) || !allowedTypes.includes(mediaType)) throw new Error(`media_library refuses persistent binary class ${assetClass} for ${mediaType}`);
-    if (!Number.isSafeInteger(maxFileBytes) || !Number.isSafeInteger(maxTotalBytes)) throw new Error("disk_budget.json small-asset persistence caps are invalid");
-    if (byteSize > maxFileBytes) throw new Error(`media_library refuses ${byteSize}-byte asset; per-file cap is ${maxFileBytes}`);
-    const persistedFiles = new Map();
-    const collectTree = directory => {
-      if (!fs.existsSync(directory)) return;
-      for (const row of fs.readdirSync(directory, {withFileTypes: true})) {
-        const child = path.join(directory, row.name);
-        try {
-          if (row.isDirectory() && !row.isSymbolicLink()) collectTree(child);
-          else if (row.isFile()) persistedFiles.set(path.resolve(child).toLowerCase(), fs.statSync(child).size);
-        } catch {}
-      }
-    };
-    collectTree(smallDir);
-    for (const manifestRelative of persistence.externalManifestPaths || []) {
-      const manifest = readJsonSafe(path.resolve(CANONICAL_ROOT, manifestRelative), null);
-      const visit = value => {
-        if (!value || typeof value !== "object") return;
-        if (Array.isArray(value)) { for (const child of value) visit(child); return; }
-        for (const [key, child] of Object.entries(value)) {
-          if (key === "file" && typeof child === "string") {
-            const file = path.resolve(CANONICAL_ROOT, child);
-            if (file.startsWith(`${CANONICAL_ROOT}${path.sep}`)) try { if (fs.statSync(file).isFile()) persistedFiles.set(file.toLowerCase(), fs.statSync(file).size); } catch {}
-          } else if (child && typeof child === "object") visit(child);
-        }
-      };
-      visit(manifest);
-    }
-    const existingBytes = [...persistedFiles.values()].reduce((sum, bytes) => sum + bytes, 0);
-    const existingPath = path.join(smallDir, `${fileHash}${path.extname(sourceFile)}`);
-    if (existingBytes + (fs.existsSync(existingPath) ? 0 : byteSize) > maxTotalBytes) throw new Error(`media_library refuses asset; total small-asset cap ${maxTotalBytes} bytes would be exceeded`);
-    fs.mkdirSync(smallDir, {recursive: true});
+    if (addedFromEpisode) throw new Error("episode candidate bytes cannot use persistent small-asset storage");
+    const destination = smallAssetTarget(assetClass, mediaType, byteSize, fileHash, path.extname(sourceFile));
+    const existingPath = destination.existingPath;
     if (!fs.existsSync(existingPath)) fs.copyFileSync(sourceFile, existingPath);
     smallAssetPath = path.relative(CANONICAL_ROOT, existingPath).replaceAll("\\", "/");
   }
-  const index = loadIndex();
-  const existing = index.entries.find(entry => entry.fileSha256 === fileHash);
-  if (existing) {
-    // Increment, don't clamp to 1: registerEntry's dedupe branch is the ONLY reuse-counting path
-    // actually wired up (recordReuse() has no callers), so a third registration of the same bytes
-    // has to read 2, not stay stuck at whatever the second one set.
-    existing.timesReused = Number(existing.timesReused || 0) + 1;
-    // MERGE METADATA ON REUSE (fix): the same bytes can legitimately be reused for a different
-    // beat/subject -- previously the existing entry's subjectTags/mustShow were never updated, so
-    // a later findMatches() call for the new subject would silently miss this file. Merge in the
-    // new call's tags/mustShow instead of discarding them.
-    const newSubjectTags = [...new Set([...tagsFor(beatId), ...tagsFor(allocationId), ...tagsFor(intendedUse), ...mustShow.flatMap(tagsFor)])];
-    existing.subjectTags = [...new Set([...(existing.subjectTags || []), ...newSubjectTags])];
-    existing.mustShow = [...new Set([...(existing.mustShow || []), ...mustShow])];
-    existing.refetchRecipe ||= recipe;
-    existing.sourceSha256 ||= recipeSha;
-    if (smallAssetPath) { existing.smallAssetPath = smallAssetPath; existing.assetClass = assetClass; }
-    existing.rightsEvidence ||= rightsEvidence;
-    saveIndex(index);
-    return existing;
-  } // identical bytes already known
-  const subjectTags = [...new Set([...tagsFor(beatId), ...tagsFor(allocationId), ...tagsFor(intendedUse), ...mustShow.flatMap(tagsFor)])];
-  const entry = {
-    id: `library:${fileHash.slice(0, 16)}`,
-    fileSha256: fileHash,
-    sourceSha256: recipeSha,
-    refetchRecipe: recipe,
-    ...(smallAssetPath ? {smallAssetPath, assetClass} : {}),
-    provider, providerId: providerId != null ? String(providerId) : null, recordUrl: recordUrl || "", sourceUrl: sourceUrl || "", license: license || "review-required",
-    rightsEvidence, rightsStatus, attribution, downloadLocation,
-    mediaType, subjectTags, mustShow, intendedUse: intendedUse || "", verifiedContent: verifiedContent || "", storyFunction,
-    addedFromProject: addedFromProject || "unknown", addedFromEpisode: addedFromEpisode || "unknown",
-    addedAt: new Date().toISOString(), timesReused: 0, lastUsedAt: null,
-    bytes: byteSize,
-    ...measureLibraryFile(sourceFile, mediaType),
-  };
-  index.entries.push(entry);
-  saveIndex(index);
-  return entry;
+  const safeRightsEvidence = rightsEvidence == null ? null : redactPersistedSecrets(cleanMetadata(rightsEvidence));
+  const rightsEvidenceSha256 = safeRightsEvidence == null ? null : sha256Canonical(safeRightsEvidence);
+  const newSubjectTags = [...new Set([...tagsFor(beatId), ...tagsFor(allocationId), ...tagsFor(intendedUse), ...mustShow.flatMap(tagsFor)])];
+  const id = `library:${fileHash.slice(0, 16)}`;
+  const {result: saved} = updateEntries(entries => {
+    const existing = entries.find(entry => entry.id === id);
+    if (existing) {
+      existing.timesReused = Number(existing.timesReused || 0) + 1;
+      existing.subjectTags = [...new Set([...(existing.subjectTags || []), ...newSubjectTags])];
+      existing.mustShow = [...new Set([...(existing.mustShow || []), ...mustShow.map(value => String(value))])];
+      existing.refetchRecipe ||= recipe;
+      existing.sourceSha256 ||= recipeSha;
+      existing.rightsEvidence ||= safeRightsEvidence;
+      existing.rightsEvidenceSha256 ||= rightsEvidenceSha256;
+      existing.rightsStatus ||= rightsStatus;
+      existing.license ||= license || "review-required";
+      existing.attribution ||= String(attribution || "");
+      if (smallAssetPath) { existing.smallAssetPath = smallAssetPath; existing.assetClass = assetClass; }
+      existing.updatedAt = new Date().toISOString();
+      return {...existing};
+    }
+    const entry = {
+      id,
+      fileSha256: fileHash,
+      sourceSha256: recipeSha,
+      refetchRecipe: recipe,
+      ...(smallAssetPath ? {smallAssetPath, assetClass} : {}),
+      provider: provider || null,
+      providerId: providerId == null ? null : String(providerId),
+      recordUrl: canonicalRecordUrl(recordUrl),
+      license: license || "review-required",
+      rightsEvidence: safeRightsEvidence,
+      rightsEvidenceSha256,
+      rightsStatus: rightsStatus || null,
+      rightsValidation: {status: "unknown", sourceReachable: false, reason: "not-revalidated"},
+      attribution: String(attribution || ""),
+      mediaType,
+      subjectTags: newSubjectTags,
+      mustShow: mustShow.map(value => String(value)),
+      intendedUse: String(intendedUse || ""),
+      verifiedContent: String(verifiedContent || ""),
+      storyFunction: storyFunction == null ? null : String(storyFunction),
+      addedFromProject: addedFromProject || "unknown",
+      addedFromEpisode: addedFromEpisode || "unknown",
+      addedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      timesReused: 0,
+      lastUsedAt: null,
+      bytes: byteSize,
+      ...measureLibraryFile(sourceFile, mediaType),
+    };
+    entries.push(entry);
+    return {...entry};
+  });
+  return saved;
 }
 
 export function recordReuse(id) {
-  const index = loadIndex();
-  const entry = index.entries.find(row => row.id === id);
-  if (!entry) return null;
-  entry.timesReused = (entry.timesReused || 0) + 1;
-  entry.lastUsedAt = new Date().toISOString();
-  saveIndex(index);
-  return entry;
+  const {result: updated} = updateEntries(entries => {
+    const entry = entries.find(row => row.id === id);
+    if (!entry) return null;
+    entry.timesReused = Number(entry.timesReused || 0) + 1;
+    entry.lastUsedAt = new Date().toISOString();
+    entry.updatedAt = entry.lastUsedAt;
+    return {...entry};
+  });
+  return updated;
 }
 
-// Remove an entry the project has determined is incorrect (wrong subject, revoked rights,
-// superseded by a better verified pick, etc). Deletes both the index row and the cached file.
+/** Remove a rejected record; immutable history remains harmless and recoverable. */
 export function removeEntry(id, reason) {
-  const index = loadIndex();
-  const at = index.entries.findIndex(row => row.id === id);
-  if (at < 0) return false;
-  const [entry] = index.entries.splice(at, 1);
-  saveIndex(index);
-  const absolute = entry.smallAssetPath ? path.resolve(CANONICAL_ROOT, entry.smallAssetPath) : null;
-  if (absolute && fs.existsSync(absolute)) fs.rmSync(absolute, { force: true });
-  return { removed: entry, reason: reason || null };
+  const {result: removed} = updateEntries(entries => {
+    const at = entries.findIndex(row => row.id === id);
+    if (at < 0) return null;
+    return entries.splice(at, 1)[0];
+  });
+  if (!removed) return false;
+  const absolute = removed.smallAssetPath ? path.resolve(CANONICAL_ROOT, removed.smallAssetPath) : null;
+  if (absolute && absolute.startsWith(`${MEDIA_DIR}${path.sep}`) && fs.existsSync(absolute)) fs.rmSync(absolute, {force: true});
+  return {removed, reason: reason || null};
 }
 
-/** Materialize a metadata-only library row into transient episode storage using its saved recipe. */
-export async function refetchLibraryEntry(entry, {destination, root = CANONICAL_ROOT, fetcher} = {}) {
+function updateRightsEntry(id, rightsValidation) {
+  const {result: updated} = updateEntries(entries => {
+    const entry = entries.find(row => row.id === id);
+    if (!entry) throw new Error(`media library rights record is missing: ${id}`);
+    entry.rightsValidation = rightsValidation;
+    entry.updatedAt = new Date().toISOString();
+    return {...entry};
+  });
+  return updated;
+}
+
+function rightsValidationFromSnapshot(entry, snapshot, instant) {
+  const checkedAt = snapshot?.checkedAt || instant.toISOString();
+  const checkedMs = Date.parse(checkedAt);
+  const recheckAt = snapshot?.recheckAt || "";
+  const expiresAt = snapshot?.expiresAt ?? null;
+  const evidenceSha256 = /^[a-f0-9]{64}$/.test(String(snapshot?.evidenceSha256 || ""))
+    ? String(snapshot.evidenceSha256)
+    : snapshot?.evidence == null ? null : sha256Canonical(redactPersistedSecrets(cleanMetadata(snapshot.evidence)));
+  const sourceContentSha256 = String(snapshot?.sourceContentSha256 || "").toLowerCase();
+  let status = String(snapshot?.status || "unknown").toLowerCase();
+  let reason = null;
+  const rightsRecordUrl = canonicalRecordUrl(snapshot?.rightsRecordUrl);
+  if (snapshot?.sourceReachable !== true) { status = "unavailable"; reason = "rights-source-unreachable"; }
+  else if (!rightsRecordUrl) { status = "unavailable"; reason = "rights-record-url-invalid"; }
+  else if (!hasRefetchRecipe(entry.refetchRecipe) || !isRegisteredMediaAdapter(entry.refetchRecipe.adapterId, CANONICAL_ROOT)) { status = "unavailable"; reason = "refetch-adapter-unavailable"; }
+  else if (sourceContentSha256 !== String(entry.sourceSha256 || "").toLowerCase()) { status = "unavailable"; reason = "source-hash-drift"; }
+  else if (expiresAt != null && (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= instant.getTime())) { status = "expired"; reason = "rights-expired"; }
+  else if (!Number.isFinite(checkedMs) || checkedMs > instant.getTime() || !Number.isFinite(Date.parse(recheckAt)) || Date.parse(recheckAt) <= instant.getTime() ||
+      instant.getTime() - checkedMs > mediaLibraryPolicy(CANONICAL_ROOT).rightsMaxAgeHours * 60 * 60 * 1000) { status = "unavailable"; reason = "rights-check-stale"; }
+  else if (!/^[a-f0-9]{64}$/.test(String(evidenceSha256 || ""))) { status = "unavailable"; reason = "rights-evidence-missing"; }
+  else if (!currentRightsState({sourceSha256: entry.sourceSha256, rightsValidation: {status, sourceReachable: true, rightsRecordUrl, checkedAt, recheckAt, expiresAt, evidenceSha256, sourceContentSha256}}, {now: instant.getTime(), maxAgeHours: mediaLibraryPolicy(CANONICAL_ROOT).rightsMaxAgeHours}).available) {
+    status = "unavailable";
+    reason = "rights-check-invalid";
+  }
+  return {
+    status,
+    sourceReachable: snapshot?.sourceReachable === true,
+    rightsRecordUrl,
+    checkedAt: Number.isFinite(checkedMs) ? new Date(checkedMs).toISOString() : instant.toISOString(),
+    recheckAt: Number.isFinite(Date.parse(recheckAt)) ? new Date(recheckAt).toISOString() : null,
+    expiresAt: expiresAt == null ? null : Number.isFinite(Date.parse(expiresAt)) ? new Date(expiresAt).toISOString() : String(expiresAt),
+    evidenceSha256,
+    sourceContentSha256: /^[a-f0-9]{64}$/.test(sourceContentSha256) ? sourceContentSha256 : null,
+    ...(reason ? {reason} : {}),
+  };
+}
+
+/** Bind a current publisher/rights check; unreachable, stale, expired, or changed bytes stay unavailable. */
+export function revalidateLibraryRights(id, snapshot, {now = new Date()} = {}) {
+  const instant = now instanceof Date ? now : new Date(now);
+  if (!Number.isFinite(instant.getTime())) throw new TypeError("rights validation time is invalid");
+  let updated;
+  const {index} = updateEntries((entries, current) => {
+    const entry = entries.find(row => row.id === id);
+    if (!entry) throw new Error(`media library entry is missing: ${id}`);
+    const validation = rightsValidationFromSnapshot(entry, snapshot, instant);
+    entry.rightsValidation = validation;
+    entry.updatedAt = instant.toISOString();
+    updated = {...entry};
+    return true;
+  });
+  return {entry: updated, ...currentRightsState(updated, {now: instant.getTime(), maxAgeHours: mediaLibraryPolicy(CANONICAL_ROOT).rightsMaxAgeHours}), rightsSnapshotSha256: index.rightsSnapshotSha256};
+}
+
+/** Apply a hash-bound current-rights snapshot; every referenced library row must exist. */
+export function applyRightsSnapshot(snapshot, {now = new Date()} = {}) {
+  const current = loadIndex();
+  if (snapshot?.schemaVersion !== 1 || snapshot.channelId !== current.channelId ||
+      snapshot.sourceIndexSha256 !== current.indexSha256 || !Array.isArray(snapshot.entries) || snapshot.entries.length !== current.entries.length) {
+    throw new Error("media library rights snapshot is missing, stale, or belongs to another channel");
+  }
+  const ids = new Set();
+  for (const row of snapshot.entries) {
+    if (!row || typeof row.id !== "string" || ids.has(row.id) || !current.entries.some(entry => entry.id === row.id)) throw new Error("media library rights snapshot contains an invalid, duplicate, or unknown entry id");
+    ids.add(row.id);
+  }
+  const instant = now instanceof Date ? now : new Date(now);
+  if (!Number.isFinite(instant.getTime())) throw new TypeError("rights validation time is invalid");
+  const byId = new Map(snapshot.entries.map(row => [row.id, row]));
+  const {index: refreshed} = updateEntries((entries, lockedCurrent) => {
+    if (lockedCurrent.indexSha256 !== snapshot.sourceIndexSha256) throw new Error("media library rights snapshot compare-and-swap failed; rebuild from the current index");
+    for (const entry of entries) {
+      entry.rightsValidation = rightsValidationFromSnapshot(entry, byId.get(entry.id), instant);
+      entry.updatedAt = instant.toISOString();
+    }
+    return true;
+  });
+  return {channelId: refreshed.channelId, indexSha256: refreshed.indexSha256, rightsSnapshotSha256: refreshed.rightsSnapshotSha256, count: snapshot.entries.length};
+}
+
+/** Materialize a saved safe recipe into transient episode storage and verify current bytes. */
+export async function refetchLibraryEntry(entry, {destination, root = CANONICAL_ROOT, fetcher, requireCurrentRights = false, rightsVerifier} = {}) {
   const base = path.resolve(root), target = path.resolve(base, destination || "");
   if (!destination || target === base || !target.startsWith(`${base}${path.sep}`)) throw new Error("media library re-fetch destination must remain inside the project");
   const recipe = entry?.refetchRecipe;
-  if (!hasRefetchRecipe(recipe)) throw new Error("media library entry has no usable re-fetch recipe");
+  if (!hasRefetchRecipe(recipe)) throw new Error("media library entry has no registered safe re-fetch recipe");
+  if (requireCurrentRights) {
+    if (typeof rightsVerifier !== "function") throw new Error("current rights revalidation adapter is required before re-fetch");
+    const checked = await rightsVerifier({...recipe});
+    const verdict = revalidateLibraryRights(entry.id, checked);
+    if (!verdict.available) throw new Error(`media library entry unavailable after rights revalidation: ${verdict.reason}`);
+  }
   fs.mkdirSync(path.dirname(target), {recursive: true});
   const budget = readJsonSafe(path.join(base, "build", "config", "disk_budget.json"), {});
   const smallRoot = path.resolve(base, budget.smallAssetPersistence?.libraryPath || "build/media_library/small-assets");
-  const localPaths = [
+  const localPaths = requireCurrentRights ? [] : [
     entry.smallAssetPath && path.resolve(base, entry.smallAssetPath).startsWith(`${smallRoot}${path.sep}`) ? entry.smallAssetPath : null,
-    isDeclaredOwnedPath(recipe.localFile, base) ? recipe.localFile : null,
-    isDeclaredOwnedPath(entry.ownedRootFile, base) ? entry.ownedRootFile : null,
   ].filter(Boolean).map(file => path.resolve(base, file)).filter(file => file.startsWith(`${base}${path.sep}`));
   const local = localPaths.find(file => fs.existsSync(file));
-  if (local) fs.copyFileSync(local, target);
-  else {
-    if (typeof fetcher !== "function") throw new Error(`media library provider ${recipe.provider || "unknown"} needs a re-fetch adapter`);
-    await fetcher({...recipe}, target);
+  try {
+    if (local) fs.copyFileSync(local, target);
+    else {
+      if (typeof fetcher !== "function") throw new Error(`media library adapter ${recipe.adapterId} needs a re-fetch handler`);
+      await fetcher({...recipe}, target);
+    }
+  } catch (error) {
+    if (requireCurrentRights && /(?:unreachable|not found|gone|rights)/i.test(String(error?.message || ""))) {
+      updateRightsEntry(entry.id, {...entry.rightsValidation, status: "unavailable", sourceReachable: false, reason: "rights-source-unreachable", checkedAt: new Date().toISOString(), recheckAt: null});
+    }
+    throw error;
   }
-  const actual = crypto.createHash("sha256").update(fs.readFileSync(target)).digest("hex");
+  const actual = sha256File(target);
   const expected = String(recipe.sha256 || entry.sourceSha256 || "").toLowerCase();
   if (expected && /^[a-f0-9]{64}$/.test(expected) && actual !== expected) {
     fs.rmSync(target, {force: true});
+    updateRightsEntry(entry.id, {...entry.rightsValidation, status: "unavailable", sourceReachable: true, reason: "source-hash-drift", checkedAt: new Date().toISOString(), recheckAt: null, sourceContentSha256: actual});
     throw new Error(`media library re-fetch hash mismatch for ${entry.id || "entry"}`);
   }
-  return {file: target, sha256: actual, bytes: fs.statSync(target).size, provider: recipe.provider || null, providerId: recipe.providerId || null};
+  return {file: target, sha256: actual, bytes: fs.statSync(target).size, provider: recipe.adapterId, providerId: recipe.providerItemId};
 }

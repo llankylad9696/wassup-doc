@@ -30,19 +30,23 @@ try {
   assert.match(supervisorSource, /purgeEpisodeMedia\(\{root: this\.root, episode: job\.episode\}\)/, "the normal S30 supervisor close purges episode media before terminal completion");
   fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
   fs.copyFileSync(path.join(repo, "build/config/disk_budget.json"), path.join(root, "build/config/disk_budget.json"));
+  write("build/config/provider_registry.json", JSON.stringify({providers: [{id: "fixture-provider", enabled: true, route: "fixture adapter"}]}));
   write("build/config/media_library_roots.json", JSON.stringify({schemaVersion: 2, roots: [{path: "assets/owned", role: "subject-media"}]}));
   process.chdir(root);
   const library = await import(`${new URL("./media_library.mjs", import.meta.url).href}?fixture=${Date.now()}`);
 
   const appliedSource = write("apply-source.mp4", bytes);
   const registration = library.registerEntry({
-    sourceFile: appliedSource, provider: "fixture-provider", providerId: "asset-42", sourceUrl: "fixture://asset-42",
+    sourceFile: appliedSource, provider: "fixture-provider", providerId: "asset-42",
     sourceSha256: sha(bytes), recordUrl: "https://fixture.invalid/asset-42", license: "owned-review-required", mediaType: "video",
     beatId: "beans_shot01", allocationId: "a1", intendedUse: "beans footage", verifiedContent: "A verified beans clip.", rightsEvidence: {basis: "fixture permission"},
   });
   assert.equal(fs.existsSync(path.join(root, "build/media_library/media")), false, "S16 metadata registration does not retain source binaries");
   assert.equal(registration.localFile, undefined, "large media library entries have no persistent localFile");
-  assert.equal(registration.refetchRecipe.providerId, "asset-42");
+  assert.equal(registration.refetchRecipe.adapterId, "fixture-provider");
+  assert.equal(registration.refetchRecipe.providerItemId, "asset-42");
+  assert.equal(registration.refetchRecipe.recordUrl, "https://fixture.invalid/asset-42");
+  assert.equal(Object.hasOwn(registration.refetchRecipe, "sourceUrl"), false, "signed/direct media URLs are not retained in recipes");
   assert.throws(() => library.registerEntry({sourceFile: appliedSource, provider: "fixture", providerId: "bad", mediaType: "video", assetClass: "sfx"}), /refuses persistent binary class/, "video bytes cannot use the audio SFX persistence class");
 
   const smallSfx = write("short-sfx.wav", Buffer.from("small approved sound"));
@@ -58,7 +62,7 @@ try {
   write("production/OWNED_SFX_LIBRARY.json", JSON.stringify({cues: [{name: "owned-pop", file: "assets/audio/sfx/owned-pop.wav", assetClass: "sfx"}]}));
   write("assets/audio/sfx/owned-pop.wav", Buffer.from("x"));
   const censusEntries = library.metadataInventory();
-  assert(censusEntries.some(row => row.id === registration.id && row.refetchRecipe.sourceUrl === "fixture://asset-42"), "S10 metadata inventory exposes the source recipe without binary paths");
+  assert(censusEntries.some(row => row.id === registration.id && row.refetchRecipe.recordUrl === "https://fixture.invalid/asset-42"), "S10 metadata inventory exposes the safe recipe without binary paths");
   assert.equal(censusEntries.find(row => row.id === registration.id).rightsEvidence.basis, "fixture permission", "S10 keeps rights evidence beside its re-fetch recipe");
   assert(censusEntries.every(row => row.localFile === undefined), "S10 metadata inventory is not a binary-file index");
 
@@ -68,7 +72,7 @@ try {
     fetcher: async (recipe, destination) => {
       mockCalls += 1;
       assert.equal(recipe.providerId, "asset-42");
-      assert.equal(recipe.sourceUrl, "fixture://asset-42");
+      assert.equal(recipe.recordUrl, "https://fixture.invalid/asset-42");
       fs.writeFileSync(destination, bytes);
     },
   });

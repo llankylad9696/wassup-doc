@@ -720,6 +720,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/wm_login.mjs",
   "build/tools/fetch_history_media.mjs",
   "build/tools/media_library.mjs",
+  "build/tools/lib/media_library_contract.mjs",
   "build/tools/generate_image_ai33.mjs",
   "build/tools/generate_image_pollinations.mjs",
   "build/tools/generate_music_ai33.mjs",

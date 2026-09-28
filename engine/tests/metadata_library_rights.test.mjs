@@ -1,0 +1,219 @@
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {once} from "node:events";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import {fileURLToPath, pathToFileURL} from "node:url";
+import {runOwnedLibrary} from "../stages/S10/owned-library/library_stage.mjs";
+import {runApplySelections} from "../stages/S16/apply-selections/apply_selections_stage.mjs";
+import {FLOW_IDS, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const LIBRARY_MODULE = path.join(ROOT, "build", "tools", "media_library.mjs");
+const sha = value => crypto.createHash("sha256").update(value).digest("hex");
+const hash = char => char.repeat(64);
+const head = "a".repeat(40);
+
+function legacyS10Input() {
+  return {
+    stageId: "S10", runIdentity: "fixture-run-S10", projectIdentity: "fixture-channel", episodeIdentity: "fixture-episode",
+    expectedHead: head, actualHead: head,
+    plan: {stageId: "S09", status: "succeeded", planHash: hash("1")},
+    library: [{candidateId: "fixture-candidate-a", sha256: hash("2"), mediaType: "video", durationMs: 2500,
+      rights: {status: "active", receiptSha256: hash("3")}, provenance: {provider: "fixture", recordId: "asset-a"}}],
+  };
+}
+
+function legacyS16Input() {
+  return {
+    stageId: "S16", runIdentity: "fixture-run-S16", projectIdentity: "fixture-channel", episodeIdentity: "fixture-episode",
+    expectedHead: head, actualHead: head,
+    plan: {stageId: "S09", status: "succeeded", planHash: hash("4")},
+    review: {stageId: "S15", status: "succeeded", selectionHash: hash("5"), selections: [{
+      decision: "final", allocationId: "allocation-a", candidateId: "fixture-candidate-a", sha256: hash("6"),
+      assignmentIdentity: "assign-a", rightsEvidence: {receiptSha256: hash("7")},
+    }]},
+  };
+}
+
+function setupRoot(root) {
+  fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+  fs.copyFileSync(path.join(ROOT, "build", "config", "disk_budget.json"), path.join(root, "build", "config", "disk_budget.json"));
+  fs.writeFileSync(path.join(root, "build", "config", "provider_registry.json"), JSON.stringify({providers: [
+    {id: "fixture-provider", enabled: true, route: "fixture adapter"},
+  ]}));
+  fs.writeFileSync(path.join(root, "build", "config", "media_library_roots.json"), JSON.stringify({schemaVersion: 2, roots: []}));
+}
+
+function mediaFiles(root) {
+  const found = [];
+  const visit = directory => {
+    if (!fs.existsSync(directory)) return;
+    for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) visit(file);
+      else found.push(path.relative(root, file).replaceAll("\\", "/"));
+    }
+  };
+  visit(path.join(root, "build", "media_library"));
+  return found;
+}
+
+async function childRegistration(root, sourceFile, index) {
+  const moduleUrl = pathToFileURL(LIBRARY_MODULE).href;
+  const code = `import {registerEntry} from ${JSON.stringify(moduleUrl)}; registerEntry({sourceFile:${JSON.stringify(sourceFile)},provider:"fixture-provider",providerId:"asset-${index}",recordUrl:"https://fixture.invalid/assets/${index}",mediaType:"video",beatId:"test subject",addedFromEpisode:"fixture-episode"});`;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", code], {cwd: root, stdio: ["ignore", "pipe", "pipe"]});
+  let stderr = "";
+  child.stderr.setEncoding("utf8").on("data", chunk => { stderr += chunk; });
+  const [codeValue] = await once(child, "close");
+  assert.equal(codeValue, 0, `concurrent registration failed: ${stderr}`);
+}
+
+test("metadata-only media library, current rights, atomic pointer, and Video 1 identities", async () => {
+  // These hashes were captured from the unmodified S10/S16 stage adapters on this exact fixture.
+  const s10Before = runOwnedLibrary(legacyS10Input());
+  const s16Before = runApplySelections(legacyS16Input());
+  assert.equal(s10Before.inventoryHash, "bcafe67a656ef6ff95c07f17b60016fb6e793dedbfa23b3f1fb97df558b1ab34");
+  assert.equal(s10Before.outputHash, "5b4211e3109b0609f88d5c94879aa09d0aeb0db4df2b9ca88740468cef794088");
+  assert.equal(s16Before.manifestHash, "31ebea5f6e64ca78c4d2592da0cc5fd91c2bde856835eba926a1635bb11dbf0d");
+  assert.equal(s16Before.outputHash, "9b86715816541eb10b32876319eeefbdd3e318f072c7c411d4ec20eef4ff9e31");
+  assert.equal(resolveMediaFlow().flowId, FLOW_IDS.LEGACY);
+  const poolSelection = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
+  assert.equal(poolSelection.ok, false);
+  assert.equal(poolSelection.code, "POOL_FIRST_NOT_SELECTABLE");
+
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-w103-"));
+  const oldCwd = process.cwd();
+  const now = new Date();
+  const candidateBytes = Buffer.from("episode candidate media fixture");
+  try {
+    setupRoot(temp);
+    process.chdir(temp);
+    const library = await import(`${new URL("../../build/tools/media_library.mjs", import.meta.url).href}?metadata-test=${crypto.randomUUID()}`);
+    const source = path.join(temp, "candidate.mp4");
+    fs.writeFileSync(source, candidateBytes);
+    const entry = library.registerEntry({
+      sourceFile: source, provider: "fixture-provider", providerId: "asset-main",
+      recordUrl: "https://fixture.invalid/assets/main", sourceUrl: "https://cdn.invalid/video.mp4?sig=private",
+      downloadLocation: "https://api.invalid/download?token=private", mediaType: "video", beatId: "history subject",
+      addedFromProject: "fixture-channel", addedFromEpisode: "fixture-episode", rightsStatus: "active",
+      license: "reviewed", rightsEvidence: {basis: "fixture grant", sourceUrl: "https://rights.invalid/item?token=private", token: "private"},
+    });
+    assert.equal(entry.refetchRecipe.adapterId, "fixture-provider");
+    assert.equal(entry.refetchRecipe.providerItemId, "asset-main");
+    assert.equal(entry.refetchRecipe.recordUrl, "https://fixture.invalid/assets/main");
+    assert.equal(Object.hasOwn(entry.refetchRecipe, "sourceUrl"), false);
+    assert.equal(Object.hasOwn(entry, "downloadLocation"), false);
+    assert.equal(library.metadataInventory(library.loadIndex(), {requireCurrentRights: true, now}).length, 0);
+
+    const initialPointer = JSON.parse(fs.readFileSync(path.join(temp, "build/media_library/index.json"), "utf8"));
+    assert.equal(initialPointer.schemaVersion, 3);
+    assert.equal(initialPointer.revision, 1);
+    assert.equal(initialPointer.records.length, 1);
+    assert.deepEqual(mediaFiles(temp).sort(), [
+      "build/media_library/index.json",
+      `build/media_library/records/${initialPointer.records[0].recordSha256}.json`,
+    ].sort());
+    const allPersistentMetadata = mediaFiles(temp).map(file => fs.readFileSync(path.join(temp, file), "utf8")).join("\n");
+    assert.equal(allPersistentMetadata.includes("private"), false, "direct and rights evidence secrets are not persisted");
+    assert.equal(allPersistentMetadata.includes("candidate media fixture"), false, "candidate bytes never enter the persistent library");
+    assert.throws(() => library.registerEntry({
+      sourceFile: source, provider: "fixture-provider", providerId: "episode-small-asset", recordUrl: "https://fixture.invalid/assets/small",
+      mediaType: "video", assetClass: "small-asset", addedFromEpisode: "fixture-episode",
+    }), /episode candidate bytes cannot use persistent small-asset storage/);
+
+    const immutableFile = path.join(temp, "build/media_library/records", `${initialPointer.records[0].recordSha256}.json`);
+    const immutableBytes = fs.readFileSync(immutableFile);
+    library.recordReuse(entry.id);
+    assert.deepEqual(fs.readFileSync(immutableFile), immutableBytes, "updates append immutable records rather than mutating a prior record");
+    assert.equal(library.loadIndex().revision, 2);
+    fs.rmSync(path.join(temp, "build/media_library/index.json"));
+    const rebuilt = library.rebuildMetadataIndex();
+    assert.equal(rebuilt.entries.length, 1, "S10 rebuild recovers the entry from immutable records");
+    assert.equal(library.loadIndex().revision, 1, "a rebuilt pointer is a new atomic revision");
+
+    const unreachable = {
+      schemaVersion: 1, channelId: rebuilt.channelId, sourceIndexSha256: rebuilt.indexSha256,
+      entries: [{id: entry.id, sourceReachable: false, status: "active", checkedAt: now.toISOString(),
+        rightsRecordUrl: "https://rights.fixture.invalid/item", recheckAt: new Date(now.getTime() + 3600000).toISOString(), sourceContentSha256: entry.sourceSha256, evidenceSha256: hash("8")}],
+    };
+    library.applyRightsSnapshot(unreachable, {now});
+    assert.equal(library.loadIndex().entries[0].rightsValidation.reason, "rights-source-unreachable");
+    assert.equal(library.metadataInventory(library.loadIndex(), {requireCurrentRights: true, now}).length, 0);
+
+    let current = library.loadIndex();
+    library.applyRightsSnapshot({schemaVersion: 1, channelId: current.channelId, sourceIndexSha256: current.indexSha256,
+      entries: [{id: entry.id, sourceReachable: true, status: "active", checkedAt: now.toISOString(),
+        recheckAt: new Date(now.getTime() + 3600000).toISOString(), expiresAt: new Date(now.getTime() - 1000).toISOString(),
+        rightsRecordUrl: "https://rights.fixture.invalid/item", sourceContentSha256: entry.sourceSha256, evidenceSha256: hash("9")}],
+    }, {now});
+    assert.equal(library.loadIndex().entries[0].rightsValidation.status, "expired");
+    assert.equal(library.metadataInventory(library.loadIndex(), {requireCurrentRights: true, now}).length, 0);
+
+    current = library.loadIndex();
+    const validRights = {schemaVersion: 1, channelId: current.channelId, sourceIndexSha256: current.indexSha256,
+      entries: [{id: entry.id, sourceReachable: true, status: "active", checkedAt: now.toISOString(),
+        recheckAt: new Date(now.getTime() + 3600000).toISOString(), expiresAt: null,
+        rightsRecordUrl: "https://rights.fixture.invalid/item", sourceContentSha256: entry.sourceSha256, evidenceSha256: hash("a")}],
+    };
+    library.applyRightsSnapshot(validRights, {now});
+    const currentInventory = library.metadataInventory(library.loadIndex(), {requireCurrentRights: true, now});
+    assert.equal(currentInventory.length, 1);
+    assert.equal(currentInventory[0].rightsValidation.status, "active");
+    assert.match(currentInventory[0].rightsSnapshotSha256, /^[a-f0-9]{64}$/);
+    assert.match(currentInventory[0].recordSha256, /^[a-f0-9]{64}$/);
+    await assert.rejects(library.refetchLibraryEntry(currentInventory[0], {
+      root: temp, destination: "build/runtime/refetch/drift.mp4", requireCurrentRights: true,
+      rightsVerifier: async () => ({sourceReachable: true, status: "active", checkedAt: now.toISOString(),
+        rightsRecordUrl: "https://rights.fixture.invalid/item", recheckAt: new Date(now.getTime() + 3600000).toISOString(), sourceContentSha256: entry.sourceSha256, evidenceSha256: hash("b")}),
+      fetcher: async (_recipe, destination) => fs.writeFileSync(destination, Buffer.from("changed upstream media")),
+    }), /hash mismatch/);
+    assert.equal(library.loadIndex().entries[0].rightsValidation.reason, "source-hash-drift");
+    assert.equal(library.metadataInventory(library.loadIndex(), {requireCurrentRights: true, now}).length, 0);
+    assert.equal(fs.existsSync(path.join(temp, "build/runtime/refetch/drift.mp4")), false);
+
+    const isolated = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-isolated-"));
+    setupRoot(isolated);
+    fs.cpSync(path.join(temp, "build/media_library"), path.join(isolated, "build/media_library"), {recursive: true});
+    process.chdir(isolated);
+    const isolatedLibrary = await import(`${new URL("../../build/tools/media_library.mjs", import.meta.url).href}?isolated-test=${crypto.randomUUID()}`);
+    assert.throws(() => isolatedLibrary.loadIndex(), /belongs to another channel/);
+    process.chdir(temp);
+    fs.rmSync(isolated, {recursive: true, force: true});
+
+    const concurrent = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-cas-"));
+    setupRoot(concurrent);
+    const workers = 4;
+    const sources = [];
+    for (let index = 0; index < workers; index += 1) {
+      const file = path.join(concurrent, `candidate-${index}.mp4`);
+      fs.writeFileSync(file, Buffer.from(`candidate-${index}`));
+      sources.push(file);
+    }
+    await Promise.all(sources.map((file, index) => childRegistration(concurrent, file, index)));
+    process.chdir(concurrent);
+    const concurrentLibrary = await import(`${new URL("../../build/tools/media_library.mjs", import.meta.url).href}?concurrent-test=${crypto.randomUUID()}`);
+    const concurrentIndex = concurrentLibrary.loadIndex();
+    assert.equal(concurrentIndex.revision, workers, "exclusive lock plus compare-and-swap keeps one revision per writer");
+    assert.equal(concurrentIndex.entries.length, workers, "concurrent metadata pointer updates lose no entry");
+    assert.equal(concurrentIndex.records.length, workers);
+    assert.equal(mediaFiles(concurrent).filter(file => !file.endsWith(".json")).length, 0);
+    process.chdir(temp);
+    fs.rmSync(concurrent, {recursive: true, force: true});
+
+    const s10After = runOwnedLibrary(legacyS10Input());
+    const s16After = runApplySelections(legacyS16Input());
+    assert.equal(s10After.inventoryHash, s10Before.inventoryHash, "legacy S10 identity is byte-stable");
+    assert.equal(s10After.outputHash, s10Before.outputHash, "legacy S10 journal/output binding is byte-stable");
+    assert.equal(s16After.manifestHash, s16Before.manifestHash, "legacy S16 downstream manifest identity is byte-stable");
+    assert.equal(s16After.outputHash, s16Before.outputHash, "legacy S16 journal/output binding is byte-stable");
+  } finally {
+    process.chdir(oldCwd);
+    fs.rmSync(temp, {recursive: true, force: true});
+  }
+});
+
+export const assertMetadataLibraryRightsContract = true;
