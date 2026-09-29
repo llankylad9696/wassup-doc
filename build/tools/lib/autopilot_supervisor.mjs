@@ -1955,6 +1955,8 @@ export function snapshotReasoningFiles(root,runId,observation,existing=snapshotF
   const run=observation?.journal?.active?.[runId];
   if (!validStageRunId(runId) || !run || run.runId !== runId) return out;
   for(const file of [STAGE_JOURNAL,STAGE_STATUS,"build/stage_journal.json.lock",`build/stage_journal.json.${run.pid}.tmp`,`build/STAGE_STATUS.md.${run.pid}.tmp`]) out.delete(file);
+  // Journal lock-hold telemetry (W161) is written by the same heartbeat path as the journal itself.
+  for(const file of [...out.keys()]) if(String(file).startsWith("build/runtime/stage_journal/")) out.delete(file);
   return out;
 }
 export function removeVerifiedCurrentStageHeartbeat({root=process.cwd(),runId,before,after,changed=[]}={}) {
