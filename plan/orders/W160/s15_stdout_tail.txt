@@ -1,0 +1,60 @@
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_0999bff40d62_shot002_historical <- dpla:3d7f1fb526faf0ebf5151d9fa44caa49  relevance 100  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_0999bff40d62_shot003_historical <- nara:17360029  relevance 67  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_0999bff40d62_shot004_historical <- wikimedia:141990789  relevance 67  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_0999bff40d62_shot005_historical <- wikimedia:16538820  relevance 67  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_0999bff40d62_shot006_historical <- wikimedia:34330787  relevance 67  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_c0906bc9e972_shot001_historical <- wikimedia:33919168  relevance 67  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_c0906bc9e972_shot002_historical <- nara:281004312  relevance 50  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_c0906bc9e972_shot003_historical <- wikimedia:93183807  relevance 50  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_c0906bc9e972_shot004_historical <- wikimedia:93183821  relevance 50  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_c0906bc9e972_shot005_historical <- wikimedia:93183986  relevance 50  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_c0906bc9e972_shot006_historical <- nara:145789697  relevance 33  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_eb2d91f779ad_shot001_open-media <- pixabay:2834507  relevance 57  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_eb2d91f779ad_shot002_stock <- pixabay:124170  relevance 25  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_eb2d91f779ad_shot003_stock <- pexels:13773450  relevance 13  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_eb2d91f779ad_shot004_open-media <- pixabay:4340141  relevance 40  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_eb2d91f779ad_shot005_open-media <- pexels:39200663  relevance 33  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_27917392c4ea_shot001_historical <- wikimedia:153287153  relevance 60  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_27917392c4ea_shot002_historical <- wikimedia:16468319  relevance 60  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_27917392c4ea_shot003_historical <- wikimedia:16468327  relevance 60  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_27917392c4ea_shot004_historical <- wikimedia:16468329  relevance 60  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_27917392c4ea_shot005_historical <- wikimedia:16468365  relevance 60  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_27917392c4ea_shot006_historical <- wikimedia:16567979  relevance 60  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_b0c578fda00f_shot001_historical <- wikimedia:16582601  relevance 67  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_b0c578fda00f_shot002_historical <- nara:26145878  relevance 50  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_b0c578fda00f_shot003_historical <- wikimedia:44502639  relevance 50  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_b0c578fda00f_shot004_historical <- wikimedia:44614768  relevance 50  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_b0c578fda00f_shot005_historical <- wikimedia:56258512  relevance 50  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_0ffcc0d25b97_shot001_open-media <- pexels:2469  relevance 57  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+  b_0ffcc0d25b97_shot002_open-media <- pexels:34842259  relevance 57  tier 1  prior verdict: no  remote call: yes
+      every reviewed candidate for this beat failed the semantic floors, so the beat has no edge at all and only a new judgement can give it one
+{"status":"failed-nonretryable","workflowResumeCursor":{"status":"workflow-resume-cursor-current","jobId":"titanic-works-v1-hoover-dam","episode":"EP001","checked":0,"valid":0,"adopted":[],"invalidated":[],"cascaded":[],"changed":false,"wouldRepair":false}}
