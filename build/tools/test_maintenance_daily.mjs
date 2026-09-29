@@ -5,7 +5,7 @@ import path from "node:path";
 import { refreshGemini, refreshAgentSpace, refreshAi33, refreshAssemblyAi, credentialNames } from "./lib/maintenance_catalogs.mjs";
 import { inspectRoutes } from "./lib/maintenance_routes.mjs";
 import { collectDependencies } from "./lib/maintenance_dependencies.mjs";
-import { applyRoutingChanges, runDaily } from "./maintenance_daily.mjs";
+import { applyRoutingChanges, renewGeminiLiveQualifications, runDaily } from "./maintenance_daily.mjs";
 import { appendStageTimingEvents } from "./lib/stage_timing.mjs";
 
 const FIXTURE_EPISODE_900 = ["EP", "900"].join(""); // constructed: tests never hardcode episode ids
@@ -105,4 +105,25 @@ assert.equal(recommendation.changes.length,1);
 assert.equal(recommendation.changes[0].toModel,"new-model");
 assert.equal(recommendation.changes[0].autoApplied,false);
 fs.rmSync(applyRoot, { recursive: true, force: true });
-console.log("test_maintenance_daily: PASS (mocked catalogs, key status, route recommendation, paid-route hold, deprecated providers, dependency proposal, idempotence, redaction, approved policy remains unchanged)");
+
+// Live qualification renewal is a local decision with an injected probe. Newly configured models
+// are included even when only the preferred model has an old record, and tests never open a socket.
+const liveRoot = fs.mkdtempSync(path.join(os.tmpdir(), "maint-live-qual-"));
+const livePreferred = "gemini-live-primary-fixture", liveFallback = "gemini-live-fallback-fixture";
+const liveFixture = path.join(liveRoot, "assets", "qualification-fixture.mp4");
+fs.mkdirSync(path.dirname(liveFixture), {recursive: true});
+fs.writeFileSync(liveFixture, "fixture-bytes");
+const writeLive = (relative, value) => { const file = path.join(liveRoot, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, JSON.stringify(value)); return file; };
+writeLive("build/config/llm_routing.json", {tasks: {}, geminiLive: {preferredModel: livePreferred, fallbackModels: [liveFallback], qualificationFreshDays: 30, qualificationFixture: "assets/qualification-fixture.mp4"}});
+writeLive("build/runtime/maintenance/gemini_live_capabilities.json", {models: {[livePreferred]: {model: livePreferred, status: "qualified", contract: "gemini-live-temporal-review-v1", checkedAt: "2026-08-01T00:00:00.000Z"}}});
+const liveProbeModels = [];
+const renewed = await renewGeminiLiveQualifications({root: liveRoot, episode: "fixture-episode", now: new Date("2026-09-29T00:00:00.000Z"), qualifier: async ({model}) => {
+  liveProbeModels.push(model);
+  return {ok: true, capability: {models: {[model]: {checkedAt: "2026-09-29T00:00:00.000Z", probeSha256: "a".repeat(64)}}}};
+}});
+assert.deepEqual(liveProbeModels, [livePreferred, liveFallback], "renewal includes stale and newly configured Live models");
+assert.equal(renewed.models.every(row => row.status === "qualified"), true);
+const deferredRenewal = await renewGeminiLiveQualifications({root: liveRoot, now: new Date("2026-09-29T00:00:00.000Z"), qualifier: async () => { throw new Error("must not call without episode authority"); }});
+assert.equal(deferredRenewal.models.every(row => row.errorClass === "episode-identity-required"), true);
+fs.rmSync(liveRoot, {recursive: true, force: true});
+console.log("test_maintenance_daily: PASS (mocked catalogs, key status, route recommendation, paid-route hold, Live qualification freshness, dependency proposal, idempotence, redaction, approved policy remains unchanged)");

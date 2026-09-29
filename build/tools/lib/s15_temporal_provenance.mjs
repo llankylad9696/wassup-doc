@@ -2,6 +2,8 @@
 //
 // This module is deliberately dependency-free so the provider client, direct Live adapter and
 // dispatch-summary verifier all apply the same capability contract without an import cycle.
+import fs from "node:fs";
+import path from "node:path";
 
 export const TEMPORAL_ROUTE_IDENTITIES = Object.freeze([
   Object.freeze({provider: "gemini", model: "gemini-3.1-flash-live-preview", contract: "gemini-live-temporal-review-v1"}),
@@ -13,6 +15,14 @@ const normalizedIdentity = (value) => String(value ?? "").trim().toLowerCase();
 const sameIdentity = (left, right) => left != null && right != null && normalizedIdentity(left) === normalizedIdentity(right);
 const candidateIdentity = (value) => typeof value === "string" && value.trim().length > 0;
 const artifactIdentity = (value) => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value.trim());
+
+function configuredTemporalIdentities() {
+  try {
+    const routing = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "llm_routing.json"), "utf8"));
+    const models = [...new Set([routing?.geminiLive?.preferredModel, ...(routing?.geminiLive?.fallbackModels || [])].map(value => String(value || "").trim()).filter(Boolean))];
+    return models.map(model => ({provider: "gemini", model, contract: "gemini-live-temporal-review-v1"}));
+  } catch { return []; }
+}
 
 function sealedTemporalEdgeIdentity(route, label = "sealed temporal route") {
   if (!candidateIdentity(route?.candidateId)) {
@@ -38,7 +48,11 @@ export function temporalAuthoritativeProvenanceValid(provenance = {}, {
   const requestedProvider = normalizedIdentity(provenance?.requestedProvider || provenance?.provider);
   const requestedModel = String(provenance?.requestedModel || provenance?.model || "").trim();
   const contract = String(provenance?.adapterContractVersion || provenance?.contractVersion || provenance?.contract || "").trim();
-  const expected = TEMPORAL_ROUTE_IDENTITIES.find(identity =>
+  const identities = [
+    ...TEMPORAL_ROUTE_IDENTITIES.filter(identity => identity.contract !== "gemini-live-temporal-review-v1"),
+    ...configuredTemporalIdentities(),
+  ];
+  const expected = identities.find(identity =>
     sameIdentity(identity.provider, requestedProvider)
       && sameIdentity(identity.model, requestedModel)
       && sameIdentity(identity.contract, contract));

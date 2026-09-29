@@ -15,7 +15,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
+import { appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiFlashLiteRpdStatus, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, orderGeminiAttemptCombos, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
+import {quotaBucketId, quotaHeadroom, recordCall} from "./lib/llm_rate_tracker.mjs";
 import { runModelTask } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
@@ -35,6 +36,51 @@ const checkAsync = async (name, fn) => {
 };
 
 console.log("LLM COST TELEMETRY");
+
+check("Gemini attempt ordering drains the most-loaded key last within model priority", () => {
+  const combos = [{model: "lite-a", keyIndex: 0}, {model: "lite-a", keyIndex: 1}, {model: "gemma", keyIndex: 0}];
+  const ordered = orderGeminiAttemptCombos(combos, {
+    modelRank: new Map([["lite-a", 0], ["gemma", 1]]),
+    headroomByCombo: new Map([["lite-a::0", 0.2], ["lite-a::1", 0.8], ["gemma::0", 1]]),
+    recency: [0, 0],
+  });
+  assert.deepEqual(ordered, [combos[1], combos[0], combos[2]], "model tier remains preferred while spare key capacity leads its tier");
+});
+
+await checkAsync("TPM-only Live budgets reserve predicted tokens and release headroom after the window", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-live-tpm-"));
+  const bucket = quotaBucketId("fixture-live-project");
+  try {
+    await recordCall(root, "live-model", 0, 40_000, bucket);
+    const headroom = quotaHeadroom(root, "live-model", 0, {rpm: 0, rpd: 0, tpm: 65_000}, bucket, "gemini", 20_000);
+    assert.equal(headroom.available, true);
+    assert.equal(headroom.remaining.tpm, 5_000);
+    assert.equal(quotaHeadroom(root, "live-model", 0, {rpm: 0, rpd: 0, tpm: 65_000}, bucket, "gemini", 25_001).available, false);
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+await checkAsync("Flash-Lite overflow prediction requires every configured key/model RPD to be exhausted", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-live-overflow-"));
+  const modelA = "gemini-3.5-flash-lite", modelB = "gemini-3.1-flash-lite";
+  const bucketA = quotaBucketId("fixture-lite-project-a"), bucketB = quotaBucketId("fixture-lite-project-b");
+  fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+  fs.writeFileSync(path.join(root, "build", "config", "llm_routing.json"), JSON.stringify({
+    tasks: {"media-review": {model: modelA, fallbackModels: [modelB]}},
+    geminiModelLimits: {[modelA]: {rpd: 1}, [modelB]: {rpd: 1}},
+  }));
+  const fixtureEnv = {GEMINI_API_KEY: "fixture-a", GEMINI_API_KEY_QUOTA_GROUP: "fixture-lite-project-a", GEMINI_API_KEY_2: "fixture-b", GEMINI_API_KEY_2_QUOTA_GROUP: "fixture-lite-project-b"};
+  try {
+    await recordCall(root, modelA, 0, 10, bucketA);
+    await recordCall(root, modelA, 1, 10, bucketB);
+    await recordCall(root, modelB, 0, 10, bucketA);
+    assert.equal(geminiFlashLiteRpdStatus(root, fixtureEnv).exhausted, false, "one still-available key leaves the Live overflow route closed");
+    await recordCall(root, modelB, 1, 10, bucketB);
+    const status = geminiFlashLiteRpdStatus(root, fixtureEnv);
+    assert.equal(status.exhausted, true);
+    assert.deepEqual(status.models.map(row => row.availableKeys), [0, 0]);
+    assert.equal(JSON.stringify(status).includes("fixture-"), false, "prediction telemetry must contain no key or project values");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
 
 {
   const bridgeSchema = {required: ["verifiedContent", "scorecard", "reason"]};

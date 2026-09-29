@@ -15,6 +15,9 @@ import {backfillStageTimingFromDurableRecords, summarizeStageTiming} from "./lib
 
 const ROOT = process.cwd();
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
+const LIVE_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_live_capabilities.json");
+const LIVE_TEMPORAL_CONTRACT = "gemini-live-temporal-review-v1";
+const DAY_MS = 24 * 60 * 60 * 1000;
 const text = (value) => String(value ?? "").trim();
 
 function readJson(file, fallback = null) {
@@ -46,6 +49,46 @@ function loadRouting(root) {
   const routing = readJson(path.join(root, "build", "config", "llm_routing.json"), null);
   if (!routing || typeof routing !== "object" || !routing.tasks) throw new Error("llm_routing.json is missing or invalid");
   return routing;
+}
+
+/** Refresh missing, newly configured, or older than 30-day Live model probes. The qualifier is
+ * injected in tests and defaults to the existing authority-gated fixture probe in production. */
+export async function renewGeminiLiveQualifications({root = ROOT, episode = null, now = new Date(), qualifier = null} = {}) {
+  const routing = loadRouting(root);
+  const spec = routing.geminiLive || {};
+  const models = [...new Set([spec.preferredModel, ...(Array.isArray(spec.fallbackModels) ? spec.fallbackModels : [])].map(value => text(value)).filter(Boolean))];
+  if (!models.length) return {status: "not-configured", checkedAt: now.toISOString(), models: []};
+  const freshnessDays = Number(spec.qualificationFreshDays);
+  if (!Number.isFinite(freshnessDays) || freshnessDays <= 0) return {status: "config-invalid", checkedAt: now.toISOString(), models: [], errorClass: "live-qualification-freshness-invalid"};
+  const capabilityFile = path.join(root, LIVE_CAPABILITY_FILE);
+  const capability = readJson(capabilityFile, {});
+  const fixturePath = path.resolve(root, String(spec.qualificationFixture || ""));
+  const runner = qualifier || (async args => {
+    const module = await import("./qualify_gemini_live.mjs");
+    return module.qualifyGeminiLive(args);
+  });
+  const rows = [];
+  for (const model of models) {
+    const prior = capability?.models?.[model];
+    const checkedAt = Date.parse(prior?.checkedAt || "");
+    const fresh = prior?.status === "qualified" && prior?.model === model && prior?.contract === LIVE_TEMPORAL_CONTRACT
+      && Number.isFinite(checkedAt) && checkedAt <= now.getTime() && now.getTime() - checkedAt <= freshnessDays * DAY_MS;
+    if (fresh) { rows.push({model, status: "current", checkedAt: prior.checkedAt, probeSha256: prior.probeSha256 || null}); continue; }
+    if (!episode || !fs.existsSync(fixturePath)) {
+      rows.push({model, status: "deferred", errorClass: !episode ? "episode-identity-required" : "qualification-fixture-missing"});
+      continue;
+    }
+    try {
+      const result = await runner({root, episode, videoPath: fixturePath, purpose: "candidate-review", model, now});
+      rows.push(result?.ok
+        ? {model, status: "qualified", checkedAt: result.capability?.models?.[model]?.checkedAt || now.toISOString(), probeSha256: result.capability?.models?.[model]?.probeSha256 || null}
+        : {model, status: "deferred", errorClass: text(result?.errorClass) || "qualification-failed"});
+    } catch (error) {
+      rows.push({model, status: "deferred", errorClass: text(error?.errorClass) || "qualification-failed"});
+    }
+  }
+  const status = rows.some(row => row.status === "deferred") ? "deferred" : "current";
+  return {status, checkedAt: now.toISOString(), freshnessDays, models: rows};
 }
 
 function deprecatedReferenceFindings(root) {
@@ -138,7 +181,7 @@ export function applyRoutingChanges(root, changes = [], { now = new Date() } = {
   return [];
 }
 
-export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch } = {}) {
+export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, liveQualifier = null } = {}) {
   const startedAt = Date.now();
   const render = activeRender(root);
   const cursor = readJson(path.join(root, "build", "episode_cursor.json"), {}), requestedEpisode = text(cursor?.episode || process.env.EPISODE_ID);
@@ -153,8 +196,12 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   let dependencies = { schemaVersion: 1, checkedAt: now.toISOString(), upgradeProposals: [] };
   let rateLimits = { schemaVersion: 1, configuredCount: 0, findings: [] };
   let providerDocsWatch = {status: "skipped", providers: [], degraded: [], reason: "provider contract files unavailable"};
+  let liveQualifications = render.active
+    ? {status: "skipped", checkedAt: now.toISOString(), reason: "active-render"}
+    : {status: "not-configured", checkedAt: now.toISOString(), models: []};
   const skipped = render.active ? render : null;
   if (!render.active) {
+    liveQualifications = await renewGeminiLiveQualifications({root, episode: currentEpisode, now, qualifier: liveQualifier});
     catalogs = await refresh({ root, now, fetchImpl });
     writeCatalogSnapshots(root, catalogs, writeJsonAtomic);
     const auditFile = path.join(root, "build", "config", "provider_docs_audit.json");
@@ -176,6 +223,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   }
   const findings = [
     ...(skipped ? [{ type: "active-render-skip", severity: "info", message: "Daily maintenance was deferred until no render or delivery stage is active." }] : []),
+    ...(liveQualifications.status === "deferred" || liveQualifications.status === "config-invalid" ? [{type: "gemini-live-qualification", severity: "medium", message: "One or more configured Gemini Live models need a current fixture qualification before production can use that lane."}] : []),
     ...deprecatedReferenceFindings(root),
     ...(dependencies.failures || []).map((failure) => ({ type: "dependency-check-failed", severity: "high", check: failure.check, message: `${failure.check} could not run; dependency currency is unknown, not current.`, error: String(failure.error || "").slice(0, 300) })),
     ...(dependencies.upgradeProposals || []).filter((row) => row.latest && row.current && row.latest !== row.current).map((row) => ({ type: "dependency-outdated", severity: "medium", package: row.name, current: row.current, latest: row.latest, changelog: row.changelog, message: `${row.name} ${row.current} -> ${row.latest} available (proposal only; not auto-applied).` })),
@@ -184,7 +232,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   ];
   const report = {
     schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), providerDocsWatch, routeHealth, dependencies, rateLimits, findings, stageTiming,
+    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, findings, stageTiming,
     policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: false, noPackageInstalls: true },
   };
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");

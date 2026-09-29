@@ -4,12 +4,14 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {GEMINI_LIVE_MODEL, GEMINI_LIVE_CAPABILITY_FILE, GEMINI_LIVE_TEMPORAL_ENDPOINT, geminiLiveLaneState, loadGeminiLiveQualification, runGeminiLiveTemporalReview} from "./lib/gemini_live_client.mjs";
+import {GEMINI_LIVE_MODEL, GEMINI_LIVE_CAPABILITY_FILE, GEMINI_LIVE_MEDIA_REVIEW_CONTRACT, GEMINI_LIVE_TEMPORAL_ENDPOINT, geminiLiveLaneState, loadGeminiLiveQualification, runGeminiLiveStructuredReview, runGeminiLiveTemporalReview} from "./lib/gemini_live_client.mjs";
 import {GEMINI_LIVE_TEMPORAL_CONTRACT} from "./lib/gemini_live_temporal.mjs";
 import {qualifyGeminiLive} from "./qualify_gemini_live.mjs";
 import {recordProviderBackoff} from "./lib/provider_rate_limits.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-live-client-"));
+fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+fs.copyFileSync(path.join(process.cwd(), "build", "config", "llm_routing.json"), path.join(root, "build", "config", "llm_routing.json"));
 fs.mkdirSync(path.join(root, path.dirname(GEMINI_LIVE_CAPABILITY_FILE)), {recursive: true});
 fs.writeFileSync(path.join(root, GEMINI_LIVE_CAPABILITY_FILE), JSON.stringify({
   schemaVersion: 1,
@@ -92,6 +94,58 @@ try {
   assert.equal(loadGeminiLiveQualification(qualificationRoot).sdkVersion, "test-sdk");
   assert.equal(realtimeSequence.find(input => input.text)?.text.includes("Synthetic qualification fixture"), true);
   assert.equal(realtimeSequence.filter(input => input.video?.mimeType === "image/jpeg").length, probe.capability.models[GEMINI_LIVE_MODEL].probe.frameCount);
+
+  const structuredSchema = {type: "object", required: ["ok", "score"], additionalProperties: false, properties: {ok: {type: "boolean"}, score: {type: "number", minimum: 0, maximum: 10}}};
+  const structured = await runGeminiLiveStructuredReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: testFrames,
+    userText: "Return the fixture verdict.",
+    systemText: "Offline structured review test.",
+    responseJsonSchema: structuredSchema,
+    routeProvenance: {requestedCapability: "image-semantic", candidateId: "candidate:structured-fixture", artifactHash: "c".repeat(64)},
+    aiFactory: async () => ({live: {connect: async ({callbacks, config}) => {
+      assert.equal(config.toolConfig.functionCallingConfig.allowedFunctionNames[0], "submitMediaReview");
+      callbacks.onmessage({setupComplete: {}});
+      return {
+        sendRealtimeInput: input => { if (input.text) callbacks.onmessage({toolCall: {functionCalls: [{id: "structured", name: "submitMediaReview", args: {ok: true, score: 8}}]}}); },
+        sendToolResponse: () => {}, close: () => {},
+      };
+    }}}),
+    sleep: async () => {},
+  });
+  assert.equal(JSON.parse(structured.text).score, 8);
+  assert.equal(structured.authoredBy.actualResolvedModel, GEMINI_LIVE_MODEL);
+  assert.equal(structured.authoredBy.adapterContractVersion, GEMINI_LIVE_MEDIA_REVIEW_CONTRACT);
+  const fallbackModel = "gemini-3.1-flash-live-preview";
+  const fallbackProbe = await qualifyGeminiLive({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    videoPath: fixture,
+    model: fallbackModel,
+    now: new Date("2026-09-29T00:00:00Z"),
+    aiFactory: async () => ({live: {connect: async ({callbacks}) => {
+      callbacks.onmessage({setupComplete: {}});
+      return {
+        sendRealtimeInput: input => { if (input.video) callbacks.onmessage({toolCall: {functionCalls: [{id: "fallback-probe", name: "submitTemporalObservation", args: {semanticMatch: true, actionPresent: true, positiveFrameIndices: [0, 1, 2], confidence: 0.95, rejectReason: null}}]}}); },
+        sendToolResponse: () => {}, close: () => {},
+      };
+    }}}),
+    sleep: async () => {},
+  });
+  assert.equal(fallbackProbe.ok, true, fallbackProbe.error || "fallback model fixture qualification failed");
+  assert.equal(loadGeminiLiveQualification(qualificationRoot, GEMINI_LIVE_MODEL).model, GEMINI_LIVE_MODEL, "renewing one model must preserve other per-model qualification records");
+  assert.equal(loadGeminiLiveQualification(qualificationRoot, fallbackModel).model, fallbackModel);
+  const capabilityDoc = JSON.parse(fs.readFileSync(path.join(qualificationRoot, GEMINI_LIVE_CAPABILITY_FILE), "utf8"));
+  capabilityDoc.models[GEMINI_LIVE_MODEL].checkedAt = "2026-08-01T00:00:00.000Z";
+  fs.writeFileSync(path.join(qualificationRoot, GEMINI_LIVE_CAPABILITY_FILE), JSON.stringify(capabilityDoc));
+  assert.equal(geminiLiveLaneState(qualificationRoot, {episode: "fixture-episode"}).model, fallbackModel, "the dispatcher should choose a fresh qualified configured fallback model");
+  capabilityDoc.models[GEMINI_LIVE_MODEL].checkedAt = new Date().toISOString();
+  fs.writeFileSync(path.join(qualificationRoot, GEMINI_LIVE_CAPABILITY_FILE), JSON.stringify(capabilityDoc));
+  let sealedStructuredCalls = 0;
+  const sealedStructured = await runGeminiLiveStructuredReview({root: qualificationRoot, episode: "fixture-episode", frames: testFrames, userText: "sealed", responseJsonSchema: structuredSchema, routeProvenance: {dispatchSeal: {episode: "fixture-episode"}}, aiFactory: async () => { sealedStructuredCalls += 1; }});
+  assert.equal(sealedStructured.errorClass, "resolved-provider-mismatch");
+  assert.equal(sealedStructuredCalls, 0, "Live scorecard overflow must not substitute into a sealed S15 route");
 
   // A successful direct Live observation must carry the same route/evidence identity shape as an
   // OmniRoute result. Qualification probes use fixture authority and intentionally have no real
@@ -301,7 +355,7 @@ try {
     retryAfterMs: 15 * 60 * 1000,
     source: "test-temporal-contract-circuit",
   });
-  const contractCircuit = geminiLiveLaneState(qualificationRoot, {episode: "fixture-episode"});
+  const contractCircuit = geminiLiveLaneState(qualificationRoot, {episode: "fixture-episode", model: GEMINI_LIVE_MODEL});
   assert.equal(contractCircuit.qualified, false, "inadmissible Live temporal output must circuit the exact model/contract lane");
   assert.equal(contractCircuit.reason, "temporal-contract-circuited");
   assert.ok(contractCircuit.nextEligibleAt);

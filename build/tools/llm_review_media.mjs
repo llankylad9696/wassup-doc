@@ -26,7 +26,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {download} from "./lib/http.mjs";
 import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
-import { runLlmTask, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
+import { runLlmTask, geminiFlashLiteRpdStatus, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { classifyPreDispatchFailure, configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, isPreDispatchFailure, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./lib/s15_provider_dispatch_boundary.mjs";
@@ -50,7 +50,7 @@ import { mediaReviewTransmissionAuthority } from "./lib/build_delegation.mjs";
 import { eligibleReviewGatewayLanes, dispatchReviewGatewayLane, workConservingLaneOrder, recordReviewGatewayAdmissibility, REVIEW_GATEWAY_IDS } from "./lib/review_provider_pool.mjs";
 import { selectFreeFirstRoute } from "./lib/free_first_router.mjs";
 import { buildTemporalFramePacket } from "./lib/temporal_frame_packet.mjs";
-import { runGeminiLiveTemporalReview, geminiLiveLaneState, GEMINI_LIVE_MODEL } from "./lib/gemini_live_client.mjs";
+import { runGeminiLiveTemporalReview, runGeminiLiveStructuredReview, geminiLiveLaneState } from "./lib/gemini_live_client.mjs";
 import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds, sealTransportReviewFrontier, reviewRetryEligibleAt } from "./lib/review_frontier_scope.mjs";
@@ -1955,7 +1955,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
           selectionProjectionSha256: reviewUnitIdentity.selectionProjectionSha256,
           reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
         }}),
-        {contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: GEMINI_LIVE_MODEL},
+        {contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: liveLane.model},
       );
       if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
     }
@@ -2057,9 +2057,14 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
       };
     }
   }
-  const b64 = temporalPacket
-    ? null
-    : fs.readFileSync(resolvedArtifact).toString("base64");
+  const liveOverflow = isVideo && !exactReviewScope && geminiFlashLiteRpdStatus(ROOT).exhausted;
+  let overflowPacket = temporalPacket;
+  if (liveOverflow && !overflowPacket) {
+    overflowPacket = buildTemporalFramePacket({videoPath: resolvedArtifact});
+    if (!overflowPacket.ok) return {ok: false, candidate, fallback: true, retryable: true, errorClass: overflowPacket.errorClass, error: overflowPacket.error};
+  }
+  const reviewFramePacket = temporalPacket || (liveOverflow ? overflowPacket : null);
+  const b64 = reviewFramePacket ? null : fs.readFileSync(resolvedArtifact).toString("base64");
   // Malformed reviewer output is a transport-class failure, not a verdict -- bounded retry with the
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
   // lib/review_schema.mjs; nothing is coerced into shape.
@@ -2067,10 +2072,33 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   const temporalPrompt = temporalReview
     ? `${prompt}\n\nThe ordered frames were independently adjudicated by the qualified temporal contract ${temporalReview.contract || GEMINI_LIVE_TEMPORAL_CONTRACT}. Use the frames for the remaining semantic/tone/audience/editability/quality fields. Preserve the temporal action result exactly: actionVisibleFrom=${temporalReview.reduced.actionVisibleFrom}, actionVisibleUntil=${temporalReview.reduced.actionVisibleUntil}.`
     : prompt;
-  const reviewMedia = temporalPacket
-    ? temporalPacket.frames.map(frame => ({mimeType: frame.mimeType, base64: frame.base64}))
+  const reviewMedia = reviewFramePacket
+    ? reviewFramePacket.frames.map(frame => ({mimeType: frame.mimeType, base64: frame.base64}))
     : [{mimeType, base64: b64}];
   const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
+    if (liveOverflow) {
+      reviewMetrics.logicalReviewTasks += 1;
+      reviewMetrics.reviewTaskCalls += 1;
+      reviewMetrics.providerDispatches += 1;
+      const liveResult = await runGeminiLiveStructuredReview({
+        root: ROOT,
+        episode: EP,
+        purpose: "candidate-review",
+        frames: reviewFramePacket.frames,
+        userText: `${temporalPrompt}${retryNote}`,
+        systemText: "You are reviewing one documentary media candidate. Observe all ordered frames and satisfy the complete supplied JSON schema using concrete evidence.",
+        responseJsonSchema,
+        routeProvenance: {
+          requestedCapability: "image-semantic",
+          adapterContractVersion: "gemini-live-media-review-v1",
+          candidateId: candidate.id,
+          artifactHash: contentSha256,
+          reviewContractSha256,
+        },
+      });
+      if (liveResult.authoredBy?.model) reviewerModels.add(`${liveResult.authoredBy.provider}/${liveResult.authoredBy.model}`);
+      return liveResult;
+    }
     const cachePolicy = exactReviewScope
       ? {disableCache: candidate.mediaType === "video" && exactActionRequired}
       : {disableCache: candidate.mediaType === "video" && actionRequiredFor(record)};

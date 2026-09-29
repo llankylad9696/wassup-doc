@@ -14,7 +14,7 @@ import {request, requestJson} from "./http.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {loadEnv, credential} from "./env.mjs";
-import {recordCall, recordCooldown, checkAvailability, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
+import {recordCall, recordCooldown, checkAvailability, quotaHeadroom, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
 import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {selectFreeFirstRoute} from "./free_first_router.mjs";
@@ -164,8 +164,13 @@ export function resolvedProviderMismatch({expected = {}, actual = {}, reason = "
 // be silently served by the websocket client.
 export function temporalRouteAllowsLive(route = null) {
   if (!route) return true;
+  let configured = [];
+  try {
+    const routing = JSON.parse(fs.readFileSync(path.join(MODULE_ROOT, "build", "config", "llm_routing.json"), "utf8"));
+    configured = [...new Set([routing?.geminiLive?.preferredModel, ...(routing?.geminiLive?.fallbackModels || [])].map(value => String(value || "").trim()).filter(Boolean))];
+  } catch { return false; }
   return String(route.requestedProvider || route.provider || "").trim().toLowerCase() === "gemini"
-    && String(route.requestedModel || route.model || "").trim() === "gemini-3.1-flash-live-preview";
+    && configured.includes(String(route.requestedModel || route.model || "").trim());
 }
 
 // maxTokens is part of the cache key (2026-07-29 fix): a truncated response from an old, lower
@@ -593,6 +598,31 @@ export function geminiConfiguredKeyBucketPairs(env = {}) {
   }).filter(Boolean);
 }
 
+/** Read-only prediction used to move non-sealed video review to qualified Live once every
+ * configured Flash-Lite project bucket has exhausted its safe per-key daily allowance. */
+export function geminiFlashLiteRpdStatus(root = process.cwd(), env = {...loadEnv(root), ...process.env}) {
+  let routing;
+  try { routing = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "llm_routing.json"), "utf8")); }
+  catch { return {exhausted: false, reason: "routing-config-unavailable", models: [], configuredKeys: 0}; }
+  const task = routing?.tasks?.["media-review"] || {};
+  const modelLimits = routing?.geminiModelLimits || {};
+  const models = [...new Set([task.model, ...(task.fallbackModels || [])].map(String))]
+    .filter(model => /flash-lite$/i.test(model) && Number(modelLimits[model]?.rpd) > 0);
+  const keys = geminiConfiguredKeyBucketPairs(env);
+  if (!models.length || !keys.length) return {exhausted: false, reason: !models.length ? "no-configured-flash-lite-models" : "no-configured-gemini-keys", models, configuredKeys: keys.length};
+  const modelHeadroom = models.map(model => {
+    let availableKeys = 0;
+    let bestRemaining = 0;
+    for (const key of keys) {
+      const headroom = quotaHeadroom(root, model, key.index, modelLimits[model], key.bucketId, "gemini");
+      bestRemaining = Math.max(bestRemaining, Number(headroom.remaining?.rpd || 0));
+      if (Number(headroom.remaining?.rpd || 0) > 0) availableKeys += 1;
+    }
+    return {model, availableKeys, bestRemaining};
+  });
+  return {exhausted: modelHeadroom.every(row => row.availableKeys === 0), reason: "all-flash-lite-key-rpd-exhausted", models: modelHeadroom, configuredKeys: keys.length};
+}
+
 /** Stable digest for a sorted, deduplicated set of hashed Gemini quota buckets. */
 export function geminiBucketSetDigest(bucketIds = []) {
   const sorted = [...new Set((Array.isArray(bucketIds) ? bucketIds : [bucketIds]).map(value => String(value || "").trim()).filter(Boolean))].sort();
@@ -740,6 +770,18 @@ export function capGeminiAttemptOrder(attemptOrder = [], maxPerModel = GEMINI_KE
     if (!model || count >= cap) return false;
     counts.set(model, count + 1);
     return true;
+  });
+}
+
+/** Keep configured model order while trying the greatest predicted quota headroom first per
+ * model. Recency is a deterministic tie-breaker; it no longer starves a bucket with more room. */
+export function orderGeminiAttemptCombos(combos = [], {modelRank = new Map(), headroomByCombo = new Map(), recency = []} = {}) {
+  return (Array.isArray(combos) ? combos : []).slice().sort((a, b) => {
+    const rank = (modelRank.get(a.model) ?? Number.MAX_SAFE_INTEGER) - (modelRank.get(b.model) ?? Number.MAX_SAFE_INTEGER);
+    if (rank) return rank;
+    const headroom = (headroomByCombo.get(`${a.model}::${a.keyIndex}`) ?? 0) - (headroomByCombo.get(`${b.model}::${b.keyIndex}`) ?? 0);
+    if (headroom) return -headroom;
+    return (recency[a.keyIndex] ?? 0) - (recency[b.keyIndex] ?? 0) || a.keyIndex - b.keyIndex;
   });
 }
 
@@ -930,18 +972,16 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   let combos = allCombos.filter((c) => !exhaustedGeminiCombos.has(`${c.model}::${c.keyIndex}`) &&
     !modelCooldownActive(c.model, buckets[c.keyIndex]) && !persistedModelCooldown(root, c.model, buckets[c.keyIndex]));
 
-  // KEY COOLDOWN (2026-07-30, user-directed: "stay off keys we have used for the last 24 hours for
-  // a day or so so they can cooldown"). With a large key pool now available, prefer a key that
-  // hasn't been used recently over one already hammered today. Two stable sorts (V8's Array.sort
-  // is stable): sort by key recency first (idle-longest keys first), then re-sort by model rank --
-  // the second stable sort preserves the recency ordering WITHIN each model tier, so "prefer the
-  // most capable model" (existing behavior, unchanged) still wins overall, and recency only breaks
-  // ties between keys on the same model -- exactly the "spread across keys, don't queue" ask
-  // without contradicting the earlier model-priority instruction.
+  // Preserve model priority, then spread calls toward the key with the most predicted remaining
+  // quota headroom. Recency is only a tie-breaker, so a heavily-used key stops receiving work while
+  // another bucket has substantially more RPM/RPD/TPM capacity.
   const recency = keyRecencyTable(root, keys.length, models, buckets);
-  combos = combos.slice().sort((a, b) => recency[a.keyIndex] - recency[b.keyIndex]);
   const modelRank = new Map(models.map((m, i) => [m, i]));
-  combos.sort((a, b) => modelRank.get(a.model) - modelRank.get(b.model));
+  const headroomByCombo = new Map(combos.map(combo => [
+    `${combo.model}::${combo.keyIndex}`,
+    quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini").headroomRatio,
+  ]));
+  combos = orderGeminiAttemptCombos(combos, {modelRank, headroomByCombo, recency});
 
   // PREDICTED EXHAUSTION (2026-07-29, tightened 2026-07-30): before spending a real request, check
   // the persisted call-timestamp ledger against the real per-model RPM/RPD ceilings the user read

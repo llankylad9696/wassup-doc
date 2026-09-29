@@ -227,8 +227,12 @@ function rowsFor(doc, model, bucketId, now, provider = "", root = process.cwd())
   return rows;
 }
 
-function availabilityDoc(doc, model, limits, bucketId, now = Date.now(), root = process.cwd(), provider = "", includePacing = true) {
-  if (!limits || !limits.rpm || !limits.rpd) return { available: true, retryAfterMs: 0 };
+function hasQuotaLimits(limits) {
+  return Boolean(limits && ["rpm", "rpd", "monthly", "tpm", "monthlyTpm"].some(key => Number(limits[key]) > 0));
+}
+
+function availabilityDoc(doc, model, limits, bucketId, now = Date.now(), root = process.cwd(), provider = "", includePacing = true, estimatedTokens = 0) {
+  if (!hasQuotaLimits(limits)) return { available: true, retryAfterMs: 0 };
   const cooldown = doc.cooldowns?.[`${bucketId || "legacy"}::${model}`];
   const cooldownAt = finiteTime(cooldown?.eligibleAt);
   if (cooldownAt > now) return { available: false, retryAfterMs: cooldownAt - now };
@@ -251,10 +255,23 @@ function availabilityDoc(doc, model, limits, bucketId, now = Date.now(), root = 
     [Number(limits.rpm || 0), RPM_WINDOW_MS, all.filter(row => inWindow(RPM_WINDOW_MS, row))],
   ];
   const waits = windows.filter(([limit]) => limit > 0).map(([limit, windowMs, rows]) => waitUntil(rows, limit, windowMs)).filter(Number.isFinite);
-  if (limits.tpm) {
+  if (Number(limits.tpm) > 0) {
     const rowsMinute = all.filter(row => inWindow(RPM_WINDOW_MS, row));
     const tokens = rowsMinute.reduce((sum, row) => sum + row.tokens, 0);
-    if (tokens >= Number(limits.tpm) && rowsMinute.length) waits.push(Math.min(...rowsMinute.map(row => row.reservation ? row.expiresAt : row.t + RPM_WINDOW_MS)));
+    const requested = Math.max(0, Number(estimatedTokens) || 0);
+    const limit = Number(limits.tpm);
+    if (requested > limit) return {available: false, retryAfterMs: Number.MAX_SAFE_INTEGER, blockingDimension: "tpm", permanent: true};
+    if (tokens + requested > limit) {
+      let released = 0;
+      const expiries = rowsMinute
+        .map(row => ({tokens: row.tokens, at: row.reservation ? row.expiresAt : row.t + RPM_WINDOW_MS}))
+        .sort((a, b) => a.at - b.at);
+      for (const row of expiries) {
+        released += row.tokens;
+        if (tokens + requested - released <= limit) { waits.push(row.at); break; }
+      }
+      if (!expiries.length) return {available: false, retryAfterMs: Number.MAX_SAFE_INTEGER, blockingDimension: "tpm", permanent: true};
+    }
   }
   if (limits.monthlyTpm) {
     const rowsMonth = all.filter(row => inWindow(MONTH_WINDOW_MS, row) && !row.beforeEpoch);
@@ -293,6 +310,46 @@ export function checkAvailability(root, model, keyIndex, limits, keyCount = unde
   return availabilityDoc(readUsage(root), model, limits, bucketId, Date.now(), root, String(provider || "").trim().toLowerCase());
 }
 
+/** Predicted per-key capacity, including active reservations, for load-spreading decisions. */
+export function quotaHeadroom(root, model, keyIndex, limits, bucketId = null, provider = "", estimatedTokens = 0, now = Date.now()) {
+  if (!hasQuotaLimits(limits)) return {available: true, headroomRatio: 1, remaining: {rpm: Infinity, rpd: Infinity, tpm: Infinity, monthly: Infinity, monthlyTpm: Infinity}};
+  const doc = readUsage(root);
+  const rows = rowsFor(doc, model, bucketId, now, String(provider || "").trim().toLowerCase(), root);
+  const inWindow = (windowMs, row) => row.reservation ? row.expiresAt > now : row.t >= now - windowMs;
+  const minute = rows.filter(row => inWindow(RPM_WINDOW_MS, row));
+  const day = rows.filter(row => inWindow(RPD_WINDOW_MS, row));
+  const month = rows.filter(row => inWindow(MONTH_WINDOW_MS, row) && !row.beforeEpoch);
+  const positive = value => Number(value) > 0 ? Number(value) : Infinity;
+  const used = {
+    rpm: minute.length,
+    rpd: day.length,
+    tpm: minute.reduce((sum, row) => sum + row.tokens, 0),
+    monthly: month.length,
+    monthlyTpm: month.reduce((sum, row) => sum + row.tokens, 0),
+  };
+  const requested = Math.max(0, Number(estimatedTokens) || 0);
+  const remaining = {
+    rpm: Math.max(0, positive(limits.rpm) - used.rpm),
+    rpd: Math.max(0, positive(limits.rpd) - used.rpd),
+    tpm: Math.max(0, positive(limits.tpm) - used.tpm - requested),
+    monthly: Math.max(0, positive(limits.monthly) - used.monthly),
+    monthlyTpm: Math.max(0, positive(limits.monthlyTpm) - used.monthlyTpm - requested),
+  };
+  const ratios = [
+    ["rpm", positive(limits.rpm)], ["rpd", positive(limits.rpd)], ["tpm", positive(limits.tpm)],
+    ["monthly", positive(limits.monthly)], ["monthlyTpm", positive(limits.monthlyTpm)],
+  ].filter(([, cap]) => Number.isFinite(cap)).map(([key, cap]) => remaining[key] / cap);
+  const availability = availabilityDoc(doc, model, limits, bucketId, now, root, String(provider || "").trim().toLowerCase(), true, requested);
+  return {
+    available: availability.available,
+    retryAfterMs: availability.retryAfterMs,
+    blockingDimension: availability.blockingDimension || null,
+    headroomRatio: Math.min(1, ...(ratios.length ? ratios : [1])),
+    remaining,
+    used,
+  };
+}
+
 /** Rebind old per-index rows to the current hashed key/project buckets once, preserving history. */
 export function bindLegacyKeyBuckets(root, models, bucketIds = []) {
   if (!Array.isArray(bucketIds) || !bucketIds.length) return false;
@@ -317,7 +374,7 @@ export function bindLegacyKeyBuckets(root, models, bucketIds = []) {
 
 /** Cross-process check-and-reserve. The reservation is durable until released or its TTL expires. */
 export function reserveIfAvailable(root, model, keyIndex, limits, estimatedTokens = 0, bucketId = null, maxWaitMs = DEFAULT_DISPATCH_MAX_WAIT_MS, provider = "") {
-  if (!limits || !limits.rpm || !limits.rpd) return true;
+  if (!hasQuotaLimits(limits)) return true;
   const file = usageFile(root);
   return withFileLock(file, () => {
     const doc = readUsageUnlocked(root, file);
@@ -327,11 +384,11 @@ export function reserveIfAvailable(root, model, keyIndex, limits, estimatedToken
     // launch is in the future.  We reserve a concrete future slot below, but never
     // queue farther than the bounded handoff window; the caller can then defer and
     // release its worker instead of parking an episode for minutes.
-    const available = availabilityDoc(doc, model, limits, bucketId, now, root, String(provider || "").trim().toLowerCase(), false);
+    const available = availabilityDoc(doc, model, limits, bucketId, now, root, String(provider || "").trim().toLowerCase(), false, estimatedTokens);
     if (!available.available) return false;
-    const paceKey = bucketId ? `${bucketId}::${model}` : "";
-    const intervalMs = bucketId
-      ? Math.max(1_000, Number(limits.dispatchIntervalMs) || Math.ceil(60_000 / Math.max(1, Number(limits.rpm) || 1)))
+    const paceKey = bucketId && Number(limits.rpm) > 0 ? `${bucketId}::${model}` : "";
+    const intervalMs = bucketId && Number(limits.rpm) > 0
+      ? Math.max(1_000, Number(limits.dispatchIntervalMs) || Math.ceil(60_000 / Number(limits.rpm)))
       : 0;
     const priorDispatchAt = paceKey ? finiteTime(doc.dispatches?.[paceKey]) : 0;
     const dispatchAt = Math.max(now, priorDispatchAt);

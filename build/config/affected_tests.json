@@ -149,7 +149,10 @@
       "tests": [
         "engine/tests/test_s15_review_resume.mjs",
         "build/tools/test_runtime_sync_liveness.mjs",
-        "build/tools/test_architecture_regressions.mjs"
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_s14_batch_integrity.mjs",
+        "build/tools/test_gemini_live_client.mjs",
+        "build/tools/test_llm_cost.mjs"
       ]
     },
     {
@@ -570,13 +573,6 @@
       "path": "build/tools/llm_review_audio.mjs",
       "tests": [
         "build/tools/test_architecture_regressions.mjs"
-      ]
-    },
-    {
-      "path": "build/tools/llm_review_media.mjs",
-      "tests": [
-        "build/tools/test_architecture_regressions.mjs",
-        "build/tools/test_s14_batch_integrity.mjs"
       ]
     },
     {
@@ -1262,7 +1258,10 @@
       "path": "build/config/llm_routing.json",
       "tests": [
         "build/tools/test_creative_routing.mjs",
-        "build/tools/test_rule_registry.mjs"
+        "build/tools/test_rule_registry.mjs",
+        "build/tools/test_llm_cost.mjs",
+        "build/tools/test_gemini_live_client.mjs",
+        "build/tools/test_architecture_regressions.mjs"
       ]
     },
     {
@@ -1959,7 +1958,10 @@
     {
       "path": "build/tools/lib/llm_client.mjs",
       "tests": [
-        "build/tools/test_rule_registry.mjs"
+        "build/tools/test_rule_registry.mjs",
+        "build/tools/test_llm_cost.mjs",
+        "build/tools/test_creative_routing.mjs",
+        "build/tools/test_architecture_regressions.mjs"
       ]
     },
     {
@@ -2582,6 +2584,50 @@
       "path": "build/tools/test_media_preflight_freshness.mjs",
       "tests": [
         "build/tools/test_media_preflight_freshness.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/gemini_live_client.mjs",
+      "tests": [
+        "build/tools/test_llm_cost.mjs",
+        "build/tools/test_gemini_live_client.mjs",
+        "build/tools/test_creative_routing.mjs",
+        "build/tools/test_rule_registry.mjs",
+        "build/tools/test_gemini_flash_temporal.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/llm_rate_tracker.mjs",
+      "tests": [
+        "build/tools/test_llm_cost.mjs",
+        "build/tools/test_gemini_live_client.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/qualify_gemini_live.mjs",
+      "tests": [
+        "build/tools/test_gemini_live_client.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/s15_temporal_provenance.mjs",
+      "tests": [
+        "build/tools/test_gemini_live_client.mjs",
+        "build/tools/test_gemini_flash_temporal.mjs",
+        "build/tools/test_llm_cost.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_maintenance_daily.mjs",
+      "tests": [
+        "build/tools/test_maintenance_daily.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/test_llm_cost.mjs",
+      "tests": [
+        "build/tools/test_llm_cost.mjs"
       ]
     }
   ],
