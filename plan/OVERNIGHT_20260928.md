@@ -1,3 +1,23 @@
+# MORNING REPORT 2026-09-29 (08:25)
+
+Video 1: S12 re-sourced (23:15), S13 done, S14 done (8 min), S15 review running again after d860cda (08:20). Not yet past S15.
+
+Overnight blockers, each fixed at the class level with a regression test (all shipped):
+1. S13 reused a pre-invalidation completed work order -> invalidation starts a fresh generation.
+2. Secret redaction rewrote a Pixabay URL slug, so the S12 batch failed its own hash -> slug-safe redaction; S12 seals the persisted form. Video 1 recovered by an S12 re-run with 235/235 items reused (1 min, no re-sourcing). Likely also the cause of yesterday's "corrupt batch" 1.5 h re-source.
+3. Heartbeat busy-waited 60 s on the journal lock and killed S13 -> best-effort 250 ms heartbeats.
+4. Stale-state sweep purged ALL media of any failed-nonretryable job -> only completed/closed or 7-day-abandoned jobs are purged (it had deleted 619 S14 artifacts repeatedly).
+5. S14 merge dropped duplicate-candidate annotations (22 outcomes lost) -> W159.
+6. Class-b refreshes had no authorization writer (always a human stop) -> standing authorization covers bounded free refreshes (your statement, hash-bound).
+7. Repeat guard blocked retries after an engine defect -> fingerprint binds the adopted engine release.
+8. S15 crashed on recovery-only routing metadata -> W160.
+9. Journal lock held >60 s (hashing/redaction inside the lock) -> W161 critical section read-modify-write only; completions retry 180 s with receipts.
+10. Gemini review routes had no declared output limit: 215/235 reviews refused before dispatch and misfiled as review failures (would have triggered hours of S12 widening) -> W162 declared limits; refusals queue a retry, never widening. Video 1 was paused to avoid the waste.
+11. Release sync refused on a just-stopped supervisor's wrapper row / momentary journal writes -> bounded waits.
+
+Ready for next episode (not live for Video 1): W158 lean S14 (est. 4.8 GB -> 51 MB per episode, range-seek video strips).
+Wall-clock concerns: release/preship 15-30 min per ship (11 ships overnight); needs a faster release path. Opus weekly 83%.
+
 # Overnight 2026-09-28 -> 29 (supersedes plan/OVERNIGHT_20260927.md)
 
 Opus weekly usage 81% at 00:20 (Pro, resets Wed 2026-09-30 18:00 UTC). Director acts on failures only.
