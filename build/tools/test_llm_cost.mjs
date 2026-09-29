@@ -71,9 +71,10 @@ console.log("LLM COST TELEMETRY");
   assert.equal(strongerCalls, 2);
 }
 
-check("media review keeps Lite primary but has a bounded stronger Gemini contract route", () => {
+check("media review uses Gemma bulk, Lite schema repair, and bounded strong finalists", () => {
   const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
-  assert.equal(routing.tasks?.["media-review"]?.model, "gemini-3.5-flash-lite");
+  assert.equal(routing.tasks?.["media-review"]?.model, "gemma-4-31b-it");
+  assert.equal(routing.tasks?.["media-review-structured"]?.model, "gemini-3.5-flash-lite");
   assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.8-flash");
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresVision, true);
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresAudio, true);

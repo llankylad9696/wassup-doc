@@ -805,8 +805,7 @@ export function conservativeGeminiInputTokens(userText = "", media = []) {
  *
  * Image/frame evidence is the free Gemma lane's job; only payloads that actually
  * contain audio (including native video, which may carry an audio track) must use
- * Flash.  Keep Lite before the low-RPM flagship Flash models, but do not demote
- * Gemma to a last-resort fallback for the image-only majority of S15 traffic.
+ * Flash-Lite. Low-RPD strong Flash models belong only to the finalist route.
  */
 export function mediaReviewModelOrder(models = [], gemmaOrder = [], { callHasAudio = false } = {}) {
   const available = Array.isArray(models) ? models : [];
@@ -814,7 +813,6 @@ export function mediaReviewModelOrder(models = [], gemmaOrder = [], { callHasAud
   return [
     ...available.filter((model) => Array.isArray(gemmaOrder) && gemmaOrder.includes(model)),
     ...available.filter((model) => /gemini-.*flash-lite$/i.test(model) && !(Array.isArray(gemmaOrder) && gemmaOrder.includes(model))),
-    ...available.filter((model) => !/gemini-.*flash-lite$/i.test(model) && !(Array.isArray(gemmaOrder) && gemmaOrder.includes(model))),
   ];
 }
 
@@ -864,7 +862,7 @@ async function waitForDispatchSlot(handle) {
 // The Lite models carry the high-volume free-tier budget (500 RPD/15 RPM) while flagship Flash
 // models carry only 20 RPD/5 RPM. The routing file therefore orders Lite before flagship models;
 // task-specific flagship routes still get first choice when explicitly configured (audio review
-// and semantic QA), but high-volume media-review is pinned to Lite so a review batch cannot burn
+// and semantic QA), while bulk image review uses Gemma then Lite so a review batch cannot burn
 // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
 // key-minor and never bypass the persisted bucket/cooldown checks.
 async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, allowedProviderProjectKeyBuckets = [] }) {
@@ -1532,8 +1530,9 @@ export async function runLlmTask(root, taskName, input = {}) {
       // The rest of the free chain stays appended as a last safety net (each model has its own
       // per-key quota) so a configured chain that is momentarily out of capacity degrades to other
       // free models before the call returns a typed quota stop.
+      const reviewTask = ["media-review", "media-review-structured", "media-review-strong"].includes(taskName);
       const explicitChain = Array.isArray(spec.fallbackModels)
-        ? [...new Set([resolvedRoute.requestedModel, ...spec.fallbackModels, ...gemmaOrder, ...flashChain])].filter((m) => !(callHasAudio && gemmaOrder.includes(m)))
+        ? [...new Set([resolvedRoute.requestedModel, ...spec.fallbackModels, ...(reviewTask ? [] : [...gemmaOrder, ...flashChain])])].filter((m) => !(callHasAudio && gemmaOrder.includes(m)))
         : null;
       const models = dispatch.explicit
         ? [resolvedRoute.requestedModel]
@@ -1547,10 +1546,9 @@ export async function runLlmTask(root, taskName, input = {}) {
       // MEDIA REVIEW IS MODALITY-FIRST (2026-08-23). Image/frame evidence starts on the qualified
       // free Gemma lane; native audio and video go to Flash because Gemma rejects audio-bearing
       // payloads. Lite remains ahead of low-RPM flagship Flash in the audio/video chain. The
-      // provider's quota ledger and per-call model order still circuit on observed capacity; this
-      // route does not silently turn a cooldown into a different semantic authority. An explicit
-      // task chain is already the configured order, so it is not re-sorted.
-      const mediaReviewModels = taskName === "media-review" && !explicitChain
+      // provider's quota ledger still gates every project/model bucket. A configured fallback
+      // list must not defeat bulk ordering; a sealed explicit dispatch remains exactly pinned.
+      const mediaReviewModels = taskName === "media-review" && !dispatch.explicit && spec.allowModelFallback !== false
         ? mediaReviewModelOrder(models, gemmaOrder, { callHasAudio })
         : models;
       result = await callGemini({
@@ -1561,11 +1559,11 @@ export async function runLlmTask(root, taskName, input = {}) {
         allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length
           ? resolvedRoute.allowedProviderProjectKeyBuckets
           : (resolvedRoute.providerProjectKeyBucket ? [resolvedRoute.providerProjectKeyBucket] : []),
-        attemptCap: taskName === "media-review" ? 1 : undefined,
+        attemptCap: reviewTask ? 1 : undefined,
         // One logical review may use at most two physical project buckets.  This gives a
         // genuinely independent sibling a chance without walking all 19 keys/models after a
         // provider 429 and multiplying the outage across episodes.
-        maxPhysicalAttempts: taskName === "media-review" ? 2 : undefined,
+        maxPhysicalAttempts: reviewTask ? 2 : undefined,
       });
     } else throw new Error(`llm_client: no active adapter is configured for provider "${spec.provider}"`);
   } catch (error) {
@@ -1604,7 +1602,11 @@ export async function runLlmTask(root, taskName, input = {}) {
       completionTelemetry: error?.completionTelemetry || null,
       routeProvenance: {...resolvedRoute, actualResolvedProvider: null, actualResolvedModel: null, providerProjectKeyBucket: null},
     });
-    if (error.retryAfterMs !== undefined) { out.retryAfterMs = error.retryAfterMs; out.retryAfterAt = error.retryAfterAt; }
+    if (error.retryAfterMs !== undefined) {
+      out.retryAfterMs = error.retryAfterMs;
+      out.retryAfterAt = error.retryAfterAt || new Date(Date.now() + error.retryAfterMs).toISOString();
+      out.nextEligibleAt = out.retryAfterAt;
+    }
     return out;
   }
 

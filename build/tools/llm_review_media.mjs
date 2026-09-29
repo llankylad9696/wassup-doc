@@ -53,7 +53,7 @@ import { buildTemporalFramePacket } from "./lib/temporal_frame_packet.mjs";
 import { runGeminiLiveTemporalReview, geminiLiveLaneState, GEMINI_LIVE_MODEL } from "./lib/gemini_live_client.mjs";
 import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
-import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
+import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds, sealTransportReviewFrontier, reviewRetryEligibleAt } from "./lib/review_frontier_scope.mjs";
 import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./lib/s15_exact_review_scope.mjs";
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
@@ -259,6 +259,9 @@ let sparseMarkerNamesForPrecedence = null;
 let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
 const transportRetryClasses = new Map();
+const transportRetryIds = new Map();
+const transportRetryDeadlines = new Map();
+let transportMarker = null;
 // EPISODE IDENTITY IS PROVENANCE, NOT DECORATION (2026-08-08). This resolved --episode/EPISODE_ID
 // only, so a canonical run started without either -- which is how the stage is normally invoked --
 // silently produced an empty string. Every artifact this tool attributes then carried a blank or
@@ -428,7 +431,12 @@ if (VERIFIER_REPAIR_ONLY_ARG) {
 if (!LEDGER_RECONCILE_ONLY && !NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FRONTIER_ONLY_ARG && fs.existsSync(TRANSPORT_FRONTIER_MARKER)) {
   try {
     const marker = read(TRANSPORT_FRONTIER_MARKER);
+    if (marker?.episode === EP && marker.batchHash === sheet.batchHash &&
+        (marker.schemaVersion !== 1 || marker.mode !== "transport" || !Array.isArray(marker.names))) {
+      throw new Error("current transport marker has malformed scope");
+    }
     if (marker?.schemaVersion === 1 && marker.mode === "transport" && marker.episode === EP && marker.batchHash === sheet.batchHash && Array.isArray(marker.names)) {
+      transportMarker = marker;
       TRANSPORT_ONLY = true;
       if (/^[a-f0-9]{64}$/i.test(String(marker.reviewContractSha256 || ""))) transportMarkerReviewContractSha256 = String(marker.reviewContractSha256);
       for (const name of marker.names) if (sheet.items?.[name]?.outcome === "selected") transportRetryNames.add(name);
@@ -436,7 +444,7 @@ if (!LEDGER_RECONCILE_ONLY && !NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FR
         if (row?.name && transportRetryNames.has(row.name)) transportRetryClasses.set(row.name, row.classification || "provider-transport");
       }
     }
-  } catch { /* malformed marker remains inert; the normal reviewer fails closed */ }
+  } catch (error) { throw new Error(`llm_review_media: refusing malformed transport retry marker (${error.message})`); }
 }
 if (!LEDGER_RECONCILE_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
@@ -506,12 +514,15 @@ if (VERIFIER_REPAIR_ONLY_ARG) {
 // When a different sparse recovery is already active, only transport rows inside that exact scope
 // may preempt it. Historical rows from a broader or older attempt remain audit evidence and cannot
 // hijack an assignment/action frontier.
-if (TRANSPORT_ONLY && FRONTIER_ONLY && sparseMarkerNamesForPrecedence) {
+if (TRANSPORT_ONLY && transportMarker?.exactContinuation && FRONTIER_ONLY && sparseMarkerNamesForPrecedence) {
   transportRetryNames = new Set([...transportRetryNames].filter(name => sparseMarkerNamesForPrecedence.has(name)));
   for (const name of [...transportRetryClasses.keys()]) if (!transportRetryNames.has(name)) transportRetryClasses.delete(name);
   if (!transportRetryNames.size) TRANSPORT_ONLY = false;
 }
-if (TRANSPORT_ONLY) FRONTIER_ONLY = false;
+if (TRANSPORT_ONLY && transportMarker?.exactContinuation && !FRONTIER_ONLY) {
+  throw new Error("llm_review_media: exact transport continuation lost its sealed recovery frontier");
+}
+if (TRANSPORT_ONLY && !transportMarker?.exactContinuation) FRONTIER_ONLY = false;
 
 // shortlist.json is what author_stock_shortlist.mjs authored and --strips actually materialized --
 // candidates.json's own per-candidate reviewIndex field is a SEPARATE, earlier ordering that can
@@ -641,6 +652,19 @@ const PRODUCER_RUN_ID = String(sheet.producerRunId || "");
 if (!REVIEWER_RUN_ID) throw new Error("llm_review_media: no machine-issued STAGE_RUN_ID -- the drafting reviewer's independence cannot be evidenced, so it must not write verdicts");
 if (!PRODUCER_RUN_ID) throw new Error("llm_review_media: candidates.json carries no producerRunId -- there is nothing to prove this review is separate from, so it must not proceed");
 if (REVIEWER_RUN_ID === PRODUCER_RUN_ID) throw new Error(`llm_review_media: this stage (${REVIEWER_RUN_ID}) IS the stage that produced the candidates -- a reviewer cannot be its own producer`);
+if (TRANSPORT_ONLY && transportMarker) {
+  // Upgrade the old names-only marker from the current materialized shortlist once. New
+  // markers validate their own immutable unit seal; malformed seals never fall back to --all.
+  transportMarker = sealTransportReviewFrontier(transportMarker, {episode: EP, sheet, candidateBatchSha256: CURRENT_CANDIDATES_SHA256, shortlist: shortlistByName});
+  for (const unit of transportMarker.units) {
+    transportRetryIds.set(unit.name, [...(transportRetryIds.get(unit.name) || []), unit.candidateId]);
+  }
+  for (const row of transportMarker.rows || []) if (row.nextEligibleAt) transportRetryDeadlines.set(row.name, row.nextEligibleAt);
+  const temp = `${TRANSPORT_FRONTIER_MARKER}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(transportMarker, null, 2)}\n`);
+  renameWithRetry(temp, TRANSPORT_FRONTIER_MARKER, {removeSourceOnFailure: true});
+}
+
 // Which model actually judged, not which model was configured: the routing chain falls back per call,
 // so the configured model and the deciding one are frequently different.
 const reviewerModels = new Set();
@@ -737,7 +761,7 @@ function allocationSummary() {
 async function runGeminiMediaReviewWithShapeEscalation(input) {
   const outcome = await runJsonShapeEscalation({
     primary: () => runLlmTask(ROOT, "media-review", input),
-    stronger: () => runLlmTask(ROOT, "media-review-strong", input),
+    stronger: () => runLlmTask(ROOT, input.reviewFinalist === true ? "media-review-strong" : "media-review-structured", input),
     schema: input.responseJsonSchema,
   });
   if (outcome.escalated) {
@@ -820,10 +844,14 @@ const transportClassFor = (value) => isRateLimitFailure(value)
   : (isPreDispatchFailure(value) ? "pre-dispatch" : (isNetworkTransportFailure(value) ? "network-transport" : null));
 
 const markTransportRetry = (name, value) => {
-  const classification = transportClassFor(value);
+  const pending = (value?.results || [value]).filter(row => !row?.ok && transportClassFor(row));
+  const classification = pending.map(transportClassFor)[0] || transportClassFor(value);
   if (!name || !classification) return false;
   transportRetryNames.add(name);
   transportRetryClasses.set(name, classification);
+  const ids = pending.map(row => row?.candidate?.id).filter(Boolean);
+  if (ids.length) transportRetryIds.set(name, [...new Set([...(transportRetryIds.get(name) || []), ...ids])]);
+  transportRetryDeadlines.set(name, reviewRetryEligibleAt(pending));
   return true;
 };
 
@@ -2046,7 +2074,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
     const cachePolicy = exactReviewScope
       ? {disableCache: candidate.mediaType === "video" && exactActionRequired}
       : {disableCache: candidate.mediaType === "video" && actionRequiredFor(record)};
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, ...cachePolicy, freeFirstOnly: Boolean(temporalPacket), capabilityOverride: temporalPacket ? "image-semantic" : null, routeProvenance: temporalPacket ? {
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, ...cachePolicy, reviewFinalist: VERIFIER_REPAIR_ONLY_ARG || selectionDoc.assignmentState?.provisionalSelections?.[name]?.pick === candidate.id, freeFirstOnly: Boolean(temporalPacket), capabilityOverride: temporalPacket ? "image-semantic" : null, routeProvenance: temporalPacket ? {
       requestedCapability: "image-semantic",
       inferenceRole: TEMPORAL_SCORECARD_COMPANION_ROLE,
       parentTemporalProvenance: temporalAuthoredBy,
@@ -2080,6 +2108,8 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
     fallback: attempted.fallback,
     errorClass: attempted.errorClass,
     retryable: attempted.retryable,
+    nextEligibleAt: attempted.lastResult?.nextEligibleAt || attempted.lastResult?.retryAfterAt || null,
+    retryAfterMs: attempted.lastResult?.retryAfterMs,
     completionStatus: attempted.lastResult?.completionStatus || null,
     preDispatch: isPreDispatchFailure(attempted.lastResult),
     // Preserve the adapter's typed reason through beat aggregation.  Without this field a
@@ -2778,7 +2808,7 @@ const persistTransportRetry = () => {
   const rows = [...transportRetryNames]
     .filter(name => sheet.items?.[name]?.outcome === "selected")
     .sort((a, b) => String(a).localeCompare(String(b)))
-    .map(name => ({name, classification: transportRetryClasses.get(name) || "provider-transport"}));
+    .map(name => ({name, classification: transportRetryClasses.get(name) || "provider-transport", nextEligibleAt: transportRetryDeadlines.get(name) || reviewRetryEligibleAt()}));
   if (!rows.length) {
     if (TRANSPORT_ONLY) { try { fs.rmSync(TRANSPORT_FRONTIER_MARKER, {force: true}); } catch {} }
     return null;
@@ -2787,7 +2817,7 @@ const persistTransportRetry = () => {
   const deferClass = classes.size > 1
     ? "mixed-provider"
     : ([...classes][0] || "network-transport");
-  const marker = {
+  const marker = sealTransportReviewFrontier({
     schemaVersion: 1,
     mode: "transport",
     episode: EP,
@@ -2796,10 +2826,13 @@ const persistTransportRetry = () => {
     rows,
     deferClass,
     retryOnly: true,
+    status: "deferred-rate-limit",
+    nextEligibleAt: reviewRetryEligibleAt(rows),
+    exactContinuation: Boolean(exactReviewScope),
     reviewContractSha256: selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256,
     sourceRunId: REVIEWER_RUN_ID,
     generatedAt: new Date().toISOString(),
-  };
+  }, {episode: EP, sheet, candidateBatchSha256: CURRENT_CANDIDATES_SHA256, shortlist: shortlistByName, idsByName: transportRetryIds});
   fs.mkdirSync(path.dirname(TRANSPORT_FRONTIER_MARKER), {recursive: true});
   const temp = `${TRANSPORT_FRONTIER_MARKER}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(marker, null, 2)}\n`);
@@ -3147,7 +3180,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   const recordVerdicts = (name, result) => {
     if (!result.candidateVerdicts?.length) return;
     selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
-    if (!FRONTIER_ONLY) {
+    if (!FRONTIER_ONLY && !TRANSPORT_ONLY) {
       selectionDoc.candidateVerdicts[name] = result.candidateVerdicts;
       return;
     }
@@ -3177,18 +3210,19 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // dedicated media-review cap; the generic pool default (48) would launch dozens of calls before
   // the aggregate breaker can observe the first rate-limit responses.
   await runWithConcurrency(reviewNames, async (name) => {
-    const targetedIds = FRONTIER_ONLY
+    if (TRANSPORT_ONLY && Date.parse(transportRetryDeadlines.get(name) || "") > Date.now()) return;
+    const targetedIds = TRANSPORT_ONLY ? (transportRetryIds.get(name) || []) : FRONTIER_ONLY
       ? (exactReviewScope ? (exactReviewScope.idsByName.get(name) || []) : (sparseFrontierIdsByName.get(name) || null))
       : null;
     // An empty exact list is an explicit no-work state, not permission to score the broad pool.
-    const result = await scoreBeat(name, FRONTIER_ONLY && exactReviewScope ? targetedIds : (targetedIds?.length ? targetedIds : null));
+    const result = await scoreBeat(name, TRANSPORT_ONLY || (FRONTIER_ONLY && exactReviewScope) ? targetedIds : (targetedIds?.length ? targetedIds : null));
     totalCostUsd += result.costUsd || 0;
+    const transportPending = markTransportRetry(name, result);
     if (result.results?.length) beatState.set(name, result);
     if (result.ok) scoredBeats.set(name, result);
     if (!result.ok) {
       failures.push(result);
-      markTransportRetry(name, result);
-      if (TRANSPORT_ONLY && !currentTransportFailure(result)) transportRetryNames.delete(name);
+      if (TRANSPORT_ONLY && !transportPending && !currentTransportFailure(result)) transportRetryNames.delete(name);
       if (result.rateLimitBlocked || result.errorClass === "rate-limit-predicted" || result.errorClass === "rate-limit") rateLimitBlocked = true;
       recordVerdicts(name, result);
       // SCRUB STALE selections.json ENTRY ON A GENUINE GAP (2026-07-31, stale-state incident
@@ -3208,7 +3242,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       flush();
       return;
     }
-    if (TRANSPORT_ONLY) transportRetryNames.delete(name);
+    if (TRANSPORT_ONLY && !transportPending) transportRetryNames.delete(name);
     recordVerdicts(name, result);
     flush();
   }, MEDIA_REVIEW_LANES);
@@ -3233,7 +3267,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     // `review_not_completed` gaps and can discard a previously feasible partial assignment.
     const preservedVerdict = (name) => Array.isArray(selectionDoc.candidateVerdicts?.[name]) &&
       selectionDoc.candidateVerdicts[name].length > 0;
-    const orderedNames = FRONTIER_ONLY
+    const orderedNames = FRONTIER_ONLY || TRANSPORT_ONLY
       ? names
       : names.filter((n) => scoredBeats.has(n) || beatState.has(n));
     const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames, {
@@ -3378,7 +3412,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     }
   };
 
-  const resolved = TRANSPORT_ONLY
+  const resolved = TRANSPORT_ONLY || transportRetryNames.size > 0
     ? (() => {
         const current = solve();
         return {
