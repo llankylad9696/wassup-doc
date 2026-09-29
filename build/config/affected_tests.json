@@ -147,6 +147,7 @@
     {
       "path": "build/tools/llm_review_media.mjs",
       "tests": [
+        "engine/tests/test_s15_review_resume.mjs",
         "build/tools/test_runtime_sync_liveness.mjs",
         "build/tools/test_architecture_regressions.mjs"
       ]

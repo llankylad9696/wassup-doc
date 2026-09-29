@@ -900,14 +900,18 @@ async function runMediaReviewTask(input) {
     const valid = Boolean(summary && units.length && units.every(unit => (summary.units || []).some(row => String(row?.allocationId || "") === String(unit?.allocationId || "") && String(row?.candidateId || "") === String(unit?.candidateId || "") && String(row?.sourceWorkId || "") === String(unit?.sourceWorkId || "") && String(row?.reviewContract || "media-review-v4") === String(unit?.reviewContract || "media-review-v4") && String(row?.artifactHash || "").toLowerCase() === String(unit?.artifactHash || "").toLowerCase())));
     if (!valid) return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "successor dispatch summary unit membership changed before adapter/provider execution"};
   }
-  const routeExpectation = s15MediaRouteExpectation({nativeMedia, freeFirstOnly, capabilityOverride: input.capabilityOverride || null});
-  if (EP && (visualOnly || nativeMedia) && !routeExpectation) {
+  const exactMediaRoute = Boolean(input?.routeProvenance?.dispatchSeal);
+  // Only sealed recovery work uses the exact dispatch summary. Normal --all review resolves
+  // its configured, authorized lanes below and must not inherit a stale recovery route.
+  const routeExpectation = exactMediaRoute || exactReviewScope
+    ? s15MediaRouteExpectation({nativeMedia, freeFirstOnly, capabilityOverride: input.capabilityOverride || null})
+    : null;
+  if ((exactMediaRoute || exactReviewScope) && (visualOnly || nativeMedia) && !routeExpectation) {
     return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "S15 exact dispatch summary is missing or malformed; refusing media dispatch"};
   }
   const routeProvenance = routeExpectation
     ? {...routeExpectation, ...(input.routeProvenance || {}), requestedProvider: routeExpectation.requestedProvider, requestedModel: routeExpectation.requestedModel}
     : input.routeProvenance || null;
-  const exactMediaRoute = Boolean(input?.routeProvenance?.dispatchSeal);
   const exactGeminiRoute = routeExpectation?.requestedProvider === "gemini";
   const gatewayLanes = visualOnly && !freeFirstOnly ? eligibleReviewGatewayLanes(ROOT, {
     episode: EP,
@@ -1880,8 +1884,8 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
     // Action-required video has a distinct temporal contract. Live is the first qualified lane;
     // the exact Flash-Lite frame-verdict fallback is allowed only for a typed Live absence/transport
     // defer. Neither lane may be replaced by a single-frame verdict.
-    const temporalRoute = s15MediaRouteExpectation({nativeMedia: true, freeFirstOnly: true});
-    if (EP && !temporalRoute) {
+    const temporalRoute = exactReviewScope ? s15MediaRouteExpectation({nativeMedia: true, freeFirstOnly: true}) : null;
+    if (exactReviewScope && !temporalRoute) {
       return {
         ok: false,
         candidate,
@@ -1908,7 +1912,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
     // never let a stale/independently qualified Live lane dispatch first.  An OmniRoute Live plan
     // is also held closed here until a native OmniRoute temporal adapter can carry its identity;
     // silently using the direct Live socket would be a resolved-provider mismatch.
-    const liveMatchesPlan = temporalRouteAllowsLive(temporalRoute);
+    const liveMatchesPlan = !exactReviewScope || temporalRouteAllowsLive(temporalRoute);
     if (liveLane.qualified && liveMatchesPlan) {
       temporalReview = normalizeTemporalReviewResult(
         await runGeminiLiveTemporalReview({...temporalInput, systemText: `${temporalInput.systemText} Return only the required typed tool call.`, routeProvenance: {
@@ -2335,7 +2339,6 @@ async function scoreBeatInternal(name, onlyIds = null) {
   const reviewable = candidates.slice(0, activationLimit);
   const deferred = candidates.slice(activationLimit);
   const preclaimed = [];
-  const preclaimedCount = preclaimed.length;
 
   const results = [];
   let totalCostUsd = 0;
@@ -2417,9 +2420,15 @@ async function scoreBeatInternal(name, onlyIds = null) {
     totalCostUsd += result.costUsd || 0;
     results.push(result);
   }
-  const scored0 = results.filter((r) => r.ok);
-  if (!scored0.length) {
-    if (!reviewable.length && (preclaimedCount || skipped.length || ineligible.length)) {
+  return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, deferred }, costUsd: totalCostUsd });
+}
+
+// All attempted beats carry the same reduction inputs, including failures without a verdict.
+// Expansion may add evidence later; losing record/context here caused a crash on that merge.
+function failedBeat({name, record, results, context, costUsd}) {
+    const {candidates, preclaimed, skipped, ineligible, ineligibleReason} = context;
+    const state = {record, results, context, costUsd, candidateVerdicts: []};
+    if (!candidates.length && (preclaimed.length || skipped.length || ineligible.length)) {
       const claimedBy = candidates.map((c) => `${c.id} (claimed by ${(claimedCandidateIds.get(c.id) || []).map(ownerName).join("/") || "content-hash match"}, cap ${MAX_ASSET_REUSE}, min gap ${MIN_REUSE_GAP})`).join(", ");
       const skippedBy = skipped.map((c) => `${c.id} (${c.reviewSkipped || "missing hash-bound review evidence"})`).join(", ");
       const ineligibleBy = ineligible.map((c) => `${c.id} (${ineligibleReason.get(c.id)})`).join(", ");
@@ -2427,7 +2436,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
       // shortlist that's entirely pre-claimed, pre-skipped, or wrong-media-type before a single
       // candidate was even opened is just as real a sourcing gap as one that's claimed after scoring,
       // and must feed the same auto-widen.
-      return { ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is either already at the ${MAX_ASSET_REUSE}-use reuse cap, too close (< ${MIN_REUSE_GAP} beats) to another use, was rejected at history:strips, or is deterministically ineligible for this beat${claimedBy ? ` -- claimed: ${claimedBy}` : ""}${skippedBy ? ` -- strips-rejected: ${skippedBy}` : ""}${ineligibleBy ? ` -- ineligible: ${ineligibleBy}` : ""}`, costUsd: totalCostUsd };
+      return { ...state, ok: false, name, needsResourcing: true, error: `every shortlisted candidate for "${name}" is either already at the ${MAX_ASSET_REUSE}-use reuse cap, too close (< ${MIN_REUSE_GAP} beats) to another use, was rejected at history:strips, or is deterministically ineligible for this beat${claimedBy ? ` -- claimed: ${claimedBy}` : ""}${skippedBy ? ` -- strips-rejected: ${skippedBy}` : ""}${ineligibleBy ? ` -- ineligible: ${ineligibleBy}` : ""}` };
     }
     const first = results.find((r) => r?.errorClass || r?.error || r?.fallback) || results[0];
     const rateLimitBlocked = results.some(isRateLimitFailure);
@@ -2442,9 +2451,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
     const transportClass = transportClasses.has("rate-limit") && transportClasses.has("network-transport")
       ? "mixed-provider"
       : ([...transportClasses][0] || null);
-    return { ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, rateLimitBlocked, transportFailure, transportClass, costUsd: totalCostUsd, results, candidateVerdicts: [] };
-  }
-  return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, deferred }, costUsd: totalCostUsd });
+    return { ...state, ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, rateLimitBlocked, transportFailure, transportClass };
 }
 
 // Diagnostic wrapper only: keep per-allocation timing and work counters separate from the
@@ -2491,6 +2498,7 @@ async function scoreBeat(name, onlyIds = null) {
 function summarizeBeat({ name, record, results, context, costUsd }) {
   const { candidates, preclaimed, skipped, ineligible, ineligibleReason } = context;
   const scored = results.filter((r) => r.ok);
+  if (!scored.length) return failedBeat({name, record, results, context, costUsd});
   // VERDICTS ARE EVIDENCE, NOT A BY-PRODUCT OF WINNING (2026-08-07). Built here, before any of the
   // early returns below, because the beats that fail this function are exactly the beats a global
   // selector exists to rescue: a beat whose every candidate is at the reuse cap has REAL, genuinely
@@ -2548,17 +2556,18 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
   // honest sourcing gap instead of a doomed pick -- the caller (reviewAll) uses needsResourcing to
   // trigger an automatic broadened re-query rather than requiring a human to notice the failure.
   if (!passing.length && !tolerating.length) {
+    if (results.some(result => !result.ok)) return {...failedBeat({name, record, results, context, costUsd}), candidateVerdicts};
     const best = scored.reduce((b, r) => (r.weighted > b.weighted ? r : b), scored[0]);
     // Carries its scored rows even though it failed: a later expansion round can add ONE more
     // judgement to this beat and turn it into a pass, and re-reviewing the ones already judged to
     // get there would be paying twice for the same verdicts.
-    return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd, candidateVerdicts, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, usingTolerantTier: false } };
+    return { ok: false, name, needsResourcing: true, error: `no candidate for "${name}" cleared even the tolerant floor (best: ${best.candidate.id} at ${best.weighted.toFixed(1)}/100) -- this beat's shortlist needs a broader/different query, not a pick from this pool`, costUsd, candidateVerdicts, record, results, context: { ...context, usingTolerantTier: false } };
   }
   // SCORING STOPS HERE. Which candidate wins is a whole-video question -- see lib/selection_graph.mjs.
   // This function's job is to judge candidates and hand over the evidence, nothing more.
   return {
     ok: true, name, record, results, scored, candidateVerdicts,
-    context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, usingTolerantTier: !passing.length && tolerating.length > 0 },
+    context: { ...context, usingTolerantTier: !passing.length && tolerating.length > 0 },
     costUsd, cacheHit: results.every((r) => r.cacheHit),
   };
 }
@@ -3263,6 +3272,9 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // proven usable by the model-free rules -- and simply never shown to a reviewer because the
   // initial budget was fixed at K before anything about the assignment was known.
   const poolOf = (name) => {
+    // Failed attempts are unresolved execution, not negative semantic evidence. Retry their
+    // exact inputs through the typed recovery path before spending on a wider candidate pool.
+    if (beatState.get(name)?.results?.some(result => !result.ok)) return [];
     const record = sheet.items?.[name];
     if (!record) return [];
     const byId = new Map();
