@@ -266,3 +266,11 @@ console.log("test_staleness_reconciliation: PASS");
   assert.doesNotMatch(kinds, /"remote-producer"|"provider-preflight"/, "paid/remote producers never become class-a steps");
   console.log("test_staleness_reconciliation: PASS (class a allows only deterministic steps and zero-cost health probes)");
 }
+
+{
+  // A newly adopted engine release permits one more bounded attempt for the same stale evidence (Video 1 S14 was stuck
+  // behind the repeat guard after the media-sweep defect re-deleted identical artifacts, 2026-09-29).
+  const supervisorSource = fs.readFileSync(new URL("./lib/autopilot_supervisor.mjs", import.meta.url), "utf8");
+  const fingerprintFn = supervisorSource.slice(supervisorSource.indexOf("export function staleReconciliationFingerprint"), supervisorSource.indexOf("const hasRemainingBudget"));
+  if (!/engineTreeHash: \(\(\) => \{ try \{ return adoptedEngineRelease\(root\)\?\.engineTreeHash/.test(fingerprintFn)) throw new Error("stale reconciliation fingerprint must bind the adopted engine tree hash");
+}

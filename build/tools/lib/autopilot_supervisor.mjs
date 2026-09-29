@@ -226,6 +226,10 @@ export function staleReconciliationFingerprint({root, episode, stage, cause} = {
     evidence: hashBoundEvidence(root, {...stage, evidence: [...new Set(declared)].sort()}, episode),
     validator: stage?.validator?.fingerprint || null,
     binding: stage?.event?.evidence || [],
+    // Each adopted engine release permits one more bounded attempt for the same evidence (as stage retries do):
+    // parked Video 1 S14 was blocked by the repeat guard after an engine defect (the media sweep) re-deleted the
+    // same artifacts, and the release that fixed the sweep could not unblock it (2026-09-29).
+    engineTreeHash: (() => { try { return adoptedEngineRelease(root)?.engineTreeHash || null; } catch { return null; } })(),
   });
 }
 
