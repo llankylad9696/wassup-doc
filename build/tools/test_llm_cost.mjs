@@ -73,7 +73,7 @@ console.log("LLM COST TELEMETRY");
 
 check("media review uses Gemma bulk, Lite schema repair, and bounded strong finalists", () => {
   const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
-  assert.equal(routing.tasks?.["media-review"]?.model, "gemma-4-31b-it");
+  assert.equal(routing.tasks?.["media-review"]?.model, "gemini-3.5-flash-lite", "image-heavy strip review is TPM-bound: Flash Lite 250K TPM/key leads; Gemma (16K TPM) is fallback");
   assert.equal(routing.tasks?.["media-review-structured"]?.model, "gemini-3.5-flash-lite");
   assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.5-flash-lite", "user quota routing: Flash Lite (500 RPD/key) leads strong review; 20-RPD Flash is last fallback only");
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresVision, true);
