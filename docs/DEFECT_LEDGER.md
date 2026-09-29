@@ -41,6 +41,7 @@ Read this ledger before launching a channel or episode. Each row records a live 
 | 2026-09-28 | Supervisor | The live autopilot watcher crashed with "stage journal lock timeout" while starting S12. | Journal lock wait was attempt-bounded (120 x 25 ms = 3 s), treated Windows delete-pending EPERM as fatal, and never recovered a dead owner lock | 60 s time-bounded wait, EPERM/EACCES/EBUSY as contention, dead-owner lock older than 30 s recovered | engine/tests/stage_journal_lock.test.mjs |
 | 2026-09-28 | S08 | Video 1 stopped with stale-reconciliation-human-input: S08 provider preflight stale (TTL). | The staleness table had no S08 cause, so preflight expiry fell to the class-c default | S08 provider-preflight-refresh cause (class a, rebuild-safe, media:preflight:s08) | test_staleness_reconciliation.mjs asserts the live message classifies as class a |
 
+| 2026-09-29 | supervisor / stage journal | Stage completion and failure writes timed out behind a long-held journal lock, so finished S14 work was recorded as failed. | Journal critical section included status rendering and bulky input-revision fingerprints; terminal writes had no durable contention handoff. | No commit recorded (W161) | engine/tests/stage_journal_lock.test.mjs, build/tools/test_architecture_regressions.mjs |
 The end-to-end fixture suite exercises S01–S30 with provider egress disabled for an itemless documentary and a ranked-list channel. It complements targeted regressions; a green fixture is not proof of a complete real production episode.
 # Defect ledger
 

@@ -131,6 +131,26 @@ function acquireRuntimeSyncLock(root) {
   };
 }
 
+function readLiveStageOwners(journalFile) {
+  let journal;
+  try { journal = JSON.parse(fs.readFileSync(journalFile, "utf8")); }
+  catch (error) { throw new Error(`runtime sync refuses an unreadable stage journal: ${error.message}`); }
+  if (!journal || typeof journal !== "object" || Array.isArray(journal) || !Array.isArray(journal.history) || journal.active != null && (typeof journal.active !== "object" || Array.isArray(journal.active))) throw new Error("runtime sync refuses a malformed stage journal ownership record");
+  const active = new Map(Object.entries(journal.active || {}));
+  if (!journal.active) {
+    for (const row of journal.history) {
+      const event = String(row?.event || "").toLowerCase();
+      const key = row?.runId || `${row?.episode || ""}:${row?.stage || ""}`;
+      if (!key) continue;
+      if (["started", "running"].includes(event)) active.set(key, row);
+      else if (["completed", "failed", "interrupted", "parked", "aborted"].includes(event)) active.delete(key);
+    }
+  }
+  // Ownership is live only while its process is alive: a killed autopilot must not block sync forever.
+  for (const [key, row] of active) if (!ownerProcessAlive(row?.pid)) active.delete(key);
+  return active;
+}
+
 export function untrackRuntimeState(root = process.cwd()) {
   const tracked = String(git(root, ["ls-files", "-z"]).stdout).split("\0").filter(Boolean)
     .map(relative => relative.replaceAll("\\", "/"))
@@ -166,6 +186,11 @@ function restoreEntries(root, backupRoot, entries) {
 }
 
 export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} = {}) {
+  const journalFile = safeRuntimePath(root, "build/stage_journal.json");
+  if (fs.existsSync(journalFile)) {
+    const active = readLiveStageOwners(journalFile);
+    if (active.size) throw new Error(`runtime sync refuses active stage ownership: ${[...active.keys()].join(", ")}`);
+  }
   const releaseLock = acquireRuntimeSyncLock(root);
   let backupRoot = null;
   let entries = [];
@@ -185,36 +210,10 @@ export function quiesceRuntimeState(root = process.cwd(), {incomingRef = null} =
     .map(relative => relative.replaceAll("\\", "/"))
     .filter(relative => isRuntime(relative));
   const tracked = [...new Set([...trackedInIndex, ...trackedAtHead])];
-  const journalFile = safeRuntimePath(root, "build/stage_journal.json");
-  // A supervisor that was just stopped can still be finishing its own wrapper row when sync starts (2026-09-29: the
-  // release sync refused 20 s before the production-autopilot wrapper closed). Owners whose process is alive get a
-  // bounded wait; a dead owner is ignored; a stage still live after the wait refuses the sync as before.
-  const readLiveOwners = () => {
-      let journal;
-      try { journal = JSON.parse(fs.readFileSync(journalFile, "utf8")); }
-      catch (error) { throw new Error(`runtime sync refuses an unreadable stage journal: ${error.message}`); }
-      if (!journal || typeof journal !== "object" || Array.isArray(journal) || !Array.isArray(journal.history) || journal.active != null && (typeof journal.active !== "object" || Array.isArray(journal.active))) throw new Error("runtime sync refuses a malformed stage journal ownership record");
-      const active = new Map(Object.entries(journal.active || {}));
-      if (!journal.active) {
-        for (const row of journal.history) {
-          const event = String(row?.event || "").toLowerCase();
-          const key = row?.runId || `${row?.episode || ""}:${row?.stage || ""}`;
-          if (!key) continue;
-          if (["started", "running"].includes(event)) active.set(key, row);
-          else if (["completed", "failed", "interrupted", "parked", "aborted"].includes(event)) active.delete(key);
-        }
-      }
-      // Ownership is live only while its process is alive: a killed autopilot must not block sync forever.
-      for (const [key, row] of active) if (!ownerProcessAlive(row?.pid)) active.delete(key);
-    return active;
-  };
+  // Recheck after acquiring the lock. A stage may have started between the initial inspection and lock acquisition;
+  // fail immediately so its completion writer can still acquire the lock and record its terminal event.
   if (fs.existsSync(journalFile)) {
-    let active = readLiveOwners();
-    const ownerDeadline = Date.now() + 120_000;
-    while (active.size && Date.now() < ownerDeadline) {
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
-      active = readLiveOwners();
-    }
+    const active = readLiveStageOwners(journalFile);
     if (active.size) throw new Error(`runtime sync refuses active stage ownership: ${[...active.keys()].join(", ")}`);
   }
   const jobsRoot = safeRuntimePath(root, "production/jobs");

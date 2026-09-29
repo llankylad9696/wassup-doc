@@ -153,6 +153,7 @@ function testRuntimeStateUntracking() {
   fs.writeFileSync(path.join(root, "build/stage_journal.json.lock"), JSON.stringify({kind: "channel-runtime-sync", pid: process.pid}) + "\n");
   assert.throws(() => quiesceRuntimeState(root), /lock|ownership/i, "runtime sync must honor exclusive stage-journal ownership");
   fs.rmSync(path.join(root, "build/stage_journal.json.lock"), {force: true});
+  write(root, "build/stage_journal.json", JSON.stringify({schemaVersion: 1, active: {}, history: []}) + "\n");
   write(root, "production/CHANNEL_PROFILE.md", "# unreviewed channel edit\n");
   assert.throws(() => quiesceRuntimeState(root), /dirty channel-owned or engine files/, "dirty channel-owned config still blocks channel sync");
 

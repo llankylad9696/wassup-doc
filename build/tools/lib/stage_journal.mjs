@@ -14,6 +14,101 @@ const now = () => new Date().toISOString();
 // Was hardcoded as the literal 120000 in three places (renderStatus, beginStage, stageTrustworthy)
 // -- exactly the copy-drift failure mode this file's own header warns about. One constant now.
 const STALE_MS = 120000;
+const TERMINAL_LOCK_TIMEOUT_MS = 180000;
+const LOCK_WARN_MS = 2000;
+const JOURNAL_RUNTIME_DIR = ["build", "runtime", "stage_journal"];
+const heldJournalLocks = new Set();
+
+function runtimePath(root, ...parts) {
+  return path.join(root, ...JOURNAL_RUNTIME_DIR, ...parts);
+}
+
+function episodeKey(value) {
+  const normalized = String(value || "").toUpperCase();
+  return /^EP[0-9]{3,4}$/.test(normalized) ? normalized : "__GLOBAL__";
+}
+
+function revisionSidecarPath(root, episode, sha256) {
+  return runtimePath(root, "job-input-revisions", episodeKey(episode), `${sha256}.json`);
+}
+
+function receiptDir(root) {
+  return runtimePath(root, "completion-receipts");
+}
+
+function readJsonFile(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function readRevisionSidecars(root, compactRows) {
+  return (compactRows || []).map(row => {
+    if (!row.detailSidecar) return row;
+    if (!/^[a-f0-9]{64}$/.test(row.detailSha256 || "")) throw new Error("stage journal revision sidecar hash is malformed");
+    const file = revisionSidecarPath(root, row.episode, row.detailSha256);
+    if (row.detailSidecar !== path.relative(root, file).replaceAll("\\", "/")) throw new Error("stage journal revision sidecar path is malformed");
+    const bytes = fs.readFileSync(file);
+    if (crypto.createHash("sha256").update(bytes).digest("hex") !== row.detailSha256) throw new Error("stage journal revision sidecar hash mismatch");
+    const full = JSON.parse(bytes);
+    if (full.jobId !== row.jobId || full.revision !== row.revision || full.episode !== row.episode) throw new Error("stage journal revision sidecar identity mismatch");
+    return full;
+  });
+}
+
+function persistRevisionDetails(root, row) {
+  const full = redactPersistedSecrets(row, {root});
+  const bytes = `${JSON.stringify(full, null, 2)}\n`;
+  const detailSha256 = crypto.createHash("sha256").update(bytes).digest("hex");
+  const file = revisionSidecarPath(root, row.episode, detailSha256);
+  // Immutable content-addressed files need no shared lock. Publish before the journal pointer.
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(tmp, bytes, {flush: true});
+    replaceWithRetry(tmp, file);
+  }
+  const {fingerprints, ...compact} = full;
+  return {...compact, detailSha256, detailSidecar: path.relative(root, file).replaceAll("\\", "/")};
+}
+
+function loadCompletionReceipts(root) {
+  const dir = receiptDir(root);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, {withFileTypes: true})
+    .filter(entry => entry.isFile() && entry.name.endsWith(".json"))
+    .map(entry => readJsonFile(path.join(dir, entry.name)))
+    .filter(row => row && row.schemaVersion === 1 && ["completed", "failed", "interrupted", "parked", "superseded"].includes(row.event) && row.stage && row.runId && Number.isFinite(Date.parse(row.updatedAt || "")));
+}
+
+function applyCompletionReceipts(journal, receipts) {
+  for (const receipt of receipts) {
+    const existing = (journal.history || []).find(row => row.runId === receipt.runId && row.event === receipt.event) || indexedTerminalEvent(journal, receipt.episode, receipt.stage);
+    if (existing?.runId === receipt.runId && existing.event === receipt.event) continue;
+    const event = {...receipt};
+    delete event.schemaVersion;
+    journal.history ||= [];
+    journal.history.push(event);
+    indexTerminal(journal, event);
+    if (event.event === "completed" && (!journal.lastCompleted || Date.parse(event.updatedAt) >= Date.parse(journal.lastCompleted.updatedAt || ""))) journal.lastCompleted = event;
+    else if (["failed", "interrupted"].includes(event.event) && (!journal.lastFailure || Date.parse(event.updatedAt) >= Date.parse(journal.lastFailure.updatedAt || ""))) journal.lastFailure = event;
+    if (journal.active?.[event.runId]) delete journal.active[event.runId];
+  }
+  return journal;
+}
+
+function writeCompletionReceipt(root, receipt) {
+  const file = path.join(receiptDir(root), `${receipt.runId}.json`);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  if (fs.existsSync(file)) return file;
+  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(redactPersistedSecrets(receipt), null, 2)}\n`);
+  replaceWithRetry(tmp, file);
+  return file;
+}
 
 // 2026-07-17: an "active" stage record used to be judged stale purely by a 2-minute heartbeat
 // timeout, even when its recorded pid had already exited (e.g. a tool call was forcibly
@@ -153,12 +248,13 @@ function replaceWithRetry(tmp,file) { renameWithRetry(tmp,file,{attempts:5,baseD
 /** Open the stage-journal lock file exclusively, waiting (bounded) for live owners. Shared by journal mutation and
  *  channel runtime sync so both wait the same way (the sync failed instantly on a millisecond journal write three
  *  times on 2026-09-28). */
-export function openStageJournalLock(lock,{timeoutMs=60000,timeoutMessage="stage journal lock timeout"}={}) {
+export function openStageJournalLock(lock,{timeoutMs=60000,timeoutMessage="stage journal lock timeout",baseDelayMs=25,maxDelayMs=250}={}) {
   let fd=null;
   // Time-bounded (was 120 x 25 ms = 3 s, which crashed the live watcher under heartbeat/stage contention,
   // 2026-09-28). Windows delete-pending locks raise EPERM/EACCES/EBUSY: contention, not failure. A lock whose
   // owner pid is dead and that is older than 30 s is recovered.
   const deadline=Date.now()+timeoutMs;
+  let delayMs = Math.max(1, Number(baseDelayMs) || 25);
   while (Date.now()<deadline) {
     try { fd=fs.openSync(lock,"wx"); break; }
     catch (error) {
@@ -170,33 +266,76 @@ export function openStageJournalLock(lock,{timeoutMs=60000,timeoutMessage="stage
           if (!alive && age>30000) { fs.rmSync(lock,{force:true}); continue; }
         } catch {}
       }
-      sleep(25);
+      sleep(Math.min(delayMs, Math.max(1, deadline - Date.now())));
+      delayMs = Math.min(Math.max(delayMs * 2, delayMs + 1), Math.max(delayMs, Number(maxDelayMs) || 250));
     }
   }
   if (fd == null) throw new Error(timeoutMessage);
   return fd;
 }
-export function mutateStageJournal(root,fn) { return mutate(root,fn); }
+export function mutateStageJournal(root,fn,options={}) { return mutate(root,fn,options); }
+function recordLockHold(root, holdMs, operation) {
+  const row = {schemaVersion: 1, operation, holdMs, recordedAt: now(), pid: process.pid};
+  try {
+    const file = runtimePath(root, "lock-holds.jsonl");
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.appendFileSync(file, `${JSON.stringify(row)}\n`);
+  } catch {}
+  if (holdMs > LOCK_WARN_MS) console.warn(`stage journal lock held ${holdMs} ms during ${operation}`);
+}
+
 function mutate(root,fn,{lockTimeoutMs=60000}={}) {
   const build=path.join(root,"build"),file=path.join(build,"stage_journal.json"),lock=`${file}.lock`;
+  const lockKey = path.resolve(lock).toLowerCase();
+  if (heldJournalLocks.has(lockKey)) throw new Error("stage journal mutation is not re-entrant");
   fs.mkdirSync(build,{recursive:true});
+  let snapshot;
+  try { snapshot = readJsonFile(file) || initial(root); }
+  catch (error) { throw new Error(`stage journal is corrupt; recover it from evidence before continuing: ${error.message}`); }
+  // Episode arbitration repeatedly parses large job manifests; do it before taking the journal lock.
+  const episode = journalEpisodeAuthority(root, snapshot.episode || "");
+  const revisions = new Map();
+  for (const row of snapshot.jobInputRevisions || []) {
+    if (Object.hasOwn(row, "fingerprints")) revisions.set(JSON.stringify(row), persistRevisionDetails(root, row));
+  }
+  const receipts = loadCompletionReceipts(root);
   const fd=openStageJournalLock(lock,{timeoutMs:lockTimeoutMs});
+  heldJournalLocks.add(lockKey);
+  const acquiredAt = Date.now();
+  let result = null;
   try {
     fs.writeSync(fd, JSON.stringify({kind:"stage-journal",pid:process.pid,acquiredAt:new Date().toISOString()}));
     fs.fsyncSync(fd);
-    let journal=initial(root);
+    let journal=fs.existsSync(file) ? null : snapshot;
     if(fs.existsSync(file)){try { journal=JSON.parse(fs.readFileSync(file,"utf8")); } catch(error) { throw new Error(`stage journal is corrupt; recover it from evidence before continuing: ${error.message}`); }}
     if(!journal||journal.schemaVersion!==1||typeof journal.active!=="object"||!Array.isArray(journal.history)||journal.terminalIndex!=null&&(typeof journal.terminalIndex!=="object"||Array.isArray(journal.terminalIndex)))throw new Error("stage journal has an unsupported shape; refusing to erase handoff history");
+    if (Array.isArray(journal.jobInputRevisions)) journal.jobInputRevisions = journal.jobInputRevisions.map(row => Object.hasOwn(row, "fingerprints") ? revisions.get(JSON.stringify(row)) || persistRevisionDetails(root, row) : row);
+    applyCompletionReceipts(journal, receipts);
     // Keep the small global journal history for diagnostics. Complete per-episode run timings
     // live in stage_timing/<episode>.jsonl and are not evicted by unrelated heartbeats or runs.
     backfillTerminalIndex(journal);
     journal=fn(journal) || journal;
-    journal.updatedAt=now(); journal.episode=journalEpisodeAuthority(root,journal.episode || "");
+    journal.updatedAt=now(); journal.episode=journal.episode === snapshot.episode ? episode : journalEpisodeAuthority(root, journal.episode || "");
     journal.history=(journal.history || []).slice(-499);
     const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,`${JSON.stringify(redactPersistedSecrets(journal),null,2)}\n`); replaceWithRetry(tmp,file);
-    renderStatus(root,journal);
-    return journal;
-  } finally { try { fs.closeSync(fd); } catch {} fs.rmSync(lock,{force:true}); }
+    result = journal;
+  } finally {
+    try { fs.closeSync(fd); } catch {}
+    try { fs.rmSync(lock,{force:true}); } finally { heldJournalLocks.delete(lockKey); }
+    recordLockHold(root, Date.now() - acquiredAt, "mutate");
+  }
+  if (result) {
+    try { renderStatus(root,result); }
+    catch (error) { console.warn(`stage journal status projection deferred: ${redact(error.message)}`); }
+  }
+  if (result) {
+    for (const receipt of loadCompletionReceipts(root)) {
+      if (result.history?.some(row => row.runId === receipt.runId && row.event === receipt.event)) {
+        try { fs.rmSync(path.join(receiptDir(root), `${receipt.runId}.json`), {force: true}); } catch {}
+      }
+    }
+  }
+  return result;
 }
 
 /**
@@ -243,12 +382,14 @@ export function recordAutoReconciled(root=process.cwd(), {
 
 export function recordJobInputRevision(root=process.cwd(), {episode, jobId, revision, from, to, reason, at = now(), invalidatedStages = [], fingerprints = {}} = {}) {
   if (!jobId || !Number.isSafeInteger(revision) || revision < 1 || !reason || !Number.isFinite(Date.parse(at))) throw new Error("job input revision journal event is malformed");
-  return mutate(root, journal => {
+  const normalizedEpisode = String(episode).toUpperCase();
+  const event = {event: "input-revision", stage: "__JOB_REVISION__", episode: normalizedEpisode, jobId, revision, from, to, reason, at, invalidatedStages: [...invalidatedStages], fingerprints, updatedAt: at};
+  const compact = persistRevisionDetails(root, event);
+  const result = mutate(root, journal => {
     journal.jobInputRevisions ||= [];
-    const existing = journal.jobInputRevisions.find(row => row.jobId === jobId && row.episode === String(episode).toUpperCase() && row.revision === revision);
+    const existing = journal.jobInputRevisions.find(row => row.jobId === jobId && row.episode === normalizedEpisode && row.revision === revision);
     if (existing) return journal;
-    const event = {event: "input-revision", stage: "__JOB_REVISION__", episode: String(episode).toUpperCase(), jobId, revision, from, to, reason, at, invalidatedStages: [...invalidatedStages], fingerprints, updatedAt: at};
-    journal.jobInputRevisions.push(event);
+    journal.jobInputRevisions.push(compact);
     journal.jobInputRevisions = journal.jobInputRevisions.slice(-100);
     for (const stage of invalidatedStages) {
       const identity = stage.stageRunnerName || stage.name || stage.id;
@@ -258,6 +399,7 @@ export function recordJobInputRevision(root=process.cwd(), {episode, jobId, revi
     }
     return journal;
   });
+  return result;
 }
 
 export function recordHistorySourcingInvalidation(root=process.cwd(), {episode, jobId, receiptPath, receiptSha256, recordedAt, invalidatedStages=[]}={}) {
@@ -292,7 +434,7 @@ export function recordHistorySourcingInvalidation(root=process.cwd(), {episode, 
   });
 }
 
-export function beginStage(stage,{root=process.cwd(),episode="",next="",command=process.argv.slice(1),details={}}={}) {
+export function beginStage(stage,{root=process.cwd(),episode="",next="",command=process.argv.slice(1),details={},terminalLockTimeoutMs=TERMINAL_LOCK_TIMEOUT_MS}={}) {
   if (!stage || String(stage).trim().length < 2) throw new Error("stage name required");
   const runId=crypto.randomUUID();
   const timingStage=String(details?.timingStageId || stage), timingTool=String(details?.timingTool || stage), closedTimingRuns=[];
@@ -332,9 +474,11 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
   for (const closed of closedTimingRuns) recordStageRunTerminal(root,{episode:closed.active.episode,stage:closed.active.details?.timingStageId || closed.active.stage,tool:closed.active.details?.timingTool || closed.active.stage,runId:closed.active.runId,startedAt:closed.active.startedAt,endedAt:closed.endedAt,status:closed.status,cause:closed.cause});
   recordStageRunStart(root,{episode:base.episode,stage:timingStage,tool:timingTool,runId,startedAt:base.startedAt});
   let finished=false;
-  const update=(status,payload={}, {recordHistory=true,lockTimeoutMs=60000}={})=>{
+  const update=(status,payload={}, {recordHistory=true,lockTimeoutMs=["completed","failed","interrupted","parked","superseded"].includes(status) ? terminalLockTimeoutMs : 60000}={})=>{
     let timingTerminal=null;
-    const journal=mutate(root,journal=>{
+    let journal;
+    try {
+      journal=mutate(root,journal=>{
       const current=journal.active?.[runId] || base;
       const event={...current,...payload,status,updatedAt:now()};
       if (recordHistory) {
@@ -348,7 +492,19 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       else journal.active[runId]=event;
       if (recordHistory && ["completed","failed","interrupted","parked","superseded"].includes(status)) timingTerminal={episode:event.episode,stage:event.details?.timingStageId || event.stage,tool:event.details?.timingTool || event.stage,runId:event.runId,startedAt:event.startedAt,endedAt:event.updatedAt,status,cause:payload.cause || (status === "failed" ? "stage-failed" : status === "interrupted" ? "stage-interrupted" : status === "parked" ? "human-review-required" : "stage-superseded")};
       return journal;
-    },{lockTimeoutMs});
+      },{lockTimeoutMs});
+    } catch (error) {
+      const terminal = recordHistory && ["completed","failed","interrupted","parked","superseded"].includes(status);
+      if (!terminal || !/lock timeout/.test(String(error?.message || error))) throw error;
+      const event={...base,...payload,status,updatedAt:now()};
+      if (status === "completed") event.completedAt=event.updatedAt;
+      else if (["failed","interrupted"].includes(status)) event.failedAt=event.updatedAt;
+      const receipt={schemaVersion:1,...event,event:status};
+      writeCompletionReceipt(root, receipt);
+      journal=readStageJournal(root);
+      timingTerminal={episode:event.episode,stage:event.details?.timingStageId || event.stage,tool:event.details?.timingTool || event.stage,runId:event.runId,startedAt:event.startedAt,endedAt:event.updatedAt,status,cause:payload.cause || (status === "failed" ? "stage-failed" : status === "interrupted" ? "stage-interrupted" : status === "parked" ? "human-review-required" : "stage-superseded")};
+      console.warn(`stage journal lock contention persisted ${status} receipt for ${runId}`);
+    }
     if (timingTerminal) recordStageRunTerminal(root,timingTerminal);
     return journal;
   };
@@ -409,7 +565,10 @@ export const TERMINAL_RESET_STAGE = "accepted-final-reset";
 
 export function readStageJournal(root=process.cwd()) {
   const file=path.join(root,"build","stage_journal.json");
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,"utf8")) : initial(root);
+  const journal = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,"utf8")) : initial(root);
+  if (Array.isArray(journal.jobInputRevisions)) journal.jobInputRevisions = readRevisionSidecars(root, journal.jobInputRevisions);
+  applyCompletionReceipts(journal, loadCompletionReceipts(root));
+  return journal;
 }
 
 // stageTrustworthy (2026-08-02): renderStatus()'s STALE/INTERRUPTED label was, until now, only
