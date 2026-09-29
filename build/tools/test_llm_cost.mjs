@@ -75,7 +75,7 @@ check("media review uses Gemma bulk, Lite schema repair, and bounded strong fina
   const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
   assert.equal(routing.tasks?.["media-review"]?.model, "gemma-4-31b-it");
   assert.equal(routing.tasks?.["media-review-structured"]?.model, "gemini-3.5-flash-lite");
-  assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.8-flash");
+  assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.5-flash-lite", "user quota routing: Flash Lite (500 RPD/key) leads strong review; 20-RPD Flash is last fallback only");
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresVision, true);
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresAudio, true);
   const required = {required: ["verifiedContent", "scorecard", "reason"]};
