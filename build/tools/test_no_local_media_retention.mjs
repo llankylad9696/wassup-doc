@@ -127,7 +127,12 @@ try {
 
   // A terminal job that crashed before S30 still gets the same idempotent purge in stale-state sweep.
   write(".git/HEAD", "ref: refs/heads/fixture\n");
-  write("production/jobs/job-terminal/job.json", JSON.stringify({episode: terminalEp, state: {status: "failed-nonretryable"}}));
+  // A freshly parked failed-nonretryable job is reopenable: its media must survive the sweep (Video 1 S14, 2026-09-29).
+  write("production/jobs/job-terminal/job.json", JSON.stringify({episode: terminalEp, state: {status: "failed-nonretryable", updatedAt: new Date().toISOString()}}));
+  write(`assets/history/_review/strips/${terminalEp}-parked.jpg`, bytes);
+  runStaleStateSweep({root, deep: false, phase: "fixture-parked"});
+  assert(fs.existsSync(path.join(root, `assets/history/_review/strips/${terminalEp}-parked.jpg`)), "a parked (reopenable) failed job keeps its review artifacts");
+  write("production/jobs/job-terminal/job.json", JSON.stringify({episode: terminalEp, state: {status: "failed-nonretryable", updatedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString()}}));
   write(`videos/${terminalEp}/chapters/ch1/render.mp4`, bytes);
   write(`videos/${terminalEp}/${terminalEp}_FINAL.mov`, "terminal final");
   const sweep = runStaleStateSweep({root, deep: false, phase: "fixture"});

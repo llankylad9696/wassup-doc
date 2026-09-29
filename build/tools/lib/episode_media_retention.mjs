@@ -182,12 +182,18 @@ export function purgeEpisodeMedia({root = process.cwd(), episode} = {}) {
 }
 
 /** Terminal/closed-job sweep hook. It acts only on episodes named by terminal job evidence or S30. */
+export const ABANDONED_FAILED_JOB_MS = 7 * 24 * 60 * 60 * 1000;
 export function purgeTerminalEpisodeMedia({root = process.cwd()} = {}) {
   const base = path.resolve(root), episodes = new Set(), jobsRoot = path.join(base, "production", "jobs");
   if (fs.existsSync(jobsRoot)) for (const entry of fs.readdirSync(jobsRoot, {withFileTypes: true})) {
     if (!entry.isDirectory()) continue;
     const job = readJson(base, `production/jobs/${entry.name}/job.json`), status = String(job?.state?.status || "").toLowerCase();
-    if (["completed", "failed-nonretryable", "closed"].includes(status) && /^EP\d{3}$/i.test(job?.episode || "")) episodes.add(String(job.episode).toUpperCase());
+    // failed-nonretryable is routinely reopened when a fix is adopted; purging it deleted Video 1's 619 S14 review
+    // artifacts on every ship/watcher sweep while it was parked (2026-09-29). Only an abandoned one (no update for
+    // ABANDONED_FAILED_JOB_MS) is terminal.
+    const updatedMs = Date.parse(job?.state?.updatedAt || job?.state?.failure?.recordedAt || "");
+    const abandoned = status === "failed-nonretryable" && Number.isFinite(updatedMs) && Date.now() - updatedMs > ABANDONED_FAILED_JOB_MS;
+    if ((["completed", "closed"].includes(status) || abandoned) && /^EP\d{3}$/i.test(job?.episode || "")) episodes.add(String(job.episode).toUpperCase());
   }
   if (fs.existsSync(path.join(base, "production", "completed"))) for (const entry of fs.readdirSync(path.join(base, "production", "completed"), {withFileTypes: true})) {
     if (!entry.isDirectory()) continue;
