@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,s15CandidateReviewTransmissionEligibility,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceReplenishmentContinuationEligibility,targetedSourceReviewContinuationEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat,workflowOrderClaimFailureEligibility} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,s15CandidateReviewTransmissionEligibility,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceReplenishmentContinuationEligibility,targetedSourceReviewContinuationEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat,workflowOrderClaimFailureEligibility,workflowRetryCauseForStage} from "./lib/autopilot_supervisor.mjs";
 import {reconcileCandidateOutcomeBinding} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
@@ -928,7 +928,7 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
 // A semantic-quality gap requests one bounded S12->S13->S14 widening cycle.  Foreign, stale,
 // unchanged, and already-completed batch hints are inert so a failed review cannot create a loop.
 {
-  const recoveryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"quality-gap-recovery-")), gapPath="assets/history/_review/shortlist_gaps.json", stage={persistentSupervisor:{qualityGapRecovery:{stageIds:["S12","S13","S14"],gapFile:gapPath}}}, batchHash="batch-quality", candidates={schemaVersion:2,episode:"EP742",batchHash,items:{beat_one:{candidates:[{id:"library:fixture-source"}]}}};
+  const recoveryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"quality-gap-recovery-")), gapPath="assets/history/_review/shortlist_gaps.json", stage={persistentSupervisor:{qualityGapRecovery:{stageIds:["S12","S13","S14"],gapFile:gapPath}}}, batchHash="batch-quality", candidates={schemaVersion:2,episode:"EP742",batchHash,items:{beat_one:{candidates:[{id:"library:fixture-source",reviewEvidence:{batchHash,candidateId:"library:fixture-source",artifactSha256:"a".repeat(64)}}]}}};
   const put=(relative,value)=>{const file=path.join(recoveryRoot,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(value));};
   put("assets/history/_review/candidates.json",candidates);
   put(gapPath,{episode:"EP742",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic floor"}]});
@@ -937,10 +937,14 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   assert.deepEqual(eligible.stageIds,["S12","S13","S14"],"current quality gaps select the exact bounded widening route");
   assert.equal(eligible.cycleCount,1,"the first quality widening cycle records an episode-level count");
   assert.equal(eligible.gaps.length,1,"quality-gap recovery keeps only current review-quality names");
-assert.equal(eligible.gapCount,1,"quality-gap recovery records the current unresolved frontier size");
-assert.deepEqual(eligible.minResolvedGapsPerPass,2,"quality-gap recovery carries the minimum meaningful reduction threshold");
+  assert.equal(eligible.gapCount,1,"quality-gap recovery records the current unresolved frontier size");
+  assert.deepEqual(eligible.minResolvedGapsPerPass,2,"quality-gap recovery carries the minimum meaningful reduction threshold");
+  put(gapPath,{episode:"EP742",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic floor"}]});
+  put("assets/history/_review/candidates.json",{...candidates,items:{beat_one:{candidates:[{id:"library:unreviewed",reviewSkipped:{reason:"not-reviewed"}}]}}});
+  assert.equal(qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP742",stage,beforeSha256:"old"}),null,"an unreviewed semantic gap cannot open S12 widening");
+  put("assets/history/_review/candidates.json",candidates);
   put(gapPath,{episode:"EP742",batchHash:"batch-quality-next",gaps:[{name:"beat_one",source:"review-quality",reason:"semantic floor"}]});
-  put("assets/history/_review/candidates.json",{...candidates,batchHash:"batch-quality-next"});
+  put("assets/history/_review/candidates.json",{...candidates,batchHash:"batch-quality-next",items:{beat_one:{candidates:[{id:"library:fixture-source",reviewEvidence:{batchHash:"batch-quality-next",candidateId:"library:fixture-source",artifactSha256:"a".repeat(64)}}]}}});
   const measured=qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP742",stage,beforeSha256:"old",alreadyRecovered:{batchHash,cycleCount:1,gapCount:1,completedStageIds:["S12","S13","S14"]}});
   assert.equal(measured.previousYield.resolved,0,"quality-gap recovery measures a zero-yield widening cycle");
   assert.equal(measured.previousYield.lowYield,true,"a zero-reduction widening cycle is low yield");
@@ -952,11 +956,22 @@ assert.deepEqual(eligible.minResolvedGapsPerPass,2,"quality-gap recovery carries
   put(gapPath,{episode:"EP999",batchHash,gaps:[{name:"beat_one",source:"review-quality"}]});
   assert.equal(qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP742",stage,beforeSha256:"old"}),null,"foreign quality gaps are inert");
   put(gapPath,{episode:"EP742",batchHash:"batch-quality-next",gaps:[{name:"beat_one",source:"review-quality",reason:"still infeasible"}]});
-  put("assets/history/_review/candidates.json",{...candidates,batchHash:"batch-quality-next"});
+  put("assets/history/_review/candidates.json",{...candidates,batchHash:"batch-quality-next",items:{beat_one:{candidates:[{id:"library:fixture-source",reviewEvidence:{batchHash:"batch-quality-next",candidateId:"library:fixture-source",artifactSha256:"a".repeat(64)}}]}}});
   const exhausted=qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP742",stage,beforeSha256:"old",alreadyRecovered:{batchHash:"previous-batch",cycleCount:2,completedStageIds:["S12","S13","S14"]}});
   assert.equal(exhausted.exhausted,true,"a new batch after the episode widening budget is exhausted cannot start another provider-search loop");
   assert.equal(exhausted.maxEpisodeWideningCycles,1,"fixture map defaults to a one-cycle budget when no override is declared");
   fs.rmSync(recoveryRoot,{recursive:true,force:true});
+}
+// A terminalized S15 workflow order must be superseded from the durable review marker.
+// These causes are distinct from generic stage retries and preserve the exact bounded
+// transport/quality frontier across a supervisor restart.
+{
+  const qualityCause = workflowRetryCauseForStage({episode:"EP742",state:{status:"claimed",qualityGapRecovery:{batchHash:"b".repeat(64),cycleCount:1,completedStageIds:["S12","S13","S14"],completedAt:"2026-09-29T08:00:00.000Z"}}},{id:"S15"});
+  assert.equal(qualityCause.kind,"s15-quality-gap-recovery","completed S12-S14 quality recovery mints a fresh S15 workflow generation");
+  assert.match(qualityCause.id,/^[a-f0-9]{64}$/,"quality recovery cause is hash-bound");
+  const transportCause = workflowRetryCauseForStage({episode:"EP742",state:{status:"claimed",deferredWorker:{status:"deferred-rate-limit",transportBatchHash:"c".repeat(64),frontierSha256:"d".repeat(64),transportRetryNames:["beat_one"],recordedAt:"2026-09-29T08:01:00.000Z"}}},{id:"S15"});
+  assert.equal(transportCause.kind,"s15-transport-frontier","transport defer mints a fresh S15 workflow generation");
+  assert.equal(transportCause.details.batchHash,"c".repeat(64),"transport continuation remains bound to its batch");
 }
 // Cumulative yield controller: a one-gap shrink backed only by cached rows or failed transports
 // is not productive; a successful fresh provider judgment is productive even before the graph fully

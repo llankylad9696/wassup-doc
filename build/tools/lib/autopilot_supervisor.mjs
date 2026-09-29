@@ -977,8 +977,24 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     if (!candidates.items || typeof candidates.items !== "object") return null;
     const gapRows = (Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : [])
       .filter(gap => gap && gap.source === "review-quality" && typeof gap.name === "string" && candidates.items[gap.name])
-      .map(gap => ({name: gap.name, source: "review-quality", reason: String(gap.reason || ""), classification: classifyReviewGap({gap, record: {...candidates.items[gap.name], name: gap.name}})}))
-      .filter(gap => gap.classification?.kind !== "provider-deferred")
+      .map(gap => {
+        const record = {...candidates.items[gap.name], name: gap.name};
+        const classification = classifyReviewGap({gap, record});
+        // A semantic widening pass is justified only after the reviewer inspected at
+        // least one current candidate and rejected it. A shortlist row with no bound
+        // review artifact is an incomplete review, so keep it out of S12 widening and
+        // let the typed review/transport boundary handle it.
+        const candidateRows = Array.isArray(record.candidates) ? record.candidates : [];
+        const hasReviewMetadata = candidateRows.some(candidate => candidate && (candidate.reviewEvidence !== undefined || candidate.reviewSkipped !== undefined));
+        const reviewedCandidateCount = candidateRows.filter(candidate =>
+          candidate?.reviewEvidence?.batchHash === candidates.batchHash &&
+          candidate?.reviewEvidence?.candidateId === candidate?.id &&
+          typeof candidate?.reviewEvidence?.artifactSha256 === "string" && candidate.reviewEvidence.artifactSha256.length > 0,
+        ).length;
+        return {name: gap.name, source: "review-quality", reason: String(gap.reason || ""), classification, reviewedCandidateCount, hasReviewMetadata};
+      })
+      .filter(gap => gap.classification?.kind !== "provider-deferred" &&
+        !(gap.classification?.kind === "semantic-gap" && gap.hasReviewMetadata && gap.reviewedCandidateCount < 1))
       .sort((a, b) => a.name.localeCompare(b.name));
     const gaps = gapRows.map(({name, source, reason, classification}) => ({name, source, reason, classification}));
     const maxIncompleteCoverageRecoveryCycles = Math.max(0, Number(meta.maxIncompleteCoverageRecoveryCycles || 0));
@@ -2755,6 +2771,29 @@ export function workflowRetryCauseForStage(job, stage, {isSpent = null} = {}) {
     recoveryToken: terminalRecovery.recoveryToken || null,
     retryStage: stageId,
   }, terminalRecovery.attemptedAt);
+
+  // S15 review outcomes are durable producer boundaries. The review package may have
+  // written a current transport frontier or quality-gap evidence before its outer workflow
+  // order was terminalized. On the next poll those markers must mint a new workflow
+  // generation; otherwise the failed order is reused as workflow-order-not-ready.
+  if (stageId === "S15" && state.deferredWorker?.status === "deferred-rate-limit" &&
+      (state.deferredWorker.transportBatchHash || state.deferredWorker.frontierSha256 || state.deferredWorker.recordedAt)) {
+    add("s15-transport-frontier", "resume the sealed S15 transport/rate-limit frontier", {
+      batchHash: state.deferredWorker.transportBatchHash || null,
+      frontierSha256: state.deferredWorker.frontierSha256 || null,
+      retryNames: Array.isArray(state.deferredWorker.transportRetryNames) ? state.deferredWorker.transportRetryNames : [],
+      deferClass: state.deferredWorker.deferClass || null,
+    }, state.deferredWorker.recordedAt || state.updatedAt);
+  }
+  if (stageId === "S15" && state.qualityGapRecovery?.completedAt &&
+      Array.isArray(state.qualityGapRecovery?.completedStageIds) &&
+      ["S12", "S13", "S14"].every(id => state.qualityGapRecovery.completedStageIds.includes(id))) {
+    add("s15-quality-gap-recovery", "resume S15 after the bounded S12-S14 quality-gap widening cycle", {
+      batchHash: state.qualityGapRecovery.batchHash || null,
+      cycleCount: Number(state.qualityGapRecovery.cycleCount) || 0,
+      completedStageIds: state.qualityGapRecovery.completedStageIds,
+    }, state.qualityGapRecovery.completedAt);
+  }
 
   const failureMatches = matchesStage(failure.stage);
   if (disposition.class === "transient" && failure.classification !== "provider-preflight-stale" && (failureMatches || disposition.halfOpenProbe === true)) add("transient-backoff", `transient retry attempt ${Number(disposition.attempt) || 1}${disposition.halfOpenProbe ? " half-open probe" : ""}`, {
@@ -6416,7 +6455,7 @@ export class AutopilotSupervisor {
     // An outer retry cause created after failure is newer authority than an older live DAG.
     // Keep resuming when the live generation already carries that cause; otherwise let the
     // work-order ledger supersede the stale generation before publishing the new one.
-    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry", "provider-preflight-refresh", "history-sourcing-invalidation"]),
+    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry", "provider-preflight-refresh", "history-sourcing-invalidation", "s15-transport-frontier", "s15-quality-gap-recovery"]),
       supersedingStaleGeneration = retryCause && startsFreshGeneration.has(retryCause.kind) && activeStageOrders.some(order => order.inputs?.workflowRetry?.id !== retryCause.id),
       liveWorkflowOrders = supersedingStaleGeneration ? [] : activeStageOrders,
       liveGenerations = new Set(liveWorkflowOrders.map(order => JSON.stringify({retry: order.inputs?.workflowRetry || null, recoveryToken: order.inputs?.recoveryToken || null})));
