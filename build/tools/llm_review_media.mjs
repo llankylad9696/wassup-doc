@@ -28,7 +28,7 @@ import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/file
 verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
-import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { classifyPreDispatchFailure, configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, isPreDispatchFailure, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./lib/s15_provider_dispatch_boundary.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
@@ -817,7 +817,7 @@ const isNetworkTransportFailure = (value) => {
 
 const transportClassFor = (value) => isRateLimitFailure(value)
   ? "rate-limit"
-  : (isNetworkTransportFailure(value) ? "network-transport" : null);
+  : (isPreDispatchFailure(value) ? "pre-dispatch" : (isNetworkTransportFailure(value) ? "network-transport" : null));
 
 const markTransportRetry = (name, value) => {
   const classification = transportClassFor(value);
@@ -2080,6 +2080,8 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
     fallback: attempted.fallback,
     errorClass: attempted.errorClass,
     retryable: attempted.retryable,
+    completionStatus: attempted.lastResult?.completionStatus || null,
+    preDispatch: isPreDispatchFailure(attempted.lastResult),
     // Preserve the adapter's typed reason through beat aggregation.  Without this field a
     // scope/route/quota failure became an opaque provider-deferred row, making a bounded repair
     // impossible to diagnose and inviting an unnecessary replay.
@@ -2448,10 +2450,12 @@ function failedBeat({name, record, results, context, costUsd}) {
     const transportResults = results.filter((result) => Boolean(transportClassFor(result) || result?.rateLimitBlocked === true));
     const transportFailure = results.length > 0 && transportResults.length === results.length;
     const transportClasses = new Set(transportResults.map((result) => transportClassFor(result)).filter(Boolean));
-    const transportClass = transportClasses.has("rate-limit") && transportClasses.has("network-transport")
+    const transportClass = transportClasses.size > 1
       ? "mixed-provider"
       : ([...transportClasses][0] || null);
-    return { ...state, ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, rateLimitBlocked, transportFailure, transportClass };
+    const preDispatchCount = results.filter(isPreDispatchFailure).length;
+    const preDispatch = results.length > 0 && preDispatchCount === results.length;
+    return { ...state, ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, completionStatus: first?.completionStatus || null, preDispatch, preDispatchPending: preDispatchCount > 0, rateLimitBlocked, transportFailure, transportClass };
 }
 
 // Diagnostic wrapper only: keep per-allocation timing and work counters separate from the
@@ -2722,8 +2726,8 @@ const flush = () => {
 // spend the same provider call again.  Persist only the canonical verifier-exclusion projection;
 // preserve the raw ledger verdict and every unrelated selection/assignment field, and use a
 // compare-and-swap on selections.json so a concurrent owner cannot be silently overwritten.
-const persistResourcingGaps = (failures = [], extraGaps = []) => {
-  const semanticGap = (gap) => !["provider_deferred", "transport_deferred", "rate_limit_deferred"].includes(String(gap?.classification || ""));
+const persistResourcingGaps = (failures = [], extraGaps = [], {clearReviewQualityNames = null} = {}) => {
+  const semanticGap = (gap) => !["provider_deferred", "transport_deferred", "rate_limit_deferred", "provider_unavailable"].includes(String(gap?.classification || ""));
   const gaps = [
     ...failures
       .filter((failure) => failure?.needsResourcing && failure?.name)
@@ -2731,7 +2735,7 @@ const persistResourcingGaps = (failures = [], extraGaps = []) => {
         name: failure.name,
         source: "review-quality",
         reason: String(failure.error || "review quality gap"),
-        classification: failure.classification || null,
+        classification: failure.classification || classifyPreDispatchFailure(failure) || null,
       })).filter(semanticGap),
     ...extraGaps
       .filter((gap) => gap?.name)
@@ -2742,7 +2746,7 @@ const persistResourcingGaps = (failures = [], extraGaps = []) => {
         classification: gap.classification || null,
       })).filter(semanticGap),
   ];
-  if (!gaps.length) return;
+  if (!gaps.length && !Array.isArray(clearReviewQualityNames)) return;
   const gapsFile = path.join(REVIEW_DIR, "shortlist_gaps.json");
   let existing = null;
   try { existing = readSharedJson(gapsFile); } catch { /* start a current-batch hint */ }
@@ -2753,7 +2757,8 @@ const persistResourcingGaps = (failures = [], extraGaps = []) => {
   // resolved name here makes the supervisor widen the same batch again on the next retry, even
   // after S14 has materialized the missing artifact or a later verdict has cleared the beat. Keep
   // unrelated gap sources intact, but replace this run's review-quality view exactly.
-  const preserved = (current.gaps || []).filter((gap) => gap?.source !== "review-quality");
+  const clearNames = Array.isArray(clearReviewQualityNames) ? new Set(clearReviewQualityNames.map(String)) : null;
+  const preserved = (current.gaps || []).filter((gap) => gap?.source !== "review-quality" || (clearNames && !clearNames.has(String(gap?.name || ""))));
   const byName = new Map(gaps.map((gap) => [gap.name, gap]));
   const nextGaps = [...preserved, ...byName.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   fs.writeFileSync(gapsFile, `${JSON.stringify({
@@ -2763,7 +2768,7 @@ const persistResourcingGaps = (failures = [], extraGaps = []) => {
     generatedAt: new Date().toISOString(),
     gaps: nextGaps,
   }, null, 2)}\n`);
-  console.error(`llm_review_media: recorded ${gaps.length} current review-quality gap(s); stale resolved gaps were removed, and the next history:candidates run will widen only the remaining beats.`);
+  console.error(`llm_review_media: recorded ${gaps.length} current review-quality gap(s); resolved/refused rows in the current review scope were removed, and the next history:candidates run will widen only the remaining beats.`);
 };
 
 // Transport/rate-limit recovery is a separate frontier from semantic widening. Persist only the
@@ -2779,9 +2784,9 @@ const persistTransportRetry = () => {
     return null;
   }
   const classes = new Set(rows.map(row => row.classification));
-  const deferClass = classes.has("rate-limit") && classes.has("network-transport")
+  const deferClass = classes.size > 1
     ? "mixed-provider"
-    : (classes.has("rate-limit") ? "rate-limit" : "network-transport");
+    : ([...classes][0] || "network-transport");
   const marker = {
     schemaVersion: 1,
     mode: "transport",
@@ -3499,6 +3504,8 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     const failureByName = new Map(failures.filter(f => f?.name).map(f => [f.name, f]));
     const classifyUnresolved = (name) => {
       const failure = failureByName.get(name), text = `${failure?.error || ""} ${failure?.fallback || ""}`;
+      const preDispatch = classifyPreDispatchFailure(failure);
+      if (preDispatch) return preDispatch;
       if (failure?.rateLimitBlocked || failure?.errorClass === "rate-limit" || failure?.errorClass === "rate-limit-predicted" || /\b429\b|rate[ -]?limit|quota.?exhaust/i.test(text)) return "provider_deferred";
       if (isNetworkTransportFailure(failure)) return "transport_deferred";
       if (failure?.needsResourcing) return "semantic_exhausted";
@@ -3547,7 +3554,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       name,
       reason: selectionDoc.assignmentState.unresolvedDetails[name]?.detail || "no final assignment was proven for this allocation",
       classification: selectionDoc.assignmentState.unresolvedDetails[name]?.reason || "review_not_completed",
-    })));
+    })), {clearReviewQualityNames: names});
     // A graph can add deterministic needs-resourcing rows after the actual
     // provider calls have failed.  Those synthetic rows do not carry the
     // transport classification, so relying only on `rateLimitBlocked` from
@@ -3579,21 +3586,27 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       failures.every((f) => !f.results?.length) &&
       failures.every((f) => ["network", "provider-unavailable", "provider-error", "http-502", "http-503", "http-504"].includes(String(f?.errorClass || "").toLowerCase()) ||
         /fetch failed|timed? ?out|ECONNRESET|ENOTFOUND|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|socket hang up|aborted/i.test(`${f?.error || ""} ${f?.fallback || ""}`));
+    // Capacity, route, budget, and credential refusals are also pre-dispatch infrastructure:
+    // no provider request occurred, so the exact beats must wait on route health rather than
+    // becoming review_failed gaps that authorize S12 widening.
+    const preDispatchOnlyFailures = failures.length > 0 && failures.every((failure) => classifyPreDispatchFailure(failure) === "provider_unavailable");
     // Some provider adapters surface a typed network/rate result only on their nested attempt
     // rows, while the beat reducer carries a minimal failure object.  If the aggregate predicate
     // already proves this pass is transport/rate-only, backfill the sparse retry names before
     // exiting.  This keeps a cooldown from silently becoming a broad semantic replay on the next
     // supervisor poll, without classifying mixed semantic/provider failures as transport.
-    if (rateLimitOnlyFailures || providerTransportOnlyFailures) {
+    if (rateLimitOnlyFailures || providerTransportOnlyFailures || preDispatchOnlyFailures) {
       for (const failure of failures) {
         if (!failure?.name) continue;
-        const classification = rateLimitOnlyFailures ? "rate-limit" : "network-transport";
+        const classification = rateLimitOnlyFailures
+          ? "rate-limit"
+          : preDispatchOnlyFailures ? "pre-dispatch" : "network-transport";
         transportRetryNames.add(failure.name);
         transportRetryClasses.set(failure.name, classification);
       }
       persistTransportRetry();
     }
-    if (rateLimitOnlyFailures || quotaLockOnlyFailures || providerTransportOnlyFailures || rateLimitBlocked || geminiCapacityCooling() || transportPending) process.exit(75);
+    if (rateLimitOnlyFailures || quotaLockOnlyFailures || providerTransportOnlyFailures || preDispatchOnlyFailures || rateLimitBlocked || geminiCapacityCooling() || transportPending) process.exit(75);
     process.exit(1);
   }
 
@@ -3648,7 +3661,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // with no automatic path to more/different candidates. Merge review-time gaps in alongside
   // shortlist-time ones so the next `history:candidates` run picks up BOTH kinds automatically, no
   // human diagnosis required. Additive: never overwrites an existing gap entry for the same name.
-  persistResourcingGaps(failures);
+  persistResourcingGaps(failures, [], {clearReviewQualityNames: names});
   if (failures.length) {
     console.error(`llm_review_media: ${failures.length} item(s) did not get a review this pass -- re-run --all to retry (already-reviewed items are unaffected, this only fills gaps):`);
     for (const f of failures) console.error(`  ${f.name}: ${f.error || f.fallback}`);

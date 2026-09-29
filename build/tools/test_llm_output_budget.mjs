@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {admitOutputBudget, normalizeStructuredContract, OUTPUT_HEADROOM_RATIO, validateLlmCompletion} from "./lib/llm_limits.mjs";
+import {admitOutputBudget, classifyPreDispatchFailure, normalizeStructuredContract, OUTPUT_HEADROOM_RATIO, typedFailure, validateLlmCompletion} from "./lib/llm_limits.mjs";
+import {resolveDispatchRoute} from "./lib/llm_client.mjs";
 import {callReviewGateway} from "./lib/openai_review_gateway.mjs";
 import {executeOpenCodeWorker} from "./lib/opencode_worker_executor.mjs";
 import {runOpenRouterShadowAnalysis} from "./lib/openrouter_shadow.mjs";
@@ -24,6 +25,28 @@ assert.equal(admitOutputBudget({requestedOutputTokens: 100, providerMaxOutputTok
 assert.equal(admitOutputBudget({requestedOutputTokens: 100, providerMaxOutputTokens: 200, supportsOutputReservation: false}).ok, false, "unsupported native reservation must fail closed before dispatch");
 assert.equal(admitOutputBudget({requestedOutputTokens: 20, providerMaxOutputTokens: 27}).providerOutputTokens, 27, "reservation boundary rounds up to at least 35 percent");
 assert.equal(admitOutputBudget({requestedOutputTokens: 100}).errorClass, "output-budget-rejected", "missing provider capacity must fail closed");
+
+const geminiRoute = resolveDispatchRoute({
+  taskName: "media-review",
+  spec: {provider: "gemini", model: "gemini-3.5-flash-lite"},
+  routing: {multimodalModels: ["gemini-3.5-flash-lite"], geminiModelLimits: {"gemini-3.5-flash-lite": {maxOutputTokens: 8192}}},
+  input: {media: [{mimeType: "image/png", base64: "fixture"}]},
+});
+assert.equal(geminiRoute.ok, true);
+assert.equal(geminiRoute.route.providerMaxOutputTokens, 8192, "Gemini review capacity must come from durable routing config");
+assert.equal(geminiRoute.route.providerMaxOutputTokensSource, "routing-config");
+assert.equal(admitOutputBudget({requestedOutputTokens: 3000, providerMaxOutputTokens: geminiRoute.route.providerMaxOutputTokens}).ok, true);
+assert.equal(classifyPreDispatchFailure(typedFailure({errorClass: "output-budget-rejected", completionStatus: "rejected-before-dispatch"})), "provider_unavailable");
+assert.equal(typedFailure({errorClass: "credential-required"}).preDispatch, true, "credential refusal remains explicitly pre-dispatch");
+assert.equal(classifyPreDispatchFailure({errorClass: "credential-blocked"}), "provider_unavailable");
+assert.equal(classifyPreDispatchFailure({results: [
+  {errorClass: "output-budget-rejected", completionStatus: "rejected-before-dispatch"},
+  {errorClass: "resolved-provider-mismatch"},
+]}), "provider_unavailable");
+assert.equal(classifyPreDispatchFailure({results: [
+  {errorClass: "output-budget-rejected", completionStatus: "rejected-before-dispatch"},
+  {errorClass: "MODEL_OUTPUT_SCHEMA_INVALID"},
+]}), null, "mixed pre-dispatch and semantic failures must remain fail-closed review failures");
 
 const valid = validateLlmCompletion({response: {id: "r1", text: "answer", finishReason: "stop", usage: {completion_tokens: 4}}, budget: admitted.budget});
 assert.equal(valid.ok, true);

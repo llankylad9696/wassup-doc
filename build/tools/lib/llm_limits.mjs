@@ -51,6 +51,47 @@ export const OUTPUT_HEADROOM_RATIO = 0.35;
 export const OUTPUT_BUDGET_FAILURE = "output-budget-rejected";
 export const STRUCTURED_OUTPUT_FAILURE = "structured-output-rejected";
 
+// A refusal made before the provider boundary is infrastructure/config evidence, never a
+// semantic review result.  Keep this list shared so S15 can preserve the distinction through
+// beat aggregation and retry the exact units once the route is healthy.
+export const PRE_DISPATCH_FAILURE_CLASSES = Object.freeze(new Set([
+  OUTPUT_BUDGET_FAILURE,
+  STRUCTURED_OUTPUT_FAILURE,
+  "resolved-provider-mismatch",
+  "s15-review-scope-invalid",
+  "preflight-rejected",
+  "provider-deprecated",
+  "episode-spend-ceiling",
+  "lane-invalid",
+  "routing-policy-violation",
+  "credential-required",
+  "credential-blocked",
+  "provider-credential-missing",
+  "auth-failed",
+  "agent-space-auth-required",
+  "claude-auth-required",
+]));
+
+export function isPreDispatchFailure(value = {}) {
+  if (value?.preDispatch === true || value?.completionStatus === "rejected-before-dispatch") return true;
+  const errorClass = String(value?.errorClass || value?.code || "").trim().toLowerCase();
+  return PRE_DISPATCH_FAILURE_CLASSES.has(errorClass);
+}
+
+export function classifyPreDispatchFailure(value = {}) {
+  const rows = Array.isArray(value?.results) ? value.results : [];
+  if (value?.preDispatchPending === true) return "provider_unavailable";
+  if (rows.length) return rows.every(isPreDispatchFailure) ? "provider_unavailable" : null;
+  return isPreDispatchFailure(value) ? "provider_unavailable" : null;
+}
+
+export function isPreDispatchReviewGap(value = {}) {
+  const gapClass = String(value?.classification || "").trim().toLowerCase().replaceAll("_", "-");
+  if (["provider-unavailable", "provider-deferred", "pre-dispatch", "pre-dispatch-refused"].includes(gapClass)) return true;
+  const text = `${value?.reason || ""} ${value?.detail || ""} ${value?.error || ""}`.toLowerCase();
+  return /provider output capacity is missing or unverifiable|output[- ]budget|structured[- ]output|route(?:\s+resolution)?|credential|authentication|preflight|spend ceiling/.test(text);
+}
+
 /**
  * Stable terminal envelope shared by every provider-facing adapter.  The envelope deliberately
  * carries both `errorClass` and `code`: older callers group on errorClass while newer orchestration
@@ -104,6 +145,7 @@ export function typedFailure({
     authoritative: false,
     quarantined: true,
     completionStatus,
+    preDispatch: completionStatus === "rejected-before-dispatch" || PRE_DISPATCH_FAILURE_CLASSES.has(stable),
     available: false,
     availability,
     ...(outputBudget ? {outputBudget} : {}),

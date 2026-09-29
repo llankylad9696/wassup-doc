@@ -45,6 +45,7 @@ import {
   reviewAdmissibilityContractSha256,
   selectionProjectionSha256,
 } from "./review_contract_identity.mjs";
+import {isPreDispatchReviewGap} from "./llm_limits.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -843,7 +844,7 @@ export function classifyReviewGap({gap = {}, record = {}} = {}) {
   // heuristic text/coverage inference; otherwise an assignment conflict can be
   // mistaken for a semantic miss and trigger the wrong recovery route.
   const explicit = String(gap?.classification || "").toLowerCase().replaceAll("_", "-");
-  if (["provider-deferred", "provider-rate-limited", "rate-limit", "rate-limited"].includes(explicit)) return {kind: "provider-deferred"};
+  if (["provider-deferred", "provider-rate-limited", "rate-limit", "rate-limited"].includes(explicit) || isPreDispatchReviewGap(gap)) return {kind: "provider-deferred"};
   if (["provider-coverage-incomplete", "coverage-incomplete", "coverage-repair-required"].includes(explicit)) return {kind: "provider-coverage-incomplete", coverageErrors: [], missingAttempts: [], indeterminateAttempts: [], preserveCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)};
   if (["global-assignment-conflict", "assignment-conflict", "reuse-conflict", "assignment-or-reuse"].includes(explicit)) return {kind: "assignment-or-reuse"};
   const explicitSemantic = ["semantic-exhausted", "semantic-gap", "review-not-completed", "review-failed"].includes(explicit);
@@ -976,6 +977,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     const gapRows = (Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : [])
       .filter(gap => gap && gap.source === "review-quality" && typeof gap.name === "string" && candidates.items[gap.name])
       .map(gap => ({name: gap.name, source: "review-quality", reason: String(gap.reason || ""), classification: classifyReviewGap({gap, record: {...candidates.items[gap.name], name: gap.name}})}))
+      .filter(gap => gap.classification?.kind !== "provider-deferred")
       .sort((a, b) => a.name.localeCompare(b.name));
     const gaps = gapRows.map(({name, source, reason, classification}) => ({name, source, reason, classification}));
     const maxIncompleteCoverageRecoveryCycles = Math.max(0, Number(meta.maxIncompleteCoverageRecoveryCycles || 0));
@@ -1148,7 +1150,7 @@ export function completeQualityGapRecovery(qualityRecovery, completedStageIds = 
 // S06 author embedded 461 KB and died at ~429K tokens with "model request could not be completed" (2026-09-26).
 // Larger inputs are passed by path (requiresFileAccess) and the worker reads only what it needs.
 const INPUT_ENVELOPE_MAX_BYTES=96*1024;
-export const CONCURRENT_DIAGNOSTIC_OUTPUTS=Object.freeze(["build/doctor/**","build/STAGE_STATUS.md","build/runtime/maintenance/**","build/runtime/provider_watch/**"]);
+export const CONCURRENT_DIAGNOSTIC_OUTPUTS=Object.freeze(["build/doctor/**","build/STAGE_STATUS.md","build/runtime/maintenance/**","build/runtime/provider_watch/**","build/runtime/stage_journal/lock-holds.jsonl"]);
 const textInput=/\.(?:json|md|txt|srt|vtt|csv|ya?ml|mjs|js|ts|tsx|jsx|css|html)$/i;
 export function resolveWorkflowInputs(root,inputs,episode) {
   const profileFile=path.join(root,"build/intelligence/channel_profile.json");

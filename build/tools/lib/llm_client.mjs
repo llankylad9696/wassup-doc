@@ -76,6 +76,10 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
   const requestedCapability = String(supplied?.requestedCapability || supplied?.capability || "").trim() || null;
   const adapterContractVersion = String(supplied?.adapterContractVersion || supplied?.contract || spec.adapterContractVersion || "llm-client-v1").trim();
   const qualificationFingerprint = String(supplied?.qualificationFingerprint || "").trim() || null;
+  const declaredCapacity = provider === "gemini"
+    ? routing?.geminiModelLimits?.[model]?.maxOutputTokens
+    : routing?.providerOutputLimits?.[provider]?.[model]?.maxOutputTokens;
+  const suppliedCapacity = supplied?.providerMaxOutputTokens ?? supplied?.maxOutputTokens ?? null;
   const route = {
     schemaVersion: 1,
     taskName: String(taskName || ""),
@@ -97,9 +101,12 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
       .map(value => String(value || "").trim()).filter(Boolean))].sort(),
     allowedProviderProjectKeyBucketsDigest: String(supplied?.allowedProviderProjectKeyBucketsDigest || supplied?.allowedProviderProjectKeyBucketDigest || "").trim() || null,
     // Output capacity is an authoritative provider/model capability, not the task's logical
-    // ceiling.  Preserve it only when the sealed route or caller supplies a concrete value;
-    // runLlmTask fails closed when neither boundary can establish one.
-    providerMaxOutputTokens: supplied?.providerMaxOutputTokens ?? supplied?.maxOutputTokens ?? null,
+    // ceiling. Caller/sealed evidence wins; otherwise use the durable routing declaration. Runtime
+    // capability files are refreshable diagnostics and are never required for this admission.
+    providerMaxOutputTokens: suppliedCapacity ?? declaredCapacity ?? null,
+    providerMaxOutputTokensSource: suppliedCapacity != null
+      ? "sealed-route-authoritative"
+      : declaredCapacity != null ? "routing-config" : null,
     providerContextWindow: supplied?.providerContextWindow ?? supplied?.contextWindow ?? null,
     rotationOwner: String(supplied?.rotationOwner || "").trim() || null,
     directBypassReason: supplied?.directBypassReason || supplied?.bypassReason || null,
@@ -862,7 +869,12 @@ async function waitForDispatchSlot(handle) {
 // key-minor and never bypass the persisted bucket/cooldown checks.
 async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, allowedProviderProjectKeyBuckets = [] }) {
   const configuredPairs = geminiConfiguredKeyBucketPairs(env);
-  if (!configuredPairs.length) throw new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
+  if (!configuredPairs.length) {
+    const error = new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
+    error.errorClass = "credential-required";
+    error.preDispatch = true;
+    throw error;
+  }
   const sealedBuckets = [...new Set((Array.isArray(allowedProviderProjectKeyBuckets)
     ? allowedProviderProjectKeyBuckets
     : [allowedProviderProjectKeyBuckets]).map(value => String(value || "").trim()).filter(Boolean))];
@@ -902,7 +914,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     if (sealedBuckets.length && !sealedBuckets.includes(buckets[keyIndex])) continue;
     allCombos.push({ model, keyIndex });
   }
-  if (!allCombos.length) throw new Error("llm_client: every configured Gemini credential is permanently blocked; provision a working key before retrying");
+  if (!allCombos.length) {
+    const error = new Error("llm_client: every configured Gemini credential is permanently blocked; provision a working key before retrying");
+    error.errorClass = "credential-blocked";
+    error.preDispatch = true;
+    throw error;
+  }
   // FAIL CLOSED ON KNOWN-EXHAUSTED COMBOS (2026-07-30, user-directed: "if it already knows keys have
   // reached limit it should stop trying them otherwise this shows as attempted abuse"). Previously,
   // once every combo was marked exhausted (either by this in-process 429/403 memory, or by the
@@ -1340,7 +1357,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     capacitySource: input.providerMaxOutputTokens != null
       ? "caller-authoritative"
       : resolvedRoute.providerMaxOutputTokens != null
-        ? "sealed-route-authoritative"
+        ? (resolvedRoute.providerMaxOutputTokensSource || "sealed-route-authoritative")
         : null,
   });
   if (!outputBudget.ok) {

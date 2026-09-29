@@ -921,6 +921,29 @@
       "status": "enforced"
     },
     {
+      "id": "s15-pre-dispatch-refusals-stay-infrastructure",
+      "statement": "A pre-dispatch capacity, budget, route, or credential refusal proves that no provider review occurred; classify it as infrastructure, retry the exact current-batch review work when healthy, and never write it as review_failed or widen S12.",
+      "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: - A pre-dispatch capacity, budget, route, or credential refusal proves that no provider review occurred. Classify it as infrastructure, persist the exact current-batch review retry, and retry those beats when the route is healthy; never write it as `review_failed` or authorize S12 widening.",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/llm_limits.mjs",
+          "symbol": "classifyPreDispatchFailure"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/llm_review_media.mjs",
+          "symbol": "preDispatchOnlyFailures"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_llm_output_budget.mjs",
+          "symbol": "classifyPreDispatchFailure"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "s15-frontier-is-global-bounded-and-authorized",
       "statement": "S15 performs global assignment analysis before more review and widens acquisition only for a proven resource deficit with an explicit authorized frontier.",
       "source": "PRODUCTION_EXECUTION_BLUEPRINT.md: - S15 requires global assignment analysis before acquiring more review. Current reviewed alternatives permit solver-only reassignment; materialized unreviewed alternatives get minimum exact review; acquisition widens only after a proven resource deficit and an explicit authorized frontier.",

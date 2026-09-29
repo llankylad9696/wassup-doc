@@ -728,6 +728,13 @@
           "source": "review-quality",
           "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; a terminal proof of incomplete provider/query coverage gets one separate fresh acquisition-window repair, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
         },
+        "preDispatchReviewRecovery": {
+          "stageId": "S15",
+          "marker": "assets/history/_review/transport_review_frontier.json",
+          "exitCode": 75,
+          "source": "provider-unavailable",
+          "description": "Capacity, budget, route, or credential refusals before provider dispatch are infrastructure evidence; persist the exact current-batch retry, clear refusal-derived review-quality rows, and retry S15 without S12-S14 widening."
+        },
         "targetedSourceRefresh": {
           "stageIds": [
             "S12",

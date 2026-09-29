@@ -38,6 +38,7 @@ import {renderTurntableContactSheet} from "./lib/model3d_turntable.mjs";
 import {resolveYoutubeChannelPolicy} from "./lib/sot_plan.mjs";
 import {repairCandidateBatch} from "./repair_candidate_batch_integrity.mjs";
 import {inspectMediaPreflightFreshness} from "./lib/media_preflight_freshness.mjs";
+import {isPreDispatchReviewGap} from "./lib/llm_limits.mjs";
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -614,7 +615,23 @@ const coverageRepairDoc = (() => {
     const value = readJson(coverageRepairFile);
     if (value?.schemaVersion !== 1 || value.episode !== plan.episode || value.coverageState !== "incomplete" ||
         value.requestBatchHash !== priorCandidates.batchHash || !Array.isArray(value.gaps) || !value.gaps.length) return null;
-    const gaps = value.gaps.filter(gap => gap && typeof gap.name === "string" && gap.name && Array.isArray(gap.missingAttempts));
+    let staleRefusalNames = new Set();
+    const gapsFile = path.join(REVIEW, "shortlist_gaps.json");
+    if (fs.existsSync(gapsFile)) {
+      const gapsDoc = readJson(gapsFile);
+      if (gapsDoc?.episode === plan.episode && gapsDoc.batchHash === priorCandidates.batchHash && Array.isArray(gapsDoc.gaps)) {
+        staleRefusalNames = new Set(gapsDoc.gaps.filter(gap => gap?.source === "review-quality" && isPreDispatchReviewGap(gap)).map(gap => String(gap.name)));
+        if (staleRefusalNames.size) {
+          const nextGaps = gapsDoc.gaps.filter(gap => !staleRefusalNames.has(String(gap?.name || "")));
+          fs.writeFileSync(gapsFile, `${JSON.stringify({...gapsDoc, gaps: nextGaps, generatedAt: new Date().toISOString()}, null, 2)}\n`);
+        }
+      }
+    }
+    const gaps = value.gaps.filter(gap => gap && typeof gap.name === "string" && gap.name && Array.isArray(gap.missingAttempts) && !staleRefusalNames.has(gap.name));
+    if (!gaps.length) {
+      fs.rmSync(coverageRepairFile, {force: true});
+      return null;
+    }
     return gaps.length ? {...value, gaps} : null;
   } catch { return null; }
 })();

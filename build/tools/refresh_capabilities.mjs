@@ -131,7 +131,10 @@ export const run = async () => {
       // looking like a model that is genuinely free (2026-08-06).
       const priced = PRICING[r.provider]?.[r.model] || null;
       if (!priced) unpricedModels.push(`${r.provider}/${r.model}`);
-      acc[r.provider][r.model] = { usable: r.usable, checkedAt: r.checkedAt, pricing: priced, pricingKnown: Boolean(priced) };
+      const declaredMaxOutputTokens = r.provider === "gemini"
+        ? routing.geminiModelLimits?.[r.model]?.maxOutputTokens ?? null
+        : routing.providerOutputLimits?.[r.provider]?.[r.model]?.maxOutputTokens ?? null;
+      acc[r.provider][r.model] = { usable: r.usable, checkedAt: r.checkedAt, pricing: priced, pricingKnown: Boolean(priced), declaredMaxOutputTokens };
       return acc;
     }, {}),
   deferred: failures,

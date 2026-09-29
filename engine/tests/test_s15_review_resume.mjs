@@ -9,6 +9,8 @@ import {simple} from "acorn-walk";
 import {lookupLedgerVerdict, recordLedgerVerdict, markLedgerReused, closeLedger} from "../../build/tools/lib/media_review_ledger.mjs";
 import {classifyCandidates} from "../../build/tools/lib/review_frontier.mjs";
 import {AutopilotSupervisor} from "../../build/tools/lib/autopilot_supervisor.mjs";
+import {classifyPreDispatchFailure, isPreDispatchFailure} from "../../build/tools/lib/llm_limits.mjs";
+import {classifyReviewGap, qualityGapRecoveryEligibility} from "../../build/tools/lib/autopilot_supervisor.mjs";
 import {computeStageInputFingerprint} from "../../build/tools/lib/stage_input_fingerprint.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -76,7 +78,7 @@ try {
     TRANSPORT_ONLY: false, markTransportRetry: () => {}, recordVerdicts: () => {}, flush: () => {},
     materializationRequests: [], exactDispatchUnitFor: () => null, verifierReviewContractFor: () => "fixture-contract",
     sheet: {items: {[name]: record}}, hasArtifact: () => true, disqualify: () => null,
-    knownContentByCandidateId: new Map(), classifyCandidates,
+    knownContentByCandidateId: new Map(), classifyCandidates, isPreDispatchFailure,
   });
   state.scoreBeat = state.scoreBeatInternal;
   const prior = await state.scoreBeatInternal(name);
@@ -108,9 +110,26 @@ try {
     assert.equal(mixed.errorClass, failure.errorClass);
     assert.equal(mixed.needsResourcing, undefined);
     assert.equal(mixed.candidateVerdicts.length, 1, "real negative evidence survives alongside an execution failure");
+    assert.equal(classifyPreDispatchFailure({results: [{...successful, passesFloor: false}, failure]}), null, "mixed reviewed and refused results are not wholly pre-dispatch");
+    assert.equal(classifyPreDispatchFailure({preDispatchPending: true, results: [{...successful, passesFloor: false}, failure]}), "provider_unavailable", "a beat with an unreviewed refused candidate stays infrastructure-retryable");
     const rate = state.failedBeat({name, record, results: [{...failure, errorClass: "rate-limit"}], context: prior.context, costUsd: 0});
     assert.equal(rate.transportFailure, true);
     assert.equal(rate.rateLimitBlocked, true);
+    const capacity = state.failedBeat({name, record, results: [{...failure, errorClass: "output-budget-rejected", completionStatus: "rejected-before-dispatch", preDispatch: true}], context: prior.context, costUsd: 0});
+    assert.equal(capacity.preDispatch, true, "pre-dispatch capacity refusals remain infrastructure evidence at beat level");
+    assert.equal(capacity.needsResourcing, undefined, "pre-dispatch capacity refusals do not authorize semantic widening");
+
+    assert.equal(classifyReviewGap({gap: {classification: "review_failed", reason: "provider output capacity is missing or unverifiable"}, record: {name}}).kind, "provider-deferred", "legacy capacity rows are infrastructure gaps");
+    put("assets/history/_review/candidates.json", {batchHash: "fixture-batch", items: {[name]: {...record, name}}});
+    put("assets/history/_review/shortlist_gaps.json", {episode: "EP900", batchHash: "fixture-batch", gaps: [{name, source: "review-quality", classification: "review_failed", reason: "provider output capacity is missing or unverifiable"}]});
+    const recovery = qualityGapRecoveryEligibility({
+      root: temp,
+      episode: "EP900",
+      stage: {persistentSupervisor: {qualityGapRecovery: {stageIds: ["S12", "S13", "S14"], gapFile: "assets/history/_review/shortlist_gaps.json", maxEpisodeWideningCycles: 2}}},
+      beforeSha256: null,
+      alreadyRecovered: null,
+    });
+    assert.equal(recovery, null, "legacy pre-dispatch capacity gaps cannot authorize S12 widening");
 
     let adapterCalls = 0;
     const dispatch = harness(["readS15DispatchSummary", "s15MediaRouteExpectation", "runMediaReviewTask"], {
