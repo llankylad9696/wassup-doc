@@ -12,6 +12,7 @@ import {AutopilotSupervisor} from "../../build/tools/lib/autopilot_supervisor.mj
 import {classifyPreDispatchFailure, isPreDispatchFailure} from "../../build/tools/lib/llm_limits.mjs";
 import {classifyReviewGap, qualityGapRecoveryEligibility} from "../../build/tools/lib/autopilot_supervisor.mjs";
 import {computeStageInputFingerprint} from "../../build/tools/lib/stage_input_fingerprint.mjs";
+import {scoreCandidate} from "../../build/tools/lib/review.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const source = fs.readFileSync(path.join(root, "build/tools/llm_review_media.mjs"), "utf8");
@@ -163,7 +164,7 @@ try {
     const prompt = "Same exact channel and beat review prompt";
     const reviewContractSha256 = hash("unchanged rubric, schema and routing");
     const reviewInputSha256 = hash(JSON.stringify({schemaVersion: 1, task: "media-review", contentSha256, mimeType: "image/jpeg", prompt, reviewContractSha256}));
-    const verdict = {...successful, candidate: undefined, selection: {scorecard: {semantic: 9}, reason: "Previously completed independent review"}};
+    const verdict = {...successful, candidate: undefined, selection: {scorecard: {semantic: 9, tone: 9, audienceFit: 9, editability: 9, quality: 9}, reason: "Previously completed independent review"}};
     recordLedgerVerdict(temp, {provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256, mediaType: "image", verdict, episodeId: "EP900", authoredBy: {provider: "gemini", model: "fixture-qualified-reviewer"}});
     const cached = harness(["reviewCandidate", "comparativeAttempts"], {
       ROOT: temp, EP: "EP900", crypto, fs, exactReviewScope: null, exactDispatchUnitFor: () => null,
@@ -171,6 +172,7 @@ try {
       actionRequiredFor: () => false, buildReview: () => ({resolvedArtifact: artifact, mimeType: "image/jpeg", isVideo: false, isAudio: false, prompt}),
       sha256File: file => hash(fs.readFileSync(file)), reviewUnitIdentityFor: () => ({ok: true}),
       REVIEW_CONTRACT_SHA256: reviewContractSha256, lookupLedgerVerdict, markLedgerReused,
+      scoreCandidate,
       LEDGER_RECONCILE_ONLY: false, VERIFIER_REPAIR_ONLY_ARG: false, reviewWindowValidForCapability: () => true,
       reviewMetrics: {ledgerHits: 0}, reviewerModels: new Set(), comparativeMediaReviewLimits: {maxCandidates: 4},
       runMediaReviewTask: () => { throw new Error("provider dispatch forbidden during ledger replay"); },

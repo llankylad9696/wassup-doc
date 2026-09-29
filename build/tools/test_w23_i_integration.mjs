@@ -30,8 +30,17 @@ try {
   const fixtureEpisode = ["EP", "888"].join("");
   write("build/generated_residual_plan.json", { schemaVersion: 1, episode: fixtureEpisode, residuals: [residual] });
   write("assets/history/_review/terminal_miss_attestation.json", { schemaVersion: 1, episode: fixtureEpisode, terminalMisses: [{ allocationId: residual.allocationId }] });
+  write("build/media_plan.json", {schemaVersion:3,episode:fixtureEpisode,items:[{name:"fixture-generated",beatId:residual.beatId,allocationId:residual.allocationId,mediaType:"image",productionClass:"contextual-media",visualRole:"narrative-broll",evidenceBearing:false,actionRequirement:{mode:"none"},outcome:"generated-selected",tier:"generated-last",illustrativeOnly:true,generationDisclosure:"Illustrative visual only; not archival media; no specific real person, document, place, or event is depicted as authentic."}]});
   const packets = materializeResidualPackets({ root, episode: fixtureEpisode, planFile: path.join(root, "build/generated_residual_plan.json"), attestationFile: path.join(root, "assets/history/_review/terminal_miss_attestation.json") });
   assert.equal(packets[0].packet.generationRoute, "agent-space-api");
+  assert.equal(packets[0].packet.visualRole,"narrative-broll");
+  assert.equal(packets[0].packet.illustrativeOnly,true);
+  assert.match(packets[0].packet.generationDisclosure,/no specific real person.*is depicted as authentic/);
+  assert.match(packets[0].packet.prompt,/clearly illustrative, non-photorealistic/);
+  assert.match(packets[0].packet.prompt,/Do not depict or imitate a specific real person, document, named place, or historical event as authentic/);
+  write("build/media_plan.json", {schemaVersion:3,episode:fixtureEpisode,items:[{name:"fixture-generated",beatId:residual.beatId,allocationId:residual.allocationId,mediaType:"image",productionClass:"source-document",visualRole:"evidence",evidenceBearing:true,actionRequirement:{mode:"none"},outcome:"generated-selected",tier:"generated-last",illustrativeOnly:true}]});
+  assert.throws(()=>materializeResidualPackets({root,episode:fixtureEpisode,planFile:path.join(root,"build/generated_residual_plan.json"),attestationFile:path.join(root,"assets/history/_review/terminal_miss_attestation.json")}),error=>error.code==="generated_residual_role_forbidden","evidence-role generation is rejected before a provider adapter can run");
+  write("build/media_plan.json", {schemaVersion:3,episode:fixtureEpisode,items:[{name:"fixture-generated",beatId:residual.beatId,allocationId:residual.allocationId,mediaType:"image",productionClass:"contextual-media",visualRole:"narrative-broll",evidenceBearing:false,actionRequirement:{mode:"none"},outcome:"generated-selected",tier:"generated-last",illustrativeOnly:true,generationDisclosure:"Illustrative visual only; not archival media; no specific real person, document, place, or event is depicted as authentic."}]});
   assert.deepEqual(buildResidualCommands({ root, packets }).map(row => row.tool), ["image:generate:agentspace", "image:register"]);
   const packetFile = packets[0].packetFile;
   const generated = await generateAgentSpaceImageFile({ root, packetFile: path.relative(root, packetFile), generate: async () => ({ bytes: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("fixture")]), modelUsed: "gpt-image-2.5-flare", requestId: "fixture-request", usage: { total_tokens: 0 } }) });

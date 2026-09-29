@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
+import { validateTerminalReviewAttestation } from "./terminal_review_recovery.mjs";
 
 // API_TIERS (2026-07-27, P5b fix): previously hand-duplicated as an identical literal Set in 3
 // files (validate_media_plan.mjs, media_census.mjs, fetch_history_media.mjs) -- real drift risk,
@@ -331,13 +333,69 @@ export function attemptCoverageErrors(record = {}, label = record.name || "media
   return errors;
 }
 
-export function validateExhaustionAttestation(miss = {}, record = {}, label = record.name || "media item") {
-  const errors = attemptCoverageErrors(record, label), exhaustion = miss.exhaustion || {};
-  for (const field of ["allConfiguredProvidersAttempted", "noRelevantCandidateAfterAllPasses"]) {
-    if (exhaustion[field] !== true) errors.push(`${label}: miss exhaustion.${field} must be true`);
+function validateSupervisorTerminalProof(miss = {}, label, {root, episode, currentBatchHash} = {}) {
+  const ref = miss.exhaustion?.supervisorTerminalProof;
+  if (!ref) return {valid: false, errors: []};
+  const errors = [];
+  if (!root || !episode || !currentBatchHash) return {valid: false, errors: [`${label}: supervisor terminal proof validation requires root, episode, and current batch identity` ]};
+  const attestationPath = String(ref.attestationPath || "");
+  const absolute = path.resolve(root, attestationPath);
+  if (!attestationPath || absolute === root || !absolute.startsWith(`${path.resolve(root)}${path.sep}`) || !fs.existsSync(absolute)) {
+    return {valid: false, errors: [`${label}: supervisor terminal proof path is missing or outside the project root`]};
   }
-  const passReviews = exhaustion.passReviews || {};
-  for (const role of requiredSearchRoles(record)) if (passReviews[role] !== true) errors.push(`${label}: miss exhaustion.passReviews.${role} must be true`);
+  let attestation;
+  try { attestation = JSON.parse(fs.readFileSync(absolute, "utf8")); }
+  catch { return {valid: false, errors: [`${label}: supervisor terminal proof is unreadable`]}; }
+  const sha256 = crypto.createHash("sha256").update(fs.readFileSync(absolute)).digest("hex");
+  if (sha256 !== ref.attestationSha256) errors.push(`${label}: supervisor terminal proof hash changed`);
+  const attestedNames = (Array.isArray(attestation?.gaps) ? attestation.gaps : []).map(row => String(row?.name || "")).filter(Boolean);
+  if (!attestedNames.includes(String(label))) errors.push(`${label}: supervisor terminal proof does not name this allocation`);
+  if (String(ref.episode || "").toUpperCase() !== String(episode).toUpperCase() ||
+      String(attestation?.episode || "").toUpperCase() !== String(episode).toUpperCase()) {
+    errors.push(`${label}: supervisor terminal proof episode changed`);
+  }
+  if (ref.resultingBatchHash !== currentBatchHash) errors.push(`${label}: supervisor terminal proof is not bound to the current post-ladder candidate batch`);
+  const scope = validateTerminalReviewAttestation({
+    attestation,
+    currentNames: attestedNames,
+    episode: ref.episode,
+    batchHash: ref.proofBatchHash,
+    gapSha256: ref.proofGapSha256,
+  });
+  if (!scope.valid) errors.push(`${label}: supervisor terminal proof no longer proves bounded exhausted widening`);
+  if (ref.proofBatchHash !== attestation?.batchHash || ref.proofGapSha256 !== attestation?.gapSha256) {
+    errors.push(`${label}: supervisor terminal proof source identities changed`);
+  }
+  return {valid: errors.length === 0, errors};
+}
+
+export function validateExhaustionAttestation(miss = {}, record = {}, label = record.name || "media item", context = {}) {
+  const exhaustion = miss.exhaustion || {};
+  const coverageErrors = attemptCoverageErrors(record, label);
+  const terminal = validateSupervisorTerminalProof(miss, label, context);
+  const terminalProofSupplied = Boolean(exhaustion.supervisorTerminalProof);
+  const errors = terminalProofSupplied ? terminal.errors : [];
+  if (terminal.valid) {
+    // A supervisor proof closes the bounded recovery budget, not every provider/query tuple.
+    // Preserve that distinction as explicit, checkable data rather than promoting the miss to a
+    // false all-providers-exhausted claim.
+    if (exhaustion.allConfiguredProvidersAttempted !== (coverageErrors.length === 0))
+      errors.push(`${label}: allConfiguredProvidersAttempted does not match current provider/query evidence`);
+    if (exhaustion.noRelevantCandidateAfterAllPasses !== (coverageErrors.length === 0))
+      errors.push(`${label}: noRelevantCandidateAfterAllPasses does not match current provider/query evidence`);
+    if (exhaustion.coverageComplete !== (coverageErrors.length === 0) ||
+        JSON.stringify(exhaustion.coverageGaps || []) !== JSON.stringify(coverageErrors))
+      errors.push(`${label}: bounded-proof coverage record differs from current provider/query evidence`);
+    if (exhaustion.passReviews && requiredSearchRoles(record).some(role => exhaustion.passReviews[role] !== (coverageErrors.length === 0)))
+      errors.push(`${label}: bounded-proof passReviews must truthfully reflect provider/query coverage`);
+  } else {
+    errors.push(...coverageErrors);
+    for (const field of ["allConfiguredProvidersAttempted", "noRelevantCandidateAfterAllPasses"]) {
+      if (exhaustion[field] !== true) errors.push(`${label}: miss exhaustion.${field} must be true`);
+    }
+    const passReviews = exhaustion.passReviews || {};
+    for (const role of requiredSearchRoles(record)) if (passReviews[role] !== true) errors.push(`${label}: miss exhaustion.passReviews.${role} must be true`);
+  }
   if (String(miss.contextualSubstituteRationale || "").trim().length < 40) errors.push(`${label}: miss needs a substantive contextualSubstituteRationale`);
   return errors;
 }

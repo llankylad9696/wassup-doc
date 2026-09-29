@@ -222,7 +222,7 @@ const MIN_BATCH_FOR_DISTRIBUTION_CHECK = 20;
 for (const [name, record] of missRecords) {
   const miss = missDoc.items?.[name], candidateIds = shortlistDoc.items?.[name] || [], candidates = record.candidates || [], required = Math.min(5, candidates.length);
   if (!miss || miss.status !== "verified-miss" || !substantive(miss.reason, 30) || Number(miss.nextRung) !== Number(record.rung) + 1) errors.push(`${name}: miss lacks substantive evidence and the immediate next rung`);
-  else errors.push(...validateExhaustionAttestation(miss, record, name));
+  else errors.push(...validateExhaustionAttestation(miss, record, name, {root: ROOT, episode: sheet.episode, currentBatchHash: sheet.batchHash}));
   if (candidateIds.length !== required || new Set(candidateIds).size !== required || candidateIds.some(id => !candidates.some(candidate => candidate.id === id))) errors.push(`${name}: shortlist must contain exactly the top ${required} current candidate IDs`);
   for (const id of candidateIds) {
     const row = miss?.reviewedCandidates?.find(entry => entry.id === id);

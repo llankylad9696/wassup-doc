@@ -21,7 +21,7 @@ import {adoptedEngineRelease, markRepairRetry, readRepairQueue, writeAutomaticRe
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
 import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
-import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
+import { terminalPartialRecoveryEligibility, validateTreatmentLadderReceipt } from "./terminal_review_recovery.mjs";
 import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./sourcing_policy.mjs";
 import { EVIDENCE_CARD_TIER, evidenceCardEligibility } from "./evidence_card.mjs";
 import { candidateBatchPoolBinding, candidateBatchSemanticBinding, computeBatchHash } from "./batch_hash.mjs";
@@ -47,6 +47,7 @@ import {
   selectionProjectionSha256,
 } from "./review_contract_identity.mjs";
 import {isPreDispatchReviewGap} from "./llm_limits.mjs";
+import {beatVisualRole} from "./review.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -894,20 +895,20 @@ export function terminalReviewGapEligibility({gap = {}, record = {}} = {}) {
   const neutralGap = {...gap};
   delete neutralGap.classification;
   const classification = classifyReviewGap({gap: neutralGap, record});
-  const productionClass = String(record?.productionClass || "").trim().toLowerCase();
-  const fallbackLadder = Array.isArray(record?.fallbackLadder) ? record.fallbackLadder.map(value => String(value).trim().toLowerCase()) : [];
+  const role = beatVisualRole(record);
+  if (role === "designed") return {eligible: true, kind: "designed-registry", assignmentResolution: "designed-registry"};
   const evidenceCard = evidenceCardEligibility(record);
-  if (evidenceCard.eligible && fallbackLadder.includes(EVIDENCE_CARD_TIER)) {
+  if (evidenceCard.eligible && (record?.fallbackLadder || []).includes(EVIDENCE_CARD_TIER)) {
     return {eligible: true, kind: "evidence-card", assignmentResolution: "evidence-card", evidenceSources: evidenceCard.sources};
   }
-  const generatedResidualAuthorized = ["illustrative", "illustrative-context", "contextual"].includes(productionClass) &&
-    fallbackLadder.includes("generated-last") &&
+  const generatedResidualAuthorized = role === "narrative-broll" &&
     record?.evidenceBearing !== true &&
+    record?.actionRequirement?.mode !== "required" &&
     !/named person|named event|primary source|archival|citation|exact fact|quotation|quote|map|diagram|stat\s*card|data\s*card|timeline|evidence card|package|brand|product|ingredient|label|logo/.test(
       `${(Array.isArray(record?.mustShow) ? record.mustShow : []).join(" ")} ${(Array.isArray(record?.mustAvoid) ? record.mustAvoid : []).join(" ")}`.toLowerCase(),
     );
   return {
-    eligible: record?.mediaType === "image" && classification.kind === "illustrative-terminal" && generatedResidualAuthorized,
+    eligible: ["image", "video"].includes(String(record?.mediaType || "")) && classification.kind === "illustrative-terminal" && generatedResidualAuthorized,
     kind: classification.kind,
   };
 }
@@ -975,6 +976,10 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
     if (!gapEpisode || gapEpisode !== String(episode || "").toUpperCase()) return null;
     if (!gapsDoc.batchHash || gapsDoc.batchHash !== candidates.batchHash) return null;
     if (!candidates.items || typeof candidates.items !== "object") return null;
+    const priorLadder = alreadyRecovered?.treatmentLadderReceipt;
+    if (priorLadder?.episode === String(episode || "").toUpperCase() &&
+        priorLadder.resultingBatchHash === candidates.batchHash &&
+        /^[a-f0-9]{64}$/i.test(String(priorLadder.receiptSha256 || ""))) return null;
     const gapRows = (Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : [])
       .filter(gap => gap && gap.source === "review-quality" && typeof gap.name === "string" && candidates.items[gap.name])
       .map(gap => {
@@ -1065,6 +1070,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         coverageRecovery: {
           attempts: priorCoverageRecoveryAttempts,
           maxAttempts: maxIncompleteCoverageRecoveryCycles,
+          completedAt: alreadyRecovered?.coverageRecovery?.completedAt || null,
           gaps: coverageGaps.map(gap => gap.name),
           manifest: coverageGaps.map(gap => ({
             name: gap.name,
@@ -1073,6 +1079,13 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
             preserveCandidateIds: gap.classification?.preserveCandidateIds || [],
             invalidate: [],
           })),
+        },
+        exhaustion: {
+          reason: "provider-coverage-budget-exhausted",
+          attempts: priorCoverageRecoveryAttempts,
+          maxAttempts: maxIncompleteCoverageRecoveryCycles,
+          completedAt: alreadyRecovered?.coverageRecovery?.completedAt || null,
+          gaps: coverageGaps.map(gap => gap.name),
         },
       };
     }
@@ -1098,6 +1111,9 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         reviewYield,
         noYieldCycles,
         lowYieldStop: lowYieldExhausted ? "consecutive-low-yield" : null,
+        exhaustion: alreadyRecovered.exhaustion || (lowYieldExhausted
+          ? {reason: "consecutive-low-yield", noYieldCycles, maxNoYieldCycles: maxLowYieldRecoveryPasses}
+          : {reason: "episode-widening-budget-exhausted", cycleCount: Math.max(priorCycleCount, Number(alreadyRecovered.cycleCount || 0)), maxEpisodeWideningCycles}),
       };
     }
     if (lowYieldExhausted) {
@@ -1118,6 +1134,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         reviewYield,
         noYieldCycles,
         lowYieldStop: "consecutive-low-yield",
+        exhaustion: {reason: "consecutive-low-yield", noYieldCycles, maxNoYieldCycles: maxLowYieldRecoveryPasses},
       };
     }
     if (priorCycleCount >= maxEpisodeWideningCycles && alreadyRecovered?.batchHash !== gapsDoc.batchHash) {
@@ -1138,6 +1155,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         reviewYield,
         noYieldCycles,
         lowYieldStop: null,
+        exhaustion: {reason: "episode-widening-budget-exhausted", cycleCount: priorCycleCount, maxEpisodeWideningCycles},
       };
     }
     const recoveryFingerprintInput = {episode: String(episode || "").toUpperCase(), batchHash: gapsDoc.batchHash, ...poolRecoveryBinding, gaps};
@@ -5608,7 +5626,14 @@ export class AutopilotSupervisor {
     // when its declared inputs/config then change, one bounded retry per change is the right response.
     // Creative-quality, policy/rights and invalid-manifest failures never reopen here.
     const genericStageExit = failureDisposition.class === "control-flow" && ["nonretryable", "workflow-order-not-ready"].includes(String(failure.classification || "").toLowerCase());
-    if (failureDisposition.class !== "input-config" && !genericStageExit) return null;
+    // A completed S15 exhaustion is terminal for the current engine contract, but an adopted engine
+    // tree may repair its proof/ladder contract. Reopen only when the failed stage fingerprint proves
+    // an engine-file change; the job's existing S12-S14 evidence remains reusable.
+    const terminalProofExit = stageId === "S15" && failure.classification === "nonretryable" &&
+      /media:review:resolve-gaps-terminal/.test(String(failure.message || ""));
+    const adoptedS15ContractChange = stageId === "S15" &&
+      (failure.classification === "review-resourcing-exhausted" || terminalProofExit);
+    if (failureDisposition.class !== "input-config" && !genericStageExit && !adoptedS15ContractChange) return null;
 
     let map;
     try { map = json(path.join(this.root, "production", "EXECUTION_MAP.json")); }
@@ -5643,7 +5668,9 @@ export class AutopilotSupervisor {
       if (!changedPaths.length) return null;
     }
 
-    const retryLimit = failureDisposition.policy.maxRetriesPerStageEpisode;
+    if (adoptedS15ContractChange && !changedPaths.some(relative => String(relative).replaceAll("\\", "/").startsWith("@engine/"))) return null;
+
+    const retryLimit = adoptedS15ContractChange ? 1 : failureDisposition.policy.maxRetriesPerStageEpisode;
     if (!Number.isInteger(retryLimit) || retryLimit < 0) return null;
     const storedCounter = state.counters?.[stageId] || {};
     const retryIdentity = stage.retryIdentity || null;
@@ -5724,6 +5751,8 @@ export class AutopilotSupervisor {
     if (!terminalMeta?.packageScript || !terminalMeta?.verifyPackageScript || !qualityRecovery?.batchHash || !Array.isArray(terminalGapRows) || !terminalGapRows.length)
       return {status: "repair-required", stage: before?.id || "S15", reason: "terminal-review-quality-recovery-contract-missing"};
     const terminalAttestation = path.join(dir, "terminal-review-quality-attestation.json");
+    const ladderReceiptFile = path.join(this.root, "assets", "history", "_review", "treatment_ladder_receipt.json");
+    const preConversionPlanSha256 = (() => { try { return sha(path.join(this.root, "build", "media_plan.json")); } catch { return null; } })();
     const selective = preservedGapNames.length > 0;
     atomicJson(terminalAttestation, {
       schemaVersion: 1,
@@ -5740,6 +5769,13 @@ export class AutopilotSupervisor {
         cycleCount: qualityRecovery.cycleCount,
         maxEpisodeWideningCycles: qualityRecovery.maxEpisodeWideningCycles,
         noYieldCycles: qualityRecovery.noYieldCycles,
+        exhaustion: qualityRecovery.exhaustion || null,
+        coverageRecovery: qualityRecovery.coverageRecovery ? {
+          attempts: qualityRecovery.coverageRecovery.attempts,
+          maxAttempts: qualityRecovery.coverageRecovery.maxAttempts,
+          completedAt: qualityRecovery.coverageRecovery.completedAt || null,
+          gaps: (qualityRecovery.coverageRecovery.gaps || []).slice().sort(),
+        } : null,
         source: qualityRecovery.source || "review-quality",
         generatedAt: this.timestamp(),
       },
@@ -5763,6 +5799,16 @@ export class AutopilotSupervisor {
       });
       return {status: convertedDeferred ? "deferred-rate-limit" : statusForFailure(classification), stage: before.id, reason: "terminal-review-quality-conversion-failed", nextEligibleAt: deferredAt || null};
     }
+    let treatmentLadderReceipt = null;
+    try {
+      treatmentLadderReceipt = readJson(ladderReceiptFile);
+      if (!validateTreatmentLadderReceipt({receipt: treatmentLadderReceipt, episode: job.episode, batchHash: qualityRecovery.batchHash, gapSha256: qualityRecovery.gapSha256, planSha256: preConversionPlanSha256}))
+        throw new Error("receipt identity or seal is stale");
+    } catch (error) {
+      this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "terminal-treatment-ladder-invalid", stage: before.id, message: `S15 treatment ladder receipt is missing or invalid: ${error.message}`, recordedAt: this.timestamp()}});
+      return {status: "failed-nonretryable", stage: before.id, reason: "terminal-treatment-ladder-invalid"};
+    }
+    const resultingBatchHash = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json")).batchHash || null; } catch { return null; } })();
     const verifyStep = {id: "verify-terminal-review-quality-gaps", kind: "deterministic-review-verifier", packageScript: terminalMeta.verifyPackageScript, args: []};
     const verified = this.executor.runPackage({root: this.root, episode: job.episode, stage: before, step: verifyStep, script: verifyStep.packageScript, args: [], env: {}});
     if (!verified?.ok) {
@@ -5787,7 +5833,7 @@ export class AutopilotSupervisor {
       deferredWorker: null,
       failure: null,
       lastProgressStage: before.id,
-      qualityGapRecovery: {...qualityRecovery, terminalMissRecovery: {status: "completed", batchHash: qualityRecovery.batchHash, scope: selective ? "selective-terminal" : "complete-terminal", gaps: terminalGapRows.length, preservedGapNames, attestation: path.relative(this.root, terminalAttestation).replaceAll("\\", "/"), completedAt: this.timestamp()}, completedAt: this.timestamp()},
+      qualityGapRecovery: {...qualityRecovery, treatmentLadderReceipt: {episode: String(job.episode || "").toUpperCase(), file: path.relative(this.root, ladderReceiptFile).replaceAll("\\", "/"), receiptSha256: treatmentLadderReceipt.receiptSha256, fileSha256: sha(ladderReceiptFile), sourceBatchHash: qualityRecovery.batchHash, resultingBatchHash, outcomeCount: treatmentLadderReceipt.outcomes.length, recordedAt: this.timestamp()}, terminalMissRecovery: {status: "completed", batchHash: qualityRecovery.batchHash, scope: selective ? "selective-terminal" : "complete-terminal", gaps: terminalGapRows.length, preservedGapNames, attestation: path.relative(this.root, terminalAttestation).replaceAll("\\", "/"), completedAt: this.timestamp()}, completedAt: this.timestamp()},
     });
     return {status: "progressed", stage: before.id, nextStage: before.id, terminalReviewQualityRecovery: true, convertedGaps: terminalGapRows.length, preservedGapNames};
   }
@@ -9200,15 +9246,22 @@ export class AutopilotSupervisor {
             try { return Object.fromEntries((readJson(path.join(this.root, "build", "media_plan.json"))?.items || []).map((item) => [item.name, item])); }
             catch { return {}; }
           })();
-          const terminalGapRows = qualityRecovery.gaps.map((gap) => terminalGapResolutionRow({
-            gap,
-            record: {...(terminalCandidateRows[gap.name] || {}), ...(terminalPlanRows[gap.name] || {}), name: gap.name},
-          })).filter(Boolean);
+          // The terminal resolver owns the complete bounded ladder. Attest every current residual
+          // so evidence, video, assignment, and provider-coverage gaps are recorded there as typed
+          // holds instead of preventing the handoff before it can write its resumable receipt.
+          const terminalGapRows = qualityRecovery.gaps.map((gap) => {
+            const resolution = terminalGapResolutionRow({gap, record: {...(terminalCandidateRows[gap.name] || {}), ...(terminalPlanRows[gap.name] || {}), name: gap.name}});
+            return {...gap, ...(resolution?.resolutionKind ? {resolutionKind: resolution.resolutionKind} : {})};
+          });
           const terminalEligible = terminalGapRows.length > 0;
-          const preservedTerminalGapNames = qualityRecovery.gaps
-            .filter(gap => !terminalGapRows.some(candidate => candidate.name === gap.name))
-            .map(gap => gap.name)
-            .sort();
+          const terminalNames = new Set(terminalGapRows.map(gap => gap.name));
+          const preservedTerminalGapNames = (() => {
+            try {
+              return (readJson(path.join(this.root, String(before.persistentSupervisor?.qualityGapRecovery?.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("EP###", job.episode))).gaps || [])
+                .filter(gap => gap?.source === "review-quality" && typeof gap.name === "string" && !terminalNames.has(gap.name))
+                .map(gap => gap.name).sort();
+            } catch { return []; }
+          })();
           // A pre-8067bfa terminal bridge could write a resolvable subset before discovering an
           // incomplete-coverage gap.  Repair that exact reversible shape before another S15 pass;
           // never hand-edit the job or silently treat the partial conversion as completion.

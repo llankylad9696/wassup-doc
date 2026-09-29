@@ -681,7 +681,8 @@
       ],
       "evidence": [
         "assets/history/_review/selections.json",
-        "assets/history/_review/review_attestation.json"
+        "assets/history/_review/review_attestation.json",
+        "assets/history/_review/treatment_ladder_receipt.json"
       ],
       "recoveryValidator": "media-review-current-v1",
       "next": "S16",
@@ -726,8 +727,11 @@
           "maxLowYieldRecoveryPasses": 2,
           "maxIncompleteCoverageRecoveryCycles": 1,
           "source": "review-quality",
-          "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; a terminal proof of incomplete provider/query coverage gets one separate fresh acquisition-window repair, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
+          "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; a terminal proof of incomplete provider/query coverage gets one separate fresh acquisition-window repair, then the treatment ladder resolves or truthfully holds each residual instead of an unbounded S12-S14 loop."
         },
+        "visualRolePolicy": "build/config/media_review_policy.json",
+        "treatmentRegistry": "build/config/treatment_registry.json",
+        "treatmentLadderReceipt": "assets/history/_review/treatment_ladder_receipt.json",
         "preDispatchReviewRecovery": {
           "stageId": "S15",
           "marker": "assets/history/_review/transport_review_frontier.json",
@@ -754,12 +758,13 @@
           "kind": "exhausted-review-quality",
           "source": "review-quality",
           "requires": {
-            "proof": "supervisor-issued-exhausted-widening-attestation",
-            "mediaType": "image",
-            "providerCoverage": "complete",
+            "proof": "supervisor-issued-current-bounded-exhaustion-attestation",
+            "roleFloors": "build/config/media_review_policy.json",
+            "designedTreatments": "build/config/treatment_registry.json",
+            "generatedRole": "narrative-broll-only",
             "generatedRoute": "S17"
           },
-          "description": "After the declared widening budget is exhausted, convert only fully covered image-quality gaps to documented misses using already-reviewed candidates; S17 remains the separate generated-residual route. Provider-deferred, incomplete, stale, non-image, or partial gaps fail closed."
+          "description": "After bounded widening and completed provider-coverage repair are proven, resolve each current beat through the configured role floor and treatment ladder. Preserve strict evidence floors; accept only reviewed narrative B-roll at its configured floor; route designed beats through the treatment registry; use generated illustrative stills only for residual narrative B-roll with no required action. Unresolved strict evidence stays visible to independent QA. Proof exhaustion does not terminate the stage."
         },
         "terminalRecovery": {
           "stageIds": [

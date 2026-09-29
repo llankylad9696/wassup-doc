@@ -548,6 +548,12 @@
         "build/tools/lib/autopilot_supervisor.mjs"
       ]
     },
+    "terminal-treatment-ladder-invalid": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
     "w62-decision-invalid": {
       "class": "control-flow",
       "source": [

@@ -5,9 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import {readJson, safeName, writeJson, flagValue} from "./lib/files.mjs";
 import { assertApprovedImageRoute, recordApprovedImageRouteFailure, selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
+import {beatVisualRole} from "./lib/review.mjs";
 
 const ROOT = process.cwd();
 const MIN_PROMPT = 80;
+const ILLUSTRATIVE_ONLY_DIRECTIVE = "Render a clearly illustrative, non-photorealistic editorial image. Do not depict or imitate a specific real person, document, named place, or historical event as authentic; do not create an archival-looking photograph, screenshot, map label, logo, or readable text. Use generic shapes, environments, and visual metaphors only.";
 const requiredEvidence = ["factualConstraints", "sourceNotes", "priorMissEvidence"];
 const clean = value => String(value ?? "").trim();
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -58,6 +60,7 @@ export function materializeResidualPackets({root = ROOT, episode, planFile, atte
   const selectedRoute = selectAutomaticGenerationRoute(profile, {availability, root});
   const plan = readJson(planFile);
   const attestation = readJson(attestationFile);
+  const mediaPlan = readJson(path.join(root, "build", "media_plan.json"));
   if (plan.schemaVersion !== 1 || clean(plan.episode) !== episode) throw new Error("generated residual plan is not schema-v1 or has the wrong episode");
   if (attestation.schemaVersion !== 1 || clean(attestation.episode) !== episode || !Array.isArray(attestation.terminalMisses)) throw new Error("terminal miss attestation is malformed or stale");
   const residuals = asArray(plan.residuals, "plan.residuals");
@@ -76,9 +79,13 @@ export function materializeResidualPackets({root = ROOT, episode, planFile, atte
   for (const miss of attestation.terminalMisses) {
     const item = identities(miss).map(key => byIdentity.get(key)).find(Boolean);
     if (!item || clean(item.episode || episode) !== episode || !clean(item.beatId)) throw new Error(`residual ${identity(miss)} lacks a stable episode/beatId`);
+    const terminal = (mediaPlan.items || []).find(row => row?.outcome === "generated-selected" && row.beatId === item.beatId && row.illustrativeOnly === true);
+    if (!terminal || beatVisualRole(terminal) !== "narrative-broll" || terminal.evidenceBearing === true || terminal.actionRequirement?.mode === "required")
+      throw new GeneratedResidualRouteError("generated_residual_role_forbidden", `generated still ${item.beatId} is not a terminal narrative-broll residual`, {beatId: item.beatId});
     if (only && !only.has(item.beatId) && !identities(item).some(key => only.has(key))) continue;
-    const prompt = clean(item.prompt);
-    if (prompt.length < MIN_PROMPT) throw new Error(`residual ${item.beatId} prompt must be substantive (${MIN_PROMPT}+ characters)`);
+    const authoredPrompt = clean(item.prompt);
+    const prompt = `${authoredPrompt}\n\nIllustrative-only constraints: ${ILLUSTRATIVE_ONLY_DIRECTIVE}`;
+    if (authoredPrompt.length < MIN_PROMPT) throw new Error(`residual ${item.beatId} prompt must be substantive (${MIN_PROMPT}+ characters)`);
     for (const field of requiredEvidence) asArray(item[field], `"${field}" for ${item.beatId}`);
     const packet = {
       schemaVersion: 1,
@@ -90,6 +97,9 @@ export function materializeResidualPackets({root = ROOT, episode, planFile, atte
       target,
       episode,
       beatId: item.beatId,
+      visualRole: "narrative-broll",
+      illustrativeOnly: true,
+      generationDisclosure: clean(terminal.generationDisclosure) || "Illustrative visual only; not archival media; no specific real person, document, place, or event is depicted as authentic.",
       intendedUse: clean(item.intendedUse),
       sourceType: "ai-reconstruction",
       historicalConstraints: item.factualConstraints,

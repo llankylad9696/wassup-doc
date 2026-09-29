@@ -1,21 +1,9 @@
 #!/usr/bin/env node
-// RESOLVE SMALL REVIEW-QUALITY GAPS WITHOUT RE-HUNTING (2026-07-31, user-directed: "the system should
-// intelligently fill small gaps... not always looking for much more hunting and wasting so much quota
-// ... for small gaps we should intelligently just fill that empty space if there are few"). Before this
-// tool, the ONLY autonomous response to a needsResourcing gap (llm_review_media.mjs --all, "no candidate
-// cleared even the tolerant floor") was writing it into shortlist_gaps.json for a full broadened
-// re-search -- correct for a SYSTEMIC shortage (many items, the same collision/thin-supply pattern), but
-// wasteful when it's a handful of stragglers after everything else already resolved: a fresh
-// history:candidates/shortlist/strips cycle burns real provider-API quota re-searching from scratch for
-// candidates we've often already seen and genuinely rejected.
-//
-// When the gap count is small, this converts those items to the SAME documented-miss + generated-image
-// fallback route already used for genuinely unsourceable beats (the 12 bread-brand items earlier this
-// episode) -- using ONLY evidence already sitting in candidates.json (real title/description/provider
-// metadata from candidates already fetched), zero new provider search, zero new LLM calls. It writes the
-// same misses.json/shortlist.json schema verify_media_review.mjs already requires for a documented-miss
-// item (see lib/sourcing_policy.mjs's validateExhaustionAttestation and verify_media_review.mjs's
-// documented-miss block), so the independent gate verifies this exactly like any other honest miss.
+// Resolve exhausted S15 gaps through the ordered, role-aware treatment ladder. Widening and review
+// have already run under the current batch; this stage reuses their hash-bound candidate verdicts,
+// applies the explicit narrative-B-roll floor, then hands sourced evidence to registered cards,
+// S06-designed beats to the designed-scene registry, and residual narrative-only beats to the
+// generated-illustration route. It makes no candidate-search or review calls.
 //
 // Usage: node build/tools/resolve_review_gaps.mjs [--max N]
 // (no --episode flag: this operates on assets/history/_review, which is already the current
@@ -28,9 +16,10 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
 import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
-import { safeName, readJson } from "./lib/files.mjs";
+import { safeName, readJson, writeJson } from "./lib/files.mjs";
 import { reconcileTerminalAssignment } from "./lib/terminal_assignment.mjs";
-import { validateTerminalReviewAttestation } from "./lib/terminal_review_recovery.mjs";
+import { createDesignedSceneTerminal, illustrativeResidualEligibility, reviewedTreatmentRung, validateTerminalReviewAttestation, sealTreatmentLadderReceipt, validateTreatmentLadderReceipt } from "./lib/terminal_review_recovery.mjs";
+import { beatVisualRole, REVIEW_FLOORS, scoreCandidate, validateSelection } from "./lib/review.mjs";
 import { EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, createEvidenceCardSpec, evidenceCardEligibility, registerEvidenceCardSpecs } from "./lib/evidence_card.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
@@ -50,6 +39,7 @@ const CANDIDATES_FILE = path.join(REVIEW, "candidates.json");
 const SHORTLIST_FILE = path.join(REVIEW, "shortlist.json");
 const MISSES_FILE = path.join(REVIEW, "misses.json");
 const SELECTIONS_FILE = path.join(REVIEW, "selections.json");
+const TREATMENT_LADDER_FILE = path.join(REVIEW, "treatment_ladder_receipt.json");
 const PLAN_FILE = path.join(ROOT, "build", "media_plan.json");
 const read = (f, fallback) => { try { return readJson(f); } catch { return fallback; } };
 const fileSha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -57,7 +47,7 @@ const fileSha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(
 const gapsDoc = read(GAPS_FILE, { gaps: [] });
 const allReviewQualityGaps = (gapsDoc.gaps || []).filter((g) => g.source === "review-quality");
 let reviewQualityGaps = allReviewQualityGaps;
-if (!reviewQualityGaps.length) { console.log("resolve_review_gaps: no review-quality gaps recorded -- nothing to do."); process.exit(0); }
+if (!reviewQualityGaps.length) console.log("resolve_review_gaps: no review-quality gaps recorded; sealing the current per-allocation rung outcomes.");
 if (TERMINAL_MODE && !TERMINAL_ATTESTATION) {
   console.error("resolve_review_gaps: terminal mode requires a supervisor-issued --attestation proof");
   process.exit(1);
@@ -71,7 +61,25 @@ const candidatesDoc = read(CANDIDATES_FILE);
 const plan = read(PLAN_FILE, null);
 const planByName = new Map((plan?.items || []).map((item) => [item.name, item]));
 if (!candidatesDoc) { console.error(`resolve_review_gaps: missing ${path.relative(ROOT, CANDIDATES_FILE)}`); process.exit(1); }
+const scriptBeatFile = path.join(ROOT, "scripts", String(plan?.episode || candidatesDoc.episode || "").toUpperCase(), "beats.json");
+const scriptBeatDoc = read(scriptBeatFile, {beats: []});
+const scriptBeatById = new Map((Array.isArray(scriptBeatDoc?.beats) ? scriptBeatDoc.beats : []).map(beat => [String(beat?.id || ""), beat]));
+const planRecordFor = (name, record = {}) => {
+  const authored = planByName.get(name) || {};
+  const scriptBeat = scriptBeatById.get(String(authored.scriptBeatId || record.scriptBeatId || "")) || {};
+  return {
+    ...record,
+    ...authored,
+    ...(scriptBeat.visualIntent ? {storyboardIntent: scriptBeat.visualIntent} : {}),
+    ...(Array.isArray(scriptBeat.treatmentHints) ? {treatmentHints: scriptBeat.treatmentHints} : {}),
+  };
+};
+const roleFor = (name, record = {}) => beatVisualRole(planRecordFor(name, record)) || "evidence";
+const directDesignedNames = new Set(Object.entries(candidatesDoc.items || {})
+  .filter(([name, record]) => roleFor(name, record) === "designed" && record?.outcome === "selected" && planByName.get(name)?.outcome === "selected")
+  .map(([name]) => name));
 let terminalProof = null;
+let terminalProofRef = null;
 if (TERMINAL_MODE) {
   const attestation = read(path.resolve(ROOT, TERMINAL_ATTESTATION), null);
   const currentGapSha256 = (() => { try { return fileSha256(GAPS_FILE); } catch { return null; } })();
@@ -87,20 +95,32 @@ if (TERMINAL_MODE) {
     process.exit(1);
   }
   terminalProof = attestation;
+  terminalProofRef = {
+    attestationPath: path.relative(ROOT, path.resolve(ROOT, TERMINAL_ATTESTATION)),
+    attestationSha256: fileSha256(path.resolve(ROOT, TERMINAL_ATTESTATION)),
+    episode: String(attestation.episode || "").toUpperCase(),
+    proofBatchHash: attestation.batchHash,
+    proofGapSha256: attestation.gapSha256,
+    attestedNames: scope.attestedNames,
+    resultingBatchHash: null,
+  };
   reviewQualityGaps = allReviewQualityGaps.filter(g => scope.attestedNames.includes(String(g.name)));
   if (!reviewQualityGaps.length) {
     console.error("resolve_review_gaps: terminal proof names no current residuals");
     process.exit(1);
   }
-  if (reviewQualityGaps.some(g => {
-    const record = candidatesDoc.items?.[g.name];
-    const authored = planByName.get(g.name) || {};
-    return !record || (record.mediaType !== "image" && !evidenceCardEligibility({...record, ...authored}).eligible);
-  })) {
-    console.error("resolve_review_gaps: terminal review-quality recovery permits only image generated residuals or eligible evidence-card resolutions; other non-image gaps remain fail-closed");
-    process.exit(1);
-  }
 }
+const terminalCoverage = (name, record) => {
+  const errors = attemptCoverageErrors({...record, name, outcome: "documented-miss"}, name);
+  const proofAllowsHandoff = TERMINAL_MODE && terminalProofRef?.attestedNames.includes(name);
+  return {errors, allowed: errors.length === 0 || proofAllowsHandoff};
+};
+const missExhaustion = (coverageErrors) => ({
+  allConfiguredProvidersAttempted: coverageErrors.length === 0,
+  noRelevantCandidateAfterAllPasses: coverageErrors.length === 0,
+  passReviews: Object.fromEntries(["literal-subject", "visible-action", "contextual-substitute"].map(role => [role, coverageErrors.length === 0])),
+  ...(TERMINAL_MODE ? {coverageComplete: coverageErrors.length === 0, coverageGaps: coverageErrors, supervisorTerminalProof: terminalProofRef} : {}),
+});
 // The generated terminal must be appended to the same current media plan that owns this batch.
 // Refuse before mutating any in-memory miss/candidate records when the plan is absent, malformed,
 // or bound to another episode; otherwise a partial gap conversion could leave candidates.json
@@ -142,25 +162,15 @@ function subjectFromRecord(record) {
 // illustrative/contextual visual. Exact named people/events, archival/factual claims, maps,
 // quotations, and other evidence-bearing functions remain unresolved rather than being silently
 // turned into synthetic imagery.
-function terminalMissClassification(record) {
-  const show = (Array.isArray(record.mustShow) ? record.mustShow : []).join(" ").toLowerCase();
-  const avoid = (Array.isArray(record.mustAvoid) ? record.mustAvoid : []).join(" ").toLowerCase();
-  const text = `${show} ${avoid}`;
-  const illustrative = /generic|category|context|illustrative|conceptual|without impersonating|not required|literal brand-specific footage/.test(show);
-  const productionClass = String(record?.productionClass || "").trim().toLowerCase();
-  const fallbackLadder = Array.isArray(record?.fallbackLadder) ? record.fallbackLadder.map(value => String(value).trim().toLowerCase()) : [];
-  const residualAuthorized = ["illustrative", "illustrative-context", "contextual"].includes(productionClass) &&
-    fallbackLadder.includes("generated-last") &&
-    record?.evidenceBearing !== true &&
-    !/named person|named event|primary source|archival|citation|exact fact|quotation|quote|map|diagram|stat\s*card|data\s*card|timeline|evidence card|package|brand|product|ingredient|label|logo/.test(text);
-  if (illustrative && !residualAuthorized)
-    return {gapClass: "non-generatable-proof-or-policy-gap", generationEligibility: "not-generatable"};
-  if (/named person|named event|primary source|archival|citation|exact fact|opened in \d{4}|founded in \d{4}|map|timeline|quotation|quote card/.test(text) && !illustrative)
-    return {gapClass: "factual-source-required", generationEligibility: "not-generatable"};
-  if (/map|diagram|stat card|data card|timeline|evidence card/.test(text) && !illustrative)
-    return {gapClass: "designed-visual-required", generationEligibility: "designed-route"};
-  if (illustrative)
+function terminalMissClassification(record, authored = {}) {
+  const role = beatVisualRole({...record, ...authored}) || "evidence";
+  const residual = illustrativeResidualEligibility({visualRole: role, evidenceBearing: record?.evidenceBearing, actionRequirement: record?.actionRequirement});
+  if (residual.eligible)
     return {gapClass: "illustrative-context", generationEligibility: "illustrative-generatable"};
+  if (role === "designed")
+    return {gapClass: "designed-visual-required", generationEligibility: "designed-route"};
+  if (role === "evidence" || record?.evidenceBearing === true || record?.actionRequirement?.mode === "required")
+    return {gapClass: "non-generatable-proof-or-policy-gap", generationEligibility: "not-generatable"};
   return {gapClass: "human-review-required", generationEligibility: "human-review"};
 }
 
@@ -172,17 +182,24 @@ function classify(candidate, subject) {
   return { failedDimensions: ["noVisibleProduct", "genericStock"], verifiedContent: `Generic stock asset: "${truncate(candidate.title, 120)}"${candidate.description ? ` -- ${truncate(candidate.description, 100)}` : ""}.`, reason: `Generic, unbranded stock imagery with no "${subject}" packaging, logo, or product visible -- matched only on a broad category/color keyword, not the actual named subject.` };
 }
 
-const resolved = [];
+const resolved = [...directDesignedNames];
 const stillUnresolved = [];
 for (const gap of reviewQualityGaps) {
   const name = gap.name;
   const record = candidatesDoc.items?.[name];
   const authored = planByName.get(name) || {};
+  if (directDesignedNames.has(name)) continue;
   const cardEligibility = evidenceCardEligibility({...record, ...authored, evidenceSources: authored.evidenceSources || record?.evidenceSources});
   const cardEligible = Boolean(cardEligibility.eligible && authored.fallbackLadder?.includes(EVIDENCE_CARD_TIER));
   if (cardEligible) {
     const primarySource = cardEligibility.sources[0];
     try {
+      const coverage = terminalCoverage(name, record || {});
+      if (!coverage.allowed) {
+        console.log(`resolve_review_gaps: ${name} has incomplete provider-attempt coverage and no current supervisor terminal proof -- evidence card left unresolved.`);
+        stillUnresolved.push(gap);
+        continue;
+      }
       const spec = createEvidenceCardSpec({
         episode: plan.episode,
         beatId: authored.beatId,
@@ -195,21 +212,31 @@ for (const gap of reviewQualityGaps) {
         logo: authored.evidenceCardAssets?.logo,
         still: authored.evidenceCardAssets?.still,
       });
+      const ids = (record?.candidates || []).slice(0, 5).map(candidate => candidate.id);
+      const subject = subjectFromRecord(record || authored);
+      const reviewedCandidates = ids.map(id => {
+        const candidate = (record?.candidates || []).find(row => row.id === id);
+        if (!candidate) return null;
+        const {failedDimensions, verifiedContent, reason} = classify(candidate, subject);
+        return {id, failedDimensions, verifiedContent, reason};
+      }).filter(Boolean);
       evidenceCardSpecs.push(spec);
       evidenceCardNames.add(name);
       missesDoc.items[name] = {
         status: "verified-miss",
-        reason: `${gap.reason || "No reviewed real-media candidate cleared the evidence-bearing beat."} Real candidates were exhausted without a truthful source asset; the sourced claim is preserved as a deterministic evidence-card treatment instead of being generated or imitated.`,
+        reason: coverage.errors.length
+          ? `${gap.reason || "No reviewed real-media candidate cleared the evidence-bearing beat."} The sourced claim is preserved as a deterministic evidence-card treatment. Supervisor proof confirms the bounded widening budget is exhausted; provider/query coverage remains incomplete (${coverage.errors.length} recorded gap(s)), so this transition does not claim every provider ran.`
+          : `${gap.reason || "No reviewed real-media candidate cleared the evidence-bearing beat."} Real candidates were exhausted without a truthful source asset; the sourced claim is preserved as a deterministic evidence-card treatment instead of being generated or imitated.`,
         nextRung: Number(record?.rung || authored.rung) + 1,
-        reviewedCandidates: [],
-        exhaustion: { allConfiguredProvidersAttempted: true, noRelevantCandidateAfterAllPasses: true, passReviews: { "literal-subject": true, "visible-action": true, "contextual-substitute": true } },
+        reviewedCandidates,
+        exhaustion: missExhaustion(coverage.errors),
         contextualSubstituteRationale: "Evidence card is a project-designed attribution treatment; it shows the sourced claim and source identity without fabricating the product, document, label, certification, or action.",
         gapClass: "evidence-card",
         generationEligibility: "not-generatable",
         verifiedZeroResult: !(record?.candidates || []).length,
         evidenceHash: crypto.createHash("sha256").update(JSON.stringify({batchHash: candidatesDoc.batchHash,name,claimText: spec.claimText,sources: spec.sources})).digest("hex"),
       };
-      shortlistDoc.items[name] = (record?.candidates || []).map((candidate) => candidate.id).slice(0, 5);
+      shortlistDoc.items[name] = ids;
       if (record) record.outcome = "documented-miss";
       resolved.push(name);
       continue;
@@ -219,11 +246,12 @@ for (const gap of reviewQualityGaps) {
       continue;
     }
   }
-  // The residual branch currently produces still images. Video/audio gaps stay in the bounded
-  // provider-resourcing path; changing their media type here would make the later census lie
-  // about what was reviewed and what the renderer will consume.
-  if (!record || record.outcome !== "selected" || record.mediaType !== "image" || !Array.isArray(record.candidates) || !record.candidates.length) { stillUnresolved.push(gap); continue; }
-  const terminalClass = TERMINAL_MODE ? terminalMissClassification(record) : null;
+  // A non-action narrative video gap may end on an illustrative still; the generated terminal
+  // is an image and remains explicit in the media plan/census. Action-proof and evidence roles
+  // stay on their real-source path.
+  const stillResidualAllowed = record?.mediaType === "image" || (record?.mediaType === "video" && record?.actionRequirement?.mode !== "required" && beatVisualRole({...record, ...authored}) === "narrative-broll");
+  if (!record || record.outcome !== "selected" || !stillResidualAllowed || !Array.isArray(record.candidates) || !record.candidates.length) { stillUnresolved.push(gap); continue; }
+  const terminalClass = TERMINAL_MODE ? terminalMissClassification(record, authored) : null;
   if (TERMINAL_MODE && terminalClass.generationEligibility !== "illustrative-generatable") {
     console.log(`resolve_review_gaps: ${name} is ${terminalClass.gapClass}, not an illustrative residual -- leaving it unresolved.`);
     stillUnresolved.push(gap);
@@ -242,33 +270,32 @@ for (const gap of reviewQualityGaps) {
     return { id, failedDimensions, verifiedContent, reason };
   }).filter(Boolean);
   if (!reviewedCandidates.length) { stillUnresolved.push(gap); continue; }
-  // DON'T ATTEST WHAT THIS RECORD CAN'T BACK (2026-08-05 sweep fix): the exhaustion block below
-  // claims allConfiguredProvidersAttempted for this item. verify_media_review.mjs re-derives that
-  // from record.expectedProviders vs record.providersAttempted (lib/sourcing_policy.mjs's
-  // attemptCoverageErrors, via validateExhaustionAttestation), so an item whose search never
-  // covered every configured provider/query/role would be converted here and then hard-fail the
-  // independent gate with an opaque error. Check the same evidence the reviewer will, and leave
-  // the gap for a real broadened search instead of writing an attestation we cannot support.
-  // outcome is evaluated as the post-conversion "documented-miss" on purpose -- that is the state
-  // the reviewer sees, and it is the state under which a failed provider attempt counts as missing
-  // coverage rather than a tolerated error on a selected item.
-  const coverageErrors = attemptCoverageErrors({ ...record, name, outcome: "documented-miss" }, name);
-  if (coverageErrors.length) {
-    console.log(`resolve_review_gaps: ${name} has incomplete provider-attempt coverage (${coverageErrors.length} gap(s), e.g. "${coverageErrors[0]}") -- refusing to attest exhaustion; left for a real search.`);
+  // A supervisor proof closes only the bounded recovery budget. Preserve incomplete provider/query
+  // evidence in the miss record; never convert an exhausted budget into a claim that all searches ran.
+  const coverage = terminalCoverage(name, record);
+  if (!coverage.allowed) {
+    console.log(`resolve_review_gaps: ${name} has incomplete provider-attempt coverage (${coverage.errors.length} gap(s), e.g. "${coverage.errors[0]}") and no current supervisor proof -- left for a real search.`);
     stillUnresolved.push(gap);
     continue;
   }
 
   missesDoc.items[name] = {
     status: "verified-miss",
-    reason: `${gap.reason || `No candidate for "${name}" cleared even the tolerant review floor.`} Real candidates were reviewed across every enabled provider for "${subject}", but none showed the actual on-topic subject at usable quality -- resolved without a further provider search since the already-fetched pool was already genuinely exhausted (small-gap auto-resolution, not a re-hunt).`,
+    reason: coverage.errors.length
+      ? `${gap.reason || `No candidate for "${name}" cleared the role-specific review floor.`} Current reviewed candidates remain below the floor. Supervisor proof confirms the bounded widening budget is exhausted; provider/query coverage remains incomplete (${coverage.errors.length} recorded gap(s)), so this miss authorizes only the next treatment rung and does not claim every provider ran.`
+      : `${gap.reason || `No candidate for "${name}" cleared even the tolerant review floor.`} Real candidates were reviewed across every enabled provider for "${subject}", but none showed the actual on-topic subject at usable quality -- resolved without a further provider search since the already-fetched pool was already genuinely exhausted (small-gap auto-resolution, not a re-hunt).`,
     nextRung: Number(record.rung) + 1,
     reviewedCandidates,
-    exhaustion: { allConfiguredProvidersAttempted: true, noRelevantCandidateAfterAllPasses: true, passReviews: { "literal-subject": true, "visible-action": true, "contextual-substitute": true } },
-    contextualSubstituteRationale: `No genuine on-topic substitute exists in any queried tier for "${subject}" -- real photography/archival/logo sources either misfire on keyword collisions or return generic unbranded category stock, so a designed/generated fallback is the only honest route to a beat-accurate visual.`,
+    exhaustion: missExhaustion(coverage.errors),
+    contextualSubstituteRationale: coverage.errors.length
+      ? `The remaining bounded recovery budget for "${subject}" is exhausted; these reviewed candidates do not provide the subject. ${coverage.errors.length} provider/query coverage gap(s) are preserved in the receipt, and the next treatment rung is used without asserting that every search completed.`
+      : `No reviewed candidate cleared the configured narrative-B-roll floor for "${subject}". The final still is a clearly illustrative visual metaphor and does not claim to depict the named subject, source, event, or place.`,
     ...(TERMINAL_MODE ? {
       gapClass: terminalClass.gapClass,
       generationEligibility: terminalClass.generationEligibility,
+      visualRole: "narrative-broll",
+      illustrativeOnly: true,
+      generationDisclosure: "Illustrative visual only; not archival media; no specific real person, document, place, or event is depicted as authentic.",
       candidatePoolSize: record.candidates.length,
       eligibleCandidates: 0,
       recoveryRounds: Number(terminalProof?.proof?.cycleCount || 0),
@@ -283,14 +310,91 @@ for (const gap of reviewQualityGaps) {
   resolved.push(name);
 }
 
-// TERMINAL CONVERSION IS ALL-OR-NOTHING.  The terminal proof is deliberately fail-closed when
-// even one attested gap lacks complete provider coverage.  Do that decision before mutating any
-// in-memory plan/candidate/miss state, otherwise a mixed batch can leave half the gaps converted
-// while the command exits 1 (the next supervisor pass then sees a different gap set from the proof
-// it issued).  Normal small-gap mode intentionally retains its historical partial behavior.
+// Seal the bounded ladder result before mutating the candidate batch.  A restart can reuse this
+// exact receipt; a later batch cannot mistake it for current evidence because all four input
+// identities are checked. The receipt is emitted for every current allocation, including a clean
+// ordinary review pass; terminal mode adds the exhausted proof binding.
+{
+  const selectionDoc = read(SELECTIONS_FILE, {items: {}, assignmentState: {}});
+  const provisional = selectionDoc.assignmentState?.provisionalSelections || {};
+  const finalSelections = selectionDoc.items || {};
+  const resolvedNames = new Set(resolved);
+  const allocations = new Map();
+  for (const item of plan.items.filter(row => row?.lane === "visual-primary" && row?.allocationId)) {
+    const prior = allocations.get(item.allocationId) || [];
+    prior.push(item);
+    allocations.set(item.allocationId, prior);
+  }
+  const policy = read(path.join(ROOT, "build", "config", "media_review_policy.json"), {});
+  const treatmentRegistry = read(path.join(ROOT, "build", "config", "treatment_registry.json"), {});
+  const stillMotionRegistered = (treatmentRegistry.treatments || []).some(row => row?.id === "still-motion" && row?.enabledByDefault === true);
+  const ladder = Array.isArray(policy.treatmentLadder) ? policy.treatmentLadder : ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
+  const outcomes = [];
+  for (const [allocationId, rows] of allocations) {
+    const item = rows.slice().sort((a, b) => Number(a.rung) - Number(b.rung)).find(row => row.outcome === "selected") || rows.at(-1);
+    const record = candidatesDoc.items?.[item.name] || {};
+    const role = roleFor(item.name, record);
+    const selection = finalSelections[item.name] || provisional[item.name] || null;
+    const terminal = resolvedNames.has(item.name) || item.outcome === "generated-selected" || item.outcome === "designed-selected";
+    const evidenceCard = evidenceCardNames.has(item.name);
+    const designed = directDesignedNames.has(item.name) || item.outcome === "designed-selected";
+    const candidate = (record.candidates || []).find(row => row.id === selection?.pick);
+    const roleRequirements = planRecordFor(item.name, record);
+    const selectionErrors = selection && candidate
+      ? validateSelection(selection, candidate, record.candidates || [], {...roleRequirements, semanticallyReviewedCount: (selectionDoc.candidateVerdicts?.[item.name] || []).length})
+      : ["selection or exact reviewed candidate is missing"];
+    const mediaType = candidate?.mediaType || item.mediaType;
+    const reviewResult = selection?.scorecard ? scoreCandidate(selection.scorecard, mediaType, roleRequirements) : null;
+    const stillTreatmentId = item.treatmentId || item.desiredTreatment || null;
+    const selectionValid = Boolean(selection && candidate && !selectionErrors.length);
+    const passedRung = reviewedTreatmentRung({
+      visualRole: role,
+      directDesigned: designed,
+      terminalRung: terminal ? (evidenceCard ? "designed-registry" : "generated-illustrative-last") : null,
+      selectionPresent: Boolean(selection),
+      selectionValid,
+      reviewResult,
+      mediaType,
+      stillTreatmentId,
+    });
+    const selectedImage = Boolean(selection && ["image", "document"].includes(String(mediaType || "").toLowerCase()));
+    const rungs = ladder.map((name, index) => {
+      if (role === "designed" && index < 3) return {name, status: "not-applicable", reason: "storyboard treatment role routes directly to the registered design"};
+      if (passedRung && name === passedRung) return {name, status: "selected"};
+      if (passedRung && ladder.indexOf(passedRung) < index) return {name, status: "not-needed"};
+      if (index === 0) return {name, status: terminal || stillUnresolved.some(gap => gap.name === item.name) ? "exhausted" : "not-needed"};
+      if (name === "narrative-broll") return {name, status: role === "evidence" ? "not-applicable" : "no-acceptable-reviewed-assignment", floor: REVIEW_FLOORS.roles["narrative-broll"]};
+      if (name === "still-motion") return {name, status: stillTreatmentId && stillMotionRegistered && selectionValid && selectedImage && (role === "evidence" ? reviewResult?.passesFloor === true : role === "narrative-broll" && reviewResult?.passesTolerance === true) ? "available" : role === "evidence" ? "requires-strict-source" : "no-reviewed-still-passed-role-floor", treatmentId: stillTreatmentId || null};
+      if (name === "designed-registry") return {name, status: evidenceCardEligibility({...record, ...item}).eligible ? "available" : "no-eligible-sourced-treatment"};
+      if (name === "generated-illustrative-last") return {name, status: role === "evidence" ? "forbidden-evidence-role" : item.mediaType === "image" ? "unresolved-after-terminal-review" : "media-type-not-supported"};
+      return {name, status: "not-evaluated"};
+    });
+    outcomes.push({allocationId, beatId: item.beatId, name: item.name, role, status: passedRung ? (selection?.selectionState === "PROVISIONALLY_SELECTED" && !terminal && !designed ? "provisional" : "resolved") : "held-at-role-floor", ...(passedRung ? {selectedRung: passedRung} : {reason: role === "evidence" ? "no strict reviewed source or eligible sourced evidence card" : "no truthful reviewed or registered treatment cleared its role floor"}), rungs});
+  }
+  const gapSha256 = fileSha256(GAPS_FILE);
+  const planSha256 = fileSha256(PLAN_FILE);
+  const priorReceipt = read(TREATMENT_LADDER_FILE, null);
+  const receipt = validateTreatmentLadderReceipt({receipt: priorReceipt, episode: plan.episode, batchHash: candidatesDoc.batchHash, gapSha256, planSha256})
+    ? priorReceipt
+    : sealTreatmentLadderReceipt({
+      schemaVersion: 1,
+      kind: "s15-treatment-ladder",
+      episode: plan.episode,
+      batchHash: candidatesDoc.batchHash,
+      gapSha256,
+      planSha256,
+      attestationSha256: TERMINAL_MODE ? fileSha256(path.resolve(ROOT, TERMINAL_ATTESTATION)) : null,
+      floors: {evidence: REVIEW_FLOORS.roles.evidence, narrativeBroll: REVIEW_FLOORS.roles["narrative-broll"]},
+      rungs: ladder,
+      outcomes: outcomes.sort((a, b) => String(a.allocationId).localeCompare(String(b.allocationId))),
+      generatedAt: new Date().toISOString(),
+    });
+  if (receipt !== priorReceipt) writeJson(TREATMENT_LADDER_FILE, receipt);
+  console.log(`resolve_review_gaps: sealed treatment ladder for ${outcomes.length} visual allocation(s); resolved=${outcomes.filter(row => row.status === "resolved").length}; held=${outcomes.filter(row => row.status !== "resolved").length}; receipt=${path.relative(ROOT, TREATMENT_LADDER_FILE)} sha256=${receipt.receiptSha256}`);
+}
+
 if (TERMINAL_MODE && stillUnresolved.length) {
-  console.error(`resolve_review_gaps: terminal mode requires every attested image gap to resolve; refusing partial fallback conversion; ${stillUnresolved.length} gap(s) remain: ${stillUnresolved.map((gap) => gap.name).join(", ")}`);
-  process.exit(1);
+  console.log(`resolve_review_gaps: handed ${stillUnresolved.length} residual beat(s) to the sealed treatment ladder; strict evidence-role misses remain held without synthetic proof: ${stillUnresolved.map((gap) => gap.name).join(", ")}`);
 }
 
 if (resolved.length) {
@@ -305,6 +409,31 @@ if (resolved.length) {
     const item = plan.items.find((i) => i.name === name);
     if (!item) throw new Error(`${name}: current media plan has no matching allocation`);
     const originalRung = Number(item.rung);
+    if (directDesignedNames.has(name)) {
+      const record = candidatesDoc.items?.[name] || {};
+      const scriptBeat = scriptBeatById.get(String(item.scriptBeatId || record.scriptBeatId || "")) || {};
+      const sourceFacts = Array.isArray(item.evidenceSources) && item.evidenceSources.length
+        ? item.evidenceSources
+        : (Array.isArray(record.evidenceSources) ? record.evidenceSources : []);
+      const designedItem = createDesignedSceneTerminal({sourceItem: item, scriptBeat, sourceFacts});
+      const visualIntent = designedItem.visualIntent;
+      plan.items = plan.items.filter(row => row.allocationId !== item.allocationId);
+      plan.items.push(designedItem);
+      if (record) {
+        record.outcome = "designed-selected";
+        record.productionClass = "designed-takeover";
+        record.visualRole = "designed";
+        record.mediaType = "image";
+        record.tier = "designed-scene";
+        record.fallbackLadder = ["designed-scene"];
+        record.visualIntent = visualIntent;
+        record.mustShow = designedItem.mustShow;
+        record.mustAvoid = designedItem.mustAvoid;
+      }
+      delete missesDoc.items[name];
+      delete shortlistDoc.items[name];
+      continue;
+    }
     item.outcome = "documented-miss";
     if (evidenceCardNames.has(name)) {
       const ladder = Array.isArray(item.fallbackLadder) ? item.fallbackLadder.slice() : [];
@@ -351,6 +480,12 @@ if (resolved.length) {
       rung: originalRung + 1,
       tier: "generated-last",
       outcome: "generated-selected",
+      visualRole: "narrative-broll",
+      illustrativeOnly: true,
+      generationDisclosure: "Illustrative visual only; not archival media; no specific real person, document, place, or event is depicted as authentic.",
+      mediaType: "image",
+      assetClass: "image",
+      treatmentId: "still-motion",
       manifest: "assets/generated/generated_image_manifest.json",
       manifestName: item.beatId,
       file: `assets/generated/images/${safeName(plan.episode)}_${safeName(item.beatId)}.png`,
@@ -380,6 +515,13 @@ if (resolved.length) {
   candidatesDoc.planSha256 = planSha256;
   candidatesDoc.planContentSha256 = planContentSha256;
   candidatesDoc.batchHash = computeBatchHash(candidatesDoc);
+  if (terminalProofRef) {
+    terminalProofRef.resultingBatchHash = candidatesDoc.batchHash;
+    for (const name of resolved) {
+      const proofRef = missesDoc.items?.[name]?.exhaustion?.supervisorTerminalProof;
+      if (proofRef) proofRef.resultingBatchHash = candidatesDoc.batchHash;
+    }
+  }
   shortlistDoc.batchHash = candidatesDoc.batchHash;
   missesDoc.batchHash = candidatesDoc.batchHash;
   // RE-SYNC PER-CANDIDATE reviewEvidence.batchHash TOO (2026-07-31, same stale-state class, one
@@ -496,8 +638,8 @@ if (resolved.length) {
     }
   }
 
-  console.log(`resolve_review_gaps: resolved ${resolved.length} ${TERMINAL_MODE ? "terminal illustrative" : "small"} gap(s) as documented-miss (generated-image fallback) using already-fetched candidates, no new provider search or LLM call: ${resolved.join(", ")}`);
+  console.log(`resolve_review_gaps: recorded ${resolved.length} rung outcome(s), including ${directDesignedNames.size} direct designed-scene route(s); terminal rung conversions used only current S06 facts and reviewed candidate evidence, with no candidate search or review call.`);
 }
 if (stillUnresolved.length) {
-  console.log(`resolve_review_gaps: ${stillUnresolved.length} gap(s) could not be auto-resolved (missing record/candidates) -- left in shortlist_gaps.json: ${stillUnresolved.map((g) => g.name).join(", ")}`);
+  console.log(`resolve_review_gaps: ${stillUnresolved.length} residual(s) remain held at the role floor or lack current terminal evidence: ${stillUnresolved.map((g) => g.name).join(", ")}`);
 }

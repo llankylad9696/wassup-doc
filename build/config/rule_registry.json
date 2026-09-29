@@ -1695,7 +1695,7 @@
     },
     {
       "id": "config-policy-media-review-policy",
-      "statement": "build/config/media_review_policy.json is an executable policy input; its consumer is protected by the HARDCODED tier and its registration is regression-tested.",
+      "statement": "build/config/media_review_policy.json is the registered executable policy for per-role semantic floors and the bounded S15 treatment ladder; evidence floors and generated-illustration limits are regression-tested.",
       "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/media_review_policy.json: \"schemaVersion\": 1,",
       "enforcement": [
         {
@@ -1707,6 +1707,26 @@
           "kind": "validator",
           "file": "build/tools/lib/review_frontier.mjs",
           "symbol": "media_review_policy.json"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/review.mjs",
+          "symbol": "REVIEW_FLOORS"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/terminal_review_recovery.mjs",
+          "symbol": "reviewedTreatmentRung"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_review_scoring.mjs",
+          "symbol": "beat visual roles use configured floors"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_terminal_review_recovery.mjs",
+          "symbol": "first successful configured treatment rung"
         },
         {
           "kind": "test",

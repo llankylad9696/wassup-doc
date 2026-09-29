@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import {
   MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MISS,
   licenseAllowed, normalizeLicense, reuseAllowed, scoreCandidate, spacingAllowed, validateSelection, dedupeRejectedEvidence,
-  requiredImageMinWidth, DEFAULT_IMAGE_MIN_WIDTH, LOGO_IMAGE_MIN_WIDTH, REVIEW_FLOORS,
+  requiredImageMinWidth, DEFAULT_IMAGE_MIN_WIDTH, LOGO_IMAGE_MIN_WIDTH, REVIEW_FLOORS, beatVisualRole,
 } from "./lib/review.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { computeItemHash } from "./lib/batch_hash.mjs";
@@ -1421,6 +1421,38 @@ check("golden: the floors are read from one definition, not restated", () => {
     "and the strict floor still refuses one point below it");
 });
 
+check("beat visual roles use configured floors and keep evidence strict", () => {
+  const policy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "media_review_policy.json"), "utf8"));
+  assert.deepEqual(policy.treatmentLadder, ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"]);
+  assert.deepEqual(REVIEW_FLOORS.roles.evidence, {semantic: 8, weighted: 75, reviewRequired: true});
+  assert.deepEqual(REVIEW_FLOORS.roles["narrative-broll"], {semantic: 4, weighted: 52, reviewRequired: true});
+  assert.equal(beatVisualRole({productionClass:"contextual-media",evidenceBearing:false}),"narrative-broll");
+  assert.equal(beatVisualRole({productionClass:"source-document",evidenceBearing:true}),"evidence");
+  assert.equal(beatVisualRole({productionClass:"source-document",mediaType:"document",treatmentId:"evidence-card"}),"evidence","a fallback evidence-card treatment keeps the beat's strict source-evidence role");
+  assert.equal(beatVisualRole({productionClass:"source-document",evidenceBearing:true,treatmentHints:["evidence card"]}),"designed","an explicit storyboard treatment hint routes directly to the registry");
+  assert.equal(beatVisualRole({visualIntent:"Use a date callout and comparison diagram from the cited facts"}),"designed");
+  assert.equal(beatVisualRole({storyboardIntent:"Split screen pairs a turbine cross-section with guideline dates"}),"designed","authored comparison/cross-section treatments bypass footage scoring");
+  assert.equal(beatVisualRole({storyboardIntent:"Animate the main channel draining while water continues through diversion tunnels"}),"designed","authored map/diagram animation is recognized as a registry treatment");
+  const contextual = {evidenceBearing: false, productionClass: "contextual-media", mediaType: "image"};
+  const plausible = scoreCandidate(card({semantic: 4, action: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6}), "image", contextual);
+  assert.equal(plausible.passesFloor, false, "narrative B-roll below strict does not masquerade as strict");
+  assert.equal(plausible.passesTolerance, true, "a reviewed plausible context beat meets the explicit narrative floor");
+  const evidence = scoreCandidate(card({semantic: 4, action: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6}), "image", {evidenceBearing: true, productionClass: "source-document", mediaType: "image"});
+  assert.equal(evidence.passesTolerance, false, "evidence cannot consume the narrative floor");
+  const designed=scoreCandidate(card(),"image",{visualRole:"designed",treatmentId:"stat-callout"});
+  assert.equal(designed.reviewRequired,false,"registered designed treatments bypass footage review");
+  assert.equal(designed.passesFloor,false,"a designed treatment is never selected by footage scoring");
+  const narrativeSelection = goodSelection({
+    reviewTier: "narrative-broll",
+    honestMissNote: "No reviewed candidate met strict, so this contextual fit meets the narrative floor.",
+    scorecard: card({semantic: 4, action: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6}),
+  });
+  assert.deepEqual(validateSelection(narrativeSelection, {mediaType: "image"}, 1, contextual), [], "independent validation applies the same narrative role floor");
+  const evidenceSelection = {...narrativeSelection};
+  assert.ok(validateSelection(evidenceSelection, {mediaType: "image"}, 1, {evidenceBearing: true, productionClass: "source-document", mediaType: "image"}).some(error => /cannot use a contextual review tier/.test(error)), "evidence rejects the contextual tier even with valid review metadata");
+  assert.ok(validateSelection(goodSelection(),{mediaType:"image"},1,{visualRole:"designed",treatmentId:"stat-callout"}).some(error=>/registered treatment without footage review/.test(error)),"the independent verifier refuses footage-review verdicts for a designed beat");
+});
+
 // OWNED-LIBRARY ROLE COMPATIBILITY. Candidacy asked only "same media kind?", so every video
 // evidence beat was offered all 14 vendor backdrops and every image beat was offered none -- a
 // 13/13 split on media kind, which is a type filter standing in for retrieval.
@@ -1494,4 +1526,4 @@ if (failures) {
   console.error(`\nREVIEW SCORING TEST FAIL: ${failures} check(s) failed.`);
   process.exit(1);
 }
-console.log(`\nREVIEW SCORING TEST PASS: proprietary text can no longer read as CC-BY, one implementation of the composite serves producer and verifier, and the only floors are semantic>=8 / weighted>=75.`);
+console.log(`\nREVIEW SCORING TEST PASS: producer and verifier share one composite; evidence remains at semantic>=8/weighted>=75, narrative B-roll uses configured semantic>=4/weighted>=52, and designed beats route to registered treatments.`);

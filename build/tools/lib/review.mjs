@@ -77,14 +77,49 @@ export function imageWidthShortfall(requirements, candidate) {
 // review-time collision awareness (pick preference), and the final hard gate (authoritative) all
 // enforce the exact identical threshold -- three independently-drifting copies of "how many times can
 // an asset repeat" is exactly the failure mode this file's own header warns about.
-// THE ONLY DEFINITION OF THE ACCEPTANCE FLOORS. These were literals inside validateSelection; they
-// are named here because a golden's identity has to record the thresholds a frozen verdict was
-// accepted under, and a second copy written down for that purpose is exactly the drift this repo
-// keeps paying for. validateSelection still reads them, so there is one source of truth.
-export const REVIEW_FLOORS = Object.freeze({
-  strict: Object.freeze({ semantic: 8, weighted: 75 }),
-  tolerant: Object.freeze({ semantic: 5, weighted: 55 }),
-});
+// Floors are policy data so each visual role can use an explicit threshold without changing the
+// evidence role's semantic floor. review_contract_identity.mjs includes this value in the frozen
+// verdict identity, so a policy edit cannot silently reuse an older result.
+function loadReviewPolicy() {
+  const file = path.join(process.cwd(), "build", "config", "media_review_policy.json");
+  const policy = JSON.parse(fs.readFileSync(file, "utf8"));
+  const floors = policy?.acceptanceFloors;
+  for (const [name, row] of Object.entries({strict: floors?.strict, tolerant: floors?.tolerant, evidence: floors?.roles?.evidence, narrativeBroll: floors?.roles?.["narrative-broll"]})) {
+    if (!Number.isFinite(Number(row?.semantic)) || !Number.isFinite(Number(row?.weighted)))
+      throw new Error(`media_review_policy.json: acceptanceFloors.${name} needs numeric semantic and weighted values`);
+  }
+  if (floors?.roles?.designed?.reviewRequired !== false || floors?.roles?.designed?.treatmentRegistryRequired !== true ||
+      !Array.isArray(policy.treatmentLadder) || policy.treatmentLadder.join("|") !== "bounded-widening|narrative-broll|still-motion|designed-registry|generated-illustrative-last")
+    throw new Error("media_review_policy.json: designed role and ordered treatment ladder are required");
+  return floors;
+}
+export const REVIEW_FLOORS = Object.freeze(loadReviewPolicy());
+
+export function beatVisualRole(requirements = {}) {
+  const authored = String(requirements.visualRole || "").trim().toLowerCase();
+  if (["evidence", "narrative-broll", "designed"].includes(authored)) return authored;
+  const terminalTreatment = String(requirements.treatmentId || requirements.desiredTreatment || requirements.treatmentHint || "").trim().toLowerCase();
+  if (requirements.outcome === "designed-selected" || requirements.tier === "designed-scene" || requirements.productionClass === "designed-takeover" ||
+      ["callout", "chart", "stat-callout", "comparison", "diagram", "map-locator", "map-route", "map-choropleth", "globe-corridor"].includes(terminalTreatment)) return "designed";
+  const designText = [requirements.visualIntent, requirements.treatmentHints, requirements.treatmentRationale, requirements.storyboardIntent].flat().join(" ").toLowerCase();
+  if (/\b(?:motion graphic|animat(?:e|ed|ion)|designed (?:scene|card|treatment)|(?:stat(?:istic)?|date|fact) callout|evidence card|comparison(?: graphic| panel| split)?|split screen|side[- ]by[- ]side|before[- ]and[- ]after|cross[- ]section|timeline|elevation ruler|waterline ruler|overlay|diagram|map(?:-locator|-route|-choropleth)?|chart|data card)\b/.test(designText)) return "designed";
+  if (requirements.actionIsEvidence === true || requirements.actionRequirement?.actionIsEvidence === true || requirements.actionRequirement?.evidenceRole === "action") return "evidence";
+  if (requirements.evidenceBearing === true || ["source-document", "product-proof", "evidence-card"].includes(String(requirements.productionClass || "").toLowerCase()) || requirements.mediaType === "document") return "evidence";
+  // evidence-card is often a fallback treatment attached to a source-document allocation;
+  // it does not erase that beat's evidence requirement. An explicit storyboard card request was
+  // already recognized above through visualIntent/treatmentHints.
+  if (terminalTreatment === "evidence-card" || requirements.tier === "evidence-card") return "designed";
+  if (requirements.evidenceBearing === false || requirements.productionClass || requirements.treatmentId) return "narrative-broll";
+  return null;
+}
+
+function acceptanceFloor(requirements = {}, tolerant = false) {
+  const role = beatVisualRole(requirements);
+  if (role === "evidence") return REVIEW_FLOORS.roles.evidence;
+  if (role === "narrative-broll") return tolerant ? REVIEW_FLOORS.roles["narrative-broll"] : REVIEW_FLOORS.strict;
+  if (role === "designed") return REVIEW_FLOORS.strict;
+  return tolerant ? REVIEW_FLOORS.tolerant : REVIEW_FLOORS.strict;
+}
 
 export const MAX_ASSET_REUSE = 3;
 export function reuseAllowed(owners, name) {
@@ -148,11 +183,14 @@ function weightedScore(scorecard, mediaType) {
   return { weighted: activeWeight ? weighted / activeWeight : 0, invalid };
 }
 
-export function scoreCandidate(scorecard, mediaType) {
+export function scoreCandidate(scorecard, mediaType, requirements = {}) {
   const { weighted, invalid } = weightedScore(scorecard, mediaType);
   const valid = invalid.length === 0;
   const semantic = Number(scorecard?.semantic ?? 0);
-  const passesFloor = valid && semantic >= 8 && weighted >= 75;
+  const role = beatVisualRole(requirements);
+  if (role === "designed") return {weighted, passesFloor: false, passesTolerance: false, role, reviewRequired: false};
+  const floor = acceptanceFloor(requirements, false);
+  const passesFloor = valid && semantic >= floor.semantic && weighted >= floor.weighted;
   // TOLERANT TIER (2026-07-30, user-directed): the strict floor above assumes every candidate must be
   // a near-exact literal match. Competitor practice (and the beats' own mustShow text, which already
   // says contextual b-roll is acceptable) tolerates genuinely on-topic but
@@ -160,8 +198,9 @@ export function scoreCandidate(scorecard, mediaType) {
   // mustAvoid (wrong-brand/wrong-subject exclusions stay hard, checked identically in both tiers) --
   // only usable by the producer when NO candidate in a beat's whole reviewed pool clears passesFloor,
   // and always recorded as reviewTier:"tolerant" with an honest note, never silently substituted.
-  const passesTolerance = valid && semantic >= 5 && weighted >= 55;
-  return { weighted, passesFloor, passesTolerance };
+  const tolerantFloor = role === "narrative-broll" ? REVIEW_FLOORS.roles["narrative-broll"] : REVIEW_FLOORS.tolerant;
+  const passesTolerance = role !== "evidence" && role !== "designed" && valid && semantic >= tolerantFloor.semantic && weighted >= tolerantFloor.weighted;
+  return { weighted, passesFloor, passesTolerance, role };
 }
 
 // PROPRIETARY MARKERS WIN OVER EVERYTHING (2026-08-07, Phase 2.5). Checked first and unconditionally:
@@ -238,10 +277,13 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   // no candidate in the beat's whole reviewed pool clears the strict floor) unlocks a real but still
   // meaningful lower bar, and requires an honestMissNote explaining why -- it never touches mustAvoid,
   // which stays hard-required exactly as before regardless of tier.
-  const tolerant = selection.reviewTier === "tolerant";
-  const { semantic: semanticFloor, weighted: weightedFloor } = REVIEW_FLOORS[tolerant ? "tolerant" : "strict"];
+  const role = beatVisualRole(requirements);
+  if (role === "designed") errors.push("designed-role beat must use its registered treatment without footage review");
+  const tolerant = selection.reviewTier === "tolerant" || selection.reviewTier === "narrative-broll";
+  const { semantic: semanticFloor, weighted: weightedFloor } = acceptanceFloor(requirements, tolerant);
+  if (tolerant && (role === "evidence" || role === "designed")) errors.push(`${role} beats cannot use a contextual review tier`);
   if ((score?.semantic ?? 0) < semanticFloor) errors.push(`scorecard.semantic must be at least ${semanticFloor}/10`);
-  if (tolerant && String(selection.honestMissNote || "").trim().length < 20) errors.push("tolerant-tier selection requires honestMissNote (>=20 chars) explaining why no stricter-floor candidate existed");
+  if (tolerant && String(selection.honestMissNote || "").trim().length < 20) errors.push("contextual review-tier selection requires honestMissNote (>=20 chars) explaining why no stricter-floor candidate existed");
   // action was previously a hard >=8/10 FLOOR on every video candidate, independent of whether the
   // beat's mustShow ever asked for real action footage (2026-07-29, user-directed removal): most
   // Video beats may be treated as contextual b-roll or push/blur/parallax stills-as-video,

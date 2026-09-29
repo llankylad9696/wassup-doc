@@ -15,6 +15,7 @@ import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionAtTime } from "./lib/section_boundaries.mjs";
 import {evidenceSourcesForBeat, loadEpisodeResearchLedger} from "./lib/media_plan_evidence.mjs";
 import {withWatermarkMustAvoid} from "./lib/media_enhance.mjs";
+import {beatVisualRole} from "./lib/review.mjs";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -134,6 +135,15 @@ function firstApplicableTier(mediaType, preferred) {
 
 function classify(shot, cue) {
   const subject = compact(shot.topic.subject);
+  const beat = scriptBeats.get(shot.topic.section) || {};
+  const intent = creativeIntents.get(shot.topic.scriptBeatId || shot.topic.section) || {};
+  const authoredRole = beatVisualRole({...beat, ...intent, visualIntent: intent.visualIntent || beat.visualIntent});
+  if (authoredRole === "designed") return {
+    mediaType:"image",
+    productionClass:"designed-takeover",
+    tier:"designed-scene",
+    actionRequirement:actionRequirementFor("image", cue, subject),
+  };
   const action = actionRequirementFor("video", cue, subject);
   const evidenceText = cue;
   const claimIds = scriptBeats.get(shot.topic.section)?.claimIds;
@@ -225,6 +235,8 @@ const items = [];
 for (const shot of shots) {
   if (!shot.topic.scriptBeatId) throw new Error(`generic media-plan lineage missing for ${shot.topic.section}`);
   const cue = wordsFor(shot.start, shot.end);
+  const beat = scriptBeats.get(shot.topic.section) || {};
+  const intent = creativeIntents.get(shot.topic.scriptBeatId || shot.topic.section) || {};
   const cls = classify(shot, cue);
   const firstSection = shot.sectionIndex === 0;
   const sectionStemRaw = safeId(shot.topic.section);
@@ -232,10 +244,10 @@ for (const shot of shots) {
   const beatId = `${sectionStem}_shot${String(shot.localIndex + 1).padStart(3, "0")}`;
   const allocationId = `${beatId}-primary`;
   const query = querySeed(shot.topic, cue);
-  const searchPasses = cls.mediaType === "document" ? documentaryPasses(shot.topic, cue, query) : standardPasses(shot.topic, cue, cls.mediaType, query);
+  const searchPasses = cls.productionClass === "designed-takeover" ? [] : cls.mediaType === "document" ? documentaryPasses(shot.topic, cue, query) : standardPasses(shot.topic, cue, cls.mediaType, query);
   const evidenceSources = evidenceSourcesFor(shot.topic);
   const actionIsEvidence = scriptBeats.get(shot.topic.section)?.actionIsEvidence === true || shot.topic.actionIsEvidence === true;
-  const evidenceCard = evidenceCardEligibility({
+  const evidenceCard = cls.productionClass === "designed-takeover" ? {eligible:false,reason:"designed-registry-role"} : evidenceCardEligibility({
     root: ROOT,
     evidenceClassVocabulary: strategy.evidenceClassVocabulary,
     mediaType: cls.mediaType,
@@ -245,7 +257,7 @@ for (const shot of shots) {
     actionIsEvidence,
     evidenceSources,
   });
-  const fallbackLadder = ladderFor(cls.tier, cls.mediaType);
+  const fallbackLadder = cls.productionClass === "designed-takeover" ? ["designed-scene"] : ladderFor(cls.tier, cls.mediaType);
   if (evidenceCard.eligible && !fallbackLadder.includes(EVIDENCE_CARD_TIER)) fallbackLadder.push(EVIDENCE_CARD_TIER);
   const alsoSearched = applicableTiersFor(cls.mediaType, registry);
   const excludedTierRationales = {};
@@ -263,15 +275,22 @@ for (const shot of shots) {
   const framing = "clear editable 16:9 framing with no essential subject cropped";
   const mustShow = cls.mediaType === "document"
     ? [subject, "a genuine attributable evidence artifact relevant to the spoken claim", "legible evidence or unmistakable source identity"]
-    : [subject, `truthful ${category} context connected to this beat`, framing];
+    : cls.productionClass === "designed-takeover"
+      ? [intent.visualIntent || beat.visualIntent || `A registered designed visual built from current episode facts about ${subject}.`, ...evidenceSources.map(source => source.claimText).filter(Boolean).slice(0, 2)]
+    : [`truthful ${category} context plausibly related to ${subject} and the narration's era and mood`, `contextual media that does not claim to depict a named person, place, event, or document`, framing];
   const treatmentId = evidenceCard.eligible ? "evidence-card" : cls.mediaType === "video" ? "video" : cls.productionClass === "designed-takeover" ? "designed-scene" : "still-motion";
   const treatmentAssetClass = treatmentId === "designed-scene" ? "designed-html" : cls.mediaType;
+  const visualRole = cls.productionClass === "designed-takeover" ? "designed"
+    : cls.productionClass === "source-document" || cls.productionClass === "product-proof" || cls.mediaType === "document" ? "evidence"
+      : "narrative-broll";
+  const effectiveFallbackLadder = fallbackLadder;
   const base = {
     beatId,
     scriptBeatId: shot.topic.scriptBeatId,
     allocationId,
     lane: "visual-primary",
     productionClass: cls.productionClass,
+    visualRole,
     treatmentId,
     treatmentParams: Object.freeze({}),
     assetClass: treatmentAssetClass,
@@ -282,7 +301,7 @@ for (const shot of shots) {
     timelineStartSec: shot.start,
     timelineEndSec: shot.end,
     evidenceClaimIds: [...new Set((scriptBeats.get(shot.topic.section)?.claimIds || []).map(String))],
-    fallbackLadder,
+    fallbackLadder: effectiveFallbackLadder,
     excludedTierRationales,
     evidenceBearing: evidenceCard.eligible || cls.productionClass === "source-document" || cls.productionClass === "product-proof" || cls.mediaType === "document",
     evidenceSources,
@@ -290,7 +309,9 @@ for (const shot of shots) {
     ...(evidenceCard.reason === "no-source-record" ? { planningError: { code: "S09_EVIDENCE_SOURCE_MISSING", beatId, message: "evidence-bearing beat has no cited source record with non-empty claim text" } } : {}),
     intendedUse: `A ${cls.productionClass} visual supporting this exact narration window: ${cue || subject}.`,
     narrativeContext: `At ${shot.start.toFixed(1)}-${shot.end.toFixed(1)} seconds the narrator says "${cue || subject}". The edit must advance the current episode claim with concrete, truthful media selected under domain strategy ${strategy.id}.`,
-    visualIntent: cls.mediaType === "document"
+    visualIntent: cls.productionClass === "designed-takeover"
+      ? intent.visualIntent || beat.visualIntent || `Use a registry-built diagram or callout from the cited episode facts about ${subject}.`
+      : cls.mediaType === "document"
       ? `Show inspectable, correctly attributed evidence for ${subject}; do not substitute a merely thematic image for a factual proof beat.`
       : `Show concrete media plausibly connected to ${subject} and this narration moment while preserving editorial clarity.`,
     mustShow,
@@ -312,6 +333,10 @@ for (const shot of shots) {
     } : undefined,
   };
   base.localSearchEvidenceFile = `assets/history/_review/library_miss_${beatId}_owned_miss.json`;
+  if (cls.productionClass === "designed-takeover") {
+    items.push({name:`${beatId}_designed`, ...base, rung:1, tier:"designed-scene", outcome:"designed-selected"});
+    continue;
+  }
   items.push({name:`${beatId}_owned_miss`, ...base, rung:1, tier:"owned-library", outcome:"documented-miss"});
   items.push({name:`${beatId}_${cls.tier.replace("-api", "")}`, ...base, rung:2, tier:cls.tier, outcome:"selected"});
 }

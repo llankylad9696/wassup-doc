@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {GATE_FILES} from "./gate_integrity.mjs";
+import {engineTreeEntries} from "./engine_tree.mjs";
 import {RESEARCH_PLACEHOLDERS, resolveResearchPlaceholder} from "./channel_research.mjs";
 import {jobDirectoryForEpisode, jobStructureFile} from "./job_store.mjs";
 
@@ -183,6 +184,17 @@ export function computeStageInputFingerprint({root, episode, stage, gitHead: fal
     files[`@engine/${slash(relative)}`] = pathDigest(engineRoot, relative);
 
   const normalizedFiles = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
+  if (stageId === "S15") {
+    // Review-policy repairs can touch non-gate engine files. Bind S15's retry identity to
+    // the complete tracked engine working tree so an adopted fix counts even when channel HEAD
+    // is unchanged; other stages retain their existing focused input surface.
+    try {
+      const engineRows = engineTreeEntries(engineRoot).map(entry => [entry.path, entry.mode, pathDigest(engineRoot, entry.path)]);
+      normalizedFiles["@engine/tree"] = sha256(JSON.stringify(engineRows));
+    } catch {
+      normalizedFiles["@engine/tree"] = "unavailable";
+    }
+  }
   return {
     schemaVersion: 1,
     stage: stageId || null,

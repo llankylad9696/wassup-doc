@@ -586,7 +586,38 @@
     {
       "path": "build/tools/resolve_review_gaps.mjs",
       "tests": [
-        "build/tools/test_review_frontier.mjs"
+        "build/tools/test_review_frontier.mjs",
+        "build/tools/test_terminal_review_recovery.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/review.mjs",
+      "tests": [
+        "build/tools/test_review_scoring.mjs",
+        "build/tools/test_terminal_review_recovery.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/sourcing_policy.mjs",
+      "tests": [
+        "build/tools/test_terminal_review_recovery.mjs",
+        "build/tools/test_architecture_regressions.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/lib/terminal_review_recovery.mjs",
+      "tests": [
+        "build/tools/test_terminal_review_recovery.mjs",
+        "build/tools/test_autopilot_supervisor.mjs"
+      ]
+    },
+    {
+      "path": "build/config/media_review_policy.json",
+      "tests": [
+        "build/tools/test_review_scoring.mjs",
+        "build/tools/test_terminal_review_recovery.mjs",
+        "build/tools/test_rule_registry.mjs"
       ]
     },
     {

@@ -35,7 +35,7 @@ import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_sche
 import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwners } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
-import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
+import { scoreCandidate, beatVisualRole, REVIEW_FLOORS, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictsByContent, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool.
@@ -1543,12 +1543,16 @@ function buildReview(record, candidate, {actionRequiredOverride = null} = {}) {
   }
   const mustShow = Array.isArray(record.mustShow) ? record.mustShow : [];
   const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
+  const visualRole = beatVisualRole(record) || "evidence";
+  const acceptanceFloor = visualRole === "narrative-broll" ? REVIEW_FLOORS.roles["narrative-broll"] : REVIEW_FLOORS.roles.evidence;
   const nasaRightsGuard = isModel3d && (String(candidate.provider || "").toLowerCase() === "nasa-3d" || candidate.rights?.endorsementRestriction === true || candidate.rights?.endorsementRestrictionNote);
   const model3dReviewContext = isModel3d ? `
 This is a deterministic turntable contact sheet generated from a local glTF/GLB model. Judge only what is visibly present in the attached angles; do not infer unseen geometry, provenance, or dimensions. A broken/empty/partially loaded angle is a technical failure. ${nasaRightsGuard ? "NASA rights guard: NASA does not endorse commercial products or services. Treat any NASA insignia, identifier, emblem, logo, or composition that implies NASA endorsement as a rights failure; explicitly mention whether the contact sheet is free of such misuse in your reason." : "Check the contact sheet for visible logos, endorsement claims, or other rights-risking marks and score the candidate down when present."}
 ` : "";
 
   const prompt = `You are an independent media critic reviewing ONE candidate asset for a documentary beat.
+Beat visual role: ${visualRole}. ${visualRole === "evidence" ? "A specific real thing, person, event, or document must be shown; keep the strict evidence floor." : visualRole === "narrative-broll" ? "This is contextual B-roll: a plausible topic, era, and mood fit may illustrate the narration, but it must not imply the footage depicts a named place, event, person, or document unless it really does." : "This beat is designed and should use its registered treatment, without a footage review."}
+Acceptance floor for this role: semantic ${acceptanceFloor.semantic}/10 and weighted ${acceptanceFloor.weighted}/100. Every mustAvoid exclusion remains mandatory.
 Beat context: ${record.intendedUse || record.narrativeContext || "(no context recorded)"}
 Query used to find this candidate: "${candidate.query || ""}"
 Candidate title/description: "${candidate.title || candidate.description || ""}"
@@ -1556,6 +1560,7 @@ ${model3dReviewContext}
 
 Requirements this candidate MUST show (list each with concrete visual/audible evidence, or say it is absent):
 ${mustShow.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
+${visualRole === "narrative-broll" ? `For this role, judge those requirements as topic, era, and mood constraints: a genuinely plausible contextual scene may fit without showing the exact named place, person, or event. Describe only what is visible, and never imply it is the named subject. Every mustAvoid remains a hard veto.\n` : visualRole === "evidence" ? "For this role, every mustShow item that names a source, person, place, event, or document requires direct visible evidence; thematic context cannot substitute.\n" : "This beat routes to its registry treatment and should not be scored as footage.\n"}
 
 ${isVideo && !actionRequired ? `\nThis beat needs truthful subject or category coverage, NOT a discrete visible action: ${record.actionRequirement?.reason || "no action is asserted by the narration"}. If the clip genuinely shows no specific action, report actionVisibleFrom and actionVisibleUntil as null. Do NOT invent an interval.\n` : ""}${isVideo && actionRequired ? `\nThis beat's narration asserts a visible action: ${record.actionRequirement?.description || "the narrated action must be genuinely visible"} Report the exact seconds in which that action is visible; if you cannot see it, score this candidate low rather than reporting a window for an action that is not there.\n` : ""}
 Requirements this candidate MUST NOT show (verify each is genuinely absent):
@@ -1896,7 +1901,8 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
       }
       recordVerifierSupersession({name, candidate, evidence: {admissible: true, artifactHash: contentSha256, reviewContract: verifierReviewContractFor(name, candidate), evidenceHash: v?.contentHash || v?.rawResponseHash || null}});
     }
-    return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: transportContextRecovery ? "ledger-transport-context" : (promptRecovery ? "ledger-prompt-recovery" : "ledger") };
+    const currentRoleScore = scoreCandidate(v.selection?.scorecard, candidate.mediaType, record);
+    return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: currentRoleScore.weighted, passesFloor: currentRoleScore.passesFloor, passesTolerance: currentRoleScore.passesTolerance, costUsd: 0, cacheHit: transportContextRecovery ? "ledger-transport-context" : (promptRecovery ? "ledger-prompt-recovery" : "ledger") };
   }
 
   // Provider-free reconstruction is a typed ledger migration, not a cache miss fallback. Return
@@ -2280,7 +2286,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
 
   if (VERIFIER_REPAIR_ONLY_ARG) {
     const verifier = assessS15StoredVerdict({
-      verdict: {selection, weighted: scoreCandidate(parsed.scorecard, candidate.mediaType).weighted, passesFloor: scoreCandidate(parsed.scorecard, candidate.mediaType).passesFloor, passesTolerance: scoreCandidate(parsed.scorecard, candidate.mediaType).passesTolerance},
+      verdict: {selection, weighted: scoreCandidate(parsed.scorecard, candidate.mediaType, record).weighted, passesFloor: scoreCandidate(parsed.scorecard, candidate.mediaType, record).passesFloor, passesTolerance: scoreCandidate(parsed.scorecard, candidate.mediaType, record).passesTolerance},
       candidate,
       item: record,
       artifactHash: contentSha256,
@@ -2294,7 +2300,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
     }
     recordVerifierSupersession({name, candidate, evidence: {admissible: true, artifactHash: contentSha256, reviewContract: verifierReviewContractFor(name, candidate), evidenceHash: result?.rawResponseHash || null}});
   }
-  const { weighted, passesFloor, passesTolerance } = scoreCandidate(parsed.scorecard, candidate.mediaType);
+  const { weighted, passesFloor, passesTolerance } = scoreCandidate(parsed.scorecard, candidate.mediaType, record);
     // Persist the verdict for reuse by a future beat with the SAME requirements against this SAME
   // candidate (intentSignature binds provider+id/content-hash to mediaType+mustShow+mustAvoid) --
   // never blocks or fails this review if the write itself has trouble.
@@ -2423,14 +2429,13 @@ async function scoreBeatInternal(name, onlyIds = null) {
     const stored = (selectionDoc.candidateVerdicts?.[name] || []).find((row) => row?.id === candidate.id);
     const artifactHash = String(candidate.reviewEvidence?.artifactSha256 || "");
     const storedSelection = stored?.selection && typeof stored.selection === "object" ? stored.selection : null;
-    const checkpointPromptMatches = (() => {
+    const checkpointHasAuthoredPrompt = (() => {
       const authoredPrompt = storedSelection?.authoredBy?.promptSha256 || stored?.authoredBy?.promptSha256;
-      if (!/^[a-f0-9]{64}$/i.test(String(authoredPrompt || ""))) return false;
-      try {
-        const checkpointUnit = exactDispatchUnitFor(name, candidate);
-        const built = buildReview(record, candidate, {actionRequiredOverride: exactReviewScope ? checkpointUnit?.capability === "temporal-video-review" : null});
-        return !built.error && crypto.createHash("sha256").update(built.prompt).digest("hex") === String(authoredPrompt).toLowerCase();
-      } catch { return false; }
+      // A role/floor policy update re-scores the durable judgment; it must not trigger another
+      // review call for the same hash-bound candidate. Retain proof that a prompt was authored,
+      // while artifactHash + storedAdmissibility below keep the verdict bound to reviewed bytes
+      // and the current hard selection requirements.
+      return /^[a-f0-9]{64}$/i.test(String(authoredPrompt || ""));
     })();
     const checkpointUnit = exactDispatchUnitFor(name, candidate);
     const priorSelected = selectionDoc.assignmentState?.provisionalSelections?.[name] || selectionDoc.items?.[name] || null;
@@ -2453,7 +2458,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
     const checkpoint = !LEDGER_RECONCILE_ONLY && stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
       Number.isFinite(Number(stored.weighted)) && stored.scorecard && typeof stored.scorecard === "object" &&
       typeof stored.passesFloor === "boolean" && typeof stored.passesTolerance === "boolean" &&
-      checkpointPromptMatches &&
+      checkpointHasAuthoredPrompt &&
       checkpointWindowValid &&
       storedAdmissibility.admissible === true &&
       (storedSelection ? storedSelection.scorecard && typeof storedSelection.scorecard === "object" : true)
@@ -2469,9 +2474,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
             }),
             pick: candidate.id,
           },
-          weighted: Number(stored.weighted),
-          passesFloor: stored.passesFloor,
-          passesTolerance: stored.passesTolerance,
+          ...scoreCandidate(stored.scorecard, candidate.mediaType, record),
           costUsd: 0,
           cacheHit: "frontier-checkpoint",
         }
@@ -2650,8 +2653,10 @@ function assembleSelection(beat, winnerId, reviewTier) {
   // and the pool-derived flag then read "strict", producing a record that misstated its own evidence.
   if (reviewTier === undefined) throw new Error(`assembleSelection: no review tier supplied for "${name}" -- the tier must come from the selected candidate, never be re-inferred here`);
   if (reviewTier === "tolerant") {
-    winner.selection.reviewTier = "tolerant";
-    winner.selection.honestMissNote = `No candidate among the ${scored.length} reviewed for "${name}" cleared the strict 75/8 floor; picked the best genuinely on-topic candidate (weighted ${winner.weighted.toFixed(1)}/100, semantic ${winner.selection.scorecard?.semantic ?? "?"}/10) instead of failing the beat outright.`;
+    const role = beatVisualRole(beat.record || {});
+    winner.selection.reviewTier = role === "narrative-broll" ? "narrative-broll" : "tolerant";
+    const floors = role === "narrative-broll" ? REVIEW_FLOORS.roles["narrative-broll"] : REVIEW_FLOORS.strict;
+    winner.selection.honestMissNote = `No candidate among the ${scored.length} reviewed for "${name}" cleared the strict ${floors.weighted}/${floors.semantic} floor; selected the best reviewed contextual fit (weighted ${winner.weighted.toFixed(1)}/100, semantic ${winner.selection.scorecard?.semantic ?? "?"}/10) under the explicit ${role || "legacy tolerant"} floor.`;
   }
   // RIGHTS ARE DERIVED FROM PROVENANCE, NEVER REPLAYED FROM A CACHED JUDGEMENT (2026-08-08).
   //
