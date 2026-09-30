@@ -4,12 +4,13 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
-import {validateSelection, scoreCandidate, beatVisualRole, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
+import {validateSelection, scoreCandidate, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
 import {loadScriptBeatIndex, reviewRequirementsForBeat, assessVisualMix, resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
-import {reviewedTreatmentRung, illustrativeResidualEligibility, validateTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
+import {validateTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
 import {model3dReviewArtifact} from "./lib/model3d_asset_class.mjs";
 import {recipeAwareHashStatus} from "./lib/disk_budget.mjs";
+import {buildTreatmentLadderIdentityRows, stableTreatmentLadderIdentity} from "./lib/treatment_ladder_identity.mjs";
 
 const ROOT = process.cwd();
 const REVIEW = path.join(ROOT, "assets", "history", "_review");
@@ -27,7 +28,7 @@ const substantive = (input, length) => typeof input === "string" && input.trim()
 
 verifyGateIntegrity("verify_media_review.mjs");
 for (const file of [CANDIDATES, SELECTIONS]) if (!fs.existsSync(file)) throw new Error(`review input missing: ${path.relative(ROOT, file)}`);
-const sheet = read(CANDIDATES), selectionDoc = read(SELECTIONS);
+const sheet = read(CANDIDATES), rawCandidateDoc = structuredClone(sheet), selectionDoc = read(SELECTIONS);
 const activePlan = read(path.join(ROOT, "build", "media_plan.json"));
 const planItemByName = new Map((activePlan?.items || []).map(item => [item.name, item]));
 const s06BeatById = loadScriptBeatIndex(ROOT, sheet.episode);
@@ -297,68 +298,46 @@ if (!fs.existsSync(TREATMENT_LADDER)) {
       errors.push("treatment ladder carries a supervisor attestation without any current terminal miss proof");
     }
 
-    const allocationPlans = new Map();
-    for (const item of activePlan.items || []) {
-      if (item?.lane !== "visual-primary" || !item.allocationId) continue;
-      const rows = allocationPlans.get(item.allocationId) || [];
-      rows.push(item);
-      allocationPlans.set(item.allocationId, rows);
-    }
+    const enabledTreatments = (treatmentRegistry?.treatments || []).filter(row => row?.enabledByDefault === true).map(row => String(row.id));
+    const sharedIdentity = buildTreatmentLadderIdentityRows({
+      candidateDoc: rawCandidateDoc,
+      planDoc: activePlan,
+      selectionDoc,
+      missDoc,
+      scriptBeatById: s06BeatById,
+      enabledTreatments,
+      rungs: requiredRungs,
+      verifiedSelectionProofs: selectionProofByName,
+    });
+    for (const issue of sharedIdentity.errors) errors.push(`treatment ladder identity: ${issue}`);
+    const expectedByAllocation = new Map(sharedIdentity.outcomes.map(row => [row.allocationId, row]));
+    const expectedIds = new Set(expectedByAllocation.keys());
     const receiptIds = new Set((receipt.outcomes || []).map(row => String(row?.allocationId || "")));
-    if (receiptIds.size !== allocationPlans.size || [...allocationPlans.keys()].some(id => !receiptIds.has(id)))
+    if (receiptIds.size !== (receipt.outcomes || []).length || receiptIds.size !== expectedIds.size || [...expectedIds].some(id => !receiptIds.has(id)))
       errors.push("treatment ladder allocation coverage differs from the current visual-primary plan");
-    const enabledTreatments = new Set((treatmentRegistry?.treatments || []).filter(row => row?.enabledByDefault === true).map(row => String(row.id)));
     const outcomeCounts = {};
     for (const row of receipt.outcomes || []) {
-      const currentRecord = sheet.items?.[row.name];
-      const planRows = allocationPlans.get(row.allocationId) || [];
-      if (!currentRecord || currentRecord.allocationId !== row.allocationId || String(currentRecord.beatId || "") !== String(row.beatId || "")) {
+      const expected = expectedByAllocation.get(String(row?.allocationId || ""));
+      if (!expected) {
         errors.push(`${row.name || row.allocationId}: ladder allocation does not identify the current candidate row`);
         continue;
       }
-      const currentRole = beatVisualRole(currentRecord);
-      if (currentRole !== row.role) errors.push(`${row.name}: ladder role ${row.role} differs from current role ${currentRole}`);
-      const selectionProof = selectionProofByName.get(row.name);
-      const matchingPlan = planRows.find(item => item.name === row.name) || planRows.find(item => item.outcome === "selected") || {};
-      const directDesigned = planRows.some(item => item.outcome === "designed-selected" && item.assetClass === "designed-html" && enabledTreatments.has(String(item.treatmentId || "")));
-      const evidenceCard = planRows.some(item => item.outcome === "designed-selected" && item.assignmentResolution === "evidence-card" && item.name === `${row.name}_evidence_card` && enabledTreatments.has("evidence-card"));
-      const generatedPlan = planRows.find(item => item.outcome === "generated-selected" && item.name === `${row.name}_generated` && item.illustrativeOnly === true && item.visualRole === "narrative-broll" && item.mediaType === "image" && enabledTreatments.has(String(item.treatmentId || "")));
-      const miss = missDoc.items?.[row.name];
-      const generatedEligible = Boolean(generatedPlan && miss?.status === "verified-miss" && miss.generationEligibility === "illustrative-generatable" &&
-        illustrativeResidualEligibility({visualRole: generatedPlan.visualRole, evidenceBearing: generatedPlan.evidenceBearing, actionRequirement: generatedPlan.actionRequirement}).eligible);
-      if (row.selectedRung === "designed-registry" && !directDesigned && !evidenceCard)
-        errors.push(`${row.name}: designed-registry rung has no current registered designed scene or evidence card`);
-      if (row.selectedRung === "generated-illustrative-last" && !generatedEligible)
-        errors.push(`${row.name}: generated rung lacks a current eligible narrative-only generated allocation`);
-      const selectedMediaType = String(selectionProof?.candidate?.mediaType || matchingPlan.mediaType || "").toLowerCase();
-      const expectedRung = reviewedTreatmentRung({
-        visualRole: currentRole,
-        directDesigned: directDesigned && currentRole === "designed",
-        terminalRung: evidenceCard ? "designed-registry" : generatedEligible ? "generated-illustrative-last" : null,
-        selectionPresent: Boolean(selectionProof),
-        selectionValid: Boolean(selectionProof),
-        reviewResult: selectionProof?.reviewResult,
-        mediaType: selectedMediaType,
-        stillTreatmentId: matchingPlan.treatmentId || null,
-      });
-      if (row.status === "held-at-role-floor" ? expectedRung !== null : expectedRung !== row.selectedRung)
-        errors.push(`${row.name}: recorded ${row.selectedRung || "held"} rung differs from current reviewed or registered treatment evidence`);
-      const expectedVisualClasses = row.status === "held-at-role-floor" ? ["held"]
-        : row.selectedRung === "generated-illustrative-last" ? ["generated"]
-          : row.selectedRung === "designed-registry" ? ["designed", "photo-backed-design"]
-            : selectedMediaType === "video" ? ["footage"]
-              : ["image", "document"].includes(selectedMediaType) ? ["still-motion"] : ["held"];
-      if (!expectedVisualClasses.includes(row.visualClass))
-        errors.push(`${row.name}: visual class ${row.visualClass} does not match the verified ${row.selectedRung || "held"} treatment`);
-      if (row.status !== "held-at-role-floor") {
-        const terminalRoute = directDesigned || evidenceCard || generatedEligible;
-        const expectedStatus = selectionProof?.selection?.selectionState === "PROVISIONALLY_SELECTED" && !terminalRoute ? "provisional" : "resolved";
-        if (row.status !== expectedStatus) errors.push(`${row.name}: ladder status ${row.status} differs from its current selection state`);
-      }
-      const countKey = row.selectedRung || "held-at-role-floor";
+      if (row.name !== expected.name || row.beatId !== expected.beatId ||
+          stableTreatmentLadderIdentity(row.identity) !== stableTreatmentLadderIdentity(expected.identity))
+        errors.push(`${row.name || row.allocationId}: ladder allocation does not identify the current candidate row identity or its rung evidence`);
+      if (row.role !== expected.role) errors.push(`${row.name}: ladder role ${row.role} differs from current role ${expected.role}`);
+      if (row.selectedRung !== expected.selectedRung)
+        errors.push(`${row.name}: recorded ${row.selectedRung || "held"} rung differs from current reviewed or planned registry evidence`);
+      if (row.visualClass !== expected.visualClass)
+        errors.push(`${row.name}: visual class ${row.visualClass} does not match the verified ${expected.selectedRung || "held"} treatment`);
+      if (row.status !== expected.status)
+        errors.push(`${row.name}: ladder status ${row.status} differs from its current selection state`);
+      if (stableTreatmentLadderIdentity(row.rungs) !== stableTreatmentLadderIdentity(expected.rungs))
+        errors.push(`${row.name}: recorded rung evidence differs from the current allocation ladder`);
+      const countKey = expected.selectedRung || "held-at-role-floor";
       outcomeCounts[countKey] = (outcomeCounts[countKey] || 0) + 1;
     }
-    const recomputedMix = assessVisualMix(receipt.outcomes || [], resolveVisualMixTargets(ladderPolicy, profile));
+    const recomputedMix = assessVisualMix(sharedIdentity.outcomes, resolveVisualMixTargets(ladderPolicy, profile));
     if (JSON.stringify(receipt.visualMixAssessment) !== JSON.stringify(recomputedMix)) errors.push("treatment ladder visual-mix counts or shares differ from its current allocation outcomes");
     treatmentLadderSummary = {
       receiptSha256: receipt.receiptSha256,

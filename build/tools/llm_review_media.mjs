@@ -35,7 +35,7 @@ import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_sche
 import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwners } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
-import { scoreCandidate, beatVisualRole, REVIEW_FLOORS, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
+import { scoreCandidate, beatVisualRole, REVIEW_FLOORS, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { loadScriptBeatIndex, reviewRequirementsForBeat } from "./lib/media_role_policy.mjs";
 import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictsByContent, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
@@ -3011,10 +3011,13 @@ const runLedgerReconcile = async (names) => {
     throw new Error("ledger reconciliation requires --all with no frontier, transport, verifier-repair, or exact successor mode");
   }
   const orderedNames = [...new Set(names.map(String))].sort();
+  const priorSelectionCheckpoint = structuredClone(selectionDoc);
   const scoredBeats = new Map();
   const failures = [];
+  const deferredPairs = new Map();
   let ledgerHits = 0;
   let ledgerMisses = 0;
+  let checkpointVerdicts = 0;
   const providerDispatchesBefore = reviewMetrics.providerDispatches;
   const reviewTaskCallsBefore = reviewMetrics.reviewTaskCalls;
   const gatewayDispatchesBefore = reviewMetrics.gatewayPoolDispatches;
@@ -3031,12 +3034,39 @@ const runLedgerReconcile = async (names) => {
         .filter(([id]) => id)
         .map(([id]) => id);
     const result = await scoreBeat(name, shortlistedIds);
-    for (const row of Array.isArray(result?.results) ? result.results : []) {
-      if (row?.ok && String(row?.cacheHit || "").startsWith("ledger")) ledgerHits += 1;
-      else if (row?.errorClass === "ledger-miss" || row?.ok !== true) ledgerMisses += 1;
+    const resultByCandidateId = new Map((Array.isArray(result?.results) ? result.results : [])
+      .map(row => [String(row?.candidate?.id || row?.id || ""), row]).filter(([id]) => id));
+    for (const candidateId of shortlistedIds) {
+      const row = resultByCandidateId.get(String(candidateId));
+      if (row?.ok && String(row?.cacheHit || "").startsWith("ledger")) {
+        ledgerHits += 1;
+        continue;
+      }
+      ledgerMisses += 1;
+      const currentCandidate = (record?.candidates || []).find(candidate => String(candidate?.id || "") === String(candidateId));
+      const expectedHash = String(currentCandidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
+      const checkpointRow = (priorSelectionCheckpoint.candidateVerdicts?.[name] || []).find(verdict =>
+        String(verdict?.id || "") === String(candidateId)
+          && /^[a-f0-9]{64}$/.test(expectedHash)
+          && String(verdict?.contentHash || "").toLowerCase() === expectedHash);
+      if (checkpointRow) {
+        // This exact candidate/hash already has a durable S15 verdict in the current checkpoint.
+        // The stricter schema-2 ledger lookup may miss it because older route rows predate today's
+        // dispatch seal; preserve the already-produced evidence for independent history:review,
+        // without relabeling it as a ledger hit or admitting any unreviewed pair.
+        checkpointVerdicts += 1;
+        continue;
+      }
+      deferredPairs.set(`${name}\0${candidateId}`, {
+        name,
+        candidateId: String(candidateId),
+        status: "deferred",
+        reason: String(row?.errorClass || result?.errorClass || (row ? "ledger-verdict-not-admissible" : "no-current-ledger-result")),
+      });
     }
-    // Never retain a checkpoint verdict that was not revalidated against schema-2 ledger state in
-    // this run. The object is rebuilt in name order for restart-stable serialization.
+    // The regular reducer receives only verdicts admitted by this ledger pass. If no current
+    // ledger edge is admitted, a separate guarded path below may retain the already-current S15
+    // selection checkpoint for the independent verifier; it never upgrades those rows to hits.
     selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
     selectionDoc.candidateVerdicts[name] = (Array.isArray(result?.candidateVerdicts) ? result.candidateVerdicts : [])
       .slice()
@@ -3067,6 +3097,17 @@ const runLedgerReconcile = async (names) => {
     ? selectionDoc.assignmentState
     : {};
   const updatedAt = String(previousState.updatedAt || new Date().toISOString());
+  const ledgerReconciliation = {
+    kind: "s15-ledger-reconciliation-v1",
+    providerCalls: 0,
+    networkRequests: 0,
+    transmissionOpened: false,
+    ledgerHits,
+    ledgerMisses,
+    checkpointVerdicts,
+    deferredPairs: [...deferredPairs.values()].sort((a, b) => a.name.localeCompare(b.name) || a.candidateId.localeCompare(b.candidateId)),
+    adaptiveWidening: false,
+  };
 
   if (feasible) {
     const finalItems = {};
@@ -3085,10 +3126,77 @@ const runLedgerReconcile = async (names) => {
       unresolvedDetails: {},
       coverage: {total: orderedNames.length, resolved: global.selections.length, unresolved: 0},
       solverStatus,
-      ledgerReconciliation: {kind: "s15-ledger-reconciliation-v1", providerCalls: 0, networkRequests: 0, transmissionOpened: false, ledgerHits, ledgerMisses, adaptiveWidening: false},
+      ledgerReconciliation,
       updatedAt,
     };
   } else {
+    const priorAssignment = priorSelectionCheckpoint.assignmentState;
+    const priorNames = priorAssignment?.status === "INCOMPLETE"
+      ? Object.keys(priorAssignment.provisionalSelections || {})
+      : Object.keys(priorSelectionCheckpoint.items || {});
+    const priorUnresolved = Array.isArray(priorAssignment?.unresolved) ? priorAssignment.unresolved.map(String) : [];
+    const selectedNames = orderedNames.filter(name => sheet.items?.[name]?.outcome === "selected");
+    const currentCheckpoint = ledgerHits === 0
+      && priorSelectionCheckpoint.batchHash === sheet.batchHash
+      && priorAssignment?.candidateBatchHash === sheet.batchHash
+      && ["COMPLETE", "INCOMPLETE"].includes(priorAssignment?.status)
+      && selectedNames.every(name => priorNames.includes(name) || priorUnresolved.includes(name))
+      && priorNames.every(name => selectedNames.includes(name))
+      && priorUnresolved.every(name => selectedNames.includes(name));
+    if (currentCheckpoint) {
+      // A provider-free reconciliation must not erase a valid current partial checkpoint merely
+      // because today's stricter ledger seal admits no cached rows. Keep the prior independent
+      // review evidence, but move any saved provisional winner that fails the current selection
+      // contract into the explicit unresolved set. The verifier will re-check every retained row
+      // after the ladder producer runs. Only pairs absent from the checkpoint are deferred above.
+      const priorProvisional = priorAssignment.status === "INCOMPLETE"
+        ? priorAssignment.provisionalSelections || {}
+        : priorSelectionCheckpoint.items || {};
+      const retainedProvisional = {};
+      const checkpointSelectionFailures = [];
+      const unresolvedNames = new Set(priorUnresolved);
+      const unresolvedDetails = {...(priorAssignment.unresolvedDetails || {})};
+      for (const name of selectedNames) {
+        const selection = priorProvisional[name];
+        if (!selection) { unresolvedNames.add(name); continue; }
+        const record = sheet.items?.[name];
+        const candidate = (record?.candidates || []).find(row => String(row?.id || "") === String(selection.pick || ""));
+        const validationErrors = candidate
+          ? validateSelection(selection, candidate, record.candidates || [], {...record, semanticallyReviewedCount: (priorSelectionCheckpoint.candidateVerdicts?.[name] || []).length})
+          : ["saved winner is absent from the current candidate row"];
+        if (validationErrors.length) {
+          unresolvedNames.add(name);
+          unresolvedDetails[name] = {reason: "review_not_completed", detail: `current checkpoint winner failed selection validation: ${validationErrors.join("; ")}`.slice(0, 500)};
+          checkpointSelectionFailures.push({name, candidateId: String(selection.pick || ""), failureCount: validationErrors.length});
+          continue;
+        }
+        retainedProvisional[name] = {...selection, selectionState: "PROVISIONALLY_SELECTED"};
+        unresolvedNames.delete(name);
+      }
+      for (const name of selectedNames) if (!retainedProvisional[name]) unresolvedNames.add(name);
+      const isPartial = priorAssignment.status === "INCOMPLETE" || checkpointSelectionFailures.length > 0 || unresolvedNames.size > 0;
+      for (const key of Object.keys(selectionDoc)) delete selectionDoc[key];
+      Object.assign(selectionDoc, priorSelectionCheckpoint);
+      if (isPartial) {
+        selectionDoc.items = {};
+        selectionDoc.assignmentState = {
+          ...priorAssignment,
+          status: "INCOMPLETE",
+          finalSelections: 0,
+          provisionalSelections: retainedProvisional,
+          unresolved: [...unresolvedNames].filter(name => selectedNames.includes(name)).sort(),
+          unresolvedDetails: Object.fromEntries([...unresolvedNames].filter(name => selectedNames.includes(name)).sort().map(name => [name, unresolvedDetails[name] || {reason: "review_not_completed", detail: "no current validated S15 winner is available"}])),
+          coverage: {total: selectedNames.length, resolved: Object.keys(retainedProvisional).length, unresolved: [...unresolvedNames].filter(name => selectedNames.includes(name)).length},
+          solverStatus: "CURRENT_CHECKPOINT_RETAINED",
+          ledgerReconciliation: {...ledgerReconciliation, checkpointRetained: true, checkpointSelectionFailures},
+        };
+      } else {
+        selectionDoc.assignmentState = {...priorAssignment, ledgerReconciliation: {...ledgerReconciliation, checkpointRetained: true, checkpointSelectionFailures}};
+      }
+      flush();
+      console.log(`llm_review_media: ledger reconciliation retained current checkpoint provider-free; ledgerHits=${ledgerHits}; ledgerMisses=${ledgerMisses}; checkpointVerdicts=${checkpointVerdicts}; checkpointSelectionFailures=${checkpointSelectionFailures.length}; deferredPairs=${deferredPairs.size}; unresolved=${selectionDoc.assignmentState.unresolved?.length || 0}`);
+      return;
+    }
     // The normal reducer may preserve a deterministic provisional subset, but FINAL selections are
     // written only after the entire graph is feasible. This keeps an old/overwritten checkpoint
     // from masquerading as a complete current S15 assignment.
@@ -3116,12 +3224,12 @@ const runLedgerReconcile = async (names) => {
       unresolvedDetails,
       coverage: {total: orderedNames.length, resolved: Object.keys(provisional).length, unresolved: unresolved.length},
       solverStatus,
-      ledgerReconciliation: {kind: "s15-ledger-reconciliation-v1", providerCalls: 0, networkRequests: 0, transmissionOpened: false, ledgerHits, ledgerMisses, adaptiveWidening: false},
+      ledgerReconciliation,
       updatedAt,
     };
   }
   flush();
-  console.log(`llm_review_media: ledger reconciliation ${feasible ? "COMPLETE" : "INCOMPLETE"} provider-free; ledgerHits=${ledgerHits}; ledgerMisses=${ledgerMisses}; unresolved=${selectionDoc.assignmentState.unresolved.length}`);
+  console.log(`llm_review_media: ledger reconciliation ${feasible ? "COMPLETE" : "INCOMPLETE"} provider-free; ledgerHits=${ledgerHits}; ledgerMisses=${ledgerMisses}; deferredPairs=${deferredPairs.size}; unresolved=${selectionDoc.assignmentState.unresolved.length}`);
 };
 
 // RESTORED-RESIDUAL EXACT SOLVER (2026-08-26). This is the provider-free seam used after a
