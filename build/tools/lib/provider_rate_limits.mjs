@@ -256,7 +256,28 @@ export function nextPacificMidnight(nowMs) {
   }
   throw new Error("unable to calculate next America/Los_Angeles midnight");
 }
-export function parseGemini(payload, options = {}) { const nowMs=options.nowMs??Date.now(), body=asObject(payload), error=asObject(body.error), details=Array.isArray(error.details)?error.details:[], quota=details.find(x=>x['@type']?.includes('QuotaFailure'))?.violations?.[0]||{}; const out=base({...options,provider:"gemini",scope:options.scope||"project-model-endpoint",scopeId:options.projectId||options.scopeId,source:"response-body",nowMs}); const dim=geminiDimension(quota.quotaMetric||quota.quotaId||body.quotaMetric,nowMs,options); if(quota.quotaMetric||quota.quotaId||body.quotaMetric) out.dimensions.push({...dim,quotaId:quota.quotaId||null,metric:quota.quotaMetric||null}); const retry=details.find(x=>x['@type']?.includes('RetryInfo'))?.retryDelay || body.retryDelay; out.retryAfterMs=parseDurationMs(retry); out.classification=/rpd|daily|day/i.test(String(quota.quotaMetric||quota.quotaId))?"quota-window-exhausted":"rate-limited"; return finalize(out,nowMs); }
+export function parseGemini(payload, options = {}) {
+  const nowMs = options.nowMs ?? Date.now();
+  const body = asObject(payload), error = asObject(body.error), details = Array.isArray(error.details) ? error.details : [];
+  const violations = details.filter(row => row?.["@type"]?.includes("QuotaFailure"))
+    .flatMap(row => Array.isArray(row.violations) ? row.violations : []);
+  const out = base({...options, provider:"gemini", scope:options.scope || "project-model-endpoint", scopeId:options.projectId || options.scopeId, source:"response-body", nowMs});
+  const seen = new Set();
+  for (const violation of violations) {
+    const metricText = [violation.quotaMetric, violation.quotaId, violation.description, violation.subject].filter(Boolean).join(" ");
+    const dim = geminiDimension(metricText, nowMs, options);
+    if (seen.has(dim.kind)) continue;
+    seen.add(dim.kind);
+    out.dimensions.push({...dim, quotaId:violation.quotaId || null, metric:violation.quotaMetric || null});
+  }
+  const fallbackMetric = body.quotaMetric;
+  if (!out.dimensions.length && fallbackMetric) out.dimensions.push({...geminiDimension(fallbackMetric, nowMs, options), metric:fallbackMetric});
+  const retry = details.find(row => row?.["@type"]?.includes("RetryInfo"))?.retryDelay || body.retryDelay;
+  out.retryAfterMs = parseDurationMs(retry);
+  const hasDaily = out.dimensions.some(row => row.kind === "daily-requests");
+  out.classification = hasDaily ? "quota-window-exhausted" : "rate-limited";
+  return finalize(out, nowMs);
+}
 export function parseOpenCodeGoUsage(usage, options = {}) { const nowMs=options.nowMs??Date.now(), out=base({...options,provider:"opencode-go",scope:usage.modelSpecific?"model-endpoint":"account-subscription",scopeId:usage.accountSubscriptionId||usage.accountId||options.scopeId,model:usage.modelSpecific?usage.model:options.model,source:usage.source||"runtime-usage",nowMs}); for(const [kind,key] of [["five-hour-spend","fiveHour"],["weekly-spend","weekly"],["monthly-spend","monthly"]]) { const w=usage[key]; if(w) out.dimensions.push({kind,limit:w.limit??null,remaining:w.remaining??null,windowMs:w.windowMs??null,resetAt:w.resetAt||null}); } return finalize(out,nowMs); }
 export function parseGenericResponse({status,headers={},body=null,provider="generic",model,endpoint,scope,scopeId,nowMs=Date.now()}={}) { const h=headerMap(headers), retry=parseRetryAfter(h["retry-after"],nowMs), out=base({provider,model,endpoint,scope:scope||"endpoint",scopeId,source:"response",nowMs}); out.retryAfterMs=retry; if(status===401){out.classification="credential-blocked";out.retryable=false;} else if(status===403){out.classification="permission-blocked";out.retryable=false;} else if(status===400){out.classification="permanent-request-error";out.retryable=false;} else if(status===408||status===429){out.classification=status===429?"rate-limited":"unknown-transient";} else if(status===503){out.classification="transient-overload";} else if(status>=500){out.classification="unknown-transient";} else return null; return finalize(out,nowMs); }
 function finalize(observation, nowMs) {

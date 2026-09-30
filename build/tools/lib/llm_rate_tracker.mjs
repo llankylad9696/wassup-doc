@@ -235,12 +235,12 @@ function availabilityDoc(doc, model, limits, bucketId, now = Date.now(), root = 
   if (!hasQuotaLimits(limits)) return { available: true, retryAfterMs: 0 };
   const cooldown = doc.cooldowns?.[`${bucketId || "legacy"}::${model}`];
   const cooldownAt = finiteTime(cooldown?.eligibleAt);
-  if (cooldownAt > now) return { available: false, retryAfterMs: cooldownAt - now };
+  if (cooldownAt > now) return { available: false, retryAfterMs: cooldownAt - now, blockingDimension: "cooldown" };
   // Legacy aggregate callers have no trustworthy project identity and retain their
   // historical reservation semantics.  Production Gemini calls always pass
   // a hashed bucket, so only those calls participate in cross-process launch pacing.
   const dispatchAt = bucketId && includePacing ? finiteTime(doc.dispatches?.[`${bucketId}::${model}`]) : 0;
-  if (dispatchAt > now) return { available: false, retryAfterMs: dispatchAt - now, dispatchAt };
+  if (dispatchAt > now) return { available: false, retryAfterMs: dispatchAt - now, dispatchAt, blockingDimension: "dispatch" };
   const rows = rowsFor(doc, model, bucketId, now, provider, root);
   const all = rows;
   const inWindow = (windowMs, row) => row.reservation ? row.expiresAt > now : row.t >= now - windowMs;

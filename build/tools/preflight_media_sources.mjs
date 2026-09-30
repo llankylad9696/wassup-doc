@@ -76,6 +76,13 @@ const providerLeaseFingerprint=provider=>{
   providerLeaseBaseFingerprint ||= capabilityFingerprint({root:ROOT,extra}).fingerprint;
   return buildProviderLeaseFingerprint({base:providerLeaseBaseFingerprint,provider,contract:contracts.providers[provider.id]||null,flowBinding:preflightFlowBinding});
 };
+const env={...loadEnv(ROOT),...process.env};
+if(rawArgs.includes("--qualify-gemini-live")&&!keysOnly&&!scoped){
+  const {renewGeminiLiveQualifications}=await import("./maintenance_daily.mjs");
+  const qualification=await renewGeminiLiveQualifications({root:ROOT,episode:EPISODE||null});
+  const rows=Array.isArray(qualification.models)?qualification.models:[];
+  console.log(`GEMINI LIVE QUALIFICATION: ${qualification.status}; ${rows.map(row=>`${row.model}=${row.status}`).join(", ")||"no configured models"}`);
+}
 if(!keysOnly&&!scoped){
   // P5 EFFICIENCY FIX (2026-07-27): this used to unconditionally delete the stamp and re-probe
   // all required providers LIVE on every single invocation, even seconds after a clean PASS --
@@ -112,7 +119,6 @@ if(!keysOnly&&!scoped){
   }
   fs.rmSync(STAMP,{force:true}); // no valid reusable stamp -- a failed/restarted/expired run may never leave a stale PASS
 }
-const env={...loadEnv(ROOT),...process.env};
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
 const present=name=>credential(env,name).length>0;
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};

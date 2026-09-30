@@ -15,7 +15,7 @@
   },
   "geminiLive": {
     "preferredModel": "gemini-3.8-live",
-    "fallbackModels": ["gemini-3.1-flash-live-preview"],
+    "fallbackModels": ["gemini-3.8-live-extended-thinking", "gemini-3.1-flash-live-preview"],
     "qualificationFreshDays": 30,
     "qualificationFixture": "assets/fixtures/corpus/a-glass-filling-with.mp4",
     "limits": {"rpm": 0, "rpd": 0, "tpm": 65000},

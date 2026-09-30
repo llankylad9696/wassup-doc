@@ -88,6 +88,21 @@ export async function renewGeminiLiveQualifications({root = ROOT, episode = null
       rows.push({model, status: "deferred", errorClass: text(error?.errorClass) || "qualification-failed"});
     }
   }
+  // Keep negative/deferred probe outcomes separate from the positive `models` capabilities.
+  // Runtime dispatch reads only qualified rows, while S08/daily maintenance can show exactly
+  // which configured model was last checked and why it remains closed.
+  try {
+    const persisted = readJson(capabilityFile, {}) || {};
+    const attempts = {...(persisted.attempts && typeof persisted.attempts === "object" ? persisted.attempts : {})};
+    for (const row of rows) {
+      if (row.status === "current" || row.status === "qualified") delete attempts[row.model];
+      else attempts[row.model] = {model:row.model,status:row.status,errorClass:text(row.errorClass) || "qualification-deferred",checkedAt:now.toISOString()};
+    }
+    const next = {...persisted,schemaVersion:1,capability:persisted.capability || "gemini-live-temporal-review-v1",generatedBy:persisted.generatedBy || "qualify_gemini_live.mjs",models:persisted.models && typeof persisted.models === "object" ? persisted.models : {}};
+    if (Object.keys(attempts).length) next.attempts = attempts;
+    else delete next.attempts;
+    writeJsonAtomic(capabilityFile,next);
+  } catch { /* failed attempt telemetry cannot authorize or block another provider route */ }
   const status = rows.some(row => row.status === "deferred") ? "deferred" : "current";
   return {status, checkedAt: now.toISOString(), freshnessDays, models: rows};
 }

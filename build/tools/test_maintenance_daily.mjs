@@ -178,6 +178,15 @@ const renewed = await renewGeminiLiveQualifications({root: liveRoot, episode: "f
 }});
 assert.deepEqual(liveProbeModels, [livePreferred, liveFallback], "renewal includes stale and newly configured Live models");
 assert.equal(renewed.models.every(row => row.status === "qualified"), true);
+const enginePackage = JSON.parse(fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8"));
+assert(enginePackage.scripts["media:preflight:s08"].includes("preflight_media_sources.mjs --qualify-gemini-live"), "S08 must opt into missing-model Live qualification");
+const preflightSource = fs.readFileSync(path.join(process.cwd(), "build/tools/preflight_media_sources.mjs"), "utf8");
+assert(preflightSource.includes("renewGeminiLiveQualifications({root:ROOT,episode:EPISODE||null})"), "S08 preflight must qualify models against its current episode before stamp reuse");
+const failedRenewal = await renewGeminiLiveQualifications({root: liveRoot, episode: "fixture-episode", now: new Date("2026-09-29T00:00:00.000Z"), qualifier: async ({model}) => ({ok:false,errorClass:"quota-window-exhausted"})});
+assert.equal(failedRenewal.models.every(row => row.status === "deferred"), true);
+const capabilityAfterFailure = JSON.parse(fs.readFileSync(path.join(liveRoot,"build/runtime/maintenance/gemini_live_capabilities.json"),"utf8"));
+assert.deepEqual(Object.keys(capabilityAfterFailure.attempts).sort(),[liveFallback,livePreferred].sort(),"per-model deferred probes must be recorded separately from qualified capabilities");
+assert.equal(capabilityAfterFailure.models[livePreferred].status,"qualified","a failed refresh must not erase or promote a positive capability row");
 const deferredRenewal = await renewGeminiLiveQualifications({root: liveRoot, now: new Date("2026-09-29T00:00:00.000Z"), qualifier: async () => { throw new Error("must not call without episode authority"); }});
 assert.equal(deferredRenewal.models.every(row => row.errorClass === "episode-identity-required"), true);
 fs.rmSync(liveRoot, {recursive: true, force: true});

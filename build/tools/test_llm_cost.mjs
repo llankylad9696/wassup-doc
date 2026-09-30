@@ -12,11 +12,13 @@
 // costUsd 0; only `priced` tells them apart, so these checks are what stop a later simplification
 // from collapsing the two back together on the grounds that the numbers look identical.
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiFlashLiteRpdStatus, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, orderGeminiAttemptCombos, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
-import {quotaBucketId, quotaHeadroom, recordCall} from "./lib/llm_rate_tracker.mjs";
+import { appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiFlashLiteRpdStatus, geminiGenerationConfig, geminiQuotaHeadroomExists, mediaFingerprintOf, mediaReviewModelOrder, mediaTransmissionDecision, orderGeminiAttemptCombos, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
+import {quotaBucketId, quotaHeadroom, quotaUsagePath, recordCall, reserveIfAvailable, releaseReservation} from "./lib/llm_rate_tracker.mjs";
+import {mediaReviewConcurrency} from "./lib/llm_limits.mjs";
 import { runModelTask } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
@@ -36,6 +38,12 @@ const checkAsync = async (name, fn) => {
 };
 
 console.log("LLM COST TELEMETRY");
+
+check("a paced key with RPM, TPM, and RPD room remains usable headroom", () => {
+  assert.equal(geminiQuotaHeadroomExists({available:false,blockingDimension:"dispatch",remaining:{rpm:1,tpm:500,rpd:1}}),true);
+  assert.equal(geminiQuotaHeadroomExists({available:false,blockingDimension:"dispatch",remaining:{rpm:1,tpm:0,rpd:1}}),false);
+  assert.equal(geminiQuotaHeadroomExists({available:false,blockingDimension:"cooldown",remaining:{rpm:1,tpm:500,rpd:1}}),false);
+});
 
 check("Gemini attempt ordering drains the most-loaded key last within model priority", () => {
   const combos = [{model: "lite-a", keyIndex: 0}, {model: "lite-a", keyIndex: 1}, {model: "gemma", keyIndex: 0}];
@@ -59,7 +67,7 @@ await checkAsync("TPM-only Live budgets reserve predicted tokens and release hea
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
 });
 
-await checkAsync("Flash-Lite overflow prediction requires every configured key/model RPD to be exhausted", async () => {
+await checkAsync("Flash-Lite overflow prediction requires every configured key/model quota dimension to be exhausted", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-live-overflow-"));
   const modelA = "gemini-3.5-flash-lite", modelB = "gemini-3.1-flash-lite";
   const bucketA = quotaBucketId("fixture-lite-project-a"), bucketB = quotaBucketId("fixture-lite-project-b");
@@ -80,6 +88,125 @@ await checkAsync("Flash-Lite overflow prediction requires every configured key/m
     assert.deepEqual(status.models.map(row => row.availableKeys), [0, 0]);
     assert.equal(JSON.stringify(status).includes("fixture-"), false, "prediction telemetry must contain no key or project values");
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+await checkAsync("300-item quota-aware review resumes from verdict reuse in under ten simulated minutes", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-review-throughput-"));
+  const originalNow = Date.now;
+  const startAt = Date.parse("2026-09-30T00:00:00.000Z");
+  let clock = startAt;
+  Date.now = () => clock;
+  const keyCount = 19, workerLimit = mediaReviewConcurrency({keyCount});
+  const buckets = Array.from({length:keyCount}, (_, index) => quotaBucketId(`throughput-fixture-key-${index}`));
+  const gemma31 = "gemma-4-31b-it", gemma26 = "gemma-4-26b-a4b-it";
+  const lite35 = "gemini-3.5-flash-lite", lite31 = "gemini-3.1-flash-lite";
+  const limits = {
+    [gemma31]: {rpm:24,tpm:12_800,rpd:11_520}, [gemma26]: {rpm:24,tpm:12_800,rpd:11_520},
+    [lite35]: {rpm:12,tpm:200_000,rpd:400}, [lite31]: {rpm:12,tpm:200_000,rpd:400},
+  };
+  const gemmaOrder = [gemma31,gemma26];
+  const allModels = [gemma31,gemma26,lite35,lite31];
+  const frontier = Array.from({length:300}, (_, index) => ({
+    id:`candidate-${String(index).padStart(3,"0")}`,
+    kind:index < 240 ? "frame-strip" : "video",
+    tokens:index < 240 ? 5_300 : 24_000,
+    mediaType:index < 240 ? "image" : "video",
+  }));
+  const inputHash = "a".repeat(64);
+  const contentHash = item => crypto.createHash("sha256").update(item.id).digest("hex");
+  const lookupArgs = item => ({provider:"gemini",providerId:item.id,contentSha256:contentHash(item),reviewInputSha256:inputHash});
+  let physicalCalls = 0, peakWorkers = 0;
+
+  async function runSimulatedFrontier(items) {
+    const inFlight = [];
+    let cursor = 0;
+    while (cursor < items.length || inFlight.length) {
+      while (cursor < items.length && inFlight.length < workerLimit) {
+        const item = items[cursor];
+        const modelOrder = mediaReviewModelOrder(allModels, gemmaOrder, {callHasAudio:item.kind === "video"});
+        const modelRank = new Map(modelOrder.map((model, rank) => [model,rank]));
+        const combinations = [];
+        const headroomByCombo = new Map();
+        for (const model of modelOrder) for (let keyIndex = 0; keyIndex < keyCount; keyIndex += 1) {
+          const headroom = quotaHeadroom(root, model, keyIndex, limits[model], buckets[keyIndex], "gemini", item.tokens, clock);
+          if (!headroom.available) continue;
+          const combo = {model,keyIndex};
+          combinations.push(combo);
+          headroomByCombo.set(`${model}::${keyIndex}`,headroom.headroomRatio);
+        }
+        const ordered = orderGeminiAttemptCombos(combinations,{modelRank,headroomByCombo,recency:Array(keyCount).fill(0)});
+        let selected = null;
+        for (const combo of ordered) {
+          const reservation = reserveIfAvailable(root,combo.model,combo.keyIndex,limits[combo.model],item.tokens,buckets[combo.keyIndex],0,"gemini");
+          if (reservation) { selected = {...combo,reservation}; break; }
+        }
+        if (!selected) break;
+        const dispatchedAt = Math.max(clock,selected.reservation.dispatchAt);
+        clock = dispatchedAt;
+        await recordCall(root,selected.model,selected.keyIndex,item.tokens,buckets[selected.keyIndex]);
+        physicalCalls += 1;
+        inFlight.push({item,...selected,finishAt:dispatchedAt+20_000});
+        peakWorkers = Math.max(peakWorkers,inFlight.length);
+        cursor += 1;
+      }
+      if (inFlight.length) {
+        const nextFinish = Math.min(...inFlight.map(job => job.finishAt));
+        const nextQuota = items.slice(cursor).flatMap(item => {
+          const models = mediaReviewModelOrder(allModels,gemmaOrder,{callHasAudio:item.kind === "video"});
+          return models.flatMap(model => Array.from({length:keyCount},(_,keyIndex) => quotaHeadroom(root,model,keyIndex,limits[model],buckets[keyIndex],"gemini",item.tokens,clock).retryAfterMs));
+        }).filter(wait => Number.isFinite(wait) && wait > 0).reduce((best,wait)=>Math.min(best,wait),Number.POSITIVE_INFINITY);
+        clock = Math.min(nextFinish,Number.isFinite(nextQuota) ? clock+nextQuota : nextFinish);
+        const done = inFlight.filter(job => job.finishAt <= clock);
+        for (const job of done) {
+          releaseReservation(job.reservation);
+          const verdict = {reviewed:true,kind:job.item.kind};
+          recordLedgerVerdict(root,{...lookupArgs(job.item),mediaType:job.item.mediaType,verdict,episodeId:"throughput-fixture",authoredBy:{provider:"gemini",model:job.model}});
+        }
+        for (const job of done) inFlight.splice(inFlight.indexOf(job),1);
+      } else if (cursor < items.length) {
+        const item=items[cursor], models=mediaReviewModelOrder(allModels,gemmaOrder,{callHasAudio:item.kind === "video"});
+        const waits=models.flatMap(model=>Array.from({length:keyCount},(_,keyIndex)=>quotaHeadroom(root,model,keyIndex,limits[model],buckets[keyIndex],"gemini",item.tokens,clock).retryAfterMs))
+          .filter(wait=>Number.isFinite(wait)&&wait>0);
+        if (!waits.length) throw new Error("simulated frontier has no schedulable quota or resumable completion");
+        clock += Math.min(...waits);
+      }
+    }
+  }
+
+  try {
+    await runSimulatedFrontier(frontier.slice(0,150));
+    const beforeResumeCalls = physicalCalls;
+    const pending = [];
+    let reused = 0;
+    for (const item of frontier) {
+      const prior = lookupLedgerVerdict(root,lookupArgs(item));
+      if (prior) { markLedgerReused(root,prior.ledgerKey); reused += 1; }
+      else pending.push(item);
+    }
+    flushLedgerReuse(root);
+    assert.equal(reused,150,"the completed first half must be reused after interruption");
+    assert.equal(pending.length,150,"resume must schedule only the unresolved frontier");
+    await runSimulatedFrontier(pending);
+    const elapsedMs = clock-startAt;
+    assert.equal(physicalCalls-beforeResumeCalls,150,"resume must not retransmit the completed half");
+    assert.equal(physicalCalls,300,"the resumable frontier must make exactly one physical review per item");
+    assert(peakWorkers<=workerLimit&&peakWorkers===workerLimit,"the live simulation must reach, but never exceed, its four-per-key worker cap");
+    assert(elapsedMs<10*60_000,`300 quota-admitted reviews must complete in under ten simulated minutes (got ${Math.ceil(elapsedMs/60_000)} minutes)`);
+    assert.equal(ledgerStats(root).eligible,300,"all completed reviews must remain eligible for exact verdict reuse");
+    const usage=JSON.parse(fs.readFileSync(quotaUsagePath(root),"utf8"));
+    const callsByKey=Array(keyCount).fill(0);
+    for(const [combo,rows] of Object.entries(usage.combos||{})){
+      const [,keyIndex]=combo.split("::");
+      if(Number.isInteger(Number(keyIndex))&&Number(keyIndex)<keyCount) callsByKey[Number(keyIndex)]+=(rows||[]).length;
+    }
+    assert(callsByKey.every(count=>count>0),"the simulated scheduler must distribute calls across all independent keys");
+    assert.equal(callsByKey.reduce((sum,count)=>sum+count,0),300,"the tracked per-key usage must reconcile to the frontier call total");
+    console.log(`    300-item sim: ${Math.ceil(elapsedMs/60_000)} simulated min, ${Math.round(physicalCalls/(elapsedMs/60_000))} calls/min, ${peakWorkers}/${workerLimit} workers, ${Math.min(...callsByKey)}-${Math.max(...callsByKey)} calls/key, ${reused} reused`);
+  } finally {
+    Date.now = originalNow;
+    closeLedger(root);
+    fs.rmSync(root,{recursive:true,force:true});
+  }
 });
 
 {
@@ -119,7 +246,7 @@ await checkAsync("Flash-Lite overflow prediction requires every configured key/m
 
 check("media review uses Gemma bulk, Lite schema repair, and bounded strong finalists", () => {
   const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
-  assert.equal(routing.tasks?.["media-review"]?.model, "gemini-3.5-flash-lite", "image-heavy strip review is TPM-bound: Flash Lite 250K TPM/key leads; Gemma (16K TPM) is fallback");
+  assert.equal(routing.tasks?.["media-review"]?.model, "gemini-3.5-flash-lite", "video understanding stays on Flash Lite; image/frame strips are reordered to Gemma when its TPM headroom admits them");
   assert.equal(routing.tasks?.["media-review-structured"]?.model, "gemini-3.5-flash-lite");
   assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.5-flash-lite", "user quota routing: Flash Lite (500 RPD/key) leads strong review; 20-RPD Flash is last fallback only");
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresVision, true);

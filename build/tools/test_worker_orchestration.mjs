@@ -32,10 +32,11 @@ assert(workerPolicy.routing.excludedModels.includes("opencode-go/ox-alpha-free")
 assert.equal(configuredGeminiKeyCount({GEMINI_API_KEY:"a",GEMINI_API_KEY_2:"b",GEMINI_API_KEY_3:"PENDING",OTHER:"c"}),2,"media lane sizing must ignore missing/PENDING credentials");
 assert.equal(configuredGeminiKeyCount({GEMINI_API_KEY:"a",GEMINI_API_KEY_2:"b",GEMINI_API_KEY_2_QUOTA_GROUP:"project-a",GEMINI_QUOTA_GROUP:"project-a"}),1,"explicitly shared quota groups must not multiply media lanes");
 assert.equal(mediaReviewConcurrency({keyCount:1}),12,"small credential pools retain a safe media lane floor");
-assert.equal(mediaReviewConcurrency({keyCount:19}),38,"media lanes must scale with an independent credential pool");
-assert.equal(mediaReviewConcurrency({keyCount:100}),48,"media lanes must retain a hard multimodal burst ceiling");
+assert.equal(mediaReviewConcurrency({keyCount:19}),76,"media lanes must provide four workers for each independent Gemini key");
+assert.equal(mediaReviewConcurrency({keyCount:100}),76,"media lanes must cap at four workers per configured independent-key slot");
 assert.deepEqual(mediaReviewModelOrder(["gemma-4-31b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],["gemma-4-31b-it"],{callHasAudio:false}),["gemma-4-31b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite"],"image-only media review must prefer the qualified free Gemma lane before Flash");
 assert.deepEqual(mediaReviewModelOrder(["gemma-4-31b-it","gemini-3.5-flash-lite"],["gemma-4-31b-it"],{callHasAudio:true}),["gemini-3.5-flash-lite"],"audio-bearing review must exclude Gemma");
+assert.deepEqual(mediaReviewModelOrder(["gemini-3.8-flash","gemma-4-31b-it","gemini-3.5-flash-lite"],["gemma-4-31b-it"],{callHasAudio:false}),["gemma-4-31b-it","gemini-3.5-flash-lite"],"bulk image review must exclude scarce 3.x Flash models");
 assert(conservativeGeminiInputTokens("short prompt",[{mimeType:"image/jpeg",base64:Buffer.from("image").toString("base64")}])>1_500,"multimodal fallback accounting must include text and media");
 const catalog=await refreshModelCatalog({root,discover:()=>({ok:true,models:["opencode-go/mimo-v2.5","opencode-go/mimo-v2.7","opencode-go/gpt-6-luna"]})}); assert.deepEqual(catalog.models,["opencode-go/mimo-v2.5","opencode-go/mimo-v2.7","opencode-go/gpt-6-luna"]);
 

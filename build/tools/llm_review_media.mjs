@@ -26,7 +26,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {download} from "./lib/http.mjs";
 import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
-import { runLlmTask, geminiFlashLiteRpdStatus, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
+import { runLlmTask, geminiFlashLiteCapacityStatus, conservativeGeminiInputTokens, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { classifyPreDispatchFailure, configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, isPreDispatchFailure, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./lib/s15_provider_dispatch_boundary.mjs";
@@ -682,6 +682,8 @@ if (TRANSPORT_ONLY && transportMarker) {
 const reviewerModels = new Set();
 const reviewMetrics = {
   startedAt: Date.now(),
+  activeReviewWorkers: 0,
+  maxActiveReviewWorkers: 0,
   reviewTaskCalls: 0,
   logicalReviewTasks: 0,
   providerDispatches: 0,
@@ -805,6 +807,7 @@ function writeReviewMetrics(status = "exit") {
       reviewTaskCalls: reviewMetrics.reviewTaskCalls,
       logicalReviewTasks: reviewMetrics.logicalReviewTasks,
       providerDispatches: reviewMetrics.providerDispatches,
+      maxActiveReviewWorkers: reviewMetrics.maxActiveReviewWorkers,
       providerRequestRows: spend.rows,
       providerRequestAttempts: spend.providerRequestAttempts,
       successfulProviderRequests: spend.successfulProviderRequests,
@@ -2140,7 +2143,11 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
       };
     }
   }
-  const liveOverflow = isVideo && !exactReviewScope && geminiFlashLiteRpdStatus(ROOT).exhausted;
+  const capacityMedia = temporalPacket?.frames?.length
+    ? temporalPacket.frames.map(frame => ({mimeType: frame.mimeType, byteLength: frame.byteLength}))
+    : [{mimeType, byteLength: fs.statSync(resolvedArtifact).size}];
+  const estimatedReviewInputTokens = conservativeGeminiInputTokens(prompt, capacityMedia);
+  const liveOverflow = isVideo && !exactReviewScope && geminiFlashLiteCapacityStatus(ROOT, undefined, estimatedReviewInputTokens).exhausted;
   let overflowPacket = temporalPacket;
   if (liveOverflow && !overflowPacket) {
     overflowPacket = buildTemporalFramePacket({videoPath: resolvedArtifact});
@@ -3430,6 +3437,9 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // dedicated media-review cap; the generic pool default (48) would launch dozens of calls before
   // the aggregate breaker can observe the first rate-limit responses.
   await runWithConcurrency(reviewNames, async (name) => {
+    reviewMetrics.activeReviewWorkers += 1;
+    reviewMetrics.maxActiveReviewWorkers = Math.max(reviewMetrics.maxActiveReviewWorkers, reviewMetrics.activeReviewWorkers);
+    try {
     if (TRANSPORT_ONLY && Date.parse(transportRetryDeadlines.get(name) || "") > Date.now()) return;
     const targetedIds = TRANSPORT_ONLY ? (transportRetryIds.get(name) || []) : FRONTIER_ONLY
       ? (exactReviewScope ? (exactReviewScope.idsByName.get(name) || []) : (sparseFrontierIdsByName.get(name) || null))
@@ -3465,6 +3475,9 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     if (TRANSPORT_ONLY && !transportPending) transportRetryNames.delete(name);
     recordVerdicts(name, result);
     flush();
+    } finally {
+      reviewMetrics.activeReviewWorkers -= 1;
+    }
   }, MEDIA_REVIEW_LANES);
   flush();
 

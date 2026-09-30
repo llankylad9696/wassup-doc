@@ -14,8 +14,8 @@ import {request, requestJson} from "./http.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
 import {loadEnv, credential} from "./env.mjs";
-import {recordCall, recordCooldown, checkAvailability, quotaHeadroom, earliestAvailableAt, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
-import {loadLimitState, matchingObservations, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
+import {recordCall, recordCooldown, quotaHeadroom, reserveIfAvailable, releaseReservation, keyRecencyTable, quotaBucketId, bindLegacyKeyBuckets} from "./llm_rate_tracker.mjs";
+import {loadLimitState, observeProviderResponse, recordLimitObservation, providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {selectFreeFirstRoute} from "./free_first_router.mjs";
 import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
@@ -598,9 +598,15 @@ export function geminiConfiguredKeyBucketPairs(env = {}) {
   }).filter(Boolean);
 }
 
-/** Read-only prediction used to move non-sealed video review to qualified Live once every
- * configured Flash-Lite project bucket has exhausted its safe per-key daily allowance. */
-export function geminiFlashLiteRpdStatus(root = process.cwd(), env = {...loadEnv(root), ...process.env}) {
+export function geminiQuotaHeadroomExists(headroom) {
+  if (headroom?.available) return true;
+  if (headroom?.blockingDimension !== "dispatch") return false;
+  return ["rpm", "tpm", "rpd"].every(dimension => Number(headroom.remaining?.[dimension]) > 0);
+}
+
+/** Read-only prediction used to move non-sealed video review to qualified Live only after every
+ * configured Flash-Lite project/model bucket lacks RPM, TPM, or RPD headroom for this payload. */
+export function geminiFlashLiteCapacityStatus(root = process.cwd(), env = {...loadEnv(root), ...process.env}, estimatedTokens = 0) {
   let routing;
   try { routing = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "llm_routing.json"), "utf8")); }
   catch { return {exhausted: false, reason: "routing-config-unavailable", models: [], configuredKeys: 0}; }
@@ -612,16 +618,25 @@ export function geminiFlashLiteRpdStatus(root = process.cwd(), env = {...loadEnv
   if (!models.length || !keys.length) return {exhausted: false, reason: !models.length ? "no-configured-flash-lite-models" : "no-configured-gemini-keys", models, configuredKeys: keys.length};
   const modelHeadroom = models.map(model => {
     let availableKeys = 0;
-    let bestRemaining = 0;
+    const bestRemaining = {rpm: 0, tpm: 0, rpd: 0};
+    const blockedDimensions = new Set();
     for (const key of keys) {
-      const headroom = quotaHeadroom(root, model, key.index, modelLimits[model], key.bucketId, "gemini");
-      bestRemaining = Math.max(bestRemaining, Number(headroom.remaining?.rpd || 0));
-      if (Number(headroom.remaining?.rpd || 0) > 0) availableKeys += 1;
+      const headroom = quotaHeadroom(root, model, key.index, modelLimits[model], key.bucketId, "gemini", estimatedTokens);
+      for (const dimension of ["rpm", "tpm", "rpd"]) {
+        bestRemaining[dimension] = Math.max(bestRemaining[dimension], Number(headroom.remaining?.[dimension] || 0));
+      }
+      if (geminiQuotaHeadroomExists(headroom)) availableKeys += 1;
+      else if (headroom.blockingDimension) blockedDimensions.add(headroom.blockingDimension);
+      else for (const dimension of ["rpm", "tpm", "rpd"]) {
+        if (Number(modelLimits[model]?.[dimension]) > 0 && Number(headroom.remaining?.[dimension] || 0) <= 0) blockedDimensions.add(dimension);
+      }
     }
-    return {model, availableKeys, bestRemaining};
+    return {model, availableKeys, bestRemaining, blockedDimensions: [...blockedDimensions].sort()};
   });
-  return {exhausted: modelHeadroom.every(row => row.availableKeys === 0), reason: "all-flash-lite-key-rpd-exhausted", models: modelHeadroom, configuredKeys: keys.length};
+  return {exhausted: modelHeadroom.every(row => row.availableKeys === 0), reason: "all-flash-lite-key-capacity-exhausted", estimatedTokens: Number(estimatedTokens) || 0, models: modelHeadroom, configuredKeys: keys.length};
 }
+// Compatibility export for existing diagnostics; the gate now checks every quota dimension.
+export const geminiFlashLiteRpdStatus = geminiFlashLiteCapacityStatus;
 
 /** Stable digest for a sorted, deduplicated set of hashed Gemini quota buckets. */
 export function geminiBucketSetDigest(bucketIds = []) {
@@ -806,23 +821,31 @@ export function geminiGenerationConfig({jsonMode = false, maxTokens = 2000, resp
 }
 
 function persistedModelCooldown(root, model, bucket = null) {
-  const state = loadLimitState(root);
-  return matchingObservations(state, {provider:"gemini", scope:"project-model-endpoint", model, scopeIdHash:bucket || undefined})
-    .some(row => row.eligibleAt && Date.parse(row.eligibleAt) > Date.now());
-}
-function persistedGeminiCooldownMs(root, models = []) {
-  const wanted = new Set(["*", ...(models || [])]);
+  const observations = Object.values(loadLimitState(root)?.observations || {});
   const now = Date.now();
-  try {
-    return Object.values(loadLimitState(root)?.observations || {})
-      .filter(row => row?.provider === "gemini" && row?.scope === "project-model-endpoint" && wanted.has(row?.model))
-      .reduce((wait, row) => {
-        const eligibleWait = Math.max(0, Date.parse(row?.eligibleAt || "") - now);
-        const level = Math.max(0, Math.min(4, Number(row?.cooldownLevel) || 0));
-        const backoffWait = Math.min(15 * 60_000, Math.max(0, Number(row?.retryAfterMs) || 0) * (2 ** level));
-        return Math.max(wait, eligibleWait, backoffWait);
-      }, 0);
-  } catch { return 0; }
+  return observations.some(row => row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
+    row?.model === model && row?.classification === "shared-scope-rate-limited" && !row?.scopeIdHash &&
+    Date.parse(row?.eligibleAt || "") > now) || Boolean(bucket && observations.some(row =>
+      row?.provider === "gemini" && row?.scope === "project-model-endpoint" && row?.model === model &&
+      row?.scopeIdHash === bucket &&
+      ["rate-limited", "quota-window-exhausted", "permission-blocked"].includes(row?.classification) &&
+      Date.parse(row?.eligibleAt || "") > now,
+    ));
+}
+function earliestGeminiAlternativeMs(root, models = [], keyCount = 0, geminiModelLimits = {}, buckets = [], provider = "gemini", estimatedTokens = 0) {
+  const now = Date.now();
+  let best = Infinity;
+  for (const model of models || []) for (let keyIndex = 0; keyIndex < keyCount; keyIndex += 1) {
+    const bucket = buckets[keyIndex] ?? null;
+    const capacity = quotaHeadroom(root, model, keyIndex, geminiModelLimits?.[model], bucket, provider, estimatedTokens);
+    const sharedWait = Object.values(loadLimitState(root)?.observations || {})
+      .filter(row => row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
+        row?.model === model && row?.classification === "shared-scope-rate-limited" && !row?.scopeIdHash)
+      .reduce((wait, row) => Math.max(wait, Math.max(0, Date.parse(row?.eligibleAt || "") - now)), 0);
+    const wait = Math.max(sharedWait, geminiQuotaHeadroomExists(capacity) ? 0 : Number(capacity.retryAfterMs || 0));
+    best = Math.min(best, wait);
+  }
+  return Number.isFinite(best) ? best : 0;
 }
 
 /**
@@ -833,7 +856,10 @@ function persistedGeminiCooldownMs(root, models = []) {
 export function conservativeGeminiInputTokens(userText = "", media = []) {
   const textTokens = Math.max(1, Math.ceil(Buffer.byteLength(String(userText || ""), "utf8") / 4));
   const mediaTokens = (Array.isArray(media) ? media : []).reduce((sum, item) => {
-    const bytes = Buffer.byteLength(String(item?.base64 || ""), "base64");
+    const declaredBytes = Number(item?.byteLength);
+    const bytes = Number.isFinite(declaredBytes) && declaredBytes >= 0
+      ? declaredBytes
+      : Buffer.byteLength(String(item?.base64 || ""), "base64");
     // Gemini's exact media tokenization depends on modality/resolution.  A 2 KiB
     // byte-to-token ceiling is deliberately conservative for a temporary fallback;
     // normal production calls use models.countTokens below.
@@ -977,9 +1003,11 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // another bucket has substantially more RPM/RPD/TPM capacity.
   const recency = keyRecencyTable(root, keys.length, models, buckets);
   const modelRank = new Map(models.map((m, i) => [m, i]));
+  const estimatedInputTokens = conservativeGeminiInputTokens(userText, media);
+  const estimatedRequestTokens = estimatedInputTokens;
   const headroomByCombo = new Map(combos.map(combo => [
     `${combo.model}::${combo.keyIndex}`,
-    quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini").headroomRatio,
+    quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini", estimatedRequestTokens).headroomRatio,
   ]));
   combos = orderGeminiAttemptCombos(combos, {modelRank, headroomByCombo, recency});
 
@@ -993,15 +1021,16 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // hammering keys already known to be over quota, which is the exact pattern Google's abuse
   // detection flags. Fail closed instead: if nothing is predicted available, throw without any
   // network call rather than guessing the ledger is wrong.
-  const predictedAvailable = combos.filter((c) => checkAvailability(root, c.model, c.keyIndex, geminiModelLimits?.[c.model], keys.length, buckets[c.keyIndex], "gemini").available);
+  const predictedAvailable = combos.filter(c => geminiQuotaHeadroomExists(quotaHeadroom(root, c.model, c.keyIndex, geminiModelLimits?.[c.model], buckets[c.keyIndex], "gemini", estimatedRequestTokens)));
   if (!predictedAvailable.length) {
-    const waitMs = earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets, "gemini");
-    const cooldownMs = Math.max(60_000, waitMs || 0, persistedGeminiCooldownMs(root, models));
+    const waitMs = earliestGeminiAlternativeMs(root, models, keys.length, geminiModelLimits, buckets, "gemini", estimatedRequestTokens);
+    const cooldownMs = Math.max(1_000, waitMs || 0);
     const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
     // Persist the aggregate prediction, not just the in-memory refusal. A new
     // worker/process must observe the same project cooldown and remain quiet
     // until the rolling window has a real eligible slot again.
-    recordLimitObservation(root, {
+    const anyModelHeadroom = allCombos.some(combo => geminiQuotaHeadroomExists(quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini", estimatedRequestTokens)));
+    if (!anyModelHeadroom) recordLimitObservation(root, {
       provider: "gemini", model: "*", endpoint: "generateContent", scope: "project-model-endpoint",
       classification: "rate-limit-predicted", dimensions: [], retryAfterMs: cooldownMs,
       eligibleAt, observedAt: new Date().toISOString(), source: "llm-client-predicted-capacity",
@@ -1033,10 +1062,10 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // provider-wide outage. Re-check the persisted unscoped model cooldown before every network
     // attempt so those already-running calls stop at the circuit boundary instead of continuing
     // to rotate through every credential after the shared signal is known.
-    if (persistedModelCooldown(root, model)) {
+    if (persistedModelCooldown(root, model, buckets[keyIndex])) {
       const error = new Error(`llm_client: Gemini model ${model} is provider-deferred after a shared quota signal`);
       error.status = 429;
-      error.retryAfterMs = Math.max(60_000, earliestAvailableAt(root, [model], keys.length, geminiModelLimits, buckets, "gemini"), persistedGeminiCooldownMs(root, [model]));
+      error.retryAfterMs = Math.max(1_000, earliestGeminiAlternativeMs(root, [model], keys.length, geminiModelLimits, buckets, "gemini", estimatedRequestTokens));
       error.attempts = attempts;
       throw error;
     }
@@ -1048,7 +1077,8 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // budget.  A short-lived conservative fallback is used only if countTokens is
     // unavailable; it remains an upper bound and is never silently treated as exact.
     const tokenCount = await countGeminiInputTokens({ base, model, key: keys[keyIndex], body, userText, media });
-    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], tokenCount.tokens, buckets[keyIndex], undefined, "gemini");
+    const requestTokenBudget = tokenCount.tokens;
+    const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], requestTokenBudget, buckets[keyIndex], undefined, "gemini");
     if (!reserved) continue; // aggregate project quota is full; never bypass the reservation on the last combo
     attempts += 1;
     await waitForDispatchSlot(reserved);
@@ -1076,7 +1106,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       }, 120000, isLastCombo ? 0 : 1); // full backoff budget only on the very last combo left to try
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
       // Tokens are known only on success (a failed request never returned usageMetadata).
-      await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.promptTokenCount || json?.usageMetadata?.totalTokenCount || 0), buckets[keyIndex]);
+      await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.promptTokenCount || requestTokenBudget), buckets[keyIndex]);
       if (reserved) releaseReservation(reserved);
       lastError = null;
       modelUsed = model;
@@ -1085,7 +1115,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       exhaustedGeminiCombos.delete(comboKey);
       break;
     } catch (error) {
-      await recordCall(root, model, keyIndex, 0, buckets[keyIndex]);
+      await recordCall(root, model, keyIndex, requestTokenBudget, buckets[keyIndex]);
       if (reserved) releaseReservation(reserved);
       lastError = error;
       // 401 is included alongside 429/403/503: a key whose bound service account was deleted/
@@ -1119,7 +1149,8 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       }
       if (error.status === 429 || error.status === 403) {
         const providerWait = Number(providerObservation?.retryAfterMs || error.retryAfterMs || 0);
-        const cooldownMs = Math.max(60_000, providerWait);
+        const observationWait = Math.max(0, Date.parse(providerObservation?.eligibleAt || "") - Date.now());
+        const cooldownMs = Math.max(1_000, providerWait, observationWait);
         const eligibleAt = new Date(Date.now() + cooldownMs).toISOString();
         exhaustedGeminiModels.set(`${buckets[keyIndex]}:${model}`, Date.parse(eligibleAt));
         recordCooldown(root, model, buckets[keyIndex], eligibleAt, "rate-limited");
@@ -1129,7 +1160,12 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
           dimensions: providerObservation?.dimensions || [], retryAfterMs: cooldownMs, eligibleAt,
           observedAt: new Date().toISOString(), source: "llm-client-circuit-breaker", confidence: "observed", retryable: true,
         });
-        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs, allowSharedQuotaInference);
+        const alternativeHeadroom = allCombos.some(combo => (combo.model !== model || combo.keyIndex !== keyIndex) &&
+          !exhaustedGeminiCombos.has(`${combo.model}::${combo.keyIndex}`) &&
+          !modelCooldownActive(combo.model, buckets[combo.keyIndex]) &&
+          !persistedModelCooldown(root, combo.model, buckets[combo.keyIndex]) &&
+          geminiQuotaHeadroomExists(quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini", estimatedRequestTokens)));
+        const sharedScope = recordSharedGeminiCooldown(root, model, buckets[keyIndex], eligibleAt, cooldownMs, allowSharedQuotaInference && !alternativeHeadroom);
         // Once three independent buckets reject the same model inside one short window, stop
         // rotating this request through every remaining credential. Continuing would turn one
         // provider-wide/model-wide outage into dozens of guaranteed 429s across sibling episodes.
@@ -1191,14 +1227,15 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     }
   }
   if (!modelUsed && !lastError) {
-    const retryAfterMs = Math.max(earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets, "gemini"), persistedGeminiCooldownMs(root, models));
+    const retryAfterMs = Math.max(1_000, earliestGeminiAlternativeMs(root, models, keys.length, geminiModelLimits, buckets, "gemini", estimatedRequestTokens));
     const eligibleAt = new Date(Date.now() + retryAfterMs).toISOString();
     // Reservation exhaustion is provider capacity, not an unknown semantic or transport error.
     // Without a durable observation, a large media batch can launch every lane again immediately,
     // producing hundreds of unpriced `unknown` failures and terminalizing S15 instead of deferring
     // until the next honest quota window.  Record the aggregate cooldown exactly as we do for a
     // provider 429, but without claiming that a network request was sent.
-    recordLimitObservation(root, {
+    const anyModelHeadroom = allCombos.some(combo => geminiQuotaHeadroomExists(quotaHeadroom(root, combo.model, combo.keyIndex, geminiModelLimits?.[combo.model], buckets[combo.keyIndex], "gemini", estimatedRequestTokens)));
+    if (!anyModelHeadroom) recordLimitObservation(root, {
       provider: "gemini", model: "*", endpoint: "generateContent", scope: "project-model-endpoint",
       classification: "rate-limit-predicted", dimensions: [], retryAfterMs, eligibleAt,
       observedAt: new Date().toISOString(), source: "llm-client-reservation-capacity",
@@ -1213,7 +1250,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   }
   if (lastError) {
     if (predictedAvailable.length === 0) {
-      const retryAfterMs = Math.max(earliestAvailableAt(root, models, keys.length, geminiModelLimits, buckets, "gemini"), persistedGeminiCooldownMs(root, models));
+      const retryAfterMs = Math.max(1_000, earliestGeminiAlternativeMs(root, models, keys.length, geminiModelLimits, buckets, "gemini", estimatedRequestTokens));
       lastError.retryAfterMs = retryAfterMs;
       lastError.retryAfterAt = new Date(Date.now() + retryAfterMs).toISOString();
     }
@@ -1588,7 +1625,9 @@ export async function runLlmTask(root, taskName, input = {}) {
       // payloads. Lite remains ahead of low-RPM flagship Flash in the audio/video chain. The
       // provider's quota ledger still gates every project/model bucket. A configured fallback
       // list must not defeat bulk ordering; a sealed explicit dispatch remains exactly pinned.
-      const mediaReviewModels = taskName === "media-review" && !dispatch.explicit && spec.allowModelFallback !== false
+      const mediaReviewFallbackAllowed = taskName === "media-review" && !dispatch.explicit && spec.allowModelFallback !== false;
+      const structuredReviewFallbackAllowed = taskName === "media-review-structured" && !dispatch.explicit && spec.allowModelFallback !== false;
+      const mediaReviewModels = (mediaReviewFallbackAllowed || structuredReviewFallbackAllowed)
         ? mediaReviewModelOrder(models, gemmaOrder, { callHasAudio })
         : models;
       result = await callGemini({
@@ -1599,11 +1638,11 @@ export async function runLlmTask(root, taskName, input = {}) {
         allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length
           ? resolvedRoute.allowedProviderProjectKeyBuckets
           : (resolvedRoute.providerProjectKeyBucket ? [resolvedRoute.providerProjectKeyBucket] : []),
-        attemptCap: reviewTask ? 1 : undefined,
-        // One logical review may use at most two physical project buckets.  This gives a
-        // genuinely independent sibling a chance without walking all 19 keys/models after a
-        // provider 429 and multiplying the outage across episodes.
-        maxPhysicalAttempts: reviewTask ? 2 : undefined,
+        attemptCap: reviewTask ? 2 : undefined,
+        // Recover key-local throttles across two independent buckets at the preferred model and
+        // two at its first fallback. Later frontier items use other keys through least-loaded
+        // selection rather than serially walking the full credential pool.
+        maxPhysicalAttempts: reviewTask ? 4 : undefined,
       });
     } else throw new Error(`llm_client: no active adapter is configured for provider "${spec.provider}"`);
   } catch (error) {

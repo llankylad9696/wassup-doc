@@ -493,8 +493,8 @@ export const REVIEW_CONCURRENCY = 48;
 // cap future batches after a recent cross-key outage. The cap is deliberately a scheduler backstop;
 // llm_rate_tracker remains the authoritative RPM/TPM/RPD reservation gate.
 export const MEDIA_REVIEW_MIN_CONCURRENCY = 12;
-export const MEDIA_REVIEW_MAX_CONCURRENCY = 48;
-export const MEDIA_REVIEW_LANES_PER_CREDENTIAL = 2;
+export const MEDIA_REVIEW_MAX_CONCURRENCY = 76;
+export const MEDIA_REVIEW_LANES_PER_CREDENTIAL = 4;
 export const MEDIA_REVIEW_SHARED_SCOPE_MAX_CONCURRENCY = 6;
 // Keep a cross-process warm-up brake after a synchronized provider throttle.  A one-minute
 // Retry-After only protects the current calls; immediately rebuilding a 38-lane pool after that
@@ -527,14 +527,13 @@ export function recentGeminiSharedScopeSignal(root, lookbackMs = MEDIA_REVIEW_SH
     const now = Date.now();
     const rows = Object.values(state?.observations || {}).filter(row =>
       row?.provider === "gemini" && row?.scope === "project-model-endpoint" &&
-      ["rate-limited", "shared-scope-rate-limited", "rate-limit-predicted"].includes(row?.classification) &&
+      row?.classification === "shared-scope-rate-limited" &&
       Date.parse(row?.observedAt || "") >= now - lookbackMs &&
       Date.parse(row?.eligibleAt || "") > now,
     );
-    // Independent per-key failures are not evidence of a shared project boundary. A wildcard
-    // observation is written only by the explicitly enabled shared-scope circuit breaker;
-    // otherwise this scheduler must preserve the configured per-key lane capacity.
-    return rows.some(row => row.model === "*" || row.classification === "shared-scope-rate-limited");
+    // Only an explicitly inferred shared-scope failure can reduce the whole pool. Aggregate
+    // predictions are observational and must not freeze independent keys with headroom.
+    return rows.length > 0;
   } catch { return false; }
 }
 
