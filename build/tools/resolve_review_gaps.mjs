@@ -15,7 +15,7 @@ import {flagValue} from "./lib/files.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
-import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
+import { attemptCoverageErrors, passReviewsForCoverage } from "./lib/sourcing_policy.mjs";
 import { safeName, readJson, writeJson } from "./lib/files.mjs";
 import { reconcileTerminalAssignment } from "./lib/terminal_assignment.mjs";
 import { createDesignedSceneTerminal, illustrativeResidualEligibility, reviewedTreatmentRung, validateTerminalReviewAttestation, sealTreatmentLadderReceipt, validateTreatmentLadderReceipt } from "./lib/terminal_review_recovery.mjs";
@@ -131,10 +131,10 @@ const terminalCoverage = (name, record) => {
   const proofAllowsHandoff = TERMINAL_MODE && terminalProofRef?.attestedNames.includes(name);
   return {errors, allowed: errors.length === 0 || proofAllowsHandoff};
 };
-const missExhaustion = (coverageErrors) => ({
+const missExhaustion = (coverageErrors, record) => ({
   allConfiguredProvidersAttempted: coverageErrors.length === 0,
   noRelevantCandidateAfterAllPasses: coverageErrors.length === 0,
-  passReviews: Object.fromEntries(["literal-subject", "visible-action", "contextual-substitute"].map(role => [role, coverageErrors.length === 0])),
+  passReviews: passReviewsForCoverage(record, coverageErrors),
   ...(TERMINAL_MODE ? {coverageComplete: coverageErrors.length === 0, coverageGaps: coverageErrors, supervisorTerminalProof: terminalProofRef} : {}),
 });
 // The generated terminal must be appended to the same current media plan that owns this batch.
@@ -145,6 +145,10 @@ if (!plan || !Array.isArray(plan.items) || !plan.episode || (candidatesDoc.episo
   console.error(`resolve_review_gaps: missing, malformed, or episode-mismatched ${path.relative(ROOT, PLAN_FILE)} -- refusing to mutate review gaps.`);
   process.exit(1);
 }
+const sourceBatchHash = candidatesDoc.batchHash;
+const sourceGapSha256 = fileSha256(GAPS_FILE);
+const sourcePlanSha256 = fileSha256(PLAN_FILE);
+const sourceAttestationSha256 = TERMINAL_MODE ? fileSha256(path.resolve(ROOT, TERMINAL_ATTESTATION)) : null;
 const evidenceCardSpecs = [];
 const evidenceCardNames = new Set();
 const shortlistDoc = read(SHORTLIST_FILE, { schemaVersion: 1, batchHash: candidatesDoc.batchHash, items: {} });
@@ -268,7 +272,7 @@ for (const gap of reviewQualityGaps) {
           : `${gap.reason || "No reviewed real-media candidate cleared the evidence-bearing beat."} Real candidates were exhausted without a truthful source asset; the sourced claim is preserved as a deterministic evidence-card treatment instead of being generated or imitated.`,
         nextRung: Number(record?.rung || authored.rung) + 1,
         reviewedCandidates,
-        exhaustion: missExhaustion(coverage.errors),
+        exhaustion: missExhaustion(coverage.errors, record),
         contextualSubstituteRationale: "Evidence card is a project-designed attribution treatment; it shows the sourced claim and source identity without fabricating the product, document, label, certification, or action.",
         gapClass: "evidence-card",
         generationEligibility: "not-generatable",
@@ -325,7 +329,7 @@ for (const gap of reviewQualityGaps) {
       : `${gap.reason || `No candidate for "${name}" cleared even the tolerant review floor.`} Real candidates were reviewed across every enabled provider for "${subject}", but none showed the actual on-topic subject at usable quality -- resolved without a further provider search since the already-fetched pool was already genuinely exhausted (small-gap auto-resolution, not a re-hunt).`,
     nextRung: Number(record.rung) + 1,
     reviewedCandidates,
-    exhaustion: missExhaustion(coverage.errors),
+    exhaustion: missExhaustion(coverage.errors, record),
     contextualSubstituteRationale: coverage.errors.length
       ? `The remaining bounded recovery budget for "${subject}" is exhausted; these reviewed candidates do not provide the subject. ${coverage.errors.length} provider/query coverage gap(s) are preserved in the receipt, and the next treatment rung is used without asserting that every search completed.`
       : `No reviewed candidate cleared the configured narrative-B-roll floor for "${subject}". The final still is a clearly illustrative visual metaphor and does not claim to depict the named subject, source, event, or place.`,
@@ -349,10 +353,8 @@ for (const gap of reviewQualityGaps) {
   resolved.push(name);
 }
 
-// Seal the bounded ladder result before mutating the candidate batch.  A restart can reuse this
-// exact receipt; a later batch cannot mistake it for current evidence because all four input
-// identities are checked. The receipt is emitted for every current allocation, including a clean
-// ordinary review pass; terminal mode adds the exhausted proof binding.
+// The receipt is staged here but sealed only after the final candidate, gap, and plan identities exist.
+let treatmentLadderReceiptDraft = null;
 {
   const provisional = selectionDoc.assignmentState?.provisionalSelections || {};
   const finalSelections = selectionDoc.items || {};
@@ -418,31 +420,24 @@ for (const gap of reviewQualityGaps) {
           : "held";
     outcomes.push({allocationId, beatId: item.beatId, name: item.name, role, visualClass, status: passedRung ? (selection?.selectionState === "PROVISIONALLY_SELECTED" && !terminal && !designed ? "provisional" : "resolved") : "held-at-role-floor", ...(passedRung ? {selectedRung: passedRung} : {reason: role === "evidence" ? "no strict reviewed source or eligible sourced evidence card" : "no truthful reviewed or registered treatment cleared its role floor"}), rungs});
   }
-  const gapSha256 = fileSha256(GAPS_FILE);
-  const planSha256 = fileSha256(PLAN_FILE);
   const profile = read(path.join(ROOT, "build", "intelligence", "channel_profile.json"), {});
   const visualMixAssessment = assessVisualMix(outcomes, resolveVisualMixTargets(policy, profile));
-  const priorReceipt = read(TREATMENT_LADDER_FILE, null);
-  const receipt = priorReceipt?.visualMixAssessment && validateTreatmentLadderReceipt({receipt: priorReceipt, episode: plan.episode, batchHash: candidatesDoc.batchHash, gapSha256, planSha256})
-    ? priorReceipt
-    : sealTreatmentLadderReceipt({
-      schemaVersion: 1,
-      kind: "s15-treatment-ladder",
-      episode: plan.episode,
-      batchHash: candidatesDoc.batchHash,
-      gapSha256,
-      planSha256,
-      attestationSha256: TERMINAL_MODE ? fileSha256(path.resolve(ROOT, TERMINAL_ATTESTATION)) : null,
-      floors: {evidence: REVIEW_FLOORS.roles.evidence, narrativeBroll: REVIEW_FLOORS.roles["narrative-broll"]},
-      visualMixAssessment,
-      rungs: ladder,
-      outcomes: outcomes.sort((a, b) => String(a.allocationId).localeCompare(String(b.allocationId))),
-      generatedAt: new Date().toISOString(),
-    });
-  if (receipt !== priorReceipt) writeJson(TREATMENT_LADDER_FILE, receipt);
+  treatmentLadderReceiptDraft = {
+    schemaVersion: 1,
+    kind: "s15-treatment-ladder",
+    episode: plan.episode,
+    batchHash: sourceBatchHash,
+    gapSha256: sourceGapSha256,
+    planSha256: sourcePlanSha256,
+    attestationSha256: sourceAttestationSha256,
+    floors: {evidence: REVIEW_FLOORS.roles.evidence, narrativeBroll: REVIEW_FLOORS.roles["narrative-broll"]},
+    visualMixAssessment,
+    rungs: ladder,
+    outcomes: outcomes.sort((a, b) => String(a.allocationId).localeCompare(String(b.allocationId))),
+    generatedAt: new Date().toISOString(),
+  };
   for (const warning of visualMixAssessment.warnings) console.log(`WARNING: S15 visual mix: ${warning}; dominant cause: ${visualMixAssessment.dominantCause}.`);
   console.log(`resolve_review_gaps: visual mix real footage=${visualMixAssessment.counts.footage}; reviewed still/photo base=${visualMixAssessment.counts.stillMotion}; designed treatments=${visualMixAssessment.counts.designedTreatment}; designed-only=${visualMixAssessment.counts.designed}; generated=${visualMixAssessment.counts.generated}; held=${visualMixAssessment.counts.held}; total=${visualMixAssessment.total}; targets=${JSON.stringify(visualMixAssessment.targets)}`);
-  console.log(`resolve_review_gaps: sealed treatment ladder for ${outcomes.length} visual allocation(s); resolved=${outcomes.filter(row => row.status === "resolved").length}; held=${outcomes.filter(row => row.status !== "resolved").length}; receipt=${path.relative(ROOT, TREATMENT_LADDER_FILE)} sha256=${receipt.receiptSha256}`);
 }
 
 if (TERMINAL_MODE && stillUnresolved.length) {
@@ -702,4 +697,28 @@ if (resolved.length) {
 }
 if (stillUnresolved.length) {
   console.log(`resolve_review_gaps: ${stillUnresolved.length} residual(s) remain held at the role floor or lack current terminal evidence: ${stillUnresolved.map((g) => g.name).join(", ")}`);
+}
+if (treatmentLadderReceiptDraft) {
+  const resultingBatchHash = candidatesDoc.batchHash;
+  const resultingGapSha256 = fileSha256(GAPS_FILE);
+  const resultingPlanSha256 = fileSha256(PLAN_FILE);
+  const receipt = sealTreatmentLadderReceipt({
+    ...treatmentLadderReceiptDraft,
+    resultingBatchHash,
+    resultingGapSha256,
+    resultingPlanSha256,
+  });
+  if (!validateTreatmentLadderReceipt({
+    receipt,
+    episode: plan.episode,
+    batchHash: sourceBatchHash,
+    gapSha256: sourceGapSha256,
+    planSha256: sourcePlanSha256,
+    resultingBatchHash,
+    resultingGapSha256,
+    resultingPlanSha256,
+    attestationSha256: sourceAttestationSha256,
+  })) throw new Error("current S15 treatment ladder receipt failed its source/result identity check");
+  writeJson(TREATMENT_LADDER_FILE, receipt);
+  console.log(`resolve_review_gaps: sealed treatment ladder for ${receipt.outcomes.length} visual allocation(s); resolved=${receipt.outcomes.filter(row => row.status === "resolved").length}; held=${receipt.outcomes.filter(row => row.status !== "resolved").length}; receipt=${path.relative(ROOT, TREATMENT_LADDER_FILE)} sha256=${receipt.receiptSha256}`);
 }

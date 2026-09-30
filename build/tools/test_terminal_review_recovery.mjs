@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createDesignedSceneTerminal, illustrativeResidualEligibility, reviewedTreatmentRung, sealTreatmentLadderReceipt, terminalPartialRecoveryEligibility, validateTerminalReviewAttestation, validateTreatmentLadderReceipt } from "./lib/terminal_review_recovery.mjs";
-import { attemptCoverageErrors, validateExhaustionAttestation } from "./lib/sourcing_policy.mjs";
+import { attemptCoverageErrors, passReviewsForCoverage, validateExhaustionAttestation } from "./lib/sourcing_policy.mjs";
 
 const proof = {exhausted: true, cycleCount: 2, maxEpisodeWideningCycles: 2};
 const fixtureEpisode = ["EP", "9", "9", "9"].join("");
@@ -53,10 +53,32 @@ assert.equal(validateTerminalReviewAttestation({
   }},
   currentNames: ["a"], episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap",
 }).valid, false, "malformed coverage exhaustion fails closed without throwing");
-const ladderReceipt = sealTreatmentLadderReceipt({schemaVersion: 1, kind: "s15-treatment-ladder", episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan", outcomes: [{allocationId: "a", beatId: "b", role: "narrative-broll", status: "provisional", selectedRung: "bounded-widening", rungs: [{name: "bounded-widening", status: "selected"}, {name: "narrative-broll", status: "not-needed"}]}]});
+const allTreatmentRungs = ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
+const ladderReceipt = sealTreatmentLadderReceipt({schemaVersion: 1, kind: "s15-treatment-ladder", episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan", rungs: allTreatmentRungs, outcomes: [{allocationId: "a", beatId: "b", name: "a", role: "narrative-broll", status: "provisional", selectedRung: "bounded-widening", rungs: allTreatmentRungs.map((name, index) => ({name, status: index === 0 ? "selected" : "not-needed"}))}]});
 assert.equal(validateTreatmentLadderReceipt({receipt: ladderReceipt, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan"}), true, "sealed treatment ladder receipts bind all current source identities");
 assert.equal(validateTreatmentLadderReceipt({receipt: ladderReceipt, episode: fixtureEpisode, batchHash: "batch-next", gapSha256: "gap", planSha256: "plan"}), false, "treatment ladder receipt cannot be reused across candidate batches");
-const malformedLadder = sealTreatmentLadderReceipt({...ladderReceipt, receiptSha256: undefined, outcomes: [{allocationId: "a", beatId: "b", role: "evidence", status: "resolved", selectedRung: "evidence-card", rungs: [{name: "evidence-card", status: "available"}]}]});
+const outputBoundRungs = allTreatmentRungs;
+const outputBoundReceipt = sealTreatmentLadderReceipt({
+  ...ladderReceipt,
+  resultingBatchHash: "post-batch",
+  resultingGapSha256: "post-gap",
+  resultingPlanSha256: "post-plan",
+  attestationSha256: "attestation",
+  outcomes: outputBoundRungs.map((name, index) => ({
+    allocationId: "allocation-" + index, beatId: "beat-" + index, name: "allocation-" + index,
+    role: name === "bounded-widening" ? "evidence" : name === "designed-registry" ? "designed" : "narrative-broll",
+    status: "resolved", selectedRung: name, rungs: outputBoundRungs.map((rung, rungIndex) => ({name: rung, status: rung === name ? "selected" : rungIndex < index ? "exhausted" : "not-needed"})),
+  })),
+});
+assert.equal(validateTreatmentLadderReceipt({
+  receipt: outputBoundReceipt, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan",
+  resultingBatchHash: "post-batch", resultingGapSha256: "post-gap", resultingPlanSha256: "post-plan", attestationSha256: "attestation",
+}), true, "all five treatment rungs are recognized and bind the resulting batch, plan, gap set, and supervisor proof");
+assert.equal(validateTreatmentLadderReceipt({
+  receipt: outputBoundReceipt, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan",
+  resultingBatchHash: "stale-batch", resultingGapSha256: "post-gap", resultingPlanSha256: "post-plan", attestationSha256: "attestation",
+}), false, "a ladder result cannot be reused after its resulting candidate batch changes");
+const malformedLadder = sealTreatmentLadderReceipt({...ladderReceipt, receiptSha256: undefined, outcomes: [{allocationId: "a", beatId: "b", name: "a", role: "evidence", status: "resolved", selectedRung: "evidence-card", rungs: [{name: "evidence-card", status: "available"}]}]});
 assert.equal(validateTreatmentLadderReceipt({receipt: malformedLadder, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan"}), false, "receipt refuses outcomes that claim resolution without a selected rung");
 assert.equal(illustrativeResidualEligibility({visualRole: "narrative-broll", evidenceBearing: false, actionRequirement: {mode: "none"}, mustAvoid: ["No logos or product branding"]}).eligible, true, "generic hard-avoid wording does not veto a disclosed illustrative B-roll treatment");
 assert.equal(illustrativeResidualEligibility({visualRole: "evidence", evidenceBearing: true, actionRequirement: {mode: "none"}}).eligible, false, "evidence-role beats cannot receive generated stills");
@@ -105,6 +127,10 @@ const incompleteRecord = {
 };
 const incompleteCoverage = attemptCoverageErrors(incompleteRecord, "gap");
 assert.equal(incompleteCoverage.length, 1, "fixture has a concrete expected provider/query tuple that was not attempted");
+const documentaryRecord = {...incompleteRecord, sourcingProfile: "documentary-evidence-first"};
+const documentaryPassReviews = passReviewsForCoverage(documentaryRecord, incompleteCoverage);
+assert.deepEqual(Object.keys(documentaryPassReviews), ["literal-subject", "named-entity", "date-era", "location", "primary-source-artifact", "archival-audiovisual", "contextual-substitute"], "bounded proofs declare every current documentary search role");
+assert(Object.values(documentaryPassReviews).every(value => value === false), "a missing provider/query tuple keeps each pass review false");
 const proofBackedMiss = {
   contextualSubstituteRationale: "The bounded search budget ended; its missing provider/query tuple stays visible in the evidence.",
   exhaustion: {
@@ -119,6 +145,12 @@ const proofBackedMiss = {
   },
 };
 const proofContext = {root, episode: fixtureEpisode, currentBatchHash: "post-ladder-batch"};
+const documentaryProofMiss = {...proofBackedMiss, exhaustion: {...proofBackedMiss.exhaustion, passReviews: documentaryPassReviews}};
+assert.deepEqual(validateExhaustionAttestation(documentaryProofMiss, documentaryRecord, "gap", proofContext), [], "documentary bounded proof passes when every required role truthfully reflects incomplete coverage");
+const missingDocumentaryRole = {...documentaryProofMiss, exhaustion: {...documentaryProofMiss.exhaustion, passReviews: Object.fromEntries(Object.entries(documentaryPassReviews).filter(([role]) => role !== "named-entity"))}};
+assert.match(validateExhaustionAttestation(missingDocumentaryRole, documentaryRecord, "gap", proofContext).join("\n"), /bounded-proof passReviews/, "missing archival roles cannot pass on the strength of the three legacy role names");
+const changedCoverageRecord = {...documentaryRecord, expectedProviders: ["pexels", "pixabay"]};
+assert.match(validateExhaustionAttestation(documentaryProofMiss, changedCoverageRecord, "gap", proofContext).join("\n"), /coverage record differs/, "provider/query coverage carried from an older candidate batch is refused");
 assert.deepEqual(validateExhaustionAttestation(proofBackedMiss, incompleteRecord, "gap", proofContext), [], "a current supervisor proof authorizes a ladder handoff while explicitly preserving incomplete query coverage");
 assert.match(validateExhaustionAttestation({...proofBackedMiss, exhaustion: {...proofBackedMiss.exhaustion, allConfiguredProvidersAttempted: true}}, incompleteRecord, "gap", proofContext).join("\n"), /allConfiguredProvidersAttempted/, "terminal proof cannot turn a missing provider tuple into a completed-search claim");
 assert.match(validateExhaustionAttestation(proofBackedMiss, incompleteRecord, "gap", {...proofContext, currentBatchHash: "stale-batch"}).join("\n"), /post-ladder candidate batch/, "proof cannot authorize a different resulting candidate batch");

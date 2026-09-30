@@ -4,8 +4,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
-import {validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
-import {loadScriptBeatIndex, reviewRequirementsForBeat} from "./lib/media_role_policy.mjs";
+import {validateSelection, scoreCandidate, beatVisualRole, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
+import {loadScriptBeatIndex, reviewRequirementsForBeat, assessVisualMix, resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
+import {reviewedTreatmentRung, illustrativeResidualEligibility, validateTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
 import {model3dReviewArtifact} from "./lib/model3d_asset_class.mjs";
 import {recipeAwareHashStatus} from "./lib/disk_budget.mjs";
@@ -16,8 +17,11 @@ const CANDIDATES = path.join(REVIEW, "candidates.json");
 const SELECTIONS = path.join(REVIEW, "selections.json");
 const MISSES = path.join(REVIEW, "misses.json");
 const SHORTLIST = path.join(REVIEW, "shortlist.json");
+const GAPS = path.join(REVIEW, "shortlist_gaps.json");
+const TREATMENT_LADDER = path.join(REVIEW, "treatment_ladder_receipt.json");
 const OUT = path.join(REVIEW, "review_attestation.json");
 const read = readSharedJson;
+const readOptional = (file, fallback = {}) => { try { return read(file); } catch { return fallback; } };
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
 
@@ -95,6 +99,8 @@ const missDoc = missRecords.length ? read(MISSES) : {items: {}}, shortlistDoc = 
 if (missRecords.length && (missDoc.batchHash !== sheet.batchHash || shortlistDoc.batchHash !== sheet.batchHash || missDoc.reviewerRole !== "independent-media-critic")) throw new Error("misses and shortlist must bind the current batch and declare independent-media-critic");
 
 const errors = [];
+const selectionProofByName = new Map();
+let treatmentLadderSummary = null;
 // 2026-07-18 (gate-reapproved): hard cap on a SELECTED item's shortlist size. Documented misses
 // were already capped (min(5, candidates.length), enforced below), but a selected item's
 // shortlist had no such bound -- only a log-message asking the agent nicely not to pad it. This
@@ -203,7 +209,13 @@ for (const [name, selection] of Object.entries(reviewedItems)) {
   // row carries its own scorecard and content hash, so it is checkable evidence rather than a bare
   // claim. Absent it, the batch-derived floor still applies.
   const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[name] || []).length;
-  errors.push(...validateSelection(selection, candidate, record.candidates, {...record, semanticallyReviewedCount}).map(error => `${name}: ${error}`));
+  const selectionErrors = validateSelection(selection, candidate, record.candidates, {...record, semanticallyReviewedCount});
+  errors.push(...selectionErrors.map(error => `${name}: ${error}`));
+  if (!selectionErrors.length) selectionProofByName.set(name, {
+    selection,
+    candidate,
+    reviewResult: scoreCandidate(selection.scorecard, candidate.mediaType, record),
+  });
 }
 if (completeAssignment) for (const [name, record] of Object.entries(sheet.items || {})) if (record.outcome === "selected" && !reviewedItems[name]) errors.push(`${name}: selected plan rung lacks a reviewed selection`);
 
@@ -239,6 +251,126 @@ for (const [name, record] of missRecords) {
   }
   if (!candidates.length && miss?.verifiedZeroResult !== true) errors.push(`${name}: zero-result miss requires verifiedZeroResult=true`);
 }
+
+// The receipt is an independent, hash-bound account of which ordered treatment rung each
+// allocation actually reached. Check its current outputs and re-evaluate source-backed rungs
+// against the same verified selections, role floors, and registered terminal routes above.
+if (!fs.existsSync(TREATMENT_LADDER)) {
+  errors.push("current S15 treatment ladder receipt is missing");
+} else {
+  try {
+    const receipt = read(TREATMENT_LADDER);
+    const ladderPolicy = read(path.join(ROOT, "build", "config", "media_review_policy.json"));
+    const treatmentRegistry = read(path.join(ROOT, "build", "config", "treatment_registry.json"));
+    const profile = readOptional(path.join(ROOT, "build", "intelligence", "channel_profile.json"), {});
+    const proofRefs = missRecords.map(([name]) => missDoc.items?.[name]?.exhaustion?.supervisorTerminalProof).filter(Boolean);
+    const attestationHashes = [...new Set(proofRefs.map(ref => String(ref.attestationSha256 || "")))];
+    const expectedAttestationSha256 = proofRefs.length === 0 ? null : attestationHashes.length === 1 ? attestationHashes[0] : "mixed-terminal-attestations";
+    const resultGapSha256 = fs.existsSync(GAPS) ? sha(GAPS) : null;
+    const resultPlanSha256 = sha(path.join(ROOT, "build", "media_plan.json"));
+    const structurallyValid = validateTreatmentLadderReceipt({
+      receipt,
+      episode: sheet.episode,
+      batchHash: receipt.batchHash,
+      gapSha256: receipt.gapSha256,
+      planSha256: receipt.planSha256,
+      resultingBatchHash: sheet.batchHash,
+      resultingGapSha256: resultGapSha256,
+      resultingPlanSha256: resultPlanSha256,
+      attestationSha256: expectedAttestationSha256,
+    });
+    if (!structurallyValid) errors.push("treatment ladder receipt seal or source/result identity is stale");
+    const requiredRungs = ladderPolicy?.treatmentLadder || [];
+    if (JSON.stringify(receipt.rungs) !== JSON.stringify(requiredRungs)) errors.push("treatment ladder receipt does not use the current configured rung order");
+    if (proofRefs.length && attestationHashes.length === 1) {
+      const proofRef = proofRefs[0];
+      const attestationFile = path.resolve(ROOT, String(proofRef.attestationPath || ""));
+      try {
+        const attestation = read(attestationFile);
+        if (sha(attestationFile) !== expectedAttestationSha256 || receipt.batchHash !== attestation.batchHash || receipt.gapSha256 !== attestation.gapSha256)
+          errors.push("treatment ladder source identity differs from its supervisor terminal attestation");
+        const sourcePlanSha256 = attestation.proof?.preConversionPlanSha256;
+        if (sourcePlanSha256 && receipt.planSha256 !== sourcePlanSha256)
+          errors.push("treatment ladder source plan differs from its supervisor terminal attestation");
+      } catch { errors.push("treatment ladder supervisor terminal attestation is missing or unreadable"); }
+    } else if (!proofRefs.length && receipt.attestationSha256 !== null) {
+      errors.push("treatment ladder carries a supervisor attestation without any current terminal miss proof");
+    }
+
+    const allocationPlans = new Map();
+    for (const item of activePlan.items || []) {
+      if (item?.lane !== "visual-primary" || !item.allocationId) continue;
+      const rows = allocationPlans.get(item.allocationId) || [];
+      rows.push(item);
+      allocationPlans.set(item.allocationId, rows);
+    }
+    const receiptIds = new Set((receipt.outcomes || []).map(row => String(row?.allocationId || "")));
+    if (receiptIds.size !== allocationPlans.size || [...allocationPlans.keys()].some(id => !receiptIds.has(id)))
+      errors.push("treatment ladder allocation coverage differs from the current visual-primary plan");
+    const enabledTreatments = new Set((treatmentRegistry?.treatments || []).filter(row => row?.enabledByDefault === true).map(row => String(row.id)));
+    const outcomeCounts = {};
+    for (const row of receipt.outcomes || []) {
+      const currentRecord = sheet.items?.[row.name];
+      const planRows = allocationPlans.get(row.allocationId) || [];
+      if (!currentRecord || currentRecord.allocationId !== row.allocationId || String(currentRecord.beatId || "") !== String(row.beatId || "")) {
+        errors.push(`${row.name || row.allocationId}: ladder allocation does not identify the current candidate row`);
+        continue;
+      }
+      const currentRole = beatVisualRole(currentRecord);
+      if (currentRole !== row.role) errors.push(`${row.name}: ladder role ${row.role} differs from current role ${currentRole}`);
+      const selectionProof = selectionProofByName.get(row.name);
+      const matchingPlan = planRows.find(item => item.name === row.name) || planRows.find(item => item.outcome === "selected") || {};
+      const directDesigned = planRows.some(item => item.outcome === "designed-selected" && item.assetClass === "designed-html" && enabledTreatments.has(String(item.treatmentId || "")));
+      const evidenceCard = planRows.some(item => item.outcome === "designed-selected" && item.assignmentResolution === "evidence-card" && item.name === `${row.name}_evidence_card` && enabledTreatments.has("evidence-card"));
+      const generatedPlan = planRows.find(item => item.outcome === "generated-selected" && item.name === `${row.name}_generated` && item.illustrativeOnly === true && item.visualRole === "narrative-broll" && item.mediaType === "image" && enabledTreatments.has(String(item.treatmentId || "")));
+      const miss = missDoc.items?.[row.name];
+      const generatedEligible = Boolean(generatedPlan && miss?.status === "verified-miss" && miss.generationEligibility === "illustrative-generatable" &&
+        illustrativeResidualEligibility({visualRole: generatedPlan.visualRole, evidenceBearing: generatedPlan.evidenceBearing, actionRequirement: generatedPlan.actionRequirement}).eligible);
+      if (row.selectedRung === "designed-registry" && !directDesigned && !evidenceCard)
+        errors.push(`${row.name}: designed-registry rung has no current registered designed scene or evidence card`);
+      if (row.selectedRung === "generated-illustrative-last" && !generatedEligible)
+        errors.push(`${row.name}: generated rung lacks a current eligible narrative-only generated allocation`);
+      const selectedMediaType = String(selectionProof?.candidate?.mediaType || matchingPlan.mediaType || "").toLowerCase();
+      const expectedRung = reviewedTreatmentRung({
+        visualRole: currentRole,
+        directDesigned: directDesigned && currentRole === "designed",
+        terminalRung: evidenceCard ? "designed-registry" : generatedEligible ? "generated-illustrative-last" : null,
+        selectionPresent: Boolean(selectionProof),
+        selectionValid: Boolean(selectionProof),
+        reviewResult: selectionProof?.reviewResult,
+        mediaType: selectedMediaType,
+        stillTreatmentId: matchingPlan.treatmentId || null,
+      });
+      if (row.status === "held-at-role-floor" ? expectedRung !== null : expectedRung !== row.selectedRung)
+        errors.push(`${row.name}: recorded ${row.selectedRung || "held"} rung differs from current reviewed or registered treatment evidence`);
+      const expectedVisualClasses = row.status === "held-at-role-floor" ? ["held"]
+        : row.selectedRung === "generated-illustrative-last" ? ["generated"]
+          : row.selectedRung === "designed-registry" ? ["designed", "photo-backed-design"]
+            : selectedMediaType === "video" ? ["footage"]
+              : ["image", "document"].includes(selectedMediaType) ? ["still-motion"] : ["held"];
+      if (!expectedVisualClasses.includes(row.visualClass))
+        errors.push(`${row.name}: visual class ${row.visualClass} does not match the verified ${row.selectedRung || "held"} treatment`);
+      if (row.status !== "held-at-role-floor") {
+        const terminalRoute = directDesigned || evidenceCard || generatedEligible;
+        const expectedStatus = selectionProof?.selection?.selectionState === "PROVISIONALLY_SELECTED" && !terminalRoute ? "provisional" : "resolved";
+        if (row.status !== expectedStatus) errors.push(`${row.name}: ladder status ${row.status} differs from its current selection state`);
+      }
+      const countKey = row.selectedRung || "held-at-role-floor";
+      outcomeCounts[countKey] = (outcomeCounts[countKey] || 0) + 1;
+    }
+    const recomputedMix = assessVisualMix(receipt.outcomes || [], resolveVisualMixTargets(ladderPolicy, profile));
+    if (JSON.stringify(receipt.visualMixAssessment) !== JSON.stringify(recomputedMix)) errors.push("treatment ladder visual-mix counts or shares differ from its current allocation outcomes");
+    treatmentLadderSummary = {
+      receiptSha256: receipt.receiptSha256,
+      allocationCount: receipt.outcomes?.length || 0,
+      rungCounts: outcomeCounts,
+      movingFootageShare: recomputedMix.shares.footage,
+      visualMixStatus: recomputedMix.status,
+    };
+  } catch (error) {
+    errors.push(`treatment ladder receipt is malformed: ${error.message}`);
+  }
+}
 if (errors.length) throw new Error(`MEDIA REVIEW REFUSED:\n- ${errors.join("\n- ")}`);
 
 const doc = {
@@ -266,6 +398,7 @@ const doc = {
   unresolvedCount: partialAssignment ? assignment.unresolved.length : 0,
   unresolvedBeatIds: partialAssignment ? [...assignment.unresolved] : [],
   missCount: missRecords.length,
+  treatmentLadder: treatmentLadderSummary,
   completionState: partialAssignment ? "INCOMPLETE" : (missRecords.length ? "COMPLETE_WITH_TERMINAL_MISSES" : "COMPLETE"),
   reviewedAt: new Date().toISOString(),
 };

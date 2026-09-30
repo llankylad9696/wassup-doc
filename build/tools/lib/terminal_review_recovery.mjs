@@ -84,19 +84,37 @@ export function sealTreatmentLadderReceipt(receipt = {}) {
   return {...body, receiptSha256: objectSha256(body)};
 }
 
-export function validateTreatmentLadderReceipt({receipt, episode, batchHash, gapSha256, planSha256} = {}) {
+export function validateTreatmentLadderReceipt({
+  receipt, episode, batchHash, gapSha256, planSha256,
+  resultingBatchHash, resultingGapSha256, resultingPlanSha256, attestationSha256,
+} = {}) {
   if (!receipt || receipt.schemaVersion !== 1 || receipt.kind !== "s15-treatment-ladder" ||
       String(receipt.episode || "").toUpperCase() !== String(episode || "").toUpperCase() ||
       receipt.batchHash !== batchHash || receipt.gapSha256 !== gapSha256 || receipt.planSha256 !== planSha256 ||
       !Array.isArray(receipt.outcomes)) return false;
+  if (resultingBatchHash !== undefined && receipt.resultingBatchHash !== resultingBatchHash) return false;
+  if (resultingGapSha256 !== undefined && receipt.resultingGapSha256 !== resultingGapSha256) return false;
+  if (resultingPlanSha256 !== undefined && receipt.resultingPlanSha256 !== resultingPlanSha256) return false;
+  if (attestationSha256 !== undefined && receipt.attestationSha256 !== attestationSha256) return false;
+  const allowedRungs = ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
+  if (JSON.stringify(receipt.rungs) !== JSON.stringify(allowedRungs)) return false;
   const unique = new Set(receipt.outcomes.map(row => String(row?.allocationId || "")).filter(Boolean));
   if (unique.size !== receipt.outcomes.length || receipt.outcomes.some(row => {
-    if (!row.allocationId || !row.beatId || !row.role || !Array.isArray(row.rungs) || !row.rungs.length ||
+    if (!row.allocationId || !row.beatId || !row.name || !["evidence", "narrative-broll", "designed"].includes(row.role) ||
+        !Array.isArray(row.rungs) || !row.rungs.length ||
         !["resolved", "provisional", "held-at-role-floor"].includes(row.status)) return true;
     const rungNames = row.rungs.map(rung => String(rung?.name || ""));
-    if (rungNames.some(name => !name) || new Set(rungNames).size !== rungNames.length) return true;
+    const rungPositions = rungNames.map(name => allowedRungs.indexOf(name));
+    if (JSON.stringify(rungNames) !== JSON.stringify(receipt.rungs) ||
+        rungNames.some((name, index) => !name || rungPositions[index] < 0 || (index > 0 && rungPositions[index] <= rungPositions[index - 1])) ||
+        new Set(rungNames).size !== rungNames.length) return true;
     const selected = row.rungs.filter(rung => rung.status === "selected");
-    if (["resolved", "provisional"].includes(row.status)) return selected.length !== 1 || row.selectedRung !== selected[0].name;
+    if (["resolved", "provisional"].includes(row.status)) {
+      if (selected.length !== 1 || row.selectedRung !== selected[0].name) return true;
+      if (["narrative-broll", "still-motion", "generated-illustrative-last"].includes(row.selectedRung) && row.role !== "narrative-broll") return true;
+      if (row.selectedRung === "bounded-widening" && row.role === "designed") return true;
+      return false;
+    }
     return selected.length !== 0 || Boolean(row.selectedRung);
   })) return false;
   const body = {...receipt};

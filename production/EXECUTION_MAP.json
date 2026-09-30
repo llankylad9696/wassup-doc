@@ -679,6 +679,19 @@
       "requires": [
         "S14"
       ],
+      "inputs": [
+        "assets/history/_review/candidates.json",
+        "assets/history/_review/selections.json",
+        "assets/history/_review/misses.json",
+        "assets/history/_review/shortlist.json",
+        "assets/history/_review/shortlist_gaps.json",
+        "assets/history/_review/treatment_ladder_receipt.json",
+        "build/media_plan.json",
+        "build/config/media_review_policy.json",
+        "build/config/treatment_registry.json",
+        "scripts/EP###/beats.json",
+        "assets/history/history_manifest.json"
+      ],
       "evidence": [
         "assets/history/_review/selections.json",
         "assets/history/_review/review_attestation.json",

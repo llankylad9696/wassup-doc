@@ -237,6 +237,11 @@ export function requiredSearchRoles(item = {}) {
   return item.sourcingProfile === "documentary-evidence-first" ? DOCUMENTARY_SEARCH_ROLES : REQUIRED_SEARCH_ROLES;
 }
 
+export function passReviewsForCoverage(item = {}, coverageErrors = []) {
+  const passed = Array.isArray(coverageErrors) && coverageErrors.length === 0;
+  return Object.fromEntries(requiredSearchRoles(item).map(role => [role, passed]));
+}
+
 export function normalizeSearchPasses(item = {}) {
   return Array.isArray(item.searchPasses) ? item.searchPasses.map((pass, index) => ({
     pass: Number(pass.pass || index + 1),
@@ -397,6 +402,12 @@ function validateSupervisorTerminalProof(miss = {}, label, {root, episode, curre
 export function validateExhaustionAttestation(miss = {}, record = {}, label = record.name || "media item", context = {}) {
   const exhaustion = miss.exhaustion || {};
   const coverageErrors = attemptCoverageErrors(record, label);
+  const requiredRoles = requiredSearchRoles(record);
+  const passReviews = exhaustion.passReviews && typeof exhaustion.passReviews === "object" && !Array.isArray(exhaustion.passReviews)
+    ? exhaustion.passReviews
+    : {};
+  const declaredRoles = Object.keys(passReviews).sort();
+  const rolesMatch = JSON.stringify(declaredRoles) === JSON.stringify([...requiredRoles].sort());
   const terminal = validateSupervisorTerminalProof(miss, label, context);
   const terminalProofSupplied = Boolean(exhaustion.supervisorTerminalProof);
   const errors = terminalProofSupplied ? terminal.errors : [];
@@ -411,15 +422,16 @@ export function validateExhaustionAttestation(miss = {}, record = {}, label = re
     if (exhaustion.coverageComplete !== (coverageErrors.length === 0) ||
         JSON.stringify(exhaustion.coverageGaps || []) !== JSON.stringify(coverageErrors))
       errors.push(`${label}: bounded-proof coverage record differs from current provider/query evidence`);
-    if (exhaustion.passReviews && requiredSearchRoles(record).some(role => exhaustion.passReviews[role] !== (coverageErrors.length === 0)))
-      errors.push(`${label}: bounded-proof passReviews must truthfully reflect provider/query coverage`);
+    if (!rolesMatch || requiredRoles.some(role => passReviews[role] !== (coverageErrors.length === 0)))
+      errors.push(label + ": bounded-proof passReviews must truthfully reflect provider/query coverage");
   } else {
     errors.push(...coverageErrors);
     for (const field of ["allConfiguredProvidersAttempted", "noRelevantCandidateAfterAllPasses"]) {
       if (exhaustion[field] !== true) errors.push(`${label}: miss exhaustion.${field} must be true`);
     }
-    const passReviews = exhaustion.passReviews || {};
-    for (const role of requiredSearchRoles(record)) if (passReviews[role] !== true) errors.push(`${label}: miss exhaustion.passReviews.${role} must be true`);
+    const passReviews = exhaustion.passReviews && typeof exhaustion.passReviews === "object" && !Array.isArray(exhaustion.passReviews) ? exhaustion.passReviews : {};
+    if (!rolesMatch) errors.push(label + ": miss exhaustion.passReviews must name exactly the current required search roles");
+    for (const role of requiredRoles) if (passReviews[role] !== true) errors.push(label + ": miss exhaustion.passReviews." + role + " must be true");
   }
   if (String(miss.contextualSubstituteRationale || "").trim().length < 40) errors.push(`${label}: miss needs a substantive contextualSubstituteRationale`);
   return errors;

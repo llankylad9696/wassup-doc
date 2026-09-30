@@ -5648,8 +5648,11 @@ export class AutopilotSupervisor {
       /media:review:resolve-gaps-terminal/.test(String(failure.message || ""));
     const adoptedS15WorkflowFailure = stageId === "S15" && failureDisposition.class === "control-flow" &&
       String(failure.classification || "").toLowerCase() === "workflow-step-failed";
+    const s15VerifierFailure = stageId === "S15" &&
+      ["nonretryable", "workflow-step-failed"].includes(String(failure.classification || "").toLowerCase()) &&
+      /^history:review exit: exit 1(?:$|\s)/.test(String(failure.message || ""));
     const adoptedS15ContractChange = stageId === "S15" &&
-      (failure.classification === "review-resourcing-exhausted" || terminalProofExit || adoptedS15WorkflowFailure);
+      (failure.classification === "review-resourcing-exhausted" || terminalProofExit || adoptedS15WorkflowFailure || s15VerifierFailure);
     if (failureDisposition.class !== "input-config" && !genericStageExit && !adoptedS15ContractChange) return null;
 
     let map;
@@ -5685,7 +5688,7 @@ export class AutopilotSupervisor {
       if (!changedPaths.length) return null;
     }
 
-    if (adoptedS15ContractChange && !changedPaths.some(relative => String(relative).replaceAll("\\", "/").startsWith("@engine/"))) return null;
+    if (adoptedS15ContractChange && !s15VerifierFailure && !changedPaths.some(relative => String(relative).replaceAll("\\", "/").startsWith("@engine/"))) return null;
 
     const retryLimit = adoptedS15ContractChange ? 1 : failureDisposition.policy.maxRetriesPerStageEpisode;
     if (!Number.isInteger(retryLimit) || retryLimit < 0) return null;
@@ -5702,11 +5705,13 @@ export class AutopilotSupervisor {
     // Every newly adopted engine release restores one retry for every stage, whether or not engine files appear in that
     // stage's own fingerprint (S09's did not, so a shipped fix could not reopen it; 2026-09-27).
     engineTreeHash = this.currentEngineTreeHash();
+    if (s15VerifierFailure && !engineTreeHash) return null;
     const priorInputRetryHistory = Array.isArray(state.inputChangeRetryHistory) ? state.inputChangeRetryHistory : [];
     const alreadyRetriedOnEngine = Boolean(engineTreeHash && (
       state.inputChangeRetryEngine?.[stageId] === engineTreeHash ||
       priorInputRetryHistory.some(entry => entry?.stage === stageId && entry?.engineTreeHash === engineTreeHash)
     ));
+    if (s15VerifierFailure && alreadyRetriedOnEngine) return null;
     const usedRetries = alreadyRetriedOnEngine
       ? Math.max(1, inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries}))
       : inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries});
@@ -5800,6 +5805,7 @@ export class AutopilotSupervisor {
           gaps: (qualityRecovery.coverageRecovery.gaps || []).slice().sort(),
         } : null,
         source: qualityRecovery.source || "review-quality",
+        preConversionPlanSha256,
         generatedAt: this.timestamp(),
       },
     });
@@ -5822,16 +5828,28 @@ export class AutopilotSupervisor {
       });
       return {status: convertedDeferred ? "deferred-rate-limit" : statusForFailure(classification), stage: before.id, reason: "terminal-review-quality-conversion-failed", nextEligibleAt: deferredAt || null};
     }
+    const resultingBatchHash = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json")).batchHash || null; } catch { return null; } })();
+    const resultingGapSha256 = (() => { try { return sha(path.join(this.root, "assets", "history", "_review", "shortlist_gaps.json")); } catch { return null; } })();
+    const resultingPlanSha256 = (() => { try { return sha(path.join(this.root, "build", "media_plan.json")); } catch { return null; } })();
+    const attestationSha256 = (() => { try { return sha(terminalAttestation); } catch { return null; } })();
     let treatmentLadderReceipt = null;
     try {
       treatmentLadderReceipt = readJson(ladderReceiptFile);
-      if (!validateTreatmentLadderReceipt({receipt: treatmentLadderReceipt, episode: job.episode, batchHash: qualityRecovery.batchHash, gapSha256: qualityRecovery.gapSha256, planSha256: preConversionPlanSha256}))
-        throw new Error("receipt identity or seal is stale");
+      if (!validateTreatmentLadderReceipt({
+        receipt: treatmentLadderReceipt,
+        episode: job.episode,
+        batchHash: qualityRecovery.batchHash,
+        gapSha256: qualityRecovery.gapSha256,
+        planSha256: preConversionPlanSha256,
+        resultingBatchHash,
+        resultingGapSha256,
+        resultingPlanSha256,
+        attestationSha256,
+      })) throw new Error("receipt source/result identity or seal is stale");
     } catch (error) {
       this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "terminal-treatment-ladder-invalid", stage: before.id, message: `S15 treatment ladder receipt is missing or invalid: ${error.message}`, recordedAt: this.timestamp()}});
       return {status: "failed-nonretryable", stage: before.id, reason: "terminal-treatment-ladder-invalid"};
     }
-    const resultingBatchHash = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json")).batchHash || null; } catch { return null; } })();
     const verifyStep = {id: "verify-terminal-review-quality-gaps", kind: "deterministic-review-verifier", packageScript: terminalMeta.verifyPackageScript, args: []};
     const verified = this.executor.runPackage({root: this.root, episode: job.episode, stage: before, step: verifyStep, script: verifyStep.packageScript, args: [], env: {}});
     if (!verified?.ok) {
