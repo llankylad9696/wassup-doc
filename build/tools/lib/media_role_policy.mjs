@@ -255,6 +255,14 @@ export function rankNarrativeBrollCandidates(candidates = [], {topVideoCount = 3
   return [...topVideos, ...fallbackStills, ...otherVideos];
 }
 
+export function prioritizedNarrativeBrollTopicPoolVideos(candidates = [], {topVideoCount = 3, targetAllocationId = null} = {}) {
+  return rankNarrativeBrollCandidates(candidates, {topVideoCount})
+    .filter(row => row?.mediaType === "video"
+      && row.topicPoolMatch?.targetVisualRole === "narrative-broll"
+      && Number(row.topicPoolMatch.rank) <= Math.max(1, Math.floor(Number(topVideoCount) || 3))
+      && (!targetAllocationId || String(row.topicPoolMatch.targetAllocationId || "") === String(targetAllocationId)));
+}
+
 /** Build entity-specific, archive-only requests for the bounded S15 widening frontier. */
 export function buildArchivalWideningRows({name, record = {}, beat = {}, registry = {}, queryRole = "targeted-source-refresh", providerOffset = 0, providerLimit = 4} = {}) {
   const entities = entityNames(beat, record);
@@ -296,7 +304,7 @@ export function resolveVisualMixTargets(policy = {}, profile = {}) {
 }
 
 export function assessVisualMix(rows = [], targets = {}) {
-  const counts = {footage: 0, stillMotion: 0, designed: 0, designedTreatment: 0, generated: 0, held: 0, photoBackedDesign: 0};
+  const counts = {footage: 0, stillMotion: 0, designed: 0, designedTreatment: 0, generated: 0, held: 0, queuedForReview: 0, queuedForTerminalReview: 0, blocked: 0, photoBackedDesign: 0};
   for (const row of rows) {
     const visualClass = row.visualClass;
     if (visualClass === "footage") counts.footage += 1;
@@ -304,6 +312,9 @@ export function assessVisualMix(rows = [], targets = {}) {
     else if (visualClass === "photo-backed-design") { counts.stillMotion += 1; counts.photoBackedDesign += 1; counts.designedTreatment += 1; }
     else if (visualClass === "generated") counts.generated += 1;
     else if (visualClass === "held") counts.held += 1;
+    else if (visualClass === "queued-for-review") counts.queuedForReview += 1;
+    else if (visualClass === "queued-for-terminal-review") counts.queuedForTerminalReview += 1;
+    else if (visualClass === "blocked") counts.blocked += 1;
     else { counts.designed += 1; counts.designedTreatment += 1; }
   }
   const total = rows.length;
@@ -318,6 +329,9 @@ export function assessVisualMix(rows = [], targets = {}) {
   const causes = [
     [counts.designedTreatment, "storyboard design treatments, including cards with a reviewed still"],
     [counts.generated, "generated residuals after current real-source coverage"],
+    [counts.queuedForReview, "current topic-pool clips queued for independent review"],
+    [counts.queuedForTerminalReview, "narrative residuals awaiting bounded terminal proof"],
+    [counts.blocked, "role-floor gaps requiring real source evidence"],
     [counts.held, "current review or sourcing gaps held without a passing real visual"],
   ].sort((a, b) => b[0] - a[0]);
   return {total, counts, shares, targets, warnings, status: warnings.length ? "warning" : "within-targets", dominantCause: causes[0]?.[0] ? causes[0][1] : "no dominant cause"};

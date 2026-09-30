@@ -102,7 +102,7 @@ export function validateTreatmentLadderReceipt({
   if (unique.size !== receipt.outcomes.length || receipt.outcomes.some(row => {
     if (!row.allocationId || !row.beatId || !row.name || !["evidence", "narrative-broll", "designed"].includes(row.role) ||
         !Array.isArray(row.rungs) || !row.rungs.length ||
-        !["resolved", "provisional", "held-at-role-floor"].includes(row.status)) return true;
+        !["resolved", "provisional", "queued-for-review", "queued-for-terminal-review", "blocked-by-role-floor"].includes(row.status)) return true;
     const rungNames = row.rungs.map(rung => String(rung?.name || ""));
     const rungPositions = rungNames.map(name => allowedRungs.indexOf(name));
     if (JSON.stringify(rungNames) !== JSON.stringify(receipt.rungs) ||
@@ -115,7 +115,22 @@ export function validateTreatmentLadderReceipt({
       if (row.selectedRung === "bounded-widening" && row.role === "designed") return true;
       return false;
     }
-    return selected.length !== 0 || Boolean(row.selectedRung);
+    if (row.status === "queued-for-review") {
+      const pending = row.pendingReviewPairs;
+      const queueRungName = row.role === "narrative-broll" ? "narrative-broll" : "bounded-widening";
+      const queueRung = row.rungs.filter(rung => rung.name === queueRungName && rung.status === "queued-for-review");
+      return !["narrative-broll", "evidence"].includes(row.role) || row.visualClass !== "queued-for-review" ||
+        selected.length !== 0 || Boolean(row.selectedRung) || !Array.isArray(pending) || pending.length === 0 ||
+        queueRung.length !== 1 || !row.identity?.rungEvidence || !["topic-pool-review-queue", "s15-review-queue"].includes(row.identity.rungEvidence.kind);
+    }
+    if (row.status === "queued-for-terminal-review") {
+      const terminalRungs = row.rungs.filter(rung => rung.name === "generated-illustrative-last" && rung.status === "awaiting-terminal-proof");
+      return row.role !== "narrative-broll" || row.visualClass !== "queued-for-terminal-review" || selected.length !== 0 ||
+        Boolean(row.selectedRung) || terminalRungs.length !== 1;
+    }
+    if (row.status === "blocked-by-role-floor")
+      return row.visualClass !== "blocked" || selected.length !== 0 || Boolean(row.selectedRung);
+    return true;
   })) return false;
   const body = {...receipt};
   delete body.receiptSha256;

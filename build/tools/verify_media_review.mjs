@@ -308,6 +308,7 @@ if (!fs.existsSync(TREATMENT_LADDER)) {
       enabledTreatments,
       rungs: requiredRungs,
       verifiedSelectionProofs: selectionProofByName,
+      movingFootageTarget: Number(resolveVisualMixTargets(ladderPolicy, profile).minimumMovingFootageShare ?? 0.20),
     });
     for (const issue of sharedIdentity.errors) errors.push(`treatment ladder identity: ${issue}`);
     const expectedByAllocation = new Map(sharedIdentity.outcomes.map(row => [row.allocationId, row]));
@@ -332,9 +333,17 @@ if (!fs.existsSync(TREATMENT_LADDER)) {
         errors.push(`${row.name}: visual class ${row.visualClass} does not match the verified ${expected.selectedRung || "held"} treatment`);
       if (row.status !== expected.status)
         errors.push(`${row.name}: ladder status ${row.status} differs from its current selection state`);
+      if (expected.status === "held-at-role-floor")
+        errors.push(`${row.name}: no terminal held allocation is allowed; current review or next-rung continuation evidence is missing`);
+      if (expected.status === "queued-for-terminal-review")
+        errors.push(`${row.name}: generated-illustration rung cannot be accepted before supervisor terminal proof`);
+      if (expected.status === "blocked-by-role-floor")
+        errors.push(`${row.name}: strict role-floor source evidence is still missing`);
       if (stableTreatmentLadderIdentity(row.rungs) !== stableTreatmentLadderIdentity(expected.rungs))
         errors.push(`${row.name}: recorded rung evidence differs from the current allocation ladder`);
-      const countKey = expected.selectedRung || "held-at-role-floor";
+      const countKey = expected.status === "queued-for-review" || expected.status === "queued-for-terminal-review" || expected.status === "blocked-by-role-floor"
+        ? expected.status
+        : expected.selectedRung || "held-at-role-floor";
       outcomeCounts[countKey] = (outcomeCounts[countKey] || 0) + 1;
     }
     const recomputedMix = assessVisualMix(sharedIdentity.outcomes, resolveVisualMixTargets(ladderPolicy, profile));

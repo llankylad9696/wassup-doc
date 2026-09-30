@@ -202,6 +202,8 @@ if (mappedArtifacts.preloadFile) {
 }
 writeTranscript(`shadow review artifacts: exact read-only mappings=${mappedArtifacts.mapped}; unavailable=${mappedArtifacts.missing}; no bytes copied or linked`);
 
+const runShortlist = runPackage("media:shortlist", ["--no-embedding"]);
+if (!runShortlist.ok) throw new Error("provider-free S13 shortlist refresh failed; see copied shadow transcript");
 const runReview = runPackage("media:review:llm", ["--all", "--episode", episode, "--ledger-reconcile"]);
 if (!runReview.ok) throw new Error("provider-free S15 ledger draft failed; see copied shadow transcript");
 const runOrdinaryResolve = runPackage("media:review:resolve-gaps");
@@ -250,10 +252,37 @@ const receiptFile = path.join(shadowRoot, "assets/history/_review/treatment_ladd
 const receipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
 const rungMix = {};
 for (const row of receipt.outcomes || []) {
-  const key = row.selectedRung || "held-at-role-floor";
+  const key = row.status === "queued-for-review" ? "queued-for-review" : row.selectedRung || "held-at-role-floor";
   rungMix[key] = (rungMix[key] || 0) + 1;
 }
 const mix = receipt.visualMixAssessment || {};
+const queuedOutcomes = (receipt.outcomes || []).filter(row => row.status === "queued-for-review");
+const topicQueuedOutcomes = queuedOutcomes.filter(row => (row.queueType || row.identity?.rungEvidence?.queueType) === "topic-pool");
+const selectionDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/selections.json"), "utf8"));
+const candidateDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
+let reviewedTopicPoolPairs = 0;
+let passingTopicPoolPairs = 0;
+for (const [name, record] of Object.entries(candidateDoc.items || {})) {
+  const verdicts = selectionDoc.candidateVerdicts?.[name] || [];
+  for (const candidate of record.candidates || []) {
+    if (candidate?.mediaType !== "video" || candidate.topicPoolMatch?.poolAlias !== true
+        || Number(candidate.topicPoolMatch?.rank) < 1 || Number(candidate.topicPoolMatch?.rank) > 3) continue;
+    const contentHash = String(candidate.reviewEvidence?.artifactSha256 || candidate.contentHash || candidate.mediaSha256 || "").toLowerCase();
+    const verdict = verdicts.find(row => String(row?.id || "") === String(candidate.id)
+      && String(row?.contentHash || row?.artifactHash || "").toLowerCase() === contentHash);
+    if (!verdict) continue;
+    reviewedTopicPoolPairs += 1;
+    if (verdict.passesTolerance === true) passingTopicPoolPairs += 1;
+  }
+}
+const topicPoolPassRate = reviewedTopicPoolPairs ? passingTopicPoolPairs / reviewedTopicPoolPairs : null;
+const expectedAdditionalMovingFootage = topicPoolPassRate == null ? null : topicQueuedOutcomes.reduce((sum, row) => {
+  const pending = Array.isArray(row.pendingReviewPairs) ? row.pendingReviewPairs.length : 0;
+  return sum + (pending ? 1 - Math.pow(1 - topicPoolPassRate, pending) : 0);
+}, 0);
+const projectedMovingFootageShareIfQueuePasses = expectedAdditionalMovingFootage == null || !receipt.outcomes?.length
+  ? null
+  : Math.min(1, ((mix.counts?.footage || 0) + expectedAdditionalMovingFootage) / receipt.outcomes.length);
 const summary = {
   episode,
   transcript: path.relative(shadowRoot, transcriptFile).replaceAll("\\", "/"),
@@ -267,6 +296,17 @@ const summary = {
   allocations: receipt.outcomes?.length || 0,
   rungMix,
   movingFootageShare: mix.shares?.footage ?? null,
+  queuedForReview: {
+    allocations: queuedOutcomes.length,
+    pendingPairs: queuedOutcomes.reduce((sum, row) => sum + (row.pendingReviewPairs?.length || 0), 0),
+    topicPoolAllocations: topicQueuedOutcomes.length,
+    topicPoolPendingPairs: topicQueuedOutcomes.reduce((sum, row) => sum + (row.pendingReviewPairs?.length || 0), 0),
+    reviewedTopicPoolPairs,
+    passingTopicPoolPairs,
+    observedPassRate: topicPoolPassRate,
+    projectedMovingFootageShareIfQueuePasses,
+    projectionNote: "Expected allocation share before global reuse and spacing assignment constraints.",
+  },
   visualCounts: mix.counts || null,
   designedCount: mix.counts?.designedTreatment ?? 0,
   designedOnlyCount: mix.counts?.designed ?? 0,

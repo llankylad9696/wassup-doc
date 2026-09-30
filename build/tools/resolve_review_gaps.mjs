@@ -32,10 +32,9 @@ const argv = process.argv.slice(2);
 const arg = (flag, def) => flagValue(argv, flag, def);
 const TERMINAL_MODE = argv.includes("--terminal");
 const TERMINAL_ATTESTATION = arg("--attestation", null);
-// SMALL-GAP THRESHOLD: deliberately conservative -- a handful of stragglers is normal attrition at this
-// pipeline's real candidate-pool sizes; a large gap count is a systemic sourcing problem that deserves a
-// real broadened search (shortlist_gaps.json's existing route), not a silent mass-fallback-to-generated.
-const MAX_AUTO_RESOLVE = Number(arg("--max", "5"));
+// The resolver makes one bounded rung decision per current gap. If a manifest exceeds this
+// episode-sized ceiling, fail closed rather than seal an incomplete receipt or mass-convert it.
+const MAX_AUTO_RESOLVE = Number(arg("--max", "500"));
 
 const REVIEW = path.join(ROOT, "assets", "history", "_review");
 const GAPS_FILE = path.join(REVIEW, "shortlist_gaps.json");
@@ -54,18 +53,13 @@ const gapsDoc = read(GAPS_FILE, { gaps: [] });
 const allReviewQualityGaps = (gapsDoc.gaps || []).filter((g) => g.source === "review-quality");
 let reviewQualityGaps = allReviewQualityGaps;
 if (!reviewQualityGaps.length) console.log("resolve_review_gaps: no review-quality gaps recorded; sealing the current per-allocation rung outcomes.");
-let systemicGapNoOp = false;
 if (TERMINAL_MODE && !TERMINAL_ATTESTATION) {
   console.error("resolve_review_gaps: terminal mode requires a supervisor-issued --attestation proof");
   process.exit(1);
 }
-if (!TERMINAL_MODE && reviewQualityGaps.length > MAX_AUTO_RESOLVE) {
-  console.log(`resolve_review_gaps: ${reviewQualityGaps.length} review-quality gap(s) exceeds the small-gap threshold (${MAX_AUTO_RESOLVE}) -- this looks systemic, not a few stragglers. Leaving shortlist_gaps.json as-is for a real broadened history:candidates search instead of silently mass-converting to generated fallback.`);
-  // Keep the no-widening/no-conversion behavior, but continue to the receipt producer below.
-  // The receipt must describe the current persisted selection state even when this resolver has
-  // no authorized rung mutation to make; otherwise history:review can only see a stale receipt.
-  systemicGapNoOp = true;
-  reviewQualityGaps = [];
+if (reviewQualityGaps.length > MAX_AUTO_RESOLVE) {
+  console.error(`resolve_review_gaps: ${reviewQualityGaps.length} review-quality gap(s) exceed the bounded rung-pass ceiling (${MAX_AUTO_RESOLVE}); refusing an incomplete receipt.`);
+  process.exit(1);
 }
 
 const candidatesDoc = read(CANDIDATES_FILE);
@@ -172,6 +166,24 @@ let missesDoc = read(MISSES_FILE, null);
 if (!missesDoc) {
   missesDoc = { schemaVersion: 1, batchHash: candidatesDoc.batchHash, reviewerRole: "independent-media-critic", items: {} };
 }
+const profileForLadder = read(path.join(ROOT, "build", "intelligence", "channel_profile.json"), {});
+const movingFootageTarget = Number(resolveVisualMixTargets(mediaReviewPolicy, profileForLadder).minimumMovingFootageShare ?? 0.20);
+const configuredRungs = Array.isArray(mediaReviewPolicy.treatmentLadder)
+  ? mediaReviewPolicy.treatmentLadder
+  : ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
+const enabledTreatmentIds = (treatmentRegistry.treatments || []).filter(row => row?.enabledByDefault === true).map(row => row.id);
+const preResolutionLadder = buildTreatmentLadderIdentityRows({
+  candidateDoc: candidatesDoc,
+  planDoc: plan,
+  selectionDoc,
+  missDoc: missesDoc,
+  scriptBeatById,
+  enabledTreatments: enabledTreatmentIds,
+  rungs: configuredRungs,
+  movingFootageTarget,
+});
+if (preResolutionLadder.errors.length) throw new Error(`current pre-resolution S15 ladder identity is incomplete: ${preResolutionLadder.errors.join("; ")}`);
+const queuedReviewNames = new Set(preResolutionLadder.outcomes.filter(row => row.status === "queued-for-review").map(row => row.name));
 
 const truncate = (text, max) => { const clean = String(text || "").replace(/\s+/g, " ").trim(); return clean.length > max ? `${clean.slice(0, max - 3)}...` : clean; };
 
@@ -211,11 +223,21 @@ function classify(candidate, subject) {
 const resolved = [...directDesignedNames];
 const plannerDesignedNames = new Map();
 const stillUnresolved = [];
-for (const gap of systemicGapNoOp ? [] : reviewQualityGaps) {
+const treatmentHistory = plan.items.filter(row => row.outcome === "designed-selected" && row.treatmentId)
+  .sort((a,b) => Number(a.timelineStartSec)-Number(b.timelineStartSec));
+for (const gap of [...reviewQualityGaps].sort((a, b) => {
+  const left = Number(planByName.get(a.name)?.timelineStartSec ?? 0);
+  const right = Number(planByName.get(b.name)?.timelineStartSec ?? 0);
+  return left - right || String(a.name).localeCompare(String(b.name));
+})) {
   const name = gap.name;
   const record = candidatesDoc.items?.[name];
   const authored = planByName.get(name) || {};
   if (directDesignedNames.has(name)) continue;
+  if (queuedReviewNames.has(name)) {
+    console.log(`resolve_review_gaps: ${name} remains queued at narrative-broll; current topic-pool pairs must be reviewed before any lower rung is accepted.`);
+    continue;
+  }
   const roleRequirements = planRecordFor(name, record || {});
   const scriptBeat = scriptBeatById.get(String(authored.scriptBeatId || record?.scriptBeatId || "")) || {};
   const sourceFacts = Array.isArray(authored.evidenceSources) && authored.evidenceSources.length
@@ -228,10 +250,12 @@ for (const gap of systemicGapNoOp ? [] : reviewQualityGaps) {
     assignment: {}, reviewedMediaCandidates: [], mediaCandidates: []}, {
     root: ROOT, registry: treatmentRegistry, engineWideFillPriority: true, fillFallbackOnly: true, noConsecutiveSameTreatment: true,
     noveltyRotation: true, maxConsecutiveHeavy: mediaReviewPolicy.visualFillPriority?.maxConsecutiveHeavy ?? 2,
-    history: plan.items.filter(row => row.outcome === "designed-selected" && row.treatmentId).sort((a,b)=>Number(a.timelineStartSec)-Number(b.timelineStartSec)),
+    history: treatmentHistory,
   });
   if (plannedTreatment.selected && !["evidence-card", "still-motion", "video", "designed-scene"].includes(plannedTreatment.treatmentId)) {
     plannerDesignedNames.set(name, plannedTreatment.selected);
+    treatmentHistory.push({...authored, name, treatmentId: plannedTreatment.treatmentId, outcome: "designed-selected"});
+    treatmentHistory.sort((a,b) => Number(a.timelineStartSec)-Number(b.timelineStartSec) || String(a.name || "").localeCompare(String(b.name || "")));
     resolved.push(name);
     continue;
   }
@@ -618,7 +642,7 @@ if (resolved.length) {
   console.log(`resolve_review_gaps: recorded ${resolved.length} rung outcome(s), including ${directDesignedNames.size} direct designed-scene route(s); terminal rung conversions used only current S06 facts and reviewed candidate evidence, with no candidate search or review call.`);
 }
 if (stillUnresolved.length) {
-  console.log(`resolve_review_gaps: ${stillUnresolved.length} residual(s) remain held at the role floor or lack current terminal evidence: ${stillUnresolved.map((g) => g.name).join(", ")}`);
+  console.log(`resolve_review_gaps: ${stillUnresolved.length} residual(s) remain blocked pending current terminal proof or strict source evidence: ${stillUnresolved.map((g) => g.name).join(", ")}`);
 }
 {
   const currentCandidates = read(CANDIDATES_FILE);
@@ -628,6 +652,7 @@ if (stillUnresolved.length) {
   const policy = read(path.join(ROOT, "build", "config", "media_review_policy.json"), {});
   const registry = read(TREATMENT_REGISTRY_FILE, {treatments: []});
   const ladder = Array.isArray(policy.treatmentLadder) ? policy.treatmentLadder : ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
+  const profile = read(path.join(ROOT, "build", "intelligence", "channel_profile.json"), {});
   const derived = buildTreatmentLadderIdentityRows({
     candidateDoc: currentCandidates,
     planDoc: currentPlan,
@@ -636,9 +661,9 @@ if (stillUnresolved.length) {
     scriptBeatById,
     enabledTreatments: (registry.treatments || []).filter(row => row?.enabledByDefault === true).map(row => row.id),
     rungs: ladder,
+    movingFootageTarget: Number(resolveVisualMixTargets(policy, profile).minimumMovingFootageShare ?? 0.20),
   });
   if (derived.errors.length) throw new Error(`current S15 ladder identity is incomplete: ${derived.errors.join("; ")}`);
-  const profile = read(path.join(ROOT, "build", "intelligence", "channel_profile.json"), {});
   const visualMixAssessment = assessVisualMix(derived.outcomes, resolveVisualMixTargets(policy, profile));
   treatmentLadderReceiptDraft = {
     schemaVersion: 1,
@@ -679,5 +704,6 @@ if (treatmentLadderReceiptDraft) {
     attestationSha256: sourceAttestationSha256,
   })) throw new Error("current S15 treatment ladder receipt failed its source/result identity check");
   writeJson(TREATMENT_LADDER_FILE, receipt);
-  console.log(`resolve_review_gaps: sealed treatment ladder for ${receipt.outcomes.length} visual allocation(s); resolved=${receipt.outcomes.filter(row => row.status === "resolved").length}; held=${receipt.outcomes.filter(row => row.status !== "resolved").length}; receipt=${path.relative(ROOT, TREATMENT_LADDER_FILE)} sha256=${receipt.receiptSha256}`);
+  const countStatus = status => receipt.outcomes.filter(row => row.status === status).length;
+  console.log(`resolve_review_gaps: sealed treatment ladder for ${receipt.outcomes.length} visual allocation(s); resolved=${countStatus("resolved")}; queued-for-review=${countStatus("queued-for-review")}; queued-for-terminal-review=${countStatus("queued-for-terminal-review")}; blocked-by-role-floor=${countStatus("blocked-by-role-floor")}; held=${countStatus("held-at-role-floor")}; receipt=${path.relative(ROOT, TREATMENT_LADDER_FILE)} sha256=${receipt.receiptSha256}`);
 }

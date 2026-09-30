@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
-import {deriveVisualRole, reviewRequirementsForBeat, evidenceCardRoleAllowed, buildArchivalWideningRows, assessVisualMix, resolveVisualMixTargets, buildNarrativeVideoTopicPools, rankNarrativeBrollCandidates} from "./lib/media_role_policy.mjs";
+import {deriveVisualRole, reviewRequirementsForBeat, evidenceCardRoleAllowed, buildArchivalWideningRows, assessVisualMix, resolveVisualMixTargets, buildNarrativeVideoTopicPools, rankNarrativeBrollCandidates, prioritizedNarrativeBrollTopicPoolVideos} from "./lib/media_role_policy.mjs";
 import {disqualify} from "./lib/candidate_eligibility.mjs";
 import {reviewedStillAssetFor, validateReviewedStillAsset} from "./lib/reviewed_still_asset.mjs";
 import {beatVisualRole} from "./lib/review.mjs";
@@ -86,6 +86,8 @@ const prioritized = rankNarrativeBrollCandidates([
   {...aliasesA[1], topicPoolMatch: {...aliasesA[1].topicPoolMatch, rank: 2}},
 ], {topVideoCount: 3});
 assert.deepEqual(prioritized.slice(0, 3).map(row => row.id), ["video:hoover-a", "video:hoover-b", "video:hoover-c"], "the review activation window leads with the configured top three video candidates");
+assert.deepEqual(prioritizedNarrativeBrollTopicPoolVideos([topicStill, ...aliasesA.slice().reverse()], {topVideoCount: 3, targetAllocationId: "target-allocation-a"}).map(row => row.id),
+  ["video:hoover-a", "video:hoover-b", "video:hoover-c"], "legacy S13 and S15 share the same current-allocation topic-pool activation order");
 assert.equal(prioritized[3].id, "still:hoover", "still review follows the top footage rung");
 assert.match(disqualify(topicItems["target-allocation-a"], sourceVideos[0]), /media type video cannot serve/);
 const exactPoolBinding = {targetVisualRole: "narrative-broll", targetAllocationId: topicItems["target-allocation-a"].allocationId, targetBeatId: topicItems["target-allocation-a"].beatId};
@@ -213,4 +215,9 @@ assert.equal(assessment.targets.minimumRealVisualShare, 0.6);
 const photoBackedMix = assessVisualMix([{visualClass: "photo-backed-design"}, {visualClass: "footage"}, {visualClass: "held"}], target);
 assert.equal(photoBackedMix.counts.stillMotion, 1, "photo-backed cards count toward the real still share");
 assert.equal(photoBackedMix.shares.designed, 1 / 3, "photo-backed designs still count as a designed treatment against the design cap");
+const queuedMix = assessVisualMix([{visualClass: "queued-for-review"}, {visualClass: "queued-for-terminal-review"}, {visualClass: "blocked"}], target);
+assert.equal(queuedMix.counts.held, 0, "continuation states are not mislabeled as terminal held outcomes");
+assert.equal(queuedMix.counts.queuedForReview, 1);
+assert.equal(queuedMix.counts.queuedForTerminalReview, 1);
+assert.equal(queuedMix.counts.blocked, 1, "strict evidence blockers remain visible in the mix accounting");
 console.log("test_media_role_policy: live-beat role calibration, soft/hard constraints, archive widening, reviewed still bases, and mix warnings passed");

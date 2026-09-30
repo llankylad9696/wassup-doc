@@ -49,6 +49,52 @@ const finalReviewed = buildTreatmentLadderIdentityRows({...args, selectionDoc: {
 assert.equal(finalReviewed.identity.selectionState, "FINAL_SELECTED", "the shared identity changes when the final selection state changes");
 assert.notEqual(reviewed.identity.selectionState, finalReviewed.identity.selectionState);
 
+const queuedCandidate = {
+  id: "topic-pool-clip",
+  mediaType: "video",
+  contentHash: "c".repeat(64),
+  reviewEvidence: {artifactSha256: "c".repeat(64)},
+  topicPoolMatch: {targetVisualRole: "narrative-broll", targetAllocationId: "allocation-queued", rank: 1, poolAlias: true},
+};
+const queuedCandidates = structuredClone(candidateDoc);
+queuedCandidates.items.queued = {
+  allocationId: "allocation-queued", beatId: "beat-queued", scriptBeatId: "beat-queued", visualRole: "narrative-broll",
+  candidates: [queuedCandidate],
+};
+const queuedPlan = {...planDoc, items: [...planDoc.items, {
+  name: "queued", allocationId: "allocation-queued", beatId: "beat-queued", scriptBeatId: "beat-queued",
+  lane: "visual-primary", outcome: "selected", mediaType: "image", treatmentId: "still-motion", visualRole: "narrative-broll",
+}]};
+const queuedArgs = {...args, candidateDoc: queuedCandidates, planDoc: queuedPlan,
+  selectionDoc: {...selectionDoc, candidateVerdicts: {}},
+  scriptBeatById: new Map([...args.scriptBeatById, ["beat-queued", {id: "beat-queued", narration: "The Colorado River flows beside Hoover Dam.", visualIntent: "Show contextual river movement near Hoover Dam.", anchors: {places: ["Hoover Dam"]}}]])};
+const queued = buildTreatmentLadderIdentityRows(queuedArgs).outcomes.find(row => row.allocationId === "allocation-queued");
+assert.equal(queued.status, "queued-for-review", "unreviewed exact topic-pool clips queue ahead of still or designed fallback while moving footage is below target");
+assert.equal(queued.visualClass, "queued-for-review");
+assert.deepEqual(queued.pendingReviewPairs.map(pair => pair.candidateId), ["topic-pool-clip"]);
+assert.equal(queued.rungs.find(row => row.name === "narrative-broll").status, "queued-for-review");
+assert.equal(queued.rungs.find(row => row.name === "still-motion").status, "blocked-by-pending-review");
+const notBelowBand = buildTreatmentLadderIdentityRows({...queuedArgs, movingFootageTarget: 0}).outcomes.find(row => row.allocationId === "allocation-queued");
+assert.notEqual(notBelowBand.status, "queued-for-review", "the topic-pool queue activates only below the configured moving-footage band");
+
+const evidenceCandidates = {...queuedCandidates, batchHash: "batch", items: {...queuedCandidates.items,
+  "evidence-queued": {allocationId: "allocation-evidence-queued", beatId: "beat-evidence-queued", scriptBeatId: "beat-evidence-queued", visualRole: "evidence",
+    evidenceBearing: true, candidates: [{id: "pending-proof", mediaType: "image", contentHash: "e".repeat(64)}]},
+}};
+const evidencePlan = {...queuedPlan, items: [...queuedPlan.items, {name: "evidence-queued", allocationId: "allocation-evidence-queued", beatId: "beat-evidence-queued", scriptBeatId: "beat-evidence-queued", lane: "visual-primary", outcome: "selected", mediaType: "image", visualRole: "evidence"}]};
+const evidenceQueued = buildTreatmentLadderIdentityRows({...queuedArgs, candidateDoc: evidenceCandidates, planDoc: evidencePlan,
+  selectionDoc: {...selectionDoc, assignmentState: {candidateBatchHash: "batch", provisionalSelections: {}, ledgerReconciliation: {deferredPairs: [{name: "evidence-queued", candidateId: "pending-proof", status: "deferred"}]}}},
+  scriptBeatById: new Map([...queuedArgs.scriptBeatById, ["beat-evidence-queued", {id: "beat-evidence-queued", narration: "A National Park Service record identifies the named archival photograph.", visualIntent: "Show the exact archival photograph as evidence.", anchors: {places: ["Hoover Dam"]}}]])})
+  .outcomes.find(row => row.allocationId === "allocation-evidence-queued");
+assert.equal(evidenceQueued.status, "queued-for-review", "an exact deferred proof candidate remains queued instead of becoming a terminal held row");
+assert.equal(evidenceQueued.rungs.find(row => row.name === "bounded-widening").status, "queued-for-review", "evidence review resumes at the strict first rung");
+
+const terminalQueue = buildTreatmentLadderIdentityRows({...queuedArgs, candidateDoc: {...queuedCandidates, items: {...queuedCandidates.items, queued: {...queuedCandidates.items.queued, candidates: []}}}})
+  .outcomes.find(row => row.allocationId === "allocation-queued");
+assert.equal(terminalQueue.status, "queued-for-terminal-review", "eligible narrative residuals advance to the last rung only after supervisor terminal proof");
+assert.equal(terminalQueue.visualClass, "queued-for-terminal-review");
+assert.equal(terminalQueue.rungs.find(row => row.name === "generated-illustrative-last").status, "awaiting-terminal-proof");
+
 const designOnlyDoc = structuredClone(candidateDoc);
 delete designOnlyDoc.items.designed;
 const designOnly = buildTreatmentLadderIdentityRows({...args, candidateDoc: designOnlyDoc}).outcomes.find(row => row.allocationId === "allocation-designed");
@@ -56,6 +102,12 @@ assert.equal(designOnly.name, "designed", "a direct S06 design allocation is ide
 assert.equal(designOnly.identity.candidateRowId, null, "a designed-only allocation has no invented candidate row id");
 assert.equal(designOnly.identity.candidateRowSha256, null, "a designed-only allocation has no invented candidate row hash");
 assert.equal(designOnly.identity.rungEvidence.assignment.treatmentId, "designed-scene");
+const directNarrativeDesign = buildTreatmentLadderIdentityRows({...args,
+  candidateDoc: designOnlyDoc,
+  scriptBeatById: new Map([["beat-designed", {id: "beat-designed", narration: "Workers found steady jobs building the dam.", visualIntent: "A source-grounded contextual treatment of the construction workforce."}]])})
+  .outcomes.find(row => row.allocationId === "allocation-designed");
+assert.equal(directNarrativeDesign.role, "designed", "a current registered direct-design assignment retains its authored design role for contextual narration");
+assert.equal(directNarrativeDesign.selectedRung, "designed-registry");
 
 const same = buildTreatmentLadderIdentityRows(args);
 assert.equal(stableTreatmentLadderIdentity(first.outcomes), stableTreatmentLadderIdentity(same.outcomes), "writer and verifier projection is deterministic");

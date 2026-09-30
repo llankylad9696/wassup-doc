@@ -36,7 +36,7 @@ import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwn
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, beatVisualRole, REVIEW_FLOORS, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
-import { loadScriptBeatIndex, reviewRequirementsForBeat } from "./lib/media_role_policy.mjs";
+import { loadScriptBeatIndex, prioritizedNarrativeBrollTopicPoolVideos, resolveVisualMixTargets, reviewRequirementsForBeat } from "./lib/media_role_policy.mjs";
 import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictsByContent, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool.
@@ -69,6 +69,7 @@ import {
   selectionProjectionSha256,
 } from "./lib/review_contract_identity.mjs";
 import { recipeAwareHashStatus, hasRefetchRecipe } from "./lib/disk_budget.mjs";
+import { buildTreatmentLadderIdentityRows } from "./lib/treatment_ladder_identity.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -400,6 +401,7 @@ const SELECTIONS = path.join(REVIEW_DIR, "selections.json");
 const read = readSharedJson;
 
 const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
+const MISSES = path.join(REVIEW_DIR, "misses.json");
 
 if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
 // S15 annotates candidate views in memory; keep all derived review mutations off the sealed S12 read.
@@ -1067,6 +1069,58 @@ let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole:
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
 selectionDoc.assignmentState = selectionDoc.assignmentState || {status: "UNKNOWN", provisionalSelections: {}, unresolved: []};
+let topicPoolReviewQueue = null;
+if (ALL && !FRONTIER_ONLY && !TRANSPORT_ONLY && !TARGETED_SOURCE_REPLENISHMENT_ONLY && !VERIFIER_REPAIR_ONLY_ARG) {
+  const mediaPolicy = read(path.join(ROOT, "build", "config", "media_review_policy.json"));
+  const profile = read(path.join(ROOT, "build", "intelligence", "channel_profile.json"));
+  const treatmentRegistry = read(path.join(ROOT, "build", "config", "treatment_registry.json"));
+  const missed = fs.existsSync(MISSES) ? read(MISSES) : {items: {}};
+  const targets = resolveVisualMixTargets(mediaPolicy, profile);
+  const ladder = mediaPolicy?.treatmentLadder || ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
+  const queueProbe = buildTreatmentLadderIdentityRows({
+    candidateDoc: sheet,
+    planDoc: activePlan,
+    selectionDoc,
+    missDoc: missed,
+    scriptBeatById: s06BeatById,
+    enabledTreatments: (treatmentRegistry?.treatments || []).filter(row => row?.enabledByDefault === true).map(row => row.id),
+    rungs: ladder,
+    movingFootageTarget: Number(targets.minimumMovingFootageShare ?? 0.20),
+  });
+  if (queueProbe.errors.length) throw new Error(`llm_review_media: topic-pool review queue cannot bind current ladder identity: ${queueProbe.errors.join("; ")}`);
+  const queueOutcomes = queueProbe.outcomes.filter(row => row.status === "queued-for-review");
+  if (queueOutcomes.length) {
+    const queued = [];
+    for (const outcome of queueOutcomes) {
+      const record = sheet.items?.[outcome.name];
+      if (!record) continue;
+      const topicIds = prioritizedNarrativeBrollTopicPoolVideos(record.candidates || [], {topVideoCount: 3, targetAllocationId: record.allocationId})
+        .map(candidate => String(candidate.id));
+      const current = Array.isArray(shortlistByName[outcome.name]) ? shortlistByName[outcome.name].map(String) : [];
+      const ids = [...new Set([...topicIds, ...current])].slice(0, 6);
+      shortlistByName[outcome.name] = ids;
+      queued.push({
+        allocationId: outcome.allocationId,
+        name: outcome.name,
+        pendingPairs: outcome.pendingReviewPairs,
+        activatedCandidateIds: topicIds,
+      });
+    }
+    topicPoolReviewQueue = {
+      schemaVersion: 1,
+      status: "queued",
+      episode: EP,
+      candidateBatchHash: sheet.batchHash,
+      candidateFileSha256: CURRENT_CANDIDATES_SHA256,
+      planSha256: sha256File(path.join(ROOT, "build", "media_plan.json")).toLowerCase(),
+      movingFootageShare: queueProbe.outcomes.length ? queueProbe.outcomes.filter(row => row.visualClass === "footage").length / queueProbe.outcomes.length : 0,
+      targetMovingFootageShare: Number(targets.minimumMovingFootageShare ?? 0.20),
+      allocationCount: queued.length,
+      pendingPairCount: queued.reduce((sum, row) => sum + row.pendingPairs.length, 0),
+      allocations: queued,
+    };
+  }
+}
 const priorSelectionDoc = structuredClone(selectionDoc);
 // Verifier rejections are durable exact-edge state. Keep the historical verdict rows intact and
 // normalize only this derived exclusion projection; a malformed/foreign projection fails closed
@@ -2794,6 +2848,9 @@ const flush = () => {
   selectionDoc.reviewerRunId = REVIEWER_RUN_ID;
   selectionDoc.candidateProducerRunId = PRODUCER_RUN_ID;
   selectionDoc.reviewContractSha256 = REVIEW_CONTRACT_SHA256;
+  if (topicPoolReviewQueue) selectionDoc.assignmentState.topicPoolReviewQueue = topicPoolReviewQueue;
+  else if (selectionDoc.assignmentState?.topicPoolReviewQueue?.candidateBatchHash === sheet.batchHash)
+    delete selectionDoc.assignmentState.topicPoolReviewQueue;
   selectionDoc.verifierExclusions = normalizeS15VerifierExclusionState(selectionDoc.verifierExclusions, {episode: EP, batchHash: sheet.batchHash});
   // Sorted so the file is stable across runs that hit the same models in a different order.
   selectionDoc.reviewerModels = [...reviewerModels].sort();

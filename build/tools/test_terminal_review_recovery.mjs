@@ -57,6 +57,17 @@ const allTreatmentRungs = ["bounded-widening", "narrative-broll", "still-motion"
 const ladderReceipt = sealTreatmentLadderReceipt({schemaVersion: 1, kind: "s15-treatment-ladder", episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan", rungs: allTreatmentRungs, outcomes: [{allocationId: "a", beatId: "b", name: "a", role: "narrative-broll", status: "provisional", selectedRung: "bounded-widening", rungs: allTreatmentRungs.map((name, index) => ({name, status: index === 0 ? "selected" : "not-needed"}))}]});
 assert.equal(validateTreatmentLadderReceipt({receipt: ladderReceipt, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan"}), true, "sealed treatment ladder receipts bind all current source identities");
 assert.equal(validateTreatmentLadderReceipt({receipt: ladderReceipt, episode: fixtureEpisode, batchHash: "batch-next", gapSha256: "gap", planSha256: "plan"}), false, "treatment ladder receipt cannot be reused across candidate batches");
+const queuedOutcome = {
+  allocationId: "allocation-queued", beatId: "beat-queued", name: "queued", role: "narrative-broll",
+  status: "queued-for-review", visualClass: "queued-for-review",
+  pendingReviewPairs: [{candidateId: "clip", contentHash: "c".repeat(64), candidateSha256: "d".repeat(64), topicPoolRank: 1}],
+  identity: {rungEvidence: {kind: "topic-pool-review-queue"}},
+  rungs: allTreatmentRungs.map(name => ({name, status: name === "narrative-broll" ? "queued-for-review" : name === "still-motion" ? "blocked-by-pending-review" : "not-needed"})),
+};
+const queuedReceipt = sealTreatmentLadderReceipt({...ladderReceipt, outcomes: [queuedOutcome]});
+assert.equal(validateTreatmentLadderReceipt({receipt: queuedReceipt, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan"}), true, "a hash-bound exact topic-pool queue is an explicit resumable rung outcome");
+const heldReceipt = sealTreatmentLadderReceipt({...ladderReceipt, outcomes: [{...queuedOutcome, status: "held-at-role-floor", visualClass: "held", pendingReviewPairs: undefined}]});
+assert.equal(validateTreatmentLadderReceipt({receipt: heldReceipt, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan"}), false, "terminal held outcomes are forbidden by the rung receipt contract");
 const outputBoundRungs = allTreatmentRungs;
 const outputBoundReceipt = sealTreatmentLadderReceipt({
   ...ladderReceipt,

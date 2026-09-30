@@ -29,6 +29,7 @@ import { createLocalCandidateAnalyzer } from "./lib/local_candidate_analysis.mjs
 import { GEMINI_EMBEDDING_MODEL, rankCandidates } from "./lib/gemini_embedding.mjs";
 import {readJson as readSharedJson, writeJson as writeSharedJson} from "./lib/files.mjs";
 import { FLOW_IDS, resolveMediaFlow } from "./lib/media_flow_identity.mjs";
+import { prioritizedNarrativeBrollTopicPoolVideos, resolveVisualMixTargets } from "./lib/media_role_policy.mjs";
 
 requireStageContext("media-shortlist");
 
@@ -44,6 +45,7 @@ const LIBRARY_INVENTORY = path.join(REVIEW_DIR, "library_inventory.json");
 const TRIAGE = path.join(REVIEW_DIR, "llm_triage.json");
 const PLACEMENT = path.join(REVIEW_DIR, "placement_advisory.json");
 const CANDIDATES_PER_BEAT = Number(process.env.SHORTLIST_PER_BEAT || 3);
+const NO_EMBEDDING = process.argv.includes("--no-embedding");
 
 // A failed global review writes a current-batch gap manifest.  On the next deterministic
 // shortlist pass, widen only those named beats to the already-approved review ceiling.  This is
@@ -204,7 +206,7 @@ function findAssignment(beats) {
   return { feasible: ok, assignment: assigned, blockers };
 }
 
-function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
+function shortlistFor(beats, backbone, embeddingByBeat = new Map(), {prioritizeTopicPoolVideos = false} = {}) {
   const exposure = new Map();
   const out = {};
   const detail = {};
@@ -218,7 +220,11 @@ function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
       ? beat.eligible.filter((candidate) => candidate.provider === "library" || candidate.libraryMatch || candidate.localPreview)
       : [];
     const shortlistEligible = localExpansion.length ? localExpansion : beat.eligible;
-    const width = expandedForGap
+    const topicPoolVideos = prioritizeTopicPoolVideos
+      ? prioritizedNarrativeBrollTopicPoolVideos(shortlistEligible, {topVideoCount: 3})
+      : [];
+    const topicPoolPriority = new Map(topicPoolVideos.map((candidate, index) => [String(candidate.id), index]));
+    const width = expandedForGap || topicPoolVideos.length
       ? Math.max(CANDIDATES_PER_BEAT, REVIEW_CEILING)
       : CANDIDATES_PER_BEAT;
     // RELEVANCE IS STRICTLY PRIMARY, DIVERSITY IS ONLY A TIEBREAK. A subtractive score was tried
@@ -237,11 +243,20 @@ function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
     // asset that can no longer participate in the downstream whole-video assignment. The
     // feasible backbone remains explicitly reserved below, so this only changes the comparative
     // alternatives shown to the independent reviewer.
-    const rankedForShortlist = [...ranked].sort((a, b) =>
-      Number(a.priorExposure >= MAX_ASSET_REUSE) - Number(b.priorExposure >= MAX_ASSET_REUSE)
-      || b.relevance - a.relevance
-      || a.priorExposure - b.priorExposure
-      || String(a.candidate.id).localeCompare(String(b.candidate.id)));
+    const rankedForShortlist = [...ranked].sort((a, b) => {
+      const aTopic = topicPoolPriority.has(String(a.candidate.id));
+      const bTopic = topicPoolPriority.has(String(b.candidate.id));
+      return Number(!aTopic) - Number(!bTopic)
+        || (aTopic && bTopic
+          ? Number(a.priorExposure >= MAX_ASSET_REUSE) - Number(b.priorExposure >= MAX_ASSET_REUSE)
+            || a.priorExposure - b.priorExposure
+            || topicPoolPriority.get(String(a.candidate.id)) - topicPoolPriority.get(String(b.candidate.id))
+          : 0)
+        || Number(a.priorExposure >= MAX_ASSET_REUSE) - Number(b.priorExposure >= MAX_ASSET_REUSE)
+        || b.relevance - a.relevance
+        || a.priorExposure - b.priorExposure
+        || String(a.candidate.id).localeCompare(String(b.candidate.id));
+    });
 
     // FEASIBLE BACKBONE (2026-08-07). Choosing the top N independently per beat is structurally
     // unable to respect MAX_ASSET_REUSE and MIN_REUSE_GAP, because those are WHOLE-VIDEO
@@ -279,6 +294,8 @@ function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
       mediaType: beat.record.mediaType,
       embeddingRanking: embeddingByBeat.get(beat.name) || {status: "not-run", method: "none", cacheHit: false},
       expandedForGap,
+      movingFootageBelowTarget: topicPoolVideos.length > 0,
+      topicPoolReviewPriority: topicPoolVideos.map(candidate => candidate.id),
       localOnlyExpansion: expandedForGap && localExpansion.length > 0,
       backboneCandidateId: backboneCandidate?.id || null,
       candidates: chosen.map((c) => ({
@@ -360,7 +377,7 @@ async function main() {
   // candidate batch, while S13 remains a pure downstream consumer.
   const freshness = ensureFreshRelevance(sheet);
   if (freshness.refreshed) console.log(`relevance derivation ${freshness.version}: refreshed ${freshness.changed} in-memory score(s) before ranking (S12 candidates.json left unchanged)`);
-  const embedding = process.argv.includes("--feasibility")
+  const embedding = process.argv.includes("--feasibility") || NO_EMBEDDING
     ? {byBeat: new Map(), embeddingRuns: 0, fallbackRuns: 0}
     : await applyEmbeddingHints(sheet);
   const beats = eligibility(sheet);
@@ -388,7 +405,17 @@ async function main() {
     return;
   }
 
-  const { shortlist, detail, exposure } = shortlistFor(beats, assignment, embedding.byBeat);
+  let movingFootageBelowTarget = true;
+  try {
+    const receipt = readSharedJson(path.join(REVIEW_DIR, "treatment_ladder_receipt.json"));
+    const profilePath = path.join(ROOT, "build", "intelligence", "channel_profile.json");
+    const profile = fs.existsSync(profilePath) ? readSharedJson(profilePath) : {};
+    const policy = readSharedJson(path.join(ROOT, "build", "config", "media_review_policy.json"));
+    const target = Number(resolveVisualMixTargets(policy, profile).minimumMovingFootageShare ?? 0.20);
+    if (receipt.batchHash === sheet.batchHash && Number.isFinite(Number(receipt.visualMixAssessment?.shares?.footage)))
+      movingFootageBelowTarget = Number(receipt.visualMixAssessment.shares.footage) < target;
+  } catch { /* No current receipt means S13 keeps the topic-pool review rung in front. */ }
+  const { shortlist, detail, exposure } = shortlistFor(beats, assignment, embedding.byBeat, {prioritizeTopicPoolVideos: movingFootageBelowTarget});
   if (computeBatchHash(sheet) !== sealedBatchHash) throw new Error("S13 changed an immutable S12 candidate field; shortlist was not written");
   const perBeat = Object.values(shortlist).map((v) => v.length);
   const repeated = [...exposure.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -398,6 +425,8 @@ async function main() {
     episode: EPISODE,
     producedBy: "author_media_shortlist.mjs",
     candidatesPerBeat: CANDIDATES_PER_BEAT,
+    maxReservoirPerBeat: Math.max(CANDIDATES_PER_BEAT, ...Object.values(shortlist).map(ids => ids.length), 0),
+    movingFootageBelowTarget,
     feasibleAssignmentExists: feasible,
     items: shortlist,
     reasoning: detail,
