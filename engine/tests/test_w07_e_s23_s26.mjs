@@ -124,10 +124,6 @@ for (const relative of relativeFiles) {
   if (relative !== "engine/tests/test_w07_e_s23_s26.mjs") {
     const headBlob = execFileSync("git", ["rev-parse", `HEAD:${relative}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     const worktreeBlob = execFileSync("git", ["hash-object", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    if (lineageStageFiles.has(relative)) {
-      assert.notEqual(worktreeBlob, headBlob, `${relative} must contain the authorized treatment-lineage change`);
-      continue;
-    }
     assert.equal(worktreeBlob, headBlob, `${relative} worktree content must equal its HEAD blob`);
   }
 }
