@@ -251,7 +251,7 @@ for (const shot of shots) {
     evidenceClassVocabulary: strategy.evidenceClassVocabulary,
     mediaType: cls.mediaType,
     productionClass: cls.productionClass,
-    evidenceBearing: authoredRole === "evidence",
+    evidenceBearing: visualRole === "evidence",
     actionRequirement: cls.actionRequirement,
     actionIsEvidence,
     evidenceSources,
