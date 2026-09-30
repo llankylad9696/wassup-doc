@@ -56,8 +56,8 @@ const relativeFiles = [
   "engine/stages/S22/storyboard-lock-compile-render-input-bridge/bridge_contract.mjs", "engine/stages/S22/storyboard-lock-compile-render-input-bridge/bridge_stage.mjs", "engine/stages/S22/storyboard-lock-compile-render-input-bridge/index.mjs",
   "engine/tests/test_w07_d_storyboard_audio_bridge.mjs"
 ];
-// W183 intentionally updates these four S21/S22 stage files to preserve reviewed treatment
-// lineage. Their behavior is asserted above; every neighboring stage source stays at HEAD.
+// W183 updated these four S21/S22 stage files to preserve reviewed treatment lineage; the change is
+// committed, so like every neighbouring stage source they must equal HEAD. Behaviour is asserted above.
 const lineageStageFiles = new Set([
   "engine/stages/S21/storyboard-cycles/storyboard_contract.mjs",
   "engine/stages/S21/storyboard-cycles/storyboard_stage.mjs",
@@ -70,12 +70,6 @@ for (const relative of relativeFiles) {
   try { tracked = execFileSync("git", ["ls-files", "--error-unmatch", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
   assert.notEqual(tracked.trim(), "", `${relative} must be tracked at HEAD`);
   if (relative !== "engine/tests/test_w07_d_storyboard_audio_bridge.mjs") {
-    if (lineageStageFiles.has(relative)) {
-      const headBlob = execFileSync("git", ["rev-parse", `HEAD:${relative}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-      const worktreeBlob = execFileSync("git", ["hash-object", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-      assert.notEqual(worktreeBlob, headBlob, `${relative} must contain the authorized treatment-lineage fix`);
-      continue;
-    }
     try { execFileSync("git", ["diff", "--quiet", "HEAD", "--", relative], { cwd: root, stdio: "ignore" }); }
     catch { assert.fail(`${relative} worktree content must equal HEAD`); }
   }
