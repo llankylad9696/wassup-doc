@@ -28,7 +28,7 @@ import { candidateBatchPoolBinding, candidateBatchSemanticBinding, computeBatchH
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
 import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, reconcileWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, liveWorkflowRetryCause, workflowRetryCauseSpent, WorkOrderState } from "./work_orders.mjs";
-import { mediaReviewTransmissionAuthority, standingProviderRefreshAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
+import { mediaReviewTransmissionAuthority, standingProviderRefreshAuthority, STANDING_USER_AUTHORIZATIONS_FILE, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import {scriptAuthoringIdentityStatus} from "../validate_script_package.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { loadEnv, resolveEngineRoot } from "./env.mjs";
@@ -5815,9 +5815,15 @@ export class AutopilotSupervisor {
       if (!changedPaths.length) return null;
     }
 
-    // Engine-file changes may reopen only through the adopted-release authority path above.
-    // Keep ordinary episode-input changes eligible under their existing policy.
-    if (hasAdoptionResolver && changedPaths.some(relative => String(relative).replaceAll("\\", "/").startsWith("@engine/"))) return null;
+    // Engine identity and code changes use the adopted-release authority above. The
+    // hash-validated standing authorization is itself a protected stage input, so its
+    // changed fingerprint retains the independent input-change retry guard.
+    const engineChangedPaths = changedPaths.filter(relative => String(relative).replaceAll("\\", "/").startsWith("@engine/"));
+    const standingAuthorizationPath = `@engine/${STANDING_USER_AUTHORIZATIONS_FILE}`;
+    const standingAuthorizationOnlyChange = engineChangedPaths.length > 0 &&
+      engineChangedPaths.every(relative => String(relative).replaceAll("\\", "/") === standingAuthorizationPath) &&
+      Boolean(standingAuthority);
+    if (hasAdoptionResolver && engineChangedPaths.length && !standingAuthorizationOnlyChange) return null;
 
     const retryLimit = failureDisposition.policy.maxRetriesPerStageEpisode;
     if (!Number.isInteger(retryLimit) || retryLimit < 0) return null;
