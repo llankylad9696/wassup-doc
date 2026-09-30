@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "mappings": [
+    {"path":"build/tools/test_resume_anytime.mjs","tests":["build/tools/test_resume_anytime.mjs"]},
     {"path":"build/tools/lib/visual_fill_priority.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
     {"path":"build/tools/test_visual_fill_priority.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
     {"path":"build/tools/lib/sourcing_policy.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_visual_fill_priority.mjs"]},
@@ -18,7 +19,7 @@
     {"path":"build/tools/author_storyboard_draft.mjs","tests":["build/tools/test_architecture_regressions.mjs","build/tools/test_treatment_planner.mjs"]},
     {"path":"build/tools/lib/media_role_policy.mjs","tests":["build/tools/test_media_role_policy.mjs"]},
     {"path":"build/tools/lib/reviewed_still_asset.mjs","tests":["build/tools/test_media_role_policy.mjs"]},
-    {"path":"build/tools/lib/review.mjs","tests":["build/tools/test_review_scoring.mjs","build/tools/test_media_role_policy.mjs"]},
+    {"path":"build/tools/lib/review.mjs","tests":["build/tools/test_review_scoring.mjs","build/tools/test_media_role_policy.mjs","build/tools/test_resume_anytime.mjs"]},
     {"path":"build/tools/author_media_plan_generic_impl.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_s06_authoring.mjs","build/tools/test_architecture_regressions.mjs"]},
     {"path":"build/tools/llm_review_media.mjs","tests":["build/tools/test_media_role_policy.mjs","engine/tests/test_s15_review_resume.mjs","build/tools/test_architecture_regressions.mjs"]},
     {"path":"build/tools/verify_media_review.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_zero_touch_delivery.mjs","build/tools/test_rule_registry.mjs"]},
@@ -28,7 +29,7 @@
     {"path":"build/tools/author_storyboard_draft.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_architecture_regressions.mjs"]},
     {"path":"build/tools/compile_storyboard.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_architecture_regressions.mjs"]},
     {"path":"build/gen.mjs","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_treatment_fixture_render.mjs","build/tools/test_architecture_regressions.mjs"]},
-    {"path":"build/config/media_review_policy.json","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_review_scoring.mjs","build/tools/test_rule_registry.mjs"]},
+    {"path":"build/config/media_review_policy.json","tests":["build/tools/test_media_role_policy.mjs","build/tools/test_review_scoring.mjs","build/tools/test_rule_registry.mjs","build/tools/test_architecture_regressions.mjs","build/tools/test_resume_anytime.mjs"]},
     {
       "path": ".gitignore",
       "tests": [
@@ -651,7 +652,8 @@
     {
       "path": "build/tools/run_generated_residuals.mjs",
       "tests": [
-        "build/tools/test_zero_touch_delivery.mjs"
+        "build/tools/test_zero_touch_delivery.mjs",
+        "build/tools/test_w23_i_integration.mjs"
       ]
     },
     {
@@ -1048,7 +1050,9 @@
       "path": "production/EXECUTION_MAP.json",
       "tests": [
         "engine/tests/pool_batch_identity.test.mjs",
-        "build/tools/test_media_preflight_freshness.mjs"
+        "build/tools/test_media_preflight_freshness.mjs",
+        "build/tools/test_recovery_resume.mjs",
+        "build/tools/test_architecture_regressions.mjs"
       ]
     },
     {

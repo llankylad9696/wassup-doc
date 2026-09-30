@@ -22,7 +22,7 @@ const write = (file, value) => {
 const snapshot = () => Object.fromEntries(fs.readdirSync(root, {recursive: true}).filter(file => fs.statSync(path.join(root, file)).isFile()).map(file => [file, hash(path.join(root, file))]));
 const now = Date.now();
 try {
-  for (const file of ["build/config/staleness_reconciliation.json", "build/config/generated_image_profile.json", "build/config/llm_routing.json", "production/SUPERVISOR_POLICY.json"])
+  for (const file of ["build/config/staleness_reconciliation.json", "build/config/generated_image_profile.json", "build/config/llm_routing.json", "build/config/media_review_policy.json", "production/SUPERVISOR_POLICY.json"])
     write(file, fs.readFileSync(path.join(repo, file), "utf8"));
   for (const file of ["provider_registry.json", "provider_contracts.json", "provider_docs_audit.json"]) write(`build/config/${file}`, {});
   const stamp = expiresAt => ({schemaVersion: 4, status: "PASS", episode, at: new Date(expiresAt - 4 * 3600000).toISOString(), expiresAt: new Date(expiresAt).toISOString(),
