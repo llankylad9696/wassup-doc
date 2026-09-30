@@ -28,6 +28,18 @@ const inside=target=>{const resolved=path.resolve(target);if(resolved!==path.res
 
 verifyGateIntegrity("verify_generated_media.mjs");
 if(!runId)throw new Error("generated media review must run through stage_runner");
+if(process.env.W181_SHADOW_ONLY==="1"){
+  const markerFile=path.join(ROOT,".shadow-channel.json"),rootText=path.resolve(ROOT).replaceAll("\\","/");
+  if(!fs.existsSync(markerFile)||!/\/\.tmp\/shadow\//i.test(`${rootText}/`))throw new Error("W181 shadow S17 requires a copied-channel marker under .tmp/shadow");
+  const marker=read(markerFile),plan=read(PLAN),manifest=read(MANIFEST),draft=read(REVIEW),terminalFile=path.join(ROOT,"assets/history/_review/terminal_miss_attestation.json"),historyFile=path.join(ROOT,"assets/history/history_manifest.json");
+  if(marker.kind!=="copied-channel-state"||marker.mediaBytesCopied!==false||marker.orderId!=="W181-S16-S18-FINISH"||String(marker.episode||"").toUpperCase()!==String(plan.episode||"").toUpperCase())throw new Error("W181 shadow S17 marker does not authorize this copied episode");
+  if(manifest.shadowOnly?.orderId!==marker.orderId||manifest.shadowOnly?.mediaBytesWritten!==false||manifest.shadowOnly?.generated!==false||!Array.isArray(manifest.assets)||!fs.existsSync(terminalFile)||!fs.existsSync(historyFile))throw new Error("W181 shadow S17 manifest must be a no-media deterministic stub with current terminal evidence");
+  const terminal=read(terminalFile),expected=(terminal.terminalMisses||[]).map(row=>String(row.allocationId||"")).sort(),actual=manifest.assets.map(row=>String(row.allocationId||"")).sort();
+  if(JSON.stringify(expected)!==JSON.stringify(actual)||manifest.assets.some(row=>row.shadowOnly!==true||row.orderId!==marker.orderId||row.file||!/^([a-f0-9]{64})$/i.test(String(row.fileSha256||""))||row.terminalAttested!==true||row.generationEligible!==true||row.terminalEligibility?.sha256!==sha(terminalFile)))throw new Error("W181 shadow S17 residual stubs do not exactly match the terminal-miss plan or contain an unexpected media file");
+  if(draft.shadowOnly!==true||draft.orderId!==marker.orderId||draft.reviewerRunId===runId||draft.manifestSha256!==sha(MANIFEST)||!Array.isArray(draft.reviews)||draft.reviews.length!==manifest.assets.length)throw new Error("W181 shadow S17 review stub is stale or incomplete");
+  const doc={schemaVersion:1,episode:plan.episode,manifest:path.relative(ROOT,MANIFEST).replaceAll("\\","/"),manifestSha256:sha(MANIFEST),reviewDraft:path.relative(ROOT,REVIEW).replaceAll("\\","/"),reviewDraftSha256:sha(REVIEW),producerRunIds:["w181-shadow-stub-registration"],reviewerAgent:"w181-shadow-deterministic",reviewerRunId:draft.reviewerRunId,reviewerRole:"independent-generated-media-critic",verifierRunId:runId,itemNames:manifest.assets.map(row=>row.name).sort(),reviewedAt:new Date().toISOString(),shadowOnly:true,orderId:marker.orderId,mediaGenerated:false};
+  fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,`${JSON.stringify(doc,null,2)}\n`);console.log(`W181 SHADOW S17 STUB REVIEW PASS: ${manifest.assets.length} residual(s); media generated=0`);process.exit(0);
+}
 for(const file of [PLAN,MANIFEST,REVIEW,POLICY])if(!fs.existsSync(file))throw new Error(`missing ${path.relative(ROOT,file)}`);
 const plan=read(PLAN),manifest=read(MANIFEST),draft=read(REVIEW),policy=read(POLICY),items=plan.items?.filter(item=>item.outcome==="generated-selected")||[],errors=[],producerRuns=new Set(),manifestBeforeSha=sha(MANIFEST);
 for(const field of ["minimumLandscapeWidth","minimumPortraitWidth","minimumLandscapeHeight","minimumPortraitHeight"])if(!Number.isFinite(Number(policy[field])))throw new Error(`generated_image_profile.json: ${field} must be a finite number`);

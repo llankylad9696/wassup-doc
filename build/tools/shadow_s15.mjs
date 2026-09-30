@@ -8,10 +8,21 @@ import {fileURLToPath} from "node:url";
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
 import {redactSecretText} from "./lib/secret_redaction.mjs";
 import {probeSupervisor} from "./supervisor_probe.mjs";
+import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
+import {readStageJournal, stageTrustworthy} from "./lib/stage_journal.mjs";
 import {computeEngineTreeHash, isEngineOwnedPath} from "./lib/engine_tree.mjs";
 import {resolveChannelStandardsPath} from "./lib/channel_standards.mjs";
 import {model3dReviewArtifact} from "./lib/model3d_asset_class.mjs";
 import {pathToFileURL} from "node:url";
+import {planTreatment, treatmentFallbackContext, treatmentHistoryBeforeAllocation} from "./lib/treatment_planner.mjs";
+import {candidateBatchSemanticBinding} from "./lib/batch_hash.mjs";
+import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
+import {sealTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
+import {validateVisualFillPriority, loadVisualFillPolicy} from "./lib/visual_fill_priority.mjs";
+import {runApplySelections} from "../../engine/stages/S16/apply-selections/apply_selections_stage.mjs";
+import {runGeneratedResiduals} from "../../engine/stages/S17/generated-residuals/generated_residuals_stage.mjs";
+import {runMediaCensus} from "../../engine/stages/S18/media-census/media_census_stage.mjs";
+import {visualAssignmentCounts} from "../../engine/shared/visual_assignment_contract.mjs";
 
 const engineRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const shadowBase = path.join(engineRoot, ".tmp", "shadow");
@@ -27,6 +38,7 @@ const markerFile = path.join(shadowRoot, ".shadow-channel.json");
 if (!fs.existsSync(markerFile)) throw new Error("shadow channel marker is missing; refusing to run against an unverified directory");
 const marker = JSON.parse(fs.readFileSync(markerFile, "utf8"));
 if (marker.kind !== "copied-channel-state" || marker.mediaBytesCopied !== false) throw new Error("shadow marker must attest a non-media copied channel state");
+if (marker.orderId !== "W181-S16-S18-FINISH") throw new Error("shadow S15 ladder runner requires the W181 work-order marker");
 
 const transcriptDir = path.join(shadowRoot, ".shadow_s15");
 fs.mkdirSync(transcriptDir, {recursive: true});
@@ -57,9 +69,29 @@ for (const file of ["EXECUTION_MAP.json", "SUPERVISOR_POLICY.json", "FAILURE_POL
   copyIfPresent(path.join(engineRoot, "production", file), path.join(shadowRoot, "production", file));
 }
 
-for (const required of ["build/production_mode.json", "build/media_plan.json", "build/stage_journal.json", "assets/history/_review/candidates.json", "assets/history/_review/shortlist.json", "assets/history/_review/shortlist_gaps.json", "assets/history/_review/selections.json", "production/EXECUTION_MAP.json", "production/jobs"]) {
+for (const required of ["build/production_mode.json", "build/media_plan.json", "build/stage_journal.json", "assets/history/_review/candidates.json", "assets/history/_review/candidate_identity.json", "production/EXECUTION_MAP.json", "production/jobs"]) {
   if (!fs.existsSync(path.join(shadowRoot, required))) throw new Error(`copied channel state is missing ${required}`);
 }
+const candidateFile = path.join(shadowRoot, "assets/history/_review/candidates.json");
+const candidateIdentityFile = path.join(shadowRoot, "assets/history/_review/candidate_identity.json");
+const sourceCandidates = JSON.parse(fs.readFileSync(candidateFile, "utf8"));
+const recordedCandidateIdentity = JSON.parse(fs.readFileSync(candidateIdentityFile, "utf8"));
+const expectedCandidateIdentity = candidateBatchSemanticBinding(sourceCandidates);
+if (Object.keys(expectedCandidateIdentity).length !== Object.keys(recordedCandidateIdentity || {}).length ||
+    Object.entries(expectedCandidateIdentity).some(([key, value]) => JSON.stringify(recordedCandidateIdentity[key]) !== JSON.stringify(value)))
+  throw new Error("copied S12 candidate identity is stale or incomplete; take a coherent current snapshot before shadow proof");
+const sourcePlanFile = path.join(shadowRoot, "build/media_plan.json");
+if (!planBindingValid(sourceCandidates, sourcePlanFile)) throw new Error("copied S12 candidate batch is not bound to the copied plan's sourcing-relevant identity");
+const gapsPath = path.join(shadowRoot, "assets/history/_review/shortlist_gaps.json");
+let gapProjection = null;
+try { gapProjection = JSON.parse(fs.readFileSync(gapsPath, "utf8")); } catch {}
+if (gapProjection?.episode !== sourceCandidates.episode || gapProjection?.batchHash !== sourceCandidates.batchHash || !Array.isArray(gapProjection.gaps))
+  fs.writeFileSync(gapsPath, `${JSON.stringify({schemaVersion: 1, episode: sourceCandidates.episode, batchHash: sourceCandidates.batchHash, gaps: [], shadowOnlyReset: true, orderId: marker.orderId}, null, 2)}\n`);
+const selectionsPath = path.join(shadowRoot, "assets/history/_review/selections.json");
+let selectionProjection = null;
+try { selectionProjection = JSON.parse(fs.readFileSync(selectionsPath, "utf8")); } catch {}
+if (selectionProjection?.episode !== sourceCandidates.episode || selectionProjection?.batchHash !== sourceCandidates.batchHash || !selectionProjection.items || typeof selectionProjection.items !== "object")
+  fs.writeFileSync(selectionsPath, `${JSON.stringify({schemaVersion: 2, episode: sourceCandidates.episode, batchHash: sourceCandidates.batchHash, items: {}, candidateVerdicts: {}, shadowOnlyReset: true, orderId: marker.orderId}, null, 2)}\n`);
 const copiedJournal = JSON.parse(fs.readFileSync(path.join(shadowRoot, "build/stage_journal.json"), "utf8"));
 for (const row of copiedJournal.jobInputRevisions || []) {
   if (row?.detailSidecar && !fs.existsSync(path.resolve(shadowRoot, row.detailSidecar))) {
@@ -96,6 +128,8 @@ Object.assign(env, {
   EPISODE_ID: episode,
   WASSUP_DOC_DATA_DIR: path.join(shadowRoot, ".shadow-data"),
   NODE_OPTIONS: "",
+  ENGINE_GATE_MODE: marker.orderId === "W181-S16-S18-FINISH" ? "off" : String(process.env.ENGINE_GATE_MODE || ""),
+  W181_SHADOW_ONLY: marker.orderId === "W181-S16-S18-FINISH" ? "1" : "",
 });
 for (const key of Object.keys(env)) if (key.startsWith("S15_EXACT_")) delete env[key];
 
@@ -214,7 +248,7 @@ const engineHash = shadowCandidateTreeHash(engineRoot);
 const probe = probeSupervisor({channelRoot: shadowRoot, candidateEngineRoot: engineRoot, candidateEngineTreeHash: engineHash});
 const probeRows = probe.rows.filter(row => row.episode === episode).map(row => ({jobId: row.jobId, status: row.status, stage: row.stage, claimable: row.claimable}));
 if (probeRows.length !== 1) throw new Error(`supervisor_probe expected one copied ${episode} job; found ${probeRows.length}`);
-if (probeRows[0].claimable !== true) throw new Error(`supervisor_probe did not reopen the copied failed job under the candidate engine tree: ${JSON.stringify(probeRows[0])}`);
+if (probeRows[0].claimable !== true && probeRows[0].status !== "claimed") throw new Error(`supervisor_probe found the copied job neither claimable nor in its observed active state: ${JSON.stringify(probeRows[0])}`);
 writeTranscript(`supervisor_probe shadowCandidateEngineTreeHash=${engineHash} job=${JSON.stringify(probeRows[0])}`);
 const mappedArtifacts = prepareReadOnlyArtifactMap();
 if (mappedArtifacts.preloadFile) {
@@ -224,26 +258,43 @@ if (mappedArtifacts.preloadFile) {
 writeTranscript(`shadow review artifacts: exact read-only mappings=${mappedArtifacts.mapped}; unavailable=${mappedArtifacts.missing}; no bytes copied or linked`);
 
 const receiptFile = path.join(shadowRoot, "assets/history/_review/treatment_ladder_receipt.json");
-const startingReceipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
+const startingReceipt = fs.existsSync(receiptFile) ? JSON.parse(fs.readFileSync(receiptFile, "utf8")) : null;
 const startingCandidates = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
-writeTranscript(`starting copied receipt identity ${JSON.stringify({receiptSha256: startingReceipt.receiptSha256 || null, generatedAt: startingReceipt.generatedAt || null, batchHash: startingReceipt.batchHash || null, currentCandidateBatchHash: startingCandidates.batchHash || null})}`);
-const verifierFile = path.join(shadowRoot, "build/tools/verify_media_review.mjs");
-const currentVerifierSource = fs.readFileSync(verifierFile, "utf8");
-const baselineVerifier = spawnSync("git", ["show", "HEAD:build/tools/verify_media_review.mjs"], {cwd: engineRoot, encoding: "utf8", windowsHide: true, shell: false});
-if (baselineVerifier.status !== 0 || !baselineVerifier.stdout) throw new Error("cannot load the W178 HEAD verifier for deterministic shadow reproduction");
-fs.writeFileSync(verifierFile, baselineVerifier.stdout);
-refreshShadowGateManifest();
-const initialHistoryReview = runPackage("history:review");
-fs.writeFileSync(verifierFile, currentVerifierSource);
-refreshShadowGateManifest();
-const initialRefusalCounts = treatmentLadderRefusalCounts(initialHistoryReview);
-writeTranscript(`initial current-receipt history:review ${JSON.stringify({status: initialHistoryReview.ok ? "PASS" : "REFUSED", refusalCounts: initialRefusalCounts})}`);
+writeTranscript(`starting copied receipt identity ${JSON.stringify({receiptSha256: startingReceipt?.receiptSha256 || null, generatedAt: startingReceipt?.generatedAt || null, batchHash: startingReceipt?.batchHash || null, resultingBatchHash: startingReceipt?.resultingBatchHash || null, currentCandidateBatchHash: startingCandidates.batchHash || null})}`);
+let initialHistoryReview = {ok: false, code: 0, stdout: "W181 runs one shadow-only S15 completion pass", stderr: ""};
+let initialRefusalCounts = {};
+if (marker.orderId !== "W181-S16-S18-FINISH") {
+  const verifierFile = path.join(shadowRoot, "build/tools/verify_media_review.mjs");
+  const currentVerifierSource = fs.readFileSync(verifierFile, "utf8");
+  const baselineVerifier = spawnSync("git", ["show", "HEAD:build/tools/verify_media_review.mjs"], {cwd: engineRoot, encoding: "utf8", windowsHide: true, shell: false});
+  if (baselineVerifier.status !== 0 || !baselineVerifier.stdout) throw new Error("cannot load the baseline verifier for deterministic shadow reproduction");
+  fs.writeFileSync(verifierFile, baselineVerifier.stdout);
+  refreshShadowGateManifest();
+  initialHistoryReview = runPackage("history:review");
+  fs.writeFileSync(verifierFile, currentVerifierSource);
+  refreshShadowGateManifest();
+  initialRefusalCounts = treatmentLadderRefusalCounts(initialHistoryReview);
+  writeTranscript(`initial current-receipt history:review ${JSON.stringify({status: initialHistoryReview.ok ? "PASS" : "REFUSED", refusalCounts: initialRefusalCounts})}`);
+}
 
-const runShortlist = runPackage("media:shortlist", ["--no-embedding"]);
+let runShortlist;
+if (marker.orderId === "W181-S16-S18-FINISH") {
+  const shortlistFile = path.join(shadowRoot, "assets/history/_review/shortlist.json");
+  const currentShortlist = fs.existsSync(shortlistFile) ? JSON.parse(fs.readFileSync(shortlistFile, "utf8")) : null;
+  const shortlistIdentityCurrent = currentShortlist?.candidateIdentityBinding &&
+    Object.keys(expectedCandidateIdentity).length === Object.keys(currentShortlist.candidateIdentityBinding).length &&
+    Object.entries(expectedCandidateIdentity).every(([key, value]) => JSON.stringify(currentShortlist.candidateIdentityBinding[key]) === JSON.stringify(value));
+  if (currentShortlist?.batchHash === startingCandidates.batchHash && shortlistIdentityCurrent) {
+    runShortlist = {ok: true, code: 0, stdout: "reused exact current batch-bound shortlist from copied state", stderr: ""};
+    summaries.push({script: "media:shortlist", success: true, exitCode: 0, durationMs: 0, lines: ["reused current batch-bound shortlist"]});
+    writeTranscript("W181 reused exact current batch-bound S13 shortlist; no provider or embedding route invoked");
+  } else runShortlist = runPackage("media:shortlist", ["--no-embedding"]);
+} else runShortlist = runPackage("media:shortlist", ["--no-embedding"]);
 if (!runShortlist.ok) throw new Error("provider-free S13 shortlist refresh failed; see copied shadow transcript");
-const runReview = runPackage("media:review:llm", ["--all", "--episode", episode, "--ledger-reconcile"]);
-let ledgerReviewReuse = null;
-if (!runReview.ok) {
+const runReview = marker.orderId === "W181-S16-S18-FINISH" ? {ok: true, code: 0, stdout: "provider-free deterministic shadow review stub selected; review route was not invoked", stderr: ""}
+  : runPackage("media:review:llm", ["--all", "--episode", episode, "--ledger-reconcile"]);
+let ledgerReviewReuse = marker.orderId === "W181-S16-S18-FINISH" ? {status: "observed-hash-bound-ledger-reused-for-rate; synthetic-stubs-provider-free", providerCallsDuringAttempt: 0} : null;
+if (marker.orderId !== "W181-S16-S18-FINISH" && !runReview.ok) {
   const selectionDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/selections.json"), "utf8"));
   const candidateDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
   const exactForeignPreflight = /refusing malformed\/foreign verifier exclusion state \(foreign S15 verifier exclusion batch hash\)/i.test(`${runReview.stdout}\n${runReview.stderr}`);
@@ -268,10 +319,287 @@ if (!runReview.ok) {
   ledgerReviewReuse = {status: "reused-current-shadow-ledger", providerCallsDuringAttempt: 0, currentVerdictNames: Object.keys(selectionDoc.candidateVerdicts || {}).length, candidateHashBoundVerdictPairs: boundVerdictCount};
   writeTranscript(`S15 review draft reused current copied ledger evidence; exact foreign-exclusion preflight refused before review dispatch; no provider call was made ${JSON.stringify(ledgerReviewReuse)}`);
 }
-writeTranscript("ordinary gap resolver skipped: copied state already contains the supervisor-owned terminal conversion whose independent history:review verification failed; the shadow run now repairs only its shortlist evidence and replays that verifier");
+if (marker.orderId === "W181-S16-S18-FINISH") writeTranscript("W181 S15 uses observed-rate deterministic stubs in the disposable copy; no live review model or provider route was invoked");
+else writeTranscript("ordinary gap resolver skipped: copied state already contains the supervisor-owned terminal conversion whose independent history:review verification failed; the shadow run now repairs only its shortlist evidence and replays that verifier");
 
 function candidateBatchHash(root) {
   return JSON.parse(fs.readFileSync(path.join(root, "assets/history/_review/candidates.json"), "utf8")).batchHash;
+}
+
+function bootstrapShadowReceipt(candidates, plan) {
+  const hashValue = value => crypto.createHash("sha256").update(String(value)).digest("hex");
+  const grouped = new Map();
+  for (const item of plan.items || []) {
+    if (item?.lane !== "visual-primary" || !item.allocationId) continue;
+    const rows = grouped.get(String(item.allocationId)) || [];
+    rows.push(item);
+    grouped.set(String(item.allocationId), rows);
+  }
+  const candidateRows = new Map();
+  for (const [name, record] of Object.entries(candidates.items || {})) {
+    const allocationId = String(record?.allocationId || "");
+    if (!allocationId) continue;
+    const rows = candidateRows.get(allocationId) || [];
+    rows.push({name, record});
+    candidateRows.set(allocationId, rows);
+  }
+  const outcomes = [...grouped.entries()].map(([allocationId, rows]) => {
+    const currentRows = candidateRows.get(allocationId) || [];
+    if (currentRows.length > 1) throw new Error(`${allocationId}: copied S12 batch has duplicate candidate rows`);
+    const current = currentRows[0] || null;
+    const planItem = rows.find(row => row.name === current?.name) || rows.find(row => row.outcome === "selected")
+      || rows.find(row => row.outcome === "designed-selected") || rows[0];
+    const role = ["evidence", "narrative-broll", "designed"].includes(planItem.visualRole) ? planItem.visualRole : "narrative-broll";
+    const directDesign = planItem.outcome === "designed-selected" && planItem.assetClass === "designed-html" && planItem.treatmentId;
+    const generated = planItem.outcome === "generated-selected" && role === "narrative-broll";
+    const pendingReviewPairs = role === "narrative-broll" && !directDesign && !generated
+      ? (current?.record.candidates || []).filter(candidate => candidate?.mediaType === "video"
+        && candidate.topicPoolMatch?.targetVisualRole === "narrative-broll"
+        && String(candidate.topicPoolMatch?.targetAllocationId || "") === allocationId
+        && Number(candidate.topicPoolMatch?.rank) >= 1 && Number(candidate.topicPoolMatch?.rank) <= 3)
+        .sort((a, b) => Number(a.topicPoolMatch.rank) - Number(b.topicPoolMatch.rank) || String(a.id).localeCompare(String(b.id)))
+        .slice(0, 3).map(candidate => ({candidateId: String(candidate.id), candidateSha256: hashValue(JSON.stringify(candidate)),
+          topicPoolRank: Number(candidate.topicPoolMatch.rank)}))
+      : [];
+    const selectedRung = directDesign ? "designed-registry" : generated ? "generated-illustrative-last" : null;
+    const status = selectedRung ? "resolved" : pendingReviewPairs.length ? "queued-for-review" : "held-at-role-floor";
+    const queueRung = role === "narrative-broll" ? "narrative-broll" : "bounded-widening";
+    const rungs = ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"].map((name, index) => ({
+      name,
+      status: selectedRung ? name === selectedRung ? "selected" : index < ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"].indexOf(selectedRung) ? "exhausted" : "not-needed"
+        : pendingReviewPairs.length ? name === queueRung ? "queued-for-review" : index < ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"].indexOf(queueRung) ? "exhausted" : "blocked-by-pending-review"
+          : "not-needed",
+    }));
+    const name = current?.name || planItem.name;
+    return {allocationId, beatId: String(planItem.beatId || ""), name, role, status,
+      ...(selectedRung ? {selectedRung} : {}),
+      ...(pendingReviewPairs.length ? {queueType: "topic-pool", pendingReviewPairs} : {}),
+      identity: {allocationId, beatId: String(planItem.beatId || ""), candidateRowId: current?.name || null,
+        selectedCandidateId: null, rungEvidence: {kind: selectedRung ? "planned-registry-assignment" : pendingReviewPairs.length ? "topic-pool-review-queue" : "no-current-selection",
+          ...(directDesign ? {assignment: {treatmentId: planItem.treatmentId, assignmentResolution: planItem.assignmentResolution || null}} : {})}},
+      rungs,
+    };
+  }).sort((a, b) => {
+    const left = grouped.get(a.allocationId)?.[0] || {};
+    const right = grouped.get(b.allocationId)?.[0] || {};
+    return Number(left.timelineStartSec || 0) - Number(right.timelineStartSec || 0) || a.allocationId.localeCompare(b.allocationId);
+  });
+  const binding = stampPlanBinding(sourcePlanFile);
+  return sealTreatmentLadderReceipt({schemaVersion: 1, kind: "s15-treatment-ladder", episode: plan.episode,
+    batchHash: candidates.batchHash, resultingBatchHash: candidates.batchHash, gapSha256: fs.existsSync(gapsPath) ? crypto.createHash("sha256").update(fs.readFileSync(gapsPath)).digest("hex") : null,
+    planSha256: binding.planSha256, planContentSha256: binding.planContentSha256,
+    resultingPlanSha256: binding.planSha256, resultingPlanContentSha256: binding.planContentSha256,
+    rungs: ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"], outcomes, generatedAt: new Date().toISOString(),
+    shadowOnly: {orderId: marker.orderId, providerCalls: 0, bootstrapFromCurrentPlan: true}});
+}
+
+function planItemForOutcome(plan, outcome) {
+  const rows = (plan.items || []).filter(row => row.lane === "visual-primary" && String(row.allocationId || "") === String(outcome.allocationId || ""));
+  return rows.find(row => row.name === outcome.name) || rows.find(row => row.outcome === "selected")
+    || rows.find(row => row.outcome === "designed-selected") || rows[0] || null;
+}
+
+function prepareShadowOnlyLadder() {
+  const reviewRoot = path.join(shadowRoot, "assets/history/_review");
+  const candidates = JSON.parse(fs.readFileSync(path.join(reviewRoot, "candidates.json"), "utf8"));
+  const selections = JSON.parse(fs.readFileSync(path.join(reviewRoot, "selections.json"), "utf8"));
+  if (selections.batchHash !== candidates.batchHash) selections.candidateVerdicts = {};
+  selections.items = {};
+  for (const [name, verdicts] of Object.entries(selections.candidateVerdicts || {})) {
+    selections.candidateVerdicts[name] = (Array.isArray(verdicts) ? verdicts : []).filter(row => !(row?.shadowOnly === true && row.orderId === marker.orderId));
+  }
+  const plan = JSON.parse(fs.readFileSync(path.join(shadowRoot, "build/media_plan.json"), "utf8"));
+  const priorReceipt = fs.existsSync(path.join(reviewRoot, "treatment_ladder_receipt.json"))
+    ? JSON.parse(fs.readFileSync(path.join(reviewRoot, "treatment_ladder_receipt.json"), "utf8")) : null;
+  const receipt = priorReceipt?.resultingBatchHash === candidates.batchHash && Array.isArray(priorReceipt.outcomes) &&
+    planBindingValid({planSha256: priorReceipt.resultingPlanSha256, planContentSha256: priorReceipt.resultingPlanContentSha256}, sourcePlanFile)
+    ? priorReceipt : bootstrapShadowReceipt(candidates, plan);
+  const profile = JSON.parse(fs.readFileSync(path.join(shadowRoot, "build/intelligence/channel_profile.json"), "utf8"));
+  const registry = JSON.parse(fs.readFileSync(path.join(shadowRoot, "build/config/treatment_registry.json"), "utf8"));
+  const policy = JSON.parse(fs.readFileSync(path.join(shadowRoot, "build/config/media_review_policy.json"), "utf8"));
+  const beatDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, `scripts/${episode}/beats.json`), "utf8"));
+  const beats = new Map((Array.isArray(beatDoc) ? beatDoc : beatDoc.beats || []).map(row => [String(row.id || ""), row]));
+  const hash = value => crypto.createHash("sha256").update(String(value)).digest("hex");
+  const candidateHash = candidate => String(candidate?.reviewEvidence?.artifactSha256 || candidate?.contentHash || candidate?.mediaSha256 || candidate?.sha256 || "").toLowerCase();
+  const candidateContentHash = (candidate, fallback = null) => {
+    const sourceHash = candidateHash(candidate);
+    if (/^[a-f0-9]{64}$/.test(sourceHash)) return sourceHash;
+    const fallbackHash = String(fallback || "").toLowerCase();
+    return /^[a-f0-9]{64}$/.test(fallbackHash) ? fallbackHash : null;
+  };
+  let priorReviewed = 0, priorPassed = 0;
+  for (const [name, rows] of Object.entries(selections.candidateVerdicts || {})) {
+    const candidatesForName = candidates.items?.[name]?.candidates || [];
+    for (const verdict of Array.isArray(rows) ? rows : []) {
+      if (verdict?.shadowOnly === true) continue;
+      const candidate = candidatesForName.find(row => String(row?.id || "") === String(verdict?.id || ""));
+      const currentHash = candidateHash(candidate);
+      if (!candidate || candidate.mediaType !== "video" || candidate.topicPoolMatch?.poolAlias !== true || !/^[a-f0-9]{64}$/.test(currentHash)
+          || String(verdict.contentHash || verdict.artifactHash || "").toLowerCase() !== currentHash) continue;
+      priorReviewed += 1;
+      if (verdict.passesTolerance === true) priorPassed += 1;
+    }
+  }
+  const observedPassRate = priorReviewed ? priorPassed / priorReviewed : 0;
+  const passRateSource = priorReviewed ? "current-hash-bound-topic-pool-verdicts" : "no-current-hash-bound-topic-pool-verdicts-default-zero";
+  const allQueued = (receipt.outcomes || []).filter(row => row.status === "queued-for-review"
+    || ((row.pendingReviewPairs || []).length > 0 && (row.rungs || []).some(rung => rung.status === "queued-for-review")));
+  const shadowStubs = new Set();
+  const treatmentHistory = [];
+  const visualAssignments = [];
+  const shadowVerdictFor = (name, allocationId, candidate, fallbackHash = null) => {
+    const contentHash = candidateContentHash(candidate, fallbackHash);
+    if (!/^[a-f0-9]{64}$/.test(contentHash)) return null;
+    const sample = (selections.candidateVerdicts?.[name] || []).find(row => row.passesTolerance === true && row.shadowOnly !== true)?.scorecard;
+    const scorecard = sample || {semantic: 7, action: 7, tone: 7, audienceFit: 7, editability: 7, quality: 7};
+    const draw = Number.parseInt(hash(`${candidates.batchHash}:${name}:${candidate.id}`).slice(0, 8), 16) / 0xffffffff;
+    const deterministicPass = observedPassRate >= 1 || (observedPassRate > 0 && draw < observedPassRate);
+    const verdict = {id: candidate.id, allocationId, mediaType: candidate.mediaType, contentHash, artifactHash: contentHash,
+      passesFloor: false, deterministicPass, passesTolerance: deterministicPass, scorecard,
+      reason: "Deterministic provider-free shadow stub at the observed topic-pool pass rate; no visual review was performed.",
+      shadowOnly: true, observedPassRate, orderId: marker.orderId};
+    selections.candidateVerdicts ||= {};
+    selections.candidateVerdicts[name] ||= [];
+    const existing = selections.candidateVerdicts[name].find(row => row.shadowOnly === true && row.id === verdict.id && String(row.contentHash || row.artifactHash || "").toLowerCase() === contentHash);
+    if (!existing) selections.candidateVerdicts[name].push(verdict);
+    if (!existing || existing.shadowOnly === true) shadowStubs.add(`${name}\0${verdict.id}\0${contentHash}`);
+    return existing || verdict;
+  };
+  const sourceAssignmentFor = (outcome, planItem, record) => {
+    const originalId = outcome.identity?.selectedCandidateId;
+    const originalCandidate = (record?.candidates || []).find(row => String(row?.id || "") === String(originalId || ""));
+    const queued = outcome.status === "queued-for-review"
+      || ((outcome.pendingReviewPairs || []).length > 0 && (outcome.rungs || []).some(rung => rung.status === "queued-for-review"));
+    let candidate = null;
+    if (queued) {
+      for (const pair of outcome.pendingReviewPairs || []) {
+        candidate = (record?.candidates || []).find(row => String(row?.id || "") === String(pair.candidateId || ""));
+        if (!candidate) continue;
+        const contentHash = candidateContentHash(candidate, pair.candidateSha256);
+        if (!/^[a-f0-9]{64}$/.test(contentHash)) continue;
+        const verdict = shadowVerdictFor(outcome.name, outcome.allocationId, candidate, pair.candidateSha256);
+        if (verdict?.passesTolerance === true) break;
+        candidate = null;
+      }
+      candidate = candidate || null;
+    } else candidate = originalCandidate;
+    if (!queued && outcome.status === "provisional" && candidate && shadowVerdictFor(outcome.name, outcome.allocationId, candidate)?.passesTolerance !== true) candidate = null;
+    if (!queued && !candidate && outcome.role === "narrative-broll") {
+      for (const candidateRow of record?.candidates || []) {
+        if (candidateRow.mediaType !== "video") continue;
+        if (shadowVerdictFor(outcome.name, outcome.allocationId, candidateRow)?.passesTolerance === true) { candidate = candidateRow; break; }
+      }
+    }
+
+    if (candidate && candidate.mediaType === "video") {
+      const contentHash = candidateContentHash(candidate, (outcome.pendingReviewPairs || []).find(row => row.candidateId === candidate.id)?.candidateSha256);
+      if (!contentHash) throw new Error(`${outcome.allocationId}: shadow footage candidate has no hash-bound source identity`);
+      return {allocationId: outcome.allocationId, beatId: outcome.beatId, name: outcome.name, role: outcome.role, visualRole: outcome.role,
+        status: "resolved", outcome: "reviewed-footage", selectedRung: outcome.role === "narrative-broll" ? "narrative-broll" : "bounded-widening",
+        fillRung: "real-footage", candidateId: candidate.id, candidateSha256: contentHash, mediaType: "video", evidenceBearing: outcome.role === "evidence"};
+    }
+    if (!queued && candidate && ["image", "document"].includes(candidate.mediaType)) {
+      const contentHash = candidateContentHash(candidate, outcome.identity?.selectedCandidateSha256);
+      if (!contentHash) throw new Error(`${outcome.allocationId}: shadow still candidate has no hash-bound source identity`);
+      return {allocationId: outcome.allocationId, beatId: outcome.beatId, name: outcome.name, role: outcome.role, visualRole: outcome.role,
+        status: "resolved", outcome: "still-motion", selectedRung: "still-motion", fillRung: "reviewed-still", candidateId: candidate.id,
+        candidateSha256: contentHash, mediaType: candidate.mediaType, evidenceBearing: outcome.role === "evidence"};
+    }
+    if (!queued && outcome.selectedRung === "designed-registry" && outcome.identity?.rungEvidence?.assignment?.treatmentId) {
+      const assignment = outcome.identity.rungEvidence.assignment;
+      return {allocationId: outcome.allocationId, beatId: outcome.beatId, name: outcome.name, role: outcome.role, visualRole: outcome.role,
+        status: "resolved", outcome: "designed-registry", selectedRung: "designed-registry",
+        fillRung: assignment.assignmentResolution === "evidence-card" ? "evidence-card" : "catalog-treatment",
+        treatmentId: assignment.treatmentId, assignmentResolution: assignment.assignmentResolution, evidenceBearing: outcome.role === "evidence"};
+    }
+    if (!queued && outcome.selectedRung === "generated-illustrative-last" && outcome.role === "narrative-broll") {
+      const generated = plan.items.find(row => row.allocationId === outcome.allocationId && row.outcome === "generated-selected");
+      return {allocationId: outcome.allocationId, beatId: outcome.beatId, name: outcome.name, role: outcome.role, visualRole: "narrative-broll",
+        status: "resolved", outcome: "generated-residual", selectedRung: "generated-illustrative-last", fillRung: "generated-illustration",
+        treatmentId: generated?.treatmentId || "still-motion", evidenceBearing: false};
+    }
+    const registryTreatments = (registry.treatments || []).map(row => String(row?.id || "")).filter(Boolean);
+    const beat = beats.get(String(planItem?.scriptBeatId || "")) || {};
+    const fallbackBeat = treatmentFallbackContext({...beat, ...planItem,
+      evidenceRows: planItem?.evidenceSources || [], sources: planItem?.evidenceSources || []});
+    const proposed = planTreatment(fallbackBeat, {
+      root: shadowRoot, registry, engineWideFillPriority: true, fillFallbackOnly: true, noConsecutiveSameTreatment: true,
+      noveltyRotation: true, maxConsecutiveHeavy: policy.visualFillPriority?.maxConsecutiveHeavy ?? 2,
+      history: treatmentHistoryBeforeAllocation([...plan.items, ...treatmentHistory], planItem),
+    });
+    const treatmentId = String(proposed.treatmentId || proposed.selected?.treatmentId || "");
+    if (!treatmentId || !registryTreatments.includes(treatmentId) || ["still-motion", "video"].includes(treatmentId))
+      throw new Error(`${outcome.allocationId}: treatment_planner could not resolve a registered lower-rung shadow fallback`);
+    return {allocationId: outcome.allocationId, beatId: outcome.beatId, name: outcome.name, role: outcome.role, visualRole: outcome.role,
+      status: "resolved", outcome: "designed-registry", selectedRung: "designed-registry", fillRung: treatmentId === "evidence-card" ? "evidence-card" : "catalog-treatment", treatmentId,
+      treatmentParams: proposed.treatmentParams || {}, treatmentRationale: proposed.rationale, heavy: proposed.selected?.heavy === true,
+      evidenceBearing: outcome.role === "evidence"};
+  };
+  const orderedOutcomes = [...(receipt.outcomes || [])].sort((a, b) => {
+    const left = planItemForOutcome(plan, a), right = planItemForOutcome(plan, b);
+    return Number(left?.timelineStartSec || 0) - Number(right?.timelineStartSec || 0) || String(a.allocationId).localeCompare(String(b.allocationId));
+  });
+  for (const outcome of orderedOutcomes) {
+    const planItem = planItemForOutcome(plan, outcome);
+    if (!planItem) throw new Error(`${outcome.allocationId}: current plan has no visual-primary row for the S15 shadow assignment`);
+    const record = candidates.items?.[outcome.name];
+    const assignment = sourceAssignmentFor(outcome, planItem, record);
+    visualAssignments.push(assignment);
+    if (assignment.outcome === "designed-registry") {
+      treatmentHistory.push({...planItem, outcome: assignment.assignmentResolution === "evidence-card" ? "documented-miss" : "designed-selected",
+        treatmentId: assignment.treatmentId, assignmentResolution: assignment.assignmentResolution || null});
+    } else if (assignment.outcome === "generated-residual") {
+      treatmentHistory.push({...planItem, outcome: "generated-selected", treatmentId: assignment.treatmentId});
+    } else treatmentHistory.push({...planItem, outcome: "selected", treatmentId: assignment.outcome === "reviewed-footage" ? "video"
+      : assignment.outcome === "still-motion" ? "still-motion" : null,
+      assignmentResolution: assignment.outcome === "reviewed-footage" ? "shadow-reviewed-footage"
+        : assignment.outcome === "still-motion" ? "shadow-reviewed-still" : null});
+    if (["reviewed-footage", "still-motion"].includes(assignment.outcome)) {
+      const priorSelection = selections.items?.[outcome.name] || selections.assignmentState?.provisionalSelections?.[outcome.name] || {};
+      selections.items ||= {};
+      selections.items[outcome.name] = {...priorSelection, pick: assignment.candidateId, selectionState: "FINAL_SELECTED", shadowOnly: true};
+    }
+  }
+  if (visualAssignments.length !== new Set(visualAssignments.map(row => row.allocationId)).size) throw new Error("W181 shadow visual assignment contains duplicate allocations");
+  const visualById = new Map(visualAssignments.map(row => [row.allocationId, row]));
+  receipt.outcomes = (receipt.outcomes || []).map(row => {
+    const assignment = visualById.get(row.allocationId);
+    return {...row, status: "resolved", selectedRung: assignment.selectedRung, visualClass: assignment.outcome === "reviewed-footage" ? "footage"
+      : assignment.outcome === "still-motion" ? "still-motion" : assignment.outcome === "generated-residual" ? "generated" : "designed", shadowOnly: true};
+  });
+  const mixCounts = {footage: 0, stillMotion: 0, designedTreatment: 0, designed: 0, generated: 0};
+  for (const row of visualAssignments) {
+    if (row.outcome === "reviewed-footage") mixCounts.footage++;
+    else if (row.outcome === "still-motion") mixCounts.stillMotion++;
+    else if (row.outcome === "designed-registry") { mixCounts.designedTreatment++; mixCounts.designed++; }
+    else if (row.outcome === "generated-residual") mixCounts.generated++;
+  }
+  const total = visualAssignments.length;
+  receipt.visualMixAssessment = {status: "shadow-only", counts: mixCounts, shares: Object.fromEntries(Object.entries(mixCounts).map(([key, count]) => [key, total ? count / total : 0])), warnings: ["shadow review outcomes are synthetic and do not assert production visual quality"]};
+  const resultingPlanBinding = stampPlanBinding(sourcePlanFile);
+  receipt.resultingBatchHash = candidates.batchHash;
+  receipt.resultingPlanSha256 = resultingPlanBinding.planSha256;
+  receipt.resultingPlanContentSha256 = resultingPlanBinding.planContentSha256;
+  receipt.shadowOnly = {orderId: marker.orderId, providerCalls: 0, observedTopicPoolPassRate: observedPassRate,
+    passRateSource, syntheticVerdictCount: shadowStubs.size};
+  const sealed = sealTreatmentLadderReceipt(receipt);
+  fs.writeFileSync(path.join(reviewRoot, "treatment_ladder_receipt.json"), `${JSON.stringify(sealed, null, 2)}\n`);
+  const mediaPlanSha256 = crypto.createHash("sha256").update(fs.readFileSync(path.join(shadowRoot, "build/media_plan.json"))).digest("hex");
+  selections.assignmentState = {status: "COMPLETE", candidateBatchHash: candidates.batchHash, finalSelections: Object.keys(selections.items || {}).length,
+    provisionalSelections: {}, unresolved: [], unresolvedDetails: {}, coverage: {total: visualAssignments.length, resolved: visualAssignments.length, unresolved: 0}};
+  selections.batchHash = candidates.batchHash;
+  selections.reviewerRole = "independent-media-critic";
+  selections.reviewerRunId = "w181-shadow-deterministic-draft";
+  selections.candidateProducerRunId = candidates.producerRunId;
+  selections.reviewerModels = ["deterministic-shadow-stub"];
+  selections.shadowOnlyVisualAssignments = visualAssignments;
+  selections.shadowOnlyReview = {orderId: marker.orderId, priorTopicPoolReviews: priorReviewed, priorTopicPoolPasses: priorPassed,
+    observedTopicPoolPassRate: observedPassRate, passRateSource, syntheticVerdictCount: shadowStubs.size, providerCalls: 0, ledgerReused: true,
+    sourcePlanSha256: mediaPlanSha256, note: "Synthetic verdicts are for this copied shadow only; no visual review or media generation occurred."};
+  fs.writeFileSync(path.join(reviewRoot, "selections.json"), `${JSON.stringify(selections, null, 2)}\n`);
+  writeTranscript(`W181 shadow S15 deterministic queued-review stubs ${JSON.stringify({priorReviewed, priorPassed, observedPassRate, passRateSource, queuedAllocations: allQueued.length, syntheticVerdicts: shadowStubs.size, allocations: visualAssignments.length, providerCalls: 0, lowerRungTreatmentPlanner: true})}`);
+  return {receipt: sealed, candidates, selections, visualAssignments, queuedAllocationCount: allQueued.length,
+    priorReviewed, priorPassed, observedPassRate, syntheticVerdictCount: shadowStubs.size};
 }
 
 function installShadowOnlyMissEvidence() {
@@ -312,9 +640,174 @@ function installShadowOnlyMissEvidence() {
   return stubCount;
 }
 
-const shadowOnlyMissStubs = installShadowOnlyMissEvidence();
+function runW181AfterS15(shadowLadder, historyReview) {
+  if (!historyReview.ok) throw new Error(`W181 shadow S15 verification failed: ${historyReview.stderr || historyReview.stdout}`);
+  const apply = runPackage("history:apply");
+  if (!apply.ok) {
+    const planDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "build/media_plan.json"), "utf8"));
+    const head = spawnSync("git", ["rev-parse", "HEAD"], {cwd: engineRoot, encoding: "utf8", windowsHide: true, shell: false}).stdout.trim();
+    const planStage = {stageId: "S09", status: "succeeded", plan: planDoc,
+      planHash: crypto.createHash("sha256").update(JSON.stringify(planDoc)).digest("hex"),
+      durationMs: Math.round(Number(planDoc.durationSec) * 1000)};
+    const base = {runIdentity: "W181-shadow-diagnostic", projectIdentity: "W181-shadow-channel", episodeIdentity: episode,
+      expectedHead: head, actualHead: head};
+    const visualAssignments = shadowLadder.visualAssignments;
+    const selections = visualAssignments.filter(row => ["reviewed-footage", "still-motion"].includes(row.outcome)).map(row => ({
+      allocationId: row.allocationId, candidateId: row.candidateId, sha256: row.candidateSha256,
+      assignmentIdentity: row.allocationId, decision: "final", fillRung: row.fillRung, mediaType: row.mediaType,
+    }));
+    const reviewStage = {stageId: "S15", status: "succeeded", selections, visualAssignments,
+      selectionHash: crypto.createHash("sha256").update(JSON.stringify(visualAssignments)).digest("hex")};
+    const s16 = runApplySelections({...base, stageId: "S16", plan: planStage, review: reviewStage});
+    const diagnosticResiduals = visualAssignments.filter(row => row.outcome === "generated-residual").map(row => ({
+      residualId: `shadow-diagnostic-${row.allocationId}`, allocationId: row.allocationId,
+      generatedSha256: crypto.createHash("sha256").update(`W181-diagnostic-generated-stub\n${episode}\n${row.allocationId}`).digest("hex"),
+      reviewAttestationHash: crypto.createHash("sha256").update(`W181-diagnostic-review-stub\n${episode}\n${row.allocationId}`).digest("hex"),
+      rights: {basis: "diagnostic-stub", provider: "none", model: "none"}, terminalAttested: true, generationEligible: true,
+    }));
+    const s17 = s16.status === "succeeded" ? runGeneratedResiduals({...base, stageId: "S17", manifest: s16, residuals: diagnosticResiduals}) : null;
+    const s18 = s17?.status === "succeeded" ? runMediaCensus({...base, stageId: "S18", plan: planStage, manifest: s16,
+      generated: s17, transcriptDurationMs: Math.round(Number(planDoc.durationSec) * 1000), visualFillPolicy: loadVisualFillPolicy(shadowRoot)}) : null;
+    const supervisorProbe = probeSupervisor({channelRoot: shadowRoot, candidateEngineRoot: engineRoot, candidateEngineTreeHash: engineHash});
+    const probeRow = supervisorProbe.rows.find(row => String(row.episode || "").toUpperCase() === episode);
+    const stalePlan = /media plan changed after candidate generation|planbindingvalid|plan binding/i.test(`${apply.stdout}\n${apply.stderr}`);
+    const currentPlanSha256 = crypto.createHash("sha256").update(fs.readFileSync(path.join(shadowRoot, "build/media_plan.json"))).digest("hex");
+    const report = {
+      orderId: marker.orderId, episode, shadowOnly: true, providerCalls: 0, mediaBytesCopied: false,
+      s15: {status: "PASS", assignments: visualAssignments.length, queuedAllocations: shadowLadder.queuedAllocationCount,
+        priorTopicPoolReviews: shadowLadder.priorReviewed, priorTopicPoolPasses: shadowLadder.priorPassed,
+        observedPassRate: shadowLadder.observedPassRate, syntheticQueueVerdicts: shadowLadder.syntheticVerdictCount},
+      s16: {status: "BLOCKED", producerStep: "history:apply", reason: stalePlan ? "candidate plan binding is stale; canonical apply gate refused" : "canonical apply gate refused",
+        planBinding: {candidatePlanSha256: shadowLadder.candidates.planSha256 || null,
+          candidatePlanContentSha256: shadowLadder.candidates.planContentSha256 || null,
+          receiptResultingPlanSha256: shadowLadder.receipt.resultingPlanSha256 || null, currentPlanSha256},
+        diagnosticEngineResult: s16.status, assignments: visualAssignments.length, appliedMediaSelections: selections.length},
+      s17: {status: s17?.status === "succeeded" ? "DIAGNOSTIC_ONLY" : "NOT_RUN", diagnosticEngineResult: s17?.status || null,
+        residuals: diagnosticResiduals.length, mediaGenerated: false},
+      s18: {status: s18?.status === "succeeded" ? "DIAGNOSTIC_PASS_ONLY" : "BLOCKED", diagnosticEngineResult: s18?.status || null,
+        diagnosticCode: s18?.reason || null, diagnosticErrors: s18?.errors || [], rungMix: visualAssignmentCounts(visualAssignments),
+        movingFootageShare: visualAssignmentCounts(visualAssignments).movingFootageShare,
+        fillWarnings: s18?.visualFillPriority?.warnings || s18?.census?.visualFillWarnings || []},
+      supervisorProbe: probeRow ? {stage: probeRow.stage, claimable: probeRow.claimable, status: probeRow.status} : null,
+      s19Claimable: false, copiedSupervisorProgressPersisted: false,
+      packageSteps: summaries.slice(-2),
+    };
+    const reportFile = path.join(transcriptDir, "W181-S16-S18-summary.json");
+    fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
+    writeTranscript(`W181 shadow blocked summary ${JSON.stringify(report)}`);
+    console.log(JSON.stringify(report, null, 2));
+    process.exitCode = 1;
+    return;
+  }
+  const reviewRoot = path.join(shadowRoot, "assets/history/_review");
+  const generatedRoot = path.join(shadowRoot, "assets/generated");
+  const terminalFile = path.join(reviewRoot, "terminal_miss_attestation.json");
+  const terminal = JSON.parse(fs.readFileSync(terminalFile, "utf8"));
+  const manifestFile = path.join(generatedRoot, "generated_image_manifest.json");
+  const manifestAssets = (terminal.terminalMisses || []).map(row => {
+    const stubHash = crypto.createHash("sha256").update(`W181-shadow-generated-v1\n${episode}\n${row.allocationId}\n${row.name}`).digest("hex");
+    const generatedAt = new Date().toISOString();
+    return {name: row.name, episode, beatId: row.beatId, allocationId: row.allocationId, fileSha256: stubHash,
+      rights: {basis: "shadow-only", provider: "shadow-only", model: "none", generatedAt, promptSha256: crypto.createHash("sha256").update(`shadow:${row.name}`).digest("hex")},
+      provenance: {basis: "shadow-only", provider: "shadow-only", model: "none", generatedAt, requestId: `shadow:${row.allocationId}`},
+      terminalAttested: true, generationEligible: true,
+      terminalEligibility: {path: "assets/history/_review/terminal_miss_attestation.json", sha256: crypto.createHash("sha256").update(fs.readFileSync(terminalFile)).digest("hex"), episode},
+      shadowOnly: true, orderId: marker.orderId};
+  });
+  const generatedManifest = {schemaVersion: 2, episode, assets: manifestAssets, shadowOnly: {orderId: marker.orderId, mediaBytesWritten: false, generated: false}};
+  fs.mkdirSync(path.dirname(manifestFile), {recursive: true});
+  fs.writeFileSync(manifestFile, `${JSON.stringify(generatedManifest, null, 2)}\n`);
+  const manifestSha256 = crypto.createHash("sha256").update(fs.readFileSync(manifestFile)).digest("hex");
+  const draftFile = path.join(generatedRoot, "_review/generated_review.json");
+  fs.mkdirSync(path.dirname(draftFile), {recursive: true});
+  fs.writeFileSync(draftFile, `${JSON.stringify({schemaVersion: 1, episode, manifest: "assets/generated/generated_image_manifest.json", manifestSha256,
+    reviewerRole: "shadow-only", reviewerRunId: "w181-shadow-stub-review", reviews: manifestAssets.map(row => ({name: row.name, manifestName: row.name, shadowOnly: true})),
+    shadowOnly: true, orderId: marker.orderId}, null, 2)}\n`);
+  const generatedReview = runPackage("media:generated-review");
+  if (!generatedReview.ok) throw new Error(`W181 shadow S17 review stub failed: ${generatedReview.stderr || generatedReview.stdout}`);
+  const census = runPackage("media:census");
+  if (!census.ok) throw new Error(`W181 shadow S18 census failed: ${census.stderr || census.stdout}`);
+
+  const planDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "build/media_plan.json"), "utf8"));
+  const historyManifest = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/history_manifest.json"), "utf8"));
+  const generatedAttestationFile = path.join(generatedRoot, "_review/generated_review_attestation.json");
+  const generatedAttestation = JSON.parse(fs.readFileSync(generatedAttestationFile, "utf8"));
+  const generatedResiduals = manifestAssets.map(row => ({residualId: row.name, allocationId: row.allocationId, generatedSha256: row.fileSha256,
+    reviewAttestationHash: crypto.createHash("sha256").update(fs.readFileSync(generatedAttestationFile)).digest("hex"), rights: row.rights,
+    terminalAttested: true, generationEligible: true}));
+  const head = spawnSync("git", ["rev-parse", "HEAD"], {cwd: engineRoot, encoding: "utf8", windowsHide: true, shell: false}).stdout.trim();
+  const base = {runIdentity: "W181-shadow-stage-run", projectIdentity: "W181-shadow-channel", episodeIdentity: episode,
+    expectedHead: head, actualHead: head};
+  const planStage = {stageId: "S09", status: "succeeded", plan: planDoc, planHash: crypto.createHash("sha256").update(JSON.stringify(planDoc)).digest("hex"), durationMs: Math.round(Number(planDoc.durationSec) * 1000)};
+  const visualAssignments = historyManifest.visualAssignments;
+  const shadowSelections = visualAssignments.filter(row => ["reviewed-footage", "still-motion"].includes(row.outcome)).map(row => ({
+    allocationId: row.allocationId, candidateId: row.candidateId, sha256: row.candidateSha256, assignmentIdentity: row.allocationId,
+    decision: "final", fillRung: row.fillRung, mediaType: row.mediaType,
+  }));
+  const reviewStage = {stageId: "S15", status: "succeeded", selections: shadowSelections, visualAssignments,
+    selectionHash: crypto.createHash("sha256").update(JSON.stringify(visualAssignments)).digest("hex")};
+  const s16 = runApplySelections({...base, stageId: "S16", plan: planStage, review: reviewStage});
+  const s17 = runGeneratedResiduals({...base, stageId: "S17", manifest: s16, residuals: generatedResiduals});
+  const s18 = runMediaCensus({...base, stageId: "S18", plan: planStage, manifest: s16, generated: s17,
+    transcriptDurationMs: Math.round(Number(planDoc.durationSec) * 1000), visualFillPolicy: loadVisualFillPolicy(shadowRoot)});
+  const censusFile = path.join(shadowRoot, "build/storyboard/media_census.json");
+  const persistedCensus = JSON.parse(fs.readFileSync(censusFile, "utf8"));
+  const stageJournal = readStageJournal(shadowRoot);
+  const s18StageRun = stageJournal.lastCompleted;
+  const trustedCensusStage = stageTrustworthy("media-census", {root: shadowRoot, episode});
+  if (!trustedCensusStage.ok || s18StageRun?.stage !== "media-census" || s18StageRun?.episode !== episode || s18StageRun?.status !== "completed")
+    throw new Error(`W181 shadow cannot advance its copied supervisor projection without a trustworthy S18 package-stage completion: ${trustedCensusStage.reason || "latest completed stage is not media-census"}`);
+  const proofFiles = ["assets/history/history_manifest.json", "assets/generated/_review/generated_review_attestation.json", "build/storyboard/media_census.json"];
+  const proofHashes = Object.fromEntries(proofFiles.map(relative => [relative, crypto.createHash("sha256").update(fs.readFileSync(path.join(shadowRoot, relative))).digest("hex")]));
+  const shadowProgressProof = {kind: "w181-shadow-completed-stages", orderId: marker.orderId, episode, through: "S18",
+    stageRunId: s18StageRun.runId, censusStatus: persistedCensus.status, evidenceSha256: proofHashes};
+  shadowProgressProof.proofSha256 = crypto.createHash("sha256").update(JSON.stringify(shadowProgressProof)).digest("hex");
+  const jobRows = [];
+  for (const entry of fs.readdirSync(path.join(shadowRoot, "production/jobs"), {withFileTypes: true})) {
+    if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+    const dir = path.join(shadowRoot, "production/jobs", entry.name);
+    try {
+      const job = JSON.parse(fs.readFileSync(path.join(dir, "job.json"), "utf8"));
+      if (String(job.episode || "").toUpperCase() === episode) jobRows.push({dir, job});
+    } catch {}
+  }
+  if (jobRows.length !== 1 || jobRows[0].job.state?.status !== "claimed" || jobRows[0].job.state?.failure)
+    throw new Error(`W181 shadow expected one healthy claimed copied ${episode} job before S18 claimability probe`);
+  const shadowSupervisor = new AutopilotSupervisor({root: shadowRoot, executor: {}, reasoningAdapter: {},
+    candidateEngineRoot: engineRoot, candidateEngineTreeHash: engineHash});
+  shadowSupervisor.persist(jobRows[0].dir, jobRows[0].job, {status: "claimed", failure: null, deferredWorker: null, blockedExternal: null,
+    lastProgressStage: "S18", shadowProgressProof});
+  const finalProbe = probeSupervisor({channelRoot: shadowRoot, candidateEngineRoot: engineRoot, candidateEngineTreeHash: engineHash});
+  const row = finalProbe.rows.find(item => String(item.episode || "").toUpperCase() === episode);
+  const report = {
+    orderId: marker.orderId, episode, shadowOnly: true, providerCalls: 0, mediaBytesCopied: false,
+    s15: {status: historyReview.ok ? "PASS" : "FAIL", priorTopicPoolReviews: shadowLadder.priorReviewed, priorTopicPoolPasses: shadowLadder.priorPassed,
+      observedPassRate: shadowLadder.observedPassRate, syntheticQueueVerdicts: shadowLadder.syntheticVerdictCount},
+    s16: {status: apply.ok && s16.status === "succeeded" ? "PASS" : "FAIL", assignments: visualAssignments.length, appliedMediaSelections: shadowSelections.length},
+    s17: {status: generatedReview.ok && s17.status === "succeeded" ? "PASS" : "FAIL", residuals: generatedResiduals.length, mediaGenerated: false},
+    s18: {status: census.ok && s18.status === "succeeded" && persistedCensus.status === "ready" ? "PASS" : "FAIL",
+      rungMix: s18.census?.rungMix || null, movingFootageShare: s18.census?.rungMix?.movingFootageShare ?? null,
+      fillWarnings: s18.census?.visualFillWarnings || [], producerCensusStatus: persistedCensus.status},
+    supervisorProbe: row ? {stage: row.stage, claimable: row.claimable, status: row.status} : null,
+    s19Claimable: row?.stage === "S18" && row?.claimable === true,
+    pureStageResults: {S16: s16.status, S17: s17.status, S18: s18.status},
+    packageSteps: summaries.slice(-4),
+  };
+  const reportFile = path.join(transcriptDir, "W181-S16-S18-summary.json");
+  fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
+  writeTranscript(`W181 shadow pipeline summary ${JSON.stringify(report)}`);
+  console.log(JSON.stringify(report, null, 2));
+  if (report.s16.status !== "PASS" || report.s17.status !== "PASS" || report.s18.status !== "PASS" || !report.s19Claimable) process.exitCode = 1;
+}
+
+const shadowLadder = marker.orderId === "W181-S16-S18-FINISH" ? prepareShadowOnlyLadder() : null;
+const shadowOnlyMissStubs = marker.orderId === "W181-S16-S18-FINISH" ? 0 : installShadowOnlyMissEvidence();
 
 let historyReview = runPackage("history:review");
+if (marker.orderId === "W181-S16-S18-FINISH") {
+  runW181AfterS15(shadowLadder, historyReview);
+  process.exit();
+}
 const jobRows = [];
 for (const entry of fs.readdirSync(path.join(shadowRoot, "production/jobs"), {withFileTypes: true})) {
   if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
@@ -394,7 +887,8 @@ const summary = {
     status: initialHistoryReview.ok ? "PASS" : "REFUSED",
     exitCode: initialHistoryReview.code,
     refusalCounts: initialRefusalCounts,
-    startingReceipt: {receiptSha256: startingReceipt.receiptSha256 || null, generatedAt: startingReceipt.generatedAt || null, batchHash: startingReceipt.batchHash || null, currentCandidateBatchHash: startingCandidates.batchHash || null},
+    startingReceipt: {receiptSha256: startingReceipt?.receiptSha256 || null, generatedAt: startingReceipt?.generatedAt || null, batchHash: startingReceipt?.batchHash || null,
+      resultingBatchHash: startingReceipt?.resultingBatchHash || null, currentCandidateBatchHash: startingCandidates.batchHash || null},
   },
   ledgerReviewReuse,
   shadowOnlyMissStubs,

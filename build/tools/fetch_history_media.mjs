@@ -2066,7 +2066,39 @@ async function applySelections() {
   if (selectionDoc.batchHash !== batchHash || selectionDoc.reviewerRole !== "independent-media-critic" || !selectionDoc.items || typeof selectionDoc.items !== "object") throw new Error("selections.json must reference the exact batchHash, declare reviewerRole independent-media-critic, and contain items{}. Stale or self-authored selection evidence is refused.");
   if (!selectionDoc.assignmentState || selectionDoc.assignmentState.candidateBatchHash !== batchHash || selectionDoc.assignmentState.status !== "COMPLETE" || Object.keys(selectionDoc.assignmentState.provisionalSelections || {}).length || Number(selectionDoc.assignmentState.finalSelections) !== Object.keys(selectionDoc.items).length) throw new Error("cannot apply an incomplete or provisional global assignment; finish the bounded review/assignment recovery first");
   const selections = selectionDoc.items;
-   const attestationFile=path.join(REVIEW,"review_attestation.json");if(!fs.existsSync(attestationFile))throw new Error("independent review attestation missing; run npm run history:review in a separate stage before apply");const attestation=readJson(attestationFile),attestationSha256=sha256File(attestationFile),expectedCompletionState=Object.values(sheet.items||{}).some(record=>record.outcome==="documented-miss")?"COMPLETE_WITH_TERMINAL_MISSES":"COMPLETE";if(attestation.schemaVersion!==2||attestation.batchHash!==batchHash||attestation.selectionFileSha256!==sha256File(selectionFile)||attestation.candidateFileSha256!==sha256File(path.join(REVIEW,"candidates.json"))||attestation.candidateProducerRunId!==sheet.producerRunId||attestation.reviewerRunId===sheet.producerRunId||attestation.reviewerRunId===String(process.env.STAGE_RUN_ID||"")||attestation.completionState!==expectedCompletionState)throw new Error("independent review attestation is stale, self-reviewed, incomplete, or has the wrong completion state for the current sourced/miss mix");
+   const attestationFile=path.join(REVIEW,"review_attestation.json");if(!fs.existsSync(attestationFile))throw new Error("independent review attestation missing; run npm run history:review in a separate stage before apply");const attestation=readJson(attestationFile),attestationSha256=sha256File(attestationFile),receiptFile=path.join(REVIEW,"treatment_ladder_receipt.json"),receipt=fs.existsSync(receiptFile)?readJson(receiptFile):null,expectedCompletionState=Object.values(sheet.items||{}).some(record=>record.outcome==="documented-miss")?"COMPLETE_WITH_TERMINAL_MISSES":"COMPLETE";if(attestation.schemaVersion!==2||attestation.batchHash!==batchHash||attestation.selectionFileSha256!==sha256File(selectionFile)||attestation.candidateFileSha256!==sha256File(path.join(REVIEW,"candidates.json"))||attestation.candidateProducerRunId!==sheet.producerRunId||attestation.reviewerRunId===sheet.producerRunId||attestation.reviewerRunId===String(process.env.STAGE_RUN_ID||"")||attestation.completionState!==expectedCompletionState)throw new Error("independent review attestation is stale, self-reviewed, incomplete, or has the wrong completion state for the current sourced/miss mix");
+  const visualAssignments=attestation.visualAssignments;
+  const plannedAllocationIds=[...new Set(plan.items.filter(item=>item.lane==="visual-primary").map(item=>String(item.allocationId||"")).filter(Boolean))].sort();
+  const appliedAllocationIds=(visualAssignments||[]).map(row=>String(row?.allocationId||""));
+  if(!Array.isArray(visualAssignments)||visualAssignments.length!==plannedAllocationIds.length||new Set(appliedAllocationIds).size!==appliedAllocationIds.length||plannedAllocationIds.some(id=>!appliedAllocationIds.includes(id)))throw new Error("S15 visual assignment does not cover each current visual-primary allocation exactly once");
+  if(visualAssignments.some(row=>row.status!=="resolved"||!row.selectedRung||!row.outcome))throw new Error("S16 refuses queued, provisional, blocked, or held visual ladder outcomes");
+  if(!receipt||receipt.resultingBatchHash!==batchHash||!planBindingValid({planSha256:receipt.resultingPlanSha256,planContentSha256:receipt.resultingPlanContentSha256},planFile)||receipt.receiptSha256!==attestation.treatmentLadder?.receiptSha256)throw new Error("current treatment ladder receipt is missing or stale for S15 visual assignment");
+  if(process.env.W181_SHADOW_ONLY==="1"){
+    const markerFile=path.join(ROOT,".shadow-channel.json");
+    if(!fs.existsSync(markerFile))throw new Error("W181 shadow apply requires the copied-channel marker");
+    const marker=readJson(markerFile);
+    if(marker.kind!=="copied-channel-state"||marker.mediaBytesCopied!==false||marker.orderId!=="W181-S16-S18-FINISH"||String(marker.episode||"").toUpperCase()!==String(plan.episode||"").toUpperCase())throw new Error("W181 shadow apply marker is missing or does not authorize this copied episode");
+    const assets=[];
+    for(const assignment of visualAssignments.filter(row=>["reviewed-footage","still-motion"].includes(row.outcome))){
+      const item=plan.items.find(row=>String(row.allocationId||"")===String(assignment.allocationId));
+      const record=item&&sheet.items?.[item.name];
+      const candidate=(record?.candidates||[]).find(row=>String(row.id||"")===String(assignment.candidateId||""));
+      const selection=selectionDoc.items?.[item?.name];
+      if(!item||!candidate||!selection||selection.pick!==candidate.id||selection.selectionState==="PROVISIONALLY_SELECTED")throw new Error(`${assignment.allocationId}: shadow apply cannot bind its reviewed candidate to a final selection`);
+      const candidateMediaHash=String(candidate.mediaSha256||candidate.sha256||candidate.reviewEvidence?.mediaSha256||candidate.reviewEvidence?.artifactSha256||"").toLowerCase();
+      const shadowVerdict=(selectionDoc.candidateVerdicts?.[item.name]||[]).find(row=>row?.shadowOnly===true&&row.orderId===marker.orderId&&row.id===candidate.id&&row.allocationId===assignment.allocationId&&row.passesTolerance===true&&String(row.contentHash||row.artifactHash||"").toLowerCase()===String(assignment.candidateSha256||"").toLowerCase());
+      const fileSha256=candidateMediaHash||String(shadowVerdict?assignment.candidateSha256:"").toLowerCase();
+      if(!/^[a-f0-9]{64}$/.test(fileSha256))throw new Error(`${assignment.allocationId}: shadow candidate has no content hash`);
+      assets.push({name:item.name,beatId:item.beatId,allocationId:item.allocationId,candidateId:candidate.id,fileSha256,candidateBatchHash:batchHash,mediaType:candidate.mediaType,shadowOnly:true});
+    }
+    const manifestFile=path.join(ROOT,"assets","history","history_manifest.json");
+    const nextManifest={schemaVersion:2,episode:plan.episode,assets,visualAssignments,shadowOnly:{orderId:"W181-S16-S18-FINISH",mediaBytesWritten:false,syntheticAssignments:true}};
+    writeJson(manifestFile,nextManifest);
+    const terminalMisses=plan.items.filter(item=>item.outcome==="generated-selected").map(item=>({name:item.name,allocationId:item.allocationId,beatId:item.beatId}));
+    writeJson(path.join(REVIEW,"terminal_miss_attestation.json"),{schemaVersion:1,episode:plan.episode,terminalMisses,planSha256:sha256File(planFile),bindings:{"assets/history/history_manifest.json":sha256File(manifestFile),"assets/history/_review/review_attestation.json":attestationSha256},producedAt:timestamp(),producerRunId:String(process.env.STAGE_RUN_ID||""),shadowOnly:true,orderId:"W181-S16-S18-FINISH"});
+    log(`W181 shadow-only S16 apply recorded ${visualAssignments.length} terminal visual assignments; ${assets.length} reviewed media references; no media bytes downloaded or written`);
+    return;
+  }
   const selectionFileSha256 = sha256File(selectionFile);
   const manifestFile = path.join(ROOT, "assets", "history", "history_manifest.json");
   const manifest = fs.existsSync(manifestFile) ? readJson(manifestFile) : {schemaVersion:2, assets:[]};

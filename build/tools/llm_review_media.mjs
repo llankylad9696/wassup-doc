@@ -2878,7 +2878,7 @@ const flush = () => {
 // spend the same provider call again.  Persist only the canonical verifier-exclusion projection;
 // preserve the raw ledger verdict and every unrelated selection/assignment field, and use a
 // compare-and-swap on selections.json so a concurrent owner cannot be silently overwritten.
-const persistResourcingGaps = (failures = [], extraGaps = [], {clearReviewQualityNames = null} = {}) => {
+const persistResourcingGaps = (failures = [], extraGaps = [], {clearReviewQualityNames = null, reviewFrontier = null} = {}) => {
   const semanticGap = (gap) => !["provider_deferred", "transport_deferred", "rate_limit_deferred", "provider_unavailable"].includes(String(gap?.classification || ""));
   const gaps = [
     ...failures
@@ -2913,13 +2913,16 @@ const persistResourcingGaps = (failures = [], extraGaps = [], {clearReviewQualit
   const preserved = (current.gaps || []).filter((gap) => gap?.source !== "review-quality" || (clearNames && !clearNames.has(String(gap?.name || ""))));
   const byName = new Map(gaps.map((gap) => [gap.name, gap]));
   const nextGaps = [...preserved, ...byName.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  fs.writeFileSync(gapsFile, `${JSON.stringify({
+  const next = {
     ...current,
     batchHash: sheet.batchHash,
     episode: sheet.episode,
     generatedAt: new Date().toISOString(),
     gaps: nextGaps,
-  }, null, 2)}\n`);
+  };
+  if (reviewFrontier?.batchHash === sheet.batchHash && typeof reviewFrontier.status === "string") next.reviewFrontier = reviewFrontier;
+  else delete next.reviewFrontier;
+  fs.writeFileSync(gapsFile, `${JSON.stringify(next, null, 2)}\n`);
   console.error(`llm_review_media: recorded ${gaps.length} current review-quality gap(s); resolved/refused rows in the current review scope were removed, and the next history:candidates run will widen only the remaining beats.`);
 };
 
@@ -3677,9 +3680,20 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       }, MEDIA_REVIEW_LANES);
   // Unwrap the synthetic refusal (see solve): the loop has stopped, so what remains is the real
   // assignment over the beats that genuinely have something to schedule.
-  const { graph, schedulable, frontier } = resolved;
-  const wholeGraphAssignment = resolved.assignment;
-  const assignment = resolved.assignmentOverSchedulable || resolved.assignment;
+const { graph, schedulable, frontier } = resolved;
+const wholeGraphAssignment = resolved.assignment;
+const assignment = resolved.assignmentOverSchedulable || resolved.assignment;
+const persistedReviewFrontier = frontier?.status ? {
+  schemaVersion: 1,
+  batchHash: sheet.batchHash,
+  status: frontier.status,
+  reason: frontier.reason || null,
+  bound: frontier.bound || null,
+  rounds: Number(resolved.rounds) || 0,
+  judgments: Number(resolved.judgments) || 0,
+  runId: String(process.env.STAGE_RUN_ID || ""),
+  recordedAt: new Date().toISOString(),
+} : null;
   console.log(`\nglobal assignment over ${schedulable.length} schedulable beat(s): ${assignment.status} (${assignment.steps} step(s))`);
   if (resolved.rounds) console.log(`adaptive frontier: ${resolved.rounds} round(s), ${resolved.judgments} new judgement(s), ${resolved.beatsExpanded.size} beat(s) expanded, ${names.length - resolved.beatsExpanded.size} left at the initial budget`);
 
@@ -3821,7 +3835,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       name,
       reason: selectionDoc.assignmentState.unresolvedDetails[name]?.detail || "no final assignment was proven for this allocation",
       classification: selectionDoc.assignmentState.unresolvedDetails[name]?.reason || "review_not_completed",
-    })), {clearReviewQualityNames: names});
+    })), {clearReviewQualityNames: names, reviewFrontier: persistedReviewFrontier});
     // A graph can add deterministic needs-resourcing rows after the actual
     // provider calls have failed.  Those synthetic rows do not carry the
     // transport classification, so relying only on `rateLimitBlocked` from
@@ -3933,7 +3947,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // with no automatic path to more/different candidates. Merge review-time gaps in alongside
   // shortlist-time ones so the next `history:candidates` run picks up BOTH kinds automatically, no
   // human diagnosis required. Additive: never overwrites an existing gap entry for the same name.
-  persistResourcingGaps(failures, [], {clearReviewQualityNames: names});
+  persistResourcingGaps(failures, [], {clearReviewQualityNames: names, reviewFrontier: persistedReviewFrontier});
   if (failures.length) {
     console.error(`llm_review_media: ${failures.length} item(s) did not get a review this pass -- re-run --all to retry (already-reviewed items are unaffected, this only fills gaps):`);
     for (const f of failures) console.error(`  ${f.name}: ${f.error || f.fallback}`);

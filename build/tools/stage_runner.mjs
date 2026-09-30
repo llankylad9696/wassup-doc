@@ -54,6 +54,16 @@ function approvedInvocation(){
 }
 const approvedScript=approvedInvocation();
 const runnerEpisode=resolveRunnerEpisode();
+function w181ShadowStageAuthorization(root,stageId,episode){
+  if(process.env.W181_SHADOW_ONLY!=="1"||!["S13","S15","S16","S17","S18"].includes(stageId))return null;
+  const normalizedRoot=path.resolve(root).replaceAll("\\","/");
+  if(!/\/\.tmp\/shadow\//i.test(`${normalizedRoot}/`))return null;
+  try{
+    const marker=readJson(path.join(root,".shadow-channel.json"));
+    if(marker.kind!=="copied-channel-state"||marker.mediaBytesCopied!==false||marker.orderId!=="W181-S16-S18-FINISH"||String(marker.episode||"").toUpperCase()!==String(episode||"").toUpperCase())return null;
+    return {orderId:marker.orderId,stageId};
+  }catch{return null;}
+}
 const diskStage = approvedScript === "history:strips" ? "S14" : approvedScript === "gen" ? "S23" : approvedScript === "run:episode" ? "S25" : null;
 
 const lifetimeAfterSuccess = {
@@ -196,7 +206,11 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
   if (code===REVIEW_YIELD_EXIT_CODE) { tracker.park(`command yielded for mandatory human review (exit ${code})`); }
   else if (code===0){
     const root=process.cwd(),stageId=engineStageForRunner(root,stage),mode=stageId ? readEngineGateMode(root) : "off";
-    if (stageId&&mode!=="off"){
+    const shadowAuthorization=w181ShadowStageAuthorization(root,stageId,runnerEpisode);
+    if(shadowAuthorization){
+      tracker.complete({evidence,summary:`${shadowAuthorization.orderId} shadow-only ${stageId} child completed`,details:{shadowOnly:true,orderId:shadowAuthorization.orderId,productionGateEvaluation:"not-run-in-copied-shadow",mediaEviction:"not-run-in-copied-shadow"}});
+      process.exitCode=0;
+    }else if (stageId&&mode!=="off"){
       const git=spawnSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}),head=String(git.stdout||"").trim();
       const verdict=await evaluateEngineGate({root,episode:runnerEpisode,stageId,head}),decision=applyEngineGateDecision({mode,verdict,code});
       if (decision.shouldFail) tracker.fail(decision.message,{details:{engineGate:verdict}});

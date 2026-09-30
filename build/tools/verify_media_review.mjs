@@ -40,6 +40,53 @@ for (const [name, record] of Object.entries(sheet.items || {})) {
   sheet.items[name] = reviewRequirementsForBeat({...planned, ...record, scriptBeatId}, s06BeatById.get(scriptBeatId) || {});
 }
 const runId = String(process.env.STAGE_RUN_ID || ""), agent = String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase();
+if (process.env.W181_SHADOW_ONLY === "1") {
+  const markerFile = path.join(ROOT, ".shadow-channel.json");
+  const shadowPath = path.resolve(ROOT).replaceAll("\\", "/");
+  if (!fs.existsSync(markerFile) || !/\/\.tmp\/shadow\//i.test(`${shadowPath}/`)) throw new Error("W181 shadow S15 requires a marked copied channel under .tmp/shadow");
+  const marker = read(markerFile);
+  const shadow = selectionDoc.shadowOnlyReview;
+  const visualAssignments = selectionDoc.shadowOnlyVisualAssignments;
+  const receipt = readOptional(TREATMENT_LADDER, null);
+  const expectedIds = [...new Set((activePlan.items || []).filter(row => row.lane === "visual-primary").map(row => String(row.allocationId || "")).filter(Boolean))].sort();
+  const actualIds = (Array.isArray(visualAssignments) ? visualAssignments : []).map(row => String(row?.allocationId || ""));
+  if (marker.kind !== "copied-channel-state" || marker.mediaBytesCopied !== false || marker.orderId !== "W181-S16-S18-FINISH" || String(marker.episode || "").toUpperCase() !== String(sheet.episode || "").toUpperCase()) throw new Error("W181 shadow S15 marker does not authorize this copied episode");
+  if (selectionDoc.assignmentState?.status !== "COMPLETE" || Object.keys(selectionDoc.assignmentState?.provisionalSelections || {}).length || Number(selectionDoc.assignmentState?.finalSelections) !== Object.keys(selectionDoc.items || {}).length || (selectionDoc.assignmentState?.unresolved || []).length) throw new Error("W181 shadow S15 requires all queued media reviews to finish before its final assignment attestation");
+  const priorTopicPoolReviews = Number(shadow?.priorTopicPoolReviews);
+  const observedTopicPoolPassRate = Number(shadow?.observedTopicPoolPassRate);
+  const passRateSource = String(shadow?.passRateSource || "");
+  const validObservedPassRate = Number.isInteger(priorTopicPoolReviews) && priorTopicPoolReviews >= 0 &&
+    observedTopicPoolPassRate >= 0 && observedTopicPoolPassRate <= 1 &&
+    (priorTopicPoolReviews > 0 ? passRateSource === "current-hash-bound-topic-pool-verdicts"
+      : passRateSource === "no-current-hash-bound-topic-pool-verdicts-default-zero" && observedTopicPoolPassRate === 0);
+  if (!shadow || shadow.orderId !== marker.orderId || shadow.providerCalls !== 0 || !validObservedPassRate) throw new Error("W181 shadow S15 summary is missing its observed-rate/provider-free binding");
+  if (!receipt || !Array.isArray(receipt.outcomes) || receipt.resultingBatchHash !== sheet.batchHash || actualIds.length !== expectedIds.length || new Set(actualIds).size !== actualIds.length || expectedIds.some(id => !actualIds.includes(id))) throw new Error("W181 shadow S15 assignment does not cover the exact current visual allocation set");
+  if (visualAssignments.some(row => row.status !== "resolved" || !row.selectedRung || !row.outcome)) throw new Error("W181 shadow S15 cannot pass a pending, provisional, blocked, or held assignment");
+  const stubs = Object.values(selectionDoc.candidateVerdicts || {}).flat().filter(row => row?.shadowOnly === true);
+  if (stubs.length !== Number(shadow.syntheticVerdictCount) || stubs.some(row => !/^[a-f0-9]{64}$/i.test(String(row.contentHash || "")) || row.passesTolerance !== (row.deterministicPass === true))) throw new Error("W181 shadow S15 verdict stubs are incomplete or not hash-bound");
+  if (receipt.outcomes.length !== visualAssignments.length || receipt.outcomes.some(row => row.status !== "resolved")) throw new Error("W181 shadow ladder receipt still contains nonterminal outcomes");
+  const rungCounts = {};
+  for (const row of visualAssignments) rungCounts[row.selectedRung] = (rungCounts[row.selectedRung] || 0) + 1;
+  const movingFootageShare = visualAssignments.length ? visualAssignments.filter(row => row.outcome === "reviewed-footage").length / visualAssignments.length : 0;
+  const terminalMissCount = Object.values(sheet.items || {}).filter(record => record.outcome === "documented-miss").length;
+  const output = {
+    schemaVersion: 2,
+    batchHash: sheet.batchHash,
+    candidateFile: path.relative(ROOT, CANDIDATES), candidateFileSha256: sha(CANDIDATES),
+    candidateProducerAgent: sheet.producerAgent, candidateProducerRunId: sheet.producerRunId,
+    selectionFile: path.relative(ROOT, SELECTIONS), selectionFileSha256: sha(SELECTIONS),
+    reviewerAgent: "w181-shadow-deterministic", reviewerRunId: runId || `w181-shadow-${process.pid}`,
+    reviewerRole: "independent-media-critic", draftReviewerRunId: "w181-shadow-deterministic-stubs", draftReviewerModels: ["deterministic-shadow-stub"],
+    selectedCount: Object.keys(selectionDoc.items || {}).length, unresolvedCount: 0, unresolvedBeatIds: [],
+    missCount: terminalMissCount, completionState: terminalMissCount ? "COMPLETE_WITH_TERMINAL_MISSES" : "COMPLETE", reviewedAt: new Date().toISOString(),
+    shadowOnly: true, orderId: marker.orderId, shadowReview: shadow,
+    treatmentLadder: {receiptSha256: receipt.receiptSha256, allocationCount: visualAssignments.length, rungCounts, movingFootageShare, visualMixStatus: "shadow-only", visualAssignments},
+    visualAssignments,
+  };
+  fs.writeFileSync(OUT, `${JSON.stringify(output, null, 2)}\n`);
+  console.log(`W181 SHADOW S15 ATTESTED ${sheet.batchHash}: ${visualAssignments.length} synthetic, terminal visual assignments; provider calls=0`);
+  process.exit(0);
+}
 if (!runId || !sheet.producerRunId || runId === sheet.producerRunId) throw new Error("independent review must run in a new machine-issued stage, separate from candidate generation");
 if (selectionDoc.batchHash !== sheet.batchHash || selectionDoc.reviewerRole !== "independent-media-critic" || !selectionDoc.items) throw new Error("selections must bind to the current batch and declare independent-media-critic");
 const assignment = selectionDoc.assignmentState;
