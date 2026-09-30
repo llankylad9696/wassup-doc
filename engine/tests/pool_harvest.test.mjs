@@ -18,6 +18,7 @@ import {beginStage, readStageJournal} from "../../build/tools/lib/stage_journal.
 import {qualityGapRecoveryEligibility} from "../../build/tools/lib/autopilot_supervisor.mjs";
 import {writeJson} from "../../build/tools/lib/files.mjs";
 import {validateCandidatesInput} from "../stages/S12/candidates/candidates_contract.mjs";
+import {providerQueryJobs} from "../../build/tools/lib/sourcing_policy.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const HEX = character => character.repeat(64);
@@ -285,6 +286,58 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
     fs.rmSync(publicationRoot, {recursive: true, force: true});
     if (fs.existsSync(tempParent) && fs.readdirSync(tempParent).length === 0) fs.rmdirSync(tempParent);
   }
+});
+
+test("pool-first narrative video jobs keep generic stock queries entity-free and video-first", () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [
+    {id: "pexels", capabilities: ["image", "video", "map"]},
+    {id: "pixabay", capabilities: ["image", "video", "map"]},
+  ]});
+  Object.assign(plan.items[0], {visualRole: "narrative-broll", namedEntities: ["North Bay"],
+    visualIntent: "Show a repair crew inspecting harbor machinery and checking gauges.",
+    narrativeContext: "A North Bay crew checks the machinery before work begins."});
+  const sourcePlan = structuredClone(plan);
+  for (const key of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete sourcePlan[key];
+  sourcePlan.flowId = FLOW_IDS.POOL_FIRST;
+  plan.sourcePlanSha256 = hashCanonical(sourcePlan);
+  const jobs = buildPoolSearchJobs({
+    plan,
+    providersFor: providerResolver(providers),
+    queryJobsForSlot: (provider, slot, pass) => providerQueryJobs(provider, slot, [pass], {
+      includeGenericStockVideo: slot.visualRole === "narrative-broll" && slot.mediaType === "video",
+    }),
+    maxResults: 20,
+  }).filter(job => job.queryRole === "narrative-stock-context");
+  assert.equal(jobs.length, 4, "both generic stock providers contribute two deduplicated video queries");
+  assert(jobs.every(job => job.searchMediaType === "video" && job.mediaType === "video" && job.maxResults === 8));
+  assert(jobs.every(job => !/north bay/i.test(job.query)), "generic stock terms do not receive the pool entity prefix");
+});
+
+test("pool-first search uses global parallelism with per-provider caps", async () => {
+  const {plan, providers} = makePlan({slotCount: 2});
+  let active = 0, maxActive = 0;
+  const perProvider = new Map();
+  const maxPerProvider = new Map();
+  const search = mockSearch();
+  const result = await harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 4,
+    defaultProviderConcurrency: 1,
+    providerConcurrency: {"provider-a": 1, "provider-b": 1},
+    search: async job => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      const providerActive = (perProvider.get(job.providerId) || 0) + 1;
+      perProvider.set(job.providerId, providerActive);
+      maxPerProvider.set(job.providerId, Math.max(maxPerProvider.get(job.providerId) || 0, providerActive));
+      await new Promise(resolve => setTimeout(resolve, 4));
+      perProvider.set(job.providerId, perProvider.get(job.providerId) - 1);
+      active -= 1;
+      return search(job);
+    },
+  }));
+  assert.equal(result.status, "succeeded");
+  assert.equal(maxActive, 2, "the scheduler fills the global slots while preserving both provider caps");
+  assert([...maxPerProvider.values()].every(value => value <= 1));
 });
 
 test("provider/pass defers stay typed and cannot publish a partial batch", async () => {

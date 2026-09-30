@@ -233,6 +233,26 @@ export function adaptiveSearchCoverage(candidates = [], {minimumCandidates = 4, 
   };
 }
 
+export function narrativeStockVideoCoverage(candidates = [], {minimumCandidates = 4, expectedProviders = [], isAccepted = () => true} = {}) {
+  const unique = new Map();
+  for (const candidate of Array.isArray(candidates) ? candidates : []) {
+    if (!candidate || candidate.mediaType !== "video" || candidate.queryRole !== "narrative-stock-context" ||
+        !GENERIC_STOCK_VIDEO_PROVIDERS.includes(String(candidate.provider || "")) || candidate.relevanceWarning === true ||
+        !(Number(candidate.relevanceScore) >= 25) || !(Number(candidate.duration) > 0) ||
+        !(candidate.downloadUrl || candidate.previewUrl) || !isAccepted(candidate)) continue;
+    const identity = String(candidate.downloadUrl || candidate.recordUrl || candidate.id || "").trim();
+    if (identity && !unique.has(identity)) unique.set(identity, candidate);
+  }
+  const rows = [...unique.values()];
+  const providers = new Set(rows.map(candidate => String(candidate.provider || "")));
+  const expected = new Set((Array.isArray(expectedProviders) ? expectedProviders : [])
+    .map(String).filter(provider => GENERIC_STOCK_VIDEO_PROVIDERS.includes(provider)));
+  const providerFloor = Math.min(2, expected.size);
+  const candidateFloor = Math.max(1, Number(minimumCandidates) || 4);
+  return {candidateCount: rows.length, providerCount: providers.size, candidateFloor, providerFloor,
+    complete: providerFloor > 0 && rows.length >= candidateFloor && providers.size >= providerFloor};
+}
+
 export function requiredSearchRoles(item = {}) {
   return item.sourcingProfile === "documentary-evidence-first" ? DOCUMENTARY_SEARCH_ROLES : REQUIRED_SEARCH_ROLES;
 }
@@ -253,6 +273,46 @@ export function normalizeSearchPasses(item = {}) {
 
 export function flattenedQueries(item = {}) {
   return normalizeSearchPasses(item).flatMap(pass => pass.queries);
+}
+
+export const GENERIC_STOCK_VIDEO_PROVIDERS = Object.freeze(["pexels", "pixabay"]);
+export const GENERIC_STOCK_VIDEO_RESULT_CAP = 8;
+
+function queryEntityTerms(item = {}) {
+  const explicit = [item.entityName, item.subjectName, item.namedEntity, item.entityNames, item.namedEntities]
+    .flatMap(value => Array.isArray(value) ? value : [value])
+    .filter(value => typeof value === "string")
+    .join(" ");
+  return new Set(explicit.toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 3));
+}
+
+/** Build generic, beat-specific stock-video searches without repeating quoted narration or named entities. */
+export function genericNarrativeVideoQueries(item = {}) {
+  if (String(item.visualRole || "").toLowerCase() !== "narrative-broll") return [];
+  const entityTerms = queryEntityTerms(item);
+  const sources = [item.visualIntent, item.intendedUse, item.narrativeContext,
+    ...(Array.isArray(item.mustShow) ? item.mustShow : [])]
+    .filter(value => typeof value === "string" && value.trim());
+  const words = [];
+  for (const source of sources) {
+    const unquoted = source.replace(/[\"“][^\"”]*[\"”]/g, " ");
+    for (const word of unquoted.split(/[^a-zA-Z0-9]+/).filter(Boolean)) {
+      const lower = word.toLowerCase();
+      if (word.length < 4 || QUERY_STOPWORDS.has(lower) || QUERY_FILLER.has(lower) || entityTerms.has(lower) || /^\d+$/.test(word)) continue;
+      // Stock searches should describe visible activity and setting, not a named person, brand, or place.
+      if (/^[A-Z][a-z]+$/.test(word) || /^[A-Z]{2,}$/.test(word)) continue;
+      if (!words.includes(lower)) words.push(lower);
+    }
+  }
+  const usable = words.slice(0, 7);
+  const first = usable.slice(0, 4);
+  const second = usable.slice(2, 6);
+  const base = usable.length ? usable : ["people", "hands", "work", "process"];
+  const phrases = [
+    `${(first.length >= 2 ? first : base.slice(0, 4)).join(" ")} documentary footage`,
+    `${(second.length >= 2 ? second : base.slice(0, 4)).join(" ")} work process video`,
+  ];
+  return [...new Set(phrases.map(value => value.replace(/\s+/g, " ").trim()))];
 }
 
 // PER-PROVIDER QUERY SHAPING (2026-07-29, user-directed): "for youtube it should search properly
@@ -276,14 +336,21 @@ export function flattenedQueries(item = {}) {
 // once, brand-logo items only) carries the bare, unsuffixed brand name for this provider only.
 // Brand-domain lookup is typed by source_query_contract.mjs and is not sent through this keyword
 // query shaper.
-export function providerQueryJobs(provider, item, searchPasses) {
+export function providerQueryJobs(provider, item, searchPasses, {includeGenericStockVideo = true} = {}) {
+  if (provider.id === "youtube" && item.visualRole === "narrative-broll") return [];
   if (provider.id === "youtube" && Array.isArray(item.youtubeQueries) && item.youtubeQueries.length) {
     return item.youtubeQueries.map((query, index) => ({ query, queryPass: index + 1, queryRole: "youtube-brand-search" }));
   }
   if (provider.id === "logo-dev" && item.brandName) {
     return [{ query: item.brandName, queryPass: 1, queryRole: "brand-name-prefix-search" }];
   }
-  return searchPasses.flatMap(pass => pass.queries.map(query => ({ query, queryPass: pass.pass, queryRole: pass.role })));
+  const jobs = searchPasses.flatMap(pass => pass.queries.map(query => ({ query, queryPass: pass.pass, queryRole: pass.role })));
+  if (includeGenericStockVideo && GENERIC_STOCK_VIDEO_PROVIDERS.includes(provider.id) && item.visualRole === "narrative-broll") {
+    const queries = Array.isArray(item.genericStockVideoQueries) && item.genericStockVideoQueries.length
+      ? item.genericStockVideoQueries : genericNarrativeVideoQueries(item);
+    jobs.push(...queries.map(query => ({query, queryPass: 1, queryRole: "narrative-stock-context", searchMediaType: "video", resultLimit: GENERIC_STOCK_VIDEO_RESULT_CAP})));
+  }
+  return jobs;
 }
 
 export function validateSearchPasses(item = {}, label = item.name || "media item") {

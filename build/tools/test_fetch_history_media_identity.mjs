@@ -45,6 +45,11 @@ test("fetch history identity helpers are import-safe and episode-scoped", async 
   const ep3 = helpers.sourcingKeyOf(item, {episode: episodeB, corpusFingerprint: "f".repeat(64)});
   assert.equal(ep2, ep2Again, "same episode and corpus must be deterministic");
   assert.notEqual(ep2, ep3, "different episodes must not collide");
+  const narrativeItem = {...item, visualRole: "narrative-broll", genericStockVideoQueries: ["engine room documentary footage"]};
+  const narrativeKey = helpers.sourcingKeyOf(narrativeItem, {episode: episodeA, corpusFingerprint: "f".repeat(64)});
+  assert.notEqual(narrativeKey, ep2, "new narrative video query policy invalidates prior item-level candidate reuse");
+  assert.equal(JSON.parse(narrativeKey).candidateRankingVersion, 7, "unrelated sourcing identities retain their established version");
+  assert.equal(JSON.parse(narrativeKey).narrativeStockVideoPolicyVersion, 1);
 
   assert.equal(helpers.priorRecordMatchesEpisode({episode: episodeA}, episodeA), true);
   assert.equal(helpers.priorRecordMatchesEpisode({episode: episodeB}, episodeA), false);

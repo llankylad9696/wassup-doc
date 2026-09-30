@@ -22,7 +22,7 @@ import {dispatchS12CandidateFlow, harvestPoolFirst, poolBatchMatchesPlan, publis
 import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, adaptiveSearchCoverage, providerQueryJobs, fallbackProviderEntries, normalizeFallbackCandidate} from "./lib/sourcing_policy.mjs";
+import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, adaptiveSearchCoverage, narrativeStockVideoCoverage, genericNarrativeVideoQueries, providerQueryJobs, fallbackProviderEntries, normalizeFallbackCandidate, GENERIC_STOCK_VIDEO_PROVIDERS} from "./lib/sourcing_policy.mjs";
 import {mediaSearchConcurrencyPolicy, mediaSearchProviderConcurrency} from "./lib/provider_rate_limits.mjs";
 import {assessProviderCoverage,coverageStampBinding,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
@@ -276,7 +276,10 @@ function enrichCandidate(candidate = {}) {
 // direct-entry-only so offline callers can exercise these pure helpers without gate,
 // invocation-log, provider, or media side effects.
 export function sourcingKeyOf(item = {}, {episode = item?.episode || "", corpusFingerprint = null} = {}) {
-  return JSON.stringify({candidateRankingVersion:7,episode,corpusFingerprint,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,
+  const narrativeVideoPolicy = item.visualRole === "narrative-broll"
+    ? {narrativeStockVideoPolicyVersion: 1, visualRole: item.visualRole, genericStockVideoQueries: item.genericStockVideoQueries}
+    : {};
+  return JSON.stringify({candidateRankingVersion:7,episode,corpusFingerprint,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,...narrativeVideoPolicy,mediaType:item.mediaType,
     ...(item.minWidth == null ? {} : {minWidth: item.minWidth}),
     timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
 }
@@ -348,7 +351,7 @@ if (mode === "repair-batch-integrity") {
 }
 YOUTUBE_POLICY = resolveYoutubeChannelPolicy({root: ROOT});
 const planFile = path.resolve(ROOT, argValue("--plan") || "build/media_plan.json");
-const limit = Math.max(12, Math.min(80, Number(argValue("--limit") || 40)));
+const limit = Math.max(12, Math.min(40, Number(argValue("--limit") || 20)));
 const registry = readJson(path.join(ROOT, "build", "config", "provider_registry.json"));
 const env = loadEnv(ROOT);
 // archive.org's bots.html and general API etiquette expect automated/AI-agent requests to
@@ -732,7 +735,7 @@ for (const [name, gap] of [...coverageRepairByName]) {
 // correctness gate regardless of what this set contains.
 const degradedProviderIds = loadDegradedProviderIds(ROOT);
 
-function balancedCandidates(entries, cap) {
+function balancedCandidates(entries, cap, {preferVideo = false} = {}) {
   const groups = new Map();
   for (const entry of entries) {
     // Preserve at least one reviewed option from every provider/search role
@@ -742,10 +745,11 @@ function balancedCandidates(entries, cap) {
     groups.get(key).push(entry);
   }
   const rank = entry => {
-    if (entry.provider === "shared-library") return 1000;
+    const videoPriority = preferVideo && entry.mediaType === "video" ? 1000 : 0;
+    if (entry.provider === "shared-library") return 1000 + videoPriority;
     const score = Number(entry.relevanceScore || 0);
     const coverage = Number(entry.relevanceCoverage || 0) * 100;
-    return score + coverage - (entry.relevanceWarning ? 500 : 0);
+    return score + coverage - (entry.relevanceWarning ? 500 : 0) + videoPriority;
   };
   for (const queue of groups.values()) queue.sort((a, b) => rank(b) - rank(a));
   const queues = [...groups.values()].sort((a, b) => rank(b[0]) - rank(a[0]));
@@ -757,6 +761,27 @@ function balancedCandidates(entries, cap) {
     }
   }
   return output;
+}
+
+function acceptedQualityCoverage(entry) {
+  const narrative = entry.item.visualRole === "narrative-broll";
+  if (narrative) {
+    const expectedProviders = [...new Set(entry.jobs
+      .filter(job => job.queryRole === "narrative-stock-context" && GENERIC_STOCK_VIDEO_PROVIDERS.includes(job.provider.id))
+      .map(job => job.provider.id))];
+    return narrativeStockVideoCoverage(entry.record.candidates, {
+      minimumCandidates: sharedMinimumComparisons(entry.item),
+      expectedProviders,
+      isAccepted: candidate => !disqualify({...entry.item, mediaType: "video", visualRole: "narrative-broll"}, candidate),
+    });
+  }
+  const eligible = entry.record.candidates.filter(candidate =>
+    candidate.relevanceWarning !== true && Number(candidate.relevanceScore) >= 25 && !disqualify(entry.item, candidate));
+  return adaptiveSearchCoverage(eligible, {
+    minimumCandidates: sharedMinimumComparisons(entry.item),
+    expectedProviders: entry.record.expectedProviders,
+    queryRoles: entry.jobs.map(job => job.queryRole),
+  });
 }
 
 // BOUNDED CLUSTER RECOVERY (2026-08-17). A review-quality gap already exhausted the normal
@@ -939,6 +964,8 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
   // bump fixes that one instance by hand and leaves the next one to be discovered the same way;
   // folding the fingerprint in makes a changed universe invalidate its own cache. Only providers
   // with an enumerable LOCAL corpus contribute one -- remote APIs return null and behave as before.
+  // Narrative stock-video queries have their own item-scoped policy version in sourcingKeyOf, so
+  // this sourcing change refreshes narrative candidate sets without invalidating unrelated roles.
   const corpusFingerprintOf = item => {
     const marks = {};
     for (const provider of relevantProviders(item)) {
@@ -1035,15 +1062,11 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       await executeQueryRows(rows);
       for (const entry of adaptiveEntries) {
         if (entry.adaptiveDepthComplete) continue;
-        const coverage = adaptiveSearchCoverage(entry.record.candidates, {
-          minimumCandidates: sharedMinimumComparisons(entry.item),
-          expectedProviders: entry.record.expectedProviders,
-          queryRoles: entry.jobs.map(job => job.queryRole),
-        });
+        const coverage = acceptedQualityCoverage(entry);
         entry.adaptiveDepthComplete = coverage.complete;
         if (coverage.complete) sourceQueryTelemetry.adaptiveDepthStops = [
           ...(sourceQueryTelemetry.adaptiveDepthStops || []),
-          {item: entry.item.name, reason: "candidate-floor-and-diversity-met", afterQueryPass: pass, coverage},
+          {item: entry.item.name, reason: "reviewable-quality-floor-met", afterQueryPass: pass, coverage},
         ];
       }
     }
@@ -1074,11 +1097,12 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         return true;
       });
       uniqueCandidates.sort((a, b) =>
+        Number(Boolean(item.visualRole === "narrative-broll" && b.mediaType === "video")) - Number(Boolean(item.visualRole === "narrative-broll" && a.mediaType === "video")) ||
         Number(Boolean(a.relevanceWarning)) - Number(Boolean(b.relevanceWarning)) ||
         Number(b.relevanceScore || 0) - Number(a.relevanceScore || 0) ||
         Number(b.relevanceCoverage || 0) - Number(a.relevanceCoverage || 0)
       );
-      record.candidates = balancedCandidates(uniqueCandidates, 80)
+      record.candidates = balancedCandidates(uniqueCandidates, gapNames.has(item.name) ? 64 : 48, {preferVideo: item.visualRole === "narrative-broll"})
         .map((candidate, index) => ({...enrichCandidate(candidate), reviewIndex: index}));
       const minimumComparisons = sharedMinimumComparisons(item);
       const belowFloor = outcome === "selected" && record.candidates.length < minimumComparisons;
@@ -1175,6 +1199,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       continue;
     }
     const authoredSearchPasses = normalizeSearchPasses(item);
+    const genericStockQueries = genericNarrativeVideoQueries(item);
     // Review gaps need a genuinely different retrieval question, not another request for the
     // same six authored strings. Keep the required three passes intact and add at most one
     // cluster-shared contextual query to pass 3. Non-gap items remain byte-identical and fully
@@ -1242,7 +1267,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const record = {
       episode: plan.episode,
       beatId: item.beatId, allocationId: item.allocationId, rung: Number(item.rung), tier: item.tier,
-      lane: item.lane, productionClass: item.productionClass,
+      lane: item.lane, productionClass: item.productionClass, visualRole: item.visualRole || "",
       sourcingProfile: item.sourcingProfile || "contextual-default",
       evidenceIntent: item.evidenceIntent || null, timelineStartSec: item.timelineStartSec,
       timelineEndSec: item.timelineEndSec, fallbackLadder: item.fallbackLadder,
@@ -1252,6 +1277,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       mustShow: item.mustShow, mustAvoid: item.mustAvoid, mediaType: item.mediaType,
       actionRequirement: item.actionRequirement, minWidth: item.minWidth ?? null,
       searchPasses, queries, youtubeQueries: item.youtubeQueries || [],
+      genericStockVideoQueries: genericStockQueries,
       brandName: item.brandName || undefined,
       expectedProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
         ? priorRecord.expectedProviders
@@ -1275,7 +1301,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         for (const row of entityPool) record.candidates.push({...row, queryPass: 0, queryRole: "entity-pool-" + (row.rung || "literal-subject")});
     }
     const jobs = [];
-    const itemLimit = gapNames.has(item.name) ? Math.min(80, limit * 2) : limit;
+    const itemLimit = gapNames.has(item.name) ? Math.min(40, limit * 2) : limit;
     let localHardFailures = 0;
     for (const {provider, fallbackMediaType} of providers) {
       if (!configured(provider)) {
@@ -1290,15 +1316,16 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         ? targetedSourceRefresh.filter(row => row.provider === provider.id).map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
         : actionSourceRepair
         ? actionSourceRepair.filter(row => row.provider === provider.id).map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
-        : providerQueryJobs(provider,record,searchPasses);
-      for (const {query, queryPass, queryRole, queryKind, operation, endpoint, sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, mediaType, queryHash} of providerJobs) {
+      : providerQueryJobs(provider,record,searchPasses,{includeGenericStockVideo: !fallbackMediaType});
+      for (const {query, queryPass, queryRole, queryKind, operation, endpoint, sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, mediaType, searchMediaType, resultLimit, queryHash} of providerJobs) {
         if (coverageRepair && !retryKeys.has(attemptKey({provider: provider.id, query, queryRole}))) continue;
         const descriptor = sourceQueryDescriptor({providerId: provider.id, queryKind, query, operation, endpoint, requireQueryKind: Boolean(queryKind)});
         jobs.push({
           provider, query: descriptor.normalizedQuery, queryKind: descriptor.queryKind, operation: descriptor.operation, endpoint: descriptor.endpoint,
           sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, queryHash, mediaType,
           queryPass: fallbackMediaType ? queryPass + "-mediatype-fallback-" + fallbackMediaType : queryPass,
-          queryRole, searchMediaType: fallbackMediaType || item.mediaType, item, itemLimit,
+          queryRole, searchMediaType: fallbackMediaType || searchMediaType || item.mediaType, item,
+          itemLimit: resultLimit || itemLimit,
         });
       }
     }
@@ -1381,7 +1408,7 @@ async function buildPoolCandidates() {
   }
 
   const priorCheckpoint = fs.existsSync(poolCheckpointFile) ? readJson(poolCheckpointFile) : null;
-  const queryJobsForSlot = (provider, slot, pass) => providerQueryJobs(provider, slot, [pass]);
+  const queryJobsForSlot = (provider, slot, pass) => providerQueryJobs(provider, slot, [pass], {includeGenericStockVideo: slot.visualRole === "narrative-broll" && slot.mediaType === "video"});
   const providersFor = ({mediaType, slots}) => {
     const byId = new Map();
     for (const slot of slots) {
@@ -1419,6 +1446,7 @@ async function buildPoolCandidates() {
   };
 
   const progressFile = path.join(REVIEW, "candidate_progress.json");
+  const searchConcurrency = mediaSearchConcurrencyPolicy(ROOT);
   writeJson(progressFile, {
     schemaVersion: 1,
     status: "running-not-usable",
@@ -1453,7 +1481,9 @@ async function buildPoolCandidates() {
     priorCheckpoint,
     writeCheckpoint: checkpoint => writeJson(poolCheckpointFile, checkpoint),
     maxResults: limit,
-    concurrency: 4,
+    concurrency: searchConcurrency.maxGlobal,
+    defaultProviderConcurrency: searchConcurrency.defaultPerProvider,
+    providerConcurrency: searchConcurrency.perProvider,
     producerAgent,
     producerRunId,
     planPath: path.relative(ROOT, planFile),

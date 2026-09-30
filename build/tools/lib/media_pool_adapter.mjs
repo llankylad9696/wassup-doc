@@ -137,7 +137,7 @@ function sourceQueries(provider, slot, pass, queryJobsForSlot) {
     if (!row || typeof row !== "object") throw new TypeError("provider query shaper returned a malformed row");
     const rawQuery = requireText(row.query, "provider query");
     const label = requireText(slot.__coverageEntityLabel, "coverage entity label");
-    const query = normalizedSearchText(`${label} ${rawQuery}`);
+    const query = normalizedSearchText(row.queryRole === "narrative-stock-context" ? rawQuery : `${label} ${rawQuery}`);
     const queryPass = Number(row.queryPass ?? pass.pass);
     if (!Number.isInteger(queryPass) || queryPass < 1) throw new TypeError("provider query pass must be a positive integer");
     const queryRole = requireText(row.queryRole || pass.role, "provider query role");
@@ -199,6 +199,7 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
             const slotForQueries = {...slot, __coverageEntityLabel: entity.normalizedLabel};
             const slotPass = slot.searchPasses.find(row => Number(row.pass) === pass.pass);
             for (const query of sourceQueries(provider, slotForQueries, slotPass, queryJobsForSlot)) {
+              const resultLimit = Number(query.resultLimit || itemLimit);
               const descriptor = {
                 entityId: entity.entityId,
                 mediaType: outputMediaType,
@@ -220,6 +221,7 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
                 passId: descriptor.passId,
                 queryRole: descriptor.queryRole,
                 query: descriptor.query,
+                maxResults: resultLimit,
                 queryKind: descriptor.queryKind,
                 operation: descriptor.operation,
                 endpoint: descriptor.endpoint,
@@ -233,7 +235,7 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
                 originAllocationIds: [slot.allocationId],
                 queryHash,
                 requestId: key,
-                maxResults: itemLimit,
+                maxResults: resultLimit,
               };
               const prior = matrix.get(key);
               if (prior) prior.originAllocationIds = uniqueSorted([...prior.originAllocationIds, slot.allocationId]);
@@ -673,6 +675,8 @@ export async function harvestPoolFirst({
   writeCheckpoint = () => {},
   maxResults = 80,
   concurrency = 4,
+  defaultProviderConcurrency = 2,
+  providerConcurrency = {},
   now = Date.now,
   producerAgent = "unknown",
   producerRunId = "",
@@ -727,24 +731,40 @@ export async function harvestPoolFirst({
   }
   persist();
 
-  let cursor = 0;
-  const workerCount = Math.max(1, Math.min(Number.isInteger(concurrency) ? concurrency : 1, pending.length || 1));
-  await Promise.all(Array.from({length: workerCount}, async () => {
-    while (true) {
-      const index = cursor++;
-      if (index >= pending.length) return;
-      const job = pending[index];
-      try {
-        const row = await runSearchJob(job, {search, hashCandidateContent, priorHashes, hashPromises, now});
-        completed.set(job.requestId, row);
-      } catch (error) {
-        const defer = deferFor(error, job, now);
-        if (defer) deferred.set(job.requestId, {status: "deferred", defer});
-        else failed.set(job.requestId, {status: "failed", failure: {kind: "provider-or-content-error", providerId: job.providerId, requestId: job.requestId, code: String(error?.code || "POOL_HARVEST_FAILED")}});
+  const maxGlobal = Math.max(1, Math.min(32, Number.isInteger(concurrency) ? concurrency : 1));
+  const providerCap = providerId => Math.max(1, Math.min(maxGlobal,
+    Number(providerConcurrency?.[providerId]) || Number(defaultProviderConcurrency) || 2));
+  let active = 0;
+  const activeByProvider = new Map();
+  await new Promise(resolve => {
+    const pump = () => {
+      while (active < maxGlobal && pending.length) {
+        const index = pending.findIndex(job => (activeByProvider.get(job.providerId) || 0) < providerCap(job.providerId));
+        if (index < 0) break;
+        const [job] = pending.splice(index, 1);
+        active += 1;
+        activeByProvider.set(job.providerId, (activeByProvider.get(job.providerId) || 0) + 1);
+        Promise.resolve().then(async () => {
+          try {
+            const row = await runSearchJob(job, {search, hashCandidateContent, priorHashes, hashPromises, now});
+            completed.set(job.requestId, row);
+          } catch (error) {
+            const defer = deferFor(error, job, now);
+            if (defer) deferred.set(job.requestId, {status: "deferred", defer});
+            else failed.set(job.requestId, {status: "failed", failure: {kind: "provider-or-content-error", providerId: job.providerId, requestId: job.requestId, code: String(error?.code || "POOL_HARVEST_FAILED")}});
+          }
+          persist();
+        }).finally(() => {
+          active -= 1;
+          activeByProvider.set(job.providerId, activeByProvider.get(job.providerId) - 1);
+          if (!pending.length && !active) resolve();
+          else pump();
+        });
       }
-      persist();
-    }
-  }));
+      if (!pending.length && !active) resolve();
+    };
+    pump();
+  });
 
   const failures = [...deferred.values()].map(row => row.defer).concat([...failed.values()].map(row => row.failure));
   if (failures.length) {

@@ -5,7 +5,7 @@
     {"path":"build/tools/lib/visual_fill_priority.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
     {"path":"build/tools/test_visual_fill_priority.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
     {"path":"build/tools/lib/sourcing_policy.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"build/tools/fetch_history_media.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_fetch_history_media_identity.mjs"]},
+    {"path":"build/tools/fetch_history_media.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_fetch_history_media_identity.mjs","build/tools/test_undefined_identifiers.mjs"]},
     {"path":"build/tools/author_stock_shortlist.mjs","tests":["build/tools/test_media_role_policy.mjs"]},
     {"path":"build/tools/lib/miss_shortlist_contract.mjs","tests":["build/tools/test_miss_shortlist_contract.mjs"]},
     {"path":"build/tools/test_miss_shortlist_contract.mjs","tests":["build/tools/test_miss_shortlist_contract.mjs"]},

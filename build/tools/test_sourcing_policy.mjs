@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import {fallbackProviderEntries, mediaTypeFallbackLadder, normalizeFallbackCandidate} from "./lib/sourcing_policy.mjs";
+import {fallbackProviderEntries, mediaTypeFallbackLadder, normalizeFallbackCandidate, genericNarrativeVideoQueries, providerQueryJobs, narrativeStockVideoCoverage} from "./lib/sourcing_policy.mjs";
 
 const registry = {providers: [
   {id: "pexels", enabled: true, capabilities: ["image", "video"]},
@@ -31,4 +31,39 @@ assert.equal(normalizeFallbackCandidate({id: "model-a", mediaType: "model3d"}, "
 const numberItem = {mediaType: "image", visualIntent: "a series of measured production totals"};
 assert.deepEqual(mediaTypeFallbackLadder("image", numberItem), ["video"], "map and 3D searches are added only when narration content supports them");
 assert.throws(() => fallbackProviderEntries(item), /authorized provider resolver/);
-console.log("sourcing policy: clip, map, and 3D widening queries every content-matched compatible route, including dual-type providers");
+const narrative = {
+  visualRole: "narrative-broll",
+  mediaType: "image",
+  visualIntent: "Show a ship engine room crew tending steam valves during a repair shift.",
+  intendedUse: "Contextual footage of a workshop crew carrying out maintenance.",
+  narrativeContext: "The Titanic engineers kept the machinery moving through a long night.",
+  namedEntities: ["Titanic"],
+  mustShow: ["A working crew and visible machinery"],
+  searchPasses: [{pass: 1, role: "literal-subject", queries: ["Titanic engine room footage"]}],
+  youtubeQueries: ["Titanic review footage"],
+};
+const genericQueries = genericNarrativeVideoQueries(narrative);
+assert.equal(genericQueries.length, 2, "narrative beats receive two bounded visual stock queries");
+assert(genericQueries.every(query => /(?:documentary footage|work process video)$/.test(query)), "queries use generic footage/process shapes");
+assert(genericQueries.every(query => !/titanic|review|\b\d+\b/i.test(query)), "generic stock terms omit named entities, narration, and dates");
+const stockJobs = providerQueryJobs({id: "pexels"}, narrative, narrative.searchPasses);
+const genericJobs = stockJobs.filter(job => job.queryRole === "narrative-stock-context");
+assert.equal(genericJobs.length, 2);
+assert(genericJobs.every(job => job.searchMediaType === "video" && job.resultLimit === 8), "generic stock queries explicitly prefer video and use a bounded result cap");
+assert.equal(providerQueryJobs({id: "youtube"}, narrative, narrative.searchPasses).length, 0, "narrative B-roll cannot use the existing non-CC YouTube route");
+assert.equal(providerQueryJobs({id: "pixabay"}, {...narrative, visualRole: "evidence"}, narrative.searchPasses).some(job => job.queryRole === "narrative-stock-context"), false,
+  "generic stock wording is scoped to narrative B-roll");
+const reviewableVideo = provider => ({
+  id: `${provider}:video`, provider, mediaType: "video", queryRole: "narrative-stock-context",
+  relevanceScore: 50, relevanceWarning: false, duration: 12, downloadUrl: `https://example.test/${provider}.mp4`,
+});
+assert.equal(narrativeStockVideoCoverage([reviewableVideo("pexels"), reviewableVideo("pixabay")], {
+  minimumCandidates: 2, expectedProviders: ["pexels", "pixabay"],
+}).complete, true, "the narrative video quality floor needs usable videos from the generic provider set");
+assert.equal(narrativeStockVideoCoverage([reviewableVideo("pexels"), {...reviewableVideo("pixabay"), relevanceWarning: true}], {
+  minimumCandidates: 2, expectedProviders: ["pexels", "pixabay"],
+}).complete, false, "warnings do not count toward early-stop quality coverage");
+assert.equal(narrativeStockVideoCoverage([reviewableVideo("pexels"), reviewableVideo("pixabay")], {
+  minimumCandidates: 2, expectedProviders: ["pexels", "pixabay"], isAccepted: () => false,
+}).complete, false, "rights and retrieval eligibility remain authoritative before an early stop");
+console.log("sourcing policy: generic narrative video, rights-aware quality stop, and media widening rules pass");
