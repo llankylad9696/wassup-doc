@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import {candidateBatchPoolBinding} from "./batch_hash.mjs";
+import {mediaTypeFallbackLadder} from "./sourcing_policy.mjs";
 import {
   EMPTY_PLACEMENT_HASH,
   FLOW_IDS,
@@ -155,10 +156,16 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
   for (const entity of plan.coverageEntities) {
     const linkedSlots = entity.allocationIds.flatMap(allocationId => slotByAllocation.get(allocationId) || []).filter(isApiSlot);
     if (!linkedSlots.length) continue;
-    const mediaTypes = uniqueSorted(linkedSlots.map(slot => requireText(slot.mediaType, `slot ${slot.name || slot.allocationId}.mediaType`)));
+    const mediaTypes = uniqueSorted(linkedSlots.flatMap(slot => {
+      const primary = requireText(slot.mediaType, `slot ${slot.name || slot.allocationId}.mediaType`);
+      return [primary, ...mediaTypeFallbackLadder(primary, slot)];
+    }));
     for (const mediaType of mediaTypes) {
-      if (!new Set(["image", "video"]).has(mediaType)) throw new Error(`pool-first S12 has no core harvest adapter for media type ${mediaType}`);
-      const slots = linkedSlots.filter(slot => slot.mediaType === mediaType).sort((a, b) => cmp(a.name || a.allocationId, b.name || b.allocationId));
+      const outputMediaType = mediaType === "map" ? "image" : mediaType;
+      if (!new Set(["image", "video", "map", "model3d"]).has(mediaType)) throw new Error(`pool-first S12 has no core harvest adapter for media type ${mediaType}`);
+      const slots = linkedSlots.filter(slot => slot.mediaType === mediaType || mediaTypeFallbackLadder(slot.mediaType, slot).includes(mediaType))
+        .map(slot => ({...slot, mediaType}))
+        .sort((a, b) => cmp(a.name || a.allocationId, b.name || b.allocationId));
       const providers = providersFor({entity, mediaType, slots});
       if (!Array.isArray(providers) || providers.length === 0) throw new Error(`pool-first S12 has no preflight-authorized provider for ${entity.entityId}/${mediaType}`);
       const providerMap = new Map();
@@ -194,7 +201,8 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
             for (const query of sourceQueries(provider, slotForQueries, slotPass, queryJobsForSlot)) {
               const descriptor = {
                 entityId: entity.entityId,
-                mediaType,
+                mediaType: outputMediaType,
+                searchMediaType: mediaType,
                 providerId: provider.id,
                 passId: String(query.queryPass),
                 queryRole: query.queryRole,
@@ -207,6 +215,7 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
               const queryHash = hashCanonical({
                 entityId: descriptor.entityId,
                 mediaType: descriptor.mediaType,
+                searchMediaType: descriptor.searchMediaType,
                 providerId: descriptor.providerId,
                 passId: descriptor.passId,
                 queryRole: descriptor.queryRole,
@@ -397,6 +406,7 @@ function collectProviderPassMatrix(jobs, completed) {
       requestId: job.requestId,
       entityId: job.entityId,
       mediaType: job.mediaType,
+      searchMediaType: job.searchMediaType,
       queryHash: job.queryHash,
       queryRole: job.queryRole,
       originAllocationIds: [...job.originAllocationIds],
@@ -406,7 +416,7 @@ function collectProviderPassMatrix(jobs, completed) {
   return [...groups.values()].map(row => ({
     ...row,
     status: "complete",
-    requests: row.requests.sort((a, b) => cmp(a.entityId, b.entityId) || cmp(a.mediaType, b.mediaType) || cmp(a.queryHash, b.queryHash)),
+    requests: row.requests.sort((a, b) => cmp(a.entityId, b.entityId) || cmp(a.searchMediaType || a.mediaType, b.searchMediaType || b.mediaType) || cmp(a.queryHash, b.queryHash)),
     returnedCount: row.requests.reduce((sum, request) => sum + request.returnedCount, 0),
   })).sort((a, b) => cmp(a.providerId, b.providerId) || cmp(a.passId, b.passId));
 }
@@ -462,7 +472,7 @@ function mergeCandidateRecords(jobs, completed, plan, slotByAllocation) {
       if (!entity) throw new Error(`candidate ${id} references unknown coverage entity ${entityId}`);
       for (const allocationId of entity.allocationIds) {
         for (const slot of slotByAllocation.get(allocationId) || []) {
-          if (slot.mediaType !== mediaType || !Number.isFinite(Number(slot.rung))) continue;
+          if ((slot.mediaType !== mediaType && !mediaTypeFallbackLadder(slot.mediaType, slot).includes(mediaType)) || !Number.isFinite(Number(slot.rung))) continue;
           const relevantLineage = lineage.filter(row => row.entityId === entityId && row.mediaType === mediaType);
           aliases.push({
             allocationId,
@@ -569,9 +579,10 @@ function assembleBatch({plan, jobs, completed, producerAgent, producerRunId, pla
   for (const item of sourceItems.sort((a, b) => cmp(a.name, b.name))) {
     const aliases = allCandidates.filter(candidate => candidate.allocationAliases.some(alias => alias.allocationId === item.allocationId));
     const entityIds = plan.coverageEntities.filter(entity => entity.allocationIds.includes(item.allocationId)).map(entity => entity.entityId);
-    const itemJobs = jobs.filter(job => entityIds.includes(job.entityId) && job.mediaType === item.mediaType);
+    const fallbackTypes = mediaTypeFallbackLadder(item.mediaType, item);
+    const itemJobs = jobs.filter(job => entityIds.includes(job.entityId) && (job.mediaType === item.mediaType || fallbackTypes.includes(job.searchMediaType) || fallbackTypes.includes(job.mediaType)));
     const expectedProviders = uniqueSorted(itemJobs.map(job => job.providerId));
-    const candidates = aliases.filter(candidate => candidate.mediaType === item.mediaType).map(candidate => ({...candidate})).sort((a, b) => cmp(a.id, b.id));
+    const candidates = aliases.filter(candidate => candidate.mediaType === item.mediaType || fallbackTypes.includes(candidate.mediaType)).map(candidate => ({...candidate})).sort((a, b) => cmp(a.id, b.id));
     const queries = uniqueSorted(itemJobs.map(job => job.query));
     items[item.name] = {
       episode: plan.episode,

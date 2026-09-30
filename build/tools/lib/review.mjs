@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { effectiveActionRequirement } from "./action_intent.mjs";
 import { resolveYoutubeChannelPolicy } from "./sot_plan.mjs";
+import { deriveVisualRole } from "./media_role_policy.mjs";
 
 /** Resolve reviewer-facing semantic vocabulary from the active domain strategy. */
 export function resolveReviewVocabulary(root = process.cwd()) {
@@ -98,19 +99,8 @@ export const REVIEW_FLOORS = Object.freeze(loadReviewPolicy());
 export function beatVisualRole(requirements = {}) {
   const authored = String(requirements.visualRole || "").trim().toLowerCase();
   if (["evidence", "narrative-broll", "designed"].includes(authored)) return authored;
-  const terminalTreatment = String(requirements.treatmentId || requirements.desiredTreatment || requirements.treatmentHint || "").trim().toLowerCase();
-  if (requirements.outcome === "designed-selected" || requirements.tier === "designed-scene" || requirements.productionClass === "designed-takeover" ||
-      ["callout", "chart", "stat-callout", "comparison", "diagram", "map-locator", "map-route", "map-choropleth", "globe-corridor"].includes(terminalTreatment)) return "designed";
-  const designText = [requirements.visualIntent, requirements.treatmentHints, requirements.treatmentRationale, requirements.storyboardIntent].flat().join(" ").toLowerCase();
-  if (/\b(?:motion graphic|animat(?:e|ed|ion)|designed (?:scene|card|treatment)|(?:stat(?:istic)?|date|fact) callout|evidence card|comparison(?: graphic| panel| split)?|split screen|side[- ]by[- ]side|before[- ]and[- ]after|cross[- ]section|timeline|elevation ruler|waterline ruler|overlay|diagram|map(?:-locator|-route|-choropleth)?|chart|data card)\b/.test(designText)) return "designed";
-  if (requirements.actionIsEvidence === true || requirements.actionRequirement?.actionIsEvidence === true || requirements.actionRequirement?.evidenceRole === "action") return "evidence";
-  if (requirements.evidenceBearing === true || ["source-document", "product-proof", "evidence-card"].includes(String(requirements.productionClass || "").toLowerCase()) || requirements.mediaType === "document") return "evidence";
-  // evidence-card is often a fallback treatment attached to a source-document allocation;
-  // it does not erase that beat's evidence requirement. An explicit storyboard card request was
-  // already recognized above through visualIntent/treatmentHints.
-  if (terminalTreatment === "evidence-card" || requirements.tier === "evidence-card") return "designed";
-  if (requirements.evidenceBearing === false || requirements.productionClass || requirements.treatmentId) return "narrative-broll";
-  return null;
+  if (requirements.outcome === "designed-selected" || requirements.tier === "designed-scene" || requirements.productionClass === "designed-takeover") return "designed";
+  return deriveVisualRole(requirements);
 }
 
 function acceptanceFloor(requirements = {}, tolerant = false) {
@@ -297,7 +287,25 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   if (String(selection.verifiedContent || "").trim().length < 20) errors.push("verifiedContent must describe what is actually visible/audible");
   const show=Array.isArray(requirements.mustShow)?requirements.mustShow:[],avoid=Array.isArray(requirements.mustAvoid)?requirements.mustAvoid:[];
   if(show.length){const evidence=selection.mustShowEvidence;if(!Array.isArray(evidence)||evidence.length!==show.length)errors.push("mustShowEvidence must cover every required visual fact exactly once");else for(const requirement of show){const row=evidence.find(entry=>entry?.requirement===requirement);if(!row||String(row.evidence||"").trim().length<12)errors.push(`mustShowEvidence missing substantive proof for: ${requirement}`);}}
-  if(avoid.length){const evidence=selection.mustAvoidEvidence;if(!Array.isArray(evidence)||evidence.length!==avoid.length)errors.push("mustAvoidEvidence must verify every forbidden visual exactly once");else for(const exclusion of avoid){const row=evidence.find(entry=>entry?.exclusion===exclusion);if(!row||row.verifiedAbsent!==true||String(row.evidence||"").trim().length<12)errors.push(`mustAvoidEvidence missing verified absence for: ${exclusion}`);}}
+  const avoidEvidence = selection.mustAvoidEvidence;
+  const supersededSoft = new Set(role === "narrative-broll" && Array.isArray(requirements.softMustAvoid) ? requirements.softMustAvoid : []);
+  if (avoid.length || Array.isArray(avoidEvidence)) {
+    if (!Array.isArray(avoidEvidence)) {
+      if (avoid.length) errors.push("mustAvoidEvidence must verify every forbidden visual exactly once");
+    } else {
+      const hardEvidence = avoidEvidence.filter(entry => !supersededSoft.has(String(entry?.exclusion || "")));
+      const legacySoftEvidence = avoidEvidence.filter(entry => supersededSoft.has(String(entry?.exclusion || "")));
+      const unexpected = avoidEvidence.filter(entry => !avoid.includes(String(entry?.exclusion || "")) && !supersededSoft.has(String(entry?.exclusion || "")));
+      const softNames = legacySoftEvidence.map(entry => String(entry?.exclusion || ""));
+      if (hardEvidence.length !== avoid.length || unexpected.length || new Set(softNames).size !== softNames.length)
+        errors.push("mustAvoidEvidence must verify every forbidden visual exactly once");
+      else for (const exclusion of avoid) {
+        const row = hardEvidence.find(entry => entry?.exclusion === exclusion);
+        if (!row || row.verifiedAbsent !== true || String(row.evidence || "").trim().length < 12)
+          errors.push(`mustAvoidEvidence missing verified absence for: ${exclusion}`);
+      }
+    }
+  }
   // The resolution floor is checked here, not only after download, so an undersized pick is refused
   // by history:review and history:apply from the same evidence the reviewer saw. See the
   // requiredImageMinWidth header for why it was invisible to every selecting stage before.

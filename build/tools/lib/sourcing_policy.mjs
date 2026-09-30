@@ -172,8 +172,33 @@ const MEDIA_TYPE_FALLBACK_LADDER = Object.freeze({
   logo: ["image"],
   "brand-logo": ["image"],
 });
-export function mediaTypeFallbackLadder(mediaType) {
-  return MEDIA_TYPE_FALLBACK_LADDER[mediaType] || [];
+const MAP_INTENT = /\b(?:map|mapped|mapping|route|routes|journey|voyage|crossing|coast|coastal|harbour|harbor|port|ocean|sea|river|island|region|territory|border|location|geograph\w*|latitude|longitude|coordinates)\b/i;
+const MODEL3D_INTENT = /\b(?:ship|vessel|boat|wreck|hull|engine|machine|aircraft|vehicle|building|structure|bridge|artifact|artefact|object|device|instrument|locomotive|submarine|monument|architecture)\b/i;
+
+function contentMatchedFallbackTypes(item = {}) {
+  const text = [item.name, item.narrativeContext, item.visualIntent, item.intendedUse, item.description,
+    ...(Array.isArray(item.mustShow) ? item.mustShow : []), ...(Array.isArray(item.visualTags) ? item.visualTags : [])].map(String).join(" ");
+  return [...(MAP_INTENT.test(text) ? ["map"] : []), ...(MODEL3D_INTENT.test(text) ? ["model3d"] : [])];
+}
+
+export function mediaTypeFallbackLadder(mediaType, item = {}) {
+  return [...new Set([...(MEDIA_TYPE_FALLBACK_LADDER[mediaType] || []), ...contentMatchedFallbackTypes(item)])];
+}
+
+/** Map-provider adapters may return a distinct `map` visual class. It is reviewed as an image;
+ * the queryPass still records that the map endpoint was exercised during widening. */
+export function normalizeFallbackCandidate(candidate = {}, fallbackMediaType = "") {
+  return fallbackMediaType === "map" && candidate.mediaType === "map"
+    ? {...candidate, mediaType: "image"}
+    : candidate;
+}
+
+/** Return alternate-media-type widening providers, including a provider already queried at the
+ * primary type when it supports both. Its alternate endpoint is a distinct acquisition attempt. */
+export function fallbackProviderEntries(item = {}, resolveRelevantProviders) {
+  if (typeof resolveRelevantProviders !== "function") throw new TypeError("fallbackProviderEntries requires the caller's authorized provider resolver");
+  return mediaTypeFallbackLadder(item.mediaType, item).flatMap(fallbackMediaType =>
+    resolveRelevantProviders({...item, mediaType: fallbackMediaType}).map(provider => ({provider, fallbackMediaType})));
 }
 
 // Exact-domain logo routes normally yield one current identity from each of the two configured

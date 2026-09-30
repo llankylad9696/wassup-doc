@@ -16,6 +16,7 @@ import { buildSectionBoundaries, sectionAtTime } from "./lib/section_boundaries.
 import {evidenceSourcesForBeat, loadEpisodeResearchLedger} from "./lib/media_plan_evidence.mjs";
 import {withWatermarkMustAvoid} from "./lib/media_enhance.mjs";
 import {beatVisualRole} from "./lib/review.mjs";
+import {evidenceMediaType} from "./lib/media_role_policy.mjs";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -124,9 +125,6 @@ for (let sectionIndex = 0; sectionIndex < topics.length; sectionIndex += 1) {
   }
 }
 
-const EVIDENCE_CUES = /(?:\baccording to\b|\breport(?:ed|s)?\b|\bstud(?:y|ies)\b|\bresearch\b|\bdata\b|\bfiling\b|\bcourt\b|\blaw\b|\bregulat(?:ion|or|ory)\b|\bofficial record\b|\bsource document\b|\bstatistics?\b|\b\d+(?:\.\d+)?\s?%\b|[$€£]\s?\d)/iu;
-const EVIDENCE_ANCHORS = /(?:document|report|record|filing|study|journal|newspaper|article|archive|map|chart|graph|table|screenshot|source|citation|court|regulator|official)/iu;
-
 function firstApplicableTier(mediaType, preferred) {
   const applicable = applicableTiersFor(mediaType, registry);
   for (const tier of preferred) if (applicable.includes(tier) || registryOrder.includes(tier)) return tier;
@@ -137,7 +135,7 @@ function classify(shot, cue) {
   const subject = compact(shot.topic.subject);
   const beat = scriptBeats.get(shot.topic.section) || {};
   const intent = creativeIntents.get(shot.topic.scriptBeatId || shot.topic.section) || {};
-  const authoredRole = beatVisualRole({...beat, ...intent, visualIntent: intent.visualIntent || beat.visualIntent});
+  const authoredRole = beatVisualRole({...beat, ...intent, narration: beat.narration, visualIntent: intent.visualIntent || beat.visualIntent, storyboardIntent: beat.visualIntent});
   if (authoredRole === "designed") return {
     mediaType:"image",
     productionClass:"designed-takeover",
@@ -145,14 +143,13 @@ function classify(shot, cue) {
     actionRequirement:actionRequirementFor("image", cue, subject),
   };
   const action = actionRequirementFor("video", cue, subject);
-  const evidenceText = cue;
-  const claimIds = scriptBeats.get(shot.topic.section)?.claimIds;
-  if (Array.isArray(claimIds) && claimIds.length || EVIDENCE_CUES.test(evidenceText) || EVIDENCE_ANCHORS.test(evidenceText)) {
+  if (authoredRole === "evidence") {
+    const mediaType = evidenceMediaType({...beat, ...intent, storyboardIntent: beat.visualIntent});
     return {
-      mediaType:"document",
-      productionClass:"source-document",
-      tier:firstApplicableTier("document", ["historical-api", "open-media-api", "stock-api"]),
-      actionRequirement:actionRequirementFor("document", cue, subject),
+      mediaType,
+      productionClass:mediaType === "document" ? "source-document" : "source-visual-evidence",
+      tier:firstApplicableTier(mediaType, ["historical-api", "open-media-api", "stock-api"]),
+      actionRequirement:actionRequirementFor(mediaType, cue, subject),
     };
   }
   if (action.mode === "required") {
@@ -212,16 +209,17 @@ function standardPasses(topic, cue, mediaType, q = querySeed(topic, cue)) {
   ].map(pass => ({...pass, queries: pass.queries.length >= 2 ? pass.queries.slice(0, 4) : [...pass.queries, `${q.subject} ${pass.role.replaceAll("-", " ")}`]}));
 }
 
-function documentaryPasses(topic, cue, q = querySeed(topic, cue)) {
+function documentaryPasses(topic, cue, q = querySeed(topic, cue), mediaType = "document") {
   const region = compact(strategy.profile.audience?.region || "relevant jurisdiction");
+  const artifact = mediaType === "video" ? "archival public-domain footage" : mediaType === "image" ? "archival public-domain photograph" : "primary source document";
   return [
-    {pass:1, role:"literal-subject", rationale:"Search the exact evidence subject before using any substitute.", queries:[`${q.literalSubject || q.subject} source document`, `${q.literalSubject || q.subject} official record`]},
+    {pass:1, role:"literal-subject", rationale:"Search the exact evidence subject before using any substitute.", queries:[`${q.literalSubject || q.subject} ${artifact}`, `${q.literalSubject || q.subject} official source`]},
     {pass:2, role:"named-entity", rationale:"Search the named entity or institution for attributable records.", queries:[`${q.subject} official`, `${q.subject} filing record`]},
-    {pass:3, role:"date-era", rationale:"Prefer evidence whose date/era matches the narration rather than silently presenting stale material as current.", queries:[`${q.subject} current record`, `${q.subject} historical record ${q.moment}`]},
-    {pass:4, role:"location", rationale:"Constrain evidence to the geography or jurisdiction relevant to the channel and beat when possible.", queries:[`${q.subject} ${region}`, `${q.context} ${region} record`]},
-    {pass:5, role:"primary-source-artifact", rationale:"Prefer a legible primary artifact directly supporting the narrated statement.", queries:[`${q.subject} primary source`, `${q.subject} report document`]},
+    {pass:3, role:"date-era", rationale:"Prefer evidence whose date/era matches the narration rather than silently presenting stale material as current.", queries:[`${q.subject} dated ${artifact}`, `${q.subject} historical record ${q.moment}`]},
+    {pass:4, role:"location", rationale:"Constrain evidence to the geography or jurisdiction relevant to the channel and beat when possible.", queries:[`${q.subject} ${region}`, `${q.context} ${region} archival source`]},
+    {pass:5, role:"primary-source-artifact", rationale:"Prefer a legible primary artifact directly supporting the narrated statement.", queries:[`${q.subject} primary source`, `${q.subject} official ${artifact}`]},
     {pass:6, role:"archival-audiovisual", rationale:"Check attributable archival audiovisual/photographic records before generic context.", queries:[`${q.subject} archival photograph`, `${q.subject} archival footage`]},
-    {pass:7, role:"contextual-substitute", rationale:"Only after evidence-first passes are exhausted, use a truthful artifact explaining the same mechanism without claiming it is the named event/entity.", queries:[`${q.context} explanatory document`, `${q.context} archival diagram`]},
+    {pass:7, role:"contextual-substitute", rationale:"Only after evidence-first passes are exhausted, use a truthful artifact explaining the same mechanism without claiming it is the named event/entity.", queries:[`${q.context} explanatory source`, `${q.context} archival diagram`]},
   ];
 }
 
@@ -244,7 +242,8 @@ for (const shot of shots) {
   const beatId = `${sectionStem}_shot${String(shot.localIndex + 1).padStart(3, "0")}`;
   const allocationId = `${beatId}-primary`;
   const query = querySeed(shot.topic, cue);
-  const searchPasses = cls.productionClass === "designed-takeover" ? [] : cls.mediaType === "document" ? documentaryPasses(shot.topic, cue, query) : standardPasses(shot.topic, cue, cls.mediaType, query);
+  const visualRole = beatVisualRole({...beat, ...intent, narration: beat.narration, visualIntent: intent.visualIntent || beat.visualIntent, storyboardIntent: beat.visualIntent}) || "narrative-broll";
+  const searchPasses = cls.productionClass === "designed-takeover" ? [] : visualRole === "evidence" ? documentaryPasses(shot.topic, cue, query, cls.mediaType) : standardPasses(shot.topic, cue, cls.mediaType, query);
   const evidenceSources = evidenceSourcesFor(shot.topic);
   const actionIsEvidence = scriptBeats.get(shot.topic.section)?.actionIsEvidence === true || shot.topic.actionIsEvidence === true;
   const evidenceCard = cls.productionClass === "designed-takeover" ? {eligible:false,reason:"designed-registry-role"} : evidenceCardEligibility({
@@ -252,7 +251,7 @@ for (const shot of shots) {
     evidenceClassVocabulary: strategy.evidenceClassVocabulary,
     mediaType: cls.mediaType,
     productionClass: cls.productionClass,
-    evidenceBearing: cls.productionClass === "source-document" || cls.productionClass === "product-proof" || cls.mediaType === "document",
+    evidenceBearing: authoredRole === "evidence",
     actionRequirement: cls.actionRequirement,
     actionIsEvidence,
     evidenceSources,
@@ -280,9 +279,6 @@ for (const shot of shots) {
     : [`truthful ${category} context plausibly related to ${subject} and the narration's era and mood`, `contextual media that does not claim to depict a named person, place, event, or document`, framing];
   const treatmentId = evidenceCard.eligible ? "evidence-card" : cls.mediaType === "video" ? "video" : cls.productionClass === "designed-takeover" ? "designed-scene" : "still-motion";
   const treatmentAssetClass = treatmentId === "designed-scene" ? "designed-html" : cls.mediaType;
-  const visualRole = cls.productionClass === "designed-takeover" ? "designed"
-    : cls.productionClass === "source-document" || cls.productionClass === "product-proof" || cls.mediaType === "document" ? "evidence"
-      : "narrative-broll";
   const effectiveFallbackLadder = fallbackLadder;
   const base = {
     beatId,
@@ -291,29 +287,30 @@ for (const shot of shots) {
     lane: "visual-primary",
     productionClass: cls.productionClass,
     visualRole,
+    visualRoleSource: "calibrated-s06",
     treatmentId,
     treatmentParams: Object.freeze({}),
     assetClass: treatmentAssetClass,
     rightsPolicyId: treatmentId === "evidence-card" ? "project-designed-sourced-claim" : treatmentId === "designed-scene" ? "project-designed" : treatmentId === "video" ? "reviewed-video" : "reviewed-media",
     qaProfileId: treatmentId === "evidence-card" ? "evidence-card-v1" : treatmentId === "designed-scene" ? "designed-scene-v1" : treatmentId === "video" ? "video-v1" : "still-motion-v1",
     treatmentRationale: `Resolved from production class ${cls.productionClass} and media type ${cls.mediaType} by the active treatment registry.`,
-    sourcingProfile: cls.mediaType === "document" ? "documentary-evidence-first" : "contextual-default",
+    sourcingProfile: visualRole === "evidence" ? "documentary-evidence-first" : "contextual-default",
     timelineStartSec: shot.start,
     timelineEndSec: shot.end,
     evidenceClaimIds: [...new Set((scriptBeats.get(shot.topic.section)?.claimIds || []).map(String))],
     fallbackLadder: effectiveFallbackLadder,
     excludedTierRationales,
-    evidenceBearing: evidenceCard.eligible || cls.productionClass === "source-document" || cls.productionClass === "product-proof" || cls.mediaType === "document",
+    evidenceBearing: evidenceCard.eligible || visualRole === "evidence",
     evidenceSources,
     evidenceCardEligibility: { eligible: evidenceCard.eligible, reason: evidenceCard.reason, typedError: evidenceCard.typedError || null, actionIsEvidence },
     ...(evidenceCard.reason === "no-source-record" ? { planningError: { code: "S09_EVIDENCE_SOURCE_MISSING", beatId, message: "evidence-bearing beat has no cited source record with non-empty claim text" } } : {}),
     intendedUse: `A ${cls.productionClass} visual supporting this exact narration window: ${cue || subject}.`,
     narrativeContext: `At ${shot.start.toFixed(1)}-${shot.end.toFixed(1)} seconds the narrator says "${cue || subject}". The edit must advance the current episode claim with concrete, truthful media selected under domain strategy ${strategy.id}.`,
-    visualIntent: cls.productionClass === "designed-takeover"
-      ? intent.visualIntent || beat.visualIntent || `Use a registry-built diagram or callout from the cited episode facts about ${subject}.`
-      : cls.mediaType === "document"
-      ? `Show inspectable, correctly attributed evidence for ${subject}; do not substitute a merely thematic image for a factual proof beat.`
-      : `Show concrete media plausibly connected to ${subject} and this narration moment while preserving editorial clarity.`,
+    visualIntent: intent.visualIntent || beat.visualIntent || (cls.productionClass === "designed-takeover"
+      ? `Use a registry-built diagram or callout from the cited episode facts about ${subject}.`
+      : visualRole === "evidence"
+        ? `Show the exact requested source, person, event, or place as evidence for ${subject}.`
+        : `Show concrete contextual media plausibly connected to ${subject} and this narration moment.`),
     mustShow,
     mustAvoid: withWatermarkMustAvoid([
       "an unrelated subject presented as if it were the named or thematic subject",

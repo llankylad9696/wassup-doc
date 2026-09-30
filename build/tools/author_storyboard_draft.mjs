@@ -48,6 +48,7 @@ import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
 import { chooseAdaptiveTransition } from "./lib/adaptive_contract.mjs";
 import { validateImageTreatmentBinding } from "./lib/image_treatment.mjs";
+import {validateReviewedStillAsset} from "./lib/reviewed_still_asset.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -75,6 +76,9 @@ const adaptiveContract = loadCreativeContract(ROOT).adaptiveContract;
 
 const treatmentRegistryPath = path.resolve(ROOT, "build", "config", "treatment_registry.json");
 const treatmentRegistry = fs.existsSync(treatmentRegistryPath) ? readJson(treatmentRegistryPath) : null;
+const catalogIndexPath = path.resolve(ROOT, "build", "runtime", "maintenance", "hyperframes_catalog_index.json");
+const catalogIndex = fs.existsSync(catalogIndexPath) ? readJson(catalogIndexPath) : null;
+const mediaReviewPolicy = readJson(path.resolve(ROOT, "build", "config", "media_review_policy.json"));
 let treatmentStrategy = null;
 const plannerStrategy = () => treatmentStrategy || (treatmentStrategy = resolveDomainStrategy(ROOT));
 
@@ -168,10 +172,19 @@ async function applyPlannedTreatment(media, item, allocation, manifestEntry) {
       input = { ...input, geodataBinding: null, geodata: null, tileBundle: null };
     }
   }
+  const boundCatalogItem = input.catalogItem || input.treatmentParams?.catalogItem || input.assignment?.catalogItem;
+  const catalogBindings = input.catalogBindings || input.assignment?.catalogBindings || (boundCatalogItem?.id ? {[boundCatalogItem.id]: {tier: boundCatalogItem.tier, version: boundCatalogItem.version, fixtureStatus: boundCatalogItem.fixtureStatus, installedFiles: boundCatalogItem.installedFiles, slotContract: {slots: boundCatalogItem.slots}, fixtureCacheKey: boundCatalogItem.fixtureCacheKey, brandTokens: boundCatalogItem.brandTokens}} : {});
   const result = planTreatment(input, {
     registry: treatmentRegistry,
     strategy: plannerStrategy(),
     look: plannerStrategy().lookProfile || style,
+    catalogIndex,
+    catalogBindings,
+    engineWideFillPriority: true,
+    fillFallbackOnly: true,
+    noConsecutiveSameTreatment: true,
+    noveltyRotation: true,
+    maxConsecutiveHeavy: mediaReviewPolicy.visualFillPriority?.maxConsecutiveHeavy ?? 2,
     history: plannerHistory.map(row => ({
       treatmentId: row.media?.treatmentId,
       timelineStartSec: row.timelineStartSec,
@@ -179,6 +192,7 @@ async function applyPlannedTreatment(media, item, allocation, manifestEntry) {
   });
   if (!result.selected) {
     media.treatmentLadder = result.treatmentLadder;
+    media.catalogTreatmentCandidates = result.catalogCandidates || [];
     plannerHistory.push({ media, timelineStartSec: allocation?.timelineStartSec });
     return result;
   }
@@ -193,6 +207,8 @@ async function applyPlannedTreatment(media, item, allocation, manifestEntry) {
   media.treatmentParams = structuredClone(result.treatmentParams || {});
   media.treatmentRationale = result.rationale;
   media.treatmentLadder = result.treatmentLadder;
+  media.catalogTreatmentCandidates = result.catalogCandidates || [];
+  if (result.treatmentParams?.catalogItem) media.catalogItem = structuredClone(result.treatmentParams.catalogItem);
   plannerHistory.push({ media, timelineStartSec: allocation?.timelineStartSec });
   return result;
 }
@@ -344,6 +360,11 @@ for (const [index, allocation] of allocations.entries()) {
   if (isDesigned) {
     media.sourceType = isEvidenceCard ? "evidence-card" : "designed-scene";
     media.designRationale = item?.designNote || rationale;
+    if (!isEvidenceCard && item?.visualBaseAsset) {
+      const errors = validateReviewedStillAsset({root: ROOT, asset: item.visualBaseAsset});
+      if (errors.length) throw new Error(`author_storyboard_draft: allocation ${allocation.allocationId} has an invalid reviewed photo base: ${errors.join("; ")}`);
+      media.visualBaseAsset = structuredClone(item.visualBaseAsset);
+    }
     if (isEvidenceCard) {
       const spec = allocation.evidenceCardSpec || item?.evidenceCardSpec;
       if (!spec?.claimText || !spec?.source?.name) throw new Error(`storyboard draft: evidence-card ${allocation.allocationId} lacks its hash-bound claim/source spec`);

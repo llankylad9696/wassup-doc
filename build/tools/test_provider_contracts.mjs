@@ -234,8 +234,8 @@ export async function testProviderProbeDeadlineRegression(root = process.cwd()) 
     "media provider preflight lost its bounded per-probe deadline policy or LOC exception");
   assert(preflightSource.includes("coverageMode:\"current-batch\"") && preflightSource.includes("coveredByCurrentBatch:true") && preflightSource.includes("computeBatchHash") && preflightSource.includes("priorCandidates.batchHash===computeBatchHash(priorCandidates)"),
     "exact current-batch preflight must validate the immutable candidate batch before skipping probes");
-  assert(/mediaRegistry\.providers\.filter\(p=>p\.enabled===true&&p\.required===true\)/.test(preflightSource) && /registry\.providers\.filter\(p=>p\.enabled===false&&p\.status\)/.test(preflightSource),
-    "disabled providers, including informational AI33, must remain excluded from required probes");
+  assert(/mediaRegistry\.providers\.filter\(p=>p\.enabled===true&&\(p\.required===true\|\|wideningProviderIds\.has\(p\.id\)\)\)/.test(preflightSource) && /registry\.providers\.filter\(p=>p\.enabled===false&&p\.status\)/.test(preflightSource),
+    "disabled providers remain excluded while content-matched optional widening routes may be health-probed");
   assert(preflightSource.includes("const acquisitionRefresh=process.argv.includes(\"--acquisition-refresh\")") && preflightSource.includes("coverageBasis:acquisitionRefresh?\"live-providers-only\""),
     "S12 widening must force live-only coverage instead of reusing the semantically exhausted batch");
   const fetchSource = readFileSync(path.join(root, "build", "tools", "fetch_history_media.mjs"), "utf8");

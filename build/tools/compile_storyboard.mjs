@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import {pathToFileURL} from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson, renameWithRetry} from "./lib/files.mjs";
+import {validateReviewedStillAsset} from "./lib/reviewed_still_asset.mjs";
 verifyGateIntegrity("compile_storyboard.mjs");
 const ROOT=process.cwd(),SB=path.join(ROOT,"build","storyboard"),FINAL=path.join(SB,"final.json"),LOCK=path.join(ROOT,"build","storyboard_lock.json"),OUT=path.join(ROOT,"build","storyboard_compiled.json"),DATA=path.join(ROOT,"build","data.mjs");
 const die=m=>{console.error(`compile_storyboard: ${m}`);process.exit(1);};
@@ -31,7 +32,11 @@ for(const [beatOrder,beat] of (final.beats||[]).entries()){
   const rows=[beat.media,...(beat.segments||[]).map(segment=>segment.media)].filter(Boolean);
   for(const [mediaOrder,media] of rows.entries()){
     if(media.file)mediaRows.push({beatOrder,mediaOrder,beatId:beat.id,allocationId:media.allocationId,file:norm(media.file),mediaType:media.mediaType,timelineStartSec:media.timelineStartSec,timelineEndSec:media.timelineEndSec,clipIn:media.clipIn??null,clipOut:media.clipOut??null,motionTreatment:media.motionTreatment||null,treatmentId:media.treatmentId??null,treatmentParams:media.treatmentParams&&typeof media.treatmentParams==="object"&&!Array.isArray(media.treatmentParams)?structuredClone(media.treatmentParams):{},treatmentParamsHash:media.treatmentParamsHash??null,assetClass:media.assetClass??media.mediaType??null,rightsPolicyId:media.rightsPolicyId??null,qaProfileId:media.qaProfileId??null,treatmentRationale:media.treatmentRationale??null,...(media.treatmentLadder!==undefined?{treatmentLadder:structuredClone(media.treatmentLadder)}:{}),...(media.precompute!==undefined?{precompute:structuredClone(media.precompute)}:{})});
-    else if((media.mediaType==="designed"&&media.sourceType==="designed-scene")||(media.mediaType==="evidence-card"&&media.sourceType==="evidence-card"))nativeRows.push({beatOrder,mediaOrder,beatId:beat.id,allocationId:media.allocationId,mediaType:media.mediaType,sourceType:media.sourceType,timelineStartSec:media.timelineStartSec,timelineEndSec:media.timelineEndSec});
+    else if((media.mediaType==="designed"&&media.sourceType==="designed-scene")||(media.mediaType==="evidence-card"&&media.sourceType==="evidence-card")){
+      if(media.visualBaseAsset){const errors=validateReviewedStillAsset({root:ROOT,asset:media.visualBaseAsset});if(errors.length)die(`beat ${beat.id||beatOrder} has an invalid reviewed visual base: ${errors.join("; ")}`);}
+      const evidenceStill=media.evidenceCardSpec?.optionalAssets?.still||null;
+      nativeRows.push({beatOrder,mediaOrder,beatId:beat.id,allocationId:media.allocationId,mediaType:media.mediaType,sourceType:media.sourceType,timelineStartSec:media.timelineStartSec,timelineEndSec:media.timelineEndSec,visualBaseAsset:media.visualBaseAsset||evidenceStill});
+    }
     else die(`beat ${beat.id||beatOrder} media[${mediaOrder}] has no file and is not a declared native designed/evidence scene`);
   }
 }

@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 import {validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
+import {loadScriptBeatIndex, reviewRequirementsForBeat} from "./lib/media_role_policy.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
 import {model3dReviewArtifact} from "./lib/model3d_asset_class.mjs";
 import {recipeAwareHashStatus} from "./lib/disk_budget.mjs";
@@ -23,6 +24,14 @@ const substantive = (input, length) => typeof input === "string" && input.trim()
 verifyGateIntegrity("verify_media_review.mjs");
 for (const file of [CANDIDATES, SELECTIONS]) if (!fs.existsSync(file)) throw new Error(`review input missing: ${path.relative(ROOT, file)}`);
 const sheet = read(CANDIDATES), selectionDoc = read(SELECTIONS);
+const activePlan = read(path.join(ROOT, "build", "media_plan.json"));
+const planItemByName = new Map((activePlan?.items || []).map(item => [item.name, item]));
+const s06BeatById = loadScriptBeatIndex(ROOT, sheet.episode);
+for (const [name, record] of Object.entries(sheet.items || {})) {
+  const planned = planItemByName.get(name) || {};
+  const scriptBeatId = String(record.scriptBeatId || planned.scriptBeatId || "");
+  sheet.items[name] = reviewRequirementsForBeat({...planned, ...record, scriptBeatId}, s06BeatById.get(scriptBeatId) || {});
+}
 const runId = String(process.env.STAGE_RUN_ID || ""), agent = String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase();
 if (!runId || !sheet.producerRunId || runId === sheet.producerRunId) throw new Error("independent review must run in a new machine-issued stage, separate from candidate generation");
 if (selectionDoc.batchHash !== sheet.batchHash || selectionDoc.reviewerRole !== "independent-media-critic" || !selectionDoc.items) throw new Error("selections must bind to the current batch and declare independent-media-critic");

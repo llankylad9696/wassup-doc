@@ -462,6 +462,36 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(terminalRepairEligibility(legacyArtifactTerminalJob,targetedAuthority,{root:fixtureRoot}).reason,"bounded S15 targeted source-refresh artifact follow-up","artifact follow-up derives its batch from the immutable refresh receipt when the child failure predates batch propagation");
   fs.rmSync(fixtureRoot, {recursive:true, force:true});
 }
+{
+  const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "s15-archive-evidence-widening-"));
+  const writeFixture = (relative, value) => { const file = path.join(fixtureRoot, relative); fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value, null, 2)); };
+  const batchHash = "f".repeat(64), episode = "EP742", beatId = "b_archive_evidence";
+  const names = ["archive-shot-1", "archive-shot-2", "archive-shot-3", "archive-shot-4"];
+  const items = Object.fromEntries(names.map(name => [name, {episode, beatId:name, allocationId:name, mediaType:"image", candidates:[{id:`old:${name}`,provider:"nara"}]}]));
+  items["context-shot"] = {episode, beatId:"context-shot", allocationId:"context-shot", mediaType:"image", candidates:[]};
+  writeFixture("assets/history/_review/candidates.json", {schemaVersion:2,episode,batchHash,items});
+  writeFixture("assets/history/_review/shortlist_gaps.json", {schemaVersion:1,episode,batchHash,gaps:[...names,"context-shot"].map(name=>({name,classification:"semantic_exhausted",reason:"current reviewed pool did not clear the role floor"}))});
+  writeFixture("build/config/provider_registry.json", readAt(process.cwd(), "build/config/provider_registry.json"));
+  writeFixture("build/media_plan.json", {episode,items:[...names.map(name=>({name,beatId:name,scriptBeatId:beatId,outcome:"selected",mediaType:"image"})),{name:"context-shot",beatId:"context-shot",scriptBeatId:"b_context",outcome:"selected",mediaType:"image"}]});
+  writeFixture("scripts/EP742/beats.json", {episode,beats:[
+    {id:beatId,narration:"An August nineteen thirty one photograph shows men looking for work at the Hoover Dam site.",visualIntent:"NPS job-seeker photograph and sourced hiring record with names and dates.",anchors:{orgs:["National Park Service"],people:["job seekers"],places:["Hoover Dam"],dates:["1931"],objects:[],actions:["seeking work"]}},
+    {id:"b_context",narration:"For the thousands who got hired, the job meant hard labour.",visualIntent:"Show construction labour as mood and process.",anchors:{orgs:[],people:[],places:[],dates:[],objects:[],actions:["construction labour"]}},
+  ]});
+  const failure = {stage:"S15",classification:"nonretryable",message:"media:review:resolve-gaps-terminal exit: exit 1",recordedAt:"2026-08-20T00:00:00.000Z"};
+  const job = {episode,state:{status:"failed-nonretryable",lastProgressStage:"S14",failure,qualityGapRecovery:{batchHash,coverageIncomplete:true,coverageRecovery:{attempts:1,maxAttempts:1,gaps:[...names,"context-shot"]},terminalMissRecovery:{status:"failed"}}}};
+  const widening = targetedSourceRefreshEligibility({root:fixtureRoot,job});
+  assert.deepEqual(widening?.names,names,"a parked terminal S15 retry widens only exact public-archive evidence allocations");
+  assert.equal(widening?.wideningKind,"public-domain-archive-evidence");
+  assert.equal(widening?.rows.length,names.length*4,"each widened allocation gets the bounded first archive provider rung");
+  assert(widening.rows.every(row=>row.queryPass===6&&row.query.includes("Hoover Dam")&&row.priorCandidateIds.length===1));
+  assert.deepEqual([...new Set(widening.rows.map(row=>row.provider))],["nara","loc","wikimedia","internet-archive"]);
+  const authority={ok:true,commit:"archive-widening-contract",pinnedAt:Date.parse("2026-08-21T00:00:00.000Z"),pinnedBy:"agent",authority:"delegated-by-user",delegationId:"build-delegation-test",recoveryCapabilities:["production-recovery"]};
+  const repair=terminalRepairEligibility(job,authority,{root:fixtureRoot});
+  assert.equal(repair.reason,"bounded S15 targeted source refresh","terminal recovery selects the scoped archive widening before cards");
+  assert.equal(repair.targetedSourceRefresh.rows.length,16);
+  assert.equal(targetedSourceRefreshEligibility({root:fixtureRoot,job:{...job,state:{...job.state,qualityGapRecovery:{...job.state.qualityGapRecovery,targetedSourceRefresh:{status:"completed"}}}}}),null,"the archive-only terminal widening is one-shot");
+  fs.rmSync(fixtureRoot,{recursive:true,force:true});
+}
 // A consumed source-refresh allowance may reopen only the current non-action source gaps under
 // the distinct replenishment contract. The action-window row, accepted candidate identities and
 // transmission authority remain outside that scope.
@@ -927,8 +957,8 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   assert.equal(postFrontierMaterializationEligibility({root: r, job: reviewed, failure}), null, "already-reviewed frontier pairs cannot be replayed");
   fs.rmSync(r, {recursive: true, force: true});
 }
-// A semantic-quality gap requests one bounded S12->S13->S14 widening cycle.  Foreign, stale,
-// unchanged, and already-completed batch hints are inert so a failed review cannot create a loop.
+// Any current unresolved role, including a row held before semantic review, requests one bounded
+// S12->S13->S14 widening cycle. Foreign, stale, unchanged, and completed hints remain inert.
 {
   const recoveryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"quality-gap-recovery-")), gapPath="assets/history/_review/shortlist_gaps.json", stage={persistentSupervisor:{qualityGapRecovery:{stageIds:["S12","S13","S14"],gapFile:gapPath}}}, batchHash="batch-quality", candidates={schemaVersion:2,episode:"EP742",batchHash,items:{beat_one:{candidates:[{id:"library:fixture-source",reviewEvidence:{batchHash,candidateId:"library:fixture-source",artifactSha256:"a".repeat(64)}}]}}};
   const put=(relative,value)=>{const file=path.join(recoveryRoot,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(value));};
@@ -943,7 +973,9 @@ assert.equal(nextProviderEligibleAt(root,{nowMs:Date.parse("2026-08-15T21:06:46.
   assert.deepEqual(eligible.minResolvedGapsPerPass,2,"quality-gap recovery carries the minimum meaningful reduction threshold");
   put(gapPath,{episode:"EP742",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic floor"}]});
   put("assets/history/_review/candidates.json",{...candidates,items:{beat_one:{candidates:[{id:"library:unreviewed",reviewSkipped:{reason:"not-reviewed"}}]}}});
-  assert.equal(qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP742",stage,beforeSha256:"old"}),null,"an unreviewed semantic gap cannot open S12 widening");
+  const held=qualityGapRecoveryEligibility({root:recoveryRoot,episode:"EP742",stage,beforeSha256:"old"});
+  assert.equal(held.gaps.length,1,"a held row with no review verdict continues through the bounded widening route");
+  assert.equal(held.gaps[0].name,"beat_one");
   put("assets/history/_review/candidates.json",candidates);
   put(gapPath,{episode:"EP742",batchHash:"batch-quality-next",gaps:[{name:"beat_one",source:"review-quality",reason:"semantic floor"}]});
   put("assets/history/_review/candidates.json",{...candidates,batchHash:"batch-quality-next",items:{beat_one:{candidates:[{id:"library:fixture-source",reviewEvidence:{batchHash:"batch-quality-next",candidateId:"library:fixture-source",artifactSha256:"a".repeat(64)}}]}}});
@@ -1080,7 +1112,7 @@ assert.equal(assessReviewRecoveryYield({beforeGapCount:28,afterGapCount:26,revie
   assert.equal(terminalReviewGapEligibility({gap:{name:"video-gap",reason:"semantic_exhausted",classification:"semantic_exhausted"},record:{...illustrative,name:"video-gap",mediaType:"video",productionClass:"contextual-media",fallbackLadder:["owned-library","stock-api"]}}).eligible,true,"non-action narrative video may end on the final illustrative still rung");
   assert.equal(terminalReviewGapEligibility({gap:{name:"action-gap",reason:"generic context",classification:"semantic_exhausted"},record:{...illustrative,name:"action-gap",actionRequirement:{mode:"required"}}}).eligible,false,"an asserted action cannot be replaced by a generated still");
   assert.equal(terminalReviewGapEligibility({gap:{name:"evidence-gap",reason:"semantic_exhausted",classification:"semantic_exhausted"},record:{...illustrative,name:"evidence-gap",mustShow:["named person primary source"]}}).eligible,false,"evidence-required gaps remain fail-closed");
-  assert.equal(terminalReviewGapEligibility({gap:{name:"proof-gap",reason:"semantic_exhausted",classification:"semantic_exhausted"},record:{...illustrative,name:"proof-gap",productionClass:"product-proof"}}).eligible,false,"proof-class image gaps never enter the generated-residual bridge");
+  assert.equal(terminalReviewGapEligibility({gap:{name:"proof-gap",reason:"semantic_exhausted",classification:"semantic_exhausted"},record:{...illustrative,name:"proof-gap",productionClass:"product-proof",visualProofRequired:true,anchors:{objects:["Titan Brand bottle"]}}}).eligible,false,"a specifically identified product-proof image gap never enters the generated-residual bridge");
   assert.equal(terminalReviewGapEligibility({gap:{name:"contextual-role",reason:"semantic_exhausted",classification:"semantic_exhausted"},record:{...illustrative,name:"contextual-role",productionClass:"contextual-media",fallbackLadder:["owned-library","stock-api"]}}).eligible,true,"the configured role ladder supplies the last generated rung after exhaustion without requiring a duplicate per-beat ladder token");
 }
 {

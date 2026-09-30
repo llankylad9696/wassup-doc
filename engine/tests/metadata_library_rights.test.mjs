@@ -78,8 +78,8 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
   const s16Before = runApplySelections(legacyS16Input());
   assert.equal(s10Before.inventoryHash, "bcafe67a656ef6ff95c07f17b60016fb6e793dedbfa23b3f1fb97df558b1ab34");
   assert.equal(s10Before.outputHash, "5b4211e3109b0609f88d5c94879aa09d0aeb0db4df2b9ca88740468cef794088");
-  assert.equal(s16Before.manifestHash, "31ebea5f6e64ca78c4d2592da0cc5fd91c2bde856835eba926a1635bb11dbf0d");
-  assert.equal(s16Before.outputHash, "9b86715816541eb10b32876319eeefbdd3e318f072c7c411d4ec20eef4ff9e31");
+  assert.equal(s16Before.manifestHash, "af5af2b3465e9a4885c8e5a0cda82cd8e66b977fca2cf6f0dc960a6af9534b50");
+  assert.equal(s16Before.outputHash, "fe6282fd84b00f3605e1b7c7df7d8f3e6bd59df261a3d9aebe8580bf041f4ce2");
   assert.equal(resolveMediaFlow().flowId, FLOW_IDS.LEGACY);
   const poolSelection = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
   assert.equal(poolSelection.ok, false);

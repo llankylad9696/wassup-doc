@@ -159,6 +159,11 @@ function varietyBonus(kindId, history, routing, startSec) {
   return Number.isFinite(nearest) && nearest < minGap ? 0.35 : 0.75;
 }
 
+/** Shared deterministic variety score used by treatment-ladder selection as well as scene routing. */
+export function sceneVarietyScore(kindId, history = [], routing = {}, startSec = 0) {
+  return varietyBonus(kindId, Array.isArray(history) ? history : [], routing || {}, startSec);
+}
+
 /**
  * Choose the scene kind for one beat.
  *
@@ -170,7 +175,7 @@ function varietyBonus(kindId, history, routing, startSec) {
  * @param {object}   options.config    result of loadSceneKinds()
  * @returns {{kindId:string, renderer:string, score:number, completeness:number, deficit:(object|null), considered:Array}}
  */
-export function selectSceneKind({ beat, bindings = {}, profileId, history = [], config }) {
+export function selectSceneKind({ beat, bindings = {}, profileId, history = [], config, noConsecutiveSameKind = false }) {
   if (!config) throw new Error("selectSceneKind requires a config from loadSceneKinds()");
   const routing = config.routing || {};
   const weights = routing.scoreWeights || {};
@@ -188,6 +193,7 @@ export function selectSceneKind({ beat, bindings = {}, profileId, history = [], 
     // An unavailable renderer makes its kinds ineligible -- but the reason is recorded, so
     // "globe-orbit would have fired here if Remotion were wired" is visible rather than invisible.
     const reasons = [];
+    if (noConsecutiveSameKind && history.at(-1)?.kindId === kind.id) reasons.push("variety rule forbids repeating the same scene kind on adjacent beats");
     if (!renderer.available) reasons.push(`renderer ${kind.renderer} unavailable: ${renderer.blockedBy || "not configured"}`);
     if (completeness < floor) reasons.push(`data completeness ${completeness.toFixed(2)} < ${floor}`);
     if (!roleMatches(kind, beat)) reasons.push(`narrativeRole ${JSON.stringify(beat?.narrativeRole ?? null)} not in ${JSON.stringify(kind.narrativeRoles)}`);

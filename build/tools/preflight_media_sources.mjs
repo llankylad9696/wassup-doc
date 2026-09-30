@@ -14,6 +14,7 @@ import {episodeFrom} from "./lib/stage_journal.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
 import {isBotChallengeResponse} from "./lib/providers/archival_sources.mjs";
 import {capabilityFingerprint,capabilityLeasePolicy,getOrProbeProviderLease} from "./lib/capability_lease.mjs";
+import {fallbackProviderEntries,relevantProviders as resolveRelevantProviders} from "./lib/sourcing_policy.mjs";
 
 const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json"),SCOPED_STAMP=path.join(ROOT,"build","media_preflight_scoped_pass.json"),RESULT=path.join(ROOT,"build","media_preflight_result.json");
 // Resolve through the active-job/reservation/cursor authority; environment values
@@ -132,6 +133,8 @@ const probes={
   loc:async()=>{const body=await j(asUrl("https://www.loc.gov/photos/",{q:"history",fo:"json",c:1}),{headers:{accept:"application/json"}},75000);assert(Array.isArray(body.results)&&body.pagination,"missing results[] or pagination");return "results[]+pagination";},
   europeana:async()=>{const body=await j(asUrl("https://api.europeana.eu/record/v2/search.json",{query:"history",rows:1,profile:"rich",reusability:"open",media:"true"}),{headers:{"X-Api-Key":credential(env,"EUROPEANA_API_KEY"),accept:"application/json"}});assert(body.success!==false&&Array.isArray(body.items)&&Number.isFinite(Number(body.totalResults)),"missing items[] or totalResults");return "items[]+totalResults authenticated by X-Api-Key";},
   smithsonian:async()=>{const body=await j(asUrl("https://api.si.edu/openaccess/api/v1.0/search",{q:"history",rows:1,api_key:credential(env,"DATA_GOV_API_KEY")}));assert(Array.isArray(body.response?.rows)&&Number.isFinite(Number(body.response?.rowCount)),"missing response.rows[] or rowCount");return "response.rows[]+rowCount";},
+  "nasa-3d":async()=>{const body=await j("https://api.github.com/repos/nasa/NASA-3D-Resources",{headers:{accept:"application/vnd.github+json","user-agent":"TQP-hyper-media-pipeline/1.0"}});assert(typeof body.default_branch==="string"&&body.default_branch.length>0,"missing NASA 3D default_branch");return "GitHub repository default_branch";},
+  polyhaven:async()=>{const body=await j(asUrl("https://api.polyhaven.com/assets",{type:"models"}),{headers:{accept:"application/json"}});assert(body&&typeof body==="object"&&!Array.isArray(body),"missing Poly Haven model asset index");return "assets?type=models object";},
   "internet-archive":async()=>{const body=await j(asUrl("https://archive.org/advancedsearch.php",{q:"history","fl[]":["identifier"],rows:1,output:"json"}));assert(Array.isArray(body.response?.docs)&&Number.isFinite(Number(body.response?.numFound)),"missing response.docs[] or numFound");return "response.docs[]+numFound";},
   dpla:async()=>{const body=await j(asUrl("https://api.dp.la/v2/items",{q:"history",page_size:1,rights:'"http://rightsstatements.org/vocab/NoC-US/1.0/"',exact_field_match:"true","sourceResource.type":"image",api_key:credential(env,"DPLA_API_KEY")}));assert(Array.isArray(body.docs)&&Number.isFinite(Number(body.count)),"missing docs[] or count");return "docs[]+count; quoted exact rights URI + exact_field_match=true + case-sensitive sourceResource.type";},
   "noaa-photo":async()=>{const body=await j(asUrl("https://www.photolib.noaa.gov/search",{_format:"json",search_api_fulltext:"deep sea",page:0,items_per_page:1}),{headers:{accept:"application/json"}});const rows=body.results||body.items||body.data;assert(Array.isArray(rows),"missing NOAA results/items/data[]");return "results[]|items[]|data[]";},
@@ -181,11 +184,15 @@ const probes={
 const fixtureRun=isFixtureEpisode(EPISODE);
 const providerWatch=readJsonSafe(path.join(ROOT,"build","runtime","provider_watch","latest.json"));
 const watchDegraded=new Set(Array.isArray(providerWatch?.degraded)?providerWatch.degraded.map(String):[]);
+const wideningProviderIds=new Set((plan?.items||[])
+  .filter(item=>item&&(!item.outcome||item.outcome==="selected"))
+  .flatMap(item=>fallbackProviderEntries(item,route=>resolveRelevantProviders(route,mediaRegistry)).map(row=>row.provider.id))
+  .filter(providerId=>providerId!==FIXTURE_PROVIDER_ID));
 const configuredEnabled=scoped
   ? [providerScope.provider]
   : fixtureRun
   ? mediaRegistry.providers.filter(p=>p.id===FIXTURE_PROVIDER_ID)
-  : mediaRegistry.providers.filter(p=>p.enabled===true&&p.required===true);
+  : mediaRegistry.providers.filter(p=>p.enabled===true&&(p.required===true||wideningProviderIds.has(p.id)));
 const enabled=configuredEnabled.filter(provider=>!watchDegraded.has(String(provider.id)));
 for(const provider of configuredEnabled.filter(provider=>watchDegraded.has(String(provider.id)))) console.log(`DEGRADED ${provider.name||provider.id} provider-contract-watch; excluded from preflight until a fresh passing watch`);
 if(fixtureRun&&!scoped){

@@ -213,16 +213,16 @@ export function renderEvidenceCardHtml(spec, { id = "evidence-card" } = {}) {
   const paper = esc(palette.paper || "#E8F6FF");
   const signal = esc(palette.signal || "#31D6C4");
   const sourceLine = [source.name, source.publisher, source.date].filter(nonEmpty).join(" · ");
-  const asset = (spec.optionalAssets?.still || spec.optionalAssets?.logo)?.file;
-  const assetTag = asset
-    ? `<img id="${esc(id)}_asset" alt="" src="${esc(String(asset).replaceAll("\\", "/"))}" style="position:absolute;right:110px;top:128px;width:420px;height:300px;object-fit:contain;opacity:.9;" />`
+  const still = spec.optionalAssets?.still?.file;
+  const assetTag = still
+    ? `<img id="${esc(id)}_still" alt="" src="${esc(String(still).replaceAll("\\", "/"))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.42;" />`
     : "";
-  const logo = spec.optionalAssets?.logo?.file && spec.optionalAssets?.still?.file
+  const logo = spec.optionalAssets?.logo?.file
     ? `<img id="${esc(id)}_logo" alt="" src="${esc(String(spec.optionalAssets.logo.file).replaceAll("\\", "/"))}" style="position:absolute;right:150px;bottom:122px;width:240px;height:90px;object-fit:contain;opacity:.88;" />`
     : "";
   return `<div id="${esc(id)}_plate" data-canvas-width="${Number(canvas.width)}" data-canvas-height="${Number(canvas.height)}" style="position:absolute;inset:0;background:linear-gradient(135deg,${ink},${paper});"></div>
     <div id="${esc(id)}_rule" style="position:absolute;left:120px;top:150px;width:10px;height:650px;background:${signal};"></div>
-    ${assetTag}${logo}
-    <div id="${esc(id)}_claim" style="position:absolute;left:190px;right:${asset ? 600 : 150}px;top:185px;font-family:'${display}';font-weight:800;font-size:58px;line-height:1.12;color:${esc(palette.text || "#fff")};">${esc(spec.claimText)}</div>
+    ${assetTag}${still ? `<div id="${esc(id)}_photo-tint" style="position:absolute;inset:0;background:linear-gradient(120deg,rgba(7,19,31,.76),rgba(7,19,31,.55));"></div>` : ""}${logo}
+    <div id="${esc(id)}_claim" style="position:absolute;left:190px;right:150px;top:185px;font-family:'${display}';font-weight:800;font-size:58px;line-height:1.12;color:${esc(palette.text || "#fff")};">${esc(spec.claimText)}</div>
     <div id="${esc(id)}_source" style="position:absolute;left:190px;right:150px;bottom:155px;font-family:'${body}';font-weight:500;font-size:28px;line-height:1.25;color:${esc(palette.muted || "#d7e0ea")};">Source: ${esc(sourceLine)}</div>`;
 }

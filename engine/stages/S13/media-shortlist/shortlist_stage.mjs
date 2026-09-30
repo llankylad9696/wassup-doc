@@ -5,6 +5,7 @@ import { SHORTLIST_SCHEMA_VERSION, validateShortlistInput } from "./shortlist_co
 import { FLOW_IDS, resolveMediaFlow } from "../../../../build/tools/lib/media_flow_identity.mjs";
 import { verifyPlacementAdvisory } from "../../../../build/tools/verify_placement_advisory.mjs";
 import { buildPoolIndex, buildPoolOverflowArtifact, buildPoolShortlist } from "../../../../build/tools/lib/pool_index.mjs";
+import { mediaTypeFallbackLadder } from "../../../../build/tools/lib/sourcing_policy.mjs";
 
 function candidatesOf(batch) { return batch?.batch?.candidates ?? batch?.candidates ?? []; }
 
@@ -72,9 +73,11 @@ export function runMediaShortlist(input = {}) {
   const assignments = [];
   const conflicts = [];
   for (const allocation of allocations) {
-    const matching = candidates.filter((candidate) => (candidate.allocationIds ?? []).includes(allocation.id) && !used.has(candidate.candidateId));
+    const slotRows = (plan?.items || []).filter(row => (row?.allocationId ?? row?.id) === allocation.id);
+    const allowedTypes = new Set(slotRows.flatMap(row => [row.mediaType, ...(Array.isArray(row.fallbackMediaTypes) ? row.fallbackMediaTypes : mediaTypeFallbackLadder(row.mediaType))]).filter(Boolean));
+    const matching = candidates.filter((candidate) => (candidate.allocationIds ?? []).includes(allocation.id) && !used.has(candidate.candidateId) && (!candidate.mediaType || !allowedTypes.size || allowedTypes.has(candidate.mediaType)));
     const hinted = byAllocation.get(allocation.id);
-    const chosen = hinted ? matching.find((candidate) => candidate.candidateId === hinted) : matching[0];
+    const chosen = hinted ? matching.find((candidate) => candidate.candidateId === hinted) : matching.slice().sort((a, b) => Number(b.mediaType === "video") - Number(a.mediaType === "video") || Number(b.relevanceScore || 0) - Number(a.relevanceScore || 0) || String(a.candidateId).localeCompare(String(b.candidateId)))[0];
     if (!chosen) { conflicts.push({ allocationId: allocation.id, reason: "no_feasible_candidate" }); continue; }
     used.add(chosen.candidateId);
     assignments.push({ allocationId: allocation.id, candidateId: chosen.candidateId, sha256: chosen.sha256, assignmentIdentity: digest({ allocationId: allocation.id, candidateId: chosen.candidateId, sha256: chosen.sha256 }) });

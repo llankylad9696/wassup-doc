@@ -21,8 +21,8 @@ import {validateCandidatesInput} from "../stages/S12/candidates/candidates_contr
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const HEX = character => character.repeat(64);
-const providerA = {id: "provider-a", capabilities: ["image"]};
-const providerB = {id: "provider-b", capabilities: ["image"]};
+const providerA = {id: "provider-a", capabilities: ["image", "video", "map", "model3d"]};
+const providerB = {id: "provider-b", capabilities: ["image", "video", "map", "model3d"]};
 
 function makePlan({slotCount = 2, providers = [providerA, providerB]} = {}) {
   const items = Array.from({length: slotCount}, (_, index) => ({
@@ -230,7 +230,17 @@ test("legacy default preserves captured S12 identity, artifact bytes, fingerprin
 test("entity-first S12 builds a complete, ordered provider/pass matrix with reusable allocation lineage", async () => {
   const {plan, providers} = makePlan();
   const jobs = buildPoolSearchJobs({plan, providersFor: providerResolver(providers)});
-  assert.equal(jobs.length, 8, "two providers query both passes for both linked slots");
+  assert.equal(jobs.length, 24, "two providers query both passes for both linked slots across still, clip, and map media routes");
+  assert.ok(jobs.some(job => job.searchMediaType === "video"), "still-first slots also query moving footage");
+  assert.ok(jobs.some(job => job.searchMediaType === "map"), "place and route slots query map-capable sources");
+  const objectPlan = structuredClone(plan);
+  objectPlan.items.forEach(slot => { slot.visualIntent += " shipwreck vessel"; });
+  const objectSourcePlan = structuredClone(objectPlan);
+  for (const key of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete objectSourcePlan[key];
+  objectSourcePlan.flowId = FLOW_IDS.POOL_FIRST;
+  objectPlan.sourcePlanSha256 = hashCanonical(objectSourcePlan);
+  assert.ok(buildPoolSearchJobs({plan: objectPlan, providersFor: providerResolver(providers)}).some(job => job.searchMediaType === "model3d"),
+    "physical object slots query licensed 3D sources");
   assert.ok(jobs.every(job => job.query.startsWith("North Bay survey route ")), "coverage entity label leads every query");
   assert.deepEqual(jobs, buildPoolSearchJobs({plan, providersFor: providerResolver([...providers].reverse())}), "provider order cannot change requests or aliases");
 
@@ -244,7 +254,7 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
   assert.equal(first.batch.poolHash, reordered.batch.poolHash, "provider iteration order cannot change the pool hash");
   assert.equal(computeBatchHash(first.batch), computeBatchHash(reordered.batch), "provider iteration order cannot change the batch identity");
   for (const record of Object.values(first.batch.items)) {
-    assert.equal(record.candidates.length, 8);
+    assert.equal(record.candidates.length, 24);
     for (const candidate of record.candidates) {
       assert.match(candidate.contentSha256, /^[a-f0-9]{64}$/);
       assert.deepEqual(candidate.allocationAliases.map(alias => alias.allocationId), ["allocation-1", "allocation-2"]);
@@ -307,7 +317,7 @@ test("exact pool checkpoint resume skips completed requests and retries only the
     },
   }));
   assert.equal(first.status, "deferred");
-  assert.equal(firstCalls, 2);
+  assert.equal(firstCalls, 6, "each available still, clip, and map fallback is checkpointed independently");
   assert.equal(checkpoint.checkpointSha256, first.checkpoint.checkpointSha256);
   const completedId = Object.keys(checkpoint.completedJobs)[0];
   const deferredRow = Object.values(checkpoint.deferredJobs)[0];
@@ -322,7 +332,7 @@ test("exact pool checkpoint resume skips completed requests and retries only the
     search: async job => { resumedCalls += 1; return mockSearch()(job); },
   }));
   assert.equal(resumed.status, "succeeded");
-  assert.equal(resumedCalls, 1, "only the deferred request is retried");
+  assert.equal(resumedCalls, 3, "only the deferred still, clip, and map requests are retried");
   assert.ok(Object.hasOwn(resumed.checkpoint.completedJobs, completedId));
   assert.equal(Object.keys(resumed.checkpoint.deferredJobs).length, 0);
   assert.ok(resumed.batch.providerPassMatrix.every(row => row.status === "complete"));

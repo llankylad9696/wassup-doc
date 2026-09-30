@@ -48,14 +48,14 @@ const pacing = planTreatment({ intent: "numeric chart", mediaType: "image", time
   strategy: strategy("generic", ["chart", "still-motion"], { pacing: { maxConsecutiveHeavy: 1, maxHeavyPerMinute: 1 } }),
   history: [{ treatmentId: "chart", timelineStartSec: 6 }],
 });
-assert.equal(pacing.treatmentId, "still-motion");
+assert.equal(pacing.treatmentId, "stat-callout", "a bound numeric callout remains available when the heavy chart hits its pacing cap; an unreviewed still is not promoted to the still rung");
 assert.match(pacing.treatmentLadder.find(row => row.treatmentId === "chart").reason, /pacing/);
 
 const denied = planTreatment({ intent: "route geography", mediaType: "image", coordinates: [[1, 2], [3, 4]], geodataBinding: { bundleFile: "x", sha256: "a".repeat(64) } }, {
   registry,
   strategy: strategy("fixture-route-study", ["map-route", "still-motion"], { deny: ["map-route"] }),
 });
-assert.equal(denied.treatmentId, "still-motion");
+assert.equal(denied.treatmentId, "map-locator", "denying a route treatment does not hide a separate eligible locator treatment");
 assert.match(denied.treatmentLadder.find(row => row.treatmentId === "map-route").reason, /allow/);
 
 const servesGuard = structuredClone(registry);

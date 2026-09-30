@@ -15,7 +15,8 @@ import {FLOW_IDS, hashCanonical} from "../../build/tools/lib/media_flow_identity
 const FIXTURE_ROOT = path.join(process.cwd(), "build", "tools", "tests", "fixtures", "pool_catalog");
 const readFixture = (type, name) => JSON.parse(fs.readFileSync(path.join(FIXTURE_ROOT, type, name), "utf8"));
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
-const provider = id => ({id, capabilities: ["image"]});
+const provider = id => ({id, capabilities: id === "maps-catalog" ? ["image", "map"] : ["image", "video", "map", "model3d"]});
+const videoProvider = {id: "video-catalog", capabilities: ["video"]};
 const job = id => ({providerId: id, mediaType: "image", maxResults: 20, query: "fixture search"});
 
 function makePlan() {
@@ -164,23 +165,26 @@ test("typed unavailable and defer outcomes contain no candidates or partial resp
 
 test("catalog failures stay isolated from independent ready S12 harvests", async () => {
   const plan = makePlan();
-  assert.equal(buildPoolSearchJobs({plan, providersFor: () => [provider("maps-catalog")] }).length, 1);
+  assert.equal(buildPoolSearchJobs({plan, providersFor: ({mediaType}) => mediaType === "video" ? [videoProvider] : [provider("maps-catalog")] }).length, 3,
+    "a place beat widens from still images to moving footage and map endpoints");
   const map = readFixture("maps", "map.json");
   const readyAdapter = createMapsCatalogAdapter(adapterOptions({providerId: "maps-catalog", records: [map]}));
   const readyOutcome = await readyAdapter.searchOutcome(job("maps-catalog"));
   assert.equal(readyOutcome.status, "complete");
   const ready = await harvestPoolFirst({
     plan,
-    providersFor: () => [provider("maps-catalog")],
-    search: async () => readyOutcome.response,
+    providersFor: ({mediaType}) => mediaType === "video" ? [videoProvider] : [provider("maps-catalog")],
+    search: async job => job.searchMediaType === "video"
+      ? ({candidates: [{id: "video-catalog:fixture", provider: "video-catalog", providerId: "fixture", title: "Independent moving footage", mediaType: "video", sourceUrl: "https://assets.example.test/clip.mp4", recordUrl: "https://catalog.example.test/clip", rawRights: "CC BY 4.0", license: "cc-by", rightsStatus: "review-required"}], totalAvailable: 1, responseShape: "fixture-video-v1", next: null})
+      : readyOutcome.response,
     hashCandidateContent: async candidate => sha(candidate.id),
     concurrency: 1,
     producerAgent: "fixture",
     producerRunId: "pool-catalog-fixture",
   });
-  assert.equal(ready.status, "succeeded");
+  assert.equal(ready.status, "succeeded", JSON.stringify(ready.providerFailures));
   assert.equal(ready.batch.poolBatchComplete, true);
-  assert.equal(ready.batch.items["fixture-slot"].candidates[0].assetType, "map");
+  assert.ok(ready.batch.items["fixture-slot"].candidates.some(candidate => candidate.assetType === "map"));
 
   const failureOutcomes = [];
   for (const mode of ["unavailable", "deferred"]) {
@@ -205,7 +209,7 @@ test("catalog failures stay isolated from independent ready S12 harvests", async
   const readyCore = await harvestPoolFirst({
     plan,
     providersFor: () => [provider("ready-image")],
-    search: async () => ({candidates: [{id: "ready-image:item", provider: "ready-image", providerId: "item", title: "Independent ready S12 candidate", mediaType: "image", sourceUrl: "https://assets.example.test/ready.png", recordUrl: "https://catalog.example.test/ready/item", rawRights: "CC BY 4.0", license: "cc-by", rightsStatus: "review-required"}], totalAvailable: 1, responseShape: "fixture-v1", next: null}),
+    search: async job => ({candidates: [{id: `ready-image:${job.mediaType}`, provider: "ready-image", providerId: job.mediaType, title: "Independent ready S12 candidate", mediaType: job.mediaType, sourceUrl: "https://assets.example.test/ready.png", recordUrl: "https://catalog.example.test/ready/item", rawRights: "CC BY 4.0", license: "cc-by", rightsStatus: "review-required"}], totalAvailable: 1, responseShape: "fixture-v1", next: null}),
     hashCandidateContent: async candidate => sha(candidate.id),
     concurrency: 1,
     producerAgent: "fixture",

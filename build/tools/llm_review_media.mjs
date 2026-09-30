@@ -36,6 +36,7 @@ import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwn
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, beatVisualRole, REVIEW_FLOORS, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
+import { loadScriptBeatIndex, reviewRequirementsForBeat } from "./lib/media_role_policy.mjs";
 import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictsByContent, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool.
@@ -404,6 +405,15 @@ if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, C
 // S15 annotates candidate views in memory; keep all derived review mutations off the sealed S12 read.
 const sheet = structuredClone(read(CANDIDATES));
 const CURRENT_CANDIDATES_SHA256 = sha256File(CANDIDATES).toLowerCase();
+const s06BeatById = loadScriptBeatIndex(ROOT, EP);
+const activePlan = read(path.join(ROOT, "build", "media_plan.json"));
+const planItemByName = new Map((activePlan?.items || []).map(item => [item.name, item]));
+for (const [name, record] of Object.entries(sheet.items || {})) {
+  const planned = planItemByName.get(name) || {};
+  const scriptBeatId = String(record.scriptBeatId || planned.scriptBeatId || "");
+  const beat = s06BeatById.get(scriptBeatId) || {};
+  sheet.items[name] = reviewRequirementsForBeat({...planned, ...record, scriptBeatId}, beat);
+}
 for (const record of Object.values(sheet.items || {})) {
   const effective = effectiveActionRequirement(record);
   if (effective) record.actionRequirement = effective;
@@ -1560,7 +1570,7 @@ ${model3dReviewContext}
 
 Requirements this candidate MUST show (list each with concrete visual/audible evidence, or say it is absent):
 ${mustShow.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
-${visualRole === "narrative-broll" ? `For this role, judge those requirements as topic, era, and mood constraints: a genuinely plausible contextual scene may fit without showing the exact named place, person, or event. Describe only what is visible, and never imply it is the named subject. Every mustAvoid remains a hard veto.\n` : visualRole === "evidence" ? "For this role, every mustShow item that names a source, person, place, event, or document requires direct visible evidence; thematic context cannot substitute.\n" : "This beat routes to its registry treatment and should not be scored as footage.\n"}
+${visualRole === "narrative-broll" ? `For this role, mood, setting, process, scale, consequence, and transition footage is valid when it truthfully supports the narration. A lookalike must never be presented as the exact named subject. A different canyon or river, or a different era, is a soft preference unless this beat's narration and visual intent visibly pin that place or period; obvious anachronisms are hard only when the period is pinned. Describe only what is visible. Every listed mustAvoid item remains a hard veto.\n` : visualRole === "evidence" ? "For this role, every mustShow item that names a source, person, place, event, or document requires direct visible evidence; thematic context cannot substitute.\n" : "This beat routes to its registry treatment and should not be scored as footage.\n"}
 
 ${isVideo && !actionRequired ? `\nThis beat needs truthful subject or category coverage, NOT a discrete visible action: ${record.actionRequirement?.reason || "no action is asserted by the narration"}. If the clip genuinely shows no specific action, report actionVisibleFrom and actionVisibleUntil as null. Do NOT invent an interval.\n` : ""}${isVideo && actionRequired ? `\nThis beat's narration asserts a visible action: ${record.actionRequirement?.description || "the narrated action must be genuinely visible"} Report the exact seconds in which that action is visible; if you cannot see it, score this candidate low rather than reporting a window for an action that is not there.\n` : ""}
 Requirements this candidate MUST NOT show (verify each is genuinely absent):
@@ -2581,6 +2591,7 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
      id: r.candidate.id,
      allocationId: name,
      sourceWorkId,
+    mediaType: r.candidate.mediaType || null,
     // PROVENANCE AND MEDIA IDENTITY ARE DIFFERENT THINGS. The id says where a candidate came from;
     // the hash says what it actually is. Two fixture ids in this very corpus share one set of bytes,
     // so a reuse cap counted by id let the same visual appear six times while reporting three.
@@ -3122,7 +3133,7 @@ const run = async () => {
         const passing = scored.scored.filter((row) => row.passesFloor);
         const tolerating = scored.scored.filter((row) => !row.passesFloor && row.passesTolerance);
         const pool = passing.length ? passing : tolerating;
-        const winner = pool.slice().sort((a, b) => b.weighted - a.weighted || String(a.candidate.id).localeCompare(String(b.candidate.id)))[0];
+        const winner = pool.slice().sort((a, b) => Number(b.candidate.mediaType === "video") - Number(a.candidate.mediaType === "video") || b.weighted - a.weighted || String(a.candidate.id).localeCompare(String(b.candidate.id)))[0];
         if (!winner) return { ok: false, name: NAME, error: `single-item review produced no selectable verdict for "${NAME}"` };
         const assembled = assembleSelection(scored, winner.candidate.id, passing.length ? "strict" : "tolerant");
         return {

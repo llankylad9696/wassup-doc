@@ -29,6 +29,7 @@ import { computeItemHash } from "./lib/batch_hash.mjs";
 import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwners } from "./lib/selection_graph.mjs";
 import { INITIAL_REVIEW_BUDGET_PER_BEAT, MAX_REVIEWED_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { actionRequirementFor, effectiveActionRequirement } from "./lib/action_intent.mjs";
+import { reviewRequirementsForBeat } from "./lib/media_role_policy.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { MEDIA_ROLE, assetRole, roleServesItem, rootDeclarations } from "./lib/media_role.mjs";
@@ -1427,9 +1428,9 @@ check("beat visual roles use configured floors and keep evidence strict", () => 
   assert.deepEqual(REVIEW_FLOORS.roles.evidence, {semantic: 8, weighted: 75, reviewRequired: true});
   assert.deepEqual(REVIEW_FLOORS.roles["narrative-broll"], {semantic: 4, weighted: 52, reviewRequired: true});
   assert.equal(beatVisualRole({productionClass:"contextual-media",evidenceBearing:false}),"narrative-broll");
-  assert.equal(beatVisualRole({productionClass:"source-document",evidenceBearing:true}),"evidence");
-  assert.equal(beatVisualRole({productionClass:"source-document",mediaType:"document",treatmentId:"evidence-card"}),"evidence","a fallback evidence-card treatment keeps the beat's strict source-evidence role");
-  assert.equal(beatVisualRole({productionClass:"source-document",evidenceBearing:true,treatmentHints:["evidence card"]}),"designed","an explicit storyboard treatment hint routes directly to the registry");
+  assert.equal(beatVisualRole({productionClass:"source-document",evidenceBearing:true}),"narrative-broll","source labels and claims alone do not make a beat evidence");
+  assert.equal(beatVisualRole({productionClass:"source-document",mediaType:"document",treatmentId:"evidence-card"}),"narrative-broll","an evidence-card fallback does not define the beat's role");
+  assert.equal(beatVisualRole({productionClass:"source-document",evidenceBearing:true,treatmentHints:["evidence card"]}),"narrative-broll","a fallback card hint does not turn generic context into design");
   assert.equal(beatVisualRole({visualIntent:"Use a date callout and comparison diagram from the cited facts"}),"designed");
   assert.equal(beatVisualRole({storyboardIntent:"Split screen pairs a turbine cross-section with guideline dates"}),"designed","authored comparison/cross-section treatments bypass footage scoring");
   assert.equal(beatVisualRole({storyboardIntent:"Animate the main channel draining while water continues through diversion tunnels"}),"designed","authored map/diagram animation is recognized as a registry treatment");
@@ -1437,7 +1438,7 @@ check("beat visual roles use configured floors and keep evidence strict", () => 
   const plausible = scoreCandidate(card({semantic: 4, action: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6}), "image", contextual);
   assert.equal(plausible.passesFloor, false, "narrative B-roll below strict does not masquerade as strict");
   assert.equal(plausible.passesTolerance, true, "a reviewed plausible context beat meets the explicit narrative floor");
-  const evidence = scoreCandidate(card({semantic: 4, action: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6}), "image", {evidenceBearing: true, productionClass: "source-document", mediaType: "image"});
+  const evidence = scoreCandidate(card({semantic: 4, action: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6}), "image", {evidenceBearing: true, productionClass: "source-document", mediaType: "image", visualIntent: "NPS job-seeker photograph from the named 1931 source", anchors: {people: ["job seekers"]}});
   assert.equal(evidence.passesTolerance, false, "evidence cannot consume the narrative floor");
   const designed=scoreCandidate(card(),"image",{visualRole:"designed",treatmentId:"stat-callout"});
   assert.equal(designed.reviewRequired,false,"registered designed treatments bypass footage review");
@@ -1449,8 +1450,23 @@ check("beat visual roles use configured floors and keep evidence strict", () => 
   });
   assert.deepEqual(validateSelection(narrativeSelection, {mediaType: "image"}, 1, contextual), [], "independent validation applies the same narrative role floor");
   const evidenceSelection = {...narrativeSelection};
-  assert.ok(validateSelection(evidenceSelection, {mediaType: "image"}, 1, {evidenceBearing: true, productionClass: "source-document", mediaType: "image"}).some(error => /cannot use a contextual review tier/.test(error)), "evidence rejects the contextual tier even with valid review metadata");
+  assert.ok(validateSelection(evidenceSelection, {mediaType: "image"}, 1, {visualRole: "evidence"}).some(error => /cannot use a contextual review tier/.test(error)), "an explicitly calibrated evidence beat rejects the contextual tier even with valid review metadata");
   assert.ok(validateSelection(goodSelection(),{mediaType:"image"},1,{visualRole:"designed",treatmentId:"stat-callout"}).some(error=>/registered treatment without footage review/.test(error)),"the independent verifier refuses footage-review verdicts for a designed beat");
+});
+
+check("stored place/era proof rows do not block newly contextual footage", () => {
+  const softAvoid = "a different named entity, event, product, place, or era presented as the one discussed";
+  const hardAvoid = "fabricated, hallucinated, or unreadable text presented as evidence";
+  const requirements = {...reviewRequirementsForBeat({mustAvoid:[softAvoid, hardAvoid]}, {narration:"In Black Canyon, the river kept flowing.", visualIntent:"Show canyon work as contextual footage.", anchors:{places:["Black Canyon"],dates:[],people:[],orgs:[],objects:[],actions:[]}}), semanticallyReviewedCount:1};
+  const prior = goodSelection({
+    reviewTier:"narrative-broll",
+    honestMissNote:"No exact source was needed; this reviewed canyon shot establishes setting and process.",
+    mustAvoidEvidence:[
+      {exclusion:softAvoid,verifiedAbsent:false,evidence:"This shows another canyon; the difference does not change the generic setting."},
+      {exclusion:hardAvoid,verifiedAbsent:true,evidence:"No fabricated or unreadable text appears in the shot."},
+    ],
+  });
+  assert.deepEqual(validateSelection(prior,{mediaType:"image"},1,requirements),[],"a stale wrong-river or wrong-era proof row is ignored only after S06 classifies the beat as contextual");
 });
 
 // OWNED-LIBRARY ROLE COMPATIBILITY. Candidacy asked only "same media kind?", so every video

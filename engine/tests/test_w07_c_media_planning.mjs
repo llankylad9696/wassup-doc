@@ -45,14 +45,27 @@ const artifacts = runReviewArtifacts({ ...base, shortlist, artifacts: [{ assignm
 assert.equal(artifacts.status, "succeeded");
 const review = runMediaReview({ ...base, plan, shortlist, artifacts, producerId: "producer", reviewerId: "reviewer", decisions: [{ assignmentIdentity: assignment.assignmentIdentity, decision: "final", candidateSha256: mediaHash }] });
 assert.equal(review.status, "succeeded");
+const modelShortlist = {...shortlist, assignments: shortlist.assignments.map(row => ({...row, mediaType: "model3d"}))};
+const modelReview = runMediaReview({ ...base, plan, shortlist: modelShortlist, artifacts, producerId: "producer", reviewerId: "reviewer", decisions: [{ assignmentIdentity: assignment.assignmentIdentity, decision: "final", candidateSha256: mediaHash }] });
+assert.equal(modelReview.selections[0].treatmentId, "object-3d", "reviewed 3D sources retain their concrete treatment kind for the episode variety gate");
+assert.equal(modelReview.selections[0].fillRung, "catalog-treatment");
 assert.equal(runMediaReview({ ...base, plan, shortlist, artifacts, producerId: "producer", reviewerId: "reviewer", decisions: [{ assignmentIdentity: assignment.assignmentIdentity, decision: "provisional" }] }).status, "blocked");
 const manifest = runApplySelections({ ...base, plan, review, candidates });
 assert.equal(manifest.status, "succeeded");
+assert.ok(manifest.manifest.selections[0].fillRung, "S16 carries the shared visual-fill rung into the manifest");
+const modelManifest = runApplySelections({ ...base, plan, review: modelReview, candidates });
+assert.equal(modelManifest.manifest.selections[0].treatmentId, "object-3d", "S16 preserves concrete 3D treatment variety identity");
 const generated = runGeneratedResiduals({ ...base, manifest, residuals: [] });
 assert.equal(generated.status, "succeeded");
 const census = runMediaCensus({ ...base, plan, manifest, generated, transcriptDurationMs: 1000 });
 assert.equal(census.status, "succeeded");
 assert.equal(census.completeCoverage, true);
+const cardManifest = structuredClone(manifest);
+cardManifest.manifest.selections[0].fillRung = "evidence-card";
+cardManifest.manifest.selections[0].mediaType = "evidence-card";
+const cardCensus = runMediaCensus({ ...base, plan, manifest: cardManifest, generated, transcriptDurationMs: 1000 });
+assert.equal(cardCensus.status, "blocked", "S18 rejects a plain card above the per-episode allocation cap");
+assert.equal(cardCensus.reason, "visual_fill_priority_violation");
 
 const relativeFiles = [
   "engine/stages/S08/media-provider-preflight/media_common.mjs",
@@ -89,6 +102,8 @@ const intentionalWorktreeChanges = new Set([
   "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
   // W106 binds only explicit pool-first placement advice at S15; the legacy result baseline is covered in placement_advisory.test.mjs.
   "engine/stages/S15/media-review/media_review_stage.mjs",
+  // W169 carries the visual-fill rung through the final S16 selection manifest for the shared S18 gate.
+  "engine/stages/S16/apply-selections/apply_selections_stage.mjs",
   // W105 adds pool-only materialization planning; the default legacy S14 path stays byte-stable.
   "engine/stages/S14/review-artifacts/review_artifacts_stage.mjs",
   "engine/stages/S18/media-census/media_census_stage.mjs",

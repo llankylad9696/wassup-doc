@@ -62,11 +62,14 @@ export function semanticPassGraph(candidateVerdicts, beatOrder, {verifierExclusi
         // FAIL CLOSED ON MISSING CONTENT IDENTITY. Falling back to the id here would silently
         // restore the exact bug this key exists to prevent -- an alias slipping past the reuse cap.
         if (!v.contentHash) throw new Error(`selection_graph: candidate "${v.id}" for "${name}" carries no reviewed content hash -- reuse and gap cannot be enforced on provenance identity alone`);
-        return { id: v.id, contentHash: v.contentHash, weighted: v.weighted, passesFloor: !!v.passesFloor, passesTolerance: !!v.passesTolerance };
+        return { id: v.id, contentHash: v.contentHash, weighted: v.weighted, mediaType: v.mediaType || null, passesFloor: !!v.passesFloor, passesTolerance: !!v.passesTolerance };
       })
-      // Deterministic: score first, then id. Two runs over the same verdicts must produce the same
-      // graph, or every proof built on top of it is measuring luck.
-      .sort((a, b) => b.weighted - a.weighted || String(a.id).localeCompare(String(b.id)));
+      // Preserve the fill ladder: moving footage, reviewed still, then a reviewed 3D source.
+      // The exact global assignment still enforces reuse; score breaks ties within each class.
+      .sort((a, b) => {
+        const rank = type => type === "video" ? 0 : type === "image" || type === "document" ? 1 : type === "model3d" ? 2 : 3;
+        return rank(a.mediaType) - rank(b.mediaType) || b.weighted - a.weighted || String(a.id).localeCompare(String(b.id));
+      });
     graph.push({ name, order: graph.length, eligible, reviewed: verdicts.length });
   }
   return graph;

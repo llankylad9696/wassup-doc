@@ -243,7 +243,9 @@ test("S15 mapper preserves final review decisions for the engine", async () => {
   const fx = await fixture();
   const mapped = mapS15(context(fx.root, { S09: fx.plan, S13: fx.s13, S14: fx.s14 }));
   assert.equal(mapped.decisions[0].decision, "final");
-  assert.equal(runMediaReview({ ...base, ...mapped }).status, "succeeded");
+  const reviewed = runMediaReview({ ...base, ...mapped });
+  assert.equal(reviewed.status, "succeeded");
+  assert.equal(typeof reviewed.selections[0].fillRung, "string", "S15 records the common visual-fill rung for the S18 gate");
 });
 
 test("S15 mapper rejects malformed selection evidence", async () => {

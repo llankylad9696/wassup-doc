@@ -2847,6 +2847,39 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "visual-fill-priority-is-gated-at-census",
+      "statement": "Every video follows the ordered visual fill ladder from real footage through a reviewed still and a content matched catalog treatment to a limited generated illustration; plain evidence cards remain a capped last resort, with treatment variety and target mix measured at S18.",
+      "source": "build/config/media_review_policy.json: \"visualFillPriority\": {",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/media_census.mjs",
+          "symbol": "validateVisualFillPriority"
+        },
+        {
+          "kind": "gate",
+          "file": "engine/stages/S18/media-census/media_census_stage.mjs",
+          "symbol": "validateVisualFillPriority"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/visual_fill_priority.mjs",
+          "symbol": "export function validateVisualFillPriority"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_visual_fill_priority.mjs",
+          "symbol": "plain evidence cards"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/test_w07_c_media_planning.mjs",
+          "symbol": "cardCensus"
+        }
+      ],
+      "status": "enforced"
     }
   ]
 }

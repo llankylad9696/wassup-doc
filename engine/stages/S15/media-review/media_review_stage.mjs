@@ -3,6 +3,7 @@ import { blocked, digest, result } from "../../S08/media-provider-preflight/medi
 import { MEDIA_REVIEW_SCHEMA_VERSION, REVIEW_DECISION, validateMediaReviewInput } from "./media_review_contract.mjs";
 import { FLOW_IDS, resolveMediaFlow } from "../../../../build/tools/lib/media_flow_identity.mjs";
 import { verifyPlacementAdvisory } from "../../../../build/tools/verify_placement_advisory.mjs";
+import { classifyVisualFill } from "../../../../build/tools/lib/visual_fill_priority.mjs";
 
 /** Bind independent reviewer decisions; provisional decisions never become final selections. */
 export function runMediaReview(input = {}) {
@@ -52,7 +53,13 @@ export function runMediaReview(input = {}) {
       ...frontier.rejected.map((id) => `${id}: rejected by reviewer`)
     ], { unresolvedFrontier: frontier });
   }
-  const selections = shortlistAssignments.map((assignment) => ({ ...assignment, decision: REVIEW_DECISION.FINAL, reviewerId: input.reviewerId })).sort((a, b) => a.assignmentIdentity.localeCompare(b.assignmentIdentity));
+  const selections = shortlistAssignments.map((assignment) => {
+    const selected = {...assignment, decision: REVIEW_DECISION.FINAL, reviewerId: input.reviewerId};
+    const selectedMediaType = selected.mediaType || selected.mediaClass || selected.assetClass;
+    return {...selected, ...(selectedMediaType === "model3d" && !selected.treatmentId ? {treatmentId: "object-3d"} : {}), fillRung: classifyVisualFill({selectedMediaType, actualMedia: selected.actualMedia, treatmentId: selected.treatmentId, outcome: selected.outcome})};
+  }).sort((a, b) => a.assignmentIdentity.localeCompare(b.assignmentIdentity));
+  // Pool-first and legacy routes serialize the same rung vocabulary. The S18 census remains the
+  // authoritative cap/order gate after S16 applies this exact final assignment.
   const attestation = { schemaVersion: MEDIA_REVIEW_SCHEMA_VERSION, stageId: "S15", runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), shortlistHash: input.shortlist.shortlistHash ?? null, artifactManifestHash: input.artifacts.artifactManifestHash ?? null, producerId: input.producerId, reviewerId: input.reviewerId, selections };
   const poolIndex = input.shortlist?.poolIndex ?? input.poolIndex;
   const boundAttestation = poolPlacement ? {

@@ -39,7 +39,7 @@ const H = char => char.repeat(64);
 const adapterRegistry = [{id: "fixture-local"}];
 const fixedCreatedAt = "2026-09-28T08:00:00.000Z";
 
-function poolFixture({count = 2, reverse = false} = {}) {
+function poolFixture({count = 2, reverse = false, mediaTypes = []} = {}) {
   const flowIdentitySha256 = H("a");
   const sourcePlanSha256 = H("b");
   const coverageEntitiesSha256 = H("c");
@@ -55,14 +55,14 @@ function poolFixture({count = 2, reverse = false} = {}) {
       id,
       provider: "fixture-local",
       providerId: `item-${String(index).padStart(4, "0")}`,
-      mediaType: "image",
+      mediaType: mediaTypes[index - 1] || "image",
       contentSha256,
       rightsEvidenceSha256,
       rightsStatus: "review-required",
       recordUrl: `https://example.test/records/item-${index}`,
       previewUrl: `https://example.test/previews/item-${index}.jpg?token=transient-preview-token`,
       downloadUrl: `https://example.test/downloads/item-${index}.jpg?signature=transient-signature`,
-      duration: null,
+      duration: (mediaTypes[index - 1] || "image") === "video" ? 12 : null,
       title: `Harbour survey marker ${index}`,
       description: "A field survey marker beside the harbour wall.",
       query: "harbour survey marker",
@@ -303,6 +303,16 @@ test("visual tag attestations are content-bound and can only guide a bounded sho
   assert.ok(shortlist.items["allocation-a"].every(row => row.mayAccept === false));
   assert.ok(shortlist.items["allocation-a"].every(row => row.rightsSnapshotSha256 === built.index.rightsSnapshotSha256));
   assert.throws(() => buildPoolShortlist({index: built.index, plan: fixture.plan, maxPerSlot: 251}), /maxPerSlot/);
+});
+
+test("pool shortlist carries image fallback clips and prefers footage before stills", () => {
+  const fixture = indexFixture({count: 3, mediaTypes: ["image", "video", "model3d"]});
+  fixture.plan.items[0].visualIntent += " shipwreck vessel";
+  const shortlist = buildPoolShortlist({index: fixture.index, plan: fixture.plan, maxPerSlot: 3});
+  assert.equal(shortlist.items["allocation-a"][0].mediaType, "video");
+  assert.equal(shortlist.items["allocation-a"][0].fillRung, "real-footage");
+  assert.deepEqual(shortlist.items["allocation-a"].map(row => row.mediaType), ["video", "image", "model3d"]);
+  assert.deepEqual(shortlist.items["allocation-a"].map(row => row.fillRung), ["real-footage", "reviewed-still", "catalog-treatment"]);
 });
 
 test("S14 reuses only exact current artifacts and requests changed or missing materialization", () => {

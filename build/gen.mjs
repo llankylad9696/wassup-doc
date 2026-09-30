@@ -10,6 +10,7 @@ import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs"
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
 import { validateEvidenceCardSpec } from "./tools/lib/evidence_card.mjs";
+import {validateReviewedStillAsset} from "./tools/lib/reviewed_still_asset.mjs";
 import { resolveCreativeContract } from "./tools/lib/creative_director.mjs";
 import {
   loadTreatmentRegistry,
@@ -1668,6 +1669,14 @@ export function buildChapter(ch){
     const registered = resolveTreatment(ROOT, media?.treatmentId || "designed-scene", { intent: media?.treatmentRationale || cue, productionClass: media?.productionClass || "designed-scene", assetClass: media?.assetClass || "designed-html" });
     const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, media);
     const stageId = `${id}_stage`;
+    const visualBase = media?.visualBaseAsset || null;
+    if (visualBase) {
+      const errors = validateReviewedStillAsset({root: ROOT, asset: visualBase});
+      if (errors.length) throw new Error(`gen: designed scene ${beatId} has an invalid reviewed photo base: ${errors.join("; ")}`);
+    }
+    const photoBase = visualBase
+      ? `<img class="designed-scene-photo-base" alt="" src="${esc(String(visualBase.file).replaceAll("\\", "/"))}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.46;" /><div style="position:absolute;inset:0;background:linear-gradient(120deg,rgba(7,19,31,.74),rgba(12,25,39,.58));"></div>`
+      : "";
     // PROSE FAIL FIX (2026-08-04): this card used to render the raw beat `cue` (the spoken
     // narration line) verbatim as on-screen text -- since that same string is also quoted in
     // final.json/review.json evidence, audit_text.mjs's meta-vocabulary check correctly flagged
@@ -1683,8 +1692,8 @@ export function buildChapter(ch){
     // the sbmedia{n}_{i} id shape (buildStoryboardSchedule assigns that same shape to all three
     // kinds -- see the id-shape regex this replaces in audit_layout.mjs's isDesignedSegment).
     hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" ${treatmentAttrs} data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
-      <div id="${stageId}" class="card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;background:linear-gradient(135deg,var(--brown),#16243a);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:160px;">
-        ${bodyHtml}
+      <div id="${stageId}" class="card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;background:linear-gradient(135deg,var(--brown),#16243a);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:160px;overflow:hidden;">
+        ${photoBase}${bodyHtml}
       </div>
     </div>`);
     tlines.push(`tl.fromTo('#${stageId}',{opacity:0,scale:.97},{opacity:1,scale:1,duration:.4,ease:'power2.out'},${cursor.toFixed(4)});`);

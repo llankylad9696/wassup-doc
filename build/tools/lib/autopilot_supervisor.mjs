@@ -48,6 +48,7 @@ import {
 } from "./review_contract_identity.mjs";
 import {isPreDispatchReviewGap} from "./llm_limits.mjs";
 import {beatVisualRole} from "./review.mjs";
+import {buildArchivalWideningRows, entityNames, loadScriptBeatIndex, reviewRequirementsForBeat} from "./media_role_policy.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -985,10 +986,9 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
       .map(gap => {
         const record = {...candidates.items[gap.name], name: gap.name};
         const classification = classifyReviewGap({gap, record});
-        // A semantic widening pass is justified only after the reviewer inspected at
-        // least one current candidate and rejected it. A shortlist row with no bound
-        // review artifact is an incomplete review, so keep it out of S12 widening and
-        // let the typed review/transport boundary handle it.
+        // A held row with no passing review is an acquisition gap, not a terminal dead end.
+        // Keep provider-deferred rows typed, but send every other unresolved role through the
+        // bounded S12-S14 widening and terminal ladder so no human step is required.
         const candidateRows = Array.isArray(record.candidates) ? record.candidates : [];
         const hasReviewMetadata = candidateRows.some(candidate => candidate && (candidate.reviewEvidence !== undefined || candidate.reviewSkipped !== undefined));
         const reviewedCandidateCount = candidateRows.filter(candidate =>
@@ -998,8 +998,7 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
         ).length;
         return {name: gap.name, source: "review-quality", reason: String(gap.reason || ""), classification, reviewedCandidateCount, hasReviewMetadata};
       })
-      .filter(gap => gap.classification?.kind !== "provider-deferred" &&
-        !(gap.classification?.kind === "semantic-gap" && gap.hasReviewMetadata && gap.reviewedCandidateCount < 1))
+      .filter(gap => gap.classification?.kind !== "provider-deferred")
       .sort((a, b) => a.name.localeCompare(b.name));
     const gaps = gapRows.map(({name, source, reason, classification}) => ({name, source, reason, classification}));
     const maxIncompleteCoverageRecoveryCycles = Math.max(0, Number(meta.maxIncompleteCoverageRecoveryCycles || 0));
@@ -2997,29 +2996,93 @@ export function workflowOrderClaimFailureEligibility({root, job, failure = job?.
 // need a different acquisition route. Bind every row to the live candidate/gap hashes, preserve
 // the old candidate identities, and let the existing S12-S14 producer perform the actual bounded
 // parallel search. This helper grants no provider-transmission authority.
+function targetedSourceWideningRows({root, episode, name, record, registry, queryRole, providerOffset = 0, suffix = "alternate source"} = {}) {
+  const beatById = loadScriptBeatIndex(root, episode);
+  let plan = {items: []};
+  try { plan = readJson(path.join(root, "build/media_plan.json")); } catch { /* exact source records can be widened without a media-plan projection */ }
+  const planned = (plan.items || []).find(item => item.name === name) || {};
+  const beat = beatById.get(String(record.scriptBeatId || planned.scriptBeatId || "")) || {};
+  const requirements = reviewRequirementsForBeat({...planned, ...record}, beat);
+  const entities = entityNames(beat, record);
+  const publicArchiveSubject = isPublicArchiveSubject(entities, beat);
+  if (requirements.visualRole === "evidence" && publicArchiveSubject) {
+    return buildArchivalWideningRows({name, record: requirements, beat, registry, queryRole, providerOffset, providerLimit: 4});
+  }
+  const registryById = new Map((registry.providers || []).map(provider => [provider.id, provider]));
+  const preferred = record.mediaType === "video" ? ["pexels", "pixabay", "youtube"] : ["pexels", "pixabay", "unsplash"];
+  const expected = new Set(Array.isArray(record.expectedProviders) ? record.expectedProviders : []);
+  const providers = preferred.filter(id => {
+    const provider = registryById.get(id);
+    return expected.has(id) && provider?.enabled !== false && (provider.capabilities || []).includes(record.mediaType);
+  }).slice(0, 2);
+  const subject = entities.slice(0, 2).join(" ") || (beat.anchors?.actions || []).slice(0, 2).join(" ") || String(record.mustShow?.[0] || "documentary context").split(/[.;,]/)[0];
+  const query = `${subject} ${record.mediaType === "video" ? "documentary b-roll footage" : "editorial documentary still"} ${suffix}`.replace(/\s+/g, " ").trim().slice(0, 180);
+  return providers.map(provider => {
+    const queryHash = crypto.createHash("sha256").update(JSON.stringify({provider, query, queryRole})).digest("hex");
+    return {name, provider, query, queryPass: 4, queryRole, queryHash,
+      priorCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)};
+  });
+}
+
+function isPublicArchiveSubject(entities = [], beat = {}) {
+  return /hoover dam|lake mead|bureau of reclamation|colorado river|black canyon|nps|national park service|depression/i
+    .test(`${entities.join(" ")} ${beat.narration || ""} ${beat.visualIntent || ""}`);
+}
+
 export function targetedSourceRefreshEligibility({root, job, failure = job?.state?.failure} = {}) {
   const state = job?.state || {};
   const quality = state.qualityGapRecovery || {};
   const typed = quality.typedRecovery || {};
+  const typedFrontier = failure?.classification === "review-resourcing-exhausted" &&
+    failure?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld";
+  const terminalArchiveFrontier = failure?.classification === "nonretryable" &&
+    failure?.message === "media:review:resolve-gaps-terminal exit: exit 1" &&
+    quality.terminalMissRecovery?.status === "failed";
   if (!root || !job?.episode || state.lastProgressStage !== "S14" || failure?.stage !== "S15" ||
-      failure?.classification !== "review-resourcing-exhausted" ||
-      failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
-      !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
-      quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" ||
+      (!typedFrontier && !terminalArchiveFrontier) ||
+      (typedFrontier && !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || ""))) ||
+      (typedFrontier && quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED") ||
       quality.coverageIncomplete !== true || quality.coverageRecovery?.attempts < quality.coverageRecovery?.maxAttempts ||
-      typed.status !== "exhausted" || Number(typed.sourceRefreshAttempts || 0) >= 1 ||
+      (typedFrontier && typed.status !== "exhausted") ||
+      Number(typed.sourceRefreshAttempts || 0) >= 1 ||
+      (terminalArchiveFrontier && quality.targetedSourceRefresh?.status) ||
       state.deferredWorker || quality.transportDeferred || quality.terminalMissRecovery?.status === "completed" ||
-      Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) !== 0 ||
-      Number(failure.gapTaxonomy?.reviewNotCompleted || 0) !== 0) return null;
+      (typedFrontier && Number(failure.gapTaxonomy?.videoActionWindowMissing || 0) !== 0) ||
+      (typedFrontier && Number(failure.gapTaxonomy?.reviewNotCompleted || 0) !== 0)) return null;
   try {
     const candidatesFile = path.join(root, "assets/history/_review/candidates.json");
     const gapFile = path.join(root, String(failure.gapFile || "assets/history/_review/shortlist_gaps.json").replaceAll("\\", "/"));
     const candidates = readJson(candidatesFile), gapsDoc = readJson(gapFile);
-    if (candidates?.episode !== job.episode || candidates.batchHash !== failure.batchHash ||
+    const batchHash = typedFrontier ? failure.batchHash : quality.batchHash;
+    if (!/^[a-f0-9]{64}$/i.test(String(batchHash || "")) ||
+        candidates?.episode !== job.episode || candidates.batchHash !== batchHash ||
         gapsDoc?.episode !== job.episode || !Array.isArray(quality.coverageRecovery?.gaps) ||
+        gapsDoc.batchHash !== batchHash ||
         quality.batchHash !== candidates.batchHash) return null;
     const stateGaps = new Map((Array.isArray(quality.gaps) ? quality.gaps : []).map(gap => [gap?.name, gap]));
     const currentGaps = new Map((Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : []).map(gap => [gap?.name, gap]));
+    if (terminalArchiveFrontier) {
+      const registry = readJson(path.join(root, "build/config/provider_registry.json"));
+      const beatById = loadScriptBeatIndex(root, job.episode);
+      const plan = readJson(path.join(root, "build/media_plan.json"));
+      const planByName = new Map((Array.isArray(plan?.items) ? plan.items : []).map(item => [item.name, item]));
+      const archiveRows = [];
+      const sourceNames = [...new Set(quality.coverageRecovery.gaps)].filter(name => {
+        const record = candidates.items?.[name], gap = currentGaps.get(name), planned = planByName.get(name) || {};
+        if (typeof name !== "string" || !name || !record || !gap) return false;
+        const beat = beatById.get(String(record.scriptBeatId || planned.scriptBeatId || "")) || {};
+        const requirements = reviewRequirementsForBeat({...planned, ...record}, beat);
+        const entities = entityNames(beat, record);
+        if (requirements.visualRole !== "evidence" || !isPublicArchiveSubject(entities, beat)) return false;
+        const rows = buildArchivalWideningRows({name, record: requirements, beat, registry, queryRole: "targeted-source-refresh", providerOffset: 0, providerLimit: 4});
+        if (!rows.length) return false;
+        archiveRows.push(...rows);
+        return true;
+      }).sort();
+      if (!sourceNames.length || sourceNames.length > 6 || !archiveRows.length) return null;
+      const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: candidates.batchHash, names: sourceNames, rows: archiveRows.map(row => ({name: row.name, provider: row.provider, queryHash: row.queryHash}))})).digest("hex");
+      return {batchHash: candidates.batchHash, gapFile: path.relative(root, gapFile).replaceAll("\\", "/"), names: sourceNames, rows: archiveRows, attempt: 1, maxAttempts: 1, fingerprint, wideningKind: "public-domain-archive-evidence"};
+    }
     const sourceNames = [...new Set(quality.coverageRecovery.gaps)].filter(name => {
       const stateGap = stateGaps.get(name), currentGap = currentGaps.get(name);
       const kind = stateGap?.classification?.kind || stateGap?.class?.kind || currentGap?.classification;
@@ -3028,28 +3091,10 @@ export function targetedSourceRefreshEligibility({root, job, failure = job?.stat
     }).sort();
     if (!sourceNames.length || sourceNames.length > 6) return null;
     const registry = readJson(path.join(root, "build/config/provider_registry.json"));
-    const registryById = new Map((registry.providers || []).map(provider => [provider.id, provider]));
-    const providerPriority = mediaType => mediaType === "video" ? ["pexels", "pixabay", "youtube"] : ["pexels", "pixabay", "unsplash"];
-    const clean = value => String(value || "").replace(/\s+/g, " ").replace(/[\u0000-\u001f]/g, " ").trim();
     const rows = [];
     for (const name of sourceNames) {
-      const record = candidates.items[name], expected = new Set(Array.isArray(record.expectedProviders) ? record.expectedProviders : []);
-      const providers = providerPriority(record.mediaType).filter(id => {
-        const provider = registryById.get(id);
-        return expected.has(id) && provider?.enabled !== false &&
-          (provider.capabilities || []).includes(record.mediaType);
-      }).slice(0, 2);
-      if (!providers.length) continue;
-      const subject = clean([...(record.mustShow || []), record.visualIntent || record.intendedUse, record.narrativeContext].join(" "));
-      const suffix = record.mediaType === "video" ? "documentary b-roll footage alternate source" : "editorial documentary still alternate source";
-      const query = clean(`${subject} ${suffix}`).slice(0, 220);
-      if (query.length < 12) continue;
-      for (const provider of providers) {
-        const queryRole = "targeted-source-refresh";
-        const queryHash = crypto.createHash("sha256").update(JSON.stringify({provider, query, queryRole})).digest("hex");
-        rows.push({name, provider, query, queryPass: 4, queryRole, queryHash,
-          priorCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)});
-      }
+      rows.push(...targetedSourceWideningRows({root, episode: job.episode, name, record: candidates.items[name], registry,
+        queryRole: "targeted-source-refresh", providerOffset: 0, suffix: "alternate source"}));
     }
     if (!rows.length) return null;
     const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: candidates.batchHash, names: sourceNames, rows: rows.map(row => ({name: row.name, provider: row.provider, queryHash: row.queryHash}))})).digest("hex");
@@ -3128,27 +3173,10 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
     }).sort();
     if (!sourceNames.length || sourceNames.length > 6) return null;
     const registry = readJson(path.join(root, "build/config/provider_registry.json"));
-    const registryById = new Map((registry.providers || []).map(provider => [provider.id, provider]));
-    const providerPriority = mediaType => mediaType === "video" ? ["pexels", "pixabay", "youtube"] : ["pexels", "pixabay", "unsplash"];
-    const clean = value => String(value || "").replace(/\s+/g, " ").replace(/[\u0000-\u001f]/g, " ").trim();
     const rows = [];
     for (const name of sourceNames) {
-      const record = candidates.items[name], expected = new Set(Array.isArray(record.expectedProviders) ? record.expectedProviders : []);
-      const providers = providerPriority(record.mediaType).filter(id => {
-        const provider = registryById.get(id);
-        return expected.has(id) && provider?.enabled !== false && (provider.capabilities || []).includes(record.mediaType);
-      }).slice(0, 2);
-      if (!providers.length) continue;
-      const subject = clean([...(record.mustShow || []), record.visualIntent || record.intendedUse, record.narrativeContext].join(" "));
-      const suffix = record.mediaType === "video" ? "documentary b-roll footage replenishment source" : "editorial documentary still replenishment source";
-      const query = clean(`${subject} ${suffix}`).slice(0, 220);
-      if (query.length < 12) continue;
-      for (const provider of providers) {
-        const queryRole = "targeted-source-replenishment";
-        const queryHash = crypto.createHash("sha256").update(JSON.stringify({provider, query, queryRole})).digest("hex");
-        rows.push({name, provider, query, queryPass: 4, queryRole, queryHash,
-          priorCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)});
-      }
+      rows.push(...targetedSourceWideningRows({root, episode: job.episode, name, record: candidates.items[name], registry,
+        queryRole: "targeted-source-replenishment", providerOffset: 4, suffix: "replenishment source"}));
     }
     if (!rows.length) return null;
     const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: candidates.batchHash, names: sourceNames, rows: rows.map(row => ({name: row.name, provider: row.provider, queryHash: row.queryHash}))})).digest("hex");
@@ -3220,26 +3248,10 @@ export function targetedSourceReplenishmentContinuationEligibility({root, job, f
     }).sort();
     if (!sourceNames.length || sourceNames.length > 6) return null;
     const registry = readJson(path.join(root, "build/config/provider_registry.json"));
-    const registryById = new Map((registry.providers || []).map(provider => [provider.id, provider]));
-    const providerPriority = mediaType => mediaType === "video" ? ["pexels", "pixabay", "youtube"] : ["pexels", "pixabay", "unsplash"];
-    const clean = value => String(value || "").replace(/\s+/g, " ").replace(/[\u0000-\u001f]/g, " ").trim();
     const rows = [];
     for (const name of sourceNames) {
-      const record = candidates.items[name], expected = new Set(Array.isArray(record.expectedProviders) ? record.expectedProviders : []);
-      const providers = providerPriority(record.mediaType).filter(id => {
-        const provider = registryById.get(id);
-        return expected.has(id) && provider?.enabled !== false && (provider.capabilities || []).includes(record.mediaType);
-      }).slice(0, 2);
-      if (!providers.length) continue;
-      const subject = clean([...(record.mustShow || []), record.visualIntent || record.intendedUse, record.narrativeContext].join(" "));
-      const suffix = record.mediaType === "video" ? "documentary b-roll footage second replenishment source" : "editorial documentary still second replenishment source";
-      const query = clean(`${subject} ${suffix}`).slice(0, 220);
-      if (query.length < 12) continue;
-      for (const provider of providers) {
-        const queryRole = "targeted-source-replenishment-continuation";
-        const queryHash = crypto.createHash("sha256").update(JSON.stringify({provider, query, queryRole})).digest("hex");
-        rows.push({name, provider, query, queryPass: 4, queryRole, queryHash, priorCandidateIds: (record.candidates || []).map(candidate => candidate?.id).filter(Boolean)});
-      }
+      rows.push(...targetedSourceWideningRows({root, episode: job.episode, name, record: candidates.items[name], registry,
+        queryRole: "targeted-source-replenishment-continuation", providerOffset: 8, suffix: "second replenishment source"}));
     }
     if (!rows.length) return null;
     const fingerprint = crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: candidates.batchHash, names: sourceNames, rows: rows.map(row => ({name: row.name, provider: row.provider, queryHash: row.queryHash}))})).digest("hex");
@@ -3901,6 +3913,9 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       return {eligible: false, reason: "reapproval predates terminal partial-write failure"};
     if (state.terminalRecovery?.authorityCommit === authority.commit)
       return {eligible: false, reason: "terminal partial-write recovery already attempted under this authority"};
+    const targetedArchiveRefresh = targetedSourceRefreshEligibility({root: context.root, job, failure});
+    if (targetedArchiveRefresh?.wideningKind === "public-domain-archive-evidence")
+      return {eligible: true, reason: "bounded S15 targeted source refresh", failureFingerprint, targetedSourceRefresh: targetedArchiveRefresh};
     return {eligible: true, reason: "bounded S15 terminal partial-write recovery", failureFingerprint};
   }
   const knownS15QualityExhaustion = failure.stage === "S15" &&

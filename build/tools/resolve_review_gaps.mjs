@@ -21,6 +21,9 @@ import { reconcileTerminalAssignment } from "./lib/terminal_assignment.mjs";
 import { createDesignedSceneTerminal, illustrativeResidualEligibility, reviewedTreatmentRung, validateTerminalReviewAttestation, sealTreatmentLadderReceipt, validateTreatmentLadderReceipt } from "./lib/terminal_review_recovery.mjs";
 import { beatVisualRole, REVIEW_FLOORS, scoreCandidate, validateSelection } from "./lib/review.mjs";
 import { EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, createEvidenceCardSpec, evidenceCardEligibility, registerEvidenceCardSpecs } from "./lib/evidence_card.mjs";
+import {assessVisualMix, evidenceCardRoleAllowed, resolveVisualMixTargets, reviewRequirementsForBeat} from "./lib/media_role_policy.mjs";
+import {reviewedStillAssetFor} from "./lib/reviewed_still_asset.mjs";
+import {planTreatment} from "./lib/treatment_planner.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
@@ -41,6 +44,8 @@ const MISSES_FILE = path.join(REVIEW, "misses.json");
 const SELECTIONS_FILE = path.join(REVIEW, "selections.json");
 const TREATMENT_LADDER_FILE = path.join(REVIEW, "treatment_ladder_receipt.json");
 const PLAN_FILE = path.join(ROOT, "build", "media_plan.json");
+const TREATMENT_REGISTRY_FILE = path.join(ROOT, "build", "config", "treatment_registry.json");
+const MEDIA_REVIEW_POLICY_FILE = path.join(ROOT, "build", "config", "media_review_policy.json");
 const read = (f, fallback) => { try { return readJson(f); } catch { return fallback; } };
 const fileSha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
@@ -59,20 +64,31 @@ if (!TERMINAL_MODE && reviewQualityGaps.length > MAX_AUTO_RESOLVE) {
 
 const candidatesDoc = read(CANDIDATES_FILE);
 const plan = read(PLAN_FILE, null);
+const treatmentRegistry = read(TREATMENT_REGISTRY_FILE, {treatments: []});
+const mediaReviewPolicy = read(MEDIA_REVIEW_POLICY_FILE, {});
+const selectionDoc = read(SELECTIONS_FILE, {items: {}, assignmentState: {}});
 const planByName = new Map((plan?.items || []).map((item) => [item.name, item]));
 if (!candidatesDoc) { console.error(`resolve_review_gaps: missing ${path.relative(ROOT, CANDIDATES_FILE)}`); process.exit(1); }
 const scriptBeatFile = path.join(ROOT, "scripts", String(plan?.episode || candidatesDoc.episode || "").toUpperCase(), "beats.json");
 const scriptBeatDoc = read(scriptBeatFile, {beats: []});
 const scriptBeatById = new Map((Array.isArray(scriptBeatDoc?.beats) ? scriptBeatDoc.beats : []).map(beat => [String(beat?.id || ""), beat]));
+const visualBaseUseCounts = new Map();
+const visualBaseByName = new Map();
+for (const selection of Object.values({...selectionDoc.items, ...selectionDoc.assignmentState?.provisionalSelections})) {
+  const id = String(selection?.pick || "");
+  if (id) visualBaseUseCounts.set(id, Number(visualBaseUseCounts.get(id) || 0) + 1);
+}
+const visualBaseFor = (name, record, scriptBeat) => {
+  if (visualBaseByName.has(name)) return visualBaseByName.get(name);
+  const asset = reviewedStillAssetFor({root: ROOT, name, beat: scriptBeat, candidatesDoc, selectionDoc,
+    beatById: scriptBeatById, planByName, reuseCounts: visualBaseUseCounts});
+  visualBaseByName.set(name, asset);
+  return asset;
+};
 const planRecordFor = (name, record = {}) => {
   const authored = planByName.get(name) || {};
   const scriptBeat = scriptBeatById.get(String(authored.scriptBeatId || record.scriptBeatId || "")) || {};
-  return {
-    ...record,
-    ...authored,
-    ...(scriptBeat.visualIntent ? {storyboardIntent: scriptBeat.visualIntent} : {}),
-    ...(Array.isArray(scriptBeat.treatmentHints) ? {treatmentHints: scriptBeat.treatmentHints} : {}),
-  };
+  return reviewRequirementsForBeat({...record, ...authored, scriptBeatId: authored.scriptBeatId || record.scriptBeatId}, scriptBeat);
 };
 const roleFor = (name, record = {}) => beatVisualRole(planRecordFor(name, record)) || "evidence";
 const directDesignedNames = new Set(Object.entries(candidatesDoc.items || {})
@@ -163,7 +179,7 @@ function subjectFromRecord(record) {
 // quotations, and other evidence-bearing functions remain unresolved rather than being silently
 // turned into synthetic imagery.
 function terminalMissClassification(record, authored = {}) {
-  const role = beatVisualRole({...record, ...authored}) || "evidence";
+  const role = beatVisualRole(record) || "evidence";
   const residual = illustrativeResidualEligibility({visualRole: role, evidenceBearing: record?.evidenceBearing, actionRequirement: record?.actionRequirement});
   if (residual.eligible)
     return {gapClass: "illustrative-context", generationEligibility: "illustrative-generatable"};
@@ -183,14 +199,37 @@ function classify(candidate, subject) {
 }
 
 const resolved = [...directDesignedNames];
+const plannerDesignedNames = new Map();
 const stillUnresolved = [];
 for (const gap of reviewQualityGaps) {
   const name = gap.name;
   const record = candidatesDoc.items?.[name];
   const authored = planByName.get(name) || {};
   if (directDesignedNames.has(name)) continue;
-  const cardEligibility = evidenceCardEligibility({...record, ...authored, evidenceSources: authored.evidenceSources || record?.evidenceSources});
-  const cardEligible = Boolean(cardEligibility.eligible && authored.fallbackLadder?.includes(EVIDENCE_CARD_TIER));
+  const roleRequirements = planRecordFor(name, record || {});
+  const scriptBeat = scriptBeatById.get(String(authored.scriptBeatId || record?.scriptBeatId || "")) || {};
+  const sourceFacts = Array.isArray(authored.evidenceSources) && authored.evidenceSources.length
+    ? authored.evidenceSources
+    : (Array.isArray(record?.evidenceSources) ? record.evidenceSources : []);
+  // Before a plain evidence card is considered, select any truthful content-matched treatment
+  // whose exact data is already bound to this beat. The planner is provider-free; overlays are
+  // excluded by its fill mode and all registered treatments remain visible in its decision list.
+  const plannedTreatment = planTreatment({...scriptBeat, ...authored, evidenceRows: sourceFacts, sources: sourceFacts, claimText: authored.claimText || record?.claimText,
+    assignment: {}, reviewedMediaCandidates: [], mediaCandidates: []}, {
+    root: ROOT, registry: treatmentRegistry, engineWideFillPriority: true, fillFallbackOnly: true, noConsecutiveSameTreatment: true,
+    noveltyRotation: true, maxConsecutiveHeavy: mediaReviewPolicy.visualFillPriority?.maxConsecutiveHeavy ?? 2,
+    history: plan.items.filter(row => row.outcome === "designed-selected" && row.treatmentId).sort((a,b)=>Number(a.timelineStartSec)-Number(b.timelineStartSec)),
+  });
+  if (plannedTreatment.selected && !["evidence-card", "still-motion", "video", "designed-scene"].includes(plannedTreatment.treatmentId)) {
+    plannerDesignedNames.set(name, plannedTreatment.selected);
+    resolved.push(name);
+    continue;
+  }
+  const cardRoleAllowed = evidenceCardRoleAllowed(roleRequirements);
+  const cardEligibility = cardRoleAllowed
+    ? evidenceCardEligibility({...roleRequirements, evidenceSources: authored.evidenceSources || record?.evidenceSources})
+    : {eligible: false, sources: []};
+  const cardEligible = Boolean(cardRoleAllowed && cardEligibility.eligible && authored.fallbackLadder?.includes(EVIDENCE_CARD_TIER));
   if (cardEligible) {
     const primarySource = cardEligibility.sources[0];
     try {
@@ -210,7 +249,7 @@ for (const gap of reviewQualityGaps) {
         sources: cardEligibility.sources,
         claimText: authored.claimText || primarySource.claimText,
         logo: authored.evidenceCardAssets?.logo,
-        still: authored.evidenceCardAssets?.still,
+        still: authored.evidenceCardAssets?.still || visualBaseFor(name, record || authored, scriptBeatById.get(String(authored.scriptBeatId || record?.scriptBeatId || "")) || {}),
       });
       const ids = (record?.candidates || []).slice(0, 5).map(candidate => candidate.id);
       const subject = subjectFromRecord(record || authored);
@@ -249,9 +288,9 @@ for (const gap of reviewQualityGaps) {
   // A non-action narrative video gap may end on an illustrative still; the generated terminal
   // is an image and remains explicit in the media plan/census. Action-proof and evidence roles
   // stay on their real-source path.
-  const stillResidualAllowed = record?.mediaType === "image" || (record?.mediaType === "video" && record?.actionRequirement?.mode !== "required" && beatVisualRole({...record, ...authored}) === "narrative-broll");
+  const stillResidualAllowed = record?.mediaType === "image" || (record?.mediaType === "video" && record?.actionRequirement?.mode !== "required" && roleFor(name, record) === "narrative-broll");
   if (!record || record.outcome !== "selected" || !stillResidualAllowed || !Array.isArray(record.candidates) || !record.candidates.length) { stillUnresolved.push(gap); continue; }
-  const terminalClass = TERMINAL_MODE ? terminalMissClassification(record, authored) : null;
+  const terminalClass = TERMINAL_MODE ? terminalMissClassification(roleRequirements, authored) : null;
   if (TERMINAL_MODE && terminalClass.generationEligibility !== "illustrative-generatable") {
     console.log(`resolve_review_gaps: ${name} is ${terminalClass.gapClass}, not an illustrative residual -- leaving it unresolved.`);
     stillUnresolved.push(gap);
@@ -315,7 +354,6 @@ for (const gap of reviewQualityGaps) {
 // identities are checked. The receipt is emitted for every current allocation, including a clean
 // ordinary review pass; terminal mode adds the exhausted proof binding.
 {
-  const selectionDoc = read(SELECTIONS_FILE, {items: {}, assignmentState: {}});
   const provisional = selectionDoc.assignmentState?.provisionalSelections || {};
   const finalSelections = selectionDoc.items || {};
   const resolvedNames = new Set(resolved);
@@ -365,16 +403,27 @@ for (const gap of reviewQualityGaps) {
       if (index === 0) return {name, status: terminal || stillUnresolved.some(gap => gap.name === item.name) ? "exhausted" : "not-needed"};
       if (name === "narrative-broll") return {name, status: role === "evidence" ? "not-applicable" : "no-acceptable-reviewed-assignment", floor: REVIEW_FLOORS.roles["narrative-broll"]};
       if (name === "still-motion") return {name, status: stillTreatmentId && stillMotionRegistered && selectionValid && selectedImage && (role === "evidence" ? reviewResult?.passesFloor === true : role === "narrative-broll" && reviewResult?.passesTolerance === true) ? "available" : role === "evidence" ? "requires-strict-source" : "no-reviewed-still-passed-role-floor", treatmentId: stillTreatmentId || null};
-      if (name === "designed-registry") return {name, status: evidenceCardEligibility({...record, ...item}).eligible ? "available" : "no-eligible-sourced-treatment"};
+      if (name === "designed-registry") return {name, status: role === "evidence" && evidenceCardRoleAllowed(roleRequirements) && evidenceCardEligibility({...record, ...item}).eligible ? "available" : "no-eligible-sourced-treatment"};
       if (name === "generated-illustrative-last") return {name, status: role === "evidence" ? "forbidden-evidence-role" : item.mediaType === "image" ? "unresolved-after-terminal-review" : "media-type-not-supported"};
       return {name, status: "not-evaluated"};
     });
-    outcomes.push({allocationId, beatId: item.beatId, name: item.name, role, status: passedRung ? (selection?.selectionState === "PROVISIONALLY_SELECTED" && !terminal && !designed ? "provisional" : "resolved") : "held-at-role-floor", ...(passedRung ? {selectedRung: passedRung} : {reason: role === "evidence" ? "no strict reviewed source or eligible sourced evidence card" : "no truthful reviewed or registered treatment cleared its role floor"}), rungs});
+    const generated = terminal && !designed && !evidenceCard && missesDoc.items?.[item.name]?.generationEligibility === "illustrative-generatable";
+    const evidenceCardSpec = evidenceCardSpecs.find(row => row.beatId === item.beatId);
+    const visualBase = designed ? visualBaseFor(item.name, record, scriptBeatById.get(String(item.scriptBeatId || record.scriptBeatId || "")) || {})
+      : evidenceCard ? (evidenceCardSpec?.optionalAssets?.still || visualBaseFor(item.name, record, scriptBeatById.get(String(item.scriptBeatId || record.scriptBeatId || "")) || {}))
+        : null;
+    const visualClass = generated ? "generated" : visualBase ? "photo-backed-design"
+      : designed || evidenceCard ? "designed" : selectionValid && mediaType === "video" ? "footage"
+        : selectionValid && ["image", "document"].includes(String(mediaType || "").toLowerCase()) ? "still-motion"
+          : "held";
+    outcomes.push({allocationId, beatId: item.beatId, name: item.name, role, visualClass, status: passedRung ? (selection?.selectionState === "PROVISIONALLY_SELECTED" && !terminal && !designed ? "provisional" : "resolved") : "held-at-role-floor", ...(passedRung ? {selectedRung: passedRung} : {reason: role === "evidence" ? "no strict reviewed source or eligible sourced evidence card" : "no truthful reviewed or registered treatment cleared its role floor"}), rungs});
   }
   const gapSha256 = fileSha256(GAPS_FILE);
   const planSha256 = fileSha256(PLAN_FILE);
+  const profile = read(path.join(ROOT, "build", "intelligence", "channel_profile.json"), {});
+  const visualMixAssessment = assessVisualMix(outcomes, resolveVisualMixTargets(policy, profile));
   const priorReceipt = read(TREATMENT_LADDER_FILE, null);
-  const receipt = validateTreatmentLadderReceipt({receipt: priorReceipt, episode: plan.episode, batchHash: candidatesDoc.batchHash, gapSha256, planSha256})
+  const receipt = priorReceipt?.visualMixAssessment && validateTreatmentLadderReceipt({receipt: priorReceipt, episode: plan.episode, batchHash: candidatesDoc.batchHash, gapSha256, planSha256})
     ? priorReceipt
     : sealTreatmentLadderReceipt({
       schemaVersion: 1,
@@ -385,11 +434,14 @@ for (const gap of reviewQualityGaps) {
       planSha256,
       attestationSha256: TERMINAL_MODE ? fileSha256(path.resolve(ROOT, TERMINAL_ATTESTATION)) : null,
       floors: {evidence: REVIEW_FLOORS.roles.evidence, narrativeBroll: REVIEW_FLOORS.roles["narrative-broll"]},
+      visualMixAssessment,
       rungs: ladder,
       outcomes: outcomes.sort((a, b) => String(a.allocationId).localeCompare(String(b.allocationId))),
       generatedAt: new Date().toISOString(),
     });
   if (receipt !== priorReceipt) writeJson(TREATMENT_LADDER_FILE, receipt);
+  for (const warning of visualMixAssessment.warnings) console.log(`WARNING: S15 visual mix: ${warning}; dominant cause: ${visualMixAssessment.dominantCause}.`);
+  console.log(`resolve_review_gaps: visual mix real footage=${visualMixAssessment.counts.footage}; reviewed still/photo base=${visualMixAssessment.counts.stillMotion}; designed treatments=${visualMixAssessment.counts.designedTreatment}; designed-only=${visualMixAssessment.counts.designed}; generated=${visualMixAssessment.counts.generated}; held=${visualMixAssessment.counts.held}; total=${visualMixAssessment.total}; targets=${JSON.stringify(visualMixAssessment.targets)}`);
   console.log(`resolve_review_gaps: sealed treatment ladder for ${outcomes.length} visual allocation(s); resolved=${outcomes.filter(row => row.status === "resolved").length}; held=${outcomes.filter(row => row.status !== "resolved").length}; receipt=${path.relative(ROOT, TREATMENT_LADDER_FILE)} sha256=${receipt.receiptSha256}`);
 }
 
@@ -409,13 +461,21 @@ if (resolved.length) {
     const item = plan.items.find((i) => i.name === name);
     if (!item) throw new Error(`${name}: current media plan has no matching allocation`);
     const originalRung = Number(item.rung);
-    if (directDesignedNames.has(name)) {
+    if (directDesignedNames.has(name) || plannerDesignedNames.has(name)) {
       const record = candidatesDoc.items?.[name] || {};
       const scriptBeat = scriptBeatById.get(String(item.scriptBeatId || record.scriptBeatId || "")) || {};
       const sourceFacts = Array.isArray(item.evidenceSources) && item.evidenceSources.length
         ? item.evidenceSources
         : (Array.isArray(record.evidenceSources) ? record.evidenceSources : []);
-      const designedItem = createDesignedSceneTerminal({sourceItem: item, scriptBeat, sourceFacts});
+      const visualBaseAsset = visualBaseFor(name, record, scriptBeat);
+      const designedItem = createDesignedSceneTerminal({sourceItem: {...item, ...(visualBaseAsset ? {visualBaseAsset} : {})}, scriptBeat, sourceFacts});
+      const plannedTreatment = plannerDesignedNames.get(name);
+      if (plannedTreatment) {
+        designedItem.treatmentId = plannedTreatment.treatmentId;
+        designedItem.treatmentParams = structuredClone(plannedTreatment.params || {});
+        designedItem.treatmentRationale = plannedTreatment.rationale;
+        designedItem.treatmentPlanner = {...designedItem.treatmentPlanner, treatmentId: plannedTreatment.treatmentId, intent: designedItem.visualIntent};
+      }
       const visualIntent = designedItem.visualIntent;
       plan.items = plan.items.filter(row => row.allocationId !== item.allocationId);
       plan.items.push(designedItem);

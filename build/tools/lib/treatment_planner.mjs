@@ -2,6 +2,7 @@
 // facts plus the locked adaptive contract; it never calls providers or invents display values.
 import { auditTreatmentCandidate, leastRecentlyUsedFamily, loadPersistedAdaptiveContract, treatmentFamily } from "./adaptive_contract.mjs";
 import { normalizeSectionName } from "./section_boundaries.mjs";
+import { sceneVarietyScore } from "./scene_router.mjs";
 
 const text = value => String(value ?? "").trim();
 const lower = value => text(value).toLowerCase();
@@ -15,6 +16,8 @@ const HEAVY_TREATMENTS = new Set([
   "chart", "comparison", "diagram", "map-locator", "map-route", "map-choropleth",
   "globe-corridor", "tracked-annotation", "object-3d",
 ]);
+const isHeavyTreatment = id => HEAVY_TREATMENTS.has(normalizeId(id)) ||
+  (normalizeId(id).startsWith("catalog:") && /(?:chart|comparison|diagram|map|globe|3d|before-after)/i.test(normalizeId(id)));
 
 function registryRows(registry) {
   return list(registry?.treatments).filter(row => object(row) && text(row.id));
@@ -268,7 +271,9 @@ function requirement(beat) {
   const hasDiagram = containsAny(signals, ["scale", "depth", "timeline", "chronology", "cross-section", "size comparison", "size-comparison", "diagram"]);
   const physicalObject = containsAny(signals, ["physical object", "object", "artifact", "model", "3d", "three-dimensional"]);
   const action = containsAny(signals, ["moving subject", "track", "tracking", "action", "motion", "moving"]);
-  const stillAvailable = hasStill(beat) || ["image", "still", "photo", "document"].includes(lower(beat?.mediaType || beat?.assetClass));
+  const stillAvailable = hasStill(beat) && mediaCandidates(beat).some(row =>
+    text(row.file || row.path || row.url) && (row.reviewed === true || row.reviewStatus === "approved" || row.reviewOutcome === "accepted" || row.selectionState === "FINAL_SELECTED" || row.assigned === true),
+  );
   return {
     "map-route": hasRoute && coords.length >= 2 && hasGeoBundle(beat),
     "map-locator": hasRoute && coords.length >= 1 && hasGeoBundle(beat),
@@ -310,14 +315,14 @@ function matchesServes(row, beat, id) {
   return servedTokens.some(token => token && signals.includes(token)) || (semantic[id] || []).some(token => servedTokens.includes(token));
 }
 
-function pacingFor(strategy, look, adaptiveContract = null, beat = {}) {
+function pacingFor(strategy, look, adaptiveContract = null, beat = {}, options = {}) {
   const config = treatmentConfig(strategy);
   const band = list(look?.aslTargetBand ?? strategy?.lookProfile?.aslTargetBand);
   const maxAsl = Number(band[1]);
   const derived = Number.isFinite(maxAsl) && maxAsl > 0 ? Math.max(2, Math.ceil(maxAsl)) : 3;
   const section = normalizeSectionName(beat.sectionName || beat.section) || "body";
   const adaptive = adaptiveContract?.values?.sections?.[section]?.variety;
-  const maxConsecutiveHeavy = Number(config.pacing.maxConsecutiveHeavy ?? strategy?.pacing?.maxConsecutiveHeavy ?? 2);
+  const maxConsecutiveHeavy = Number(options.maxConsecutiveHeavy ?? config.pacing.maxConsecutiveHeavy ?? strategy?.pacing?.maxConsecutiveHeavy ?? 2);
   const maxHeavyPerMinute = Number(adaptive?.heavyTreatmentsPerMinute ?? config.pacing.maxHeavyPerMinute ?? config.pacing.heavyPerMinute ?? strategy?.pacing?.maxHeavyPerMinute ?? derived);
   return {
     maxConsecutiveHeavy: Number.isInteger(maxConsecutiveHeavy) && maxConsecutiveHeavy > 0 ? maxConsecutiveHeavy : 2,
@@ -330,21 +335,25 @@ function historyRows(options, beat) {
 }
 
 function pacingBlocked(id, options, beat, adaptiveContract = null) {
-  if (!HEAVY_TREATMENTS.has(id)) return null;
-  const pacing = pacingFor(options?.strategy, options?.look, adaptiveContract, beat);
+  const pacing = pacingFor(options?.strategy, options?.look, adaptiveContract, beat, options);
   const history = historyRows(options, beat);
   const priorIds = history.map(row => row.treatmentId || row.selected?.treatmentId || row.media?.treatmentId).map(normalizeId);
+  if ((options?.noConsecutiveSameTreatment === true || options?.engineWideFillPriority === true) && priorIds.at(-1) === normalizeId(id))
+    return `variety: ${id} cannot repeat on adjacent beats`;
+  if (!isHeavyTreatment(id)) return null;
+  let heavyRun = 0;
+  for (let i = priorIds.length - 1; i >= 0 && isHeavyTreatment(priorIds[i]); i -= 1) heavyRun += 1;
+  if (heavyRun >= pacing.maxConsecutiveHeavy) return `pacing: ${id} would exceed the ${pacing.maxConsecutiveHeavy}-beat consecutive heavy-treatment cap`;
   if (!adaptiveContract) {
-    let consecutive = 0;
-    for (let i = priorIds.length - 1; i >= 0 && priorIds[i] === normalizeId(id); i -= 1) consecutive += 1;
-    if (consecutive >= pacing.maxConsecutiveHeavy) return `pacing: ${id} would exceed the ${pacing.maxConsecutiveHeavy}-beat consecutive heavy-treatment cap`;
+    // The hard cap above applies to the whole heavy-treatment family even before an adaptive
+    // contract exists; an adaptive contract may tighten it but cannot turn the cap off.
   }
   const start = Number(beat?.timelineStartSec ?? beat?.startSec);
   const minute = Number.isFinite(start) ? Math.floor(start / 60) : null;
   if (minute !== null) {
     const count = history.filter(row => {
       const rowStart = Number(row.timelineStartSec ?? row.startSec);
-      return Number.isFinite(rowStart) && Math.floor(rowStart / 60) === minute && HEAVY_TREATMENTS.has(normalizeId(row.treatmentId || row.selected?.treatmentId || row.media?.treatmentId));
+      return Number.isFinite(rowStart) && Math.floor(rowStart / 60) === minute && isHeavyTreatment(row.treatmentId || row.selected?.treatmentId || row.media?.treatmentId);
     }).length;
     const discreteCap = Math.floor(pacing.maxHeavyPerMinute + 1e-9);
     if (count >= discreteCap) return `pacing: minute ${minute + 1} already contains ${count} heavy treatments (cap ${pacing.maxHeavyPerMinute})`;
@@ -356,7 +365,7 @@ function orderedIds(rows, config) {
   const preferred = config.preference;
   const priority = [
     "map-route", "map-locator", "map-choropleth", "globe-corridor", "chart", "stat-callout",
-    "comparison", "diagram", "tracked-annotation", "object-3d", "callout", "video", "still-motion", "evidence-card", "designed-scene",
+    "comparison", "diagram", "tracked-annotation", "object-3d", "callout", "video", "still-motion", "designed-scene", "evidence-card",
   ];
   const rank = new Map(preferred.map((id, index) => [id, index]));
   return [...new Set(rows.map(row => normalizeId(row.id)))].sort((a, b) => {
@@ -377,6 +386,11 @@ export function planTreatment(beat = {}, options = {}) {
   const registry = options.registry || {};
   const config = treatmentConfig(strategy, registry);
   const rowsById = new Map(registryRows(registry).map(row => [normalizeId(row.id), row]));
+  if (options.engineWideFillPriority === true) {
+    config.enabled = new Set([...rowsById.keys()]);
+    config.allow = null;
+    config.deny = new Set();
+  }
   const requirements = requirement(beat);
   const ids = orderedIds(registryRows(registry), config);
   const decisions = [];
@@ -386,9 +400,11 @@ export function planTreatment(beat = {}, options = {}) {
     const row = rowsById.get(id);
     if (!row) continue;
     let reason = null;
-    if (!isEnabled(row, config)) reason = "domain strategy does not allow this treatment";
+    if (options.engineWideFillPriority === true && /(?:atmosphere|grain|vignette|warm-grain|overlay|look-layer|cut-the-curve|match-cut|directional-wipe|fade-through)/i.test(id)) reason = "atmosphere/look layer or transition; overlay-only and cannot fill a beat";
+    else if (!isEnabled(row, config)) reason = "domain strategy does not allow this treatment";
     else if (!matchesServes(row, beat, id)) reason = "registry serves does not match the beat intent/media class";
-    else if (!requirements[id]) reason = `required data is unavailable for ${id}`;
+    else if (!requirements[id] && options.catalogBindings?.[id]?.fixtureStatus !== "passed") reason = `required data or verified catalog binding is unavailable for ${id}`;
+    else if (!requirements[id] && options.catalogBindings?.[id]?.fixtureStatus === "passed" && !options.catalogBindings[id].installedFiles?.length) reason = `verified catalog binding has no installed renderer files for ${id}`;
     else {
       const familyFindings = auditTreatmentCandidate({ treatmentId: id, beat, history: historyRows(options, beat), adaptiveContract, durationSec: options.durationSec });
       const blocked = familyFindings[0] || null;
@@ -397,15 +413,46 @@ export function planTreatment(beat = {}, options = {}) {
         findings.push({ ...blocked, treatmentId: id, beatId: beat.id || null });
       } else reason = pacingBlocked(id, options, beat, adaptiveContract);
     }
-    const params = reason ? {} : skeleton(id, beat);
+    const catalogBinding = options.catalogBindings?.[id];
+    const params = reason ? {} : (requirements[id] ? skeleton(id, beat) : {catalogItemId: id, catalogVersion: catalogBinding.version, installedFiles: clone(catalogBinding.installedFiles)});
     const decision = { treatmentId: id, status: "ineligible", reason: reason || "eligible fallback rung retained below the selected treatment", ...(reason ? {} : { params, rationale: reasonFor(id, beat) }) };
     decisions.push(decision);
-    if (!reason) eligible.push({ treatmentId: id, params, rationale: reasonFor(id, beat), heavy: HEAVY_TREATMENTS.has(id), costClass: row.costClass || null, qaProfileId: row.qaProfile || null });
+    if (!reason) eligible.push({ treatmentId: id, params, rationale: reasonFor(id, beat), heavy: isHeavyTreatment(id), costClass: row.costClass || null, qaProfileId: row.qaProfile || null, contentMatchScore: requirements[id] ? 1 : 0 });
+  }
+  const catalogCandidates = [];
+  for (const item of Array.isArray(options.catalogIndex?.items) ? options.catalogIndex.items : []) {
+    const id = normalizeId(item.id);
+    if (!id) continue;
+    const binding = options.catalogBindings?.[id] || {};
+    const rowText = lower([item.id, item.title, item.description, ...(item.tags || []), ...(Array.isArray(item.category) ? item.category : item.category ? [item.category] : [])].join(" "));
+    const signals = textSignals(beat);
+    const contentMatch = rowText.split(/[^a-z0-9]+/).filter(token => token.length >= 4 && signals.includes(token));
+    const ready = item.tier === "integrated" || (binding.tier === "catalog" && binding.fixtureStatus === "passed" && binding.version === item.version && Array.isArray(binding.installedFiles) && binding.installedFiles.length > 0);
+    const fillCandidate = ready && contentMatch.length > 0 && !/(?:grain|vignette|warm-grain|overlay|look-layer|texture|transition|wipe|match-cut|cut-the-curve)/i.test(id);
+    const catalogCandidate = {treatmentId: `catalog:${id}`, catalogId: id, tier: item.tier, eligible: fillCandidate,
+      contentMatchScore: unique(contentMatch).length / Math.max(1, new Set(rowText.split(/[^a-z0-9]+/).filter(token => token.length >= 4)).size),
+      reason: fillCandidate ? "fresh registry item matches the beat and has a usable binding" : ready ? "registry item does not match the beat content or is an overlay/transition" : "fresh registry item requires a verified fixture binding", contentMatchTokens: unique(contentMatch)};
+    catalogCandidates.push(catalogCandidate);
+    if (options.fillFallbackOnly === true && fillCandidate && item.tier === "catalog") {
+      const block = pacingBlocked(catalogCandidate.treatmentId, options, beat, adaptiveContract);
+      if (block) continue;
+      eligible.push({
+        treatmentId: catalogCandidate.treatmentId,
+        params: {catalogItemId: id, catalogItem: {id, version: item.version, tier: "catalog", slots: clone(binding.slotContract?.slots || {}), fixtureCacheKey: binding.fixtureCacheKey, fixtureStatus: binding.fixtureStatus, installedFiles: clone(binding.installedFiles), brandTokens: clone(binding.brandTokens)}},
+        rationale: `Fresh, fixture-verified catalog item ${item.title || id} matches ${unique(contentMatch).join(", ")}.`,
+        heavy: isHeavyTreatment(catalogCandidate.treatmentId), costClass: "catalog", qaProfileId: "generic-catalog-v1", contentMatchScore: catalogCandidate.contentMatchScore,
+      });
+    }
   }
   const sectionName = normalizeSectionName(beat.sectionName || beat.section) || "body";
-  const selected = (adaptiveContract?.values?.sections?.[sectionName]?.variety?.noveltyRotation
-    ? leastRecentlyUsedFamily(eligible, historyRows(options, beat))[0]
-    : eligible[0]) || null;
+  const history = historyRows(options, beat);
+  const rotation = options.noveltyRotation === true || options.engineWideFillPriority === true || adaptiveContract?.values?.sections?.[sectionName]?.variety?.noveltyRotation;
+  const contentTreatments = eligible.filter(row => row.treatmentId !== "evidence-card");
+  const rungCandidates = contentTreatments.length ? contentTreatments : eligible;
+  const rotated = rotation ? leastRecentlyUsedFamily(rungCandidates, history) : rungCandidates;
+  const varietyHistory = history.map(row => ({kindId: row.treatmentId || row.selected?.treatmentId || row.media?.treatmentId, startSec: row.timelineStartSec ?? row.startSec}));
+  const scored = rotated.map(row => ({...row, sceneVarietyScore: sceneVarietyScore(row.treatmentId, varietyHistory, {maxConsecutiveSameKind: 1}, Number(beat?.timelineStartSec ?? beat?.startSec ?? 0))}));
+  const selected = (rotation ? [...scored].sort((a,b)=>b.contentMatchScore-a.contentMatchScore || b.sceneVarietyScore-a.sceneVarietyScore || a.treatmentId.localeCompare(b.treatmentId))[0] : scored[0]) || null;
   if (selected) {
     for (const decision of decisions) {
       if (decision.treatmentId === selected.treatmentId) {
@@ -427,7 +474,8 @@ export function planTreatment(beat = {}, options = {}) {
     treatmentLadder: clone(decisions),
     decisions: clone(decisions),
     findings: clone(findings),
-    pacing: pacingFor(strategy, options.look, adaptiveContract, beat),
+    catalogCandidates: clone(catalogCandidates),
+    pacing: pacingFor(strategy, options.look, adaptiveContract, beat, options),
     adaptiveContractSha256: adaptiveContract?.contractSha256 || null,
     noveltyRotation: selected ? { family: treatmentFamily(selected.treatmentId), selectedTreatmentId: selected.treatmentId } : null,
   };

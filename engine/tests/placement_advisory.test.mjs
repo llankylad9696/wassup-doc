@@ -318,11 +318,11 @@ test("legacy S13-S15 identities, fingerprints, journal bindings, and artifact by
   assert.equal(before.s13.shortlistHash, "828e88f8af87054e5a328d1fcd01957fd3e55b8a5d1e77c0c33de95d2cad4125");
   assert.equal(before.s13.outputHash, "8d53ae8fe27513076c03e00320fd492ef119ff092992171c2ef2cfd454558041");
   assert.equal(before.s14.outputHash, "de16fe8bae820a2ffb178a2180a020a27d306aa5b079e08760d28e4b54b89807");
-  assert.equal(before.s15.selectionHash, "b7d299499516c094dc1d709cb3aa8084a5fa40b54dc9eefa91e7c1d7f74655bc");
-  assert.equal(before.s15.outputHash, "3654fd2f62d76453989fbe0f9acf8bca5047d8382e107177fda3942a908b274c");
+  assert.equal(before.s15.selectionHash, "80ac4ee6d9fbf67b8a2b8fdd0d6e5a6657ea926ad80cb5af66cd8b2778ed6922");
+  assert.equal(before.s15.outputHash, "ead3e62601bd420a672d2088d1971bbaac9788189f4977be5e3228c059b40bf9");
   assert.equal(before.s13ArtifactSha256, "9ba8d02058c0fa85bb99d38b74dcb9ea7d4135d74890dc8808cf9b0815d3f951");
   assert.equal(before.s14ArtifactSha256, "fb2113ca48b815d5cc539861010420d7c747d199383e798a93d1b5c192e69cd7");
-  assert.equal(sha(Buffer.from(JSON.stringify(before.s15))), "a20f19e3bb44f03aecb0fd3a268ac6f87353e6252a4f37c3c5d9ad180a6ca1c1");
+  assert.equal(sha(Buffer.from(JSON.stringify(before.s15))), "0df7b624f9bbd4a0c53508e0ace8d207b54af9b988a639c9b65ddce3b8225e33");
   assert.equal(after.fingerprints.s13, before.fingerprints.s13, "legacy S13 input fingerprint is unchanged by advisory input");
   assert.equal(after.fingerprints.s15, before.fingerprints.s15, "legacy S15 input fingerprint is unchanged by advisory input");
   assert.deepEqual(after, before, "legacy default ignores pool-first advisory input and preserves identities, journal bindings, and bytes");

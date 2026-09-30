@@ -22,7 +22,7 @@ import {dispatchS12CandidateFlow, harvestPoolFirst, poolBatchMatchesPlan, publis
 import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, adaptiveSearchCoverage, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
+import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, adaptiveSearchCoverage, providerQueryJobs, fallbackProviderEntries, normalizeFallbackCandidate} from "./lib/sourcing_policy.mjs";
 import {mediaSearchConcurrencyPolicy, mediaSearchProviderConcurrency} from "./lib/provider_rate_limits.mjs";
 import {assessProviderCoverage,coverageStampBinding,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
@@ -1011,7 +1011,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
             returnedCount: result.candidates.length, totalAvailable: result.totalAvailable,
             next: result.next || null, responseShape: result.responseShape, status: "ok",
           });
-          entry.record.candidates.push(...result.candidates.map(candidate => ({...candidate, queryPass: job.queryPass, queryRole: job.queryRole})));
+          entry.record.candidates.push(...result.candidates.map(candidate => ({...normalizeFallbackCandidate(candidate, job.searchMediaType === job.item.mediaType ? "" : job.searchMediaType), queryPass: job.queryPass, queryRole: job.queryRole})));
         } else {
           const failure = {
             item: entry.item.name, provider: job.provider.id, query: job.query, queryPass: job.queryPass, queryRole: job.queryRole,
@@ -1227,15 +1227,12 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         .filter(Boolean)
         .filter(provider => primaryProviders.some(candidate => candidate.id === provider.id))
       : null;
-    const fallbackProviderEntries = !coverageRepair && !actionSourceRepair && !targetedSourceRefresh && gapNames.has(item.name)
-      ? mediaTypeFallbackLadder(item.mediaType).flatMap(fallbackMediaType =>
-          relevantProviders({...item, mediaType: fallbackMediaType})
-            .filter(provider => !primaryProviders.some(existing => existing.id === provider.id))
-            .map(provider => ({provider, fallbackMediaType})))
+    const fallbackEntries = !coverageRepair && !actionSourceRepair && !targetedSourceRefresh && gapNames.has(item.name)
+      ? fallbackProviderEntries(item, relevantProviders)
       : [];
     const providers = [
       ...(targetedSourceRefreshProviders?.length ? targetedSourceRefreshProviders : actionSourceProviders?.length ? actionSourceProviders : primaryProviders).map(provider => ({provider, fallbackMediaType: null})),
-      ...fallbackProviderEntries,
+      ...fallbackEntries,
     ];
     const outcome = item.outcome || "selected";
     if (!["selected", "documented-miss"].includes(outcome))
@@ -1260,7 +1257,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       brandName: item.brandName || undefined,
       expectedProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
         ? priorRecord.expectedProviders
-        : providers.map(({provider}) => provider.id),
+        : [...new Set(providers.map(({provider}) => provider.id))],
       providersAttempted: preservedAttempts,
       unavailableProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) ? [...(priorRecord.unavailableProviders || [])] : [],
       candidates: preservedCandidates,
@@ -1412,16 +1409,20 @@ async function buildPoolCandidates() {
     providersFor,
     queryJobsForSlot,
     isApiSlot: item => API_TIERS.has(item.tier),
-    search: job => searchProvider(job.providerId, job.query, {
-      limit: job.maxResults,
-      mediaType: job.mediaType,
-      env,
-      item: {...job.sourceSlot, mediaType: job.mediaType},
-      queryKind: job.queryKind || undefined,
-      operation: job.operation || undefined,
-      endpoint: job.endpoint || undefined,
-      requestDeadlineMs: 90_000,
-    }),
+    search: async job => {
+      const searchMediaType = job.searchMediaType || job.mediaType;
+      const result = await searchProvider(job.providerId, job.query, {
+        limit: job.maxResults,
+        mediaType: searchMediaType,
+        env,
+        item: {...job.sourceSlot, mediaType: searchMediaType},
+        queryKind: job.queryKind || undefined,
+        operation: job.operation || undefined,
+        endpoint: job.endpoint || undefined,
+        requestDeadlineMs: 90_000,
+      });
+      return {...result, candidates: result.candidates.map(candidate => normalizeFallbackCandidate(candidate, searchMediaType))};
+    },
     hashCandidateContent,
     priorCheckpoint,
     writeCheckpoint: checkpoint => writeJson(poolCheckpointFile, checkpoint),

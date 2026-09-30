@@ -14,6 +14,7 @@ import {
   hashCanonical,
 } from "./media_flow_identity.mjs";
 import { candidateBatchPoolBinding, computeBatchHash } from "./batch_hash.mjs";
+import { mediaTypeFallbackLadder } from "./sourcing_policy.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/;
 const cmp = (left, right) => left < right ? -1 : left > right ? 1 : 0;
@@ -392,7 +393,8 @@ export function buildPoolShortlist({index, plan, placementAdvisory = null, maxPe
   const reasoning = {};
   const gaps = [];
   for (const [allocationId, slot] of [...slots.entries()].sort(([a], [b]) => cmp(a, b))) {
-    const mediaTypes = new Set((sourcePlan.items || []).filter(row => row?.allocationId === allocationId).map(row => row.mediaType).filter(Boolean));
+    const slotRows = (sourcePlan.items || []).filter(row => row?.allocationId === allocationId);
+    const mediaTypes = new Set(slotRows.flatMap(row => [row.mediaType, ...(Array.isArray(row.fallbackMediaTypes) ? row.fallbackMediaTypes : []), ...mediaTypeFallbackLadder(row.mediaType, row)]).filter(Boolean));
     const matches = [...byCandidate.values()].filter(candidate => mediaTypes.has(candidate.mediaType) && candidate.allocationAliases.some(alias => alias.allocationId === allocationId));
     const unavailable = matches.filter(candidate => ["unknown", "stale", "expired", "withdrawn", "unreachable", "rights-blocked"].includes(candidate.rights.status.toLowerCase()));
     const eligible = matches.filter(candidate => !unavailable.includes(candidate));
@@ -401,11 +403,16 @@ export function buildPoolShortlist({index, plan, placementAdvisory = null, maxPe
       candidate,
       advisoryRank: advised.has(candidate.candidateId) ? 0 : 1,
       relevance: lexicalScore(slot, candidate),
-    })).sort((a, b) => a.advisoryRank - b.advisoryRank || b.relevance - a.relevance || cmp(a.candidate.candidateId, b.candidate.candidateId));
+    })).sort((a, b) => {
+      const rank = type => type === "video" ? 0 : type === "image" || type === "document" ? 1 : type === "model3d" ? 2 : 3;
+      return a.advisoryRank - b.advisoryRank || rank(a.candidate.mediaType) - rank(b.candidate.mediaType) || b.relevance - a.relevance || cmp(a.candidate.candidateId, b.candidate.candidateId);
+    });
     const chosen = ranked.slice(0, maxPerSlot).map(row => ({
       candidateId: row.candidate.candidateId,
       poolItemId: row.candidate.poolItemId,
       contentSha256: row.candidate.contentSha256,
+      mediaType: row.candidate.mediaType,
+      fillRung: row.candidate.mediaType === "video" ? "real-footage" : ["image", "document", "map"].includes(row.candidate.mediaType) ? "reviewed-still" : "catalog-treatment",
       rightsSnapshotSha256: row.candidate.rights.snapshotSha256,
       relevance: row.relevance,
       placementHint: row.advisoryRank === 0,

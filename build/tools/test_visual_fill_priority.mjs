@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {chooseVisualFill, classifyVisualFill, isAtmosphereLayer, validateVisualFillPriority} from "./lib/visual_fill_priority.mjs";
+import {planTreatment} from "./lib/treatment_planner.mjs";
+import {sceneVarietyScore} from "./lib/scene_router.mjs";
+import {semanticPassGraph} from "./lib/selection_graph.mjs";
+
+// The S18 census rule covers plain evidence cards as a capped last resort.
+
+const policy = {visualFillPriority: {maxEvidenceCardShare: 0.05, maxConsecutiveHeavy: 2}, visualMixTargets: {defaults: {
+  minimumRealVisualShare: 0.6, minimumMovingFootageShare: 0.2, maximumDesignedShare: 0.3, maximumGeneratedShare: 0.05,
+}}};
+const rows = values => values.map((value, index) => ({allocationId: `a${index}`, lane: "visual-primary", timelineStartSec: index * 5, ...value}));
+
+assert.equal(classifyVisualFill({selectedMediaType: "video"}), "real-footage");
+assert.equal(classifyVisualFill({selectedMediaType: "image"}), "reviewed-still");
+assert.equal(classifyVisualFill({selectedMediaType: "model3d"}), "catalog-treatment");
+assert.equal(classifyVisualFill({outcome: "generated-selected"}), "generated-illustration");
+assert.equal(isAtmosphereLayer("warm-grain"), true);
+assert.equal(isAtmosphereLayer("chart"), false);
+assert.equal(sceneVarietyScore("chart", [{kindId: "chart", startSec: 2}], {maxConsecutiveSameKind: 1}, 8), 0,
+  "scene-router variety scoring hard-blocks the same scene kind on the next beat");
+const sameBeatGraph = semanticPassGraph({slot: [
+  {id: "still", contentHash: "a".repeat(64), weighted: 99, mediaType: "image", passesFloor: true},
+  {id: "model", contentHash: "c".repeat(64), weighted: 100, mediaType: "model3d", passesFloor: true},
+  {id: "clip", contentHash: "b".repeat(64), weighted: 70, mediaType: "video", passesFloor: true},
+]}, ["slot"]);
+assert.deepEqual(sameBeatGraph[0].eligible.map(row => row.id), ["clip", "still", "model"], "the selection graph preserves clip, still, and 3D fill order");
+
+const treatment = id => ({schemaVersion: 1, treatments: [{id, serves: [id, "data", "image", "route", "model", "diagram", "comparison"], enabledByDefault: true}]});
+const chooseTreatment = (id, beat, history = []) => planTreatment(beat, {registry: treatment(id), engineWideFillPriority: true,
+  noConsecutiveSameTreatment: true, noveltyRotation: true, adaptiveContract: {values: {}}, history}).treatmentId;
+assert.equal(chooseTreatment("chart", {intent: "chart data series", dataSeries: [{label: "A", value: 2}, {label: "B", value: 3}]}), "chart",
+  "series and numeric beats select a chart treatment");
+assert.equal(chooseTreatment("map-route", {intent: "route geography", coordinates: [[1,2],[3,4]], geodataBinding: {bundleFile: "map.json"}}), "map-route",
+  "bound places/routes select a map treatment");
+assert.equal(chooseTreatment("object-3d", {intent: "physical object model 3d", modelAsset: {license: "CC0", reviewed: true}}), "object-3d",
+  "a reviewed licensed physical model selects the 3D treatment");
+assert.equal(chooseTreatment("diagram", {intent: "diagram scale cross-section", evidenceRows: [{value: 4}]}), "diagram",
+  "physical structure and scale beats select a diagram treatment");
+assert.equal(chooseTreatment("comparison", {intent: "comparison before-after", comparisonItems: ["before", "after"], mediaCandidates: [
+  {file: "before.jpg", reviewed: true}, {file: "after.jpg", reviewed: true},
+]}), "comparison", "comparison beats select the comparison treatment when both reviewed panels are bound");
+
+const chosen = chooseVisualFill([
+  {treatmentId: "chart", outcome: "designed-selected", contentMatchScore: 0.5},
+  {treatmentId: "video", mediaType: "video", contentMatchScore: 0.2},
+  {treatmentId: "still-motion", mediaType: "image", contentMatchScore: 1},
+], {history: []});
+assert.equal(chosen.treatmentId, "video", "footage is preferred at the same or better rung");
+assert.equal(chooseVisualFill([{treatmentId: "chart", outcome: "designed-selected"}], {history: [{treatmentId: "chart"}]}), null,
+  "a fill treatment cannot repeat on adjacent beats");
+assert.equal(chooseVisualFill([{treatmentId: "video", mediaType: "video"}], {history: [{treatmentId: "video"}]}).mediaType, "video",
+  "two generic video assets are not treated as the same named visual treatment");
+assert.equal(chooseVisualFill([{treatmentId: "warm-grain", outcome: "designed-selected"}]), null,
+  "atmosphere/look layers never qualify as fills");
+
+const cardCap = validateVisualFillPriority({allocations: rows([
+  ...Array.from({length: 19}, () => ({selectedMediaType: "video"})),
+  {selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"},
+]), policy});
+assert.equal(cardCap.maximumCards, 1);
+assert.equal(cardCap.status, "within-targets");
+const overCap = validateVisualFillPriority({allocations: rows([
+  {selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"},
+  ...Array.from({length: 9}, () => ({selectedMediaType: "video"})),
+  {selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"},
+  ...Array.from({length: 9}, () => ({selectedMediaType: "video"})),
+]), policy});
+assert.equal(overCap.status, "blocked");
+assert.match(overCap.violations.join(" "), /episode cap/);
+
+const blockedCard = validateVisualFillPriority({
+  allocations: rows([{selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"}, ...Array.from({length: 19}, () => ({selectedMediaType: "video"}))]),
+  alternativesByAllocation: {a0: [{treatmentId: "chart", outcome: "designed-selected", selectedMediaType: "designed", reviewed: true}]},
+  policy,
+});
+assert.match(blockedCard.violations.join(" "), /higher-priority catalog-treatment/);
+const blockedCardForStill = validateVisualFillPriority({
+  allocations: rows([{selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"}, ...Array.from({length: 19}, () => ({selectedMediaType: "video"}))]),
+  alternativesByAllocation: {a0: [{mediaType: "image", reviewed: true, eligible: true}]},
+  policy,
+});
+assert.match(blockedCardForStill.violations.join(" "), /higher-priority reviewed-still/);
+
+const variety = validateVisualFillPriority({allocations: rows([
+  {selectedMediaType: "designed", treatmentId: "chart", heavy: true},
+  {selectedMediaType: "designed", treatmentId: "chart", heavy: true},
+  {selectedMediaType: "designed", treatmentId: "diagram", heavy: true},
+  ...Array.from({length: 17}, () => ({selectedMediaType: "video"})),
+]), policy});
+assert.match(variety.violations.join(" "), /repeats on adjacent beats/);
+assert.match(variety.violations.join(" "), /maxConsecutiveHeavy/);
+const nonAdjacentRepeat = validateVisualFillPriority({allocations: rows([
+  {selectedMediaType: "designed", treatmentId: "chart"}, {selectedMediaType: "video", treatmentId: "video"}, {selectedMediaType: "designed", treatmentId: "chart"},
+]), policy});
+assert(!nonAdjacentRepeat.violations.some(value => /repeats on adjacent beats/.test(value)), "a different fill between two charts resets the adjacent-treatment check");
+const lyingRung = validateVisualFillPriority({allocations: rows([{selectedMediaType: "evidence-card", fillRung: "real-footage", assignmentResolution: "evidence-card"}]), policy});
+assert.match(lyingRung.violations.join(" "), /conflicts with selected media\/outcome/);
+
+const warning = validateVisualFillPriority({allocations: rows(Array.from({length: 20}, () => ({selectedMediaType: "image"}))), policy});
+assert.equal(warning.status, "warning");
+assert(warning.warnings.some(value => /moving footage/.test(value)), "mix shortfalls warn without failing the census");
+const pool = validateVisualFillPriority({allocations: rows([{allocationId: "pool-1", selectedMediaType: "video"}, ...Array.from({length: 19}, () => ({selectedMediaType: "image"}))]), policy});
+const legacy = validateVisualFillPriority({allocations: rows([{allocationId: "legacy-1", selectedMediaType: "video"}, ...Array.from({length: 19}, () => ({selectedMediaType: "image"}))]), policy});
+assert.deepEqual(pool.counts, legacy.counts, "pool-first S15/S16 and legacy plans use the same census rung accounting");
+const registry = JSON.parse(fs.readFileSync(new URL("../config/treatment_registry.json", import.meta.url), "utf8"));
+const allRegistered = planTreatment({intent: "unmatched catalog fill", mediaType: "image"}, {registry, engineWideFillPriority: true,
+  fillFallbackOnly: true, adaptiveContract: {values: {}}});
+assert.deepEqual(new Set(allRegistered.treatmentLadder.map(row => row.treatmentId)), new Set(registry.treatments.map(row => row.id)),
+  "the complete registered treatment set reaches the engine-wide planner decision ledger");
+const genericId = "harbour-number-panel";
+const catalogItem = {id: genericId, title: "Harbour number panel", description: "Chart of survey figures", tags: ["harbour", "chart"], category: ["data"], tier: "catalog", version: "fixture-v1"};
+const catalogBinding = {tier: "catalog", version: catalogItem.version, fixtureStatus: "passed", installedFiles: [{path: "compositions/components/harbour-number-panel.html", sha256: "c".repeat(64)}], slotContract: {slots: {data: {value: 12}}}, fixtureCacheKey: "fixture-cache-key", brandTokens: {accent: "#dca64b"}};
+const catalogPlan = planTreatment({intent: "Harbour survey number panel", mediaType: "image"}, {registry: {treatments: []},
+  catalogIndex: {items: [catalogItem, {...catalogItem, id: "harbour-number-unbound", version: "fixture-v2"}]},
+  catalogBindings: {[genericId]: catalogBinding}, engineWideFillPriority: true, fillFallbackOnly: true, noveltyRotation: true,
+  adaptiveContract: {values: {}}});
+assert.equal(catalogPlan.catalogCandidates.length, 2, "every fresh watcher item enters the planner candidate set");
+assert.equal(catalogPlan.selected.treatmentId, `catalog:${genericId}`, "a matching fixture-verified fresh catalog item is selectable through the fill planner");
+assert.equal(catalogPlan.selected.params.catalogItem.fixtureStatus, "passed");
+console.log("visual fill priority: complete registry, fresh catalog, rung order, clip preference, overlays, card cap, gate failure, variety, and mix warning passed");

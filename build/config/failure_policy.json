@@ -1037,6 +1037,7 @@
     "build/tools/lib/temporal_frame_packet.mjs",
     "build/tools/lib/work_orders.mjs",
     "build/tools/llm_review_media.mjs",
+    "build/tools/maintenance_daily.mjs",
     "build/tools/preflight.mjs",
     "build/tools/preflight_media_sources.mjs",
     "build/tools/probe_gemini_keys.mjs",
