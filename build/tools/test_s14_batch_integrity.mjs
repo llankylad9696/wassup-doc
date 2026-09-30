@@ -359,7 +359,7 @@ try {
   const reviewSource = fs.readFileSync(path.join(root, "build/tools/llm_review_media.mjs"), "utf8");
   const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   assert(fetchSource.includes("structuredClone(sealedSheet)") && fetchSource.includes("writeCandidateBatchAtomic") && fetchSource.includes("FAILURE_CLASSIFICATION=tool-crash"), "S14 works on a clone, validates the atomic write, and reports typed engine defects");
-  assert(shortlistSource.includes("structuredClone(readSharedJson(CANDIDATES))") && shortlistSource.includes("S13 changed an immutable S12 candidate field"), "S13 ranks on a disposable copy and checks the sealed hash");
+  assert(shortlistSource.includes("const candidateSource = readSharedJson(CANDIDATES)") && shortlistSource.includes("structuredClone(candidateSource)") && shortlistSource.includes("S13 changed an immutable S12 candidate field"), "S13 ranks on a disposable copy, preserves the raw source rows for hashing, and checks the sealed hash");
   assert(reviewSource.includes("structuredClone(read(CANDIDATES))"), "S15 annotates only a disposable candidate copy");
   assert(packageJson.scripts["history:repair-batch-integrity"].includes("build/tools/stage_runner.mjs") && packageJson.scripts["history:repair-batch-integrity"].includes("--repair-batch-integrity"), "the recovery tool is available only through its npm stage-runner route");
   console.log("test_s14_batch_integrity: PASS (sealed hash, typed failures, and versioned recovery)");

@@ -97,6 +97,24 @@ const evidenceQueued = buildTreatmentLadderIdentityRows({...queuedArgs, candidat
 assert.equal(evidenceQueued.status, TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW, "an exact deferred proof candidate remains queued instead of becoming a terminal held row");
 assert.equal(evidenceQueued.rungs.find(row => row.name === "bounded-widening").status, TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW, "evidence review resumes at the strict first rung");
 
+const evidenceBlockedDoc = structuredClone(evidenceCandidates);
+evidenceBlockedDoc.items["evidence-blocked"] = {
+  allocationId: "allocation-evidence-blocked", beatId: "beat-evidence-blocked", scriptBeatId: "beat-evidence-blocked",
+  visualRole: "evidence", evidenceBearing: true, outcome: "selected",
+  candidates: [{id: "unproven-source", mediaType: "image", contentHash: "f".repeat(64)}],
+};
+const evidenceBlockedPlan = {...evidencePlan, items: [...evidencePlan.items, {
+  name: "evidence-blocked", allocationId: "allocation-evidence-blocked", beatId: "beat-evidence-blocked",
+  scriptBeatId: "beat-evidence-blocked", lane: "visual-primary", outcome: "selected", mediaType: "image", visualRole: "evidence",
+}]};
+const evidenceBlocked = buildTreatmentLadderIdentityRows({...queuedArgs, candidateDoc: evidenceBlockedDoc, planDoc: evidenceBlockedPlan,
+  selectionDoc: {...selectionDoc, assignmentState: {candidateBatchHash: "batch", provisionalSelections: {}, ledgerReconciliation: {deferredPairs: []}}},
+  scriptBeatById: new Map([...queuedArgs.scriptBeatById, ["beat-evidence-blocked", {id: "beat-evidence-blocked", narration: "A dated primary source confirms the named claim.", visualIntent: "Show the exact primary source supporting the claim.", anchors: {places: ["Hoover Dam"]}}]])})
+  .outcomes.find(row => row.allocationId === "allocation-evidence-blocked");
+assert.equal(evidenceBlocked.status, TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR, "missing strict source evidence remains an explicit blocked rung");
+assert.equal(evidenceBlocked.selectedRung, undefined, "a strict evidence beat cannot be marked resolved without source evidence");
+assert.equal(evidenceBlocked.visualClass, TREATMENT_LADDER_VISUAL_CLASS.BLOCKED);
+
 const terminalQueue = buildTreatmentLadderIdentityRows({...queuedArgs, candidateDoc: {...queuedCandidates, items: {...queuedCandidates.items, queued: {...queuedCandidates.items.queued, candidates: []}}}})
   .outcomes.find(row => row.allocationId === "allocation-queued");
 assert.equal(terminalQueue.status, TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW, "eligible narrative residuals advance to the last rung only after supervisor terminal proof");

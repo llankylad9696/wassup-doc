@@ -30,6 +30,7 @@ import { GEMINI_EMBEDDING_MODEL, rankCandidates } from "./lib/gemini_embedding.m
 import {readJson as readSharedJson, writeJson as writeSharedJson} from "./lib/files.mjs";
 import { FLOW_IDS, resolveMediaFlow } from "./lib/media_flow_identity.mjs";
 import { prioritizedNarrativeBrollTopicPoolVideos, resolveVisualMixTargets } from "./lib/media_role_policy.mjs";
+import { sealMissShortlistContract } from "./lib/miss_shortlist_contract.mjs";
 
 requireStageContext("media-shortlist");
 
@@ -325,7 +326,8 @@ function shortlistFor(beats, backbone, embeddingByBeat = new Map(), {prioritizeT
 
 async function main() {
   if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
-  const sheet = structuredClone(readSharedJson(CANDIDATES));
+  const candidateSource = readSharedJson(CANDIDATES);
+  const sheet = structuredClone(candidateSource);
   if (sheet.batchHash !== computeBatchHash(sheet)) throw new Error("candidates.json immutable batchHash is stale or tampered; rerun the canonical S12 producer");
   const sealedBatchHash = sheet.batchHash;
   const plan = fs.existsSync(POOL_PLAN) ? readSharedJson(POOL_PLAN) : null;
@@ -354,7 +356,7 @@ async function main() {
     const shortlist = buildPoolShortlist({index: built.index, plan, placementAdvisory: built.placementAdvisory, maxPerSlot: CANDIDATES_PER_BEAT});
     writeSharedJson(POOL_INDEX, built.index);
     writeSharedJson(POOL_OVERFLOW, buildPoolOverflowArtifact(built.index));
-    writeSharedJson(SHORTLIST, shortlist);
+    writeSharedJson(SHORTLIST, sealMissShortlistContract(shortlist, candidateSource));
     console.log(`${EPISODE}: pool index ${built.poolIndexSha256}, ${built.index.slices.length} slice(s), ${built.index.overflowGaps.length} overflow gap(s)`);
     console.log(`wrote ${rel(SHORTLIST)}: ${Object.keys(shortlist.items).length} slots, at most ${shortlist.maxCandidatesPerSlot} candidates each; descriptive tags mayAccept=false`);
     return;
@@ -419,7 +421,7 @@ async function main() {
   if (computeBatchHash(sheet) !== sealedBatchHash) throw new Error("S13 changed an immutable S12 candidate field; shortlist was not written");
   const perBeat = Object.values(shortlist).map((v) => v.length);
   const repeated = [...exposure.entries()].sort((a, b) => b[1] - a[1])[0];
-  fs.writeFileSync(SHORTLIST, `${JSON.stringify({
+  const shortlistDoc = sealMissShortlistContract({
     batchHash: sheet.batchHash,
     candidateIdentityBinding: candidateBatchSemanticBinding(sheet),
     episode: EPISODE,
@@ -430,7 +432,8 @@ async function main() {
     feasibleAssignmentExists: feasible,
     items: shortlist,
     reasoning: detail,
-  }, null, 2)}\n`);
+  }, candidateSource);
+  fs.writeFileSync(SHORTLIST, `${JSON.stringify(shortlistDoc, null, 2)}\n`);
   console.log(`Embedding 2 advisory ranking: ${embedding.embeddingRuns} active beat(s), ${embedding.fallbackRuns} deterministic fallback/skipped beat(s); never authoritative`);
   console.log(`wrote ${rel(SHORTLIST)}: ${Object.keys(shortlist).length} beats, ${Math.min(...perBeat)}-${Math.max(...perBeat)} candidates each, ${exposure.size} distinct assets, max exposure ${repeated?.[1]}x (${repeated?.[0]})`);
 }

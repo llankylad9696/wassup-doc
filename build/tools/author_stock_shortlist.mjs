@@ -9,6 +9,7 @@ import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MIS
 import { disqualify } from './lib/candidate_eligibility.mjs';
 import { candidateRelevanceForRecord } from './lib/relevance_derivation.mjs';
 import { rankNarrativeBrollCandidates } from './lib/media_role_policy.mjs';
+import { sealMissShortlistContract } from './lib/miss_shortlist_contract.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
@@ -149,7 +150,8 @@ for(const [name,record] of Object.entries(data.items)){
   items[name]=picks;
   if(candidates.length&&items[name].length===0)throw new Error(`${name}: candidates exist but no stable candidate IDs can be shortlisted`);
 }
-fs.writeFileSync(out,JSON.stringify({batchHash:data.batchHash,items},null,2)+'\n');
+const shortlistDoc=sealMissShortlistContract({batchHash:data.batchHash,items},data);
+fs.writeFileSync(out,JSON.stringify(shortlistDoc,null,2)+'\n');
 fs.writeFileSync(gapsFile,JSON.stringify({batchHash:data.batchHash,generatedAt:new Date().toISOString(),gaps},null,2)+'\n');
 const counts=Object.values(items).map(ids=>ids.length);
 console.log(`SHORTLIST AUTHORED: ${Object.keys(items).length} items, ${counts.reduce((sum,n)=>sum+n,0)} comparisons, ${claimedOwners.size} unique claimed candidates (max ${MAX_ASSET_REUSE} uses each, >=${MIN_REUSE_GAP} beats apart), ${counts.filter(n=>n===0).length} true zero-result items, ${gaps.length} convergence gap(s) written to ${gapsFile}`);

@@ -26,6 +26,7 @@ import {reviewedStillAssetFor} from "./lib/reviewed_still_asset.mjs";
 import {planTreatment} from "./lib/treatment_planner.mjs";
 import {buildTreatmentLadderIdentityRows, treatmentLadderGapBudget} from "./lib/treatment_ladder_identity.mjs";
 import {TREATMENT_LADDER_STATUS} from "./lib/treatment_ladder_vocabulary.mjs";
+import {missShortlistIdsForAllocation, sealMissShortlistContract} from "./lib/miss_shortlist_contract.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
@@ -287,7 +288,7 @@ for (const gap of [...reviewQualityGaps].sort((a, b) => {
         logo: authored.evidenceCardAssets?.logo,
         still: authored.evidenceCardAssets?.still || visualBaseFor(name, record || authored, scriptBeatById.get(String(authored.scriptBeatId || record?.scriptBeatId || "")) || {}),
       });
-      const ids = (record?.candidates || []).slice(0, 5).map(candidate => candidate.id);
+      const ids = missShortlistIdsForAllocation(record || authored, shortlistDoc.items?.[name] || []);
       const subject = subjectFromRecord(record || authored);
       const reviewedCandidates = ids.map(id => {
         const candidate = (record?.candidates || []).find(row => row.id === id);
@@ -333,10 +334,7 @@ for (const gap of [...reviewQualityGaps].sort((a, b) => {
     continue;
   }
   const subject = subjectFromRecord(record);
-  const shortlistIds = Array.isArray(shortlistDoc.items?.[name]) && shortlistDoc.items[name].length
-    ? shortlistDoc.items[name]
-    : (record.candidates || []).map((c) => c.id);
-  const ids = [...new Set(shortlistIds)].slice(0, Math.min(5, record.candidates.length));
+  const ids = missShortlistIdsForAllocation(record, shortlistDoc.items?.[name] || []);
   if (!ids.length) { stillUnresolved.push(gap); continue; }
   const reviewedCandidates = ids.map((id) => {
     const candidate = (record.candidates || []).find((c) => c.id === id);
@@ -543,6 +541,7 @@ if (resolved.length) {
       if (candidate.reviewEvidence) candidate.reviewEvidence.batchHash = candidatesDoc.batchHash;
     }
   }
+  sealMissShortlistContract(shortlistDoc, candidatesDoc);
   fs.writeFileSync(CANDIDATES_FILE, `${JSON.stringify(candidatesDoc, null, 2)}\n`);
   fs.writeFileSync(SHORTLIST_FILE, `${JSON.stringify(shortlistDoc, null, 2)}\n`);
   fs.writeFileSync(MISSES_FILE, `${JSON.stringify(missesDoc, null, 2)}\n`);

@@ -69,6 +69,12 @@ const queuedReceipt = sealTreatmentLadderReceipt({...ladderReceipt, outcomes: [q
 assert.equal(validateTreatmentLadderReceipt({receipt: queuedReceipt, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan"}), true, "a hash-bound exact topic-pool queue is an explicit resumable rung outcome");
 const heldReceipt = sealTreatmentLadderReceipt({...ladderReceipt, outcomes: [{...queuedOutcome, status: TREATMENT_LADDER_STATUS.HELD_AT_ROLE_FLOOR, visualClass: TREATMENT_LADDER_VISUAL_CLASS.HELD, pendingReviewPairs: undefined}]});
 assert.equal(validateTreatmentLadderReceipt({receipt: heldReceipt, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan"}), false, "terminal held outcomes are forbidden by the rung receipt contract");
+const blockedEvidenceReceipt = sealTreatmentLadderReceipt({...ladderReceipt, outcomes: [{
+  allocationId: "allocation-evidence-blocked", beatId: "beat-evidence-blocked", name: "evidence-blocked", role: "evidence",
+  status: TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR, visualClass: TREATMENT_LADDER_VISUAL_CLASS.BLOCKED,
+  rungs: allTreatmentRungs.map((name, index) => ({name, status: index === 0 ? TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR : "not-needed"})),
+}]});
+assert.equal(validateTreatmentLadderReceipt({receipt: blockedEvidenceReceipt, episode: fixtureEpisode, batchHash: "batch", gapSha256: "gap", planSha256: "plan"}), true, "missing strict evidence may be attested only as explicitly blocked with no selected rung");
 const outputBoundRungs = allTreatmentRungs;
 const outputBoundReceipt = sealTreatmentLadderReceipt({
   ...ladderReceipt,

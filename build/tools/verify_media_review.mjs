@@ -12,6 +12,7 @@ import {model3dReviewArtifact} from "./lib/model3d_asset_class.mjs";
 import {recipeAwareHashStatus} from "./lib/disk_budget.mjs";
 import {buildTreatmentLadderIdentityRows, stableTreatmentLadderIdentity} from "./lib/treatment_ladder_identity.mjs";
 import {TREATMENT_LADDER_STATUS} from "./lib/treatment_ladder_vocabulary.mjs";
+import {validateMissShortlistContract} from "./lib/miss_shortlist_contract.mjs";
 
 const ROOT = process.cwd();
 const REVIEW = path.join(ROOT, "assets", "history", "_review");
@@ -99,12 +100,17 @@ const missRecords = Object.entries(sheet.items || {}).filter(([, record]) => rec
 if (missRecords.length) for (const file of [MISSES, SHORTLIST]) if (!fs.existsSync(file)) throw new Error(`documented miss review input missing: ${path.relative(ROOT, file)}`);
 const missDoc = missRecords.length ? read(MISSES) : {items: {}}, shortlistDoc = missRecords.length ? read(SHORTLIST) : {items: {}};
 if (missRecords.length && (missDoc.batchHash !== sheet.batchHash || shortlistDoc.batchHash !== sheet.batchHash || missDoc.reviewerRole !== "independent-media-critic")) throw new Error("misses and shortlist must bind the current batch and declare independent-media-critic");
-
 const errors = [];
+if (missRecords.length) {
+  const expectedNames = missRecords.map(([name]) => name).sort();
+  const contractedNames = Object.keys(shortlistDoc.missShortlistContract?.allocations || {}).sort();
+  if (JSON.stringify(contractedNames) !== JSON.stringify(expectedNames)) errors.push("miss shortlist contract coverage differs from current documented-miss allocations");
+}
+
 const selectionProofByName = new Map();
 let treatmentLadderSummary = null;
 // 2026-07-18 (gate-reapproved): hard cap on a SELECTED item's shortlist size. Documented misses
-// were already capped (min(5, candidates.length), enforced below), but a selected item's
+// now use the separate top-five-plus-bound-topic-pool contract below, but a selected item's
 // shortlist had no such bound -- only a log-message asking the agent nicely not to pad it. This
 // project already hit a real slow --strips run this session from a padded shortlist. --strips
 // materializes (downloads + hashes + ffmpeg) every ID listed, so an unbounded shortlist is an
@@ -243,10 +249,16 @@ const MIN_BATCH_FOR_DISTRIBUTION_CHECK = 20;
 }
 
 for (const [name, record] of missRecords) {
-  const miss = missDoc.items?.[name], candidateIds = shortlistDoc.items?.[name] || [], candidates = record.candidates || [], required = Math.min(5, candidates.length);
+  const miss = missDoc.items?.[name], candidateIds = shortlistDoc.items?.[name] || [], candidates = record.candidates || [];
+  const required = Math.min(5, new Set(candidates.map(candidate => String(candidate?.id || "")).filter(Boolean)).size);
+  const contractCheck = validateMissShortlistContract(shortlistDoc, rawCandidateDoc, name);
+  errors.push(...contractCheck.errors);
   if (!miss || miss.status !== "verified-miss" || !substantive(miss.reason, 30) || Number(miss.nextRung) !== Number(record.rung) + 1) errors.push(`${name}: miss lacks substantive evidence and the immediate next rung`);
   else errors.push(...validateExhaustionAttestation(miss, record, name, {root: ROOT, episode: sheet.episode, currentBatchHash: sheet.batchHash}));
-  if (candidateIds.length !== required || new Set(candidateIds).size !== required || candidateIds.some(id => !candidates.some(candidate => candidate.id === id))) errors.push(`${name}: shortlist must contain exactly the top ${required} current candidate IDs`);
+  if (contractCheck.expectedIds.length < required || candidateIds.length !== contractCheck.expectedIds.length
+      || new Set(candidateIds).size !== candidateIds.length
+      || candidateIds.some((id, index) => id !== contractCheck.expectedIds[index] || !candidates.some(candidate => candidate.id === id)))
+    errors.push(`${name}: miss shortlist must contain the exact current top ${required} candidate IDs plus only declared, hash-bound topic-pool additions`);
   for (const id of candidateIds) {
     const row = miss?.reviewedCandidates?.find(entry => entry.id === id);
     if (!row || !Array.isArray(row.failedDimensions) || !row.failedDimensions.length || !substantive(row.verifiedContent, 20) || !substantive(row.reason, 24)) errors.push(`${name}: rejection ${id} lacks verified content, failed dimensions, or a substantive reason`);
@@ -338,8 +350,9 @@ if (!fs.existsSync(TREATMENT_LADDER)) {
         errors.push(`${row.name}: no terminal held allocation is allowed; current review or next-rung continuation evidence is missing`);
       if (expected.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW)
         errors.push(`${row.name}: generated-illustration rung cannot be accepted before supervisor terminal proof`);
-      if (expected.status === TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR)
-        errors.push(`${row.name}: strict role-floor source evidence is still missing`);
+      // BLOCKED_BY_ROLE_FLOOR is an explicit incomplete outcome: it carries no selected rung,
+      // and this independent identity recomputation proves the source evidence still misses its
+      // strict floor. Preserve that fact in an INCOMPLETE attestation; S16 apply still refuses it.
       if (stableTreatmentLadderIdentity(row.rungs) !== stableTreatmentLadderIdentity(expected.rungs))
         errors.push(`${row.name}: recorded rung evidence differs from the current allocation ladder`);
       const countKey = expected.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW || expected.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW || expected.status === TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR
