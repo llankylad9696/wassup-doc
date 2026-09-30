@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // BOUNDED CONFLICT-DIRECTED REVIEW FRONTIER (2026-08-08).
 //
 // WHAT PROBLEM THIS SOLVES. Semantic review costs real money per candidate/beat pair, so the
@@ -83,7 +84,7 @@ import { MAX_ASSET_REUSE } from "./review.mjs";
 const POLICY = (() => {
   const fallback = {initialReviewBudgetPerBeat: 3, maxExpansionRounds: 3, maxReviewedPerBeat: 6, maxNewJudgmentsPerRun: 12};
   try {
-    const file = path.join(process.cwd(), "build", "config", "media_review_policy.json");
+    const file = fileURLToPath(new URL("../../config/media_review_policy.json", import.meta.url));
     const loaded = JSON.parse(fs.readFileSync(file, "utf8"));
     // Fail closed on a malformed value rather than silently reverting to an unbounded-feeling default.
     for (const key of Object.keys(fallback)) {

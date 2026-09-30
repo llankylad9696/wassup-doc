@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import path from "node:path";
 import { effectiveActionRequirement } from "./action_intent.mjs";
@@ -82,7 +83,7 @@ export function imageWidthShortfall(requirements, candidate) {
 // evidence role's semantic floor. review_contract_identity.mjs includes this value in the frozen
 // verdict identity, so a policy edit cannot silently reuse an older result.
 function loadReviewPolicy() {
-  const file = path.join(process.cwd(), "build", "config", "media_review_policy.json");
+  const file = fileURLToPath(new URL("../../config/media_review_policy.json", import.meta.url));
   const policy = JSON.parse(fs.readFileSync(file, "utf8"));
   const floors = policy?.acceptanceFloors;
   for (const [name, row] of Object.entries({strict: floors?.strict, tolerant: floors?.tolerant, evidence: floors?.roles?.evidence, narrativeBroll: floors?.roles?.["narrative-broll"]})) {
