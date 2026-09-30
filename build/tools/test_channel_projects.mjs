@@ -118,8 +118,9 @@ try {
     refresh: async () => ({ schemaVersion: 1, checkedAt: "2026-09-23T04:00:00.000Z", providers: {} }),
     routeInspector: async () => ({ schemaVersion: 1, health: [], findings: [], changes: [] }),
     dependencyCollector: () => ({ schemaVersion: 1, failures: [], upgradeProposals: [], npmAuditProduction: { metadata: { vulnerabilities: { high: 0 } } } }),
+    registryWatcher: async () => ({ status: "fresh", checkedAt: "2026-09-23T04:00:00.000Z" }),
   });
-  assert.equal(maintenance.status, "PASS");
+  assert.equal(maintenance.status, "PASS", JSON.stringify(maintenance.findings));
   assert.equal(fs.existsSync(path.join(channelDir, "build", "runtime", "maintenance", "daily_report.json")), true, "daily maintenance must write inside the channel project");
 
   const registry = JSON.parse(fs.readFileSync(path.join(fixture.parent, "channels", "registry.json"), "utf8"));
