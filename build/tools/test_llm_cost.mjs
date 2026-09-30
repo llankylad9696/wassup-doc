@@ -251,6 +251,7 @@ check("media review uses Gemma bulk, Lite schema repair, and bounded strong fina
   assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.5-flash-lite", "user quota routing: Flash Lite (500 RPD/key) leads strong review; 20-RPD Flash is last fallback only");
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresVision, true);
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresAudio, true);
+  assert.equal((routing.tasks?.["media-review-strong"]?.fallbackModels || []).some(m => /^gemini-3.[0-9]+-flash$/.test(m)), false, "20-RPD Flash never serves bulk review; overflow goes to qualified Live (W182)");
   const required = {required: ["verifiedContent", "scorecard", "reason"]};
   assert.equal(matchesRequiredJsonShape(JSON.stringify({verifiedContent: "x", scorecard: {}, reason: "y"}), required), true);
   assert.equal(matchesRequiredJsonShape(JSON.stringify({verifiedContent: "x", scorecard: {}}), required), false);
