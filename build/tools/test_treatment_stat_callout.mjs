@@ -20,6 +20,7 @@ assert.equal(validateParams({ variant: "quote", text: "verbatim" }).valid, false
 const cases = [
   { variant: "number", value: 300000, currency: "USD", locale: "en-US" },
   { variant: "number", value: 41, suffix: " of 48", locale: "en-US", useGrouping: false },
+  { variant: "number", value: 221.4, unit: " m", secondaryValue: 726.38, secondaryUnit: "ft", locale: "en-US" },
   { variant: "date", dateText: "OCT 2, 1925" },
   { variant: "quote", text: "The line opened on schedule.", attribution: "Richmond Times-Dispatch" },
   { variant: "lower-third", name: "Ada Lovelace", title: "Mathematician" },
@@ -53,6 +54,11 @@ const number = render({ params: { variant: "number", value: 300000, currency: "U
 assert.deepEqual(number.qa.expectText, ["$300,000.00"], "number final text must be Intl formatted");
 assert.match(number.html, /data-final-text="\$300,000\.00"/);
 assert.match(number.timeline, /trFinal="\$300,000\.00"/);
+
+const dualUnit = render({params:{variant:"number",value:221.4,unit:" m",secondaryValue:726.38,secondaryUnit:"ft",locale:"en-US"},look,beat,canvas});
+assert.deepEqual(dualUnit.qa.expectText,["221.4 m (726.38 ft)","726.38 ft"]);
+assert.match(dualUnit.html,/726\.38 ft/);
+assert.equal(validateParams({variant:"number",value:12,secondaryUnit:"ft"}).valid,false,"paired unit output requires both the converted value and unit");
 
 const media = render({ params: { variant: "verdict", label: "SAFE", tone: "safe" }, look, media: { file: "assets/reviewed/example.jpg", sha256: "a".repeat(64) }, beat, canvas });
 assert.deepEqual(media.assets, [{ role: "background", file: "assets/reviewed/example.jpg", sha256: "a".repeat(64) }]);

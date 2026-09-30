@@ -14,6 +14,7 @@ import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { loadCreativeContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionAtTime } from "./lib/section_boundaries.mjs";
 import {evidenceSourcesForBeat, loadEpisodeResearchLedger} from "./lib/media_plan_evidence.mjs";
+import {buildProviderSpecificQueryJobs} from "./lib/sourcing_query_planner.mjs";
 import {withWatermarkMustAvoid} from "./lib/media_enhance.mjs";
 import {beatVisualRole} from "./lib/review.mjs";
 import {evidenceMediaType} from "./lib/media_role_policy.mjs";
@@ -58,6 +59,30 @@ const researchLedger = loadEpisodeResearchLedger({root: ROOT, episode: EPISODE})
 function evidenceSourcesFor(topic) {
   const beat = scriptBeats.get(topic.section) || {};
   return evidenceSourcesForBeat(beat, {ledger: researchLedger, scriptSources: sourceRecords});
+}
+function treatmentPlannerHints(beat = {}, intent = {}) {
+  const configured = strategy.sourcing?.premiumEvidenceTreatments;
+  const authored = intent.treatmentPlanner || beat.treatmentPlanner || {};
+  const authoredAnchor = intent.anchorSchematic || beat.anchorSchematic || authored.anchorSchematic || {};
+  if (!configured && !Object.keys(authored).length && !Object.keys(authoredAnchor).length) return null;
+  const anchorTemplate = configured?.recurringDamAnchor?.anchorIdTemplate;
+  const anchorId = anchorTemplate ? String(anchorTemplate).replaceAll("{episode}", EPISODE) : authoredAnchor.anchorId;
+  const hints = {
+    ...(configured || {}),
+    ...(authored || {}),
+    ...(configured?.recurringDamAnchor || Object.keys(authoredAnchor).length ? {
+      anchorSchematic: {
+        ...(configured?.recurringDamAnchor ? {variant:configured.recurringDamAnchor.variant} : {}),
+        ...(authoredAnchor || {}),
+        ...(anchorId ? {anchorId} : {}),
+      },
+    } : {}),
+  };
+  for (const key of ["dataSeries", "series", "numericSeries", "comparisonItems", "comparisonVariant", "anchorSchematic", "reviewGrounding", "grounding", "targetBox", "documentHighlightLabel"]) {
+    const value = intent[key] ?? beat[key];
+    if (value !== undefined && hints[key] === undefined) hints[key] = structuredClone(value);
+  }
+  return hints;
 }
 
 const round = value => Number(Number(value).toFixed(3));
@@ -245,6 +270,7 @@ for (const shot of shots) {
   const visualRole = beatVisualRole({...beat, ...intent, narration: beat.narration, visualIntent: intent.visualIntent || beat.visualIntent, storyboardIntent: beat.visualIntent}) || "narrative-broll";
   const searchPasses = cls.productionClass === "designed-takeover" ? [] : visualRole === "evidence" ? documentaryPasses(shot.topic, cue, query, cls.mediaType) : standardPasses(shot.topic, cue, cls.mediaType, query);
   const evidenceSources = evidenceSourcesFor(shot.topic);
+  const treatmentHints = treatmentPlannerHints(beat, intent);
   const actionIsEvidence = scriptBeats.get(shot.topic.section)?.actionIsEvidence === true || shot.topic.actionIsEvidence === true;
   const evidenceCard = cls.productionClass === "designed-takeover" ? {eligible:false,reason:"designed-registry-role"} : evidenceCardEligibility({
     root: ROOT,
@@ -253,6 +279,7 @@ for (const shot of shots) {
     productionClass: cls.productionClass,
     evidenceBearing: visualRole === "evidence",
     actionRequirement: cls.actionRequirement,
+    ...(treatmentHints ? {treatmentPlanner:treatmentHints} : {}),
     actionIsEvidence,
     evidenceSources,
   });
@@ -312,6 +339,7 @@ for (const shot of shots) {
         ? `Show the exact requested source, person, event, or place as evidence for ${subject}.`
         : `Show concrete contextual media plausibly connected to ${subject} and this narration moment.`),
     mustShow,
+    ...((intent.queryContext || beat.queryContext) ? {queryContext:structuredClone(intent.queryContext || beat.queryContext)} : {}),
     mustAvoid: withWatermarkMustAvoid([
       "an unrelated subject presented as if it were the named or thematic subject",
       "a different named entity, event, product, place, or era presented as the one discussed",
@@ -329,6 +357,15 @@ for (const shot of shots) {
       storyFunctions: [firstSection ? "hook" : "proof"]
     } : undefined,
   };
+  const providerQueries = {};
+  for (const providerId of ["youtube", "nara", "loc", "commons-agency", "internet-archive", "wikimedia", "pexels", "pixabay", "unsplash", "openverse"]) {
+    providerQueries[providerId] = (buildProviderSpecificQueryJobs(providerId, base, searchPasses) || []).map(({query, queryRole, queryStage, searchMediaType}) => ({
+      query, queryRole, queryStage, ...(searchMediaType ? {searchMediaType} : {}),
+    }));
+  }
+  base.providerQueries = providerQueries;
+  base.queryPlannerVersion = "per-provider-context-v1";
+  base.youtubeQueries = (providerQueries.youtube || []).map(row => row.query);
   base.localSearchEvidenceFile = `assets/history/_review/library_miss_${beatId}_owned_miss.json`;
   if (cls.productionClass === "designed-takeover") {
     items.push({name:`${beatId}_designed`, ...base, rung:1, tier:"designed-scene", outcome:"designed-selected"});

@@ -74,25 +74,51 @@ for (const sot of SOT_BEATS) {
   const file = path.resolve(ROOT, sot.file || "");
   if (!sot.file || !file.startsWith(`${ROOT}${path.sep}`) || !fs.existsSync(file) || fileSha256(file) !== sot.fileSha256) throw new Error(`locked SOT ${sot.id} source file is missing, outside the project, or changed`);
 }
-// youtube-transformative source credit: history_manifest.json's per-asset `source`/`creator`
-// fields (already written by fetch_history_media.mjs's applySelections()) are the ONLY place
-// that carries real provider identity per file -- beat.media.source in the locked storyboard
-// is just a coarse "own"/"stock-api" binary, not a specific provider. Looked up by normalized
-// file path so any beat whose applied media traces to a youtube pick gets a real, automatic
-// credit chip with zero manual per-beat authoring step (see emitSourceCreditChip below).
-const HISTORY_MANIFEST_FILE = path.join(ROOT, "assets", "history", "history_manifest.json");
-const HISTORY_MANIFEST_BY_FILE = new Map();
-if (fs.existsSync(HISTORY_MANIFEST_FILE)) {
-  const manifestAssets = readJson(HISTORY_MANIFEST_FILE).assets || [];
-  for (const entry of manifestAssets) {
-    const key = String(entry.file || "").replaceAll("\\", "/");
-    if (key) HISTORY_MANIFEST_BY_FILE.set(key, entry);
+// Source manifest identity follows each local media path into the renderer. Beat-level `source`
+// flags are too coarse to credit the real owner; the S12 / stock / open-media records retain it.
+const SOURCE_MANIFEST_BY_FILE = new Map();
+for (const [manifestPath, base] of [
+  ["assets/history/history_manifest.json", ""],
+  ["assets/stock/stock_manifest.json", "assets/stock"],
+  ["assets/openmedia/openmedia_manifest.json", "assets/openmedia"],
+  ["assets/archive/archive_manifest.json", "assets/archive"],
+  ["assets/credited_excerpts/manifest.json", ""],
+]) {
+  const file = path.join(ROOT, manifestPath);
+  if (!fs.existsSync(file)) continue;
+  const document = readJson(file);
+  for (const entry of document.assets || document.media || document.items || []) {
+    const raw = String(entry.file || entry.path || "").replaceAll("\\", "/").replace(/^\.\//, "");
+    const key = raw.includes("/") || !base ? raw : `${base}/${raw}`;
+    if (key) SOURCE_MANIFEST_BY_FILE.set(key, entry);
   }
 }
+function sourceCreditFor(assetPath) {
+  const key = String(assetPath || "").replaceAll("\\", "/").replace(/^\.\//, "");
+  const entry = SOURCE_MANIFEST_BY_FILE.get(key);
+  if (!entry) return null;
+  const attribution = String(entry.attribution || "").replace(/^Source:\s*/i, "").trim();
+  const owner = entry.creator || entry.author || entry.photographer || entry.sourceChannel || entry.owner || entry.sourceOwner || attribution || entry.provider;
+  if (!owner || /^(?:unknown source|stock|history|openmedia|youtube)$/i.test(String(owner).trim())) return null;
+  return String(owner).replace(/[\r\n]+/g, " ").trim();
+}
 function youtubeCreditFor(assetPath) {
-  const entry = HISTORY_MANIFEST_BY_FILE.get(String(assetPath).replaceAll("\\", "/"));
+  const entry = SOURCE_MANIFEST_BY_FILE.get(String(assetPath).replaceAll("\\", "/"));
   if (!entry || entry.source !== "youtube") return null;
-  return entry.creator || entry.attribution?.replace(/^Source:\s*/i, "") || "YouTube";
+  return sourceCreditFor(assetPath);
+}
+function isThirdPartyVideo(media, assetPath) {
+  const source = String(media?.source || media?.provider || media?.sourceProvider || "").toLowerCase();
+  const key = String(assetPath || media?.file || "").replaceAll("\\", "/");
+  return Boolean(media?.clipUseDecision || media?.rightsBasis || media?.sourceUrl
+    || /(?:youtube|history|archive|stock|openmedia|nara|loc|wikimedia|pexels|pixabay|unsplash)/i.test(source)
+    || /^assets\/(?:history|archive|stock|openmedia|credited_excerpts|sot)\//i.test(key));
+}
+function sourceCreditText(media, assetPath) {
+  const bound = media?.clipUseDecision?.credit?.text;
+  if (bound) return bound;
+  const owner = sourceCreditFor(assetPath);
+  return owner ? `CREDIT: ${owner}` : null;
 }
 
 // A `story` prop is an ordinary secondary image unless its own artifact metadata proves that it
@@ -708,7 +734,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .broll-host video{width:100%;height:100%;object-fit:cover;}
 .broll-tint{display:none;}.broll-card{display:none;}
 /* primaryBroll caption — lower-third, no tint on b-roll */
-.broll-caption{position:absolute;bottom:150px;left:192px;right:192px;font-family:'DM Sans';font-weight:600;font-size:32px;color:var(--cream);padding:18px 30px;background:rgb(28,16,10);border-left:5px solid var(--butter);}
+.broll-caption{position:absolute;bottom:230px;left:192px;right:192px;font-family:'DM Sans';font-weight:600;font-size:32px;color:var(--cream);padding:18px 30px;background:rgb(28,16,10);border-left:5px solid var(--butter);}
 .card-host .card{position:relative;width:100%;height:100%;}
 
 /* progress rail */
@@ -913,7 +939,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .cc-text{background:rgb(8,5,4);color:#FFFFFF;font-family:'DM Sans';font-weight:700;font-size:30px;padding:6px 24px;border-radius:8px;max-width:1700px;text-align:center;line-height:1.15;}
 
 /* primary b-roll caption — lower-third text over pure footage */
-.broll-caption{position:absolute;bottom:150px;left:192px;right:192px;font-family:'DM Sans';font-weight:600;font-size:34px;color:var(--cream);padding:20px 34px;background:rgb(28,16,10);border-left:6px solid var(--butter);}
+.broll-caption{position:absolute;bottom:230px;left:192px;right:192px;font-family:'DM Sans';font-weight:600;font-size:34px;color:var(--cream);padding:20px 34px;background:rgb(28,16,10);border-left:6px solid var(--butter);}
 </style>`.replaceAll("'Space Grotesk'", `'${FONT_DISPLAY}'`).replaceAll("'DM Sans'", `'${FONT_BODY}'`).replaceAll("'Space Mono'", `'${FONT_MONO}'`).replaceAll("1920px", `${CANVAS_WIDTH}px`).replaceAll("1080px", `${CANVAS_HEIGHT}px`);
 
 // ---------- helpers to emit a card-host + collect timeline JS ----------
@@ -992,14 +1018,14 @@ export function buildChapter(ch){
       const sourceDuration = mediaDur(asset);
       const sourceOffset = renderWindow.sourceOffsetSec;
       if (path.isAbsolute(asset) || asset.includes("..") || !fs.existsSync(path.join(ROOT, asset)) || sourceDuration == null || !Number.isFinite(sourceOffset) || sourceOffset < 0 || sourceOffset + span > sourceDuration + 0.05) throw new Error(`locked SOT ${sot.id} source footage is missing, unsafe, or shorter than its selected local file window`);
-      hosts.push(`<video id="${safeId}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(sot.id)}" src="${esc(asset)}" muted playsinline data-start="${start.toFixed(4)}" data-duration="${span.toFixed(4)}" data-media-offset="${sourceOffset.toFixed(3)}" data-track-index="72" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:38;"></video>`);
+      hosts.push(`<video id="${safeId}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(sot.id)}" data-credit-required="true" data-credit-for="${esc(safeId)}" data-credit-audio-policy="stripped" src="${esc(asset)}" muted playsinline data-start="${start.toFixed(4)}" data-duration="${span.toFixed(4)}" data-media-offset="${sourceOffset.toFixed(3)}" data-track-index="72" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:38;"></video>`);
     } else {
       const source = esc(sot.source?.owner || sot.source?.title || sot.speakerRole);
       const quote = esc(sot.transcript || sot.narrationQuote || "");
       hosts.push(`<div id="${safeId}" class="clip" data-storyboard-beat="${esc(sot.id)}" data-start="${start.toFixed(4)}" data-duration="${span.toFixed(4)}" data-track-index="72" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(120deg,rgba(9,18,26,.92),rgba(20,35,47,.84));z-index:38;padding:140px 220px;box-sizing:border-box;text-align:center;"><div style="max-width:1400px;color:#f7f3e9;font-family:var(--font-display);font-size:50px;line-height:1.2;font-weight:600;">“${quote}”<div style="margin-top:30px;font-family:var(--font-body);font-size:24px;letter-spacing:.12em;text-transform:uppercase;opacity:.78;">${esc(sot.speakerRole)} · ${source}</div></div></div>`);
     }
     if (!renderWindow.creditOverlay?.visible || renderWindow.credit !== renderWindow.creditOverlay.text) throw new Error(`locked SOT ${sot.id} has no bound on-screen credit overlay`);
-    emitSourceCreditChip(hosts, tlines, `${safeId}_credit`, start, span, renderWindow.credit, { entire: true, position: renderWindow.creditOverlay.position });
+    emitSourceCreditChip(hosts, tlines, `${safeId}_credit`, start, span, renderWindow.credit, { entire: true, position: renderWindow.creditOverlay.position, creditFor:safeId });
   }
 
   // host helper: visible window [enter, enter+vis]; fades handled in tl
@@ -1235,9 +1261,13 @@ export function buildChapter(ch){
         throw new Error(`hook storyboard beat ${b.id} asset is missing or unsafe: ${media.file}`);
       const isVideo=/\.(mp4|mov|webm)$/i.test(asset) || media.mediaType === "video";
       if(isVideo) {
+        const sourceCredit = sourceCreditText(media, sourceAsset);
+        if (isThirdPartyVideo(media, sourceAsset) && !sourceCredit) throw new Error(`hook storyboard beat ${b.id} has third-party footage without its source credit identity`);
+        const creditAttrs = sourceCredit ? `data-credit-required="true" data-credit-for="${esc(id)}" data-credit-audio-policy="stripped"` : "";
         const wash = framingBackdrop({id, asset, start: hookCursor, dur: hookDur, track: 2, zIndex: 5});
         if (wash) hosts.push(wash);
-        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" ${creditAttrs} src="${esc(asset)}" muted playsinline data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
+        if (sourceCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, hookCursor, hookDur, sourceCredit, {entire:true, position:"bottom-left", creditFor:id});
       }
       else hosts.push(`<div id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" data-start="${hookCursor.toFixed(4)}" data-duration="${hookDur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background:url('${esc(asset)}') center/contain no-repeat,linear-gradient(135deg,#2C1810,#503223);z-index:6;"></div>`);
       tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${hookCursor.toFixed(4)});`);
@@ -1362,8 +1392,14 @@ export function buildChapter(ch){
       const brE = Q(rel(br.start));
       const brD = Q(Math.min(clampBroll(br.stock, br.end - br.start), BROLL_HOLD_MAX, Math.max(1, dur - brE - 0.1)));
       const brId = `pbr_${Math.round(br.start)}`;
+      const brSrc = `assets/stock/${br.stock}`;
+      const brOwner = sourceCreditFor(brSrc);
+      if (!brOwner) throw new Error(`primary B-roll ${brSrc} has no source owner in its media manifest`);
+      const brCredit = `CREDIT: ${brOwner}`;
+      const brCreditAttrs = `data-credit-required="true" data-credit-for="${brId}" data-credit-audio-policy="stripped"`;
       // id uses "brvid" prefix so audit_layout.mjs broll regex (id="brvid[^"]*") picks it up
-      hosts.push(`<video id="brvid_${brId}" class="clip" src="assets/stock/${br.stock}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="25" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(`assets/stock/${br.stock}`)};z-index:7;visibility:hidden;opacity:0;"></video>`);
+      hosts.push(`<video id="brvid_${brId}" class="clip" ${brCreditAttrs} src="${brSrc}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="25" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(brSrc)};z-index:7;visibility:hidden;opacity:0;"></video>`);
+      emitSourceCreditChip(hosts,tlines,`${brId}_credit`,brE,brD,brCredit,{entire:true,position:"bottom-left",creditFor:brId});
       let capHtml = br.caption ? `<div class="broll-caption" data-el="cap">${esc(br.caption)}</div>` : '';
       hosts.push(`<div class="card-host clip" data-card-id="${brId}" data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="26" style="left:0px;top:0px;width:1920px;height:1080px;z-index:8;visibility:hidden;opacity:0;"><div class="card" data-card-id="${brId}">${capHtml}</div></div>`);
       tlines.push(`tl.fromTo('#brvid_${brId}',{opacity:0},{opacity:1,duration:0.8,ease:'power2.out'},${brE.toFixed(4)});`);
@@ -1481,9 +1517,14 @@ export function buildChapter(ch){
       const zi = 6;
       const mediaSrc = /^(assets[\\/]|https?:)/i.test(seg.file) ? seg.file.replaceAll('\\\\','/') : `assets/stock/${seg.file}`;
       if(seg.type === "video"){
+        const owner = sourceCreditFor(mediaSrc);
+        if (!owner) throw new Error(`third-party B-roll ${mediaSrc} has no source owner in its media manifest`);
+        const creditText = `CREDIT: ${owner}`;
+        const creditAttrs = `data-credit-required="true" data-credit-for="${esc(id)}" data-credit-audio-policy="stripped"`;
         const segWash = framingBackdrop({id, asset: mediaSrc, start: segE, dur: segD, track, zIndex: zi - 1});
         if (segWash) hosts.push(segWash);
-        hosts.push(`<video id="${id}" class="clip" src="${mediaSrc}" muted playsinline data-start="${segE.toFixed(4)}" data-duration="${segD.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(mediaSrc)};z-index:${zi};"></video>`);
+        hosts.push(`<video id="${id}" class="clip" ${creditAttrs} src="${mediaSrc}" muted playsinline data-start="${segE.toFixed(4)}" data-duration="${segD.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(mediaSrc)};z-index:${zi};"></video>`);
+        emitSourceCreditChip(hosts,tlines,`${id}_credit`,segE,segD,creditText,{entire:true,position:"bottom-left",creditFor:id});
       } else {
         const imageSrc = /^(assets[\\/]|https?:)/i.test(seg.file) ? mediaSrc : `assets/illus/${seg.file}`;
         hosts.push(`<div id="${id}" class="clip" data-start="${segE.toFixed(4)}" data-duration="${segD.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;background-image:url('${imageSrc}');background-size:cover;background-position:center;z-index:${zi};"></div>`);
@@ -1802,12 +1843,14 @@ export function buildChapter(ch){
         if (vWash) hosts.push(vWash);
         const registered = resolveTreatment(ROOT, media.treatmentId || "video", { intent: media.treatmentRationale || media.rationale, productionClass: media.productionClass || "video", assetClass: "video" });
         const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, media);
-        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" ${treatmentAttrs} src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
+        const sourceCredit = sourceCreditText(media, sourceAsset) || (youtubeCreditFor(sourceAsset) ? `CREDIT: ${youtubeCreditFor(sourceAsset)}` : null);
+        if (isThirdPartyVideo(media, sourceAsset) && !sourceCredit) throw new Error(`storyboard beat ${b.id} has third-party footage without its source credit identity`);
+        const creditAttrs = sourceCredit ? `data-credit-required="true" data-credit-for="${esc(id)}" data-credit-audio-policy="stripped"` : "";
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" ${creditAttrs} ${treatmentAttrs} src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
-        const sourceCredit = media.clipUseDecision?.credit?.text || (youtubeCreditFor(sourceAsset) ? `Source: ${youtubeCreditFor(sourceAsset)}` : null);
-        if (sourceCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, sourceCredit, { entire: media.creditOverlay?.requiredForEntireClip === true, position: media.clipUseDecision?.credit?.position || media.creditOverlay?.position || "top-left" });
+        if (sourceCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, sourceCredit, { entire: media.mediaType === "video" || media.creditOverlay?.requiredForEntireClip === true, position: "bottom-left", creditFor:id });
       } else {
         emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
       }
@@ -1862,12 +1905,14 @@ export function buildChapter(ch){
         if (dur > sourceDuration - 0.2) throw new Error(`locked storyboard beat ${b.id} requests ${dur}s from ${asset}, but the source is only ${sourceDuration.toFixed(3)}s`);
         const vWash = framingBackdrop({id, asset, start: cursor, dur, track: 2, zIndex: 5});
         if (vWash) hosts.push(vWash);
-        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
+        const sourceCredit = sourceCreditText(media, sourceAsset) || (youtubeCreditFor(sourceAsset) ? `CREDIT: ${youtubeCreditFor(sourceAsset)}` : null);
+        if (isThirdPartyVideo(media, sourceAsset) && !sourceCredit) throw new Error(`storyboard beat ${b.id} has third-party footage without its source credit identity`);
+        const creditAttrs = sourceCredit ? `data-credit-required="true" data-credit-for="${esc(id)}" data-credit-audio-policy="stripped"` : "";
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" ${creditAttrs} src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
-        const sourceCredit = media.clipUseDecision?.credit?.text || (youtubeCreditFor(sourceAsset) ? `Source: ${youtubeCreditFor(sourceAsset)}` : null);
-        if (sourceCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, sourceCredit, { entire: media.creditOverlay?.requiredForEntireClip === true, position: media.clipUseDecision?.credit?.position || media.creditOverlay?.position || "top-left" });
+        if (sourceCredit) emitSourceCreditChip(hosts, tlines, `${id}_credit`, cursor, dur, sourceCredit, { entire: media.mediaType === "video" || media.creditOverlay?.requiredForEntireClip === true, position: "bottom-left", creditFor:id });
       } else {
         emitStillShowcase({id, beatId:b.id, media, asset, cursor, dur, track:2});
       }
@@ -2027,11 +2072,16 @@ export function buildChapter(ch){
       const brStart = it.announce + 3.1; // start after number card exits (2.8s + 0.3s buffer)
       const brDur = Math.min(8, (next - brStart) * 0.6); // ~60% of item or 8s max (§4 cap)
       const brRel = rel(brStart);
-      const brId = `br${it.n}`;
       // B-roll video on track 20 — plays behind overlay cards (z-index 5), no card-host needed.
       // Removed card-host: empty 1920x1080 div would trip the takeover-overlap audit gate.
       const brE = Q(brRel), brD = Q(clampBroll(it.stock, brDur));
-      hosts.push(`<video id="brvid${it.n}" class="clip" src="assets/stock/${it.stock}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="20" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(`assets/stock/${it.stock}`)};z-index:5;visibility:hidden;opacity:0;"></video>`);
+      const brSrc = `assets/stock/${it.stock}`;
+      const brOwner = sourceCreditFor(brSrc);
+      if (!brOwner) throw new Error(`legacy B-roll ${brSrc} has no source owner in its media manifest`);
+      const brCredit = `CREDIT: ${brOwner}`;
+      const brId = `brvid${it.n}`;
+      hosts.push(`<video id="${brId}" class="clip" data-credit-required="true" data-credit-for="${brId}" data-credit-audio-policy="stripped" src="${brSrc}" muted playsinline data-start="${brE.toFixed(4)}" data-duration="${brD.toFixed(4)}" data-track-index="20" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(brSrc)};z-index:5;visibility:hidden;opacity:0;"></video>`);
+      emitSourceCreditChip(hosts,tlines,`${brId}_credit`,brE,brD,brCredit,{entire:true,position:"bottom-left",creditFor:brId});
       tlines.push(`tl.fromTo('#brvid${it.n}',{opacity:0},{opacity:1,duration:0.6,ease:'power2.out'},${brE.toFixed(4)});`);
       const brOut = Q(brE + brD - 0.7);
       tlines.push(`tl.to('#brvid${it.n}',{opacity:0,duration:0.7,ease:'power2.in'},${brOut.toFixed(4)});`);
@@ -2564,41 +2614,32 @@ export function buildChapter(ch){
 const SFX_CLIPS=[];
 // Priority 2 = card-entry hit, 1 = secondary accent. Default derives from the sound's role.
 const SFX_PRIO = {whoosh:2,chime:2,"impact-bass-1":2,"impact-bass-2":2,"whoosh-short":2,"whoosh-cinematic":2,"soft-whoosh":2,"evidence-tick":1,ping:1,pop:1,sparkle:1,notification:1,riser:1,"click-soft":1,click:1};
-// youtube-transformative source-takeover credit: a small top-left chip ("Source: @Channel").
-// FIX (2026-07-29, user-directed retention concern): this used to stay visible for the ENTIRE
-// window the excerpt is on screen (creditOverlay.requiredForEntireExcerpt) -- fine for one clip,
-// but summed across many 9s excerpts spread through an episode that put attribution text on
-// screen for a large share of total runtime, which hurts watch-through. Attribution is still
-// mandatory on every excerpt (rightsBasis stays transformative-commentary-use, requiredFields
-// still demands creditText) -- it now PULSES briefly at the excerpt's start and, when there's
-// room, its end (youtube_transformative_policy.json creditOverlay: pulse-start-end,
-// pulseHoldSec/pulseFadeSec/opacityWhileVisible) instead of holding the whole duration. A short
-// excerpt gets a single start-only pulse rather than two overlapping ones. Anchored at the same
-// 192/108 brand safe-margin the item-label chip uses (clears the caption bar and face-zone),
-// single line, at the policy's minimumFontPxAt1080p:24 floor.
-function emitSourceCreditChip(hosts, tlines, id, startSec, durSec, creditText, { entire = false, position = "top-left" } = {}){
+// Every third-party video carries a lower-left CREDIT label for its complete on-screen duration.
+// The resolved channel config owns the small, semi-transparent, title-safe placement. Third-party
+// source audio is never mixed.
+function emitSourceCreditChip(hosts, tlines, id, startSec, durSec, creditText, { entire = false, position = "bottom-left", creditFor = id } = {}){
   const start = Q(startSec), dur = Q(durSec);
   if (dur <= 0) return;
-  if (!new Set(["top-left", "top-right"]).has(position)) throw new Error(`credit annotation has unsupported corner: ${position}`);
-  const FADE = Math.min(0.35, dur / 4), HOLD = Math.min(1.6, Math.max(0, dur - 2 * FADE)), OPACITY = 0.85;
-  const label = /^Source:\s*/i.test(String(creditText)) ? String(creditText) : `Source: ${creditText}`;
-  const corner = position === "top-right" ? "right:192px;" : "left:192px;";
-  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="${corner}top:108px;width:640px;height:52px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:flex;align-items:center;background:var(--glass);border-radius:10px;padding:7px 18px;width:max-content;max-width:640px;"><span style="font-family:var(--font-body);font-weight:700;font-size:24px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span></div></div>`);
+  if (position !== "bottom-left") throw new Error(`credit annotation has unsupported position: ${position}`);
+  const style = CREATIVE_CONTRACT.domainStrategy?.sourcing?.sourceCreditOverlay || CREATIVE_CONTRACT.attribution?.excerptPolicy?.overlay || {};
+  const opacity = Number(style.opacity ?? 0.63), safe = Number(style.safeInsetPx ?? style.titleSafeInsetPx ?? 192), bottom = Number(style.bottomInsetPx ?? style.bottomSafeInsetPx ?? 300);
+  const fontPx = Number(style.fontPxAt1080p ?? style.minimumFontPxAt1080p ?? 19) * CANVAS_HEIGHT / 1080;
+  const weight = Number(style.fontWeight ?? 400), color = style.color || style.textColor || "#FFFFFF", shadow = style.shadow || "0 1px 4px rgba(0,0,0,0.42)";
+  const label = /^CREDIT:\s*/i.test(String(creditText)) ? String(creditText) : `CREDIT: ${creditText}`;
+  const height = Math.ceil(fontPx * 1.5), top = Math.round(CANVAS_HEIGHT - bottom - height);
+  const width = Math.min(720, Math.max(120, Math.ceil(label.length * fontPx * 0.58 + 4)));
+  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-layout-role="source-credit" data-credit-for="${esc(creditFor)}" data-credit-position="bottom-left" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" style="left:${safe}px;top:${top}px;width:${width}px;height:${height}px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:block;width:${width}px;height:${height}px;overflow:hidden;background:none;border:0;box-shadow:none;padding:0;max-width:720px;"><span style="font-family:var(--font-body);font-weight:${weight};font-size:${fontPx.toFixed(2)}px;color:${color};opacity:${opacity};text-shadow:${shadow};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</span></div></div>`);
   if (entire || dur <= 0.6) {
-    tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:${OPACITY},duration:${FADE},ease:'power2.out'},${start.toFixed(4)});`);
-    tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0.72,duration:${FADE},ease:'power2.in'},${Q(start+dur-FADE).toFixed(4)});`);
+    const fade = Math.min(0.15, dur / 4);
+    tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:1,duration:${fade},ease:'power2.out'},${start.toFixed(4)});`);
+    tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:1,duration:${Math.max(0,dur-2*fade)},ease:'none'},${Q(start+fade).toFixed(4)});`);
+    tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0,duration:${fade},ease:'power2.in'},${Q(start+dur-fade).toFixed(4)});`);
     tlines.push(`tl.set('.card-host[data-card-id="${id}"]',{opacity:0},${Q(start+dur).toFixed(4)});`);
     return;
   }
-  const pulse = (pulseStart, pulseEnd) => {
-    tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:${OPACITY},duration:${FADE},ease:'power2.out'},${pulseStart.toFixed(4)});`);
-    tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0,duration:${FADE},ease:'power2.in'},${Q(pulseEnd-FADE).toFixed(4)});`);
-    tlines.push(`tl.set('.card-host[data-card-id="${id}"]',{opacity:0},${pulseEnd.toFixed(4)});`);
-  };
-  const startPulseEnd = Q(Math.min(start+HOLD+FADE, start+dur));
-  const canFitEndPulse = dur >= (HOLD+FADE)*2 + 0.5; // enough room for two non-overlapping pulses
-  pulse(start, startPulseEnd);
-  if (canFitEndPulse) pulse(Q(start+dur-HOLD-FADE), Q(start+dur));
+  tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:1,duration:.15,ease:'power2.out'},${start.toFixed(4)});`);
+  tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:1,duration:${Q(dur-.3).toFixed(4)},ease:'none'},${Q(start+.15).toFixed(4)});`);
+  tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0,duration:.15,ease:'power2.in'},${Q(start+dur-.15).toFixed(4)});`);
 }
 
 function sfx(tlines, absRel, name, prio){

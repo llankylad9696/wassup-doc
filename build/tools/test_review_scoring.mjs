@@ -233,11 +233,18 @@ const goodSelection = (over = {}) => ({
   reason: "This clip shows the exact own-brand tin discussed in the narration at this beat.",
   verifiedContent: "A close-up of the tin's label, held still.",
   rightsVerdict: "cc0", rightsEvidence: "Openverse record lists CC0 1.0.",
+  contextFit: {fit:true,subjectEvidence:"The scene directly shows the required subject.",placeTypeEvidence:"The visible setting matches the beat's place type.",eraEvidence:"Visible source details match the stated period.",activityEvidence:"The visible activity matches the described process."},
   rejected: [], ...over,
 });
 
 check("a complete image selection validates clean", () => {
   assert.deepEqual(validateSelection(goodSelection(), { mediaType: "image" }, 1), []);
+});
+
+check("narrative context fit rejects office staff for dam construction", () => {
+  const context = {visualRole:"narrative-broll", visualIntent:"Construction workers pouring concrete at a dam site", narrativeContext:"A period beat about crews building a hydroelectric dam."};
+  const mismatch = goodSelection({contextFit:{fit:false,subjectEvidence:"People appear in frame, but no construction work is visible.",placeTypeEvidence:"The scene is a modern open-plan office, not a dam worksite.",eraEvidence:"Clothing and computers indicate a modern setting, not the stated period.",activityEvidence:"The people are seated at desks rather than building infrastructure."}});
+  assert.ok(validateSelection(mismatch, {mediaType:"video",duration:12}, 1, context).some(error => /does not fit the beat/.test(error)));
 });
 
 check("thin reason/verifiedContent text is refused", () => {
@@ -330,7 +337,7 @@ check("a YouTube pick carries the transformative-use and face-check burden, with
   };
 
   for (const fixture of [
-    { strategyId: "engineering-megaprojects", expectedMaximumClipSeconds: 15 },
+    { strategyId: "engineering-megaprojects", expectedMaximumClipSeconds: 9 },
     { strategyId: "landmark-history", expectedMaximumClipSeconds: null },
   ]) {
     const fixtureRoot = makeStrategyFixture(fixture.strategyId);

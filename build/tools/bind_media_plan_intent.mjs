@@ -26,6 +26,16 @@ export function mediaIntentRowConflicts(row) {
   if (!Array.isArray(row?.mustAvoid) || row.mustAvoid.length < MEDIA_INTENT_MINIMUMS.mustAvoidItems || row.mustAvoid.some(value => typeof value !== "string" || value.trim().length < MEDIA_INTENT_MINIMUMS.mustAvoidItemChars)) conflicts.push({type: "must-avoid-invalid", scriptBeatId});
   if (typeof row?.evidenceIntent !== "string" || row.evidenceIntent.trim().length < MEDIA_INTENT_MINIMUMS.evidenceIntentChars) conflicts.push({type: "evidence-intent-too-thin", scriptBeatId});
   if (typeof row?.rationale !== "string" || row.rationale.trim().length < MEDIA_INTENT_MINIMUMS.rationaleChars) conflicts.push({type: "rationale-too-thin", scriptBeatId});
+  if (row?.queryContext !== undefined) {
+    const context = row.queryContext;
+    const fields = ["subject", "namedEntities", "placeType", "era", "activity", "action"];
+    if (!context || typeof context !== "object" || Array.isArray(context) || Object.keys(context).some(key => !fields.includes(key)) || fields.some(key => !Object.hasOwn(context, key))) {
+      conflicts.push({type: "query-context-shape-invalid", scriptBeatId});
+    } else {
+      if (["subject", "placeType", "era", "activity", "action"].some(key => typeof context[key] !== "string")) conflicts.push({type: "query-context-text-invalid", scriptBeatId});
+      if (!Array.isArray(context.namedEntities) || context.namedEntities.some(value => typeof value !== "string" || !value.trim())) conflicts.push({type: "query-context-entities-invalid", scriptBeatId});
+    }
+  }
   return conflicts;
 }
 export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "build/media_plan.json", intentFile = "build/media_plan_creative_intent.json", beatsFile = null} = {}) {
@@ -58,6 +68,7 @@ export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "
     item.visualIntent = row.visualIntent;
     item.mustShow = [...row.mustShow];
     item.mustAvoid = [...row.mustAvoid];
+    if (row.queryContext !== undefined) item.queryContext = structuredClone(row.queryContext);
     item.creativeIntent = {evidenceIntent: row.evidenceIntent, rationale: row.rationale, inputHash, authoredInputBindings: intent.inputBindings || {}};
   }
   const out = path.join(root, planFile);

@@ -80,7 +80,8 @@ try {
   const merge=bind(source,["recordVerdicts"],{selectionDoc:checkpoint,FRONTIER_ONLY:false,TRANSPORT_ONLY:true});
   merge.recordVerdicts("one",{candidateVerdicts:[{id:"retry"}]});
   assert.deepEqual(Array.from(checkpoint.candidateVerdicts.one,r=>r.id),["done","retry"],"transport-only review merges evidence instead of discarding completed candidates");
-  const solver=bind(source,["solve"],{selectionDoc:checkpoint,names:["one","untouched"],FRONTIER_ONLY:false,TRANSPORT_ONLY:true,scoredBeats:new Map(),beatState:new Map(),REVIEW_CONTRACT_SHA256:hash("review"),reservedReuseOwners:new Map(),semanticPassGraph:(_v,names)=>names.map(name=>({name,eligible:[{id:name}]})),assignGlobally:()=>({status:"SEMANTIC_PASS_GRAPH_FEASIBLE"}),poolOf:()=>[],BUYABLE_STATES:new Set()});
+  const youtubePolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/youtube_transformative_policy.json"),"utf8"));
+  const solver=bind(source,["solve"],{selectionDoc:checkpoint,names:["one","untouched"],FRONTIER_ONLY:false,TRANSPORT_ONLY:true,scoredBeats:new Map(),beatState:new Map(),REVIEW_CONTRACT_SHA256:hash("review"),reservedReuseOwners:new Map(),YOUTUBE_POLICY:youtubePolicy,semanticPassGraph:(_v,names)=>names.map(name=>({name,eligible:[{id:name}]})),assignGlobally:()=>({status:"SEMANTIC_PASS_GRAPH_FEASIBLE"}),poolOf:()=>[],BUYABLE_STATES:new Set()});
   assert.deepEqual(Array.from(solver.solve().graph,r=>r.name),["one","untouched"],"the global solver retains untouched verdicts on sparse retry");
   const routing=JSON.parse(fs.readFileSync(path.join(root,"build/config/llm_routing.json")));
   const bulk=[routing.tasks["media-review"].model,...routing.tasks["media-review"].fallbackModels];

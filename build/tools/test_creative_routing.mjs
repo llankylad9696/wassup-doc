@@ -329,6 +329,8 @@ let s09PromptBytes = 0;
 // S09 binds Astra intent into the exact schema plan without editing source evidence or timing.
 {
   assert.deepEqual(mediaIntentRowConflicts(validMediaIntentRow("beat-a")), [], "the binder's shared minimum checks accept a complete row");
+  assert.deepEqual(mediaIntentRowConflicts({...validMediaIntentRow("beat-query-context"),queryContext:{subject:"bridge",namedEntities:[],placeType:"river canyon",era:"",activity:"construction",action:"concrete pouring"}}), [], "structured sourcing context may leave unsupported era/entity details empty");
+  assert.ok(mediaIntentRowConflicts({...validMediaIntentRow("beat-query-context-bad"),queryContext:{subject:42}}).some(row=>row.type==="query-context-shape-invalid"), "malformed per-beat query context is rejected before it reaches sourcing");
   assert.deepEqual(mediaIntentRowConflicts({...validMediaIntentRow("beat-b"), evidenceIntent: "Reuses sources.", rationale: "A calm finale reset."}).map(conflict => conflict.type), ["evidence-intent-too-thin", "rationale-too-thin"], "shared row checks preserve the original typed thinness findings");
   const root = tempRoot("creative-media-plan-bind-");
   const episode = episodeId(745);
@@ -336,12 +338,17 @@ let s09PromptBytes = 0;
   const plan = {schemaVersion: 3, episode, durationSec: 10, items: [{name: "a", scriptBeatId: "beat-a", timelineStartSec: 0, timelineEndSec: 5, visualIntent: "Original plan visual intent with enough meaningful detail.", mustShow: ["Original visible detail"], mustAvoid: ["Misleading unrelated scene"]}, {name: "b", scriptBeatId: "beat-b", timelineStartSec: 5, timelineEndSec: 10, visualIntent: "Original plan visual intent with enough meaningful detail.", mustShow: ["Original visible detail"], mustAvoid: ["Misleading unrelated scene"]}]};
   write(root, "build/media_plan.json", plan);
   write(root, "build/media_plan_creative_intent.json", {schemaVersion: 1, episode, beats: [{scriptBeatId: "beat-a", visualIntent: "Show the specific event location and the physical trace described by the narration.", mustShow: ["The named event location visible in the supplied beat context"], mustAvoid: ["Generic images that could imply a different event"], evidenceIntent: "Keep any evidence-bearing claim visually tied to its cited source record.", rationale: "A specific visual helps the viewer track this beat without presenting unrelated imagery."}, {scriptBeatId: "beat-b", visualIntent: "Show the consequence in the exact mechanism described by the following narration.", mustShow: ["The consequence or mechanism described in the canonical script"], mustAvoid: ["An unsupported dramatic reconstruction of the event"], evidenceIntent: "Retain source identity for any factual document or record shown.", rationale: "This moves the sequence from event to consequence while keeping evidence truthful."}]});
+  const intentFile = path.join(root, "build/media_plan_creative_intent.json");
+  const intentDocument = JSON.parse(fs.readFileSync(intentFile, "utf8"));
+  intentDocument.beats[0].queryContext = {subject:"Named bridge",namedEntities:["Riverton"],placeType:"river canyon",era:"nineteen forties",activity:"construction",action:"workers pouring concrete"};
+  write(root, "build/media_plan_creative_intent.json", intentDocument);
   const result = bindMediaPlanIntent({root, episode});
   assert.equal(result.boundItems, 2);
   const rebound = JSON.parse(fs.readFileSync(path.join(root, "build/media_plan.json"), "utf8"));
   assert.equal(rebound.items[0].timelineEndSec, 5);
   assert.equal(rebound.items[1].timelineStartSec, 5);
   assert.equal(rebound.items[0].mustShow[0], "The named event location visible in the supplied beat context");
+  assert.deepEqual(rebound.items[0].queryContext, intentDocument.beats[0].queryContext, "per-beat query context is bound into the media plan for provider-shaped search");
   assert.equal(rebound.items[1].creativeIntent.evidenceIntent.includes("source identity"), true);
 
   const terse = JSON.parse(fs.readFileSync(path.join(root, "build/media_plan_creative_intent.json"), "utf8"));

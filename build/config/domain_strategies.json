@@ -4314,31 +4314,56 @@
           "supporting"
         ],
         "sourceLadder": [
+          "youtube",
+          "news-archive",
+          "usbr",
+          "haer-loc",
           "nara",
+          "nps",
           "loc",
-          "commons-agency",
           "internet-archive",
           "wikimedia",
+          "commons-agency",
           "pexels",
-          "pixabay"
+          "pixabay",
+          "unsplash",
+          "openverse"
         ],
+        "providerQueryPlan": {
+          "stockProviders": ["pexels", "pixabay", "unsplash", "openverse"],
+          "stockQueryWordLimit": [1, 3],
+          "subjectLiteralProviders": ["youtube", "news", "internet-archive", "nara", "loc", "wikimedia", "british-pathe", "usbr", "haer-loc", "nps"],
+          "subjectProviderOrder": ["youtube", "internet-archive", "nara", "loc", "commons-agency", "wikimedia", "europeana", "dpla", "trove"],
+          "historyProviderOrder": ["commons-agency", "loc", "nara", "internet-archive", "youtube", "wikimedia"],
+          "historyAgencyQueryScopes": {"commons-agency":"USBR NPS", "loc":"HAER LOC", "nara":"NARA USBR"},
+          "zeroResultFallback": ["drop-era", "drop-setting", "core-noun", "next-provider-class"],
+          "subjectLiteralFirstFor": ["evidence", "subject-specific-narrative-broll"]
+        },
+        "sourceCreditOverlay": {
+          "format": "CREDIT: source name",
+          "position": "bottom-left",
+          "fontPxAt1080p": 19,
+          "fontWeight": 400,
+          "color": "#FFFFFF",
+          "opacity": 0.63,
+          "shadow": "0 1px 4px rgba(0,0,0,0.42)",
+          "background": "none",
+          "safeInsetPx": 192,
+          "bottomInsetPx": 164,
+          "entireClip": true
+        },
         "genericNarrativeBrollQueryPolicy": {
-          "requiredComponents": [
-            "beat subject",
-            "era or period",
-            "setting",
-            "visible action"
-          ],
-          "preferAllComponents": true,
-          "minimumSpecificComponents": 3,
+          "requiredComponents": ["contextually relevant subject, place type, era, activity"],
+          "preferAllComponents": false,
+          "minimumSpecificComponents": 1,
           "keepNarrativeBrollRelevanceFloor": true,
           "examples": [
-            "1930s construction workers black and white",
+            "construction workers",
             "concrete pour massive dam",
             "desert canyon river aerial",
             "drought reservoir bathtub ring"
           ],
-          "rule": "Use generic search terms only after removing the named project or person; retain subject, era, setting and visible action so contextual footage still fits the beat."
+          "rule": "Judge the scene against beat context (subject, place type, era, activity), not keyword overlap. Stock queries use one to three visual nouns/actions; historic archives and YouTube receive entity, era and event detail. Never accept office workers for dam construction."
         },
         "recommendedMixBandsPct": {
           "creditedRealSubjectFootage": {
@@ -4362,7 +4387,22 @@
             "max": 5
           }
         },
-        "recommendedMixBandsSource": "Directional target bands from the existing 2026-09-30 six-video manual screen-time sample and premium real-evidence comparison; not measured from W186's top-ten Gemini sample, which is unavailable through the current URL-less adapter. Apply as runtime shares normalized to 100% after each asset receives one exclusive source class."
+        "recommendedMixBandsSource": "Channel bands use the premium real-evidence pattern: subject footage 20-35%, archival subject/era 20-30%, designed motion graphics 35-50%, stock at most 10%, generated imagery at most 5%. These bands warn only. When current review evidence supports it, source toward or above the upper edges for real subject and archival footage, with less stock and generated material; the subject-first provider order and credit/audio rules are hard gates.",
+        "premiumEvidenceTreatments": {
+          "profileId": "engineering-megaprojects-premium-real-evidence-v1",
+          "recurringDamAnchor": {
+            "anchorIdTemplate": "{episode}-dam-water-level",
+            "variant": "cross-section",
+            "requiresEvidenceBoundHeightAndChapterWaterLevel": true,
+            "sharedAcrossChapters": true
+          },
+          "archivalPhotoFrameStyle": "dark-archive",
+          "highlightPrimaryDocuments": true,
+          "documentHighlightLabel": "Primary source detail",
+          "thenVsNowComparisonVariant": "grid",
+          "metricImperialBadges": true,
+          "fillPriority": ["subject-literal-video", "public-domain-subject-archive", "designed-motion-graphics", "generic-stock", "generated-illustration"]
+        }
       },
       "review": {
         "contextEvidenceRule": "Maps, satellite views, globes and diagrams may explain geography, mechanism or scale but may not impersonate the named project, construction phase or cost record.",

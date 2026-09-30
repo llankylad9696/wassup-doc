@@ -4,7 +4,20 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildStoryboardClipUseDecisions, collectStoryboardClipUse } from "./lib/clip_credit_binding.mjs";
+import {validateSourceCreditPlacement,sourceCreditCollisionErrors,renderedSourceCreditCoverageErrors} from "./lib/source_credit_layout.mjs";
+import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
 
+const engineRoot=process.cwd();
+const defaultCreditStyle=resolveDomainStrategy(engineRoot,{channelProfile:{domain_strategy:"generic"}}).sourcing.sourceCreditOverlay;
+assert.equal(defaultCreditStyle.position,"bottom-left");
+assert.equal(defaultCreditStyle.fontPxAt1080p,19);
+assert.equal(defaultCreditStyle.opacity,0.63);
+assert.equal(defaultCreditStyle.background,"none");
+const channelCreditStyle=resolveDomainStrategy(engineRoot,{channelProfile:{domain_strategy:"generic",sourceCreditOverlay:{fontPxAt1080p:20,opacity:0.61}}}).sourcing.sourceCreditOverlay;
+assert.equal(channelCreditStyle.fontPxAt1080p,20,"channel config may set the credit label style");
+assert.equal(channelCreditStyle.opacity,0.61);
+assert.throws(()=>resolveDomainStrategy(engineRoot,{channelProfile:{domain_strategy:"generic",sourceCreditOverlay:{position:"top-left"}}}),/lower-left/,
+  "the per-channel config cannot weaken the fixed lower-left credit rule");
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "clip-credit-binding-"));
 const fixtureEpisode = ["EP", "999"].join("");
 const put = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); return file; };
@@ -19,7 +32,7 @@ try {
   ] };
   put("assets/history/history_manifest.json", JSON.stringify(manifest));
   put("assets/credited_excerpts/manifest.json", JSON.stringify({ schemaVersion: 1, assets: [
-    { file: `assets/credited_excerpts/${fixtureEpisode}/excerpt.mp4`, sourceUrl: "https://example.org/excerpt", sourceTitle: "Licensed demonstration", sourceChannel: "Maker Channel", sourceStartSec: 14, sourceEndSec: 18, sourceLengthSec: 240, rightsBasis: "creator-permission", rightsEvidence: "Written permission for this four-second excerpt.", creditText: "Source: @MakerChannel", fileSha256: sha(excerpt) },
+    { file: `assets/credited_excerpts/${fixtureEpisode}/excerpt.mp4`, sourceUrl: "https://example.org/excerpt", sourceTitle: "Licensed demonstration", sourceChannel: "Maker Channel", sourceStartSec: 14, sourceEndSec: 18, sourceLengthSec: 240, rightsBasis: "creator-permission", rightsEvidence: "Written permission for this four-second excerpt.", creditText: "CREDIT: Maker Channel", fileSha256: sha(excerpt) },
   ] }));
   const assessment = manifest.assets[0].clipUseAssessment;
   const storyboard = {
@@ -36,14 +49,30 @@ try {
   assert.equal(decisions[0].decision, "use-muted");
   assert.equal(decisions[1].decision, "use");
   assert.equal(storyboard.beats[1].media.creditOverlay.requiredForEntireClip, true);
+  assert.equal(storyboard.beats[0].media.creditOverlay.position, "bottom-left");
+  assert.equal(storyboard.beats[0].media.muted, true, "third-party source audio is always stripped");
+  assert.equal(decisions[0].sourceAudioRetained, false);
+  assert.match(decisions[0].credit.text, /^CREDIT: /);
   assert.equal(storyboard.beats[0].media.creditOverlay.visible, true);
   assert.equal(collectStoryboardClipUse({ storyboard }).records.length, 2);
   assert.match(decisions[0].fourFactors.purpose, /witness names the date/);
   assert.equal(decisions[0].source.url, "https://youtube.com/watch?v=public");
 
+  const renderedVideo={id:"media-hearing",creditFor:"media-hearing",creditRequired:true,start:2,dur:4,muted:true,sourceAudioPolicy:"stripped"};
+  const renderedCredit={id:"media-hearing_credit",creditFor:"media-hearing",sourceCredit:true,layoutRole:"source-credit",creditPosition:"bottom-left",start:2,dur:4,text:"CREDIT: Civic Channel",l:192,t:887,w:180,h:29};
+  assert.deepEqual(validateSourceCreditPlacement(renderedCredit),[],"measured lower-left source label sits above captions within title-safe bounds");
+  assert.deepEqual(renderedSourceCreditCoverageErrors([renderedVideo],[renderedCredit]),[],"render QA binds the full-duration credit and stripped-audio marker to its excerpt");
+  assert.ok(renderedSourceCreditCoverageErrors([renderedVideo],[]).some(error=>/full-duration lower-left CREDIT/.test(error)),"render QA fails when an excerpt loses its label");
+  assert.ok(renderedSourceCreditCoverageErrors([{...renderedVideo,muted:false}], [renderedCredit]).some(error=>/source audio is not stripped/.test(error)),"render QA fails when source audio is not muted from the output mix");
+  assert.ok(validateSourceCreditPlacement({...renderedCredit,t:910}).some(error=>/caption quiet zone/.test(error)),"credit placement fails when it enters the subtitle-safe caption zone");
+  assert.equal(sourceCreditCollisionErrors([renderedCredit,{id:"data-callout",sourceCredit:false,start:3,dur:2,l:190,t:890,w:200,h:60}]).length,1,"render QA detects lower-left source-credit/callout collisions");
+  const renderer=fs.readFileSync(new URL("../gen.mjs",import.meta.url),"utf8");
+  assert.match(renderer,/data-layout-role="source-credit"/);
+  assert.match(renderer,/data-credit-audio-policy="stripped"/);
+
   const missingOverlay = structuredClone(storyboard);
   delete missingOverlay.beats[0].media.creditOverlay;
-  assert.throws(() => collectStoryboardClipUse({ storyboard: missingOverlay }), /on-screen credit overlay is missing/);
+  assert.throws(() => collectStoryboardClipUse({ storyboard: missingOverlay }), /persistent lower-left credit overlay is missing/);
 
   const residual = structuredClone(storyboard);
   residual.clipUseDecisions = [];

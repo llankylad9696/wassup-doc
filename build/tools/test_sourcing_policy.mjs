@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import {fallbackProviderEntries, mediaTypeFallbackLadder, normalizeFallbackCandidate, genericNarrativeVideoQueries, providerQueryJobs, narrativeStockVideoCoverage} from "./lib/sourcing_policy.mjs";
+import {fallbackProviderEntries, mediaTypeFallbackLadder, normalizeFallbackCandidate, genericNarrativeVideoQueries, providerQueryJobs, narrativeStockVideoCoverage, relevantProviders} from "./lib/sourcing_policy.mjs";
 
 const registry = {providers: [
   {id: "pexels", enabled: true, capabilities: ["image", "video"]},
@@ -44,8 +44,9 @@ const narrative = {
 };
 const genericQueries = genericNarrativeVideoQueries(narrative);
 assert.equal(genericQueries.length, 2, "narrative beats receive two bounded visual stock queries");
-assert(genericQueries.every(query => /(?:documentary footage|work process video)$/.test(query)), "queries use generic footage/process shapes");
-assert(genericQueries.every(query => !/titanic|review|\b\d+\b/i.test(query)), "generic stock terms omit named entities, narration, and dates");
+assert(genericQueries.every(query => query.split(/\s+/).length >= 1 && query.split(/\s+/).length <= 3), "stock queries stay within the short noun/action limit");
+assert(genericQueries.some(query => /engine room|steam valves|maintenance/i.test(query)), "stock queries use concrete visual nouns/actions");
+assert(genericQueries.every(query => !/titanic|review|\b\d+\b|footage|documentary/i.test(query)), "generic stock terms omit named entities, narration, dates, and filler");
 const damContextQueries = genericNarrativeVideoQueries({
   visualRole: "narrative-broll",
   visualIntent: "1930s construction workers excavating diversion tunnels through a desert canyon with jackhammers",
@@ -54,16 +55,42 @@ const damContextQueries = genericNarrativeVideoQueries({
   mustShow: ["workers operating jackhammers underground"],
 });
 assert.equal(damContextQueries.length, 2);
-assert(damContextQueries[0].includes("1930s") && damContextQueries[0].includes("construction workers"), "generic sourcing retains the beat's period and visible subject");
-assert(damContextQueries.some(query => /diversion tunnels|desert canyon|jackhammers/.test(query)), "generic sourcing retains the setting and visible action");
+assert(damContextQueries.every(query => query.split(/\s+/).length <= 3), "stock searches never use long era phrases");
+assert(damContextQueries.includes("construction workers"), "generic sourcing retains the visible industrial subject");
+assert(damContextQueries.some(query => /rock drilling|rock scalers/.test(query)), "generic sourcing retains concrete construction action nouns");
 assert(damContextQueries.every(query => !/hoover|black canyon|colorado river/i.test(query)), "generic searches remove named project entities while retaining their context");
 const stockJobs = providerQueryJobs({id: "pexels"}, narrative, narrative.searchPasses);
 const genericJobs = stockJobs.filter(job => job.queryRole === "narrative-stock-context");
 assert.equal(genericJobs.length, 2);
 assert(genericJobs.every(job => job.searchMediaType === "video" && job.resultLimit === 8), "generic stock queries explicitly prefer video and use a bounded result cap");
-assert.equal(providerQueryJobs({id: "youtube"}, narrative, narrative.searchPasses).length, 0, "narrative B-roll cannot use the existing non-CC YouTube route");
+const youtubeJobs = providerQueryJobs({id: "youtube"}, narrative, narrative.searchPasses);
+assert.equal(youtubeJobs.length, 3, "subject-specific narrative beats receive distinct literal YouTube attempts before generic stock");
+assert(youtubeJobs[0].query.includes("Titanic") && youtubeJobs[0].query.includes("engine room") && youtubeJobs[0].query.includes("steam valves"), "YouTube receives the named subject plus the relevant scene/action");
+assert.deepEqual(youtubeJobs.map(job => job.queryStage), [5,7,8], "duplicate relaxations without an era are skipped while the unique attempts remain staged");
+const damConstruction = {...narrative, name:"b_0999bff40d62_shot002_owned_miss", visualIntent:"Dated archival stills of high scalers hanging on ropes against canyon walls with jackhammers.", queryContext:{subject:"Hoover Dam",namedEntities:["Black Canyon"],placeType:"Black Canyon",era:"1930s",activity:"construction",action:"high scalers jackhammers"}};
+const archiveJobs = providerQueryJobs({id: "nara"}, damConstruction, narrative.searchPasses, {queryPlan:{historyAgencyQueryScopes:{nara:"NARA USBR"}}});
+assert(archiveJobs[0].query.includes("Hoover Dam") && archiveJobs[0].query.includes("1930s") && archiveJobs[0].query.includes("NARA"), "history archives receive the subject, era, and configured repository scope first");
+assert(archiveJobs.every(job => /NARA USBR/.test(job.query)), "archive repository scope stays attached while era and setting are relaxed");
+assert(archiveJobs[0].query.includes("Black Canyon") && archiveJobs[0].query.includes("high scalers jackhammers"), "archive query context binds exact place and construction activity");
+assert(archiveJobs.every(job => !job.query.includes("b_0999bff40d62")), "machine allocation IDs never leak into provider search queries");
+const damYoutubeJobs = providerQueryJobs({id:"youtube"},damConstruction,narrative.searchPasses,{queryPlan:{historyAgencyQueryScopes:{nara:"NARA USBR"}}});
+assert(damYoutubeJobs[0].query.includes("Hoover Dam") && damYoutubeJobs[0].query.includes("1930s") && damYoutubeJobs[0].query.includes("high scalers"), "YouTube receives an actual-subject, era, and activity query first");
+const damStockJobs = providerQueryJobs({id:"pexels"},damConstruction,narrative.searchPasses,{queryPlan:{stockQueryWordLimit:[1,3]}});
+assert(damStockJobs.every(job => job.query.split(/\s+/).length <= 3 && !/hoover|1930s|black canyon/i.test(job.query)), "stock gets short contextual nouns without entity or era query noise");
+assert(damStockJobs.some(job => job.query === "rock scalers" || job.query === "rock drilling"), "stock fallback describes the visible industrial work instead of generic office workers");
+const historyRegistry = {providers:[
+  {id:"pexels",enabled:true,capabilities:["video"],priority:1},
+  {id:"youtube",enabled:true,capabilities:["video"],priority:90},
+  {id:"loc",enabled:true,capabilities:["video"],priority:20},
+  {id:"nara",enabled:true,capabilities:["video"],priority:5},
+]};
+assert.deepEqual(relevantProviders({...damConstruction,mediaType:"video",visualRole:"narrative-broll"},historyRegistry).map(row=>row.id),
+  ["loc","nara","youtube","pexels"], "a numeric era queryContext selects archive-first providers before stock video");
 assert.equal(providerQueryJobs({id: "pixabay"}, {...narrative, visualRole: "evidence"}, narrative.searchPasses).some(job => job.queryRole === "narrative-stock-context"), false,
   "generic stock wording is scoped to narrative B-roll");
+const evidenceStockJobs = providerQueryJobs({id:"pixabay"}, {...narrative,visualRole:"evidence"}, narrative.searchPasses);
+assert(evidenceStockJobs.length > 0 && evidenceStockJobs.every(job => job.queryRole === "evidence-stock-context" && job.queryStage === 15 && job.query.split(/\s+/).length <= 3),
+  "evidence stock is a short, delayed fallback after subject and archive searches");
 const reviewableVideo = provider => ({
   id: `${provider}:video`, provider, mediaType: "video", queryRole: "narrative-stock-context",
   relevanceScore: 50, relevanceWarning: false, duration: 12, downloadUrl: `https://example.test/${provider}.mp4`,

@@ -34,6 +34,44 @@ const landmark = planTreatment({
 assert.equal(landmark.treatmentId, "diagram");
 assert.equal(landmark.treatmentParams.variant, "timeline");
 
+const anchorSchematic = {anchorId:"fixture-episode-dam-water-level", damHeight:{value:726,unit:"ft",source:"Bureau of Reclamation project record"}, waterLevel:{value:600,unit:"ft",source:"NPS Lake Mead gauge record"}};
+const damAnchor = planTreatment({intent:"Hoover Dam cross-section water level",mediaType:"data",anchorSchematic}, {
+  registry, strategy:strategy("engineering-megaprojects",["diagram","still-motion"]),
+});
+assert.equal(damAnchor.treatmentId,"diagram");
+assert.equal(damAnchor.treatmentParams.variant,"cross-section");
+assert.equal(damAnchor.treatmentParams.anchorId,"fixture-episode-dam-water-level");
+assert.equal(planTreatment({intent:"dam cross-section water level",mediaType:"data",anchorSchematic:{...anchorSchematic,waterLevel:{...anchorSchematic.waterLevel,value:800}}},{registry,strategy:strategy("engineering-megaprojects",["diagram"])}).treatmentId,null,
+  "the recurring schematic needs source-bound measurements that fit the same physical scale");
+
+const archiveFrame = planTreatment({intent:"archival photo",mediaType:"image",archivalPhotoFrameStyle:"dark-archive",reviewedMediaCandidates:[{file:"assets/archive.jpg",mediaType:"image",provider:"nara",license:"public-domain",reviewed:true}]},{
+  registry,strategy:strategy("engineering-megaprojects",["still-motion"]),
+});
+assert.equal(archiveFrame.treatmentParams.frameStyle,"dark-archive","only a reviewed public-domain archive image receives the archival mat");
+
+const docHighlight = planTreatment({intent:"primary document highlight",mediaType:"document",productionClass:"source-document",evidenceBearing:true,
+  highlightPrimaryDocuments:true,reviewGrounding:{x:.3,y:.25,w:.3,h:.15},reviewedMediaCandidates:[{file:"assets/source.pdf.png",mediaType:"document",reviewed:true}]},{
+  registry,strategy:strategy("engineering-megaprojects",["callout","still-motion"]),
+});
+assert.equal(docHighlight.treatmentId,"callout");
+assert.equal(docHighlight.treatmentParams.variant,"highlight");
+assert.equal(docHighlight.treatmentParams.label,"Primary source detail");
+
+const thenNow = planTreatment({intent:"then-vs-now comparison",mediaType:"image",comparisonItems:[
+  {label:"Then",media:{file:"assets/archive.jpg"}},{label:"Now",media:{file:"assets/current.jpg"}},
+],reviewedMediaCandidates:[{file:"assets/archive.jpg",mediaType:"image",reviewed:true},{file:"assets/current.jpg",mediaType:"image",reviewed:true}]},{
+  registry,strategy:strategy("engineering-megaprojects",["comparison"]),
+});
+assert.equal(thenNow.treatmentId,"comparison");
+assert.equal(thenNow.treatmentParams.variant,"grid");
+
+const dualUnitBadge = planTreatment({intent:"numeric dam height stat",mediaType:"data",metricImperialBadges:true,
+  dataSeries:[{label:"Dam height",value:221.4,unit:"m",source:"Bureau of Reclamation project record"}]},{
+  registry,strategy:strategy("engineering-megaprojects",["stat-callout"]),
+});
+assert.equal(dualUnitBadge.treatmentParams.secondaryUnit,"ft");
+assert.equal(dualUnitBadge.treatmentParams.secondaryValue,726.38);
+
 const evidence = planTreatment({
   intent: "sourced claim proof",
   mediaType: "image",

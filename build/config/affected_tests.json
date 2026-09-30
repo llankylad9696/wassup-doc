@@ -2747,7 +2747,26 @@
       "tests": [
         "build/tools/test_llm_cost.mjs"
       ]
-    }
+    },
+    {"path":"build/tools/audit_layout.mjs","tests":["build/tools/test_clip_credit_binding.mjs","build/tools/test_architecture_regressions.mjs"]},
+    {"path":"build/tools/lib/clip_credit_binding.mjs","tests":["build/tools/test_clip_credit_binding.mjs","build/tools/test_sot_phase_b.mjs"]},
+    {"path":"build/tools/lib/clip_use_decision.mjs","tests":["build/tools/test_clip_use_decision.mjs","build/tools/test_clip_credit_binding.mjs","build/tools/test_sot_phase_b.mjs"]},
+    {"path":"build/tools/lib/creative_director.mjs","tests":["build/tools/test_creative_routing.mjs","build/tools/test_clip_credit_binding.mjs"]},
+    {"path":"build/tools/lib/domain_strategy.mjs","tests":["build/tools/test_clip_credit_binding.mjs","build/tools/test_visual_fill_priority.mjs"]},
+    {"path":"build/tools/lib/review_contract_identity.mjs","tests":["build/tools/test_review_scoring.mjs","build/tools/test_creative_routing.mjs"]},
+    {"path":"build/tools/lib/sot_phase_b.mjs","tests":["build/tools/test_sot_phase_b.mjs"]},
+    {"path":"build/tools/lib/source_credit_layout.mjs","tests":["build/tools/test_clip_credit_binding.mjs"]},
+    {"path":"build/tools/lib/sourcing_query_planner.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_creative_routing.mjs"]},
+    {"path":"build/tools/lib/youtube_packaging.mjs","tests":["build/tools/test_youtube_packaging.mjs","build/tools/test_clip_credits.mjs"]},
+    {"path":"build/tools/lib/youtube_source_variety.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
+    {"path":"build/tools/register_credited_excerpt.mjs","tests":["build/tools/test_architecture_regressions.mjs","build/tools/test_s14_batch_integrity.mjs"]},
+    {"path":"build/tools/validate_credited_excerpts.mjs","tests":["build/tools/test_architecture_regressions.mjs","build/tools/test_clip_credit_binding.mjs"]},
+    {"path":"build/tools/youtube_meta.mjs","tests":["build/tools/test_youtube_packaging.mjs","build/tools/test_clip_credits.mjs"]},
+    {"path":"build/tools/lib/test_packaging_fixture.mjs","tests":["build/tools/test_zero_touch_delivery.mjs","build/tools/test_delivery_integrity_audio_qa.mjs","build/tools/test_autopilot_supervisor.mjs"]},
+    {"path":"docs/W187_VIDEO1_QUERY_PREVIEW.md","tests":["build/tools/test_sourcing_policy.mjs"]},
+    {"path":"build/treatments/diagram.mjs","tests":["build/tools/test_treatment_diagram.mjs"]},
+    {"path":"build/treatments/stat-callout.mjs","tests":["build/tools/test_treatment_stat_callout.mjs"]},
+    {"path":"build/treatments/still-motion.mjs","tests":["build/tools/test_still_motion.mjs"]}
   ],
   "excludedTests": []
 }

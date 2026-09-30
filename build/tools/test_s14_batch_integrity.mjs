@@ -12,7 +12,7 @@ import {repairCandidateBatch} from "./repair_candidate_batch_integrity.mjs";
 import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
 import {candidateReviewArtifactsValidator, resolveRecovery} from "./lib/recovery_resolver.mjs";
 import {hashPath} from "./lib/stage_journal.mjs";
-import {materializeYoutubeSource,verifyMaterializedKind,youtubePresenterFaceRejection} from "./fetch_history_media.mjs";
+import {buildYoutubeReviewExcerptArgs,materializeYoutubeReviewExcerpt,materializeYoutubeSource,verifyMaterializedKind,youtubePresenterFaceRejection} from "./fetch_history_media.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "s14-batch-integrity-"));
@@ -222,6 +222,20 @@ try {
   assert.equal(ytDlpCalls, 2, "yt-dlp HTTP failures exhaust only their bounded provider retry");
   assert.equal(ytDlpFailure.code, "PROVIDER_REQUEST_FAILED");
   assert(!ytDlpFailure.message.includes("secret-value"), "yt-dlp provider diagnostics redact signed URL secrets");
+
+  const excerptArgs=buildYoutubeReviewExcerptArgs({url:"https://www.youtube.com/watch?v=fixture",outputTemplate:"review.%(ext)s",maxSeconds:9});
+  assert.ok(excerptArgs.includes("--download-sections"));
+  assert.ok(excerptArgs.includes("*0.000-9.000"));
+  assert.ok(!excerptArgs.includes("--extract-audio"));
+  assert.throws(()=>buildYoutubeReviewExcerptArgs({url:"https://www.youtube.com/watch?v=fixture",outputTemplate:"review.%(ext)s",maxSeconds:9.1}),/nine-second/);
+  const reviewExcerptFile=path.join(temp,"youtube-review","excerpt.mp4");let excerptCallArgs=null;
+  const reviewExcerpt=await materializeYoutubeReviewExcerpt("https://www.youtube.com/watch?v=fixture",reviewExcerptFile,{
+    resolveBin:()=>({cmd:"yt-dlp",pre:[]}),
+    spawn:(_cmd,args)=>{excerptCallArgs=args;const template=args[args.indexOf("--output")+1];fs.writeFileSync(template.replace("%(ext)s","mp4"),"fixture excerpt bytes");return {status:0,stdout:"downloaded"};},
+  });
+  assert.ok(excerptCallArgs.includes("--download-sections"),"review excerpt download uses yt-dlp's bounded section path");
+  assert.equal(fs.readFileSync(reviewExcerptFile,"utf8"),"fixture excerpt bytes");
+  assert.equal(reviewExcerpt.bytes,Buffer.byteLength("fixture excerpt bytes"));
 
   const faceRejection = youtubePresenterFaceRejection({hasFace: true, checked: 6, maxFaceAreaFraction: 0.45, threshold: 0.2}, false);
   assert(faceRejection instanceof ProviderMaterializationError, "presenter-face rejection is a typed provider-content error");

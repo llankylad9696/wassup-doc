@@ -79,6 +79,12 @@ export function buildReviewResponseJsonSchema({requirements = {}, candidate = {}
       items: {type: "object", additionalProperties: false, required: ["exclusion", "verifiedAbsent", "evidence"], properties: {exclusion: {type: "string"}, verifiedAbsent: {type: "boolean"}, evidence: {type: "string", minLength: 10}}},
     },
   };
+  if (String(resolvedRequirements.visualRole || "").toLowerCase() === "narrative-broll") {
+    required.push("contextFit");
+    properties.contextFit = {type:"object",additionalProperties:false,required:["fit","subjectEvidence","placeTypeEvidence","eraEvidence","activityEvidence"],properties:{
+      fit:{type:"boolean"},subjectEvidence:{type:"string",minLength:8},placeTypeEvidence:{type:"string",minLength:8},eraEvidence:{type:"string",minLength:8},activityEvidence:{type:"string",minLength:8},
+    }};
+  }
   if (isVideo) {
     required.push("actionVisibleFrom", "actionVisibleUntil", "hasCameraMotion");
     properties.actionVisibleFrom = {type: "number", minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};

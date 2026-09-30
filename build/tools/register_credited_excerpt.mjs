@@ -27,7 +27,7 @@ const episode=value("--episode").toUpperCase(),id=safe(value("--id")),sourceFile
 const sourceUrl=value("--source-url"),sourceVideoId=value("--source-video-id"),sourceTitle=value("--source-title"),sourceChannel=value("--source-channel"),sourceChannelHandle=value("--source-handle");
 const sourceStartSec=Number(value("--source-start")),sourceEndSec=Number(value("--source-end")),duration=sourceEndSec-sourceStartSec;
 const commentaryPurpose=value("--purpose"),claimSupported=value("--claim"),rightsBasis=value("--rights-basis"),rightsEvidence=value("--rights-evidence"),legalReviewId=value("--legal-review-id");
-const retainSourceAudio=has("--retain-source-audio"),audioRationale=value("--audio-rationale");
+const retainSourceAudio=false;
 if(!/^EP\d{3}$/.test(episode)||!id)throw new Error("--episode EP### and a safe --id are required");
 if(!fs.existsSync(sourceFile)||!fs.statSync(sourceFile).isFile())throw new Error("staged --source-file is missing");
 if(!/^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?|youtu\.be\/)/i.test(sourceUrl)||!substantive(sourceVideoId,6)||!substantive(sourceTitle,5)||!substantive(sourceChannel,2)||!/^@[\w.-]{2,}$/.test(sourceChannelHandle))throw new Error("exact YouTube source URL, video id, title, channel, and @handle are required");
@@ -35,7 +35,7 @@ if(!Number.isFinite(sourceStartSec)||!Number.isFinite(sourceEndSec)||sourceStart
 if(!substantive(commentaryPurpose,40)||!substantive(claimSupported,30))throw new Error("substantive commentary purpose and exact claim supported are required");
 if(!(policy.allowedRightsBasis||[]).includes(rightsBasis)||!substantive(rightsEvidence,30))throw new Error("approved rights basis and substantive rights evidence are required");
 if((policy.rightsBasisRequiringLegalReviewId||[]).includes(rightsBasis)&&!substantive(legalReviewId,8))throw new Error(`${rightsBasis} requires a real legal review record id`);
-if(retainSourceAudio&&(!(policy.rightsBasisAllowedToRetainAudio||[]).includes(rightsBasis)||!substantive(audioRationale,30)))throw new Error("source audio may be retained only with an eligible rights basis and substantive audio rationale");
+if(has("--retain-source-audio"))throw new Error("source audio retention is prohibited; excerpts are always encoded without audio");
 
 const outputDir=path.join(ROOT,"assets","credited_excerpts",episode),output=path.join(outputDir,`${id}.mp4`);
 fs.mkdirSync(outputDir,{recursive:true});
@@ -55,8 +55,8 @@ fs.rmSync(output,{force:true});renameWithRetry(temporary,output,{removeSourceOnF
 const entry={
   schemaVersion:1,episode,id,file:path.relative(ROOT,output).replaceAll("\\","/"),fileSha256:sha(output),bytes:fs.statSync(output).size,durationSec:actualDuration,
   sourceUrl,sourceVideoId,sourceTitle,sourceChannel,sourceChannelHandle,sourceStartSec,sourceEndSec,commentaryPurpose,claimSupported,
-  rightsBasis,rightsEvidence,legalReviewId:legalReviewId||null,creditText:`Source: ${sourceChannelHandle}`,creditPosition:policy.creditOverlay.defaultPosition,
-  sourceAudioRetained:retainSourceAudio,audioRationale:retainSourceAudio?audioRationale:null,registeredAt:new Date().toISOString(),
+  rightsBasis,rightsEvidence,legalReviewId:legalReviewId||null,creditText:`CREDIT: ${sourceChannel}`,creditPosition:"bottom-left",
+  sourceAudioRetained:retainSourceAudio,audioRationale:null,registeredAt:new Date().toISOString(),
   producerAgent:String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase(),producerRunId:String(process.env.STAGE_RUN_ID||""),
 };
 const existing=fs.existsSync(MANIFEST)?JSON.parse(fs.readFileSync(MANIFEST,"utf8")):{schemaVersion:1,assets:[]};

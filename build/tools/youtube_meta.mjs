@@ -13,7 +13,7 @@ import { loadPersistedAdaptiveContract } from "./lib/adaptive_contract.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import { transcriptCandidates } from "./lib/transcript_path.mjs";
 import { collectStoryboardClipUse } from "./lib/clip_credit_binding.mjs";
-import { buildSourcesCreditsSection, writeDisputePacket } from "./lib/clip_credits.mjs";
+import { buildSourcesCreditsSection, writeCreditsDocuments, writeDisputePacket } from "./lib/clip_credits.mjs";
 import { buildCaptionPackage, buildDeliveryRightsPacket, buildEndScreenPlan, buildYouTubeChapters, buildYouTubeMetadata, formatDeliveryRightsMarkdown } from "./lib/youtube_packaging.mjs";
 import { packagingPatternsRelativePath, validatePackagingPatterns, validatePatternBoundTitles } from "./lib/youtube_packaging.mjs";
 import {flagValue, readJson, renameWithRetry} from "./lib/files.mjs";
@@ -32,6 +32,7 @@ const storyboard = readJson(storyboardFile);
 if (String(storyboard.episode || "").toUpperCase() !== EP.toUpperCase()) throw new Error("locked storyboard belongs to a different episode");
 const { records: clipUseRecords } = collectStoryboardClipUse({ storyboard });
 const disputePacket = writeDisputePacket({ root: ROOT, episode: EP, records: clipUseRecords });
+const creditsDocuments = writeCreditsDocuments({ root: ROOT, episode: EP, records: clipUseRecords });
 
 // Packaging authority: existing metadata drafts may supply five bounded title options.
 // This is deterministic validation only; it never invents unsupported claims or calls a provider.
@@ -126,7 +127,7 @@ if(fs.existsSync(historyManifest)){
   const used=doc.assets.filter(m=>isReferenced(path.basename(String(m.file||""))));
   if(used.length)attrib+="\n## Historical and archival media credits\n"+used.map(m=>`${m.creator||"Unknown creator"} — ${m.title||m.name} — ${m.license||m.rightsVerdict||"rights recorded in manifest"} — ${m.sourceUrl||m.recordUrl||"source recorded in manifest"}`).join("\n")+"\n";
 }
-attrib += buildSourcesCreditsSection(clipUseRecords);
+const fullSourceCredits = buildSourcesCreditsSection(clipUseRecords);
 fs.writeFileSync(path.join(BASE, "YOUTUBE.md"),
   `# ${EP} — YouTube packaging\n\n${titleVariants.length ? `## Proven title variants (Test & Compare)\n${titleVariants.map((title, index) => `${index + 1}. ${title.text} — formula ${title.formulaId} (${title.patternId}; sources ${title.sourceVideoIds.join(", ")})`).join("\n")}\n\n` : ""}## Chapters (paste into description)\n${lines.join("\n")}\n${attrib}`);
 console.log(`YOUTUBE.md written (${lines.length} chapters, total ${hhmmss(t)})`);
@@ -199,7 +200,7 @@ const adaptiveContract=loadPersistedAdaptiveContract(ROOT,{required:false});
 const fullCaptionSections=Object.values(adaptiveContract?.values?.sections||{}).some(section=>section?.text?.fullCaptions===true);
 const profileCaptionSetting=profile.captionPolicy?.burnedInCaptions??profile.captions?.burnedInCaptions;
 const captionStyle=resolveLookProfile(ROOT,profile).captionStyle;
-const youtubeMetadata=buildYouTubeMetadata({episode:EP,finalSha256,draft:{...metadataDraft,titleVariants},locale:profile.locale||profile.language||profile.languageCode,chapters:chaptersPackage,thumbnailManifest,credits:attrib,burnedInCaptions:typeof profileCaptionSetting==="boolean"?profileCaptionSetting:fullCaptionSections,keyTermEmphasis:captionStyle});
+const youtubeMetadata=buildYouTubeMetadata({episode:EP,finalSha256,draft:{...metadataDraft,titleVariants},locale:profile.locale||profile.language||profile.languageCode,chapters:chaptersPackage,thumbnailManifest,credits:attrib,sourceRecords:clipUseRecords,burnedInCaptions:typeof profileCaptionSetting==="boolean"?profileCaptionSetting:fullCaptionSections,keyTermEmphasis:captionStyle});
 youtubeMetadata.packagingPatterns={path:patternRelative,sha256:patternSha256,nicheId:profile.niche_id};
 const youtubeMetadataFile=path.join(BASE,"youtube_metadata.json");
 const rightsPacket=buildDeliveryRightsPacket({episode:EP,finalSha256,clipRecords:clipUseRecords,musicManifest:musicBound.doc,sfxManifest:sfxBound.doc,mixAttestation:mixBound.doc,manifestBindings});
@@ -207,6 +208,8 @@ const rightsJsonFile=path.join(disputePacket.directory,"rights_packet.json"),rig
 const rightsMarkdown=formatDeliveryRightsMarkdown(rightsPacket);
 writeJson(chaptersFile,chaptersDoc);writeJson(endScreenFile,endScreenDoc);writeJson(cardsFile,cardsDoc);writeJson(youtubeMetadataFile,youtubeMetadata);
 writeJson(rightsJsonFile,rightsPacket);fs.writeFileSync(rightsMarkdownFile,rightsMarkdown);
+const pinnedCommentFile=path.join(creditsDocuments.directory,"pinned_comment_draft.md");
+fs.writeFileSync(pinnedCommentFile,youtubeMetadata.sourceCredits.pinnedCommentDraft||"No source credits overflow the YouTube description limit.\n");
 fs.writeFileSync(youtubeFile,[
   `# ${EP} — YouTube packaging`,
   "",
@@ -240,9 +243,10 @@ fs.writeFileSync(youtubeFile,[
   `Status: ${rightsPacket.status}; publishability from recorded rights: ${rightsPacket.publishable?"yes":"human review required"}.`,
   `See ${path.relative(ROOT,rightsMarkdownFile).replaceAll("\\","/")} and its hash-bound JSON ledger.`,
   attrib,
+  fullSourceCredits,
   "",
 ].join("\n"));
-const pass={schemaVersion:2,episode:EP,finalSha256,transcript:path.relative(ROOT,tPath).replaceAll("\\","/"),transcriptSha256:sha(tPath),youtubeSha256:sha(youtubeFile),srtSha256:sha(srtFile),vttSha256:sha(vttFile),disputePacket:{json:bindFile(disputeJsonFile),markdown:bindFile(disputeMarkdownFile),clipCount:disputePacket.json.clips.length},packaging:{schemaVersion:1,packagingPatterns:{path:patternRelative,sha256:patternSha256,nicheId:profile.niche_id},captions:{srt:bindFile(srtFile),vtt:bindFile(vttFile),accuracy:captionPackage.accuracy,cueCount:captionPackage.cueCount,averageCps:captionPackage.averageCps,burnedIn:youtubeMetadata.captionDelivery.burnedInCaptions},chapters:bindFile(chaptersFile),endScreen:bindFile(endScreenFile),cards:bindFile(cardsFile),youtubeMetadata:bindFile(youtubeMetadataFile),thumbnailPackage:bindFile(thumbnailFile),rightsPacket:{json:bindFile(rightsJsonFile),markdown:bindFile(rightsMarkdownFile),assetCount:rightsPacket.assets.length,status:rightsPacket.status,publishable:rightsPacket.publishable}},createdAt:new Date().toISOString()};
+const pass={schemaVersion:2,episode:EP,finalSha256,transcript:path.relative(ROOT,tPath).replaceAll("\\","/"),transcriptSha256:sha(tPath),youtubeSha256:sha(youtubeFile),srtSha256:sha(srtFile),vttSha256:sha(vttFile),disputePacket:{json:bindFile(disputeJsonFile),markdown:bindFile(disputeMarkdownFile),clipCount:disputePacket.json.clips.length},packaging:{schemaVersion:1,packagingPatterns:{path:patternRelative,sha256:patternSha256,nicheId:profile.niche_id},captions:{srt:bindFile(srtFile),vtt:bindFile(vttFile),accuracy:captionPackage.accuracy,cueCount:captionPackage.cueCount,averageCps:captionPackage.averageCps,burnedIn:youtubeMetadata.captionDelivery.burnedInCaptions},chapters:bindFile(chaptersFile),endScreen:bindFile(endScreenFile),cards:bindFile(cardsFile),youtubeMetadata:bindFile(youtubeMetadataFile),thumbnailPackage:bindFile(thumbnailFile),creditsDocuments:{markdown:bindFile(creditsDocuments.markdown),docx:bindFile(creditsDocuments.docx),pinnedCommentDraft:bindFile(pinnedCommentFile),clipCount:creditsDocuments.clips,inDescription:youtubeMetadata.sourceCredits.includedCount,inPinnedComment:youtubeMetadata.sourceCredits.overflowCount},rightsPacket:{json:bindFile(rightsJsonFile),markdown:bindFile(rightsMarkdownFile),assetCount:rightsPacket.assets.length,status:rightsPacket.status,publishable:rightsPacket.publishable}},createdAt:new Date().toISOString()};
 const passFile=path.join(ROOT,"build","youtube_meta_pass.json"),passTemp=`${passFile}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(passTemp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});renameWithRetry(passTemp,passFile,{removeSourceOnFailure:true});
 // auto-record in pipeline state and fail if the state write itself fails
 const stateResult=spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), "state.mjs"),

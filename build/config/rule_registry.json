@@ -20,6 +20,7 @@
     "docs/RETENTION_FEEDBACK.md",
     "docs/SOT_CONTRACT.md",
     "docs/W156_RESUME_ANYTIME.md",
+    "docs/W187_VIDEO1_QUERY_PREVIEW.md",
     "docs/omniroute_free_lane_quota_research_2026-08-24.md",
     "scripts/CLAUDE.md",
     "videos/CLAUDE.md"
@@ -2420,7 +2421,7 @@
         },
         {
           "kind": "validator",
-          "file": "build/tools/lib/sourcing_policy.mjs",
+          "file": "build/tools/lib/provider_clients.mjs",
           "symbol": "youtube_transformative_policy.json"
         },
         {
@@ -2903,6 +2904,23 @@
         }
       ],
       "status": "enforced"
+    },
+    {
+      "id": "third-party-video-credit-and-audio-contract",
+    "statement": "HARD RULE: Every third-party video clip has a persistent lower-left CREDIT: source label for its full visible interval, and its source audio is stripped. Every source is credited in YouTube metadata and the delivery credits document.",
+      "source": "build/config/credited_excerpt_policy.json: \"sourceAudioPolicy\": \"strip-always\"",
+      "enforcement": [
+        {"kind":"validator","file":"build/tools/lib/clip_credit_binding.mjs","symbol":"assertThirdPartyCreditCoverage"},
+        {"kind":"gate","file":"build/tools/validate_credited_excerpts.mjs","symbol":"CREDITED EXCERPT REFUSED"},
+        {"kind":"gate","file":"build/gen.mjs","symbol":"emitSourceCreditChip"},
+        {"kind":"gate","file":"build/tools/audit_layout.mjs","symbol":"renderedSourceCreditCoverageErrors"},
+        {"kind":"gate","file":"build/tools/lib/delivery_integrity.mjs","symbol":"validatePackagingOutputs"},
+        {"kind":"test","file":"build/tools/test_clip_credit_binding.mjs","symbol":"render QA detects lower-left source-credit/callout collisions"},
+        {"kind":"test","file":"build/tools/test_clip_credit_binding.mjs","symbol":"render QA detects lower-left source-credit/callout collisions"},
+        {"kind":"test","file":"build/tools/test_clip_credits.mjs","symbol":"credits.docx is a zipped OOXML document"},
+        {"kind":"test","file":"build/tools/test_clip_use_decision.mjs","symbol":"source audio is stripped"}
+      ],
+      "status":"enforced"
     }
   ]
 }

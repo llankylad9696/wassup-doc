@@ -265,6 +265,7 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       youtube: domain.youtube,
       entityQueryPolicy: domain.entityQueryPolicy,
       sceneGrammar: domain.sceneGrammar,
+      sourcing: { sourceCreditOverlay: domain.sourcing?.sourceCreditOverlay || null },
     },
     adaptiveContract,
     formatOverlay: domain.formatOverlay ? {

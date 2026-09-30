@@ -11,6 +11,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readJson} from "./lib/files.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { validateBrandComponentMarkup } from "../treatments/brand_components.mjs";
+import {validateSourceCreditPlacement,sourceCreditCollisionErrors,renderedSourceCreditCoverageErrors} from "./lib/source_credit_layout.mjs";
 verifyGateIntegrity("audit_layout.mjs");
 
 const probeCache = new Map();
@@ -145,7 +146,7 @@ const timesOverlap = (a, b) => a.start < b.start + b.dur - 0.02 && b.start < a.s
 
 function parseChapter(file) {
   const html = fs.readFileSync(file, "utf8");
-  const cards = [], sfx = [], assets = [];
+  const cards = [], sfx = [], assets = [], creditVideos = [];
   // BUG FIX (2026-07-20): the exact literal `class="card-host clip"` never matched a real
   // storyboard-media card (gen.mjs emits `class="card-host clip storyboard-media"`, AND with
   // `id="${id}"` before `class=`), making every designed-scene/storyboard-media card
@@ -169,10 +170,24 @@ function parseChapter(file) {
       .replace(/\s+/g, " ").trim();
     cards.push({ id: m[1], start: parseFloat(m[2]), dur: parseFloat(m[3]), ...rect, type,
       textLen: plainText.length, geoMapped: !!(idOv || GEO.types[type]),
+      sourceCredit: /\bdata-layout-role="source-credit"/.test(m[0]),
+      creditFor: (m[0].match(/\bdata-credit-for="([^"]+)"/) || [])[1] || null,
+      creditPosition: (m[0].match(/\bdata-credit-position="([^"]+)"/) || [])[1] || null,
+      text: plainText,
       // gen.mjs stamps data-designed-scene="true" only on emitDesignedCardSegment's own host
       // div -- the one reliable, content-based signal that this is a genuine multi-element
       // designed card, not a plain single image/video beat sharing the same id-prefix shape.
       designedScene: /\bdata-designed-scene="true"/.test(m[0]) });
+  }
+  const videoRe = /<video\b([^>]*)>/g;
+  while ((m = videoRe.exec(html))) {
+    const attrs = m[1];
+    const get = key => (attrs.match(new RegExp(`\\b${key}="([^"]*)"`)) || [])[1] || null;
+    const creditRequired = /\bdata-credit-required="true"/.test(attrs);
+    const src = String(get("src") || "").replaceAll("\\", "/");
+    const knownThirdPartyPath = /^assets\/(?:history|archive|stock|openmedia|credited_excerpts|sot)\//i.test(src);
+    if (!creditRequired && !knownThirdPartyPath) continue;
+    creditVideos.push({id:get("id"),creditFor:get("data-credit-for") || get("id"),creditRequired,start:Number(get("data-start")),dur:Number(get("data-duration")),muted:/\smuted(?:\s|$)/.test(attrs),sourceAudioPolicy:get("data-credit-audio-policy")});
   }
   const audRe = /<audio[^>]*src="([^"]+)"[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*data-track-index="(\d+)"/g;
   while ((m = audRe.exec(html))) sfx.push({ src: m[1], start: parseFloat(m[2]), dur: parseFloat(m[3]), track: +m[4] });
@@ -246,7 +261,7 @@ function parseChapter(file) {
   // durAnchored: chapter duration proven by the track-1 slice (or the track-0 VO in
   // documentary format), not inferred from card ends — an unanchored duration makes every
   // timing gate vacuous (Gate 2Q fails on it).
-  return { cards, sfx, assets, brolls, brandErrors: validateBrandComponentMarkup(html), durAnchored: !!durM,
+  return { cards, sfx, assets, brolls, creditVideos, brandErrors: validateBrandComponentMarkup(html), durAnchored: !!durM,
     chapterDur: durM ? parseFloat(durM[1]) : Math.max(0, ...cards.map(c => c.start + c.dur)) };
 }
 
@@ -260,19 +275,25 @@ if (!chapters.length) { console.error(`no chapters with index.html under ${chapt
 
 const results = [];
 let anyFail = false;
+const excerptPolicy = readJson(path.join(ROOT,"build","config","credited_excerpt_policy.json"));
+const creditStyle = excerptPolicy?.creditOverlay;
+if (!creditStyle || !Number.isFinite(creditStyle.titleSafeInsetPx) || !Number.isFinite(creditStyle.bottomSafeInsetPx)) throw new Error("credited_excerpt_policy.json is missing source-credit safe margins");
 for (const ch of chapters) {
-  const { cards, sfx, assets, brolls, brandErrors, chapterDur, durAnchored } = parseChapter(ch.file);
+  const { cards, sfx, assets, brolls, creditVideos, brandErrors, chapterDur, durAnchored } = parseChapter(ch.file);
   const fails = [], warns = [];
   for (const error of brandErrors) fails.push(`BRAND COMPONENT ${error}`);
+  for (const credit of cards.filter(row=>row.sourceCredit)) for (const error of validateSourceCreditPlacement(credit,{titleSafeInsetPx:creditStyle.titleSafeInsetPx,bottomSafeInsetPx:creditStyle.bottomSafeInsetPx,captionQuietZoneY:CAPTION_QUIET_ZONE_Y})) fails.push(`SOURCE CREDIT ${credit.id}: ${error}`);
+  for (const error of renderedSourceCreditCoverageErrors(creditVideos,cards)) fails.push(`SOURCE CREDIT ${error}`);
   const overlay = cards.filter(c => !isChrome(c));
   const normal = overlay.filter(c => !isFullFrame(c));
 
   // 1. collisions among non-full-frame cards
   for (let i = 0; i < normal.length; i++) for (let j = i + 1; j < normal.length; j++) {
     const a = normal[i], b = normal[j];
-    if (timesOverlap(a, b) && rectsOverlap(a, b))
+    if (!a.sourceCredit && !b.sourceCredit && timesOverlap(a, b) && rectsOverlap(a, b))
       fails.push(`COLLISION ${a.id}(${a.type}) × ${b.id}(${b.type}) @${Math.max(a.start, b.start).toFixed(1)}s`);
   }
+  for (const error of sourceCreditCollisionErrors(normal)) fails.push(`SOURCE CREDIT COLLISION ${error}; move the colliding callout outside the protected lower-left label area`);
   // full-frame overlapping a normal card = HARD FAIL (takeover must own the frame cleanly).
   // chip* is exempt (three-phase pattern 2026-07-12): the corner chip is DESIGNED to sit over
   // full-frame b-roll during the release phase — it's a badge, not a competing card.

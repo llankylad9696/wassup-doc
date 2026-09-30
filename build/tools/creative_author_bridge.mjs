@@ -369,10 +369,11 @@ function compactMediaPlanInputs(task, inputs, beatIds = null) {
   const selectedBeatIds = beatIds ? new Set(beatIds.map(String)) : null;
   const beats = sourceBeats.filter(beat => !selectedBeatIds || selectedBeatIds.has(String(beat?.id))).map(beat => {
     const visualHints = {};
-    for (const key of ["visualIntent", "visualAnchors", "queryFamilies", "onScreenText"]) {
+    for (const key of ["visualIntent", "visualAnchors", "queryFamilies", "onScreenText", "queryContext"]) {
       const value = beat?.[key];
       if (typeof value === "string" && value.trim()) visualHints[key] = value.trim();
       else if (Array.isArray(value) && value.length) visualHints[key] = value;
+      else if (key === "queryContext" && value && typeof value === "object") visualHints[key] = value;
     }
     const section = String(beat?.section || beat?.sectionTitle || "").trim();
     return {id: beat?.id ?? null, section: section || null, narration: String(beat?.narration || ""), ...(Object.keys(visualHints).length ? {visualHints} : {})};
@@ -449,13 +450,16 @@ export function promptFor(task, inputs, repairFeedback = null, root = ROOT) {
           ? `\n\nSFX PLAN: return only a complete JSON plan accepted by build/tools/validate_sfx_plan.mjs with schemaVersion, episode, and cues[]. Prefer cues:[] unless the supplied evidence establishes an eligible exact cue. Never invent owned-library assets, rights, provider-miss evidence, timing, or volume.`
           : task.creativeAuthorTask === "creative-final-qa-verdict"
             ? `\n\nFINAL CREATIVE QA: return only JSON {"schemaVersion":1,"episode":"${task.episode}","verdict":"accept"|"reject","summary":"...","issues":[]}. Gemini frame QA is the pixel reviewer; judge whether the locked creative intent is coherently realized from its current bound evidence. Reject if the Gemini evidence is failed, stale, or incomplete. Do not rewrite storyboard.`
-            : "\n\nReturn one JSON object only that satisfies the declared artifact contract.";
+      : "\n\nReturn one JSON object only that satisfies the declared artifact contract.";
+  const mediaQueryContextGuidance = mediaPlan
+    ? "\n\nPER-PROVIDER QUERY CONTEXT: On each intent beat, include queryContext:{subject:<exact named subject or empty>,namedEntities:[...],placeType:<specific setting or empty>,era:<stated period or empty>,activity:<visible process or empty>,action:<concrete visible action or empty>}. Use only the supplied canonical beat, visual anchors, and verified sources; leave unsupported fields empty. This context drives specific YouTube/archive queries and short stock noun/action queries. Review footage by whether it fits the beat's subject, place, era, and activity; keyword overlap alone does not establish fit."
+    : "";
   const typedFeedback = repairFeedback || task.repairContext || null;
   const feedback = typedFeedback ? `\n\nTYPED BINDING/VALIDATION CONFLICT FEEDBACK (decide explicitly; do not ignore or silently replace intent):\n${JSON.stringify(typedFeedback)}` : "";
   const storyboardContracts = task.creativeAuthorTask === "creative-storyboard-intent-draft"
     ? "\n\nSTORYBOARD HARD CONTRACTS: Treat the supplied canonical scripts/<EP>/beats.json payoff metadata as authoritative: mark the firstMechanismPayoffBeatId, every openLoops payoffBeatId, and each explicitly flagged payoff beat with payoffBeat:true and heroMoment:true. Each such beat needs an earned treatment, substantive hero rationale, and audioAccentAllocationId copied from a real audioAllocations row at that beat's time. In the first 30 seconds, include a hero visual, a moving treatment, and one stakesReveal object {sourceId,claim,rationale}; sourceId must already be attached to that beat's evidence. Name any named place or factual place claim in namedPlace/placeClaim so its first locator can be audited. For every chart, provide source/date/units/definition and evidenceChanges within the hold. For every non-cut transition, include transitionAudioSupportAllocationId from a real SFX/audio accent row near the exact seam and a substantive transitionReason. Never invent an allocation id, claim, source, or timing."
     : "";
-  return `${common}${tailored}${storyboardContracts}${feedback}\n\nReturn strict JSON only. No markdown or prose outside JSON.`;
+  return `${common}${tailored}${mediaQueryContextGuidance}${storyboardContracts}${feedback}\n\nReturn strict JSON only. No markdown or prose outside JSON.`;
 }
 
 function writeAtomic(file, content) {

@@ -19,6 +19,7 @@
 // (OR-Tools) slots into without anything upstream changing.
 import { MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./review.mjs";
 import { filterS15VerifierInadmissibleVerdicts } from "./s15_verifier_exclusions.mjs";
+import {isYoutubeSource, youtubeExcerptSeconds, youtubeSourceIdentity, youtubeSourceVarietyErrors, youtubeSourceVarietyCandidateError} from "./youtube_source_variety.mjs";
 
 // Cross-batch reuse is part of the same authoritative cap as current-episode assignment. The
 // verifier seeds these owner lists from history_manifest.json while replacing current rows; keep the
@@ -62,7 +63,13 @@ export function semanticPassGraph(candidateVerdicts, beatOrder, {verifierExclusi
         // FAIL CLOSED ON MISSING CONTENT IDENTITY. Falling back to the id here would silently
         // restore the exact bug this key exists to prevent -- an alias slipping past the reuse cap.
         if (!v.contentHash) throw new Error(`selection_graph: candidate "${v.id}" for "${name}" carries no reviewed content hash -- reuse and gap cannot be enforced on provenance identity alone`);
-        return { id: v.id, contentHash: v.contentHash, weighted: v.weighted, mediaType: v.mediaType || null, passesFloor: !!v.passesFloor, passesTolerance: !!v.passesTolerance };
+        return {
+          id: v.id, contentHash: v.contentHash, weighted: v.weighted, mediaType: v.mediaType || null,
+          passesFloor: !!v.passesFloor, passesTolerance: !!v.passesTolerance,
+          provider: v.provider || null, providerId: v.providerId || null,
+          sourceVideoId: v.sourceVideoId || null, usedSeconds: Number(v.usedSeconds) || null,
+          actionVisibleFrom: v.actionVisibleFrom ?? null, actionVisibleUntil: v.actionVisibleUntil ?? null,
+        };
       })
       // Preserve the fill ladder: moving footage, reviewed still, then a reviewed 3D source.
       // The exact global assignment still enforces reuse; score breaks ties within each class.
@@ -96,7 +103,12 @@ const violatesResource = (assignment, order, field, value, reservedOwners = []) 
   return null;
 };
 
-const violates = (assignment, order, candidate, reservedReuseOwners = {}) => {
+const violates = (assignment, order, candidate, reservedReuseOwners = {}, youtubeSourceVariety = null) => {
+  if (youtubeSourceVariety) {
+    const varietyRows = [...assignment.entries()].map(([position, row]) => ({...row, position}));
+    const varietyConflict = youtubeSourceVarietyCandidateError(varietyRows, candidate, youtubeSourceVariety);
+    if (varietyConflict) return varietyConflict;
+  }
   const reservedIds = reservedReuseOwners.candidateIds?.get(candidate.id) || [];
   const idConflict = violatesResource(assignment, order, "id", candidate.id, reservedIds);
   if (idConflict) return idConflict;
@@ -109,7 +121,7 @@ const violates = (assignment, order, candidate, reservedReuseOwners = {}) => {
 // it reports UNPROVEN -- never a quiet "infeasible", which would blame the corpus for a search limit.
 const MAX_SEARCH_STEPS = 2_000_000;
 
-export function assignGlobally(graph, {reservedReuseOwners = {}} = {}) {
+export function assignGlobally(graph, {reservedReuseOwners = {}, youtubeSourceVariety = null} = {}) {
   // Hardest beats first: a beat with one eligible candidate dictates the solution, so deciding it
   // last means rediscovering the same contradiction down thousands of branches.
   const order = [...graph].sort((a, b) => a.eligible.length - b.eligible.length || a.order - b.order);
@@ -125,12 +137,15 @@ export function assignGlobally(graph, {reservedReuseOwners = {}} = {}) {
   const blockedBy = new Map();    // beat name -> content hash -> times that hash blocked it
 
   const solve = (depth) => {
-    if (depth === order.length) return true;
+    if (depth === order.length) {
+      if (youtubeSourceVariety && youtubeSourceVarietyErrors([...assignment.entries()].map(([position, row]) => ({...row, position})), youtubeSourceVariety).length) return false;
+      return true;
+    }
     if (++steps > MAX_SEARCH_STEPS) { exhausted = true; return false; }
     const beat = order[depth];
     let placedAny = false;
     for (const candidate of beat.eligible) {
-      if (violates(assignment, beat.order, candidate, reservedReuseOwners)) {
+      if (violates(assignment, beat.order, candidate, reservedReuseOwners, youtubeSourceVariety)) {
         const hashes = blockedBy.get(beat.name) || new Map();
         hashes.set(candidate.contentHash, (hashes.get(candidate.contentHash) || 0) + 1);
         blockedBy.set(beat.name, hashes);
@@ -203,13 +218,23 @@ export function assignGlobally(graph, {reservedReuseOwners = {}} = {}) {
 // choices to move.  Keep this reducer deterministic and use the same content-identity spacing rule
 // as the final solver; callers must persist the result outside the final `items` map and mark it
 // PROVISIONALLY_SELECTED so apply/attestation cannot mistake it for a complete assignment.
-export function assignPartial(graph, {reservedReuseOwners = {}} = {}) {
+export function assignPartial(graph, {reservedReuseOwners = {}, youtubeSourceVariety = null} = {}) {
   const ordered = [...graph].sort((a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name)));
   const assignment = new Map();
   const selections = [];
   const unresolved = [];
   for (const beat of ordered) {
-    const chosen = beat.eligible.find(candidate => !violates(assignment, beat.order, candidate, reservedReuseOwners));
+    const available = beat.eligible.map((candidate, index) => ({candidate, index}))
+      .filter(({candidate}) => !violates(assignment, beat.order, candidate, reservedReuseOwners, youtubeSourceVariety));
+    if (youtubeSourceVariety) available.sort((a, b) => {
+      if (!isYoutubeSource(a.candidate) || !isYoutubeSource(b.candidate)) return a.index - b.index;
+      const usage = candidate => [...assignment.values()].filter(row => isYoutubeSource(row) && youtubeSourceIdentity(row) === youtubeSourceIdentity(candidate));
+      const aUsage = usage(a.candidate), bUsage = usage(b.candidate);
+      return aUsage.length - bUsage.length
+        || aUsage.reduce((sum, row) => sum + (youtubeExcerptSeconds(row) || 0), 0) - bUsage.reduce((sum, row) => sum + (youtubeExcerptSeconds(row) || 0), 0)
+        || a.index - b.index;
+    });
+    const chosen = available[0]?.candidate;
     if (!chosen) {
       unresolved.push(beat.name);
       continue;
@@ -224,6 +249,26 @@ export function assignPartial(graph, {reservedReuseOwners = {}} = {}) {
       weighted: chosen.weighted,
       selectionState: "PROVISIONALLY_SELECTED",
     });
+  }
+  if (youtubeSourceVariety) {
+    const byOrder = new Map(ordered.map(beat => [beat.order, beat]));
+    const policyRows = () => [...assignment.entries()].map(([position, row]) => ({...row, position}));
+    let errors = youtubeSourceVarietyErrors(policyRows(), youtubeSourceVariety);
+    while (errors.length && assignment.size) {
+      const implicatedSources = new Set(errors.map(error => String(error).split(":", 1)[0]));
+      const rows = [...assignment.entries()].filter(([, row]) => implicatedSources.has(youtubeSourceIdentity(row)));
+      const candidates = (rows.length ? rows : [...assignment.entries()]).sort((a, b) =>
+        Number(a[1].weighted || 0) - Number(b[1].weighted || 0) || Number(b[0]) - Number(a[0]));
+      const [position] = candidates[0];
+      assignment.delete(position);
+      errors = youtubeSourceVarietyErrors(policyRows(), youtubeSourceVariety);
+    }
+    const retained = new Set(assignment.keys());
+    const resolved = new Set(selections.filter(row => retained.has(row.order)).map(row => row.name));
+    for (const row of selections) if (!retained.has(row.order) && !unresolved.includes(row.name)) unresolved.push(row.name);
+    const kept = selections.filter(row => retained.has(row.order));
+    selections.splice(0, selections.length, ...kept);
+    for (const beat of ordered) if (!resolved.has(beat.name) && !unresolved.includes(beat.name)) unresolved.push(beat.name);
   }
   return {
     status: "SEMANTIC_PASS_GRAPH_PARTIAL",

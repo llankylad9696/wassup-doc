@@ -46,6 +46,13 @@
               "parallax-2.5d"
             ]
           },
+          "frameStyle": {
+            "type": "string",
+            "enum": [
+              "default",
+              "dark-archive"
+            ]
+          },
           "focus": {
             "type": "object"
           },
@@ -180,7 +187,8 @@
         "annotation",
         "pointer",
         "stat",
-        "date"
+        "date",
+        "document-highlight"
       ],
       "assetClasses": [
         "image",
@@ -463,6 +471,15 @@
             "type": "string",
             "maxLength": 32
           },
+          "secondaryValue": {
+            "type": "number",
+            "minimum": -1000000000000000,
+            "maximum": 1000000000000000
+          },
+          "secondaryUnit": {
+            "type": "string",
+            "maxLength": 32
+          },
           "locale": {
             "type": "string",
             "maxLength": 32
@@ -734,12 +751,23 @@
               "depth-scale",
               "scale-ladder",
               "size-compare",
-              "timeline"
+              "timeline",
+              "cross-section"
             ]
           },
           "title": {
             "type": "string",
             "maxLength": 180
+          },
+          "anchorId": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "damHeight": {
+            "type": "object"
+          },
+          "waterLevel": {
+            "type": "object"
           },
           "items": {
             "type": "array",

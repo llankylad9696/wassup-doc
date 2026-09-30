@@ -17,8 +17,11 @@ export function assertThirdPartyCreditCoverage(rows = []) {
       try { validateClipUseDecision(row.decision); }
       catch (error) { errors.push(`${row.id || row.file}: ${error.message}`); continue; }
       if (row.decision.decision === "reject") errors.push(`${row.id || row.file}: rejected third-party clip remains in the render plan`);
+      if (row.decision.mediaType !== "video") continue;
+      if (row.decision.mediaType === "video" && row.decision.sourceAudioRetained !== false) errors.push(`${row.id || row.file}: source audio must be stripped`);
       if (row.creditText !== row.decision.credit.text) errors.push(`${row.id || row.file}: credit overlay does not match the decision record`);
-      if (!row.creditOverlay || row.creditOverlay.position !== row.decision.credit.position || row.creditOverlay.visible !== true) errors.push(`${row.id || row.file}: required on-screen credit overlay is missing`);
+      if (row.muted !== true) errors.push(`${row.id || row.file}: third-party source video must be muted in the render`);
+      if (!row.creditOverlay || row.creditOverlay.position !== "bottom-left" || row.creditOverlay.visible !== true || row.creditOverlay.requiredForEntireClip !== true) errors.push(`${row.id || row.file}: persistent lower-left credit overlay is missing`);
       else if (row.creditOverlay.text !== row.decision.credit.text) errors.push(`${row.id || row.file}: on-screen credit text differs from the decision record`);
     }
   }
@@ -114,14 +117,15 @@ export function buildStoryboardClipUseDecisions({ root = process.cwd(), storyboa
     const rightsBasis = media.rightsBasis || source?.rightsBasis || canonicalRightsBasis(source || media);
     const rightsEvidence = media.rightsEvidence || source?.rightsEvidence || source?.rightsEvidenceText || source?.license || source?.rightsVerdict || "";
     const suppliedCredit = media.creditText || source?.creditText || source?.attribution || "";
-    const creditText = /^Source:\s*\S.{0,120}$/i.test(oneLine(suppliedCredit)) ? oneLine(suppliedCredit) : `Source: ${oneLine(owner)}`;
+    const creditText = `CREDIT: ${oneLine(owner)}`;
     const id = `clip-${String(beat.id || beatOrder).replace(/[^a-z0-9._-]/gi, "_")}-${mediaOrder + 1}`;
     const decision = createClipUseDecision({
       id, mediaType, sourceUrl, sourceTitle: title, sourceOwner: owner,
+      sourceProvider: source?.source || source?.provider || media.provider || media.source || "unknown",
       sourceStartSec: selectedStart, sourceEndSec: selectedEnd, sourceLengthSec: sourceLength,
       usedStartSec: timelineStart, usedEndSec: timelineEnd,
       rightsBasis, rightsEvidence, creditText,
-      creditPosition: media.creditPosition || media.creditOverlay?.position || source?.creditPosition || "top-left",
+      creditPosition: "bottom-left",
       sourceAudioRetained: media.sourceAudioRetained === true || source?.sourceAudioRetained === true || (source?.actualMedia?.streams || []).some(stream => stream.codec_type === "audio"),
       audioRights: media.audioRights,
       narrationQuote,
@@ -151,7 +155,9 @@ export function buildStoryboardClipUseDecisions({ root = process.cwd(), storyboa
     decision.renderPlacement = beatOrder === -1 ? "audio-allocation" : "storyboard-media";
     media.clipUseDecision = decision;
     media.creditText = decision.credit.text;
-    media.creditOverlay = { text: decision.credit.text, position: decision.credit.position, visible: true, requiredForEntireClip: source?.manifestKind === "credited-excerpt" || media.creditOverlay?.requiredForEntireClip === true };
+    media.muted = mediaType === "video" ? true : media.muted;
+    media.sourceAudioRetained = false;
+    media.creditOverlay = { text: decision.credit.text, position: "bottom-left", visible: true, requiredForEntireClip: mediaType === "video" || source?.manifestKind === "credited-excerpt" || media.creditOverlay?.requiredForEntireClip === true };
     decisions.push(decision);
   }
   return decisions;
@@ -168,10 +174,10 @@ export function collectStoryboardClipUse({ storyboard } = {}) {
   const placements = [];
   for (const [beatOrder, beat] of (storyboard?.beats || []).entries()) {
     const refs = [beat.media, ...(beat.segments || []).map(segment => segment.media)].filter(Boolean);
-    for (const [mediaOrder, media] of refs.entries()) placements.push({ id: media.clipUseDecision?.id || `${beat.id || beatOrder}-${mediaOrder + 1}`, thirdParty: isThirdPartyMedia(media), decision: media.clipUseDecision, creditText: media.creditText, creditOverlay: media.creditOverlay, file: media.file });
+    for (const [mediaOrder, media] of refs.entries()) placements.push({ id: media.clipUseDecision?.id || `${beat.id || beatOrder}-${mediaOrder + 1}`, thirdParty: isThirdPartyMedia(media), decision: media.clipUseDecision, creditText: media.creditText, creditOverlay: media.creditOverlay, muted: media.muted, file: media.file });
   }
-  for (const [index, media] of (storyboard?.audioAllocations || []).entries()) placements.push({ id: media.clipUseDecision?.id || `audio-${index + 1}`, thirdParty: isThirdPartyMedia(media), decision: media.clipUseDecision, creditText: media.creditText, creditOverlay: media.creditOverlay, file: media.file });
-  for (const sot of storyboard?.sotBeats || []) placements.push({ id: sot.id, thirdParty: true, decision: sot, creditText: sot.credit?.text, creditOverlay: sot.creditOverlay, file: sot.file });
+  for (const [index, media] of (storyboard?.audioAllocations || []).entries()) placements.push({ id: media.clipUseDecision?.id || `audio-${index + 1}`, thirdParty: isThirdPartyMedia(media), decision: media.clipUseDecision, creditText: media.creditText, creditOverlay: media.creditOverlay, muted: media.muted, file: media.file });
+  for (const sot of storyboard?.sotBeats || []) placements.push({ id: sot.id, thirdParty: true, decision: sot, creditText: sot.credit?.text, creditOverlay: sot.creditOverlay, muted: sot.muted, file: sot.file });
   const coverage = assertThirdPartyCreditCoverage(placements);
   if (!coverage.ok) throw new Error(`storyboard third-party credit coverage failed: ${coverage.errors.join("; ")}`);
   const placedIds = new Set(placements.filter(row => row.thirdParty).map(row => row.decision.id));

@@ -105,7 +105,7 @@ function decisionForSot(clip, root) {
 export function buildSotStoryboardBeats(manifest, { root = process.cwd(), episode = manifest?.episode } = {}) {
   if (!manifest) return [];
   validateSotManifest(manifest, { root, episode, sourceRoot: root });
-  return manifest.clips.map(clip => ({ ...decisionForSot(clip, root), kind: "sot", timelineStartSec: Number(clip.startSec), timelineEndSec: Number(clip.endSec), creditOverlay: { text: clip.attributionLine || clip.creditText, position: "top-left", visible: true, requiredForEntireClip: true } }));
+  return manifest.clips.filter(clip => clip.mediaType !== "audio").map(clip => ({ ...decisionForSot(clip, root), kind: "sot", muted: true, timelineStartSec: Number(clip.startSec), timelineEndSec: Number(clip.endSec), creditOverlay: { text: `CREDIT: ${clip.sourceOwner || clip.owner || clip.channel || "Source"}`, position: "bottom-left", visible: true, requiredForEntireClip: true } }));
 }
 
 /** Project locked SOT beats onto a chapter render window; gen.mjs consumes these exact windows. */
@@ -121,31 +121,8 @@ export function buildSotRenderWindows(beats = [], { chapterStartSec = 0, chapter
 
 export function buildSotMixCues(manifest, { root = process.cwd(), episode = manifest?.episode, durationSec = Infinity, policy = null } = {}) {
   if (!manifest) return [];
-  const mix = policy || JSON.parse(fs.readFileSync(path.join(root, "build", "config", "sot_policy.json"), "utf8"));
   validateSotManifest(manifest, { root, episode, sourceRoot: root });
-  return manifest.clips.filter(clip => (clip.audioMode || "baked-in-narration") === "separate-source").map(clip => {
-    const startSec = Number(clip.startSec), endSec = Number(clip.endSec);
-    if (endSec > durationSec) throw new Error(`SOT ${clip.id} ends after the narration/render duration`);
-    const absolute = path.resolve(root, clip.file);
-    if (!inside(path.resolve(root), absolute) || !fs.existsSync(absolute)) throw new Error(`SOT ${clip.id} audio source is missing or outside the project`);
-    const defaults = mix.defaultMix || {};
-    return {
-      id: clip.id,
-      file: absolute,
-      path: absolute,
-      fileSha256: sha(absolute),
-      sourceStartSec: Number(clip.localFileStartSec ?? 0),
-      startSec,
-      endSec,
-      durationSeconds: endSec - startSec,
-      volume: Number.isFinite(Number(clip.volume)) ? Number(clip.volume) : 1,
-      duckMusicDb: Number(clip.duckMusicDb ?? defaults.duckMusicDb ?? -18),
-      ambienceDb: Number(clip.ambienceDb ?? defaults.ambienceDb ?? -30),
-      fadeInMs: Number(clip.fadeInMs ?? defaults.fadeInMs ?? 80),
-      fadeOutMs: Number(clip.fadeOutMs ?? defaults.fadeOutMs ?? 120),
-      audioMode: "separate-source",
-    };
-  });
+  return [];
 }
 
 export function stageJobSotManifest({ root, episode, jobDir, sourceRelative, targetFile, assetPrefix = null, replace = false }) {

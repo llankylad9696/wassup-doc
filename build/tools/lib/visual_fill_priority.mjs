@@ -53,6 +53,45 @@ export function loadVisualFillPolicy(root = process.cwd()) {
   return policy;
 }
 
+export function loadSourcingMixBands(root=process.cwd()) {
+  try {
+    const config=JSON.parse(fs.readFileSync(path.join(root,"build/config/domain_strategies.json"),"utf8"));
+    const profile=JSON.parse(fs.readFileSync(path.join(root,"build/intelligence/channel_profile.json"),"utf8"));
+    const requested=String(profile.domain_strategy||profile.niche_id||config.defaultStrategy||"generic").trim().toLowerCase();
+    const strategy=config.strategies?.[config.aliases?.[requested]||requested];
+    return {strategyId:strategy?.id||requested,bands:strategy?.sourcing?.recommendedMixBandsPct||null};
+  } catch { return {strategyId:null,bands:null}; }
+}
+
+export function validateSourcingMixBands(allocations=[],bands=null) {
+  const names=["creditedRealSubjectFootage","archivalActualSubjectAndEra","mapsDiagramsDocumentsAndMotionGraphics","genericStockContext","aiImagery"];
+  const seconds=Object.fromEntries(names.map(name=>[name,0]));let total=0,unclassified=0;
+  for(const row of allocations||[]){
+    if(row?.lane&&row.lane!=="visual-primary")continue;
+    const duration=Math.max(0,number(row?.timelineEndSec)-number(row?.timelineStartSec));if(!duration)continue;total+=duration;
+    const tier=clean(row.tier||row.fallbackTier).toLowerCase(),provider=clean(row.sourceProvider).toLowerCase(),fill=classifyVisualFill(row);
+    let category=row.sourceMixClass||null;
+    if(!category){
+      if(tier==="youtube-transformative"||provider==="youtube")category="creditedRealSubjectFootage";
+      else if(tier==="historical-api"||["nara","loc","commons-agency","internet-archive","wikimedia"].includes(provider))category="archivalActualSubjectAndEra";
+      else if(tier==="stock-api"||["pexels","pixabay","unsplash","openverse"].includes(provider))category="genericStockContext";
+      else if(tier==="generated-last"||fill==="generated-illustration")category="aiImagery";
+      else if(["designed-scene","evidence-card"].includes(tier)||fill==="catalog-treatment")category="mapsDiagramsDocumentsAndMotionGraphics";
+    }
+    if(seconds[category]===undefined)unclassified+=duration;else seconds[category]+=duration;
+  }
+  const shares=Object.fromEntries(names.map(name=>[name,total?seconds[name]/total*100:0]));
+  const warnings=[];
+  if(bands){
+    for(const name of names){const band=bands[name];if(!band||!Number.isFinite(Number(band.min))||!Number.isFinite(Number(band.max)))continue;
+      if(shares[name]+0.01<Number(band.min))warnings.push(`${name} is ${shares[name].toFixed(1)}%, below its advisory ${band.min}-${band.max}% band`);
+      else if(shares[name]-0.01>Number(band.max))warnings.push(`${name} is ${shares[name].toFixed(1)}%, above its advisory ${band.min}-${band.max}% band`);
+    }
+  }
+  if(unclassified>0)warnings.push(`${unclassified.toFixed(1)}s of visual runtime has no source-mix classification`);
+  return {strategyId:null,totalSeconds:total,seconds,shares,bands,warnings,status:warnings.length?"warning":"within-targets"};
+}
+
 export function chooseVisualFill(candidates = [], {history = [], maxConsecutiveHeavy = 2} = {}) {
   const eligible = (Array.isArray(candidates) ? candidates : []).filter(row => row && row.eligible !== false && !isAtmosphereLayer(row.treatmentId));
   const ranked = eligible.map((row, index) => ({row, index, fill: classifyVisualFill(row)}))

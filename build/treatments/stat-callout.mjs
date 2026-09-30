@@ -20,6 +20,8 @@ export const PARAMS_SCHEMA = {
     prefix: { type: "string", maxLength: 32 },
     suffix: { type: "string", maxLength: 96 },
     unit: { type: "string", maxLength: 32 },
+    secondaryValue: { type: "number", minimum: -1e15, maximum: 1e15 },
+    secondaryUnit: { type: "string", maxLength: 32 },
     locale: { type: "string", maxLength: 32 },
     decimals: { type: "number", minimum: 0, maximum: 6 },
     minimumFractionDigits: { type: "number", minimum: 0, maximum: 6 },
@@ -94,6 +96,7 @@ function variantErrors(params) {
   }
   if (variant === "number") {
     if (!finite(params.value)) errors.push("number variant requires a finite numeric value");
+    if ((params.secondaryValue === undefined) !== (params.secondaryUnit === undefined)) errors.push("secondaryValue and secondaryUnit must be supplied together");
     if (params.decimals !== undefined && (!finiteInteger(params.decimals) || params.decimals < 0 || params.decimals > 6)) errors.push("decimals must be an integer from 0 to 6");
     for (const key of ["minimumFractionDigits", "maximumFractionDigits"]) {
       if (params[key] !== undefined && (!finiteInteger(params[key]) || params[key] < 0 || params[key] > 6)) errors.push(`${key} must be an integer from 0 to 6`);
@@ -216,7 +219,10 @@ function contentFor(params, fallbackLocale) {
     const formatted = formatNumber(params, fallbackLocale);
     const prefix = text(params.prefix);
     const suffix = `${text(params.unit)}${text(params.suffix)}`;
-    return { main: `${prefix}${formatted}${suffix}`, final: `${prefix}${formatted}${suffix}`, kind: "number" };
+    const secondary = finite(params.secondaryValue) && text(params.secondaryUnit)
+      ? `${formatNumber({...params, value: params.secondaryValue, unit: "", suffix: ""}, fallbackLocale)} ${text(params.secondaryUnit)}`
+      : undefined;
+    return { main: `${prefix}${formatted}${suffix}`, secondary, final: `${prefix}${formatted}${suffix}${secondary ? ` (${secondary})` : ""}`, kind: "number" };
   }
   if (variant === "date") return { main: dateValue(params, fallbackLocale), final: dateValue(params, fallbackLocale), kind: "date" };
   if (variant === "quote") { const quote = params.text || params.quote || params.quoteText; return { main: quote, secondary: params.attribution || params.author, final: quote, kind: "quote" }; }

@@ -13,16 +13,16 @@ const base = {
   usedEndSec: 12,
   rightsBasis: "licensed",
   rightsEvidence: "License grant covers online editorial video and reuse.",
-  creditText: "Source: City Council",
+  creditText: "CREDIT: City Council",
   mediaType: "video",
 };
 const make = override => createClipUseDecision({ ...base, ...override });
 
 assert.equal(make({}).decision, "use");
 assert.equal(make({ sourceAudioRetained: true, audioRights: "excluded" }).decision, "use-muted");
-assert.match(make({ sourceAudioRetained: true, audioRights: "excluded" }).reasons.join(";"), /mute-the-source-track/);
+assert.match(make({ sourceAudioRetained: true, audioRights: "excluded" }).reasons.join(";"), /source-audio-must-always-be-stripped/);
 assert.equal(make({ mediaType: "audio", audioRights: "excluded" }).decision, "reject");
-assert.equal(make({ mediaType: "audio" }).decision, "use", "audio-only media is treated as retained source audio");
+assert.equal(make({ mediaType: "audio" }).decision, "use", "licensed audio assets may serve the dedicated music/SFX soundtrack lanes");
 assert.equal(make({ sourceOwner: "YouTube" }).decision, "reject", "platform name is not the source owner");
 
 const fairFactors = {
@@ -41,13 +41,16 @@ const fairUse = make({
   narrationQuote: "The clerk identifies the date the public order was signed.",
   fourFactors: fairFactors,
 });
-assert.equal(fairUse.decision, "use", "a clip-specific fair-use assessment covers the excerpt's included speech audio");
+assert.equal(fairUse.decision, "use-muted", "source audio is stripped even when assessment permits the video");
 const fairUseMuted = make({
   rightsBasis: "fair-use-assessed", rightsEvidence: null, sourceAudioRetained: true, audioRights: "excluded",
   narrationQuote: fairUse.narrationQuote, fourFactors: fairFactors,
 });
 assert.equal(fairUseMuted.decision, "use-muted", "video can still be used when its unlicensed source track is excluded");
 assert.equal(make({ mediaType: "audio" }).sourceAudioRetained, true);
+assert.equal(make({ sourceAudioRetained: true }).sourceAudioRetained, false);
+assert.equal(make({}).credit.text, "CREDIT: City Council");
+assert.equal(make({}).credit.position, "bottom-left");
 for (const key of ["purpose", "nature", "amount", "marketEffect"]) assert.ok(fairUse.fourFactors[key].length > 15, `${key} factor is recorded`);
 assert.match(fairUse.fourFactors.purpose, /The clerk identifies the date/);
 assert.match(fairUse.fourFactors.amount, /8 seconds of a 100-second source/);

@@ -270,6 +270,11 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   // which stays hard-required exactly as before regardless of tier.
   const role = beatVisualRole(requirements);
   if (role === "designed") errors.push("designed-role beat must use its registered treatment without footage review");
+  if (role === "narrative-broll") {
+    const fit=selection.contextFit;
+    if (!fit || typeof fit.fit !== "boolean" || ["subjectEvidence","placeTypeEvidence","eraEvidence","activityEvidence"].some(key=>String(fit?.[key]||"").trim().length<8)) errors.push("narrative B-roll requires observed context-fit evidence for subject, place type, era, and activity");
+    else if (fit.fit !== true) errors.push("narrative B-roll scene does not fit the beat's subject, place type, era, and activity context");
+  }
   const tolerant = selection.reviewTier === "tolerant" || selection.reviewTier === "narrative-broll";
   const { semantic: semanticFloor, weighted: weightedFloor } = acceptanceFloor(requirements, tolerant);
   if (tolerant && (role === "evidence" || role === "designed")) errors.push(`${role} beats cannot use a contextual review tier`);

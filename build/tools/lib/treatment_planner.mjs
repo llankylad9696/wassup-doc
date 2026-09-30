@@ -12,6 +12,8 @@ const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringi
 const unique = values => [...new Set(values.map(text).filter(Boolean))];
 const finite = value => typeof value === "number" && Number.isFinite(value);
 const normalizeId = value => lower(value).replace(/\s+/g, "-");
+const METRIC_IMPERIAL_PAIRS = new Map([["m", ["ft", 3.280839895]], ["meter", ["ft", 3.280839895]], ["metre", ["ft", 3.280839895]], ["ft", ["m", 0.3048]], ["foot", ["m", 0.3048]], ["feet", ["m", 0.3048]], ["km", ["mi", 0.621371192]], ["kilometer", ["mi", 0.621371192]], ["kilometre", ["mi", 0.621371192]], ["mi", ["km", 1.609344]], ["mile", ["km", 1.609344]], ["miles", ["km", 1.609344]]]);
+const ARCHIVAL_PROVIDERS = new Set(["nara", "loc", "loc-labs", "usbr", "haer-loc", "nps", "internet-archive", "commons-agency"]);
 const HEAVY_TREATMENTS = new Set([
   "chart", "comparison", "diagram", "map-locator", "map-route", "map-choropleth",
   "globe-corridor", "tracked-annotation", "object-3d",
@@ -57,6 +59,7 @@ function textSignals(beat) {
     beat?.function, beat?.intent, beat?.beatIntent, beat?.visualIntent, beat?.visual_intent,
     beat?.narration, beat?.cue, beat?.narrativeContext, beat?.productionClass,
     beat?.mediaClass, beat?.mediaType, beat?.assetClass, ...entities,
+    beat?.comparisonScope, beat?.comparisonVariant, beat?.thenVsNowComparisonVariant,
     assignment?.mediaClass, assignment?.mediaType, assignment?.assetClass,
   ]).join(" ").toLowerCase();
 }
@@ -115,6 +118,38 @@ function numericRows(beat) {
       ...(sourceName(row) ? { source: sourceName(row) } : {}),
     };
   }).filter(Boolean);
+}
+
+function damAnchorSchematic(beat) {
+  const row = object(beat?.anchorSchematic) || object(beat?.treatmentPlanner?.anchorSchematic);
+  if (!row || !text(row.anchorId)) return null;
+  const damHeight = object(row.damHeight || beat?.damHeight), waterLevel = object(row.waterLevel || beat?.waterLevel);
+  const valid = measurement => measurement && finite(Number(measurement.value)) && Number(measurement.value) > 0 &&
+    text(measurement.unit) && text(measurement.source).length >= 3;
+  if (!valid(damHeight) || !valid(waterLevel)) return null;
+  const heightUnit = lower(damHeight.unit).replace(/\s+/g, "");
+  const waterUnit = lower(waterLevel.unit).replace(/\s+/g, "");
+  const factorToMetres = unit => ({m:1,meter:1,metre:1,ft:0.3048,foot:0.3048,feet:0.3048,km:1000,kilometer:1000,kilometre:1000,mi:1609.344,mile:1609.344,miles:1609.344})[unit] || null;
+  const heightFactor = factorToMetres(heightUnit), waterFactor = factorToMetres(waterUnit);
+  if (!heightFactor || !waterFactor || Number(waterLevel.value) * waterFactor > Number(damHeight.value) * heightFactor) return null;
+  return {anchorId:text(row.anchorId),damHeight:clone(damHeight),waterLevel:clone(waterLevel),...(text(row.title)?{title:text(row.title)}:{})};
+}
+
+function documentHighlightIntent(beat, signals = textSignals(beat)) {
+  const kind = lower(beat?.mediaType || beat?.assetClass || beat?.assignment?.mediaType || beat?.assignment?.assetClass);
+  const document = kind === "document" || kind.includes("document") || lower(beat?.productionClass).includes("source-document");
+  return document && Boolean(reviewGrounding(beat)) && (beat?.highlightPrimaryDocuments === true ||
+    containsAny(signals, ["document highlight", "primary document highlight", "highlight primary document", "highlighted document"]));
+}
+
+function publicDomainArchiveStill(beat) {
+  return mediaCandidates(beat).some(row => {
+    const kind = lower(row.mediaType || row.assetClass || row.mediaClass);
+    const provider = lower(row.provider || row.providerId || row.sourceProvider || row.source);
+    const rights = lower(row.rightsBasis || row.rightsVerdict || row.license || row.licenseName || row.licenseNormalized);
+    const publicDomain = rights.includes("public domain") || rights.includes("public-domain") || rights === "pd" || rights.includes("cc0");
+    return ["image", "still", "photo", "document"].includes(kind) && ARCHIVAL_PROVIDERS.has(provider) && publicDomain;
+  });
 }
 
 function claimSources(beat) {
@@ -204,14 +239,22 @@ function skeleton(id, beat) {
   };
   if (id === "stat-callout") {
     const value = numbers[0];
-    return { variant: "number", ...(value ? { value: value.value, ...(value.unit ? { unit: value.unit } : {}) } : {}), ...(value?.source ? { source: value.source } : {}) };
+    const paired = value && (beat?.metricImperialBadges === true || beat?.dualUnits === true) ? METRIC_IMPERIAL_PAIRS.get(lower(value.unit).replace(/\s+/g, "")) : null;
+    return { variant: "number", ...(value ? { value: value.value, ...(value.unit ? { unit: value.unit } : {}) } : {}),
+      ...(paired ? {secondaryValue:Number((value.value * paired[1]).toFixed(2)),secondaryUnit:paired[0]} : {}),
+      ...(value?.source ? { source: value.source } : {}) };
   }
   if (id === "comparison") {
     const items = list(beat?.comparisonItems ?? beat?.items).map(row => ({
       ...(text(row?.label || row?.name || row?.title) ? { label: text(row.label || row.name || row.title) } : {}),
       ...(text(row?.file || row?.media?.file) ? { media: text(row.file || row.media.file) } : {}),
     })).filter(row => row.label && row.media);
-    return { variant: text(beat?.comparisonVariant) || "split", items: clone(items) };
+    const thenNow = containsAny(signals, ["then-vs-now", "then vs now", "before-after", "before after"]);
+    return { variant: text(beat?.comparisonVariant) || (thenNow ? text(beat?.thenVsNowComparisonVariant) || "grid" : "split"), items: clone(items) };
+  }
+  if (id === "diagram" && damAnchorSchematic(beat)) {
+    const anchor = damAnchorSchematic(beat);
+    return {variant:"cross-section",anchorId:anchor.anchorId,title:anchor.title||text(beat.title)||"Dam water level",damHeight:anchor.damHeight,waterLevel:anchor.waterLevel};
   }
   if (id === "diagram") return {
     variant: containsAny(signals, ["timeline", "chronology", "history"]) ? "timeline" : containsAny(signals, ["depth", "ocean", "deep"]) ? "depth-scale" : "scale-ladder",
@@ -234,8 +277,9 @@ function skeleton(id, beat) {
     ...(text(beat?.claimText || beat?.claim) ? { claimText: text(beat.claimText || beat.claim) } : sources[0]?.claimText ? { claimText: sources[0].claimText } : {}),
     ...(sources[0] ? { source: clone(sources[0]) } : {}),
   };
-  if (id === "callout") return grounding ? { variant: "highlight", target: grounding } : {};
-  if (id === "still-motion") return { ...(text(beat?.motionTreatment) ? { motionTreatment: text(beat.motionTreatment) } : {}) };
+  if (id === "callout") return grounding ? { variant: "highlight", target: grounding, ...(documentHighlightIntent(beat, signals) ? {label:text(beat?.documentHighlightLabel)||"Primary source detail"} : {}) } : {};
+  if (id === "still-motion") return { ...(text(beat?.motionTreatment) ? { motionTreatment: text(beat.motionTreatment) } : {}),
+    ...(publicDomainArchiveStill(beat) && ["default","dark-archive"].includes(text(beat.archivalPhotoFrameStyle)) ? {frameStyle:text(beat.archivalPhotoFrameStyle)} : {}) };
   return {};
 }
 
@@ -263,6 +307,8 @@ function requirement(beat) {
   const numbers = numericRows(beat);
   const coords = normalizedCoordinates(beat);
   const grounding = reviewGrounding(beat);
+  const damAnchor = damAnchorSchematic(beat);
+  const documentHighlight = documentHighlightIntent(beat, signals);
   const hasRoute = containsAny(signals, ["route", "journey", "movement", "travel", "corridor", "geography", "geographic", "location", "place", "region"]);
   const hasSpread = containsAny(signals, ["spread", "choropleth", "regional comparison", "region comparison"]);
   const hasNumericSeries = numbers.length >= 2 && (containsAny(signals, ["series", "share", "shares", "percentage", "percent", "numeric", "data", "trend", "statistics", "statistic", "chart", "graph"]) || rows.length >= 2);
@@ -281,15 +327,18 @@ function requirement(beat) {
     "globe-corridor": (containsAny(signals, ["global scale", "global", "globe", "corridor"]) || (hasRoute && coords.length >= 2)) && hasGeoBundle(beat),
     chart: hasNumericSeries,
     "stat-callout": hasNumber,
-    comparison: hasComparison && mediaCandidates(beat).filter(row => text(row.file || row.path || row.url)).length >= 2,
-    diagram: hasDiagram && (numbers.length > 0 || rows.length > 0),
+    comparison: hasComparison && Math.max(
+      mediaCandidates(beat).filter(row => text(row.file || row.path || row.url)).length,
+      list(beat?.comparisonItems ?? beat?.items).filter(row => text(row.file || row.path || row.url || row.media?.file || row.media)).length,
+    ) >= 2,
+    diagram: Boolean(damAnchor) || hasDiagram && (numbers.length > 0 || rows.length > 0),
     "tracked-annotation": action && hasVideo(beat) && Boolean(grounding),
     "object-3d": physicalObject && Boolean(modelBinding(beat)),
     "evidence-card": hasClaim(beat) && !hasTruthfulMedia(beat),
     "still-motion": stillAvailable,
     video: hasVideo(beat),
     "designed-scene": Boolean(beat?.designedScene === true || lower(beat?.productionClass) === "designed-takeover"),
-    callout: Boolean(grounding),
+    callout: Boolean(grounding) && (documentHighlight || containsAny(signals, ["callout", "annotation", "pointer", "stat", "date"])),
   };
 }
 
@@ -298,6 +347,7 @@ function matchesServes(row, beat, id) {
   const servedTokens = list(row.serves).map(lower);
   if (id === "still-motion") return (hasStill(beat) || ["image", "still", "photo", "document"].includes(lower(beat?.mediaType || beat?.assetClass))) && servedTokens.some(token => token && signals.includes(token));
   if (id === "video") return (hasVideo(beat) || lower(beat?.mediaType || beat?.assetClass) === "video") && servedTokens.some(token => token && signals.includes(token));
+  if (id === "callout" && documentHighlightIntent(beat, signals) && servedTokens.includes("document-highlight")) return true;
   const semantic = {
     chart: ["chart", "data", "comparison", "ranking"],
     "stat-callout": ["stat", "number", "date", "rank", "verdict"],

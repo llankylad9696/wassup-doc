@@ -118,6 +118,37 @@ export function resolveDomainStrategy(root = process.cwd(), options = {}) {
   if (requestedOverlay && !overlay) throw new Error(`domain_strategy: explicit format overlay ${JSON.stringify(profile.format_overlay || profile.formatOverlay)} is not registered`);
   const strategy = mergeStrategy(baseStrategy, overlay, requestedOverlay || null);
 
+  const creditPolicyFile = path.join(root, "build", "config", "credited_excerpt_policy.json");
+  let creditPolicy = {};
+  try { creditPolicy = readJson(creditPolicyFile, "credited excerpt policy").creditOverlay || {}; } catch {}
+  const creditDefaults = {
+    format: creditPolicy.format || "CREDIT: source name",
+    position: creditPolicy.defaultPosition || "bottom-left",
+    fontPxAt1080p: Number(creditPolicy.fontPxAt1080p || creditPolicy.minimumFontPxAt1080p || 19),
+    fontWeight: Number(creditPolicy.fontWeight || 400),
+    color: creditPolicy.textColor || "#FFFFFF",
+    opacity: Number(creditPolicy.opacity ?? 0.63),
+    shadow: creditPolicy.shadow || "0 1px 4px rgba(0,0,0,0.42)",
+    background: creditPolicy.background || "none",
+    safeInsetPx: Number(creditPolicy.titleSafeInsetPx || 192),
+    bottomInsetPx: Number(creditPolicy.bottomSafeInsetPx || 300),
+    entireClip: true,
+  };
+  const creditOverride = {
+    ...(strategy.sourcing?.sourceCreditOverlay || {}),
+    ...(profile.sourceCreditOverlay || {}),
+  };
+  const sourceCreditOverlay = {...creditDefaults, ...creditOverride};
+  if (sourceCreditOverlay.position !== "bottom-left" || sourceCreditOverlay.background !== "none"
+      || !(Number(sourceCreditOverlay.fontPxAt1080p) >= 18 && Number(sourceCreditOverlay.fontPxAt1080p) <= 20)
+      || !(Number(sourceCreditOverlay.fontWeight) >= 300 && Number(sourceCreditOverlay.fontWeight) <= 500)
+      || !(Number(sourceCreditOverlay.opacity) >= 0.55 && Number(sourceCreditOverlay.opacity) <= 0.70)
+      || !/^#(?:fff|ffffff)$/i.test(String(sourceCreditOverlay.color))
+      || !(Number(sourceCreditOverlay.safeInsetPx) >= 192) || !(Number(sourceCreditOverlay.bottomInsetPx) >= 164)) {
+    throw new Error("domain_strategy: sourceCreditOverlay must preserve lower-left, readable, background-free credit styling");
+  }
+  strategy.sourcing = {...(strategy.sourcing || {}), sourceCreditOverlay};
+
   return {
     id: requested,
     source,

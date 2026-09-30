@@ -12,7 +12,7 @@ const withinDuration = (timeline, duration) => {
 };
 
 assert.equal(TREATMENT_ID, "diagram");
-assert.deepEqual(PARAMS_SCHEMA.properties.variant.enum, ["depth-scale", "scale-ladder", "size-compare", "timeline"]);
+assert.deepEqual(PARAMS_SCHEMA.properties.variant.enum, ["depth-scale", "scale-ladder", "size-compare", "timeline", "cross-section"]);
 assert.equal(validateParams({ variant: "scale-ladder", items: [{ label: "A", value: 1 }] }).valid, true);
 assert.equal(validateParams({ variant: "unknown", items: [] }).valid, false);
 assert.equal(validateParams({ variant: "size-compare", items: [{ label: "A", size: 2, unit: "m" }] }).valid, true);
@@ -23,6 +23,7 @@ const fixtures = {
   "scale-ladder": { variant: "scale-ladder", title: "Scale", scale: "linear", unit: "m", items: [{ label: "One", value: 1 }, { label: "Ten", value: 10 }] },
   "size-compare": { variant: "size-compare", title: "Relative size", baseUnit: "m", items: [{ label: "Small", size: 1, unit: "m" }, { label: "Large", size: 2, unit: "m" }], reference: { label: "Human", size: 1.8, unit: "m" } },
   "timeline": { variant: "timeline", title: "Events", events: [{ label: "First", year: -400 }, { label: "Second", year: 1200 }] },
+  "cross-section": { variant:"cross-section",anchorId:"fixture-episode-dam-water-level",title:"Lake Mead level",damHeight:{value:726,unit:"ft",source:"USBR source record"},waterLevel:{value:600,unit:"ft",source:"NPS gauge record"} },
 };
 
 for (const [variant, params] of Object.entries(fixtures)) {
@@ -47,5 +48,11 @@ assert.ok(Math.abs(widths[2] / widths[0] - 1.8) < 1e-9, "reference width ratio m
 const depth = render({ params: fixtures["depth-scale"], look, beat, canvas });
 assert.ok(depth.html.includes('data-depth="300"'));
 assert.ok(depth.qa.expectText.includes("Marker"));
+
+const crossSection = render({params:fixtures["cross-section"],look,beat,canvas});
+assert.match(crossSection.html,/data-anchor-id="fixture-episode-dam-water-level"/);
+assert.match(crossSection.html,/Water level 600 ft \/ 182\.88 m/);
+assert.match(crossSection.html,/Dam height 726 ft \/ 221\.28 m/);
+assert.ok(validateParams({...fixtures["cross-section"],waterLevel:{...fixtures["cross-section"].waterLevel,value:800}}).errors.some(error=>/cannot exceed/.test(error)));
 
 console.log("test_treatment_diagram: PASS (validation, variants, deterministic output, geometry, timeline bounds)");

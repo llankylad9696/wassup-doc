@@ -40,30 +40,28 @@ try {
   const stagedAudioFile = path.join(root, staged.clips[0].file);
 
   const beats = buildSotStoryboardBeats(binding.document, { root, episode });
-  assert.equal(beats[0].visualMode, "quote-card");
-  assert.equal(beats[0].audioMode, "separate-source");
-  assert.equal(beats[1].visualMode, "source-footage");
+  assert.equal(beats.length, 1, "audio-only third-party excerpts are not admitted into the video soundtrack");
+  assert.equal(beats[0].visualMode, "source-footage");
   const windows = buildSotRenderWindows(beats, { chapterStartSec: 0, chapterEndSec: 10 });
-  assert.deepEqual(windows.map(row => [row.startSec, row.endSec]), [[2, 6], [6, 9]]);
-  assert.equal(windows[1].muted, true);
-  assert.equal(windows[1].credit, "Source: Court Media Office");
-  assert.equal(windows[1].creditOverlay.requiredForEntireClip, true);
+  assert.deepEqual(windows.map(row => [row.startSec, row.endSec]), [[6, 9]]);
+  assert.equal(windows[0].muted, true);
+  assert.equal(windows[0].credit, "CREDIT: Court Media Office");
+  assert.equal(windows[0].creditOverlay.position, "bottom-left");
+  assert.equal(windows[0].creditOverlay.requiredForEntireClip, true);
 
   const storyboard = { episode, durationSec: 10, beats: [{ id: "body", timelineStartSec: 0, timelineEndSec: 10 }], audioAllocations: [], sotBeats: beats, clipUseDecisions: beats };
   const bound = collectStoryboardClipUse({ storyboard });
-  assert.equal(bound.records.length, 2);
+  assert.equal(bound.records.length, 1);
   const audioCues = buildSotMixCues(binding.document, { root, episode, durationSec: 10 });
-  assert.equal(audioCues.length, 1, "baked-in SOT audio is not mixed twice");
+  assert.equal(audioCues.length, 0, "source dialogue never enters the mix; only VO, music, and SFX remain");
 
   const musicFile = put(root, "fixture/music.wav", validAudio("music bytes"));
   const ambienceFile = put(root, "fixture/ambience.wav", validAudio("ambience bytes"));
   const timeline = { files: [{ path: musicFile }], cues: [{ mode: "owned-library", startSec: 0, endSec: 10, inputIndex: 1, duckDb: -20, integratedLufs: -20, mix: { fadeInSec: 0.2, fadeOutSec: 0.2 } }] };
   const ambience = { files: [{ path: ambienceFile }], cues: [{ startSec: 0, endSec: 10, levelDb: -30 }] };
   const mixPlan = buildAudioMixPlan(timeline, { files: [], cues: [] }, ambience, { voiceClips: audioCues, root, voPolicy: loadVoMasterPolicy(projectRoot) });
-  assert.deepEqual(mixPlan.inputs, [musicFile, ambienceFile, stagedAudioFile]);
-  assert.match(mixPlan.filterComplex, /\[3:a\].*\[sot_voice_0\]/);
-  assert.match(mixPlan.filterComplex, /between\(t\\,2\.000\\,6\.000\)/);
-  assert.match(mixPlan.filterComplex, /sot_voice_0/);
+  assert.deepEqual(mixPlan.inputs, [musicFile, ambienceFile]);
+  assert.doesNotMatch(mixPlan.filterComplex, /sot_voice_/);
   assert.match(mixPlan.filterComplex, /\[bed_pre\]\[vo_key_bed\]sidechaincompress/);
   const ffmpeg = process.env.FFMPEG_PATH || path.join(projectRoot, "node_modules", "ffmpeg-static", "ffmpeg.exe");
   const ffprobe = process.env.FFPROBE_PATH || path.join(projectRoot, "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe");
@@ -78,17 +76,17 @@ try {
   const renderedDuration = Number(spawnSync(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mixedVideo], { encoding: "utf8" }).stdout.trim());
   assert(Math.abs(renderedDuration - 10) < 0.2, `fixture SOT audio mix preserves the 10s video duration (${renderedDuration})`);
   const stemPlan = buildAudioStemPlan(timeline, { files: [], cues: [] }, ambience, { durationSec: 10, voiceClips: audioCues, root, voPolicy: loadVoMasterPolicy(projectRoot) });
-  assert.deepEqual(stemPlan.inputs, [musicFile, ambienceFile, stagedAudioFile]);
+  assert.deepEqual(stemPlan.inputs, [musicFile, ambienceFile]);
   assert.match(stemPlan.filterComplex, /\[vo_stem\]/);
 
   const sourceCredits = buildSourcesCreditsSection(bound.records);
   assert.match(sourceCredits, /Sources & credits/);
-  assert.match(sourceCredits, /Council hearing audio/);
+  assert.match(sourceCredits, /Court hearing video/);
   const packet = buildDisputePacket({ episode, records: bound.records });
-  assert.equal(packet.json.clips.length, 2);
-  assert.equal(packet.json.clips[0].source.inSec, 120);
-  assert.equal(packet.json.clips[0].localMedia.file, staged.clips[0].file);
-  assert.match(packet.markdown, /Source: City Council/);
+  assert.equal(packet.json.clips.length, 1);
+  assert.equal(packet.json.clips[0].source.inSec, 200);
+  assert.equal(packet.json.clips[0].localMedia.file, staged.clips[1].file);
+  assert.match(packet.markdown, /Source: Court Media Office/);
   console.log("SOT phase B fixture episode flow passed");
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fitSourcesCreditsToDescription } from "./clip_credits.mjs";
 
 const CAPTION_MAX_LINE = 42;
 const CAPTION_MAX_CPS = 20;
@@ -317,7 +318,7 @@ export function validatePatternBoundThumbnailConcepts(concepts, patternsDoc) {
   });
 }
 
-export function buildYouTubeMetadata({ episode, finalSha256, draft, locale, chapters, thumbnailManifest, credits = "", burnedInCaptions = false, keyTermEmphasis = "technical-lower-third" } = {}) {
+export function buildYouTubeMetadata({ episode, finalSha256, draft, locale, chapters, thumbnailManifest, credits = "", sourceRecords = [], burnedInCaptions = false, keyTermEmphasis = "technical-lower-third" } = {}) {
   if (!draft || typeof draft !== "object") throw new Error("YouTube metadata draft is required");
   const patternsDoc = draft.packagingPatterns;
   const { keywordSet } = validatePackagingPatterns(patternsDoc, { nicheId: patternsDoc?.nicheId });
@@ -344,7 +345,9 @@ export function buildYouTubeMetadata({ episode, finalSha256, draft, locale, chap
   }
   const chapterLines = chapters.chapters.map(row => `${row.timestamp} ${row.title}`);
   const creditBlock = String(credits ?? "").trim();
-  const descriptionWithChapters = `${description}\n\nChapters\n${chapterLines.join("\n")}${creditBlock ? `\n\n${creditBlock}` : ""}`;
+  const descriptionBase = `${description}\n\nChapters\n${chapterLines.join("\n")}${creditBlock ? `\n\n${creditBlock}` : ""}`;
+  const fittedCredits = fitSourcesCreditsToDescription({prefix:descriptionBase,records:sourceRecords,maxChars:5000});
+  const descriptionWithChapters = fittedCredits.description;
   return {
     schemaVersion: 1,
     episode,
@@ -353,6 +356,7 @@ export function buildYouTubeMetadata({ episode, finalSha256, draft, locale, chap
     locale: language,
     titleVariants,
     description: descriptionWithChapters,
+    sourceCredits: {includedCount:fittedCredits.includedCount,overflowCount:fittedCredits.overflowCount,maxChars:fittedCredits.maxChars,pinnedCommentDraft:fittedCredits.pinnedComment},
     tags,
     hashtags,
     chapters: chapters.chapters,

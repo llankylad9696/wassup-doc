@@ -9,7 +9,7 @@
   "maximumClipSeconds": 6,
   "maximumTotalSecondsPerSourcePerEpisode": 12,
   "maximumEpisodeRuntimeShare": 0.02,
-  "sourceAudioDefault": "muted",
+  "sourceAudioDefault": "strip-always",
   "allowedRightsBasis": [
     "channel-owned",
     "creator-permission",
@@ -20,12 +20,7 @@
   "rightsBasisRequiringLegalReviewId": [
     "legal-reviewed-editorial-excerpt"
   ],
-  "rightsBasisAllowedToRetainAudio": [
-    "channel-owned",
-    "creator-permission",
-    "licensed",
-    "public-domain"
-  ],
+  "rightsBasisAllowedToRetainAudio": [],
   "requiredFields": [
     "episode",
     "id",
@@ -46,12 +41,19 @@
   ],
   "creditOverlay": {
     "requiredForEntireExcerpt": true,
-    "defaultPosition": "top-left",
-    "alternatePosition": "top-right",
-    "safeInsetPx": 48,
-    "minimumFontPxAt1080p": 24,
-    "maximumLines": 1,
-    "format": "Source: @Channel"
+    "format": "CREDIT: source name",
+    "defaultPosition": "bottom-left",
+    "minimumFontPxAt1080p": 19,
+    "maximumFontPxAt1080p": 20,
+    "fontWeight": 400,
+    "textColor": "#FFFFFF",
+    "opacity": 0.63,
+    "shadow": "0 1px 4px rgba(0,0,0,0.42)",
+    "background": "none",
+    "titleSafeInsetPx": 192,
+    "bottomSafeInsetPx": 164,
+    "requiredForEveryThirdPartyVideo": true,
+    "sourceAudioPolicy": "strip-always"
   },
   "editorialRules": [
     "The excerpt must demonstrate or evidence the narrated point, not decorate it.",

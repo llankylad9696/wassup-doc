@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {fitSourcesCreditsToDescription, writeCreditsDocuments} from "./clip_credits.mjs";
 
 const nicheId = "fixture-engineering";
 const write = (root, relative, value) => {
@@ -78,8 +79,11 @@ export function writePackagingFixture({root, episode, finalSha256, durationSec =
     "What the bridge reveals", "How engineering reshaped the crossing",
   ].map((text, index) => ({text, patternId: `pattern-${(index % 3) + 1}`, formulaId: `formula-${(index % 3) + 1}`, sourceVideoIds: [`winner-${(index % 3) + 1}`]}));
   write(root, `videos/${episode}/YOUTUBE.md`, `# Engineering changed the bridge\n\nA measured engineering story about how the bridge changed its crossing.\n`);
+  const descriptionPrefix = "A measured engineering story about how the bridge changed its crossing.\n\nChapters\n0:00 The bridge\n0:30 The mechanism";
+  const descriptionCredits = fitSourcesCreditsToDescription({prefix: descriptionPrefix, records: [], maxChars: 5000});
   write(root, seoPath, {schemaVersion: 1, episode, finalSha256, language: "en-GB", locale: "en-GB", titleVariants,
-    description: "A measured engineering story about how the bridge changed its crossing.\n\nChapters\n0:00 The bridge\n0:30 The mechanism", tags: ["engineering"], hashtags: ["#engineering"],
+    description: descriptionCredits.description, sourceCredits: {includedCount: descriptionCredits.includedCount, overflowCount: descriptionCredits.overflowCount, maxChars: descriptionCredits.maxChars},
+    tags: ["engineering"], hashtags: ["#engineering"],
     chapters: [{timestamp: "0:00", title: "The bridge"}, {timestamp: `0:${String(durationSec / 2).padStart(2, "0")}`, title: "The mechanism"}],
     packagingPatterns: patternBinding, thumbnailVariants: thumbnails.map(row => ({variantId: row.variantId, concept: row.concept, path: row.path, sha256: row.sha256, patternId: row.patternId, sourceVideoIds: row.sourceVideoIds})),
     captionDelivery: {srt: true, vtt: true, burnedInCaptions: false, keyTermEmphasis: "technical-lower-third"}});
@@ -87,11 +91,23 @@ export function writePackagingFixture({root, episode, finalSha256, durationSec =
   const rightsJson = `videos/${episode}/rights/rights_packet.json`, rightsMarkdown = `videos/${episode}/rights/rights_packet.md`;
   write(root, rightsJson, {schemaVersion: 1, episode, finalSha256, clips: [], assets: [], status: "publishable", publishable: true, unresolvedAssetIds: [], manifestBindings: []});
   write(root, rightsMarkdown, `# ${episode} rights and attribution packet\nNo third-party clips.\n`);
+  const credits = writeCreditsDocuments({root, episode, records: []});
+  const pinnedCommentDraft = `videos/${episode}/delivery/pinned_comment_draft.md`;
+  write(root, pinnedCommentDraft, "");
+  const creditsDocuments = {
+    markdown: bind(root, `videos/${episode}/delivery/credits.md`),
+    docx: bind(root, `videos/${episode}/delivery/credits.docx`),
+    pinnedCommentDraft: bind(root, pinnedCommentDraft),
+    clipCount: credits.clips,
+    inDescription: descriptionCredits.includedCount,
+    inPinnedComment: descriptionCredits.overflowCount,
+  };
   const packaging = {
     schemaVersion: 1,
     captions: {accuracy: {status: "PASS", score: 1, minimumScore: 0.95}, cueCount: 1, burnedIn: false, srt: bind(root, srtPath), vtt: bind(root, vttPath)},
     chapters: bind(root, chaptersPath), endScreen: bind(root, endScreenPath), cards: bind(root, cardsPath), youtubeMetadata: bind(root, seoPath),
     thumbnailPackage: bind(root, thumbnailPath), rightsPacket: {json: bind(root, rightsJson), markdown: bind(root, rightsMarkdown), status: "publishable"},
+    creditsDocuments,
     packagingPatterns: patternBinding,
   };
   const metadata = {episode, finalSha256, transcriptSha256: "a", youtubeSha256: hashFile(path.join(root, `videos/${episode}/YOUTUBE.md`)),

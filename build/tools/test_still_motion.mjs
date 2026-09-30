@@ -66,6 +66,11 @@ assert.match(fragment.html, /data-role="still-motion-plate"/);
 assert.deepEqual(fragment.qa.expectElements, ["still-motion-plate"]);
 assert.doesNotThrow(() => new Function("tl", "t0", "document", fragment.timeline));
 assert.ok(!/Math\.random|Date\.now/.test(fragment.timeline));
+const archiveFrame = treatment.render({params:{...baseParams,frameStyle:"dark-archive"},look,media:{file:image},beat,canvas});
+assert.match(archiveFrame.html,/tr-still-motion--dark-archive/);
+assert.match(archiveFrame.html,/data-frame-style="dark-archive"/);
+assert.match(archiveFrame.css,/repeating-linear-gradient/);
+assert.match(archiveFrame.css,/object-fit:contain/);
 const rerendered = treatment.render({ params: baseParams, look, media: { file: image }, beat, canvas });
 assert.deepEqual(fragment, rerendered, "identical input must render byte-identical fragment");
 

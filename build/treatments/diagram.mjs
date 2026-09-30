@@ -12,8 +12,11 @@ export const PARAMS_SCHEMA = {
   type: "object",
   required: ["variant"],
   properties: {
-    variant: { type: "string", enum: ["depth-scale", "scale-ladder", "size-compare", "timeline"] },
+    variant: { type: "string", enum: ["depth-scale", "scale-ladder", "size-compare", "timeline", "cross-section"] },
     title: { type: "string", maxLength: 180 },
+    anchorId: { type: "string", maxLength: 120 },
+    damHeight: { type: "object" },
+    waterLevel: { type: "object" },
     items: { type: "array", minItems: 1, maxItems: 48 },
     zones: { type: "array", minItems: 1, maxItems: 32 },
     markers: { type: "array", maxItems: 48 },
@@ -184,6 +187,20 @@ export function validateParams(params) {
       if (!readLabel(row)) errors.push(`events[${index}].label is required`);
       if (!finite(readNumber(row, "year", "date", "value"))) errors.push(`events[${index}].year must be numeric`);
     });
+  } else if (variant === "cross-section") {
+    if (!text(params.anchorId) || text(params.anchorId).length > 120) errors.push("anchorId is required and must be at most 120 characters");
+    for (const key of ["damHeight", "waterLevel"]) {
+      const row = params[key];
+      if (!row || typeof row !== "object" || Array.isArray(row)) { errors.push(`${key} must be an evidence-bound measurement object`); continue; }
+      if (!(readNumber(row, "value") > 0)) errors.push(`${key}.value must be greater than zero`);
+      if (!UNIT_TO_METRES.has(unitKey(row.unit))) errors.push(`${key}.unit must be a supported measurement unit`);
+      if (text(row.source).length < 3) errors.push(`${key}.source must identify the evidence source`);
+    }
+    const height = params.damHeight, level = params.waterLevel;
+    if (height && level && finite(readNumber(height, "value")) && finite(readNumber(level, "value")) && UNIT_TO_METRES.has(unitKey(height.unit)) && UNIT_TO_METRES.has(unitKey(level.unit))) {
+      const levelAtHeightUnit = Number(level.value) * conversionFactor(level.unit, height.unit);
+      if (levelAtHeightUnit > Number(height.value)) errors.push("waterLevel cannot exceed damHeight");
+    }
   }
   return { valid: errors.length === 0, errors };
 }
@@ -332,6 +349,36 @@ function renderSizeCompare(params, look, canvas, beat, id) {
   return { svg, selectors: normalized.map((_, index) => `#${id}-item-${index}`), assets: assetsFrom(null, rows), qa: normalized.flatMap((item) => [readLabel(item.row), fmtWithUnit(item.value, item.unit)]) };
 }
 
+const METRIC_IMPERIAL_PAIR = new Map([["m", "ft"], ["metre", "ft"], ["meter", "ft"], ["ft", "m"], ["foot", "m"], ["feet", "m"], ["km", "mi"], ["kilometre", "mi"], ["kilometer", "mi"], ["mi", "km"], ["mile", "km"], ["miles", "km"]]);
+function dualUnitText(row) {
+  const value = Number(row.value), unit = text(row.unit), pairedUnit = METRIC_IMPERIAL_PAIR.get(unitKey(unit));
+  const factor = pairedUnit ? conversionFactor(unit, pairedUnit) : null;
+  return factor ? `${fmt(value)} ${unit} / ${fmt(value * factor)} ${pairedUnit}` : fmtWithUnit(value, unit);
+}
+
+function renderCrossSection(params, look, canvas, beat, id) {
+  const colors = theme(look), height = params.damHeight, water = params.waterLevel;
+  const xLeft = canvas.width * .19, xDam = canvas.width * .48, xRight = canvas.width * .62;
+  const yTop = canvas.height * .22, yBase = canvas.height * .78, wallHeight = yBase - yTop;
+  const waterRatio = Math.max(0, Math.min(1, Number(water.value) * conversionFactor(water.unit, height.unit) / Number(height.value)));
+  const yWater = yBase - wallHeight * waterRatio;
+  const wall = `${xDam},${yBase} ${xDam + canvas.width * .105},${yTop} ${xDam + canvas.width * .145},${yTop} ${xDam + canvas.width * .215},${yBase}`;
+  const idAttr = esc(params.anchorId);
+  const svg = `${svgStart(canvas.width, canvas.height, params.title || "Dam water level", colors)}<g data-anchor-id="${idAttr}" data-anchor-variant="dam-cross-section">
+    <path d="M ${xLeft} ${yWater} L ${xDam + canvas.width * .105} ${yWater} L ${xDam + canvas.width * .145} ${yBase} L ${xLeft} ${yBase} Z" fill="${esc(colors.accent)}" opacity=".34"/>
+    <line class="diagram-grid" x1="${xLeft}" y1="${yWater}" x2="${xDam + canvas.width * .105}" y2="${yWater}"/>
+    <polygon id="${id}-dam-wall" class="diagram-item" points="${wall}" fill="${esc(colors.panel2)}" stroke="${esc(colors.line)}" stroke-width="5"/>
+    <line id="${id}-water-gauge" class="diagram-marker diagram-item" x1="${xDam + canvas.width * .18}" y1="${yTop}" x2="${xDam + canvas.width * .18}" y2="${yBase}"/>
+    <line class="diagram-marker" x1="${xDam + canvas.width * .155}" y1="${yWater}" x2="${xDam + canvas.width * .205}" y2="${yWater}"/>
+    <text class="diagram-label" x="${xLeft}" y="${yWater - 20}">Water level ${esc(dualUnitText(water))}</text>
+    <text class="diagram-label" x="${xDam + canvas.width * .28}" y="${(yTop + yBase) / 2}">Dam height ${esc(dualUnitText(height))}</text>
+    <text class="diagram-muted" x="${xLeft}" y="${yBase + 58}">Schematic — not to scale</text>
+    <text class="diagram-muted" x="${xLeft}" y="${yTop + 40}">SOURCE: ${esc(water.source)}</text>
+  </g>${svgEnd()}`;
+  const labels = [params.title || "Dam water level", `Water level ${dualUnitText(water)}`, `Dam height ${dualUnitText(height)}`, water.source, height.source, "Schematic — not to scale"];
+  return {svg, selectors: [`#${id}-dam-wall`, `#${id}-water-gauge`], assets: [], qa: labels};
+}
+
 function renderTimeline(params, look, canvas, beat, id) {
   const colors = theme(look);
   const rows = params.events || params.items;
@@ -364,7 +411,8 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
   const beatId = text(beat.id || "beat");
   const id = `diagram-${slug(beatId)}`;
   const variant = params.variant;
-  const scene = variant === "scale-ladder" ? renderScaleLadder(params, look, resolvedCanvas, beat, id)
+  const scene = variant === "cross-section" ? renderCrossSection(params, look, resolvedCanvas, beat, id)
+    : variant === "scale-ladder" ? renderScaleLadder(params, look, resolvedCanvas, beat, id)
     : variant === "depth-scale" ? renderDepthScale(params, look, resolvedCanvas, beat, id)
       : variant === "size-compare" ? renderSizeCompare(params, look, resolvedCanvas, beat, id)
         : renderTimeline(params, look, resolvedCanvas, beat, id);

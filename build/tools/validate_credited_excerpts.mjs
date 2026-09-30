@@ -62,12 +62,12 @@ for(const entry of manifest.assets||[]){
   if(!(sourceDuration>0)||sourceDuration>Number(policy.maximumClipSeconds))errors.push(`${label}: source interval exceeds policy`);
   if(!(policy.allowedRightsBasis||[]).includes(entry.rightsBasis)||!substantive(entry.rightsEvidence,30))errors.push(`${label}: rights record is not sufficient`);
   if((policy.rightsBasisRequiringLegalReviewId||[]).includes(entry.rightsBasis)&&!substantive(entry.legalReviewId,8))errors.push(`${label}: legal review id required`);
-  if(!substantive(entry.commentaryPurpose,40)||!substantive(entry.claimSupported,30)||entry.creditText!==`Source: ${entry.sourceChannelHandle}`||![policy.creditOverlay.defaultPosition,policy.creditOverlay.alternatePosition].includes(entry.creditPosition))errors.push(`${label}: commentary, claim, or exact credit overlay contract is invalid`);
-  if(entry.sourceAudioRetained===true&&(!(policy.rightsBasisAllowedToRetainAudio||[]).includes(entry.rightsBasis)||!substantive(entry.audioRationale,30)))errors.push(`${label}: retained source audio lacks policy authority`);
+  if(!substantive(entry.commentaryPurpose,40)||!substantive(entry.claimSupported,30)||entry.creditText!==`CREDIT: ${entry.sourceChannel}`||entry.creditPosition!=="bottom-left")errors.push(`${label}: commentary, claim, or exact persistent lower-left CREDIT contract is invalid`);
+  if(entry.sourceAudioRetained!==false)errors.push(`${label}: source audio must always be stripped`);
   const probe=spawnSync(FFPROBE,["-v","error","-show_entries","format=duration:stream=codec_type,width,height","-of","json",file],{encoding:"utf8",windowsHide:true,shell:false});
   let info={};try{info=JSON.parse(probe.stdout||"{}");}catch{}
   const duration=Number(info.format?.duration||0),video=(info.streams||[]).find(stream=>stream.codec_type==="video"),audio=(info.streams||[]).find(stream=>stream.codec_type==="audio");
-  if(probe.status!==0||!video||!resolutionAllowed(video.width,video.height)||!(duration>0)||duration>Number(policy.maximumClipSeconds)+0.25||Boolean(audio)!==Boolean(entry.sourceAudioRetained))errors.push(`${label}: media decode/frame/duration/audio contract failed (allowed frame sizes: ${allowedResolutionLabel})`);
+  if(probe.status!==0||!video||!resolutionAllowed(video.width,video.height)||!(duration>0)||duration>Number(policy.maximumClipSeconds)+0.25||Boolean(audio))errors.push(`${label}: media decode/frame/duration/audio contract failed; excerpt must contain video only (allowed frame sizes: ${allowedResolutionLabel})`);
   if(!Number.isFinite(Number(entry.durationSec)))errors.push(`${label}: durationSec missing or not a number`);
   else if(Math.abs(duration-Number(entry.durationSec))>0.1)errors.push(`${label}: recorded duration drifted`);
   const totalKey=`${entry.episode}\0${entry.sourceVideoId}`,total=(totals.get(totalKey)||0)+duration;totals.set(totalKey,total);

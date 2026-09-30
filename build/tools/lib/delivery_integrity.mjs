@@ -133,8 +133,9 @@ function validatePackagingOutputs(root,episode,finalSha256,meta,media){
     srt:`videos/${episode}/${episode}.srt`,vtt:`videos/${episode}/${episode}.vtt`,chapters:`videos/${episode}/chapters.json`,
     endScreen:`videos/${episode}/end_screen.json`,cards:`videos/${episode}/cards.json`,youtubeMetadata:`videos/${episode}/youtube_metadata.json`,
     thumbnailPackage:`videos/${episode}/thumbnails/package.json`,rightsJson:`videos/${episode}/rights/rights_packet.json`,rightsMarkdown:`videos/${episode}/rights/rights_packet.md`,
+    creditsMarkdown:`videos/${episode}/delivery/credits.md`,creditsDocx:`videos/${episode}/delivery/credits.docx`,pinnedCommentDraft:`videos/${episode}/delivery/pinned_comment_draft.md`,
   };
-  const bindings={srt:pack.captions.srt,vtt:pack.captions.vtt,chapters:pack.chapters,endScreen:pack.endScreen,cards:pack.cards,youtubeMetadata:pack.youtubeMetadata,thumbnailPackage:pack.thumbnailPackage,rightsJson:pack.rightsPacket?.json,rightsMarkdown:pack.rightsPacket?.markdown};
+  const bindings={srt:pack.captions.srt,vtt:pack.captions.vtt,chapters:pack.chapters,endScreen:pack.endScreen,cards:pack.cards,youtubeMetadata:pack.youtubeMetadata,thumbnailPackage:pack.thumbnailPackage,rightsJson:pack.rightsPacket?.json,rightsMarkdown:pack.rightsPacket?.markdown,creditsMarkdown:pack.creditsDocuments?.markdown,creditsDocx:pack.creditsDocuments?.docx,pinnedCommentDraft:pack.creditsDocuments?.pinnedCommentDraft};
   for(const [key,bindingValue] of Object.entries(bindings)){
     if(bindingValue?.path!==expected[key])throw new Error(`packaging ${key} path does not match the current episode contract`);
     assertBinding(root,bindingValue,`YouTube ${key}`);
@@ -156,6 +157,10 @@ function validatePackagingOutputs(root,episode,finalSha256,meta,media){
   if(seo.episode!==episode||seo.finalSha256&&seo.finalSha256!==finalSha256||!seo.language||seo.language!==seo.locale||!String(seo.description||"").trim()||!Array.isArray(seo.tags)||!seo.tags.length||!Array.isArray(seo.hashtags)||!seo.hashtags.length||!Array.isArray(seo.thumbnailVariants)||seo.thumbnailVariants.length!==3||typeof seo.captionDelivery?.burnedInCaptions!=="boolean")throw new Error("YouTube SEO metadata is incomplete or not bound to this package");
   if(Boolean(pack.captions.burnedIn)!==seo.captionDelivery.burnedInCaptions||seo.captionDelivery.srt!==true||seo.captionDelivery.vtt!==true||!String(seo.captionDelivery.keyTermEmphasis||"").trim())throw new Error("caption delivery policy does not match the packaged SRT/VTT and channel profile");
   if(JSON.stringify(seo.packagingPatterns)!==JSON.stringify(patternBinding))throw new Error("SEO metadata is missing its proven title-pattern binding");
+  const creditPack=pack.creditsDocuments,creditsMarkdown=fs.readFileSync(fullPath(root,expected.creditsMarkdown),"utf8"),pinnedComment=fs.readFileSync(fullPath(root,expected.pinnedCommentDraft),"utf8"),creditsDocx=fs.readFileSync(fullPath(root,expected.creditsDocx));
+  if(!creditPack||Number(creditPack.clipCount)<0||Number(creditPack.inDescription)+Number(creditPack.inPinnedComment)!==Number(creditPack.clipCount)||Number(creditPack.inDescription)!==Number(seo.sourceCredits?.includedCount)||Number(creditPack.inPinnedComment)!==Number(seo.sourceCredits?.overflowCount)||Number(seo.sourceCredits?.maxChars)!==5000||seo.description.length>5000||!seo.description.includes("## Sources & credits")||!creditsMarkdown.includes("Sources and credits")||creditsDocx.subarray(0,2).toString("ascii")!=="PK"||creditsPackHasOverflow(creditPack)!==pinnedComment.includes("## Sources & credits"))throw new Error("source credits metadata, delivery documents, or pinned-comment overflow are incomplete or inconsistent");
+  const creditLines=creditsMarkdown.split(/\r?\n/).filter(line=>/^## \d{2}:\d{2}:\d{2}\.\d{3}-/.test(line));
+  if(creditLines.length!==Number(creditPack.clipCount))throw new Error("credits.md does not contain one timestamped source row per credited excerpt");
   const provenTitles=validatePatternBoundTitles(seo.titleVariants,patterns);
   if(patternData.keywordSet.size===0||seo.tags.some(tag=>!patternData.keywordSet.has(String(tag).toLocaleLowerCase()))||![...patternData.keywordSet].some(keyword=>seo.description.toLocaleLowerCase().includes(keyword)))throw new Error("SEO metadata does not use measured channel keyword research");
   const measuredHashtags=new Set([...patternData.keywordSet].map(value=>`#${String(value).toLocaleLowerCase().replace(/[^a-z0-9]/g,"")}`));
@@ -180,6 +185,8 @@ function validatePackagingOutputs(root,episode,finalSha256,meta,media){
   if(Number.isFinite(measuredDuration)&&Math.abs(Number(chapters.totalDurationSec)-measuredDuration)>0.5)throw new Error("YouTube chapter duration does not reconcile with final media duration");
   return {bindings:pack,captionCueCount:srtCount,chapterCount:rows.length,cardCount:cards.recommended.length,thumbnailConcepts:thumbnailRows.map(row=>row.concept),provenTitleCount:provenTitles.length,packagingPatterns:patternBinding,rightsStatus:rights.status,rightsPublishable:rights.publishable};
 }
+
+function creditsPackHasOverflow(pack){return Number(pack?.inPinnedComment||0)>0;}
 export function validateDeliveryInputs(root, episode) {
   const routed=validateRoute(root,episode);if(routed.route.classification!=="fresh-final-pass"||routed.route.next!=="S28")throw new Error("delivery verification requires fresh-final-pass -> S28 route");
   for(const f of [DELIVERY_FILES.media,DELIVERY_FILES.semantic,DELIVERY_FILES.visual,DELIVERY_FILES.metadata,DELIVERY_FILES.map])requireFile(root,f);

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import {chooseVisualFill, classifyVisualFill, isAtmosphereLayer, validateVisualFillPriority} from "./lib/visual_fill_priority.mjs";
 import {planTreatment} from "./lib/treatment_planner.mjs";
 import {sceneVarietyScore} from "./lib/scene_router.mjs";
-import {semanticPassGraph} from "./lib/selection_graph.mjs";
+import {semanticPassGraph, assignGlobally, assignPartial} from "./lib/selection_graph.mjs";
+import {youtubeSourceVarietyErrors} from "./lib/youtube_source_variety.mjs";
 
 // The S18 census rule covers plain evidence cards as a capped last resort.
 
@@ -27,6 +29,39 @@ const sameBeatGraph = semanticPassGraph({slot: [
   {id: "clip", contentHash: "b".repeat(64), weighted: 70, mediaType: "video", passesFloor: true},
 ]}, ["slot"]);
 assert.deepEqual(sameBeatGraph[0].eligible.map(row => row.id), ["clip", "still", "model"], "the selection graph preserves clip, still, and 3D fill order");
+
+const engineeringStrategy = JSON.parse(fs.readFileSync(new URL("../config/domain_strategies.json", import.meta.url), "utf8")).strategies["engineering-megaprojects"];
+const youtubeVarietyPolicy = engineeringStrategy.youtube.sourceVariety;
+const youtubeCandidate = (beat, sourceVideoId, suffix, weighted) => ({
+  id: `${beat}-${sourceVideoId}-${suffix}`, contentHash: crypto.createHash("sha256").update(`${beat}-${sourceVideoId}-${suffix}`).digest("hex"), mediaType: "video",
+  weighted, passesFloor: true, provider: "youtube", providerId: sourceVideoId, sourceVideoId, usedSeconds: 9,
+});
+const youtubeGraph = Array.from({length: 5}, (_, order) => {
+  const name = `youtube-beat-${order}`;
+  return {name, order, eligible: [youtubeCandidate(name, "shared-source", "1", 100), youtubeCandidate(name, `unique-source-${order}`, "2", 90)]};
+});
+const variedAssignment = assignGlobally(youtubeGraph, {youtubeSourceVariety: youtubeVarietyPolicy});
+assert.equal(variedAssignment.status, "SEMANTIC_PASS_GRAPH_FEASIBLE", "S15 backtracks away from repeatedly preferred footage when source variety requires it");
+assert.equal(youtubeGraph.length - variedAssignment.selections.filter(row => !row.concededTo).length, 4,
+  "only one of five selected excerpts may use the repeated source at the configured twenty-percent share cap");
+const selectedYoutubeRows = variedAssignment.selections.map(selection => youtubeGraph[selection.order].eligible.find(candidate => candidate.id === selection.assetId));
+assert.deepEqual(youtubeSourceVarietyErrors(selectedYoutubeRows, youtubeVarietyPolicy), [], "the S15 selected set satisfies the domain source-variety contract that S18 rechecks");
+const overusedYoutubeRows = Array.from({length: 5}, (_, index) => youtubeCandidate(`overused-${index}`, "one-source", String(index), 100));
+assert(youtubeSourceVarietyErrors(overusedYoutubeRows, youtubeVarietyPolicy).some(error => /per-source limit/.test(error)));
+assert(youtubeSourceVarietyErrors(overusedYoutubeRows, youtubeVarietyPolicy).some(error => /at least 5 required/.test(error)), "S18 census rejects a batch below the distinct-source floor");
+const partialYoutubeGraph = Array.from({length: 3}, (_, order) => ({name: `partial-youtube-${order}`, order,
+  eligible: [youtubeCandidate(`partial-youtube-${order}`, "one-source", String(order), 100)]}));
+const partialYoutube = assignPartial(partialYoutubeGraph, {youtubeSourceVariety: youtubeVarietyPolicy});
+assert.equal(partialYoutube.selections.length, 0, "S15 partial recovery does not checkpoint a subset that breaches the source's twenty-percent runtime share");
+assert.equal(partialYoutube.unresolved.length, 3, "partial assignments violating the configured per-source runtime share are withheld from checkpoints");
+assert.deepEqual(youtubeSourceVarietyErrors(partialYoutube.selections.map(row => partialYoutubeGraph[row.order].eligible.find(candidate => candidate.id === row.assetId)), youtubeVarietyPolicy), []);
+const variedPartialGraph = Array.from({length:5},(_,order)=>({name:`varied-partial-${order}`,order,
+  eligible:[youtubeCandidate(`varied-partial-${order}`,"shared-source",`preferred-${order}`,100),youtubeCandidate(`varied-partial-${order}`,`partial-unique-${order}`,"alternate",90)]}));
+const variedPartial = assignPartial(variedPartialGraph,{youtubeSourceVariety:youtubeVarietyPolicy});
+assert.equal(variedPartial.selections.length,5,"S15 partial recovery seeks distinct YouTube sources before pruning a valid provisional set");
+assert.deepEqual(youtubeSourceVarietyErrors(variedPartial.selections.map(row=>variedPartialGraph[row.order].eligible.find(candidate=>candidate.id===row.assetId)),youtubeVarietyPolicy),[]);
+assert(youtubeSourceVarietyErrors([{provider: "youtube", usedSeconds: 9}], youtubeVarietyPolicy).some(error => /identity is missing/.test(error)),
+  "S18 fails closed when the selected source video identity was lost in projection");
 
 const treatment = id => ({schemaVersion: 1, treatments: [{id, serves: [id, "data", "image", "route", "model", "diagram", "comparison"], enabledByDefault: true}]});
 const chooseTreatment = (id, beat, history = []) => planTreatment(beat, {registry: treatment(id), engineWideFillPriority: true,

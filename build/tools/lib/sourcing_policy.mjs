@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { validateTerminalReviewAttestation } from "./terminal_review_recovery.mjs";
+import {buildProviderSpecificQueryJobs, buildStockQueryJobs, loadDomainProviderQueryPlan} from "./sourcing_query_planner.mjs";
 
 // API_TIERS (2026-07-27, P5b fix): previously hand-duplicated as an identical literal Set in 3
 // files (validate_media_plan.mjs, media_census.mjs, fetch_history_media.mjs) -- real drift risk,
@@ -145,11 +146,23 @@ export function applicableTiersFor(mediaType, registry) {
 export function relevantProviders(item, registry) {
   const capabilities = [...new Set([item.mediaType, ...(item.capabilities || [])])];
   const preferred = item.preferredProviders || [];
+  const historyFirst = item.visualRole === "evidence" || item.evidenceBearing === true || /\b(?:18|19|20)\d{2}s?\b|\b(?:historic|historical|archival|archive|construction|newsreel)\b/i.test(`${item.visualIntent || ""} ${item.narrativeContext || ""} ${item.queryContext?.era || ""} ${item.queryContext?.activity || ""}`);
+  const providerQueryPlan=loadDomainProviderQueryPlan();
+  const orderedSubjectProviders = historyFirst
+    ? providerQueryPlan.historyProviderOrder || ["commons-agency", "loc", "nara", "internet-archive", "youtube", "wikimedia", "europeana", "dpla", "trove"]
+    : providerQueryPlan.subjectProviderOrder || ["youtube", "internet-archive", "nara", "loc", "commons-agency", "wikimedia", "europeana", "dpla", "trove"];
+  const subjectOrder = id => { const index = orderedSubjectProviders.indexOf(id); return index < 0 ? 999 : index; };
   return registry.providers
     .filter(provider => provider.enabled && provider.tier !== "generated-last" && intersects(provider.capabilities || [], capabilities))
     .sort((a, b) => {
       const ai = preferred.indexOf(a.id), bi = preferred.indexOf(b.id);
       if (ai >= 0 || bi >= 0) return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+      if (item.visualRole === "evidence" || item.evidenceBearing === true || item.visualRole === "narrative-broll") {
+        const aSubject = subjectOrder(a.id), bSubject = subjectOrder(b.id);
+        if (aSubject !== bSubject) return aSubject - bSubject;
+        const aStock = STOCK_PROVIDER_IDS.includes(a.id), bStock = STOCK_PROVIDER_IDS.includes(b.id);
+        if (aStock !== bStock) return aStock ? 1 : -1;
+      }
       return (a.priority || 50) - (b.priority || 50);
     });
 }
@@ -275,84 +288,23 @@ export function flattenedQueries(item = {}) {
   return normalizeSearchPasses(item).flatMap(pass => pass.queries);
 }
 
+export const STOCK_PROVIDER_IDS = Object.freeze(["pexels", "pixabay", "unsplash", "openverse"]);
 export const GENERIC_STOCK_VIDEO_PROVIDERS = Object.freeze(["pexels", "pixabay"]);
 export const GENERIC_STOCK_VIDEO_RESULT_CAP = 8;
 
-function queryEntityTerms(item = {}) {
-  const explicit = [item.entityName, item.subjectName, item.namedEntity, item.entityNames, item.namedEntities]
-    .flatMap(value => Array.isArray(value) ? value : [value])
-    .filter(value => typeof value === "string")
-    .join(" ");
-  return new Set(explicit.toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= 3));
-}
-
-/** Build generic, beat-specific stock-video searches without repeating quoted narration or named entities. */
 export function genericNarrativeVideoQueries(item = {}) {
   if (String(item.visualRole || "").toLowerCase() !== "narrative-broll") return [];
-  const entityTerms = queryEntityTerms(item);
-  const sources = [item.visualIntent, item.intendedUse, item.narrativeContext,
-    ...(Array.isArray(item.mustShow) ? item.mustShow : [])]
-    .filter(value => typeof value === "string" && value.trim());
-  const words = [];
-  for (const source of sources) {
-    const unquoted = source.replace(/[\"“][^\"”]*[\"”]/g, " ");
-    for (const word of unquoted.split(/[^a-zA-Z0-9]+/).filter(Boolean)) {
-      const lower = word.toLowerCase();
-      if (word.length < 4 || QUERY_STOPWORDS.has(lower) || QUERY_FILLER.has(lower) || entityTerms.has(lower) || /^\d+$/.test(word)) continue;
-      // Stock searches should describe visible activity and setting, not a named person, brand, or place.
-      if (/^[A-Z][a-z]+$/.test(word) || /^[A-Z]{2,}$/.test(word)) continue;
-      if (!words.includes(lower)) words.push(lower);
-    }
-  }
-  const usable = words.slice(0, 7);
-  const first = usable.slice(0, 4);
-  const second = usable.slice(2, 6);
-  const base = usable.length ? usable : ["people", "hands", "work", "process"];
-  const phrases = [
-    `${(first.length >= 2 ? first : base.slice(0, 4)).join(" ")} documentary footage`,
-    `${(second.length >= 2 ? second : base.slice(0, 4)).join(" ")} work process video`,
-  ];
-  return [...new Set(phrases.map(value => value.replace(/\s+/g, " ").trim()))];
+  return (buildStockQueryJobs("pexels", item) || []).map(job => job.query);
 }
 
-// PER-PROVIDER QUERY SHAPING (2026-07-29, user-directed): "for youtube it should search properly
-// ... wonderbread review, wonderbread ad, wonderbread ... but that wouldn't be good for pixabay --
-// each source should be searched with optimal searching as is best for each platform." The 3
-// authored searchPasses (literal-subject/visible-action/contextual-substitute) are already the
-// right shape for stock/open-media/historical APIs -- literal keyword matchers that should never
-// see a brand name they can't index and stock policy forbids implying brand impersonation for.
-// YouTube is the opposite case: it is a rich, tolerant, brand-aware search engine, and its own
-// whole tier exists specifically to find real brand review/ad/commentary content (see
-// build/config/youtube_transformative_policy.json) -- searching it with the same brand-stripped
-// category terms as Pexels wastes the one provider actually indexed for exactly this content.
-// item.youtubeQueries (authored once, video items only, in the active channel plan) carries
-// literal subject + content-type terms for this provider only;
-// every other provider keeps the existing searchPasses-derived queries unchanged.
-//
-// logo-dev is a provider-shaped identifier operation (2026-07-29, doc audit): api.logo.dev/search does company-name
-// PREFIX matching, not keyword search -- confirmed against docs.logo.dev. The searchPasses queries
-// for brand-logo items append "brand logo"/"company mark" suffixes (right for image-tag search,
-// wrong here -- they break prefix matching against a company-name index). item.brandName (authored
-// once, brand-logo items only) carries the bare, unsuffixed brand name for this provider only.
-// Brand-domain lookup is typed by source_query_contract.mjs and is not sent through this keyword
-// query shaper.
-export function providerQueryJobs(provider, item, searchPasses, {includeGenericStockVideo = true} = {}) {
-  if (provider.id === "youtube" && item.visualRole === "narrative-broll") return [];
-  if (provider.id === "youtube" && Array.isArray(item.youtubeQueries) && item.youtubeQueries.length) {
-    return item.youtubeQueries.map((query, index) => ({ query, queryPass: index + 1, queryRole: "youtube-brand-search" }));
-  }
-  if (provider.id === "logo-dev" && item.brandName) {
-    return [{ query: item.brandName, queryPass: 1, queryRole: "brand-name-prefix-search" }];
-  }
-  const jobs = searchPasses.flatMap(pass => pass.queries.map(query => ({ query, queryPass: pass.pass, queryRole: pass.role })));
-  if (includeGenericStockVideo && GENERIC_STOCK_VIDEO_PROVIDERS.includes(provider.id) && item.visualRole === "narrative-broll") {
-    const queries = Array.isArray(item.genericStockVideoQueries) && item.genericStockVideoQueries.length
-      ? item.genericStockVideoQueries : genericNarrativeVideoQueries(item);
-    jobs.push(...queries.map(query => ({query, queryPass: 1, queryRole: "narrative-stock-context", searchMediaType: "video", resultLimit: GENERIC_STOCK_VIDEO_RESULT_CAP})));
-  }
-  return jobs;
+// Queries are provider-shaped. Exact-subject/archive attempts run ahead of stock searches;
+// the planner tags relaxed attempts so S12 can dispatch them only after zero-result responses.
+export function providerQueryJobs(provider, item, searchPasses, {includeGenericStockVideo = true, queryPlan} = {}) {
+  if (provider.id === "logo-dev" && item.brandName) return [{query: item.brandName, queryPass: 1, queryRole: "brand-name-prefix-search"}];
+  const planned = buildProviderSpecificQueryJobs(provider.id, item, searchPasses, {includeGenericStockVideo, queryPlan});
+  if (planned !== null) return planned;
+  return searchPasses.flatMap(pass => pass.queries.map(query => ({query, queryPass: pass.pass, queryRole: pass.role, queryStage: Number(pass.pass) + 1})));
 }
-
 export function validateSearchPasses(item = {}, label = item.name || "media item") {
   const passes = normalizeSearchPasses(item), roles = requiredSearchRoles(item), errors = [];
   if (passes.length !== roles.length) errors.push(`${label}: searchPasses must contain exactly ${roles.length} passes required by ${item.sourcingProfile || "contextual-default"}`);

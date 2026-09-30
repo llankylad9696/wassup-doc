@@ -98,14 +98,20 @@
   "creditOverlay": {
     "requiredForEntireExcerpt": true,
     "displayMode": "persistent-entire-excerpt",
-    "opacityWhileVisible": 0.85,
-    "note2026_09_30": "Show the source credit visibly for the full excerpt, on a safe corner overlay. Credit is attribution; it is not permission and does not determine fair use.",
-    "defaultPosition": "top-left",
-    "alternatePosition": "top-right",
-    "safeInsetPx": 48,
-    "minimumFontPxAt1080p": 24,
+    "opacityWhileVisible": 0.63,
+    "note2026_09_30": "Show CREDIT: source name at lower-left for the full excerpt. Keep it small, light, white at 63 percent opacity, shadow only for legibility, no background, inside the title-safe margin. Attribution is not permission and does not determine fair use.",
+    "defaultPosition": "bottom-left",
+    "alternatePosition": "bottom-left",
+    "safeInsetPx": 192,
+    "minimumFontPxAt1080p": 19,
+    "maximumFontPxAt1080p": 20,
+    "fontWeight": 400,
+    "textColor": "#FFFFFF",
+    "background": "none",
+    "shadow": "0 1px 4px rgba(0,0,0,0.42)",
     "maximumLines": 1,
-    "format": "Source: @Channel"
+    "format": "CREDIT: source name",
+    "sourceAudioPolicy": "strip-always"
   },
   "editorialRules": [
     "The excerpt must demonstrate or evidence the narrated point, not decorate it.",

@@ -139,6 +139,45 @@ export async function materializeYoutubeSource(url, dest, {maxDurationSec = 300,
   throw new ProviderMaterializationError(`yt-dlp download failed after ${attempts} attempts: ${lastError}`, "PROVIDER_REQUEST_FAILED");
 }
 
+export function buildYoutubeReviewExcerptArgs({url, outputTemplate, maxSeconds = 9, ffmpegPath = null} = {}) {
+  let parsed;
+  try { parsed = new URL(String(url || "")); } catch { throw new Error("YouTube review excerpt requires an absolute watch URL"); }
+  if (parsed.protocol !== "https:" || !/(^|\.)youtube\.com$|(^|\.)youtu\.be$/i.test(parsed.hostname)) throw new Error("YouTube review excerpt requires an HTTPS YouTube URL");
+  const cap = Number(maxSeconds);
+  if (!Number.isFinite(cap) || cap <= 0 || cap > 9) throw new Error("YouTube review excerpt length must be within the nine-second limit");
+  if (!outputTemplate) throw new Error("YouTube review excerpt output template is required");
+  return ["--ignore-config","--no-warnings","--no-playlist","--max-downloads","1","--download-sections",`*0.000-${cap.toFixed(3)}`,
+    "--force-keyframes-at-cuts","--format","bv*[ext=mp4][vcodec^=avc1]+ba[ext=m4a][acodec^=mp4a]/b[ext=mp4]",
+    "--format-sort","res,codec:h264,acodec:aac","--merge-output-format","mp4",...(ffmpegPath?["--ffmpeg-location",ffmpegPath]:[]),
+    "--output",outputTemplate,url];
+}
+
+export async function materializeYoutubeReviewExcerpt(url, dest, {maxSeconds = 9, attempts = 3, resolveBin = resolveYtDlpBin, spawn = spawnSync, sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))} = {}) {
+  const {cmd,pre}=resolveBin(),parent=path.dirname(dest);
+  fs.mkdirSync(parent,{recursive:true});
+  const work=fs.mkdtempSync(path.join(parent,"youtube-review-"));
+  const template=path.join(work,"excerpt.%(ext)s");
+  let lastError="";
+  try {
+    const sectionArgs=buildYoutubeReviewExcerptArgs({url,outputTemplate:template,maxSeconds});
+    for(let attempt=1;attempt<=attempts;attempt++){
+      const result=spawn(cmd,[...pre,...sectionArgs],{shell:false,windowsHide:true,encoding:"utf8",timeout:180000,maxBuffer:64e6});
+      const files=fs.existsSync(work)?fs.readdirSync(work).filter(name=>/\.(?:mp4|mkv|webm)$/i.test(name)).map(name=>path.join(work,name)):[];
+      if(result.status===0&&files.length){
+        const source=files.sort((a,b)=>fs.statSync(b).size-fs.statSync(a).size)[0];
+        if(fs.statSync(source).size>150_000_000)throw new ProviderMaterializationError("YouTube review excerpt exceeded its 150 MB S14 review budget","PROVIDER_CONTENT_TOO_LARGE");
+        fs.rmSync(dest,{force:true});renameWithRetry(source,dest,{removeSourceOnFailure:true});
+        return {bytes:fs.statSync(dest).size,contentType:"video/mp4",detectedKind:"video",startSec:0,endSec:Number(maxSeconds),durationSec:Number(maxSeconds)};
+      }
+      if(result.error&&!isYtDlpTransportFailure(result.error))throw result.error;
+      lastError=redactSensitiveText(result.stderr||result.error?.message||"yt-dlp produced no excerpt").slice(-800);
+      for(const name of fs.readdirSync(work))fs.rmSync(path.join(work,name),{force:true});
+      if(attempt<attempts)await sleep(attempt*5000);
+    }
+    throw new ProviderMaterializationError(`yt-dlp excerpt download failed after ${attempts} attempts: ${lastError}`,"PROVIDER_REQUEST_FAILED");
+  } finally { fs.rmSync(work,{recursive:true,force:true}); }
+}
+
 // Not a blanket no-faces rule -- a person in a commercial/ad/article, a shopper in b-roll, or
 // a branding mascot is fine. What's disallowed is specifically a YouTuber/reviewer presenting
 // to camera (close talking-head framing). Sample frames across the whole downloaded clip (not
@@ -1036,14 +1075,14 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         if (attempt.ok) {
           const result = attempt.value;
           entry.record.providersAttempted.push({
-            provider: job.provider.id, query: job.query, queryPass: job.queryPass, queryRole: job.queryRole,
+            provider: job.provider.id, query: job.query, queryPass: job.queryPass, queryStage: job.queryStage ?? null, queryRole: job.queryRole,
             returnedCount: result.candidates.length, totalAvailable: result.totalAvailable,
             next: result.next || null, responseShape: result.responseShape, status: "ok",
           });
           entry.record.candidates.push(...result.candidates.map(candidate => ({...normalizeFallbackCandidate(candidate, job.searchMediaType === job.item.mediaType ? "" : job.searchMediaType), queryPass: job.queryPass, queryRole: job.queryRole})));
         } else {
           const failure = {
-            item: entry.item.name, provider: job.provider.id, query: job.query, queryPass: job.queryPass, queryRole: job.queryRole,
+            item: entry.item.name, provider: job.provider.id, query: job.query, queryPass: job.queryPass, queryStage: job.queryStage ?? null, queryRole: job.queryRole,
             required: job.provider.required, error: attempt.error?.message || String(attempt.error),
           };
           entry.record.providersAttempted.push({...failure, status: "error"});
@@ -1051,9 +1090,22 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         }
       }
     };
-    const entriesNeedingAllQueries = freshEntries.filter(entry => !entry.adaptiveDepth);
+    const stagedEntries = freshEntries.filter(entry => entry.jobs.some(job => job.queryStage !== null && job.queryStage !== undefined && Number.isInteger(Number(job.queryStage))));
+    const stageResults = new Map(stagedEntries.map(entry => [entry, 0]));
+    const entriesNeedingAllQueries = freshEntries.filter(entry => !entry.adaptiveDepth && !stagedEntries.includes(entry));
     await executeQueryRows(entriesNeedingAllQueries.flatMap(entry => entry.jobs.map(job => ({entry, job}))));
-    const adaptiveEntries = freshEntries.filter(entry => entry.adaptiveDepth);
+    const stageNumbers = [...new Set(stagedEntries.flatMap(entry => entry.jobs.map(job => Number(job.queryStage)).filter(value => Number.isInteger(value) && value > 0)))].sort((a, b) => a - b);
+    for (const stage of stageNumbers) {
+      const rows = stagedEntries.flatMap(entry => stageResults.get(entry) >= sharedMinimumComparisons(entry.item) ? [] : entry.jobs
+        .filter(job => Number(job.queryStage) === stage).map(job => ({entry, job})));
+      await executeQueryRows(rows);
+      for (const entry of stagedEntries) {
+        if (stageResults.get(entry) >= sharedMinimumComparisons(entry.item)) continue;
+        const currentStage = (entry.record.providersAttempted || []).filter(row => Number(row.queryStage) === stage && row.status === "ok");
+        stageResults.set(entry, stageResults.get(entry) + currentStage.reduce((sum, row) => sum + Number(row.returnedCount || 0), 0));
+      }
+    }
+    const adaptiveEntries = freshEntries.filter(entry => entry.adaptiveDepth && !stagedEntries.includes(entry));
     const passOf = job => Number(String(job.queryPass || "").match(/^\d+/)?.[0] || 0);
     const maxPass = Math.max(0, ...adaptiveEntries.flatMap(entry => entry.jobs.map(passOf)));
     for (let pass = 1; pass <= maxPass; pass += 1) {
@@ -1317,14 +1369,15 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         : actionSourceRepair
         ? actionSourceRepair.filter(row => row.provider === provider.id).map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
       : providerQueryJobs(provider,record,searchPasses,{includeGenericStockVideo: !fallbackMediaType});
-      for (const {query, queryPass, queryRole, queryKind, operation, endpoint, sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, mediaType, searchMediaType, resultLimit, queryHash} of providerJobs) {
+      for (const {query, queryPass, queryRole, queryStage, queryKind, operation, endpoint, sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, mediaType, searchMediaType, resultLimit, queryHash} of providerJobs) {
         if (coverageRepair && !retryKeys.has(attemptKey({provider: provider.id, query, queryRole}))) continue;
         const descriptor = sourceQueryDescriptor({providerId: provider.id, queryKind, query, operation, endpoint, requireQueryKind: Boolean(queryKind)});
         jobs.push({
           provider, query: descriptor.normalizedQuery, queryKind: descriptor.queryKind, operation: descriptor.operation, endpoint: descriptor.endpoint,
           sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, queryHash, mediaType,
           queryPass: fallbackMediaType ? queryPass + "-mediatype-fallback-" + fallbackMediaType : queryPass,
-          queryRole, searchMediaType: fallbackMediaType || searchMediaType || item.mediaType, item,
+          queryRole, queryStage: Number.isInteger(Number(queryStage)) ? Number(queryStage) : null,
+          searchMediaType: fallbackMediaType || searchMediaType || item.mediaType, item,
           itemLimit: resultLimit || itemLimit,
         });
       }
@@ -1701,7 +1754,24 @@ async function reviewArtifactObject(selected,shared) {
     if(!file.startsWith(`${shared.objectDir}${path.sep}`)||!fs.existsSync(file)||memoizedSha256File(file)!==prior.artifactSha256||!(await verifyMaterializedKind(file,"image")))return null;
     return {file,artifactSha256:prior.artifactSha256,artifactType,faceCheck};
   };
-  const cached=await reusable();if(cached)return cached;
+  const ensureYoutubeReviewMedia=async()=>{
+    if(selected.provider!=="youtube")return null;
+    const cachedReview=prior?.reviewMedia;
+    if(cachedReview?.file&&cachedReview?.sha256){
+      const reviewFile=path.resolve(shared.objectDir,cachedReview.file);
+      if(reviewFile.startsWith(`${shared.objectDir}${path.sep}`)&&fs.existsSync(reviewFile)&&memoizedSha256File(reviewFile)===cachedReview.sha256&&await verifyMaterializedKind(reviewFile,"video"))return {...cachedReview,file:reviewFile};
+    }
+    const reviewFile=path.join(shared.objectDir,`${path.basename(artifactPaths.reviewFile,".jpg")}.youtube-review.mp4`);
+    const reviewUrl=selected.downloadUrl||selected.sourceUrl||selected.recordUrl;
+    const excerpt=await materializeYoutubeReviewExcerpt(reviewUrl,reviewFile,{maxSeconds:Number(YOUTUBE_POLICY.maximumClipSeconds)||9});
+    if(!(await verifyMaterializedKind(reviewFile,"video")))throw Object.assign(new Error("yt-dlp review excerpt failed video verification"),{errorClass:"provider-materialization-error",code:"PROVIDER_CONTENT_KIND_INVALID"});
+    const reviewDuration=probeDuration(reviewFile);
+    const reviewMedia={file:path.basename(reviewFile),sha256:memoizedSha256File(reviewFile),bytes:excerpt.bytes,startSec:0,endSec:Math.min(excerpt.endSec,reviewDuration),durationSec:reviewDuration,downloadPath:"yt-dlp --download-sections"};
+    prior={...(prior||{}),reviewMedia};
+    writeJson(metadataFile,artifactMeta(prior.file?path.resolve(shared.objectDir,prior.file):null,prior.artifactSha256||null,{...(prior.contactSheet?{contactSheet:prior.contactSheet}:{}),reviewMedia}));
+    return {...reviewMedia,file:reviewFile};
+  };
+  const cached=await reusable();if(cached){cached.reviewMedia=await ensureYoutubeReviewMedia();return cached;}
   if (artifactType === MODEL3D_REVIEW_ARTIFACT) {
     const temp=artifactPaths.reviewTemporaryFile;
     const file=artifactPaths.reviewFile;
@@ -1735,8 +1805,9 @@ async function reviewArtifactObject(selected,shared) {
     const artifactSha256=memoizedSha256File(temp);
     if(fs.existsSync(file)&&memoizedSha256File(file)===artifactSha256&&await verifyMaterializedKind(file,"image"))fs.rmSync(temp,{force:true});
     else { fs.rmSync(file,{force:true});renameWithRetry(temp,file,{removeSourceOnFailure:true}); }
-    writeJson(metadataFile,artifactMeta(file,artifactSha256));
-    return {file,artifactSha256,artifactType,faceCheck};
+    const reviewMedia=await ensureYoutubeReviewMedia();
+    writeJson(metadataFile,artifactMeta(file,artifactSha256,{...(reviewMedia?{reviewMedia:{...reviewMedia,file:path.basename(reviewMedia.file)}}:{})}));
+    return {file,artifactSha256,artifactType,faceCheck,reviewMedia};
   } catch(error) { fs.rmSync(temp,{force:true});throw error; }
 }
 
@@ -1990,9 +2061,12 @@ async function materializeStrips() {
           }
           const stripFile = path.join(stripsDir, `${stem}.jpg`);
           linkOrCopyAtomic(canonical.file,stripFile);
-          selected.localReviewMedia = path.relative(ROOT, mediaFile);
+          const reviewFile=selected.provider==="youtube"?canonical.reviewMedia?.file:mediaFile;
+          if(selected.provider==="youtube"&&(!reviewFile||!canonical.reviewMedia?.sha256))throw Object.assign(new Error("YouTube video review requires a hash-bound yt-dlp excerpt"),{errorClass:"provider-materialization-error",code:"PROVIDER_CONTENT_KIND_INVALID"});
+          selected.localReviewMedia = path.relative(ROOT, reviewFile);
           selected.localStrip = path.relative(ROOT, stripFile);
-          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceKey:shared.sourceKey,sourceSha256:sourceHashOf(selected),mediaSha256:shared.mediaSha256,artifactSha256:canonical.artifactSha256};
+          selected.actualReviewDuration=selected.provider==="youtube"?Number(canonical.reviewMedia.durationSec):undefined;
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceKey:shared.sourceKey,sourceSha256:sourceHashOf(selected),mediaSha256:selected.provider==="youtube"?canonical.reviewMedia.sha256:shared.mediaSha256,artifactSha256:canonical.artifactSha256,...(selected.provider==="youtube"?{reviewMediaSha256:canonical.reviewMedia.sha256,reviewExcerpt:{startSec:canonical.reviewMedia.startSec,endSec:canonical.reviewMedia.endSec,method:canonical.reviewMedia.downloadPath}}:{})};
         } else if (selected.mediaType === "audio") {
           const ext = extnameOf(selected.downloadUrl) || ".mp3";
           const mediaFile = path.join(mediaDir, `${stem}${ext}`);

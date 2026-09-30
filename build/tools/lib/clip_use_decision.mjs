@@ -116,20 +116,20 @@ export function createClipUseDecision(clip = {}) {
   let decision = "reject";
   const owner = sourceOwner.replace(/[\r\n]+/g, " ").trim();
   const requestedCredit = text(clip.creditText || clip.attributionLine).replace(/[\r\n]+/g, " ").trim();
-  const creditText = /^Source:\s*\S.{0,120}$/i.test(requestedCredit) ? requestedCredit : `Source: ${owner}`;
-  if (!/^Source:\s*\S.{0,120}$/i.test(creditText)) errors.push("credit must be a one-line Source: annotation");
-  const creditPosition = text(clip.creditPosition || "top-left");
-  if (!new Set(["top-left", "top-right"]).has(creditPosition)) errors.push("credit position must be top-left or top-right");
+  const creditText = /^CREDIT:\s*\S.{0,120}$/i.test(requestedCredit) ? requestedCredit : `CREDIT: ${owner}`;
+  if (!/^CREDIT:\s*\S.{0,120}$/i.test(creditText)) errors.push("credit must be a one-line CREDIT: annotation");
+  const creditPosition = text(clip.creditPosition || "bottom-left");
+  if (creditPosition !== "bottom-left") errors.push("credit position must be lower-left");
   const reasons = [...errors, ...hardRejects];
   if (!reasons.length) {
     const sourceAudioRetained = mediaType === "audio" || clip.sourceAudioRetained === true || clip.audioMode === "separate-source" || clip.audioMode === "baked-in-narration";
-    const audioPermitted = (["public-domain", "federal-work", "licensed", "open-license", "creator-permission", "fair-use-assessed"].includes(basis)) && clip.audioRights !== "excluded";
+    const audioPermitted = ["public-domain", "federal-work", "licensed", "open-license", "creator-permission", "fair-use-assessed"].includes(basis) && clip.audioRights !== "excluded";
     if (mediaType === "audio" && sourceAudioRetained && basis !== "fair-use-assessed" && !audioPermitted) {
       decision = "reject";
       reasons.push("audio-only-source-has-no-audio-rights");
-    } else if (sourceAudioRetained && !audioPermitted && mediaType === "video") {
+    } else if (sourceAudioRetained && mediaType === "video") {
       decision = "use-muted";
-      reasons.push("source-audio-not-cleared; mute-the-source-track");
+      reasons.push("source-audio-must-always-be-stripped");
     } else {
       decision = "use";
       reasons.push(basis === "fair-use-assessed" ? "human-authored-four-factor-assessment-recorded" : "rights-basis-and-evidence-recorded");
@@ -139,7 +139,7 @@ export function createClipUseDecision(clip = {}) {
     schemaVersion: 1,
     id,
     mediaType,
-    source: { title: sourceTitle, owner: sourceOwner, url: sourceUrl, startSec: sourceStartSec, endSec: sourceEndSec, lengthSec: sourceLengthSec },
+    source: { provider: text(clip.sourceProvider || clip.provider || "unknown"), title: sourceTitle, owner: sourceOwner, url: sourceUrl, startSec: sourceStartSec, endSec: sourceEndSec, lengthSec: sourceLengthSec },
     used: { startSec: usedStartSec, endSec: usedEndSec, durationSec: Number(usedDurationSec.toFixed(3)) },
     rightsBasis: basis,
     rightsEvidence: text(clip.rightsEvidence) || null,
@@ -148,7 +148,7 @@ export function createClipUseDecision(clip = {}) {
     fourFactors: useFactors.factors,
     narrationQuote: text(clip.narrationQuote || clip.transcriptQuote) || null,
     credit: { text: creditText, position: creditPosition, attributionIsPermission: false },
-    sourceAudioRetained: decision === "use" && (mediaType === "audio" || clip.sourceAudioRetained === true || clip.audioMode === "separate-source" || clip.audioMode === "baked-in-narration"),
+    sourceAudioRetained: decision === "use" && mediaType === "audio",
     notice: "Attribution identifies the source; it does not grant permission or establish fair use. This record supports review and a possible dispute; it is not a legal opinion.",
   };
   return record;
@@ -160,6 +160,9 @@ export function validateClipUseDecision(record) {
   }
   if (record.rightsBasis === "fair-use-assessed" && (!record.fourFactors || ["purpose", "nature", "amount", "marketEffect"].some(key => !text(record.fourFactors[key])))) {
     if (record.decision !== "reject") throw new Error("fair-use-assessed record must include all four factors");
+  }
+  if (record.mediaType === "video" && (record.sourceAudioRetained !== false || record.credit.position !== "bottom-left" || !/^CREDIT:\s*\S/i.test(record.credit.text))) {
+    throw new Error("third-party video must have lower-left CREDIT attribution and stripped source audio");
   }
   return record;
 }

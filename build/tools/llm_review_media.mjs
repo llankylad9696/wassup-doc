@@ -70,6 +70,7 @@ import {
 } from "./lib/review_contract_identity.mjs";
 import { recipeAwareHashStatus, hasRefetchRecipe } from "./lib/disk_budget.mjs";
 import { buildTreatmentLadderIdentityRows } from "./lib/treatment_ladder_identity.mjs";
+import {youtubeSourceVarietyErrors} from "./lib/youtube_source_variety.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -1601,9 +1602,20 @@ function buildReview(record, candidate, {actionRequiredOverride = null} = {}) {
   // judged from the already hash-bound six-frame strip: it contains the visual evidence this
   // rubric asks for, avoids resending the same multi-megabyte source for every allocation alias,
   // and remains eligible for the high-quota image-review route. Native audio still needs audio.
-  const needsNativeMedia = isAudio || (isVideo && actionRequired);
+  const needsNativeMedia = isAudio || (isVideo && (actionRequired || candidate.provider === "youtube"));
   let resolvedArtifact = null, mimeType = null;
   const realMediaPath = candidate.localReviewMedia && path.resolve(ROOT, candidate.localReviewMedia);
+  if (candidate.provider === "youtube" && (!realMediaPath || !fs.existsSync(realMediaPath))) {
+    return { error: `YouTube candidate ${candidate.id}: review requires the trimmed downloaded excerpt as inline video bytes; public watch URLs are not an acceptable video-understanding input` };
+  }
+  if (candidate.provider === "youtube") {
+    const excerpt = candidate.reviewEvidence?.reviewExcerpt;
+    const fileSha256 = realMediaPath && fs.existsSync(realMediaPath) ? sha256File(realMediaPath) : "";
+    const duration = Number(candidate.actualReviewDuration);
+    if (excerpt?.method !== "yt-dlp --download-sections" || excerpt.startSec !== 0 || !/^[a-f0-9]{64}$/i.test(String(candidate.reviewEvidence?.reviewMediaSha256 || "")) || fileSha256 !== String(candidate.reviewEvidence.reviewMediaSha256).toLowerCase() || !Number.isFinite(duration) || duration <= 0 || duration > Math.min(9, youtubeClipMaximum) + 0.25) {
+      return { error: `YouTube candidate ${candidate.id}: review media is not the current hash-bound yt-dlp excerpt within the active clip cap` };
+    }
+  }
   if (needsNativeMedia && realMediaPath && fs.existsSync(realMediaPath) && fs.statSync(realMediaPath).size <= GEMINI_MAX_INLINE_MEDIA_BYTES) {
     resolvedArtifact = realMediaPath;
     mimeType = mimeFromExt(realMediaPath) || (isVideo ? "video/mp4" : "audio/mpeg");
@@ -1634,15 +1646,17 @@ This is a deterministic turntable contact sheet generated from a local glTF/GLB 
 Beat visual role: ${visualRole}. ${visualRole === "evidence" ? "A specific real thing, person, event, or document must be shown; keep the strict evidence floor." : visualRole === "narrative-broll" ? "This is contextual B-roll: a plausible topic, era, and mood fit may illustrate the narration, but it must not imply the footage depicts a named place, event, person, or document unless it really does." : "This beat is designed and should use its registered treatment, without a footage review."}
 Acceptance floor for this role: semantic ${acceptanceFloor.semantic}/10 and weighted ${acceptanceFloor.weighted}/100. Every mustAvoid exclusion remains mandatory.
 Beat context: ${record.intendedUse || record.narrativeContext || "(no context recorded)"}
+Context-fit dimensions to judge literally: subject, place type, era, and activity. Search-keyword overlap is not evidence of contextual fit.
 Query used to find this candidate: "${candidate.query || ""}"
 Candidate title/description: "${candidate.title || candidate.description || ""}"
 ${model3dReviewContext}
 
 Requirements this candidate MUST show (list each with concrete visual/audible evidence, or say it is absent):
 ${mustShow.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
-${visualRole === "narrative-broll" ? `For this role, mood, setting, process, scale, consequence, and transition footage is valid when it truthfully supports the narration. A lookalike must never be presented as the exact named subject. A different canyon or river, or a different era, is a soft preference unless this beat's narration and visual intent visibly pin that place or period; obvious anachronisms are hard only when the period is pinned. Describe only what is visible. Every listed mustAvoid item remains a hard veto.\n` : visualRole === "evidence" ? "For this role, every mustShow item that names a source, person, place, event, or document requires direct visible evidence; thematic context cannot substitute.\n" : "This beat routes to its registry treatment and should not be scored as footage.\n"}
+${visualRole === "narrative-broll" ? `For this role, report contextFit for subject, place type, era, and activity using visible evidence. Require all four to fit the beat context; keyword matches do not count. Example: a dam-construction beat mentioning workers must show industrial/construction workers at an industrial site; office staff in an office is a hard context failure even though the word "workers" matches. Mood, process, scale, consequence, and transition footage is valid only when those context dimensions remain truthful. A lookalike must never be presented as the exact named subject. Describe only what is visible. Every listed mustAvoid item remains a hard veto.\n` : visualRole === "evidence" ? "For this role, every mustShow item that names a source, person, place, event, or document requires direct visible evidence; thematic context cannot substitute.\n" : "This beat routes to its registry treatment and should not be scored as footage.\n"}
 
 ${isVideo && !actionRequired ? `\nThis beat needs truthful subject or category coverage, NOT a discrete visible action: ${record.actionRequirement?.reason || "no action is asserted by the narration"}. If the clip genuinely shows no specific action, report actionVisibleFrom and actionVisibleUntil as null. Do NOT invent an interval.\n` : ""}${isVideo && actionRequired ? `\nThis beat's narration asserts a visible action: ${record.actionRequirement?.description || "the narrated action must be genuinely visible"} Report the exact seconds in which that action is visible; if you cannot see it, score this candidate low rather than reporting a window for an action that is not there.\n` : ""}
+${candidate.provider === "youtube" ? `The attached YouTube video is a downloaded, trimmed excerpt from source seconds ${Number(candidate.reviewEvidence?.reviewExcerpt?.startSec || 0).toFixed(3)} to ${Number(candidate.reviewEvidence?.reviewExcerpt?.endSec || candidate.actualReviewDuration || 0).toFixed(3)}. Judge only those inline video bytes; all reported action times are relative to this excerpt.\n` : ""}
 Requirements this candidate MUST NOT show (verify each is genuinely absent):
 ${mustAvoid.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
 
@@ -1686,7 +1700,7 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
   "scorecard": {"semantic": 0-10, ${isVideo ? '"action": 0-10, ' : ""}"tone": 0-10, "audienceFit": 0-10, "editability": 0-10, "quality": 0-10},
   "reason": "<why this fits or fails the beat, min 30 chars, reference the actual content>",
   "mustShowEvidence": [${mustShow.map((r) => `{"requirement": ${JSON.stringify(r)}, "evidence": "<what you actually observed, min 12 chars>"}`).join(", ")}],
-  "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? (actionRequired ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ',\n  "actionVisibleFrom": <seconds, or null if this clip shows no discrete action>, "actionVisibleUntil": <seconds, or null>, "hasCameraMotion": true|false') : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}${candidate.relevanceWarning ? ',\n  "relevanceOverride": "<REQUIRED, min 40 chars: this candidate\'s title/query keyword match was weak (a flagged low-relevance result) -- you must explicitly state the concrete visible content that proves it genuinely shows the requested subject anyway, or you should score it too low to win>"' : ""}
+  "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${visualRole === "narrative-broll" ? ',\n  "contextFit": {"fit": true|false, "subjectEvidence": "<visible subject, min 8 chars>", "placeTypeEvidence": "<visible place type, min 8 chars>", "eraEvidence": "<visible era evidence, min 8 chars>", "activityEvidence": "<visible activity, min 8 chars>"}' : ""}${isVideo ? (actionRequired ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ',\n  "actionVisibleFrom": <seconds, or null if this clip shows no discrete action>, "actionVisibleUntil": <seconds, or null>, "hasCameraMotion": true|false') : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}${candidate.relevanceWarning ? ',\n  "relevanceOverride": "<REQUIRED, min 40 chars: this candidate\'s title/query keyword match was weak (a flagged low-relevance result) -- you must explicitly state the concrete visible content that proves it genuinely shows the requested subject anyway, or you should score it too low to win>"' : ""}
 }${candidate.provider === "youtube" ? `\n\nIMPORTANT for actionVisibleFrom/actionVisibleUntil on this YouTube source (purpose: ${youtubePurpose}): the window you report IS the exact segment that gets trimmed and used, and it is capped at ${youtubeClipMaximum} seconds by the active domain contract. If the relevant action/evidence spans longer than ${youtubeClipMaximum}s in the source, do NOT report the full span -- pick the single strongest, most self-contained ${youtubeClipMaximum}-second-or-shorter sub-window within it that best proves the beat's point. This source video may contain several distinct usable moments; you are only choosing the one window for THIS beat, so pick tightly rather than broadly.` : ""}`;
 
   return { candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
@@ -2158,7 +2172,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   // Malformed reviewer output is a transport-class failure, not a verdict -- bounded retry with the
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
   // lib/review_schema.mjs; nothing is coerced into shape.
-  const responseJsonSchema = buildReviewResponseJsonSchema({requirements: record, candidate});
+  const responseJsonSchema = buildReviewResponseJsonSchema({requirements: record, candidate: candidate.actualReviewDuration ? {...candidate,duration:candidate.actualReviewDuration} : candidate});
   const temporalPrompt = temporalReview
     ? `${prompt}\n\nThe ordered frames were independently adjudicated by the qualified temporal contract ${temporalReview.contract || GEMINI_LIVE_TEMPORAL_CONTRACT}. Use the frames for the remaining semantic/tone/audience/editability/quality fields. Preserve the temporal action result exactly: actionVisibleFrom=${temporalReview.reduced.actionVisibleFrom}, actionVisibleUntil=${temporalReview.reduced.actionVisibleUntil}.`
     : prompt;
@@ -2275,6 +2289,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
     // substantive verdict that was otherwise complete).
     reason: parsed.reason || parsed.scorecard?.reason,
     verifiedContent: parsed.verifiedContent,
+    ...(beatVisualRole(record) === "narrative-broll" ? {contextFit: parsed.contextFit} : {}),
     mustShowEvidence: mustShowList.map((requirement, i) => ({ requirement, evidence: rawShowEvidence[i]?.evidence })),
     mustAvoidEvidence: mustAvoidList.map((exclusion, i) => ({ exclusion, verifiedAbsent: rawAvoidEvidence[i]?.verifiedAbsent, evidence: rawAvoidEvidence[i]?.evidence })),
     // Recompute from rawRights rather than trusting candidate.license -- candidates.json is a cache
@@ -2667,6 +2682,13 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
      allocationId: name,
      sourceWorkId,
     mediaType: r.candidate.mediaType || null,
+    provider: r.candidate.provider || null,
+    providerId: r.candidate.providerId || null,
+    sourceVideoId: r.candidate.provider === "youtube" ? String(r.candidate.providerId || r.candidate.videoId || String(r.candidate.id || "").replace(/^youtube:/i, "")) : null,
+    usedSeconds: r.candidate.provider === "youtube" ? Math.min(Number(YOUTUBE_POLICY.maximumClipSeconds) || 9,
+      Number(r.selection.actionVisibleUntil) > Number(r.selection.actionVisibleFrom)
+        ? Number(r.selection.actionVisibleUntil) - Number(r.selection.actionVisibleFrom)
+        : Math.max(0, Number(record.timelineEndSec) - Number(record.timelineStartSec))) : null,
     // PROVENANCE AND MEDIA IDENTITY ARE DIFFERENT THINGS. The id says where a candidate came from;
     // the hash says what it actually is. Two fixture ids in this very corpus share one set of bytes,
     // so a reuse cap counted by id let the same visual appear six times while reporting three.
@@ -3154,7 +3176,7 @@ const runLedgerReconcile = async (names) => {
     defaultReviewContract: selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256,
   });
   const schedulable = graph.filter(row => row.eligible.length);
-  const global = assignGlobally(schedulable, {reservedReuseOwners});
+  const global = assignGlobally(schedulable, {reservedReuseOwners, youtubeSourceVariety: YOUTUBE_POLICY.sourceVariety});
   const graphComplete = graph.length === orderedNames.length && graph.every(row => row.eligible.length > 0);
   const solverStatus = graphComplete ? global.status : "SEMANTIC_PASS_GRAPH_INCOMPLETE";
   const feasible = graphComplete
@@ -3267,7 +3289,7 @@ const runLedgerReconcile = async (names) => {
     // The normal reducer may preserve a deterministic provisional subset, but FINAL selections are
     // written only after the entire graph is feasible. This keeps an old/overwritten checkpoint
     // from masquerading as a complete current S15 assignment.
-    const partial = assignPartial(schedulable, {reservedReuseOwners});
+    const partial = assignPartial(schedulable, {reservedReuseOwners, youtubeSourceVariety: YOUTUBE_POLICY.sourceVariety});
     const provisional = {};
     for (const chosen of partial.selections || []) {
       const scored = scoredBeats.get(chosen.name);
@@ -3511,7 +3533,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       defaultReviewContract: selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256,
     });
     const schedulable = g.filter((b) => b.eligible.length);
-    const assignment = assignGlobally(schedulable, { reservedReuseOwners });
+    const assignment = assignGlobally(schedulable, { reservedReuseOwners, youtubeSourceVariety: YOUTUBE_POLICY.sourceVariety });
     // A BEAT WITH NOTHING ELIGIBLE IS ONLY A MEDIA GAP ONCE ITS RESERVOIR IS ACTUALLY SPENT
     // (2026-08-08). When every candidate was reviewed, "all of them failed" did mean the pool was
     // wrong. Under a budgeted frontier it no longer does: the K activated candidates can all fail
@@ -3755,7 +3777,7 @@ const persistedReviewFrontier = frontier?.status ? {
     // usable, but never put it in selectionDoc.items: that map is reserved for FINAL_SELECTED rows
     // and is the input consumed by history:apply. An unresolved beat can still displace a
     // provisional pick when the next candidate-widening pass completes the graph.
-    const partial = assignPartial(schedulable, { reservedReuseOwners });
+    const partial = assignPartial(schedulable, { reservedReuseOwners, youtubeSourceVariety: YOUTUBE_POLICY.sourceVariety });
     const selectedNames = new Set(names);
     const provisional = Object.fromEntries(partial.selections.map(chosen => {
       const scored = scoredBeats.get(chosen.name);
