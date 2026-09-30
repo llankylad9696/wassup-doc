@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { planTreatment } from "./lib/treatment_planner.mjs";
+import { planTreatment, treatmentFallbackContext, treatmentHistoryBeforeAllocation } from "./lib/treatment_planner.mjs";
 
 const registry = JSON.parse(fs.readFileSync(path.resolve("build/config/treatment_registry.json"), "utf8"));
 const enabled = registry.treatments.map(row => row.id);
@@ -50,6 +50,38 @@ const pacing = planTreatment({ intent: "numeric chart", mediaType: "image", time
 });
 assert.equal(pacing.treatmentId, "stat-callout", "a bound numeric callout remains available when the heavy chart hits its pacing cap; an unreviewed still is not promoted to the still rung");
 assert.match(pacing.treatmentLadder.find(row => row.treatmentId === "chart").reason, /pacing/);
+
+const priorAllocations = [
+  {allocationId: "prior-card", name: "prior-card-source", lane: "visual-primary", timelineStartSec: 6, treatmentId: "chart", outcome: "selected"},
+  {allocationId: "prior-card", name: "prior-card-design", lane: "visual-primary", timelineStartSec: 6,
+    assignmentResolution: "evidence-card", outcome: "documented-miss"},
+];
+const cardHistory = treatmentHistoryBeforeAllocation(priorAllocations, {allocationId: "current-number", timelineStartSec: 12});
+assert.equal(cardHistory[0].treatmentId, "evidence-card", "an evidence card assignment is carried into the next visual allocation's variety history");
+assert.equal(cardHistory.length, 1, "alternate source rows for one allocation contribute only the active assignment to variety history");
+const variedEvidence = planTreatment({intent: "numeric chart with sourced measurements", mediaType: "image",
+  claimText: "The sourced claim", evidenceRows: [{label: "A", value: 41, source: "primary record"}, {label: "B", value: 59, source: "primary record"}]}, {
+  root: process.cwd(), registry, engineWideFillPriority: true, fillFallbackOnly: true,
+  noConsecutiveSameTreatment: true, history: cardHistory,
+});
+assert.equal(variedEvidence.treatmentId, "chart", "the planner selects an eligible varied chart treatment after an evidence card");
+
+const failedVideoContext = treatmentFallbackContext({
+  intent: "sourced claim",
+  visualIntent: "Show the sourced claim with its source attribution.",
+  mediaType: "video",
+  treatmentId: "video",
+  outcome: "documented-miss",
+  candidates: [{mediaType: "video", id: "unreviewed"}],
+  evidenceRows: [{claimText: "The sourced claim", source: "Primary record"}],
+});
+assert.equal(failedVideoContext.mediaType, undefined, "a failed video rung is not treated as reviewed footage by the lower-rung planner");
+assert.deepEqual(failedVideoContext.mediaCandidates, [], "unreviewed candidates do not leak into fallback availability");
+const failedVideoFallback = planTreatment(failedVideoContext, {
+  root: process.cwd(), registry, engineWideFillPriority: true, fillFallbackOnly: true,
+  noConsecutiveSameTreatment: true, noveltyRotation: true, history: [],
+});
+assert.equal(failedVideoFallback.treatmentId, "evidence-card", "the fallback preserves a sourced claim instead of reusing its failed video rung");
 
 const denied = planTreatment({ intent: "route geography", mediaType: "image", coordinates: [[1, 2], [3, 4]], geodataBinding: { bundleFile: "x", sha256: "a".repeat(64) } }, {
   registry,

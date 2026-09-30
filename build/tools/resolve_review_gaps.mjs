@@ -23,7 +23,7 @@ import { beatVisualRole, REVIEW_FLOORS, scoreCandidate, validateSelection } from
 import { EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, createEvidenceCardSpec, evidenceCardEligibility, registerEvidenceCardSpecs } from "./lib/evidence_card.mjs";
 import {assessVisualMix, evidenceCardRoleAllowed, resolveVisualMixTargets, reviewRequirementsForBeat} from "./lib/media_role_policy.mjs";
 import {reviewedStillAssetFor} from "./lib/reviewed_still_asset.mjs";
-import {planTreatment} from "./lib/treatment_planner.mjs";
+import {planTreatment, treatmentFallbackContext, treatmentHistoryBeforeAllocation} from "./lib/treatment_planner.mjs";
 import {buildTreatmentLadderIdentityRows, treatmentLadderGapBudget} from "./lib/treatment_ladder_identity.mjs";
 import {TREATMENT_LADDER_STATUS} from "./lib/treatment_ladder_vocabulary.mjs";
 import {missShortlistIdsForAllocation, sealMissShortlistContract} from "./lib/miss_shortlist_contract.mjs";
@@ -144,7 +144,8 @@ if (!plan || !Array.isArray(plan.items) || !plan.episode || (candidatesDoc.episo
 }
 const sourceBatchHash = candidatesDoc.batchHash;
 const sourceGapSha256 = fileSha256(GAPS_FILE);
-const sourcePlanSha256 = fileSha256(PLAN_FILE);
+const sourcePlanBinding = stampPlanBinding(PLAN_FILE);
+const sourcePlanSha256 = sourcePlanBinding.planSha256;
 const sourceAttestationSha256 = TERMINAL_MODE ? fileSha256(path.resolve(ROOT, TERMINAL_ATTESTATION)) : null;
 const evidenceCardSpecs = [];
 const evidenceCardNames = new Set();
@@ -226,8 +227,6 @@ function classify(candidate, subject) {
 const resolved = [...directDesignedNames];
 const plannerDesignedNames = new Map();
 const stillUnresolved = [];
-const treatmentHistory = plan.items.filter(row => row.outcome === "designed-selected" && row.treatmentId)
-  .sort((a,b) => Number(a.timelineStartSec)-Number(b.timelineStartSec));
 for (const gap of [...reviewQualityGaps].sort((a, b) => {
   const left = Number(planByName.get(a.name)?.timelineStartSec ?? 0);
   const right = Number(planByName.get(b.name)?.timelineStartSec ?? 0);
@@ -249,24 +248,27 @@ for (const gap of [...reviewQualityGaps].sort((a, b) => {
   // Before a plain evidence card is considered, select any truthful content-matched treatment
   // whose exact data is already bound to this beat. The planner is provider-free; overlays are
   // excluded by its fill mode and all registered treatments remain visible in its decision list.
-  const plannedTreatment = planTreatment({...scriptBeat, ...authored, evidenceRows: sourceFacts, sources: sourceFacts, claimText: authored.claimText || record?.claimText,
-    assignment: {}, reviewedMediaCandidates: [], mediaCandidates: []}, {
+  const plannerBeat = treatmentFallbackContext({...scriptBeat, ...authored, evidenceRows: sourceFacts, sources: sourceFacts,
+    claimText: authored.claimText || record?.claimText});
+  const plannedTreatment = planTreatment(plannerBeat, {
     root: ROOT, registry: treatmentRegistry, engineWideFillPriority: true, fillFallbackOnly: true, noConsecutiveSameTreatment: true,
     noveltyRotation: true, maxConsecutiveHeavy: mediaReviewPolicy.visualFillPriority?.maxConsecutiveHeavy ?? 2,
-    history: treatmentHistory,
+    history: treatmentHistoryBeforeAllocation(plan.items, authored),
   });
   if (plannedTreatment.selected && !["evidence-card", "still-motion", "video", "designed-scene"].includes(plannedTreatment.treatmentId)) {
     plannerDesignedNames.set(name, plannedTreatment.selected);
-    treatmentHistory.push({...authored, name, treatmentId: plannedTreatment.treatmentId, outcome: "designed-selected"});
-    treatmentHistory.sort((a,b) => Number(a.timelineStartSec)-Number(b.timelineStartSec) || String(a.name || "").localeCompare(String(b.name || "")));
+    authored.outcome = "designed-selected";
+    authored.treatmentId = plannedTreatment.treatmentId;
     resolved.push(name);
     continue;
   }
+  const priorTreatmentHistory = treatmentHistoryBeforeAllocation(plan.items, authored);
+  const priorTreatment = priorTreatmentHistory.at(-1)?.treatmentId || null;
   const cardRoleAllowed = evidenceCardRoleAllowed(roleRequirements);
   const cardEligibility = cardRoleAllowed
     ? evidenceCardEligibility({...roleRequirements, evidenceSources: authored.evidenceSources || record?.evidenceSources})
     : {eligible: false, sources: []};
-  const cardEligible = Boolean(cardRoleAllowed && cardEligibility.eligible && authored.fallbackLadder?.includes(EVIDENCE_CARD_TIER));
+  const cardEligible = Boolean(priorTreatment !== EVIDENCE_CARD_TIER && cardRoleAllowed && cardEligibility.eligible && authored.fallbackLadder?.includes(EVIDENCE_CARD_TIER));
   if (cardEligible) {
     const primarySource = cardEligibility.sources[0];
     try {
@@ -298,6 +300,9 @@ for (const gap of [...reviewQualityGaps].sort((a, b) => {
       }).filter(Boolean);
       evidenceCardSpecs.push(spec);
       evidenceCardNames.add(name);
+      authored.outcome = "documented-miss";
+      authored.assignmentResolution = "evidence-card";
+      authored.treatmentId = EVIDENCE_CARD_TIER;
       missesDoc.items[name] = {
         status: "verified-miss",
         reason: coverage.errors.length
@@ -673,6 +678,7 @@ if (stillUnresolved.length) {
     batchHash: sourceBatchHash,
     gapSha256: sourceGapSha256,
     planSha256: sourcePlanSha256,
+    planContentSha256: sourcePlanBinding.planContentSha256,
     attestationSha256: sourceAttestationSha256,
     floors: {evidence: REVIEW_FLOORS.roles.evidence, narrativeBroll: REVIEW_FLOORS.roles["narrative-broll"]},
     visualMixAssessment,
@@ -686,12 +692,14 @@ if (stillUnresolved.length) {
 if (treatmentLadderReceiptDraft) {
   const resultingBatchHash = candidatesDoc.batchHash;
   const resultingGapSha256 = fileSha256(GAPS_FILE);
-  const resultingPlanSha256 = fileSha256(PLAN_FILE);
+  const resultingPlanBinding = stampPlanBinding(PLAN_FILE);
+  const resultingPlanSha256 = resultingPlanBinding.planSha256;
   const receipt = sealTreatmentLadderReceipt({
     ...treatmentLadderReceiptDraft,
     resultingBatchHash,
     resultingGapSha256,
     resultingPlanSha256,
+    resultingPlanContentSha256: resultingPlanBinding.planContentSha256,
   });
   if (!validateTreatmentLadderReceipt({
     receipt,
@@ -699,9 +707,11 @@ if (treatmentLadderReceiptDraft) {
     batchHash: sourceBatchHash,
     gapSha256: sourceGapSha256,
     planSha256: sourcePlanSha256,
+    planContentSha256: sourcePlanBinding.planContentSha256,
     resultingBatchHash,
     resultingGapSha256,
     resultingPlanSha256,
+    resultingPlanContentSha256: resultingPlanBinding.planContentSha256,
     attestationSha256: sourceAttestationSha256,
   })) throw new Error("current S15 treatment ladder receipt failed its source/result identity check");
   writeJson(TREATMENT_LADDER_FILE, receipt);
