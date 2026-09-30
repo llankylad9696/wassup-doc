@@ -3,14 +3,14 @@ import {buildTreatmentLadderIdentityRows, stableTreatmentLadderIdentity} from ".
 
 const rungs = ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
 const candidateDoc = {
-  episode: "EP900",
+  episode: "EP999",
   items: {
     designed: {allocationId: "allocation-designed", beatId: "beat-designed", scriptBeatId: "beat-designed", visualRole: "designed", productionClass: "designed-takeover", candidates: []},
     generated: {allocationId: "allocation-generated", beatId: "beat-generated", scriptBeatId: "beat-generated", visualRole: "narrative-broll", productionClass: "illustrative", evidenceBearing: false, actionRequirement: {mode: "contextual"}, outcome: "documented-miss", candidates: []},
     reviewed: {allocationId: "allocation-reviewed", beatId: "beat-reviewed", scriptBeatId: "beat-reviewed", visualRole: "narrative-broll", candidates: [{id: "reviewed-candidate", provider: "pexels", providerId: "reviewed-candidate", mediaType: "video", contentHash: "a".repeat(64)}]},
   },
 };
-const planDoc = {episode: "EP900", items: [
+const planDoc = {episode: "EP999", items: [
   {name: "designed", allocationId: "allocation-designed", beatId: "beat-designed", scriptBeatId: "beat-designed", lane: "visual-primary", outcome: "designed-selected", assetClass: "designed-html", treatmentId: "designed-scene", visualRole: "designed"},
   {name: "generated", allocationId: "allocation-generated", beatId: "beat-generated", scriptBeatId: "beat-generated", lane: "visual-primary", outcome: "documented-miss", mediaType: "image", visualRole: "narrative-broll"},
   {name: "generated_generated", allocationId: "allocation-generated", beatId: "beat-generated", scriptBeatId: "beat-generated", lane: "visual-primary", outcome: "generated-selected", mediaType: "image", visualRole: "narrative-broll", illustrativeOnly: true, treatmentId: "still-motion", manifest: "assets/generated/generated_image_manifest.json", manifestName: "beat-generated", file: "assets/generated/images/not-produced-until-s17.png"},

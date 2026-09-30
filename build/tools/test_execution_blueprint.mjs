@@ -346,6 +346,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_music_plan.mjs", // pure temporary-directory fixture; validates an authored plan without providers
   "build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
   "build/tools/test_autopilot_supervisor.mjs", // pure temporary-directory supervisor fixture; uses explicit readable synthetic episode IDs only
+  "build/tools/test_treatment_ladder_identity.mjs", // pure temporary-directory ladder identity fixture; uses one synthetic episode ID only
   "build/tools/test_stage_input_fingerprint.mjs", // temp-root failure-retry fixture; EP742 is synthetic and never a production default
   "build/tools/test_work_orders.mjs", // pure temporary-directory durable work-order fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_review_provider_pool.mjs", // isolated provider-bound S15 fixture; EP900 appears only in a recovery-token boundary assertion
