@@ -334,59 +334,6 @@ function historyRows(options, beat) {
   return list(options?.history ?? options?.previousBeats ?? beat?.previousBeats ?? beat?.treatmentHistory).filter(object);
 }
 
-export function treatmentHistoryBeforeAllocation(allocations = [], current = {}) {
-  const currentStart = Number(current?.timelineStartSec ?? current?.startSec ?? 0);
-  const currentId = String(current?.allocationId || current?.beatId || current?.name || "");
-  const prior = list(allocations).filter(object)
-    .filter(row => row.lane === "visual-primary")
-    .filter(row => {
-      const start = Number(row.timelineStartSec ?? row.startSec ?? 0);
-      const id = String(row.allocationId || row.beatId || row.name || "");
-      return start < currentStart || (start === currentStart && id.localeCompare(currentId) < 0);
-    })
-    .sort((a, b) => Number(a.timelineStartSec ?? a.startSec ?? 0) - Number(b.timelineStartSec ?? b.startSec ?? 0)
-      || String(a.allocationId || a.beatId || a.name || "").localeCompare(String(b.allocationId || b.beatId || b.name || "")));
-  const byAllocation = new Map();
-  for (const row of prior) {
-    const allocationId = String(row.allocationId || row.beatId || row.name || "");
-    const rows = byAllocation.get(allocationId) || [];
-    rows.push(row);
-    byAllocation.set(allocationId, rows);
-  }
-  return [...byAllocation.values()].map(rows => {
-    const active = rows.filter(row => row.assignmentResolution || ["designed-selected", "generated-selected"].includes(row.outcome));
-    const selected = active.at(-1) || rows.find(row => row.outcome === "selected")
-      || rows.find(row => row.outcome === "documented-miss") || rows[0];
-    return {...selected,
-      treatmentId: selected.assignmentResolution === "evidence-card" || selected.treatmentId === "evidence-card"
-        ? "evidence-card" : selected.treatmentId || null,
-    };
-  }).sort((a, b) => Number(a.timelineStartSec ?? a.startSec ?? 0) - Number(b.timelineStartSec ?? b.startSec ?? 0)
-    || String(a.allocationId || a.beatId || a.name || "").localeCompare(String(b.allocationId || b.beatId || b.name || "")));
-}
-
-/**
- * Build a fallback-only view of a beat after its selected media missed review.  The source
- * plan's mediaType and treatment fields describe the failed rung; carrying them into the next
- * rung can make an unreviewed video look like an assigned video treatment.
- */
-export function treatmentFallbackContext(beat = {}) {
-  const fallback = {
-    ...beat,
-    assignment: {},
-    assignedMedia: {},
-    reviewedAssignment: {},
-    reviewedMediaCandidates: [],
-    mediaCandidates: [],
-    candidates: [],
-  };
-  for (const key of [
-    "mediaType", "assetClass", "mediaClass", "treatmentId", "treatmentParams", "rung", "tier", "outcome",
-    "candidateId", "candidateSha256", "selectedCandidateId", "selectionState", "assignmentResolution",
-  ]) delete fallback[key];
-  return fallback;
-}
-
 function pacingBlocked(id, options, beat, adaptiveContract = null) {
   const pacing = pacingFor(options?.strategy, options?.look, adaptiveContract, beat, options);
   const history = historyRows(options, beat);

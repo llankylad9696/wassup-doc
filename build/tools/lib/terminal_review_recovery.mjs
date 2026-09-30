@@ -86,8 +86,8 @@ export function sealTreatmentLadderReceipt(receipt = {}) {
 }
 
 export function validateTreatmentLadderReceipt({
-  receipt, episode, batchHash, gapSha256, planSha256, planContentSha256,
-  resultingBatchHash, resultingGapSha256, resultingPlanSha256, resultingPlanContentSha256, attestationSha256,
+  receipt, episode, batchHash, gapSha256, planSha256,
+  resultingBatchHash, resultingGapSha256, resultingPlanSha256, attestationSha256,
 } = {}) {
   if (!receipt || receipt.schemaVersion !== 1 || receipt.kind !== "s15-treatment-ladder" ||
       String(receipt.episode || "").toUpperCase() !== String(episode || "").toUpperCase() ||
@@ -96,8 +96,6 @@ export function validateTreatmentLadderReceipt({
   if (resultingBatchHash !== undefined && receipt.resultingBatchHash !== resultingBatchHash) return false;
   if (resultingGapSha256 !== undefined && receipt.resultingGapSha256 !== resultingGapSha256) return false;
   if (resultingPlanSha256 !== undefined && receipt.resultingPlanSha256 !== resultingPlanSha256) return false;
-  if (planContentSha256 !== undefined && receipt.planContentSha256 !== planContentSha256) return false;
-  if (resultingPlanContentSha256 !== undefined && receipt.resultingPlanContentSha256 !== resultingPlanContentSha256) return false;
   if (attestationSha256 !== undefined && receipt.attestationSha256 !== attestationSha256) return false;
   const allowedRungs = ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
   if (JSON.stringify(receipt.rungs) !== JSON.stringify(allowedRungs)) return false;

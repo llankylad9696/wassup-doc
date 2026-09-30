@@ -6,7 +6,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createDesignedSceneTerminal, illustrativeResidualEligibility, reviewedTreatmentRung, sealTreatmentLadderReceipt, terminalPartialRecoveryEligibility, validateTerminalReviewAttestation, validateTreatmentLadderReceipt } from "./lib/terminal_review_recovery.mjs";
-import { planBindingValid, stampPlanBinding } from "./lib/plan_binding.mjs";
 import { attemptCoverageErrors, passReviewsForCoverage, validateExhaustionAttestation } from "./lib/sourcing_policy.mjs";
 
 const proof = {exhausted: true, cycleCount: 2, maxEpisodeWideningCycles: 2};
@@ -129,30 +128,6 @@ const write = (relative, value) => {
   fs.mkdirSync(path.dirname(file), {recursive: true});
   fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`);
 };
-const planPath = path.join(root, "build/media_plan.json");
-const sourcePlan = {episode: fixtureEpisode, durationSec: 20, items: [{name: "visual", timelineStartSec: 0, timelineEndSec: 5,
-  narrativeContext: "At 0-5 seconds show the sourced vessel", mustShow: ["the sourced vessel"]}]};
-write("build/media_plan.json", sourcePlan);
-const sourcePlanBinding = stampPlanBinding(planPath);
-const timingOnlyPlan = {...sourcePlan, items: [{...sourcePlan.items[0], timelineStartSec: 2, timelineEndSec: 7,
-  narrativeContext: "At 2-7 seconds show the sourced vessel"}]};
-write("build/media_plan.json", timingOnlyPlan);
-assert.equal(planBindingValid(sourcePlanBinding, planPath), true, "a candidate batch remains bound after a timing-only plan edit");
-const semanticPlanChange = {...timingOnlyPlan, items: [{...timingOnlyPlan.items[0], mustShow: ["a different subject"]}]};
-write("build/media_plan.json", semanticPlanChange);
-assert.equal(planBindingValid(sourcePlanBinding, planPath), false, "a sourcing-relevant plan edit invalidates the previous batch binding");
-write("build/media_plan.json", timingOnlyPlan);
-const timingBoundReceipt = sealTreatmentLadderReceipt({...outputBoundReceipt,
-  planSha256: sourcePlanBinding.planSha256, planContentSha256: sourcePlanBinding.planContentSha256,
-  resultingPlanSha256: sourcePlanBinding.planSha256, resultingPlanContentSha256: sourcePlanBinding.planContentSha256});
-assert.equal(planBindingValid({planSha256: timingBoundReceipt.resultingPlanSha256,
-  planContentSha256: timingBoundReceipt.resultingPlanContentSha256}, planPath), true,
-"the S15 result receipt accepts the same content-preserving timing edit");
-assert.equal(validateTreatmentLadderReceipt({receipt: timingBoundReceipt, episode: fixtureEpisode,
-  batchHash: "batch", gapSha256: "gap", planSha256: sourcePlanBinding.planSha256,
-  planContentSha256: sourcePlanBinding.planContentSha256, resultingPlanSha256: sourcePlanBinding.planSha256,
-  resultingPlanContentSha256: sourcePlanBinding.planContentSha256}), true,
-"the sealed treatment receipt carries both source and resulting semantic plan identities");
 const terminalAttestation = {
   schemaVersion: 1, kind: "terminal-review-quality", episode: fixtureEpisode, batchHash: "pre-ladder-batch", gapSha256: "pre-ladder-gap",
   generatedAt: "2026-09-29T15:00:00.000Z", gaps: [{name: "gap"}], proof: {

@@ -11,13 +11,8 @@ import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, evidenceCardEligibility, evidenceCardManifestEntry, validateEvidenceCardSpec} from "./lib/evidence_card.mjs";
 import {isModel3dFormat} from "./lib/model3d_asset_class.mjs";
 import {prepareImageTreatmentEvidence} from "./lib/image_treatment.mjs";
-<<<<<<< ours
 import {planTreatment} from "./lib/treatment_planner.mjs";
 import {chooseVisualFill, validateVisualFillPriority} from "./lib/visual_fill_priority.mjs";
-=======
-import {planTreatment, treatmentFallbackContext} from "./lib/treatment_planner.mjs";
-import {chooseVisualFill, validateVisualFillPriority, loadVisualFillPolicy} from "./lib/visual_fill_priority.mjs";
->>>>>>> theirs
 import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>flagValue(args,flag);
 verifyGateIntegrity("media_census.mjs");
@@ -28,39 +23,6 @@ const GENERATED_POLICY=path.join(ROOT,"build","config","generated_image_profile.
 const GENERATED_ATTESTATION=path.join(ROOT,"assets","generated","_review","generated_review_attestation.json");
 const read=readSharedJson,sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),hash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const substantive=(value,min)=>typeof value==="string"&&value.trim().length>=min,inside=file=>{const p=path.resolve(ROOT,file);if(p===ROOT||!p.startsWith(`${ROOT}${path.sep}`))throw new Error(`unsafe path outside project: ${file}`);return p;};
-<<<<<<< ours
-=======
-if(process.env.W181_SHADOW_ONLY==="1"){
-  const markerFile=path.join(ROOT,".shadow-channel.json"),rootText=path.resolve(ROOT).replaceAll("\\","/");
-  if(!fs.existsSync(markerFile)||!/\/\.tmp\/shadow\//i.test(`${rootText}/`))throw new Error("W181 shadow S18 requires a copied-channel marker under .tmp/shadow");
-  const marker=read(markerFile),plan=read(PLAN),history=read(HISTORY),attestation=read(ATTESTATION),receipt=read(path.join(REVIEW,"treatment_ladder_receipt.json"));
-  const generatedManifest=read(path.join(ROOT,"assets/generated/generated_image_manifest.json")),generatedAttestation=read(GENERATED_ATTESTATION);
-  if(marker.kind!=="copied-channel-state"||marker.mediaBytesCopied!==false||marker.orderId!=="W181-S16-S18-FINISH"||String(marker.episode||"").toUpperCase()!==String(plan.episode||"").toUpperCase())throw new Error("W181 shadow S18 marker does not authorize this copied episode");
-  if(history.shadowOnly?.orderId!==marker.orderId||history.shadowOnly.mediaBytesWritten!==false||!Array.isArray(history.visualAssignments)||attestation.shadowOnly!==true||attestation.orderId!==marker.orderId)throw new Error("W181 shadow S18 requires current S15/S16 shadow evidence");
-  if(generatedManifest.shadowOnly?.orderId!==marker.orderId||generatedManifest.shadowOnly?.mediaBytesWritten!==false||generatedAttestation.shadowOnly!==true||generatedAttestation.orderId!==marker.orderId)throw new Error("W181 shadow S18 requires provider-free S17 residual stubs");
-  const ids=[...new Set((plan.items||[]).filter(row=>row.lane==="visual-primary").map(row=>String(row.allocationId||"")).filter(Boolean))].sort();
-  const assignments=history.visualAssignments,assigned=assignments.map(row=>String(row.allocationId||"")).sort();
-  if(ids.length!==assigned.length||JSON.stringify(ids)!==JSON.stringify(assigned)||assignments.some(row=>row.status!=="resolved"||!row.selectedRung||!row.outcome))throw new Error("W181 shadow S18 refuses missing or nonterminal ladder assignments");
-  const generatedIds=new Set((generatedManifest.assets||[]).map(row=>String(row.allocationId||"")));
-  const expectedGenerated=new Set(assignments.filter(row=>row.outcome==="generated-residual").map(row=>String(row.allocationId)));
-  if(expectedGenerated.size!==generatedIds.size||[...expectedGenerated].some(id=>!generatedIds.has(id)))throw new Error("W181 shadow S18 generated residuals differ from the applied S16 plan");
-  const planAllocation=new Map();
-  for(const item of plan.items||[])if(item.lane==="visual-primary"&&!planAllocation.has(String(item.allocationId)))planAllocation.set(String(item.allocationId),item);
-  const fillRows=assignments.map(row=>{const item=planAllocation.get(String(row.allocationId))||{};return {allocationId:row.allocationId,beatId:row.beatId||item.beatId,lane:"visual-primary",timelineStartSec:Number(item.timelineStartSec),selectedMediaType:row.outcome==="reviewed-footage"?"video":row.outcome==="still-motion"?"image":row.outcome==="generated-residual"?"generated":"designed",outcome:row.outcome==="generated-residual"?"generated-selected":row.outcome==="designed-registry"?"designed-selected":row.outcome,fillRung:row.fillRung,treatmentId:row.treatmentId,heavy:row.heavy===true};});
-  const visualFillPriority=validateVisualFillPriority({allocations:fillRows,policy:loadVisualFillPolicy(ROOT),profile:{channelId:plan.channelId,formatId:plan.formatId||plan.format}});
-  if(visualFillPriority.violations.length)throw new Error(`W181 shadow S18 visual fill contract refused: ${visualFillPriority.violations.join("; ")}`);
-  const rungMix={reviewedFootage:0,stillMotion:0,designedRegistry:0,generatedResidual:0};
-  for(const row of assignments){if(row.outcome==="reviewed-footage")rungMix.reviewedFootage++;else if(row.outcome==="still-motion")rungMix.stillMotion++;else if(row.outcome==="designed-registry")rungMix.designedRegistry++;else if(row.outcome==="generated-residual")rungMix.generatedResidual++;else throw new Error(`unsupported W181 shadow rung ${row.outcome}`);}
-  const movingFootageShare=assignments.length?rungMix.reviewedFootage/assignments.length:0;
-  const doc={schemaVersion:3,episode:plan.episode,durationSec:Number(plan.durationSec),status:"ready",allocations:fillRows.map(row=>({...row,status:"ready"})),visualFillPriority,
-    treatmentLadder:{receiptSha256:receipt.receiptSha256,rungMix,movingFootageShare,mixWarnings:receipt.visualMixAssessment?.warnings||[],visualAssignments:assignments},
-    shadowOnly:true,orderId:marker.orderId,providerCalls:0,mediaBytesWritten:false,generatedAt:new Date().toISOString()};
-  doc.censusHash=hash({...doc,generatedAt:undefined,censusHash:undefined});
-  fs.mkdirSync(path.dirname(OUT),{recursive:true});fs.writeFileSync(OUT,`${JSON.stringify(doc,null,2)}\n`);
-  const treatmentEvidenceFile=path.join(ROOT,"build/storyboard/image_treatment_evidence.json");fs.mkdirSync(path.dirname(treatmentEvidenceFile),{recursive:true});fs.writeFileSync(treatmentEvidenceFile,`${JSON.stringify({schemaVersion:1,episode:plan.episode,assets:[],itemCount:0,eligibleCount:0,shadowOnly:true,orderId:marker.orderId},null,2)}\n`);
-  console.log(`W181 SHADOW S18 CENSUS PASS: ${assignments.length}/${ids.length} terminal assignments; moving-footage ${(movingFootageShare*100).toFixed(1)}%; mix warnings=${visualFillPriority.warnings.length}`);process.exit(0);
-}
->>>>>>> theirs
 if(!fs.existsSync(PLAN))throw new Error("MEDIA CENSUS BLOCKED: schema-v3 build/media_plan.json is required");
 for(const file of [PREFLIGHT,REGISTRY,CONTRACTS,DOCS_AUDIT,GENERATED_POLICY])if(!fs.existsSync(file))throw new Error(`MEDIA CENSUS BLOCKED: ${path.relative(ROOT,file)} missing`);
 const plan=read(PLAN),registry=read(REGISTRY),generatedPolicy=read(GENERATED_POLICY),preflight=read(PREFLIGHT);
@@ -226,8 +188,7 @@ for(const allocation of allocations.slice().sort((a,b)=>a.timelineStartSec-b.tim
       return candidate?[{mediaType:candidate.mediaType,reviewed:true,eligible:true,candidateId:candidate.id}]:[];
     });
   });
-  const fallbackBeat=treatmentFallbackContext({...scriptBeat,...terminal});
-  const proposed=planTreatment({...fallbackBeat,reviewedMediaCandidates:reviewedMedia,mediaCandidates:reviewedMedia},{root:ROOT,registry:treatmentRegistry,catalogIndex,catalogBindings:terminal?.catalogBindings||{},engineWideFillPriority:true,fillFallbackOnly:true,noConsecutiveSameTreatment:true,noveltyRotation:true,history:plannerHistory});
+  const proposed=planTreatment({...scriptBeat,...terminal,assignment:{},reviewedMediaCandidates:reviewedMedia,mediaCandidates:reviewedMedia},{root:ROOT,registry:treatmentRegistry,catalogIndex,catalogBindings:terminal?.catalogBindings||{},engineWideFillPriority:true,fillFallbackOnly:true,noConsecutiveSameTreatment:true,noveltyRotation:true,history:plannerHistory});
   const plannedTreatment=proposed.eligibleLadder.find(row=>row.treatmentId===proposed.treatmentId&&!['evidence-card','still-motion','video','designed-scene'].includes(row.treatmentId));
   const plannedFill=plannedTreatment?chooseVisualFill([{...plannedTreatment,outcome:"designed-selected",mediaType:"designed"}],{history:plannerHistory,maxConsecutiveHeavy:mediaReviewPolicy.visualFillPriority?.maxConsecutiveHeavy}):null;
   alternativesByAllocation[allocation.allocationId]=[...reviewedMedia,...(plannedFill?[{treatmentId:plannedFill.treatmentId,outcome:"designed-selected",selectedMediaType:"designed",heavy:plannedFill.heavy===true,reviewed:true,eligible:true,contentMatchScore:plannedFill.contentMatchScore||1}]:[])];

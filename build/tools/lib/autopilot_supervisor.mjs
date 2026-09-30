@@ -1052,11 +1052,6 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
       ? Math.max(0, Number(alreadyRecovered?.coverageRecovery?.attempts || 0))
       : 0;
     const coverageGaps = gaps.filter(gap => gap.classification?.kind === "provider-coverage-incomplete");
-    const reviewFrontier = gapsDoc.reviewFrontier;
-    const reviewFrontierBoundsExhausted = reviewFrontier?.schemaVersion === 1 &&
-      reviewFrontier.batchHash === gapsDoc.batchHash &&
-      reviewFrontier.status === "REVIEW_FRONTIER_BOUNDS_EXHAUSTED" &&
-      typeof reviewFrontier.runId === "string" && reviewFrontier.runId.trim().length > 0;
     const coverageRecoveryAvailable = coverageGaps.length > 0 && priorCoverageRecoveryAttempts < maxIncompleteCoverageRecoveryCycles;
     const coverageRecoveryExhausted = coverageGaps.length > 0 && maxIncompleteCoverageRecoveryCycles > 0 && priorCoverageRecoveryAttempts >= maxIncompleteCoverageRecoveryCycles;
     if (!gaps.length || (alreadyRecovered?.batchHash === gapsDoc.batchHash && alreadyRecovered?.exhausted !== true && Array.isArray(alreadyRecovered.completedStageIds) && alreadyRecovered.completedStageIds.length >= meta.stageIds.length && !coverageRecoveryAvailable && !coverageRecoveryExhausted)) return null;
@@ -1131,35 +1126,6 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
           maxAttempts: maxIncompleteCoverageRecoveryCycles,
           completedAt: alreadyRecovered?.coverageRecovery?.completedAt || null,
           gaps: coverageGaps.map(gap => gap.name),
-        },
-      };
-    }
-    if (reviewFrontierBoundsExhausted) {
-      return {
-        exhausted: true,
-        gapFile,
-        gapSha256,
-        batchHash: gapsDoc.batchHash,
-        ...poolRecoveryBinding,
-        gaps,
-        stageIds: [...meta.stageIds],
-        cycleCount: priorCycleCount,
-        maxEpisodeWideningCycles,
-        minResolvedGapsPerPass,
-        maxLowYieldRecoveryPasses,
-        maxIncompleteCoverageRecoveryCycles,
-        gapCount: gaps.length,
-        previousYield: observedYield,
-        reviewYield,
-        noYieldCycles,
-        lowYieldStop: null,
-        exhaustion: {
-          reason: "review-frontier-bounds-exhausted",
-          frontierStatus: reviewFrontier.status,
-          runId: reviewFrontier.runId,
-          bound: reviewFrontier.bound || null,
-          rounds: Number(reviewFrontier.rounds) || 0,
-          judgments: Number(reviewFrontier.judgments) || 0,
         },
       };
     }
