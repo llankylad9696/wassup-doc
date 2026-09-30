@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import {TREATMENT_LADDER_VISUAL_CLASS} from "./treatment_ladder_vocabulary.mjs";
 
 const clean = value => String(value ?? "").trim();
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -31,11 +32,11 @@ export function classifyVisualFill(row = {}) {
   const outcome = clean(row.outcome).toLowerCase();
   const treatmentId = clean(row.treatmentId || row.assignment?.treatmentId);
   if (tier === "evidence-card" || row.assignmentResolution === "evidence-card" || row.visualClass === "evidence-card") return "evidence-card";
-  if (outcome === "generated-selected" || row.visualClass === "generated") return "generated-illustration";
-  if (["video", "footage"].includes(tier) || row.actualMedia?.kind === "video" || row.visualClass === "footage") return "real-footage";
-  if (treatmentId && !isAtmosphereLayer(treatmentId) && (outcome === "designed-selected" || row.visualClass === "designed" || row.visualClass === "photo-backed-design")) return "catalog-treatment";
-  if (["image", "still", "photo", "document"].includes(tier) || row.visualClass === "still-motion" || row.visualClass === "photo-backed-design") return "reviewed-still";
-  if (outcome === "designed-selected" || row.visualClass === "designed") return "catalog-treatment";
+  if (outcome === "generated-selected" || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.GENERATED) return "generated-illustration";
+  if (["video", "footage"].includes(tier) || row.actualMedia?.kind === "video" || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.FOOTAGE) return "real-footage";
+  if (treatmentId && !isAtmosphereLayer(treatmentId) && (outcome === "designed-selected" || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.DESIGNED || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.PHOTO_BACKED_DESIGN)) return "catalog-treatment";
+  if (["image", "still", "photo", "document"].includes(tier) || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.STILL_MOTION || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.PHOTO_BACKED_DESIGN) return "reviewed-still";
+  if (outcome === "designed-selected" || row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.DESIGNED) return "catalog-treatment";
   if (FILL_RANK.has(declared)) return declared;
   return "catalog-treatment";
 }

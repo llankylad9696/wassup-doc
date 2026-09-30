@@ -3,6 +3,7 @@ import {beatVisualRole, REVIEW_FLOORS, scoreCandidate, validateSelection} from "
 import {evidenceCardEligibility} from "./evidence_card.mjs";
 import {reviewRequirementsForBeat, evidenceCardRoleAllowed} from "./media_role_policy.mjs";
 import {illustrativeResidualEligibility, reviewedTreatmentRung} from "./terminal_review_recovery.mjs";
+import {TREATMENT_LADDER_STATUS, TREATMENT_LADDER_VISUAL_CLASS} from "./treatment_ladder_vocabulary.mjs";
 
 const stable = value => {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
@@ -12,6 +13,23 @@ const stable = value => {
 const sha256 = value => crypto.createHash("sha256").update(typeof value === "string" ? value : stable(value)).digest("hex");
 const text = value => String(value ?? "").trim();
 const enabledTreatment = (ids, id) => ids.has(text(id));
+
+export function treatmentLadderGapBudget({reviewQualityGaps = [], outcomes = [], directDesignedNames = new Set(), maxAutoResolve = 500} = {}) {
+  const queuedNames = new Set((Array.isArray(outcomes) ? outcomes : [])
+    .filter(row => row?.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW)
+    .map(row => text(row?.name)).filter(Boolean));
+  const designedNames = directDesignedNames instanceof Set ? directDesignedNames : new Set(directDesignedNames || []);
+  let queuedCount = 0, directDesignedCount = 0;
+  const actionable = (Array.isArray(reviewQualityGaps) ? reviewQualityGaps : []).filter(gap => {
+    const name = text(gap?.name);
+    if (queuedNames.has(name)) { queuedCount += 1; return false; }
+    if (designedNames.has(name)) { directDesignedCount += 1; return false; }
+    return true;
+  });
+  const ceiling = Number(maxAutoResolve);
+  return {actionableCount: actionable.length, queuedCount, directDesignedCount,
+    exceeded: !Number.isFinite(ceiling) || ceiling < 0 || actionable.length > ceiling};
+}
 
 function planAssignment(row) {
   if (!row) return null;
@@ -153,15 +171,15 @@ export function buildTreatmentLadderIdentityRows({
       stillTreatmentId,
     });
     const status = passedRung
-      ? selectionState === "PROVISIONALLY_SELECTED" && !terminalAssignment && !directDesignedEligible ? "provisional" : "resolved"
-      : "held-at-role-floor";
+      ? selectionState === "PROVISIONALLY_SELECTED" && !terminalAssignment && !directDesignedEligible ? TREATMENT_LADDER_STATUS.PROVISIONAL : TREATMENT_LADDER_STATUS.RESOLVED
+      : TREATMENT_LADDER_STATUS.HELD_AT_ROLE_FLOOR;
     const visualBase = directDesigned?.visualBaseAsset || evidenceCard?.visualBaseAsset || null;
-    const visualClass = generatedEligible ? "generated"
-      : visualBase ? "photo-backed-design"
-        : directDesignedEligible || evidenceCardEligible ? "designed"
-          : selectionValid && mediaType === "video" ? "footage"
-            : selectionValid && ["image", "document"].includes(mediaType) ? "still-motion"
-              : "blocked";
+    const visualClass = generatedEligible ? TREATMENT_LADDER_VISUAL_CLASS.GENERATED
+      : visualBase ? TREATMENT_LADDER_VISUAL_CLASS.PHOTO_BACKED_DESIGN
+        : directDesignedEligible || evidenceCardEligible ? TREATMENT_LADDER_VISUAL_CLASS.DESIGNED
+          : selectionValid && mediaType === "video" ? TREATMENT_LADDER_VISUAL_CLASS.FOOTAGE
+            : selectionValid && ["image", "document"].includes(mediaType) ? TREATMENT_LADDER_VISUAL_CLASS.STILL_MOTION
+              : TREATMENT_LADDER_VISUAL_CLASS.BLOCKED;
 
     const ladderRows = rungs.map((rung, index) => {
       if (role === "designed" && index < 3) return {name: rung, status: "not-applicable", reason: "storyboard treatment role routes directly to the registered design"};
@@ -212,11 +230,11 @@ export function buildTreatmentLadderIdentityRows({
   }
 
   const currentMovingFootageShare = outcomes.length
-    ? outcomes.filter(row => row.visualClass === "footage").length / outcomes.length
+    ? outcomes.filter(row => row.visualClass === TREATMENT_LADDER_VISUAL_CLASS.FOOTAGE).length / outcomes.length
     : 0;
   if (currentMovingFootageShare < Number(movingFootageTarget)) {
     for (const outcome of outcomes) {
-      if (outcome.role !== "narrative-broll" || outcome.visualClass === "footage") continue;
+      if (outcome.role !== "narrative-broll" || outcome.visualClass === TREATMENT_LADDER_VISUAL_CLASS.FOOTAGE) continue;
       const record = candidateRows.get(outcome.allocationId)?.find(row => row.name === outcome.name)?.record;
       if (!record) continue;
       const verdicts = Array.isArray(selectionDoc.candidateVerdicts?.[outcome.name]) ? selectionDoc.candidateVerdicts[outcome.name] : [];
@@ -246,15 +264,15 @@ export function buildTreatmentLadderIdentityRows({
         selectedCandidateSha256: outcome.identity.selectedCandidateSha256,
         rungEvidence: outcome.identity.rungEvidence,
       };
-      outcome.status = "queued-for-review";
-      outcome.visualClass = "queued-for-review";
+      outcome.status = TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW;
+      outcome.visualClass = TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_REVIEW;
       delete outcome.selectedRung;
       outcome.reason = "moving-footage share is below target; exact topic-pool clips must be reviewed before a lower rung is accepted";
       outcome.queueType = "topic-pool";
       outcome.pendingReviewPairs = pendingTopicPoolPairs;
       outcome.rungs = outcome.rungs.map(rung => {
         const position = rungs.indexOf(rung.name);
-        if (rung.name === "narrative-broll") return {...rung, status: "queued-for-review", pendingReviewPairs: pendingTopicPoolPairs};
+        if (rung.name === "narrative-broll") return {...rung, status: TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW, pendingReviewPairs: pendingTopicPoolPairs};
         if (rung.status === "selected") return {...rung, status: "blocked-by-pending-review"};
         if (position > rungs.indexOf("narrative-broll") && rung.status !== "not-needed")
           return {...rung, status: "blocked-by-pending-review"};
@@ -279,7 +297,7 @@ export function buildTreatmentLadderIdentityRows({
     ? selectionDoc.assignmentState?.ledgerReconciliation?.deferredPairs || []
     : [];
   for (const outcome of outcomes) {
-    if (outcome.status !== "held-at-role-floor") continue;
+    if (outcome.status !== TREATMENT_LADDER_STATUS.HELD_AT_ROLE_FLOOR) continue;
     const record = candidateRows.get(outcome.allocationId)?.find(row => row.name === outcome.name)?.record;
     if (!record) continue;
     const verdicts = Array.isArray(selectionDoc.candidateVerdicts?.[outcome.name]) ? selectionDoc.candidateVerdicts[outcome.name] : [];
@@ -300,14 +318,14 @@ export function buildTreatmentLadderIdentityRows({
     const queueRungName = outcome.role === "narrative-broll" ? "narrative-broll" : "bounded-widening";
     const priorEvidence = {selectionState: outcome.identity.selectionState, selectedCandidateId: outcome.identity.selectedCandidateId,
       selectedCandidateSha256: outcome.identity.selectedCandidateSha256, rungEvidence: outcome.identity.rungEvidence};
-    outcome.status = "queued-for-review";
-    outcome.visualClass = "queued-for-review";
+    outcome.status = TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW;
+    outcome.visualClass = TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_REVIEW;
     delete outcome.selectedRung;
     outcome.reason = "current S15 ledger contains exact deferred candidate pairs; resume those reviews before accepting another rung";
     outcome.queueType = "ledger-deferred";
     outcome.pendingReviewPairs = pendingReviewPairs;
     outcome.rungs = outcome.rungs.map(rung => rung.name === queueRungName
-      ? {...rung, status: "queued-for-review", pendingReviewPairs}
+      ? {...rung, status: TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW, pendingReviewPairs}
       : rung.status === "selected" || (rungs.indexOf(rung.name) > rungs.indexOf(queueRungName) && rung.status !== "not-needed")
         ? {...rung, status: "blocked-by-pending-review"}
         : rung);
@@ -317,7 +335,7 @@ export function buildTreatmentLadderIdentityRows({
     }};
   }
   for (const outcome of outcomes) {
-    if (outcome.status !== "held-at-role-floor") continue;
+    if (outcome.status !== TREATMENT_LADDER_STATUS.HELD_AT_ROLE_FLOOR) continue;
     const record = candidateRows.get(outcome.allocationId)?.find(row => row.name === outcome.name)?.record;
     const illustrative = illustrativeResidualEligibility({
       visualRole: outcome.role,
@@ -325,15 +343,15 @@ export function buildTreatmentLadderIdentityRows({
       actionRequirement: record?.actionRequirement,
     }).eligible;
     if (outcome.role === "narrative-broll" && illustrative) {
-      outcome.status = "queued-for-terminal-review";
-      outcome.visualClass = "queued-for-terminal-review";
+      outcome.status = TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW;
+      outcome.visualClass = TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_TERMINAL_REVIEW;
       outcome.reason = "narrative residual awaits supervisor proof before the generated-illustration rung";
       outcome.rungs = outcome.rungs.map(rung => rung.name === "generated-illustrative-last"
         ? {...rung, status: "awaiting-terminal-proof"}
         : rung);
     } else {
-      outcome.status = "blocked-by-role-floor";
-      outcome.visualClass = "blocked";
+      outcome.status = TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR;
+      outcome.visualClass = TREATMENT_LADDER_VISUAL_CLASS.BLOCKED;
       outcome.reason = outcome.role === "evidence"
         ? "strict source evidence is still required; synthetic substitution is forbidden"
         : "no truthful source or registered treatment cleared its role floor";

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {assessCandidateRelevance} from "./provider_clients.mjs";
 import {candidateIdentitySha256} from "./candidate_identity.mjs";
+import {TREATMENT_LADDER_VISUAL_CLASS} from "./treatment_ladder_vocabulary.mjs";
 import crypto from "node:crypto";
 
 const DESIGN_INTENT = /\b(?:motion graphic|animate\w*|designed (?:scene|card|treatment)|stat(?:istic)? callout|number callout|comparison(?: graphic| panel| split)?|split screen|side[- ]by[- ]side|before[- ]and[- ]after|cross[- ]section|timeline|elevation ruler|waterline ruler|diagram|chart|graph|data card|infographic|map and section|map (?:route|locator|choropleth)|trace (?:the )?(?:route|sections?))\b/i;
@@ -307,14 +308,14 @@ export function assessVisualMix(rows = [], targets = {}) {
   const counts = {footage: 0, stillMotion: 0, designed: 0, designedTreatment: 0, generated: 0, held: 0, queuedForReview: 0, queuedForTerminalReview: 0, blocked: 0, photoBackedDesign: 0};
   for (const row of rows) {
     const visualClass = row.visualClass;
-    if (visualClass === "footage") counts.footage += 1;
-    else if (visualClass === "still-motion") counts.stillMotion += 1;
-    else if (visualClass === "photo-backed-design") { counts.stillMotion += 1; counts.photoBackedDesign += 1; counts.designedTreatment += 1; }
-    else if (visualClass === "generated") counts.generated += 1;
-    else if (visualClass === "held") counts.held += 1;
-    else if (visualClass === "queued-for-review") counts.queuedForReview += 1;
-    else if (visualClass === "queued-for-terminal-review") counts.queuedForTerminalReview += 1;
-    else if (visualClass === "blocked") counts.blocked += 1;
+    if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.FOOTAGE) counts.footage += 1;
+    else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.STILL_MOTION) counts.stillMotion += 1;
+    else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.PHOTO_BACKED_DESIGN) { counts.stillMotion += 1; counts.photoBackedDesign += 1; counts.designedTreatment += 1; }
+    else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.GENERATED) counts.generated += 1;
+    else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.HELD) counts.held += 1;
+    else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_REVIEW) counts.queuedForReview += 1;
+    else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_TERMINAL_REVIEW) counts.queuedForTerminalReview += 1;
+    else if (visualClass === TREATMENT_LADDER_VISUAL_CLASS.BLOCKED) counts.blocked += 1;
     else { counts.designed += 1; counts.designedTreatment += 1; }
   }
   const total = rows.length;

@@ -162,6 +162,25 @@ function runPackage(script, extraArgs = []) {
   return {ok: success, code, stdout, stderr};
 }
 
+function treatmentLadderRefusalCounts(result) {
+  const lines = `${result?.stdout || ""}\n${result?.stderr || ""}`.split(/\r?\n/);
+  const count = pattern => lines.filter(line => pattern.test(line)).length;
+  const statusMismatches = {};
+  for (const line of lines) {
+    const match = line.match(/ladder status ([^ ]+) differs from its current selection state/i);
+    if (match) statusMismatches[match[1]] = (statusMismatches[match[1]] || 0) + 1;
+  }
+  return {
+    allocationIdentity: count(/ladder allocation does not identify the current candidate row identity or its rung evidence/i),
+    rungEvidence: count(/recorded rung evidence differs from the current allocation ladder/i),
+    statusMismatches,
+    visualHeld: count(/visual class held does not match the verified held treatment/i),
+    visualPhotoBackedDesign: count(/visual class photo-backed-design does not match the verified designed-registry treatment/i),
+    visualStillMotion: count(/visual class still-motion does not match the verified held treatment/i),
+    narrativeBrollRung: count(/recorded narrative-broll rung differs from current reviewed or planned registry evidence/i),
+  };
+}
+
 function shadowCandidateTreeHash(root) {
   const baseHash = computeEngineTreeHash(root, "HEAD").hash;
   const tracked = spawnSync("git", ["diff", "--name-only", "-z", "HEAD"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
@@ -202,11 +221,19 @@ if (mappedArtifacts.preloadFile) {
 }
 writeTranscript(`shadow review artifacts: exact read-only mappings=${mappedArtifacts.mapped}; unavailable=${mappedArtifacts.missing}; no bytes copied or linked`);
 
+const receiptFile = path.join(shadowRoot, "assets/history/_review/treatment_ladder_receipt.json");
+const startingReceipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
+const startingCandidates = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
+writeTranscript(`starting copied receipt identity ${JSON.stringify({receiptSha256: startingReceipt.receiptSha256 || null, generatedAt: startingReceipt.generatedAt || null, batchHash: startingReceipt.batchHash || null, currentCandidateBatchHash: startingCandidates.batchHash || null})}`);
+const initialHistoryReview = runPackage("history:review");
+const initialRefusalCounts = treatmentLadderRefusalCounts(initialHistoryReview);
+writeTranscript(`initial current-receipt history:review ${JSON.stringify({status: initialHistoryReview.ok ? "PASS" : "REFUSED", refusalCounts: initialRefusalCounts})}`);
+
 const runShortlist = runPackage("media:shortlist", ["--no-embedding"]);
 if (!runShortlist.ok) throw new Error("provider-free S13 shortlist refresh failed; see copied shadow transcript");
 const runReview = runPackage("media:review:llm", ["--all", "--episode", episode, "--ledger-reconcile"]);
 if (!runReview.ok) throw new Error("provider-free S15 ledger draft failed; see copied shadow transcript");
-const runOrdinaryResolve = runPackage("media:review:resolve-gaps");
+const runOrdinaryResolve = runPackage("media:review:resolve-gaps", ["--max", "5"]);
 if (!runOrdinaryResolve.ok) throw new Error("ordinary S15 resolve-gaps step failed; see copied shadow transcript");
 
 let historyReview = runPackage("history:review");
@@ -248,7 +275,6 @@ if (!historyReview.ok) {
   if (terminalRun) historyReview = runPackage("history:review");
 }
 
-const receiptFile = path.join(shadowRoot, "assets/history/_review/treatment_ladder_receipt.json");
 const receipt = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
 const rungMix = {};
 for (const row of receipt.outcomes || []) {
@@ -289,10 +315,17 @@ const summary = {
   supervisorProbe: probeRows[0],
   engineTreeHash: engineHash,
   steps: summaries,
+  initialHistoryReview: {
+    status: initialHistoryReview.ok ? "PASS" : "REFUSED",
+    exitCode: initialHistoryReview.code,
+    refusalCounts: initialRefusalCounts,
+    startingReceipt: {receiptSha256: startingReceipt.receiptSha256 || null, generatedAt: startingReceipt.generatedAt || null, batchHash: startingReceipt.batchHash || null, currentCandidateBatchHash: startingCandidates.batchHash || null},
+  },
   historyReview: historyReview.ok ? "PASS" : "FAIL",
   historyReviewFailures: historyReview.ok ? [] : String(historyReview.stderr || "").split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("- ")).slice(0, 30),
   terminalRecovery: terminalRun ? {status: terminalRun.status || null, error: terminalRun.error || null} : null,
   receiptSha256: receipt.receiptSha256,
+  finalReceipt: {generatedAt: receipt.generatedAt || null, batchHash: receipt.batchHash || null, candidateBatchHash: candidateDoc.batchHash || null, planSha256: receipt.planSha256 || null, selectionCandidateBatchHash: selectionDoc.assignmentState?.candidateBatchHash || null},
   allocations: receipt.outcomes?.length || 0,
   rungMix,
   movingFootageShare: mix.shares?.footage ?? null,

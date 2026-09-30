@@ -660,9 +660,31 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
     const s13Row=Object.values(reSourced.orders).find(order=>order.stage==="S13"&&order.inputs.workflowRetry?.id===receiptCause.id);
     assert(s13Row,"the invalidation receipt mints a fresh S13 generation");
     assert.notEqual(s13Row.status,WorkOrderState.COMPLETED,"an invalidation receipt re-runs the completed S13 shortlist step");
-    const {workflowRetryCauseForStage}=await import("./lib/autopilot_supervisor.mjs");
+  const {workflowRetryCauseForStage}=await import("./lib/autopilot_supervisor.mjs");
     assert.equal(workflowRetryCauseForStage({state:{}},{id:"S13",state:"NOT_STARTED",event:{event:"invalidated",receiptSha256:"f".repeat(64),updatedAt:"2026-09-28T13:57:35.294Z"}})?.kind,"history-sourcing-invalidation","a receipt-retired stage yields a fresh-generation cause");
     fs.rmSync(revRoot,{recursive:true,force:true});
+  }
+  {
+    const receiptRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-s15-receipt-refresh-")),receiptJob="s15-receipt-refresh-job",
+      s15Workflow=[
+        {id:"draft-independent-media-review",kind:"independent-review-draft",packageScript:"media:review:llm",args:["--all"]},
+        {id:"resolve-small-review-gaps",kind:"deterministic-producer",packageScript:"media:review:resolve-gaps",args:["--max","5"]},
+        {id:"verify-independent-media-review",kind:"deterministic-review-verifier",packageScript:"history:review",args:[]},
+      ];
+    const first=syncWorkflowWorkOrders({root:receiptRoot,episode,jobId:receiptJob,stage:"S15",workflow:s15Workflow});
+    for(const step of s15Workflow){
+      const row=Object.values(loadWorkOrderStore({root:receiptRoot,episode,jobId:receiptJob}).orders).find(order=>order.stage==="S15"&&order.inputs.stepId===step.id&&!order.inputs.workflowRetry);
+      claimWorkOrder({root:receiptRoot,episode,jobId:receiptJob,id:row.id,owner:`s15-first-${step.id}`});
+      completeWorkOrder({root:receiptRoot,episode,jobId:receiptJob,id:row.id,owner:`s15-first-${step.id}`,result:{ok:true}});
+    }
+    const cause={id:"b".repeat(64),kind:"adopted-engine-repair",reason:"new engine tree repairs current S15 receipt validation",details:{}};
+    const retried=syncWorkflowWorkOrders({root:receiptRoot,episode,jobId:receiptJob,stage:"S15",workflow:s15Workflow,retryCause:cause,engineTreeHash:"c".repeat(64)});
+    const replacements=Object.values(retried.orders).filter(order=>order.stage==="S15"&&order.inputs.workflowRetry?.id===cause.id);
+    assert.equal(replacements.length,s15Workflow.length,"an adopted engine repair publishes a complete fresh S15 workflow");
+    assert(replacements.every(order=>order.status!==WorkOrderState.COMPLETED&&!order.reusedFromOrderId),"draft, resolver receipt, and verifier all rerun against current copied evidence");
+    assert.equal(retried.history.filter(event=>event.event==="s15-treatment-ladder-workflow-step-invalidated-by-recovery").length,s15Workflow.length,"the old S15 workflow completions are durably invalidated by the adopted engine retry");
+    assert(Object.values(retried.orders).filter(order=>order.stage==="S15"&&!order.inputs.workflowRetry).every(order=>order.status===WorkOrderState.COMPLETED),"the prior generation remains auditable as completed evidence");
+    fs.rmSync(receiptRoot,{recursive:true,force:true});
   }
   fs.rmSync(completedRoot,{recursive:true,force:true});fs.rmSync(liveRoot,{recursive:true,force:true});fs.rmSync(retryRoot,{recursive:true,force:true});
 }

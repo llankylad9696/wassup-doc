@@ -11,6 +11,7 @@ import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
 import {model3dReviewArtifact} from "./lib/model3d_asset_class.mjs";
 import {recipeAwareHashStatus} from "./lib/disk_budget.mjs";
 import {buildTreatmentLadderIdentityRows, stableTreatmentLadderIdentity} from "./lib/treatment_ladder_identity.mjs";
+import {TREATMENT_LADDER_STATUS} from "./lib/treatment_ladder_vocabulary.mjs";
 
 const ROOT = process.cwd();
 const REVIEW = path.join(ROOT, "assets", "history", "_review");
@@ -333,17 +334,17 @@ if (!fs.existsSync(TREATMENT_LADDER)) {
         errors.push(`${row.name}: visual class ${row.visualClass} does not match the verified ${expected.selectedRung || "held"} treatment`);
       if (row.status !== expected.status)
         errors.push(`${row.name}: ladder status ${row.status} differs from its current selection state`);
-      if (expected.status === "held-at-role-floor")
+      if (expected.status === TREATMENT_LADDER_STATUS.HELD_AT_ROLE_FLOOR)
         errors.push(`${row.name}: no terminal held allocation is allowed; current review or next-rung continuation evidence is missing`);
-      if (expected.status === "queued-for-terminal-review")
+      if (expected.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW)
         errors.push(`${row.name}: generated-illustration rung cannot be accepted before supervisor terminal proof`);
-      if (expected.status === "blocked-by-role-floor")
+      if (expected.status === TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR)
         errors.push(`${row.name}: strict role-floor source evidence is still missing`);
       if (stableTreatmentLadderIdentity(row.rungs) !== stableTreatmentLadderIdentity(expected.rungs))
         errors.push(`${row.name}: recorded rung evidence differs from the current allocation ladder`);
-      const countKey = expected.status === "queued-for-review" || expected.status === "queued-for-terminal-review" || expected.status === "blocked-by-role-floor"
+      const countKey = expected.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW || expected.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW || expected.status === TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR
         ? expected.status
-        : expected.selectedRung || "held-at-role-floor";
+        : expected.selectedRung || TREATMENT_LADDER_STATUS.HELD_AT_ROLE_FLOOR;
       outcomeCounts[countKey] = (outcomeCounts[countKey] || 0) + 1;
     }
     const recomputedMix = assessVisualMix(sharedIdentity.outcomes, resolveVisualMixTargets(ladderPolicy, profile));

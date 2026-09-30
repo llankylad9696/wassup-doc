@@ -24,7 +24,8 @@ import { EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, createEvidenceCardSpec, evi
 import {assessVisualMix, evidenceCardRoleAllowed, resolveVisualMixTargets, reviewRequirementsForBeat} from "./lib/media_role_policy.mjs";
 import {reviewedStillAssetFor} from "./lib/reviewed_still_asset.mjs";
 import {planTreatment} from "./lib/treatment_planner.mjs";
-import {buildTreatmentLadderIdentityRows} from "./lib/treatment_ladder_identity.mjs";
+import {buildTreatmentLadderIdentityRows, treatmentLadderGapBudget} from "./lib/treatment_ladder_identity.mjs";
+import {TREATMENT_LADDER_STATUS} from "./lib/treatment_ladder_vocabulary.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
@@ -57,11 +58,6 @@ if (TERMINAL_MODE && !TERMINAL_ATTESTATION) {
   console.error("resolve_review_gaps: terminal mode requires a supervisor-issued --attestation proof");
   process.exit(1);
 }
-if (reviewQualityGaps.length > MAX_AUTO_RESOLVE) {
-  console.error(`resolve_review_gaps: ${reviewQualityGaps.length} review-quality gap(s) exceed the bounded rung-pass ceiling (${MAX_AUTO_RESOLVE}); refusing an incomplete receipt.`);
-  process.exit(1);
-}
-
 const candidatesDoc = read(CANDIDATES_FILE);
 const plan = read(PLAN_FILE, null);
 const treatmentRegistry = read(TREATMENT_REGISTRY_FILE, {treatments: []});
@@ -183,7 +179,13 @@ const preResolutionLadder = buildTreatmentLadderIdentityRows({
   movingFootageTarget,
 });
 if (preResolutionLadder.errors.length) throw new Error(`current pre-resolution S15 ladder identity is incomplete: ${preResolutionLadder.errors.join("; ")}`);
-const queuedReviewNames = new Set(preResolutionLadder.outcomes.filter(row => row.status === "queued-for-review").map(row => row.name));
+const queuedReviewNames = new Set(preResolutionLadder.outcomes.filter(row => row.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW).map(row => row.name));
+const gapBudget = treatmentLadderGapBudget({reviewQualityGaps, outcomes: preResolutionLadder.outcomes, directDesignedNames, maxAutoResolve: MAX_AUTO_RESOLVE});
+if (gapBudget.exceeded) {
+  console.error(`resolve_review_gaps: ${gapBudget.actionableCount} unqueued review-quality gap(s) exceed the bounded rung-pass ceiling (${MAX_AUTO_RESOLVE}); refusing an incomplete receipt.`);
+  process.exit(1);
+}
+if (gapBudget.queuedCount) console.log(`resolve_review_gaps: ${gapBudget.queuedCount} current review-quality gap(s) remain in the verified hash-bound review queue; queued work is deferred to the bounded review loop before lower rungs.`);
 
 const truncate = (text, max) => { const clean = String(text || "").replace(/\s+/g, " ").trim(); return clean.length > max ? `${clean.slice(0, max - 3)}...` : clean; };
 
@@ -705,5 +707,5 @@ if (treatmentLadderReceiptDraft) {
   })) throw new Error("current S15 treatment ladder receipt failed its source/result identity check");
   writeJson(TREATMENT_LADDER_FILE, receipt);
   const countStatus = status => receipt.outcomes.filter(row => row.status === status).length;
-  console.log(`resolve_review_gaps: sealed treatment ladder for ${receipt.outcomes.length} visual allocation(s); resolved=${countStatus("resolved")}; queued-for-review=${countStatus("queued-for-review")}; queued-for-terminal-review=${countStatus("queued-for-terminal-review")}; blocked-by-role-floor=${countStatus("blocked-by-role-floor")}; held=${countStatus("held-at-role-floor")}; receipt=${path.relative(ROOT, TREATMENT_LADDER_FILE)} sha256=${receipt.receiptSha256}`);
+  console.log(`resolve_review_gaps: sealed treatment ladder for ${receipt.outcomes.length} visual allocation(s); resolved=${countStatus(TREATMENT_LADDER_STATUS.RESOLVED)}; queued-for-review=${countStatus(TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW)}; queued-for-terminal-review=${countStatus(TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW)}; blocked-by-role-floor=${countStatus(TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR)}; held=${countStatus(TREATMENT_LADDER_STATUS.HELD_AT_ROLE_FLOOR)}; receipt=${path.relative(ROOT, TREATMENT_LADDER_FILE)} sha256=${receipt.receiptSha256}`);
 }

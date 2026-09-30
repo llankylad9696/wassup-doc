@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import {buildTreatmentLadderIdentityRows, stableTreatmentLadderIdentity} from "./lib/treatment_ladder_identity.mjs";
+import {buildTreatmentLadderIdentityRows, stableTreatmentLadderIdentity, treatmentLadderGapBudget} from "./lib/treatment_ladder_identity.mjs";
+import {TREATMENT_LADDER_STATUS, TREATMENT_LADDER_VISUAL_CLASS} from "./lib/treatment_ladder_vocabulary.mjs";
 
 const rungs = ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
 const candidateDoc = {
@@ -69,11 +70,18 @@ const queuedArgs = {...args, candidateDoc: queuedCandidates, planDoc: queuedPlan
   selectionDoc: {...selectionDoc, candidateVerdicts: {}},
   scriptBeatById: new Map([...args.scriptBeatById, ["beat-queued", {id: "beat-queued", narration: "The Colorado River flows beside Hoover Dam.", visualIntent: "Show contextual river movement near Hoover Dam.", anchors: {places: ["Hoover Dam"]}}]])};
 const queued = buildTreatmentLadderIdentityRows(queuedArgs).outcomes.find(row => row.allocationId === "allocation-queued");
-assert.equal(queued.status, "queued-for-review", "unreviewed exact topic-pool clips queue ahead of still or designed fallback while moving footage is below target");
-assert.equal(queued.visualClass, "queued-for-review");
+assert.equal(queued.status, TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW, "unreviewed exact topic-pool clips queue ahead of still or designed fallback while moving footage is below target");
+assert.equal(queued.visualClass, TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_REVIEW);
 assert.deepEqual(queued.pendingReviewPairs.map(pair => pair.candidateId), ["topic-pool-clip"]);
-assert.equal(queued.rungs.find(row => row.name === "narrative-broll").status, "queued-for-review");
+assert.equal(queued.rungs.find(row => row.name === "narrative-broll").status, TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW);
 assert.equal(queued.rungs.find(row => row.name === "still-motion").status, "blocked-by-pending-review");
+const queuedGapBudget = treatmentLadderGapBudget({
+  reviewQualityGaps: Array.from({length: 7}, (_, index) => ({name: `queued-gap-${index}`})),
+  outcomes: Array.from({length: 7}, (_, index) => ({name: `queued-gap-${index}`, status: TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW})),
+  maxAutoResolve: 5,
+});
+assert.deepEqual(queuedGapBudget, {actionableCount: 0, queuedCount: 7, directDesignedCount: 0, exceeded: false}, "valid queued reviews do not consume the bounded rung pass or fail S15");
+assert.equal(treatmentLadderGapBudget({reviewQualityGaps: Array.from({length: 6}, (_, index) => ({name: `open-gap-${index}`})), outcomes: [], maxAutoResolve: 5}).exceeded, true, "the configured rung ceiling still fails closed for unqueued gaps");
 const notBelowBand = buildTreatmentLadderIdentityRows({...queuedArgs, movingFootageTarget: 0}).outcomes.find(row => row.allocationId === "allocation-queued");
 assert.notEqual(notBelowBand.status, "queued-for-review", "the topic-pool queue activates only below the configured moving-footage band");
 
@@ -86,13 +94,13 @@ const evidenceQueued = buildTreatmentLadderIdentityRows({...queuedArgs, candidat
   selectionDoc: {...selectionDoc, assignmentState: {candidateBatchHash: "batch", provisionalSelections: {}, ledgerReconciliation: {deferredPairs: [{name: "evidence-queued", candidateId: "pending-proof", status: "deferred"}]}}},
   scriptBeatById: new Map([...queuedArgs.scriptBeatById, ["beat-evidence-queued", {id: "beat-evidence-queued", narration: "A National Park Service record identifies the named archival photograph.", visualIntent: "Show the exact archival photograph as evidence.", anchors: {places: ["Hoover Dam"]}}]])})
   .outcomes.find(row => row.allocationId === "allocation-evidence-queued");
-assert.equal(evidenceQueued.status, "queued-for-review", "an exact deferred proof candidate remains queued instead of becoming a terminal held row");
-assert.equal(evidenceQueued.rungs.find(row => row.name === "bounded-widening").status, "queued-for-review", "evidence review resumes at the strict first rung");
+assert.equal(evidenceQueued.status, TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW, "an exact deferred proof candidate remains queued instead of becoming a terminal held row");
+assert.equal(evidenceQueued.rungs.find(row => row.name === "bounded-widening").status, TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW, "evidence review resumes at the strict first rung");
 
 const terminalQueue = buildTreatmentLadderIdentityRows({...queuedArgs, candidateDoc: {...queuedCandidates, items: {...queuedCandidates.items, queued: {...queuedCandidates.items.queued, candidates: []}}}})
   .outcomes.find(row => row.allocationId === "allocation-queued");
-assert.equal(terminalQueue.status, "queued-for-terminal-review", "eligible narrative residuals advance to the last rung only after supervisor terminal proof");
-assert.equal(terminalQueue.visualClass, "queued-for-terminal-review");
+assert.equal(terminalQueue.status, TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW, "eligible narrative residuals advance to the last rung only after supervisor terminal proof");
+assert.equal(terminalQueue.visualClass, TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_TERMINAL_REVIEW);
 assert.equal(terminalQueue.rungs.find(row => row.name === "generated-illustrative-last").status, "awaiting-terminal-proof");
 
 const designOnlyDoc = structuredClone(candidateDoc);

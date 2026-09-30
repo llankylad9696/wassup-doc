@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import {TREATMENT_LADDER_STATUS, TREATMENT_LADDER_VISUAL_CLASS} from "./treatment_ladder_vocabulary.mjs";
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
@@ -102,34 +103,35 @@ export function validateTreatmentLadderReceipt({
   if (unique.size !== receipt.outcomes.length || receipt.outcomes.some(row => {
     if (!row.allocationId || !row.beatId || !row.name || !["evidence", "narrative-broll", "designed"].includes(row.role) ||
         !Array.isArray(row.rungs) || !row.rungs.length ||
-        !["resolved", "provisional", "queued-for-review", "queued-for-terminal-review", "blocked-by-role-floor"].includes(row.status)) return true;
+        ![TREATMENT_LADDER_STATUS.RESOLVED, TREATMENT_LADDER_STATUS.PROVISIONAL, TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW,
+          TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW, TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR].includes(row.status)) return true;
     const rungNames = row.rungs.map(rung => String(rung?.name || ""));
     const rungPositions = rungNames.map(name => allowedRungs.indexOf(name));
     if (JSON.stringify(rungNames) !== JSON.stringify(receipt.rungs) ||
         rungNames.some((name, index) => !name || rungPositions[index] < 0 || (index > 0 && rungPositions[index] <= rungPositions[index - 1])) ||
         new Set(rungNames).size !== rungNames.length) return true;
     const selected = row.rungs.filter(rung => rung.status === "selected");
-    if (["resolved", "provisional"].includes(row.status)) {
+    if ([TREATMENT_LADDER_STATUS.RESOLVED, TREATMENT_LADDER_STATUS.PROVISIONAL].includes(row.status)) {
       if (selected.length !== 1 || row.selectedRung !== selected[0].name) return true;
       if (["narrative-broll", "still-motion", "generated-illustrative-last"].includes(row.selectedRung) && row.role !== "narrative-broll") return true;
       if (row.selectedRung === "bounded-widening" && row.role === "designed") return true;
       return false;
     }
-    if (row.status === "queued-for-review") {
+    if (row.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_REVIEW) {
       const pending = row.pendingReviewPairs;
       const queueRungName = row.role === "narrative-broll" ? "narrative-broll" : "bounded-widening";
       const queueRung = row.rungs.filter(rung => rung.name === queueRungName && rung.status === "queued-for-review");
-      return !["narrative-broll", "evidence"].includes(row.role) || row.visualClass !== "queued-for-review" ||
+      return !["narrative-broll", "evidence"].includes(row.role) || row.visualClass !== TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_REVIEW ||
         selected.length !== 0 || Boolean(row.selectedRung) || !Array.isArray(pending) || pending.length === 0 ||
         queueRung.length !== 1 || !row.identity?.rungEvidence || !["topic-pool-review-queue", "s15-review-queue"].includes(row.identity.rungEvidence.kind);
     }
-    if (row.status === "queued-for-terminal-review") {
+    if (row.status === TREATMENT_LADDER_STATUS.QUEUED_FOR_TERMINAL_REVIEW) {
       const terminalRungs = row.rungs.filter(rung => rung.name === "generated-illustrative-last" && rung.status === "awaiting-terminal-proof");
-      return row.role !== "narrative-broll" || row.visualClass !== "queued-for-terminal-review" || selected.length !== 0 ||
+      return row.role !== "narrative-broll" || row.visualClass !== TREATMENT_LADDER_VISUAL_CLASS.QUEUED_FOR_TERMINAL_REVIEW || selected.length !== 0 ||
         Boolean(row.selectedRung) || terminalRungs.length !== 1;
     }
-    if (row.status === "blocked-by-role-floor")
-      return row.visualClass !== "blocked" || selected.length !== 0 || Boolean(row.selectedRung);
+    if (row.status === TREATMENT_LADDER_STATUS.BLOCKED_BY_ROLE_FLOOR)
+      return row.visualClass !== TREATMENT_LADDER_VISUAL_CLASS.BLOCKED || selected.length !== 0 || Boolean(row.selectedRung);
     return true;
   })) return false;
   const body = {...receipt};

@@ -913,8 +913,15 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
         const nextStepIdentity = next.inputs?.workflowInputIdentity?.identitySha256;
         const sameS06Inputs = Boolean(priorStepIdentity && nextStepIdentity && priorStepIdentity === nextStepIdentity);
         const s06InputChangeRetry = next.stage === "S06" && workflowRetry.cause.kind === "input-change";
+        // S15's independent verifier consumes a receipt produced by the preceding steps. A
+        // recovered/adopted generation must re-run the whole small DAG so its review queue,
+        // final selections, receipt, and verifier all describe the same current evidence.
+        const s15ReceiptRefreshRetry = next.stage === "S15" && [
+          "adopted-engine-repair", "bounded-stage-retry", "history-sourcing-invalidation", "input-change", "job-revision",
+          "provider-preflight-refresh", "s15-quality-gap-recovery", "s15-transport-frontier", "terminal-recovery",
+        ].includes(workflowRetry.cause.kind);
         const invalidateCompletedSteps = ["job-revision", "history-sourcing-invalidation"].includes(workflowRetry.cause.kind) || s06InputChangeRetry;
-        const invalidateThisCompletedStep = invalidateCompletedSteps || (selectiveS06Retry && previous?.status === WorkOrderState.COMPLETED && !sameS06Inputs);
+        const invalidateThisCompletedStep = invalidateCompletedSteps || s15ReceiptRefreshRetry || (selectiveS06Retry && previous?.status === WorkOrderState.COMPLETED && !sameS06Inputs);
         if (previous?.status === WorkOrderState.COMPLETED && !invalidateThisCompletedStep) {
           next.status = WorkOrderState.COMPLETED;
           next.result = previous.result || null;
@@ -933,10 +940,11 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
             };
             for (const predecessor of supersededRows) {
               if (predecessor.status === WorkOrderState.COMPLETED && invalidateThisCompletedStep) {
-                store.history.push({at: now(), event: selectiveS06Retry ? "s06-workflow-step-invalidated-by-input-identity" : s06InputChangeRetry ? "s06-workflow-step-invalidated-by-input-change" : "workflow-completed-step-invalidated-by-job-revision",
+                store.history.push({at: now(), event: s15ReceiptRefreshRetry ? "s15-treatment-ladder-workflow-step-invalidated-by-recovery" : selectiveS06Retry ? "s06-workflow-step-invalidated-by-input-identity" : s06InputChangeRetry ? "s06-workflow-step-invalidated-by-input-change" : "workflow-completed-step-invalidated-by-job-revision",
                   stage: next.stage, stepId: next.inputs?.stepId, predecessorId: predecessor.id, successorId: next.id,
                   priorInputIdentitySha256: priorStepIdentity || null, nextInputIdentitySha256: nextStepIdentity || null,
-                  retryCauseId: workflowRetry.cause.id, retryCauseKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
+                  retryCauseId: workflowRetry.cause.id, retryCauseKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason,
+                  engineTreeHash: s15ReceiptRefreshRetry ? engineTreeHash || null : undefined});
               } else if (workflowTerminalStates.has(predecessor.status)) {
                 store.history.push({at: now(), event: "workflow-order-superseded", stage: next.stage, predecessorId: predecessor.id, successorId: next.id, causeId: workflowRetry.cause.id, causeKind: workflowRetry.cause.kind, reason: workflowRetry.cause.reason});
               }
