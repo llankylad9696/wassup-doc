@@ -2525,12 +2525,14 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
     inputChangeRetryHistory:Array.from({length:7},(_,index)=>({stage:"S09",from:null,to:String(index).repeat(64),at:`2026-09-27T05:0${index}:00.000Z`})),
     revisionInvalidatedStages:["S09"],revisionAdoptedAt:"2026-09-26T07:54:55.901Z",
   }};
+  writeAt(r,"build/config/standing_user_authorizations.json",readAt(process.cwd(),"build/config/standing_user_authorizations.json"));
   writeAt(r,`production/jobs/${jobId}/job.json`,job);
   const fixedEngineTree="9".repeat(64),policy=readAt(r,"production/SUPERVISOR_POLICY.json");let hashedEngineRoot=null;
   const supervisor=new AutopilotSupervisor({root:r,executor:{runPackage:()=>({ok:true})},reasoningAdapter:{run:()=>({ok:false,error:"unused fixture author route"})},now:()=>Date.parse("2026-09-27T08:00:00.000Z"),instanceId:"s09-reopen-fixture",processId:process.pid,getEngineTreeHash:root=>{hashedEngineRoot=root;return fixedEngineTree;},gitHead:"fixture-channel-head"});
+  supervisor.adoptedEngineReleaseIdentity=()=>{hashedEngineRoot=r;return{engineTreeHash:fixedEngineTree,sourceCommit:"9".repeat(40)};};
   const reopened=supervisor.reopenInputChangedFailure({dir:jobDir,job,policy});
-  assert(reopened,"an adopted engine tree restores one input-change retry even with seven prior fingerprints");
-  assert.equal(path.resolve(hashedEngineRoot),path.resolve(r),"retry budgets are bound to the adopted release (the channel HEAD engine tree), not the engine checkout");
+  assert(reopened,"a validated adopted engine tree restores one input-change retry even with seven prior fingerprints");
+  assert.equal(path.resolve(hashedEngineRoot),path.resolve(r),"the release identity is resolved from the channel project, not the engine checkout");
   const reopenedJob=readAt(r,`production/jobs/${jobId}/job.json`);
   assert.equal(reopenedJob.state.status,"claimed","the changed S09 fingerprint reopens the failed job");
   assert.equal(reopenedJob.state.inputChangeRetryEngine.S09,fixedEngineTree,"the retry budget is bound to the newly adopted tree");
@@ -2562,18 +2564,21 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   writeAt(r,"engine/build/tools/release_fixture.mjs","release c\n");
   const gitEngine=(...args)=>{const result=spawnSync("git",args,{cwd:engineRoot,encoding:"utf8",windowsHide:true,shell:false});assert.equal(result.status,0,`fixture engine git ${args[0]} succeeds: ${result.stderr||result.stdout}`);};
   gitEngine("init","-q");gitEngine("config","user.name","Codex Fixture");gitEngine("config","user.email","codex-test@example.invalid");gitEngine("config","commit.gpgsign","false");gitEngine("add",".");gitEngine("commit","-q","-m","release c");
+  const sourceCommit=()=>{const result=spawnSync("git",["rev-parse","HEAD"],{cwd:engineRoot,encoding:"utf8",windowsHide:true,shell:false});assert.equal(result.status,0,"fixture engine source commit resolves");return result.stdout.trim();};
+  writeAt(r,"build/config/standing_user_authorizations.json",readAt(process.cwd(),"build/config/standing_user_authorizations.json"));
   const priorEvidence="preserved S12-S14 checkpoint\n",evidenceFile=path.join(r,"assets/history/_review/candidates.json");
   fs.mkdirSync(path.dirname(evidenceFile),{recursive:true});fs.writeFileSync(evidenceFile,priorEvidence);
   const fingerprint=computeStageInputFingerprint({root:r,episode,stage:"S15",gitHead:"new-channel-head"});
   assert.match(fingerprint.files["@engine/tree"],/^[a-f0-9]{64}$/,"S15 input identity hashes tracked engine file contents, including non-gate files");
-  const oldFingerprint={...fingerprint,sha256:"a".repeat(64),files:{...fingerprint.files,"@engine/tree":"old-engine-tree"}};
+  const oldFingerprint={...fingerprint,sha256:"a".repeat(64),files:{...fingerprint.files,"@engine/tree":"e".repeat(64)}};
   const job={jobId,episode,revision:1,state:{status:"failed-nonretryable",lastProgressStage:"S15",failure:{stage:"S15",classification:"workflow-step-failed",message:"history:review exit: exit 1",recordedAt:"2026-09-29T15:38:20.859Z",inputFingerprint:oldFingerprint},counters:{S15:{retries:7}},inputChangeRetryCounts:{S15:1},inputChangeRetryEngine:{S15:"b".repeat(64)},inputChangeRetryHistory:[{stage:"S15",from:null,to:"prior-fingerprint",at:"2026-09-28T00:00:00.000Z",engineTreeHash:"b".repeat(64)}],qualityGapRecovery:{batchHash:"same-current-batch",coverageRecovery:{status:"completed",attempts:1,maxAttempts:1}}}};
   const recordedFailure=structuredClone(job.state.failure);
   writeAt(r,`production/jobs/${jobId}/job.json`,job);
   const supervisor=new AutopilotSupervisor({root:r,executor:{runPackage:()=>({ok:true})},reasoningAdapter:{run:()=>({ok:false,error:"unused fixture route"})},now:()=>Date.parse("2026-09-29T16:00:00.000Z"),instanceId:"s15-engine-reopen-fixture",processId:process.pid,getEngineTreeHash:()=>"c".repeat(64),gitHead:"new-channel-head"});
+  supervisor.adoptedEngineReleaseIdentity=()=>({engineTreeHash:"c".repeat(64),sourceCommit:sourceCommit()});
   const reopened=supervisor.reopenInputChangedFailure({dir:jobDir,job,policy:readAt(r,"production/SUPERVISOR_POLICY.json")});
-  assert(reopened,"adopted engine-file fingerprint change reopens terminal S15 proof/ladder defect");
-  assert(reopened.changedPaths.some(relative=>String(relative).startsWith("@engine/")),"the reopen is justified by an engine input-fingerprint change");
+  assert(reopened,"a changed adopted engine tree reopens terminal S15 proof/ladder failure without message-specific eligibility");
+  assert.equal(reopened.previousEngineIdentity.kind,"stage-engine-fingerprint","the durable S15 engine-file fingerprint identifies the prior tree");
   const reopenedJob=readAt(r,`production/jobs/${jobId}/job.json`);
   assert.equal(reopenedJob.state.status,"claimed","the S15 job re-enters its current stage");
   assert.equal(reopenedJob.state.counters.S15.retries,1,"each adopted engine tree grants one bounded S15 repair retry");
@@ -2607,6 +2612,7 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.notEqual(nextEngineFingerprint.sha256,fingerprint.sha256,"the synthetic next engine release changes S15's full-tree fingerprint");
   assert(changedFingerprintPaths(fingerprint,nextEngineFingerprint).some(relative=>String(relative).startsWith("@engine/")),"the synthetic next release is identified as an engine-tree input change");
   const nextReleaseSupervisor=new AutopilotSupervisor({root:r,executor:{runPackage:()=>({ok:true})},reasoningAdapter:{run:()=>({ok:false,error:"unused fixture route"})},now:()=>Date.parse("2026-09-30T16:00:00.000Z"),instanceId:"s15-next-engine-reopen-fixture",processId:process.pid,getEngineTreeHash:()=>"d".repeat(64),gitHead:"new-channel-head"});
+  nextReleaseSupervisor.adoptedEngineReleaseIdentity=()=>({engineTreeHash:"d".repeat(64),sourceCommit:sourceCommit()});
   const nextEngineJob={...sameEngineJob,state:{...sameEngineJob.state,failure:{...recordedFailure,inputFingerprint:fingerprint}}};
   const nextRelease=nextReleaseSupervisor.reopenInputChangedFailure({dir:jobDir,job:nextEngineJob,policy:readAt(r,"production/SUPERVISOR_POLICY.json")});
   assert(nextRelease,"the next distinct adopted engine tree reopens the still-terminal S15 failure once");

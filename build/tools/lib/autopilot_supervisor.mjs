@@ -144,6 +144,47 @@ const sha = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const fileDigest = sha;
 
+function standingEngineReleaseRetryAuthority(root) {
+  try {
+    const config = readJson(path.join(root, "build", "config", "standing_user_authorizations.json"));
+    if (config?.schemaVersion !== 1 || !Array.isArray(config.boundedProviderRefresh)) return null;
+    for (const grant of config.boundedProviderRefresh) {
+      if (grant?.enabled !== true || grant.authorizedBy !== "user" || !grant.id ||
+          grant.scope !== "all channels, episodes and projects" ||
+          !Number.isFinite(Date.parse(grant.authorizedAt)) || grant.additionalBudgetUsd !== 0 ||
+          grant.readOnlyFreeMediaAccess !== true || grant.existingConfiguredReviewRoutesOnly !== true ||
+          grant.existingBudgetsOnly !== true || grant.secretsAllowed !== false || grant.fingerprintRepeatGuardRequired !== true ||
+          typeof grant.userStatement !== "string" || !grant.userStatement.trim() ||
+          grant.userStatement !== grant.userStatement.trim() ||
+          !grant.userStatement.includes("Everything that needs to be approved for full channels and episodes going forward is appproved")) continue;
+      const statementHash = crypto.createHash("sha256").update(grant.userStatement).digest("hex");
+      if (grant.userStatementSha256 !== statementHash) continue;
+      return {grantId: grant.id, userStatementSha256: statementHash, authorizedAt: grant.authorizedAt};
+    }
+  } catch { /* an unavailable or malformed authorization fails closed */ }
+  return null;
+}
+
+function engineIdentityValue(value) {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && typeof value.sha256 === "string") return value.sha256;
+  return null;
+}
+
+function failedWorkflowEngineTree({root, job, stageId, failure} = {}) {
+  try {
+    const store = loadWorkOrderStore({root, episode: job?.episode, jobId: job?.jobId});
+    const failedAt = Date.parse(failure?.recordedAt || "");
+    const candidates = Object.values(store.orders || {}).filter(order =>
+      order?.stage === stageId && order?.type === "RUN_STAGE_WORKFLOW" && order?.status === WorkOrderState.FAILED &&
+      /^[a-f0-9]{64}$/i.test(String(order.failure?.engineTreeHash || "")) &&
+      (!Number.isFinite(failedAt) || !Number.isFinite(Date.parse(order.updatedAt || "")) || Date.parse(order.updatedAt) <= failedAt + 60_000)
+    ).sort((left, right) => Date.parse(right.updatedAt || 0) - Date.parse(left.updatedAt || 0));
+    if (candidates.length) return String(candidates[0].failure.engineTreeHash).toLowerCase();
+  } catch { /* older jobs may not have a workflow-order ledger */ }
+  return null;
+}
+
 const STALENESS_CONFIG_RELATIVE = "build/config/staleness_reconciliation.json";
 const DETERMINISTIC_STALENESS_KINDS = new Set([
   "deterministic-producer",
@@ -5114,9 +5155,21 @@ export class AutopilotSupervisor {
   timestamp() {
     return new Date(this.now()).toISOString();
   }
+  adoptedEngineReleaseIdentity() {
+    if (this.candidateEngineRoot && this.candidateEngineTreeHash) {
+      let sourceCommit = null;
+      try {
+        const result = this.getSourceRevision
+          ? {status: 0, stdout: this.getSourceRevision(this.candidateEngineRoot)}
+          : spawnSync("git", ["rev-parse", "HEAD"], {cwd: this.candidateEngineRoot, encoding: "utf8", windowsHide: true, shell: false});
+        if (!result.error && result.status === 0) sourceCommit = String(result.stdout || "").trim() || null;
+      } catch { /* a candidate probe may only know its supplied tree hash */ }
+      return {engineTreeHash: this.candidateEngineTreeHash, sourceCommit};
+    }
+    return adoptedEngineRelease(this.root);
+  }
   adoptedReleaseEngineTreeHash() {
-    if (this.candidateEngineRoot && this.candidateEngineTreeHash) return this.candidateEngineTreeHash;
-    return adoptedEngineRelease(this.root)?.engineTreeHash || null;
+    return this.adoptedEngineReleaseIdentity()?.engineTreeHash || null;
   }
   paths(policy) {
     return {
@@ -5637,36 +5690,110 @@ export class AutopilotSupervisor {
     let failureDisposition;
     try { failureDisposition = resolveFailureClassification(failure.classification, loadFailurePolicy(this.root)); }
     catch { return null; }
-    // A plain stage exit ("nonretryable", taxonomy class control-flow) says only that the stage failed;
-    // when its declared inputs/config then change, one bounded retry per change is the right response.
-    // Creative-quality, policy/rights and invalid-manifest failures never reopen here.
-    const genericStageExit = failureDisposition.class === "control-flow" && ["nonretryable", "workflow-order-not-ready"].includes(String(failure.classification || "").toLowerCase());
-    // A completed S15 exhaustion is terminal for the current engine contract, but an adopted engine
-    // tree may repair its proof/ladder contract. Reopen only when the failed stage fingerprint proves
-    // an engine-file change; the job's existing S12-S14 evidence remains reusable.
-    const terminalProofExit = stageId === "S15" && failure.classification === "nonretryable" &&
-      /media:review:resolve-gaps-terminal/.test(String(failure.message || ""));
-    const adoptedS15WorkflowFailure = stageId === "S15" && failureDisposition.class === "control-flow" &&
-      String(failure.classification || "").toLowerCase() === "workflow-step-failed";
-    const s15VerifierFailure = stageId === "S15" &&
-      ["nonretryable", "workflow-step-failed"].includes(String(failure.classification || "").toLowerCase()) &&
-      /^history:review exit: exit 1(?:$|\s)/.test(String(failure.message || ""));
-    const adoptedS15ContractChange = stageId === "S15" &&
-      (failure.classification === "review-resourcing-exhausted" || terminalProofExit || adoptedS15WorkflowFailure || s15VerifierFailure);
-    if (failureDisposition.class !== "input-config" && !genericStageExit && !adoptedS15ContractChange) return null;
-
     let map;
     try { map = json(path.join(this.root, "production", "EXECUTION_MAP.json")); }
     catch { return null; }
-    const fingerprintPolicy = map?.failureInputFingerprint || {};
     const stage = (map?.stages || []).find(candidate => candidate?.id === stageId);
     if (!stage || (!stage.script && !stage.stageRunnerName && !stage.persistentSupervisor?.workflow && !stage.outerSupervisor?.workflow && !stage.unattended?.safe)) return null;
-    const classification = String(failure.classification || "").toLowerCase();
-    if ((fingerprintPolicy.nonRetryableClassificationPrefixes || []).some(prefix => classification.startsWith(String(prefix).toLowerCase()))) return null;
-
     let current;
     try { current = computeStageInputFingerprint({root: this.root, episode: job.episode, stage: stageId, gitHead: this.gitHead}); }
     catch { return null; }
+
+    // A validated adopted release, together with the hash-bound standing user grant, is
+    // the retry authority. It is independent of the original gate pin timestamp and does
+    // not depend on a per-message allow-list. The normal stage workflow retry path below
+    // creates a fresh generation only for this failed stage.
+    const hasAdoptionResolver = typeof this.adoptedEngineReleaseIdentity === "function";
+    const adoptedRelease = hasAdoptionResolver ? this.adoptedEngineReleaseIdentity() : null;
+    const standingAuthority = standingEngineReleaseRetryAuthority(this.root);
+    const adoptedEngineTreeHash = String(adoptedRelease?.engineTreeHash || "").toLowerCase();
+    if (standingAuthority && /^[a-f0-9]{64}$/.test(adoptedEngineTreeHash)) {
+      const priorInputRetryHistory = Array.isArray(state.inputChangeRetryHistory) ? state.inputChangeRetryHistory : [];
+      if (priorInputRetryHistory.some(entry => entry?.stage === stageId && entry?.source === "adopted-engine-release" && entry?.engineTreeHash === adoptedEngineTreeHash)) return null;
+      const failureEngineTreeHash = /^[a-f0-9]{64}$/i.test(String(failure.engineTreeHash || "")) ? failure.engineTreeHash.toLowerCase() : null;
+      const failedStageTree = engineIdentityValue(failure.inputFingerprint?.files?.["@engine/tree"]);
+      let previousEngineIdentity = null;
+      let engineTreeChanged = null;
+      if (failureEngineTreeHash) {
+        previousEngineIdentity = {kind: "engine-tree-hash", value: failureEngineTreeHash};
+        engineTreeChanged = failureEngineTreeHash !== adoptedEngineTreeHash;
+      } else if (/^[a-f0-9]{64}$/i.test(String(failedStageTree || ""))) {
+        previousEngineIdentity = {kind: "stage-engine-fingerprint", value: failedStageTree.toLowerCase()};
+        engineTreeChanged = failedStageTree.toLowerCase() !== adoptedEngineTreeHash;
+      } else {
+        const workflowEngineTreeHash = failedWorkflowEngineTree({root: this.root, job, stageId, failure});
+        if (workflowEngineTreeHash) {
+          previousEngineIdentity = {kind: "engine-tree-hash", value: workflowEngineTreeHash};
+          engineTreeChanged = workflowEngineTreeHash !== adoptedEngineTreeHash;
+        } else {
+          const failedCommit = String(engineIdentityValue(failure.inputFingerprint?.files?.["@engine/commit"]) || failure.engineContract?.commit || "").toLowerCase();
+          const adoptedSourceCommit = String(adoptedRelease.sourceCommit || "").toLowerCase();
+          if (/^[a-f0-9]{40,64}$/.test(failedCommit) && /^[a-f0-9]{40,64}$/.test(adoptedSourceCommit)) {
+            previousEngineIdentity = {kind: "source-commit", value: failedCommit};
+            engineTreeChanged = failedCommit !== adoptedSourceCommit;
+          }
+        }
+      }
+
+      const alreadyRetriedOnEngine = Boolean(
+        state.inputChangeRetryEngine?.[stageId] === adoptedEngineTreeHash ||
+        priorInputRetryHistory.some(entry => entry?.stage === stageId && entry?.engineTreeHash === adoptedEngineTreeHash)
+      );
+      if (engineTreeChanged === true && !alreadyRetriedOnEngine) {
+        const storedCounter = state.counters?.[stageId] || {};
+        const retryIdentity = stage.retryIdentity || null;
+        const counters = retryIdentity && storedCounter.retryIdentity !== retryIdentity
+          ? {retries: 0, noProgress: 0, retryIdentity}
+          : {...storedCounter, retries: Number(storedCounter.retries) || 0, noProgress: Number(storedCounter.noProgress) || 0, ...(retryIdentity ? {retryIdentity} : {})};
+        const priorInputRetries = Number(state.inputChangeRetryCounts?.[stageId]) || 0;
+        const nextRetryCount = inputChangeRetriesUsed({
+          engineTreeHash: adoptedEngineTreeHash,
+          lastRetryEngine: state.inputChangeRetryEngine?.[stageId],
+          stageRetries: counters.retries,
+          priorInputRetries,
+        }) + 1;
+        const at = this.timestamp();
+        const inputChangeRetry = {
+          from: failure.inputFingerprint?.sha256 || previousEngineIdentity?.value || null,
+          to: current.sha256,
+          at,
+          changedPaths: ["@adopted-engine/tree"],
+          source: "adopted-engine-release",
+          engineTreeHash: adoptedEngineTreeHash,
+        };
+        const inputChangeRetryHistory = [...priorInputRetryHistory, {
+          stage: stageId,
+          ...inputChangeRetry,
+          previousEngineIdentity,
+          standingAuthorization: {grantId: standingAuthority.grantId, userStatementSha256: standingAuthority.userStatementSha256},
+        }];
+        this.persist(dir, job, {
+          status: "claimed",
+          failure: null,
+          failureDisposition: null,
+          deferredWorker: null,
+          blockedExternal: null,
+          lastProgressStage: stageId,
+          counters: {...(state.counters || {}), [stageId]: {...counters, retries: nextRetryCount}},
+          inputChangeRetryCounts: {...(state.inputChangeRetryCounts || {}), [stageId]: nextRetryCount},
+          inputChangeRetryEngine: {...(state.inputChangeRetryEngine || {}), [stageId]: adoptedEngineTreeHash},
+          inputChangeRetry,
+          inputChangeRetryHistory,
+          inputChangeRetryPending: {stage: stageId, to: current.sha256, at},
+        });
+        return {stage: stageId, fingerprint: current.sha256, engineTreeHash: adoptedEngineTreeHash, previousEngineIdentity};
+      }
+    }
+
+    // A plain stage exit ("nonretryable", taxonomy class control-flow) says only that the stage failed;
+    // when its declared inputs/config then change, one bounded retry per change is the right response.
+    // Creative-quality, policy/rights and invalid-manifest failures never reopen here.
+    const genericStageExit = failureDisposition.class === "control-flow" && ["nonretryable", "workflow-order-not-ready", "workflow-step-failed"].includes(String(failure.classification || "").toLowerCase());
+    const fingerprintPolicy = map?.failureInputFingerprint || {};
+    if (failureDisposition.class !== "input-config" && !genericStageExit) return null;
+    const classification = String(failure.classification || "").toLowerCase();
+    if ((fingerprintPolicy.nonRetryableClassificationPrefixes || []).some(prefix => classification.startsWith(String(prefix).toLowerCase()))) return null;
+
     let changedPaths = [];
     let from = null;
     let legacy = false;
@@ -5688,9 +5815,11 @@ export class AutopilotSupervisor {
       if (!changedPaths.length) return null;
     }
 
-    if (adoptedS15ContractChange && !s15VerifierFailure && !changedPaths.some(relative => String(relative).replaceAll("\\", "/").startsWith("@engine/"))) return null;
+    // Engine-file changes may reopen only through the adopted-release authority path above.
+    // Keep ordinary episode-input changes eligible under their existing policy.
+    if (hasAdoptionResolver && changedPaths.some(relative => String(relative).replaceAll("\\", "/").startsWith("@engine/"))) return null;
 
-    const retryLimit = adoptedS15ContractChange ? 1 : failureDisposition.policy.maxRetriesPerStageEpisode;
+    const retryLimit = failureDisposition.policy.maxRetriesPerStageEpisode;
     if (!Number.isInteger(retryLimit) || retryLimit < 0) return null;
     const storedCounter = state.counters?.[stageId] || {};
     const retryIdentity = stage.retryIdentity || null;
@@ -5705,13 +5834,11 @@ export class AutopilotSupervisor {
     // Every newly adopted engine release restores one retry for every stage, whether or not engine files appear in that
     // stage's own fingerprint (S09's did not, so a shipped fix could not reopen it; 2026-09-27).
     engineTreeHash = this.currentEngineTreeHash();
-    if (s15VerifierFailure && !engineTreeHash) return null;
     const priorInputRetryHistory = Array.isArray(state.inputChangeRetryHistory) ? state.inputChangeRetryHistory : [];
     const alreadyRetriedOnEngine = Boolean(engineTreeHash && (
       state.inputChangeRetryEngine?.[stageId] === engineTreeHash ||
       priorInputRetryHistory.some(entry => entry?.stage === stageId && entry?.engineTreeHash === engineTreeHash)
     ));
-    if (s15VerifierFailure && alreadyRetriedOnEngine) return null;
     const usedRetries = alreadyRetriedOnEngine
       ? Math.max(1, inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries}))
       : inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries});

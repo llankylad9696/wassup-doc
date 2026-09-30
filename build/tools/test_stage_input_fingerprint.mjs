@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {AutopilotSupervisor, MAX_DISTINCT_INPUT_RETRIES} from "./lib/autopilot_supervisor.mjs";
 import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
-import {claimWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,WorkOrderState} from "./lib/work_orders.mjs";
+import {claimWorkOrder,completeWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,WorkOrderState} from "./lib/work_orders.mjs";
 
 const write = (root, relative, value) => {
   const file = path.join(root, relative);
@@ -142,13 +143,35 @@ function cleanup(fx) {
   fs.rmSync(fx.root, {recursive: true, force: true});
 }
 
-function seedFailedWorkflow(fx, stageId) {
+function writeStandingEngineRetryAuthority(root, {valid = true} = {}) {
+  const userStatement = "Everything that needs to be approved for full channels and episodes going forward is appproved";
+  write(root, "build/config/standing_user_authorizations.json", {
+    schemaVersion: 1,
+    boundedProviderRefresh: [{
+      id: "fixture-standing-user-authority",
+      enabled: true,
+      authorizedBy: "user",
+      authorizedAt: "2026-09-28T18:40:00.000Z",
+      userStatement,
+      userStatementSha256: valid ? crypto.createHash("sha256").update(userStatement).digest("hex") : "0".repeat(64),
+      scope: "all channels, episodes and projects",
+      readOnlyFreeMediaAccess: true,
+      existingConfiguredReviewRoutesOnly: true,
+      existingBudgetsOnly: true,
+      additionalBudgetUsd: 0,
+      fingerprintRepeatGuardRequired: true,
+      secretsAllowed: false,
+    }],
+  });
+}
+
+function seedFailedWorkflow(fx, stageId, {engineTreeHash = null} = {}) {
   const workflow = [{id:"retry-step",kind:"deterministic-validator",packageScript:"fixture:retry",args:[]}],
     stage = {id:stageId,stageRunnerName:stageId,persistentSupervisor:{workflow}},
     store = syncWorkflowWorkOrders({root:fx.root,episode:fx.episode,jobId:fx.jobId,stage:stageId,workflow}),
     predecessor = Object.values(store.orders).find(order=>order.type==="RUN_STAGE_WORKFLOW" && order.inputs.stepId==="retry-step");
   claimWorkOrder({root:fx.root,episode:fx.episode,jobId:fx.jobId,id:predecessor.id,owner:`fixture-${stageId}-first`});
-  failWorkOrder({root:fx.root,episode:fx.episode,jobId:fx.jobId,id:predecessor.id,owner:`fixture-${stageId}-first`,classification:"workflow-step-failed",message:"fixture prior workflow failed"});
+  failWorkOrder({root:fx.root,episode:fx.episode,jobId:fx.jobId,id:predecessor.id,owner:`fixture-${stageId}-first`,classification:"workflow-step-failed",message:"fixture prior workflow failed",engineTreeHash});
   return {workflow,stage,predecessor};
 }
 
@@ -427,6 +450,69 @@ for (const [name,retryPatch,kind] of [
 }
 
 {
+  const fx = fixture({failure: "legacy", retryLimit: 1, retries: 1, inputRetries: 1}),
+    oldTree = "a".repeat(64), adoptedTree = "b".repeat(64), nextTree = "c".repeat(64),
+    oldCommit = "1".repeat(40), adoptedCommit = "2".repeat(40), nextCommit = "3".repeat(40);
+  try {
+    writeStandingEngineRetryAuthority(fx.root);
+    const upstreamWorkflow = [{id: "upstream-step", kind: "deterministic-validator", packageScript: "fixture:upstream", args: []}],
+      upstream = syncWorkflowWorkOrders({root: fx.root, episode: fx.episode, jobId: fx.jobId, stage: "S04", workflow: upstreamWorkflow}),
+      upstreamOrder = Object.values(upstream.orders).find(order => order.stage === "S04");
+    claimWorkOrder({root: fx.root, episode: fx.episode, jobId: fx.jobId, id: upstreamOrder.id, owner: "fixture-upstream"});
+    completeWorkOrder({root: fx.root, episode: fx.episode, jobId: fx.jobId, id: upstreamOrder.id, owner: "fixture-upstream", result: {ok: true}});
+
+    const {stage, predecessor} = seedFailedWorkflow(fx, "S05", {engineTreeHash: oldTree}),
+      jobFile = path.join(fx.jobDir, "job.json"),
+      job = jobAt(fx);
+    job.state.failure = {
+      classification: "workflow-step-failed",
+      stage: "S05",
+      message: "history:review exit: exit 1",
+      recordedAt: new Date().toISOString(),
+      engineContract: {commit: oldCommit, gatePinnedAt: "2026-09-29T00:00:00.000Z"},
+    };
+    fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
+
+    const runner = runFixture(fx);
+    runner.supervisor.adoptedEngineReleaseIdentity = () => ({engineTreeHash: oldTree, sourceCommit: oldCommit});
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)}), null, "the failure does not reopen under its original adopted engine tree");
+    assert.equal(jobAt(fx).state.status, "failed-nonretryable", "same-tree eligibility leaves the terminal job parked");
+
+    runner.supervisor.adoptedEngineReleaseIdentity = () => ({engineTreeHash: adoptedTree, sourceCommit: adoptedCommit});
+    writeStandingEngineRetryAuthority(fx.root, {valid: false});
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)}), null, "a broken standing-authorization hash fails closed");
+    writeStandingEngineRetryAuthority(fx.root);
+    const reopened = runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)});
+    assert.equal(reopened?.stage, "S05", "a newer adopted engine reopens the failed stage despite the older gate pin");
+    assert.equal(jobAt(fx).state.status, "claimed", "engine release retry uses the supported job transition");
+    assert.equal(jobAt(fx).state.failure, null, "the old terminal failure is cleared only when its stage reopens");
+    assert.equal(jobAt(fx).state.inputChangeRetryHistory.at(-1).engineTreeHash, adoptedTree, "the retry history binds the adopted tree for the repeat guard");
+    assert.equal(jobAt(fx).state.inputChangeRetryHistory.at(-1).standingAuthorization.grantId, "fixture-standing-user-authority", "the retry receipt records the standing authorization identity");
+
+    const core = new AutopilotSupervisor({root: fx.root, gitHead: "fixture-commit", executor: {runPackage: () => ({ok: true})}}),
+      policy = JSON.parse(fs.readFileSync(path.join(fx.root, "production/SUPERVISOR_POLICY.json"), "utf8")),
+      workflowResult = core.executeWorkflow(stage, jobAt(fx), fx.jobDir, policy),
+      store = loadWorkOrderStore({root: fx.root, episode: fx.episode, jobId: fx.jobId}),
+      replacement = Object.values(store.orders).find(order => order.stage === "S05" && order.type === "RUN_STAGE_WORKFLOW" && order.inputs?.workflowRetry?.kind === "input-change");
+    assert.equal(workflowResult.ok, true, "the failed stage executes through the normal workflow runner");
+    assert(replacement && replacement.id !== predecessor.id, "the supported workflow-order writer creates a fresh order generation for only the failed stage");
+    assert.equal(store.orders[upstreamOrder.id].status, WorkOrderState.COMPLETED, "completed upstream work remains reusable");
+
+    runner.supervisor.persist(fx.jobDir, jobAt(fx), {status: "failed-nonretryable", failure: {
+      classification: "workflow-step-failed",
+      stage: "S05",
+      message: "history:review exit: exit 1",
+      recordedAt: "2026-09-30T10:20:00.000Z",
+      engineContract: {commit: oldCommit, gatePinnedAt: "2026-09-30T10:06:34.000Z"},
+      engineTreeHash: adoptedTree,
+    }});
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)}), null, "a second failure under the same adopted tree stays terminal");
+    runner.supervisor.adoptedEngineReleaseIdentity = () => ({engineTreeHash: nextTree, sourceCommit: nextCommit});
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)})?.engineTreeHash, nextTree, "another adopted engine release grants one new stage retry");
+  } finally { cleanup(fx); }
+}
+
+{
   const fx = fixture({retryLimit: 1, retries: 1, inputRetries: 1});
   try {
     const profile = language => ({channel_id: "fixture-channel", audience: {language}});
@@ -445,6 +531,36 @@ for (const [name,retryPatch,kind] of [
     runner.supervisor.persist(fx.jobDir, jobAt(fx), {status: "failed-nonretryable", failure: {classification: "episode-repairable", stage: "S05", message: "fixture retry failed"}});
     write(fx.root, "build/intelligence/channel_profile.json", profile("en-GB"));
     assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)}), null, "an older tried fingerprint remains terminal after other-stage history grows");
+  } finally { cleanup(fx); }
+}
+
+{
+  const fx = fixture({failure: "legacy"}), oldTree = "d".repeat(64), adoptedTree = "e".repeat(64),
+    sourceCommit = "4".repeat(40);
+  try {
+    writeStandingEngineRetryAuthority(fx.root);
+    const mapFile = path.join(fx.root, "production/EXECUTION_MAP.json"), map = JSON.parse(fs.readFileSync(mapFile, "utf8"));
+    map.stages.push({id: "S15", name: "review", stageRunnerName: "review", persistentSupervisor: {workflow: [{id: "review", kind: "deterministic-validator", packageScript: "fixture:review", args: []}]}});
+    fs.writeFileSync(mapFile, `${JSON.stringify(map, null, 2)}\n`);
+    const job = jobAt(fx), prior = computeStageInputFingerprint({root: fx.root, episode: fx.episode, stage: "S15", gitHead: "fixture-commit"});
+    job.state.lastProgressStage = "S15";
+    job.state.failure = {
+      classification: "workflow-step-failed",
+      stage: "S15",
+      message: "history:review exit: exit 1",
+      recordedAt: "2026-09-30T10:11:08.320Z",
+      engineContract: {commit: sourceCommit, gatePinnedAt: "2026-09-30T10:06:34.744Z"},
+      inputFingerprint: {...prior, files: {...prior.files, "@engine/tree": oldTree}},
+    };
+    fs.writeFileSync(path.join(fx.jobDir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
+    const runner = runFixture(fx);
+    runner.supervisor.adoptedEngineReleaseIdentity = () => ({engineTreeHash: oldTree, sourceCommit});
+    assert.equal(runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)}), null, "an S15 @engine/tree fingerprint does not reopen under the same adopted tree");
+    runner.supervisor.adoptedEngineReleaseIdentity = () => ({engineTreeHash: adoptedTree, sourceCommit});
+    const reopened = runner.supervisor.reopenInputChangedFailure({dir: fx.jobDir, job: jobAt(fx)});
+    assert.equal(reopened?.stage, "S15", "a newer adopted engine reopens the live S15 failure shape");
+    assert.equal(reopened?.previousEngineIdentity?.kind, "stage-engine-fingerprint", "the failure-bound @engine/tree is the comparison source");
+    assert.equal(jobAt(fx).state.inputChangeRetryHistory.at(-1).standingAuthorization.grantId, "fixture-standing-user-authority", "the S15 retry records the validated standing authorization");
   } finally { cleanup(fx); }
 }
 
