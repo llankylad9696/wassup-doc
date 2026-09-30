@@ -69,6 +69,23 @@
       },
       "additionalProperties": false
     },
+    "mediaFlowSelection": {
+      "type": "object",
+      "description": "Channel-owned media-flow preferences per active episode. Pool-first remains subject to the protected W103 cutover gate.",
+      "required": ["schemaVersion", "defaultFlowId", "episodeOrdinalOverrides"],
+      "properties": {
+        "schemaVersion": {"const": 1},
+        "defaultFlowId": {"enum": ["legacy-per-slot-v1", "pool-first-v1"]},
+        "episodeOrdinalOverrides": {
+          "type": "object",
+          "required": ["1"],
+          "properties": {"1": {"const": "legacy-per-slot-v1"}},
+          "patternProperties": {"^[1-9]\\d{0,2}$": {"enum": ["legacy-per-slot-v1", "pool-first-v1"]}},
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "evidence": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Real project signals such as script terminology, host framing, reference set, audience metadata or channel performance evidence." }
   }
 }

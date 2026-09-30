@@ -118,12 +118,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
   const args = process.argv.slice(2);
   const episode = args.find(value => /^EP\d{3}$/i.test(value));
   const requestedFlowId = flagValue(args, "--flow-id");
-  if (requestedFlowId) {
-    const {resolveMediaFlow} = await import("./lib/media_flow_identity.mjs");
-    const selection = resolveMediaFlow({requestedFlowId});
-    if (!selection.ok) throw Object.assign(new Error(selection.reason.message), {code: selection.code, reason: selection.reason});
-  }
+  const {FLOW_IDS, resolveEpisodeMediaFlow} = await import("./lib/media_flow_identity.mjs");
+  const selection = resolveEpisodeMediaFlow({root: process.cwd(), episode, ...(requestedFlowId ? {requestedFlowId} : {})});
+  if (!selection.ok) throw Object.assign(new Error(selection.reason.message), {code: selection.code, reason: selection.reason});
   const result = bindMediaPlanIntent({root: process.cwd(), episode});
-  if (requestedFlowId) await bindPoolFirstCoverageProjection({root: process.cwd(), episode, requestedFlowId});
+  if (selection.flowId === FLOW_IDS.POOL_FIRST) await bindPoolFirstCoverageProjection({root: process.cwd(), episode, requestedFlowId: selection.flowId});
   console.log(`MEDIA PLAN CREATIVE INTENT BOUND: ${result.boundItems} items, ${result.scriptBeatIds.length} beat(s)`);
 }

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "defaultFlowId": "pool-first-v1",
+  "episodeOrdinalOverrides": {
+    "1": "legacy-per-slot-v1"
+  }
+}

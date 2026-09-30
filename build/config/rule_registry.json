@@ -146,6 +146,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/media_flow_selection.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/media_library_roots.json",
       "tier": "HARDCODED"
     },
@@ -1688,6 +1692,25 @@
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
           "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-media-flow-selection",
+      "statement": "New episodes resolve their requested media flow from registered selector data; the first episode ordinal remains legacy and later episodes default to pool-first, while W103 still fails closed until valid cutover evidence exists.",
+      "source": "build/config/media_flow_selection.json: \"defaultFlowId\": \"pool-first-v1\"",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_flow_identity.mjs",
+          "symbol": "resolveEpisodeMediaFlow"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/media_flow_selection.test.mjs",
+          "symbol": "episode flow defaults come from data"
         }
       ],
       "status": "enforced",

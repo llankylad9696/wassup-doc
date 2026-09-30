@@ -842,7 +842,8 @@
       "path": "build/tools/bind_media_plan_intent.mjs",
       "tests": [
         "build/tools/test_creative_routing.mjs",
-        "engine/tests/coverage_entities.test.mjs"
+        "engine/tests/coverage_entities.test.mjs",
+        "engine/tests/media_flow_selection.test.mjs"
       ]
     },
     {
@@ -944,7 +945,8 @@
       "tests": [
         "build/tools/test_channel_init_portability.mjs",
         "build/tools/test_channel_doctor.mjs",
-        "build/tools/test_s06_authoring.mjs"
+        "build/tools/test_s06_authoring.mjs",
+        "engine/tests/media_flow_selection.test.mjs"
       ]
     },
     {
@@ -2450,7 +2452,8 @@
     {
       "path": "build/tools/lib/media_flow_identity.mjs",
       "tests": [
-        "engine/tests/pool_flow_contract.test.mjs"
+        "engine/tests/pool_flow_contract.test.mjs",
+        "engine/tests/media_flow_selection.test.mjs"
       ]
     },
     {
@@ -2463,6 +2466,24 @@
       "path": "build/config/media_flow.json",
       "tests": [
         "engine/tests/pool_flow_contract.test.mjs"
+      ]
+    },
+    {
+      "path": "build/config/media_flow_selection.json",
+      "tests": [
+        "engine/tests/media_flow_selection.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/media_flow_selection.test.mjs",
+      "tests": [
+        "engine/tests/media_flow_selection.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/pool_first_w103_offline.test.mjs",
+      "tests": [
+        "engine/tests/pool_first_w103_offline.test.mjs"
       ]
     },
     {

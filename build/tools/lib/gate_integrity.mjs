@@ -473,6 +473,8 @@ export const GATE_FILES_HARDCODED = [
   "build/config/media_framing_policy.json",
   // The pool-first flow selector and its W103 cutover state are protected policy data.
   "build/config/media_flow.json",
+  // Episode-to-flow defaults are data; W103 remains the authority that can permit a pool-first selection.
+  "build/config/media_flow_selection.json",
   "build/config/media_library_roots.json",
   "build/config/storyboard_intelligence.json",
   // Phase 3.0 slice A: storyboard.mjs's editorialScenes gate now EXECUTES this contract -- it reads

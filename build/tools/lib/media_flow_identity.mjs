@@ -24,6 +24,7 @@
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 
 const SHA256 = /^[a-f0-9]{64}$/;
 export const FLOW_INTERFACE_ID = "pool-flow-interface.v1";
@@ -69,6 +70,7 @@ export const FLOW_CONTRACTS = deepFreeze({
 });
 
 export const MEDIA_FLOW_CONFIG = deepFreeze(JSON.parse(fs.readFileSync(new URL("../../config/media_flow.json", import.meta.url), "utf8")));
+const DEFAULT_MEDIA_FLOW_SELECTION = deepFreeze(JSON.parse(fs.readFileSync(new URL("../../config/media_flow_selection.json", import.meta.url), "utf8")));
 export const MAX_ITEMS_PER_SLICE = 250;
 export const MAX_ITEMS_PER_REQUEST = 250;
 export const SLICE_ORDERING = "poolItemId-asc-v1";
@@ -230,6 +232,50 @@ export function resolveMediaFlow({requestedFlowId} = {}) {
     });
   }
   return Object.freeze({ok: true, flowId: selectedFlowId, explicitlySelected: true, flowContractSha256: hashCanonical(FLOW_CONTRACTS[selectedFlowId]), cutoverGateSha256: gate.evidenceSha256});
+}
+
+function validateEpisodeFlowSelection(selection) {
+  if (!selection || selection.schemaVersion !== 1 || !Object.values(FLOW_IDS).includes(selection.defaultFlowId)
+    || selection.episodeOrdinalOverrides === null || typeof selection.episodeOrdinalOverrides !== "object"
+    || Array.isArray(selection.episodeOrdinalOverrides)
+    || selection.episodeOrdinalOverrides["1"] !== FLOW_IDS.LEGACY) {
+    throw new TypeError("media flow episode selection is malformed");
+  }
+  for (const [ordinal, flowId] of Object.entries(selection.episodeOrdinalOverrides)) {
+    if (!/^[1-9]\d{0,2}$/.test(ordinal) || !Object.values(FLOW_IDS).includes(flowId)) {
+      throw new TypeError("media flow episode ordinal override is malformed");
+    }
+  }
+  return selection;
+}
+
+/** Resolve the per-episode flow from channel data, falling back to the registered engine default. */
+export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelProfile = null, requestedFlowId} = {}) {
+  const normalizedEpisode = String(episode || "").toUpperCase();
+  const match = /^EP(\d{3})$/.exec(normalizedEpisode);
+  if (!match) throw new TypeError("episode flow selection requires the active EP### identity");
+  if (Number(match[1]) < 1) throw new TypeError("episode flow selection requires a positive ordinal");
+
+  let configured = DEFAULT_MEDIA_FLOW_SELECTION;
+  const profile = channelProfile ?? (() => {
+    const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+    if (!fs.existsSync(profileFile)) return null;
+    return JSON.parse(fs.readFileSync(profileFile, "utf8"));
+  })();
+  if (profile?.mediaFlowSelection !== undefined) configured = profile.mediaFlowSelection;
+  else {
+    const configFile = path.join(root, "build", "config", "media_flow_selection.json");
+    if (fs.existsSync(configFile)) configured = JSON.parse(fs.readFileSync(configFile, "utf8"));
+  }
+  validateEpisodeFlowSelection(configured);
+
+  const ordinal = String(Number(match[1]));
+  const dataFlowId = configured.episodeOrdinalOverrides[ordinal] ?? configured.defaultFlowId;
+  if (Object.hasOwn(arguments[0] || {}, "requestedFlowId") && requestedFlowId !== dataFlowId) {
+    return selectorFailure("MEDIA_FLOW_SELECTION_MISMATCH", requestedFlowId, "EPISODE_FLOW_OVERRIDE_MISMATCH", "Requested flow conflicts with the active episode's configured flow.", {episode: normalizedEpisode, configuredFlowId: dataFlowId});
+  }
+  const selection = resolveMediaFlow({requestedFlowId: dataFlowId});
+  return Object.freeze({...selection, episode: normalizedEpisode, selectionSource: profile?.mediaFlowSelection !== undefined ? "channel-profile" : "engine-default"});
 }
 
 /** Build the immutable episode/channel/strategy identity bound to one frozen flow contract. */
