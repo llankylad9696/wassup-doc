@@ -28,7 +28,16 @@ export function runCompositionGeneration(input = {}) {
         startFrame: scene.startFrame,
         endFrame: scene.endFrame,
         frameCount,
-        allocationIds: [...(scene.allocationIds ?? [])].map(String).sort()
+        allocationIds: [...(scene.allocationIds ?? [])].map(String).sort(),
+        ...(scene.treatmentId !== undefined ? { treatmentId: scene.treatmentId } : {}),
+        ...(scene.treatmentParams !== undefined ? { treatmentParams: structuredClone(scene.treatmentParams) } : {}),
+        ...(scene.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(scene.treatmentLadder) } : {}),
+        ...(scene.motionTreatment !== undefined ? { motionTreatment: scene.motionTreatment } : {}),
+        ...(scene.topicPoolMatch !== undefined ? { topicPoolMatch: structuredClone(scene.topicPoolMatch) } : {}),
+        ...(scene.generatedResidual !== undefined ? { generatedResidual: structuredClone(scene.generatedResidual) } : {}),
+        ...(scene.catalogItem !== undefined ? { catalogItem: structuredClone(scene.catalogItem) } : {}),
+        ...(scene.catalogBindings !== undefined ? { catalogBindings: structuredClone(scene.catalogBindings) } : {}),
+        ...(scene.treatments?.length ? { treatments: structuredClone(scene.treatments) } : {})
       };
     });
   const invalid = scenes.filter((scene) => !scene.sceneId || !Number.isInteger(scene.startFrame) || !Number.isInteger(scene.endFrame) || scene.frameCount <= 0 || !Array.isArray(scene.allocationIds));
@@ -55,6 +64,8 @@ export function runCompositionGeneration(input = {}) {
       endFrame: scene.endFrame,
       frameCount: scene.frameCount,
       allocationIds: scene.allocationIds,
+      ...(scene.treatments ? { treatments: structuredClone(scene.treatments) } : {}),
+      ...(scene.treatmentLadder ? { treatmentLadder: structuredClone(scene.treatmentLadder) } : {}),
       compositionType: "hyperframes",
       sourceHash: digest({ composition: composition.renderInputHash, scene })
     };
@@ -88,4 +99,3 @@ export function runCompositionGeneration(input = {}) {
 }
 
 export const executeCompositionGeneration = runCompositionGeneration;
-

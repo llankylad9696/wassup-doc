@@ -15,12 +15,35 @@ function prior(ctx, stageId) {
   return value;
 }
 
+function validateTreatmentCarrythrough(renderPlan, bridge, file) {
+  const elements = renderPlan.elements;
+  for (const scene of bridge.renderInput?.scenes ?? []) {
+    const rows = scene.treatments ?? [];
+    for (const row of rows) {
+      const hasLineage = ["treatmentId", "treatmentLadder", "motionTreatment", "topicPoolMatch", "generatedResidual", "catalogItem", "catalogBindings", "sourceType", "sourceCandidateId"]
+        .some((field) => row[field] !== undefined && row[field] !== null);
+      if (!hasLineage) continue;
+      const matching = elements.filter((element) => element.beat_id === scene.sceneId && element.treatmentLineage &&
+        (row.allocationId ? element.treatmentLineage.allocationId === row.allocationId : element.treatmentId === row.treatmentId));
+      if (!matching.length) throw new EvidenceError("contract_producer_mismatch", [`${file} has no rendered treatment lineage for ${scene.sceneId}/${row.allocationId ?? row.treatmentId ?? "allocation"}`]);
+      for (const field of ["treatmentId", "treatmentParams", "treatmentParamsHash", "assetClass", "rightsPolicyId", "qaProfileId", "treatmentRationale", "treatmentLadder", "motionTreatment", "topicPoolMatch", "generatedResidual", "catalogItem", "catalogBindings", "sourceType", "sourceCandidateId"]) {
+        if (row[field] === undefined || row[field] === null) continue;
+        if (!matching.some((element) => JSON.stringify(element.treatmentLineage[field]) === JSON.stringify(row[field]))) {
+          throw new EvidenceError("contract_producer_mismatch", [`${file} treatment lineage for ${scene.sceneId}/${row.allocationId ?? row.treatmentId} changed ${field}`]);
+        }
+      }
+    }
+  }
+}
+
 export function mapInput(ctx) {
   const renderPlan = ctx.readJson(RENDER_PLAN);
   ctx.requireEpisode(renderPlan.episode, RENDER_PLAN);
   if (!Array.isArray(renderPlan.elements)) {
     throw new EvidenceError("evidence_malformed", [`${RENDER_PLAN} elements must be an array`]);
   }
+  const bridge = prior(ctx, "S22");
+  validateTreatmentCarrythrough(renderPlan, bridge, RENDER_PLAN);
   if (!ctx.exists(CHAPTERS)) {
     throw new EvidenceError("evidence_missing", [`${CHAPTERS.replaceAll("EP###", ctx.episode)} does not exist`]);
   }
@@ -31,5 +54,5 @@ export function mapInput(ctx) {
     throw new EvidenceError("evidence_malformed", [`${PRODUCTION_MODE} mode must be a non-empty string`]);
   }
 
-  return { bridge: prior(ctx, "S22"), episodeMode: mode.mode };
+  return { bridge, renderPlan, episodeMode: mode.mode };
 }

@@ -141,7 +141,7 @@ stage "npm-install"
 # here the way it would for a shared dev environment.
 npm install --no-audit --no-fund
 stage "rendering"
-FFMPEG_ENCODE_TIMEOUT_MS=1200000 npx hyperframes render chapter -o chapter/render.mp4 --format mp4 --quality standard --fps 25
+FFMPEG_ENCODE_TIMEOUT_MS=1200000 npx hyperframes render chapter -o chapter/render.mp4 --format mp4 --quality standard --fps 25 --gpu
 if [ -f chapter/render.mp4 ]; then
   stage "uploading-result"
   aws s3 cp chapter/render.mp4 s3://${BUCKET}/render-jobs/${jobId}/out/render.mp4 --region ${REGION}

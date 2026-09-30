@@ -28,6 +28,8 @@ const HEAD = "a".repeat(40);
 const RUN = "mapper-fixture-run";
 const PROJECT = "mapper-fixture-project";
 const sha = (char) => char.repeat(64);
+const TREATMENT = { allocationId: "allocation-1", treatmentId: "chart", treatmentParams: { variant: "bar" }, treatmentLadder: [{ treatmentId: "chart", status: "selected", reason: "locked chart outcome" }], assetClass: "designed-html", rightsPolicyId: "project-designed", qaProfileId: "chart-v1", treatmentRationale: "reviewed chart", catalogItem: { id: "chart", version: "fixture-v1" } };
+const QA_LINEAGE = { allocationId: "allocation-1", treatmentId: "chart", treatmentLadder: [{ treatmentId: "chart", status: "selected", reason: "locked chart outcome" }], catalogItem: { id: "chart", version: "fixture-v1" } };
 
 function write(root, relative, value) {
   const file = path.join(root, relative);
@@ -57,12 +59,12 @@ function makeS22() {
     status: "succeeded",
     renderInputHash: sha("1"),
     geometryHash: sha("2"),
-    renderInput: { scenes: [{ sceneId: "scene-1", startFrame: 0, endFrame: 30, allocationIds: ["allocation-1"] }] }
+    renderInput: { scenes: [{ sceneId: "scene-1", startFrame: 0, endFrame: 30, allocationIds: ["allocation-1"], treatments: [TREATMENT] }] }
   };
 }
 
 function writeRenderPlan(root) {
-  write(root, "build/render_plan.json", { episode: EPISODE, generatedAt: "fixture", elements: [{ id: "scene-1" }] });
+  write(root, "build/render_plan.json", { episode: EPISODE, generatedAt: "fixture", elements: [{ id: "scene-1", beat_id: "scene-1", treatmentId: TREATMENT.treatmentId, treatmentParams: TREATMENT.treatmentParams, treatmentLineage: TREATMENT }] });
   write(root, "build/production_mode.json", { episode: EPISODE, mode: "codex-only" });
   fs.mkdirSync(path.join(root, "videos", EPISODE, "chapters"), { recursive: true });
 }
@@ -70,8 +72,10 @@ function writeRenderPlan(root) {
 function makeS23(root) {
   writeRenderPlan(root);
   const mapped = mapS23(context(root, { S22: makeS22() }));
+  assert.deepEqual(mapped.renderPlan.elements[0].treatmentLineage, TREATMENT);
   const result = runCompositionGeneration({ ...base("S23"), ...mapped });
   assert.equal(result.status, "succeeded");
+  assert.deepEqual(result.renderPlan.chapters[0].treatments, [TREATMENT]);
   return result;
 }
 
@@ -143,7 +147,7 @@ function writeStoryboardEvidence(root) {
     producerRunId: "semantic-extract-run",
     sourceHashes: {},
     frames: [
-      { beat: "beat-1", frame: "build/semantic_qa/EP900/beat-1.png", frameSha256: sha("3"), frameIndex: 0, midpoint: 1, chapter: "chapter-1", chapterRenderSha256: sha("4") },
+      { beat: "beat-1", frame: "build/semantic_qa/EP900/beat-1.png", frameSha256: sha("3"), frameIndex: 0, midpoint: 1, chapter: "chapter-1", chapterRenderSha256: sha("4"), intent: { treatment_qa: { treatmentLineage: [QA_LINEAGE] } } },
       { beat: "beat-2", frame: "build/semantic_qa/EP900/beat-2.png", frameSha256: sha("b"), frameIndex: 1, midpoint: 2, chapter: "chapter-1", chapterRenderSha256: sha("4") }
     ]
   });
@@ -164,6 +168,7 @@ function makeS27(root) {
   const storyboard = { stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("5") };
   const mapped = mapS27(context(root, { S21: storyboard, S25: assembly, S26: route }));
   assert.equal(mapped.renderedChapters[0].frames.length, 2);
+  assert.deepEqual(mapped.renderedChapters[0].frames[0].treatmentLineage, [QA_LINEAGE]);
   assert.deepEqual(mapped.reviews[0].frameChecks, [0, 1]);
   assert.equal(mapped.reviews[0].renderHash, mapped.renderedChapters[0].renderHash);
   const result = runSemanticQa({ ...base("S27"), ...mapped });

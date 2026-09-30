@@ -122,7 +122,9 @@ export function mapInput(ctx) {
         if (!Number.isInteger(frameIndex)) throw new EvidenceError("contract_producer_mismatch", [`${sheetRelative} frame ${entry.frame.beat} has no producer frameIndex and sheet order is not provably frame order`]);
         derivedFrom = `${sheetRelative}.frames ordinal (midpoint order)`;
       }
-      return { frameIndex, sha256: entry.frame.frameSha256, ...(derivedFrom ? { derivedFrom } : {}) };
+      const treatmentQa = entry.frame.intent?.treatment_qa;
+      if (treatmentQa?.treatmentLineage !== undefined && !Array.isArray(treatmentQa.treatmentLineage)) throw new EvidenceError("evidence_malformed", [`${sheetRelative} frame ${entry.frame.beat} treatment_qa.treatmentLineage must be an array`]);
+      return { frameIndex, sha256: entry.frame.frameSha256, ...(treatmentQa?.treatmentLineage?.length ? { treatmentLineage: structuredClone(treatmentQa.treatmentLineage) } : {}), ...(derivedFrom ? { derivedFrom } : {}) };
     });
     const verdicts = entries.map((entry) => verdictByBeat.get(entry.frame.beat));
     const failed = verdicts.filter((verdict) => verdict.verdict === "FAIL");
@@ -136,6 +138,7 @@ export function mapInput(ctx) {
       reviewerId: pass.reviewerRunId,
       decision: failed.length === 0 ? "pass" : "fail",
       frameChecks: frames.map((frame) => frame.frameIndex),
+      treatmentLineage: frames.flatMap((frame) => frame.treatmentLineage ?? []),
       findings: failed.map((verdict) => verdict.note)
     });
   }

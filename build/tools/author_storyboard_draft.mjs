@@ -209,6 +209,9 @@ async function applyPlannedTreatment(media, item, allocation, manifestEntry) {
   media.treatmentLadder = result.treatmentLadder;
   media.catalogTreatmentCandidates = result.catalogCandidates || [];
   if (result.treatmentParams?.catalogItem) media.catalogItem = structuredClone(result.treatmentParams.catalogItem);
+  if (result.catalogBindings && typeof result.catalogBindings === "object") media.catalogBindings = structuredClone(result.catalogBindings);
+  else if (catalogBindings && typeof catalogBindings === "object") media.catalogBindings = structuredClone(catalogBindings);
+  if (boundCatalogItem && typeof boundCatalogItem === "object") media.catalogItem = structuredClone(boundCatalogItem);
   plannerHistory.push({ media, timelineStartSec: allocation?.timelineStartSec });
   return result;
 }
@@ -327,6 +330,7 @@ const plannerHistory = [];
 const beats = [];
 for (const [index, allocation] of allocations.entries()) {
   const item = planByName.get(allocation.terminalItem);
+  const selectedCensusItem = (Array.isArray(census.items) ? census.items : []).find(row => row.allocationId === allocation.allocationId && row.name === allocation.terminalItem);
   if (typeof allocation.scriptBeatId !== "string" || !allocation.scriptBeatId || item?.scriptBeatId !== allocation.scriptBeatId)
     throw new Error(`storyboard draft lineage missing or drifted for allocation ${allocation.allocationId} — refuse to infer from opaque storyboard beat id`);
   const span = allocation.timelineEndSec - allocation.timelineStartSec;
@@ -336,6 +340,14 @@ for (const [index, allocation] of allocations.entries()) {
   const isDesigned = allocation.selectedMediaType === "designed" || isEvidenceCard;
   const manifestEntry = isDesigned ? null : (manifestByBasename.get(path.basename(String(allocation.selectedFile || ""))) || manifestByName.get(allocation.terminalItem));
   const rationale = rationaleFor(item, manifestEntry);
+  const topicPoolMatch = item?.topicPoolMatch ?? allocation.topicPoolMatch ?? selectedCensusItem?.topicPoolMatch ?? (selectedCensusItem?.tier === "topic-pool" ? {
+    tier: selectedCensusItem.tier,
+    candidateId: selectedCensusItem.selected?.candidateId ?? null,
+    fileSha256: selectedCensusItem.selected?.fileSha256 ?? null,
+    mediaType: selectedCensusItem.selected?.mediaType ?? selectedCensusItem.mediaType ?? null,
+    specSha256: selectedCensusItem.selected?.specSha256 ?? null,
+  } : undefined);
+  const sourceCandidateId = allocation.selectedCandidateId ?? selectedCensusItem?.selected?.candidateId ?? manifestEntry?.candidateId;
   let evidenceSpec = null;
 
   const media = {
@@ -351,6 +363,14 @@ for (const [index, allocation] of allocations.entries()) {
     rightsPolicyId: item?.rightsPolicyId || (isEvidenceCard ? "project-designed-sourced-claim" : isDesigned ? "project-designed" : allocation.selectedMediaType === "video" ? "reviewed-video" : "reviewed-media"),
     qaProfileId: item?.qaProfileId || (isEvidenceCard ? "evidence-card-v1" : isDesigned ? "designed-scene-v1" : allocation.selectedMediaType === "video" ? "video-v1" : "still-motion-v1"),
     treatmentRationale: item?.treatmentRationale || rationale,
+    ...(item?.treatmentLadder !== undefined || allocation.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(item?.treatmentLadder ?? allocation.treatmentLadder) } : {}),
+    ...(item?.motionTreatment !== undefined || allocation.motionTreatment !== undefined ? { motionTreatment: item?.motionTreatment ?? allocation.motionTreatment } : {}),
+    ...(topicPoolMatch !== undefined ? { topicPoolMatch: structuredClone(topicPoolMatch) } : {}),
+    ...((item?.generatedResidual ?? allocation.generatedResidual ?? allocation.generatedIllustration) !== undefined ? { generatedResidual: structuredClone(item?.generatedResidual ?? allocation.generatedResidual ?? allocation.generatedIllustration) } : {}),
+    ...((item?.catalogItem ?? item?.treatmentParams?.catalogItem) !== undefined ? { catalogItem: structuredClone(item?.catalogItem ?? item.treatmentParams.catalogItem) } : {}),
+    ...(item?.catalogBindings !== undefined ? { catalogBindings: structuredClone(item.catalogBindings) } : {}),
+    ...(item?.sourceType !== undefined ? { sourceType: item.sourceType } : allocation.outcome === "generated-selected" ? { sourceType: "generated-residual" } : {}),
+    ...(sourceCandidateId !== undefined ? { sourceCandidateId } : {}),
   };
   media.evidenceBearing = allocation.evidenceBearing === true;
   media.evidenceClaimIds = [...new Set((Array.isArray(allocation.evidenceClaimIds) ? allocation.evidenceClaimIds : []).map(String))];

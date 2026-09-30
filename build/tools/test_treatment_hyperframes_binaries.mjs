@@ -50,5 +50,10 @@ assert.match(chapter, /function runHyperFrames[\s\S]*?sh\("npx", \["hyperframes"
 const fixture = fs.readFileSync(path.join(ROOT, "build", "tools", "render_treatment_fixture.mjs"), "utf8");
 assert.match(fixture, /"render",\s*COMPOSITION_DIR[\s\S]*?"--gpu"[\s\S]*?withHyperframesSpawnOptions\(/);
 assert.match(fixture, /"doctor",\s*"--json"[\s\S]*?withHyperframesSpawnOptions\(/);
+const ec2 = fs.readFileSync(path.join(ROOT, "build", "tools", "ec2_render.mjs"), "utf8");
+assert.match(ec2, /npx hyperframes render chapter[^\n]*--gpu/, "EC2 chapter render command keeps --gpu");
+const lambda = fs.readFileSync(path.join(ROOT, "build", "tools", "lambda_render.mjs"), "utf8");
+assert.match(lambda, /verifyGateIntegrity\("lambda_render\.mjs"\)[\s\S]*HARD FAIL: HyperFrames Lambda has no --gpu option/);
+assert.doesNotMatch(lambda, /hyperframes",\s*"lambda",\s*"render"/, "Lambda must not start a non-GPU HyperFrames render");
 
 console.log("test_treatment_hyperframes_binaries: PASS (absolute bundled media/browser binaries, overrides, child env, render/check wiring, --gpu)");

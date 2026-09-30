@@ -98,21 +98,26 @@ function treatmentQaBindings(profiles) {
   const byBeat = new Map();
   for (const row of Array.isArray(plan?.elements) ? plan.elements : []) {
     const beatId = String(row?.beat_id || "").trim();
-    if (!beatId || !row?.qa || typeof row.qa !== "object") continue;
-    if (!Array.isArray(row.qa.expectText) || !Array.isArray(row.qa.expectElements) ||
-        row.qa.expectText.some(value => typeof value !== "string" || !value.trim()) ||
-        row.qa.expectElements.some(value => typeof value !== "string" || !value.trim())) {
+    if (!beatId) continue;
+    if (row.qa !== undefined && row.qa !== null && (typeof row.qa !== "object" || Array.isArray(row.qa))) throw new Error(`SEMANTIC QA: beat ${beatId} has malformed dispatcher QA data`);
+    const qa = row.qa || {};
+    if ((qa.expectText !== undefined && !Array.isArray(qa.expectText)) || (qa.expectElements !== undefined && !Array.isArray(qa.expectElements)) ||
+        (qa.expectText || []).some(value => typeof value !== "string" || !value.trim()) ||
+        (qa.expectElements || []).some(value => typeof value !== "string" || !value.trim())) {
       throw new Error(`SEMANTIC QA: beat ${beatId} has malformed dispatcher QA expectations`);
     }
-    const current = byBeat.get(beatId) || { profileId: null, treatmentId: null, params: {}, checks: [], expectText: [], expectElements: [] };
+    const current = byBeat.get(beatId) || { profileId: null, treatmentId: null, params: {}, checks: [], expectText: [], expectElements: [], treatmentLineage: [] };
     const profileId = String(row.qaProfileId || "").trim() || null;
     if (current.profileId && profileId && current.profileId !== profileId) throw new Error(`SEMANTIC QA: beat ${beatId} has conflicting treatment QA profiles`);
     current.profileId ||= profileId;
     current.treatmentId ||= String(row.treatmentId || "").trim() || null;
     current.params = row.treatmentParams && typeof row.treatmentParams === "object" && !Array.isArray(row.treatmentParams) ? row.treatmentParams : current.params;
     current.checks = [...new Set([...(current.checks || []), ...(profiles[profileId]?.checks || [])])];
-    current.expectText = [...new Set([...(current.expectText || []), ...(Array.isArray(row.qa.expectText) ? row.qa.expectText : [])].map(String).filter(Boolean))];
-    current.expectElements = [...new Set([...(current.expectElements || []), ...(Array.isArray(row.qa.expectElements) ? row.qa.expectElements : [])].map(String).filter(Boolean))];
+    current.expectText = [...new Set([...(current.expectText || []), ...(Array.isArray(qa.expectText) ? qa.expectText : [])].map(String).filter(Boolean))];
+    current.expectElements = [...new Set([...(current.expectElements || []), ...(Array.isArray(qa.expectElements) ? qa.expectElements : [])].map(String).filter(Boolean))];
+    const lineage = row.treatmentLineage && typeof row.treatmentLineage === "object" && !Array.isArray(row.treatmentLineage) ? row.treatmentLineage : {};
+    const lineageKey = JSON.stringify(lineage);
+    if (Object.keys(lineage).length && !current.treatmentLineage.some((entry) => JSON.stringify(entry) === lineageKey)) current.treatmentLineage.push(structuredClone(lineage));
     byBeat.set(beatId, current);
   }
   return byBeat;

@@ -9,6 +9,15 @@ function validateScene(scene, index, errors, durationMs) {
   if (Number.isFinite(durationMs) && scene.endMs > durationMs) errors.push(`scenes[${index}] exceeds census duration`);
   if (!Array.isArray(scene.allocationIds)) errors.push(`scenes[${index}].allocationIds must be an array`);
   if (scene.transition !== undefined && typeof scene.transition !== "string") errors.push(`scenes[${index}].transition must be a string when supplied`);
+  if (scene.treatments !== undefined && !Array.isArray(scene.treatments)) errors.push(`scenes[${index}].treatments must be an array when supplied`);
+  for (const [treatmentIndex, treatment] of (scene.treatments ?? []).entries()) {
+    if (!isObject(treatment)) { errors.push(`scenes[${index}].treatments[${treatmentIndex}] must be an object`); continue; }
+    for (const field of ["topicPoolMatch", "generatedResidual", "catalogItem", "catalogBindings"]) {
+      if (treatment[field] !== undefined && treatment[field] !== null && !isObject(treatment[field])) errors.push(`scenes[${index}].treatments[${treatmentIndex}].${field} must be an object`);
+    }
+    if (treatment.treatmentLadder !== undefined && !Array.isArray(treatment.treatmentLadder)) errors.push(`scenes[${index}].treatments[${treatmentIndex}].treatmentLadder must be an array`);
+    if (treatment.motionTreatment !== undefined && typeof treatment.motionTreatment !== "string") errors.push(`scenes[${index}].treatments[${treatmentIndex}].motionTreatment must be a string`);
+  }
 }
 
 export function validateStoryboardInput(input = {}) {

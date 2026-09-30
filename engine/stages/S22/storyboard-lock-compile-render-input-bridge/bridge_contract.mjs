@@ -13,6 +13,14 @@ export function validateBridgeInput(input = {}) {
   if (input.storyboard?.locked !== true) errors.push("storyboard must be locked");
   const scenes = input.storyboard?.storyboard?.scenes ?? input.storyboard?.scenes;
   if (!Array.isArray(scenes) || scenes.length === 0) errors.push("locked storyboard must contain scenes");
+  for (const [index, scene] of (Array.isArray(scenes) ? scenes : []).entries()) {
+    if (!isObject(scene)) { errors.push(`locked storyboard scenes[${index}] must be an object`); continue; }
+    if (scene.treatments !== undefined && !Array.isArray(scene.treatments)) errors.push(`locked storyboard scenes[${index}].treatments must be an array`);
+    for (const [treatmentIndex, treatment] of (scene.treatments ?? []).entries()) {
+      if (!isObject(treatment)) { errors.push(`locked storyboard scenes[${index}].treatments[${treatmentIndex}] must be an object`); continue; }
+      if (treatment.treatmentLadder !== undefined && !Array.isArray(treatment.treatmentLadder)) errors.push(`locked storyboard scenes[${index}].treatments[${treatmentIndex}].treatmentLadder must be an array`);
+    }
+  }
   if (input.fps !== undefined && (!Number.isFinite(input.fps) || input.fps <= 0)) errors.push("fps must be positive");
   hashField(input.storyboard?.storyboardHash, "storyboard.storyboardHash", errors);
   hashField(input.census?.censusHash, "census.censusHash", errors);
@@ -29,5 +37,6 @@ export function validateBridgeOutput(output = {}) {
   if (output.status !== "succeeded") errors.push("status must be succeeded");
   hashField(output.renderInputHash, "renderInputHash", errors);
   hashField(output.geometryHash, "geometryHash", errors);
+  if (output.renderInput && (!Array.isArray(output.renderInput.scenes) || output.renderInput.scenes.some((scene) => scene.treatments !== undefined && !Array.isArray(scene.treatments)))) errors.push("renderInput scenes must retain treatments[] when supplied");
   return { valid: errors.length === 0, errors };
 }

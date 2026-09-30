@@ -376,6 +376,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_w82_leases.mjs", // temporary-root lease, arbitration, and restart timing fixtures
   "build/tools/test_s06_authoring.mjs", // synthetic S06 authoring fixture identities are not production defaults
   "build/tools/test_failure_policy.mjs", // EP901 is a synthetic retry-policy fixture, never a live episode
+  "build/tools/test_treatment_carrythrough.mjs", // synthetic S18 outcome lineage fixture uses a temporary root and a schema-valid synthetic episode identity
   "build/tools/test_hyperframes_catalog.mjs", // EP900 is used only by the temporary catalog ranking/binding fixture
   "build/tools/test_image_treatment.mjs", // EP900 is an isolated temporary image-treatment fixture with no production episode state
   "build/tools/test_entity_manifest_drift.mjs", // isolated .tmp transcript/beats fixture for cue-drift regression; no production episode state

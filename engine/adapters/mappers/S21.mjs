@@ -3,6 +3,14 @@ import { EvidenceError, secToMs } from "../evidence_context.mjs";
 const LOCK = "build/storyboard_cycle_lock.json";
 const FINAL = "build/storyboard/final.json";
 
+const LINEAGE_FIELDS = ["motionTreatment", "topicPoolMatch", "generatedResidual", "catalogItem", "catalogBindings", "sourceType", "sourceCandidateId"];
+
+function treatmentLineage(item) {
+  return Object.fromEntries(LINEAGE_FIELDS
+    .filter((field) => item[field] !== undefined && item[field] !== null)
+    .map((field) => [field, structuredClone(item[field])]));
+}
+
 function prior(ctx, stageId) {
   const value = ctx.prior?.[stageId];
   if (!value || typeof value !== "object") throw new EvidenceError("prior_stage_missing", [`ctx.prior.${stageId} is required for S21`]);
@@ -17,7 +25,7 @@ function scene(beat, file) {
   if (beat.segments !== undefined && !Array.isArray(beat.segments)) throw new EvidenceError("evidence_malformed", [`${file} beat ${beat.id}.segments must be an array`]);
   const media = [beat.media, ...(beat.segments ?? []).map((segment) => segment?.media)].filter(Boolean);
   const treatmentRows = media.filter(item => item && typeof item === "object").map(item => ({
-    allocationId: item.allocationId,
+    allocationId: item.allocationId ?? null,
     treatmentId: item.treatmentId ?? null,
     treatmentParams: structuredClone(item.treatmentParams || {}),
     assetClass: item.assetClass ?? item.mediaType ?? null,
@@ -25,9 +33,10 @@ function scene(beat, file) {
     qaProfileId: item.qaProfileId ?? null,
     treatmentRationale: item.treatmentRationale ?? item.rationale ?? null,
     ...(item.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(item.treatmentLadder) } : {}),
+    ...treatmentLineage(item),
   }));
   const first = treatmentRows[0] || {};
-  return { sceneId: beat.id, startMs: secToMs(beat.timelineStartSec), endMs: secToMs(beat.timelineEndSec), allocationIds: media.map((item) => item.allocationId).filter((id) => typeof id === "string" && id.trim()), transition: beat.transition, visualIntent: beat.visual_intent ?? beat.visualIntent, text: beat.cue, treatmentId: first.treatmentId ?? null, treatmentParams: first.treatmentParams || {}, assetClass: first.assetClass ?? null, rightsPolicyId: first.rightsPolicyId ?? null, qaProfileId: first.qaProfileId ?? null, treatmentRationale: first.treatmentRationale ?? null, ...(first.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(first.treatmentLadder) } : {}), treatments: treatmentRows };
+  return { sceneId: beat.id, startMs: secToMs(beat.timelineStartSec), endMs: secToMs(beat.timelineEndSec), allocationIds: media.map((item) => item.allocationId).filter((id) => typeof id === "string" && id.trim()), transition: beat.transition, visualIntent: beat.visual_intent ?? beat.visualIntent, text: beat.cue, treatmentId: first.treatmentId ?? null, treatmentParams: first.treatmentParams || {}, assetClass: first.assetClass ?? null, rightsPolicyId: first.rightsPolicyId ?? null, qaProfileId: first.qaProfileId ?? null, treatmentRationale: first.treatmentRationale ?? null, ...(first.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(first.treatmentLadder) } : {}), ...treatmentLineage(first), treatments: treatmentRows };
 }
 
 export function mapInput(ctx) {

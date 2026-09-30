@@ -282,7 +282,8 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
     const result = bindTreatmentPrecompute(row, { root, episode, ...precompute });
     return result.row;
   });
-  const treatments = boundRows.map(row => ({
+  const nativeTreatmentRows = (storyboardCompiled.nativeRows || []).filter(row => row?.treatmentId);
+  const treatments = [...boundRows, ...nativeTreatmentRows].map(row => ({
     allocationId: row.allocationId ?? null,
     treatmentId: row.treatmentId,
     treatmentParams: row.treatmentParams && typeof row.treatmentParams === "object" && !Array.isArray(row.treatmentParams) ? structuredClone(row.treatmentParams) : {},
@@ -292,6 +293,13 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
     qaProfileId: row.qaProfileId ?? null,
     treatmentRationale: row.treatmentRationale ?? null,
     ...(row.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(row.treatmentLadder) } : {}),
+    ...(row.motionTreatment !== undefined ? { motionTreatment: row.motionTreatment } : {}),
+    ...(row.topicPoolMatch !== undefined ? { topicPoolMatch: structuredClone(row.topicPoolMatch) } : {}),
+    ...(row.generatedResidual !== undefined ? { generatedResidual: structuredClone(row.generatedResidual) } : {}),
+    ...(row.catalogItem !== undefined ? { catalogItem: structuredClone(row.catalogItem) } : {}),
+    ...(row.catalogBindings !== undefined ? { catalogBindings: structuredClone(row.catalogBindings) } : {}),
+    ...(row.sourceType !== undefined ? { sourceType: row.sourceType } : {}),
+    ...(row.sourceCandidateId !== undefined ? { sourceCandidateId: row.sourceCandidateId } : {}),
     ...(row.precompute !== undefined ? { precompute: structuredClone(row.precompute) } : {}),
   }));
   const structure = readEpisodeItemStructure({ root, beats: scriptBeats, source: `scripts/${episode}/beats.json` });

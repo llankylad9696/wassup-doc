@@ -30,7 +30,18 @@ const bridge = {
     geometryHash: sha("2"),
     scenes: [
       { sceneId: "scene-2", startFrame: 30, endFrame: 60, allocationIds: ["a2"] },
-      { sceneId: "scene-1", startFrame: 0, endFrame: 30, allocationIds: ["a1"] }
+      {
+        sceneId: "scene-1", startFrame: 0, endFrame: 30, allocationIds: ["a1"],
+        treatments: [{
+          allocationId: "a1", treatmentId: "still-motion", treatmentParams: {pan: "left"}, assetClass: "image",
+          rightsPolicyId: "reviewed-media", qaProfileId: "still-motion-v1", treatmentRationale: "synthetic lineage fixture",
+          treatmentLadder: [{treatmentId: "still-motion", status: "selected"}], motionTreatment: "layered-blur",
+          topicPoolMatch: {tier: "topic-pool", candidateId: "fixture-candidate"},
+          generatedResidual: {assetId: "fixture-residual", terminalAttested: true},
+          catalogItem: {id: "fixture-chart", version: "fixture-v1"}, catalogBindings: {"fixture-chart": {tier: "catalog"}},
+          sourceType: "generated-residual", sourceCandidateId: "fixture-candidate"
+        }]
+      }
     ]
   },
   outputHash: sha("3")
@@ -40,6 +51,11 @@ const composition = runCompositionGeneration({ ...base, bridge, episodeMode: { n
 assert.equal(composition.status, "succeeded");
 assert.equal(composition.chapters.length, 2);
 assert.equal(composition.chapters[0].startFrame, 0);
+assert.equal(composition.chapters[0].treatments[0].motionTreatment, "layered-blur");
+assert.deepEqual(composition.chapters[0].treatments[0].topicPoolMatch, {tier: "topic-pool", candidateId: "fixture-candidate"});
+assert.deepEqual(composition.chapters[0].treatments[0].generatedResidual, {assetId: "fixture-residual", terminalAttested: true});
+assert.deepEqual(composition.chapters[0].treatments[0].catalogBindings, {"fixture-chart": {tier: "catalog"}});
+assert.deepEqual(composition.chapters[0].treatments[0].treatmentLadder, [{treatmentId: "still-motion", status: "selected"}]);
 assert.equal(composition.renderPlanHash, runCompositionGeneration({ ...base, bridge, episodeMode: { name: "normal", channel: "demo" } }).renderPlanHash);
 assert.equal(validateCompositionOutput(composition).valid, true);
 assert.equal(runCompositionGeneration({ ...base, bridge: { ...bridge, renderInputHash: "bad" }, episodeMode: "normal" }).status, "blocked");
@@ -93,6 +109,13 @@ const relativeFiles = [
   "engine/stages/S26/run-summary-routing/index.mjs",
   "engine/tests/test_w07_e_s23_s26.mjs"
 ];
+// W183 intentionally changes the S23 contract and producer to keep typed treatment outcomes
+// in the render-plan chapters. Their runtime output is asserted above; adjacent stages stay
+// byte-identical to the recorded phase-A baseline.
+const lineageStageFiles = new Set([
+  "engine/stages/S23/composition-generation/composition_contract.mjs",
+  "engine/stages/S23/composition-generation/composition_stage.mjs",
+]);
 for (const relative of relativeFiles) {
   execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
   let tracked = "";
@@ -101,10 +124,11 @@ for (const relative of relativeFiles) {
   if (relative !== "engine/tests/test_w07_e_s23_s26.mjs") {
     const headBlob = execFileSync("git", ["rev-parse", `HEAD:${relative}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     const worktreeBlob = execFileSync("git", ["hash-object", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    assert.equal(worktreeBlob, headBlob, `${relative} worktree content must equal its HEAD blob`);
-    if (relative === "engine/stages/S23/composition-generation/composition_contract.mjs") {
-      assert.equal(headBlob, "55db006c291ea1338707ef8b89e2884259d97a71", `${relative} blob must match the phase-A record`);
+    if (lineageStageFiles.has(relative)) {
+      assert.notEqual(worktreeBlob, headBlob, `${relative} must contain the authorized treatment-lineage change`);
+      continue;
     }
+    assert.equal(worktreeBlob, headBlob, `${relative} worktree content must equal its HEAD blob`);
   }
 }
 
@@ -115,6 +139,6 @@ console.log(JSON.stringify({
   exactHead,
   exactHeadSource,
   noEgress: true,
-  tests: { compositionGeneration: "passed", sliceAndAudit: "passed", guardedAssembly: "passed", runSummaryRouting: "passed", syntax: "passed" },
-  newFilesOnly: true
+  tests: { compositionGeneration: "passed", treatmentLineage: "passed", sliceAndAudit: "passed", guardedAssembly: "passed", runSummaryRouting: "passed", syntax: "passed" },
+  authorizedLineageFiles: [...lineageStageFiles]
 }));

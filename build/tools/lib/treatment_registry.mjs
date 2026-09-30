@@ -466,5 +466,10 @@ export function treatmentMarkupAttributes(treatment, look = {}, metadata = {}) {
   if (metadata.treatmentQa && typeof metadata.treatmentQa === "object" && !Array.isArray(metadata.treatmentQa)) {
     attrs.push(`data-treatment-qa-binding="${encodeURIComponent(JSON.stringify(metadata.treatmentQa))}"`);
   }
+  const lineageFields = ["allocationId", "treatmentId", "treatmentParams", "treatmentParamsHash", "assetClass", "rightsPolicyId", "qaProfileId", "treatmentRationale", "motionTreatment", "topicPoolMatch", "generatedResidual", "treatmentLadder", "catalogItem", "catalogBindings", "catalogEmission", "sourceType", "sourceCandidateId"];
+  const treatmentLineage = Object.fromEntries(lineageFields
+    .filter((field) => metadata[field] !== undefined && metadata[field] !== null)
+    .map((field) => [field, metadata[field]]));
+  if (Object.keys(treatmentLineage).length) attrs.push(`data-treatment-lineage="${encodeURIComponent(JSON.stringify(treatmentLineage))}"`);
   return attrs.join(" ");
 }

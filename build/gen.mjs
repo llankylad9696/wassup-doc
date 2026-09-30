@@ -2525,6 +2525,12 @@ export function buildChapter(ch){
     };
     const treatmentAssets = decodeTreatmentBinding("data-treatment-assets", []);
     const treatmentQa = decodeTreatmentBinding("data-treatment-qa-binding", null);
+    const treatmentLineage = decodeTreatmentBinding("data-treatment-lineage", {});
+    if (!treatmentLineage || typeof treatmentLineage !== "object" || Array.isArray(treatmentLineage)) throw new Error(`gen: element ${attrs.id || tag[1]} carries malformed data-treatment-lineage`);
+    if (attrs["data-generic-catalog"] === "true") {
+      treatmentLineage.catalogItem ??= {id: attrs["data-catalog-item-id"], version: attrs["data-catalog-item-version"], fixtureCacheKey: attrs["data-catalog-fixture-cache-key"]};
+      treatmentLineage.catalogEmission = {sourceSha256: attrs["data-catalog-source-sha256"], emissionSha256: attrs["data-catalog-emission-sha256"], fixtureCacheKey: attrs["data-catalog-fixture-cache-key"]};
+    }
     elements.push({
       element_id: attrs.id || `${id}_${tag[1]}_${ordinal++}`,
       ...(attrs["data-storyboard-beat"] ? { beat_id: attrs["data-storyboard-beat"] } : {}),
@@ -2532,14 +2538,15 @@ export function buildChapter(ch){
       timeline_start: Q(start + ts),
       timeline_end: Q(start + ts + td),
       track,
-      treatmentId: attrs["data-treatment-id"] || null,
-      treatmentParams,
+      treatmentId: attrs["data-treatment-id"] || treatmentLineage.treatmentId || null,
+      treatmentParams: attrs["data-treatment-params"] ? treatmentParams : (treatmentLineage.treatmentParams || treatmentParams),
       treatmentParamsHash: attrs["data-treatment-params-hash"] || null,
       ...(attrs["data-generic-catalog"] === "true" ? {catalogItemId: attrs["data-catalog-item-id"], catalogItemVersion: attrs["data-catalog-item-version"], catalogFixtureCacheKey: attrs["data-catalog-fixture-cache-key"], catalogSourceSha256: attrs["data-catalog-source-sha256"], catalogEmissionSha256: attrs["data-catalog-emission-sha256"]} : {}),
-      assetClass: attrs["data-treatment-asset-class"] || null,
-      rightsPolicyId: attrs["data-treatment-rights"] || null,
-      qaProfileId: attrs["data-treatment-qa-profile"] || attrs["data-treatment-qa"] || null,
-      treatmentRationale: attrs["data-treatment-rationale"] || null,
+      assetClass: attrs["data-treatment-asset-class"] || treatmentLineage.assetClass || null,
+      rightsPolicyId: attrs["data-treatment-rights"] || treatmentLineage.rightsPolicyId || null,
+      qaProfileId: attrs["data-treatment-qa-profile"] || attrs["data-treatment-qa"] || treatmentLineage.qaProfileId || null,
+      treatmentRationale: attrs["data-treatment-rationale"] || treatmentLineage.treatmentRationale || null,
+      treatmentLineage,
       assets: treatmentAssets,
       qa: treatmentQa,
       renderer: attrs["data-treatment-renderer"] ? {
