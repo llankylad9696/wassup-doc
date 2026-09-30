@@ -24,7 +24,10 @@ const hash = character => character.repeat(64);
 function makeRoot(label) {
   const scratch = path.join(ROOT, ".tmp");
   fs.mkdirSync(scratch, {recursive: true});
-  return fs.mkdtempSync(path.join(scratch, `${label}-`));
+  const root = fs.mkdtempSync(path.join(scratch, `${label}-`));
+  fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+  fs.copyFileSync(path.join(ROOT, "build", "config", "media_flow.json"), path.join(root, "build", "config", "media_flow.json"));
+  return root;
 }
 
 function removeRoot(root) {
@@ -58,6 +61,7 @@ function coverageFixture(root) {
     },
   ];
   writeJson(root, "build/intelligence/channel_profile.json", {
+    channelId: "synthetic-pool-channel",
     research: {
       claimsFile: "research/episodes/EP###/claims.json",
       sourcesFile: "research/episodes/EP###/sources.json",
@@ -292,18 +296,24 @@ test("legacy S09 keeps exact zero-to-duration schema-v3 slots and all prior fixt
   }
 });
 
-test("explicit pool-first binding remains refused by the frozen W103 selector", async () => {
+test("explicit pool-first binding respects the current W103 selector", async () => {
   const root = makeRoot("w102-selector");
   try {
     const fixture = coverageFixture(root);
-    const planPath = writeJson(root, "build/media_plan.json", {schemaVersion: 3, episode: fixture.episode, durationSec: 10, items: fixture.items});
+    const planPath = writeJson(root, "build/media_plan.json", {schemaVersion: 3, episode: fixture.episode, durationSec: 10, domainStrategy: "documentary", items: fixture.items});
     const before = fs.readFileSync(planPath, "utf8");
-    await assert.rejects(
-      () => bindPoolFirstCoverageProjection({root, episode: fixture.episode, requestedFlowId: FLOW_IDS.POOL_FIRST}),
-      error => error.code === "POOL_FIRST_NOT_SELECTABLE",
-    );
-    assert.equal(fs.readFileSync(planPath, "utf8"), before, "a blocked flow selection cannot mutate the plan artifact");
-    assert.equal(resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST}).ok, false);
+    const selection = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST, root});
+    if (!selection.ok) {
+      await assert.rejects(
+        () => bindPoolFirstCoverageProjection({root, episode: fixture.episode, requestedFlowId: FLOW_IDS.POOL_FIRST}),
+        error => error.code === "POOL_FIRST_NOT_SELECTABLE",
+      );
+      assert.equal(fs.readFileSync(planPath, "utf8"), before, "a blocked flow selection cannot mutate the plan artifact");
+    } else {
+      const binding = await bindPoolFirstCoverageProjection({root, episode: fixture.episode, requestedFlowId: FLOW_IDS.POOL_FIRST});
+      assert.equal(binding.episode, fixture.episode);
+      assert.notEqual(fs.readFileSync(planPath, "utf8"), before, "an authorized pool-first selection writes its projection");
+    }
   } finally {
     removeRoot(root);
   }

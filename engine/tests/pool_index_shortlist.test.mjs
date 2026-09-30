@@ -323,7 +323,9 @@ test("S14 reuses only exact current artifacts and requests changed or missing ma
     plan: {stageId: "S09", status: "succeeded", plan: {flowId: FLOW_IDS.POOL_FIRST, episode: "EP900"}},
     candidates: {stageId: "S12", status: "succeeded", batch: {flowId: FLOW_IDS.POOL_FIRST}},
   });
-  assert.equal(blockedS13.reason, "POOL_FIRST_NOT_SELECTABLE");
+  const selector = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
+  if (!selector.ok) assert.equal(blockedS13.reason, "POOL_FIRST_NOT_SELECTABLE");
+  else assert.notEqual(blockedS13.reason, "POOL_FIRST_NOT_SELECTABLE");
   assert.equal(Object.hasOwn(blockedS13, "outputTargets"), false);
 
   const built = indexFixture({count: 2});
@@ -358,10 +360,12 @@ test("S14 reuses only exact current artifacts and requests changed or missing ma
   const tamperedShortlist = structuredClone(shortlistResult);
   tamperedShortlist.shortlist.items["allocation-a"][0].contentSha256 = H("4");
   assert.throws(() => buildPoolReviewArtifactPlan({shortlistResult: tamperedShortlist}), /shortlist hash is stale/);
-  assert.equal(runReviewArtifacts({
+  const blockedS14 = runReviewArtifacts({
     stageId: "S14", runIdentity: "s14-fixture", projectIdentity: "fixture-channel", episodeIdentity: "EP900",
     expectedHead: "a".repeat(40), actualHead: "a".repeat(40), shortlist: shortlistResult, artifacts: [], priorManifest: {flowIdentitySha256: built.index.flowIdentitySha256, poolHash: built.index.poolHash, rightsSnapshotSha256: built.index.rightsSnapshotSha256, placementHash: built.index.placementHash, artifacts: [priorArtifact]},
-  }).reason, "POOL_FIRST_NOT_SELECTABLE");
+  });
+  if (!selector.ok) assert.equal(blockedS14.reason, "POOL_FIRST_NOT_SELECTABLE");
+  else assert.notEqual(blockedS14.reason, "POOL_FIRST_NOT_SELECTABLE");
 });
 
 test("legacy default preserves captured S13/S14 hashes and journal bytes", () => {

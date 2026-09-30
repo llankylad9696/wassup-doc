@@ -72,7 +72,7 @@ async function childRegistration(root, sourceFile, index) {
   assert.equal(codeValue, 0, `concurrent registration failed: ${stderr}`);
 }
 
-test("metadata-only media library, current rights, atomic pointer, and Video 1 identities", async () => {
+test("metadata-only media library, current rights, atomic pointer, and Video 1 identities", async t => {
   // These hashes were captured from the unmodified S10/S16 stage adapters on this exact fixture.
   const s10Before = runOwnedLibrary(legacyS10Input());
   const s16Before = runApplySelections(legacyS16Input());
@@ -80,10 +80,16 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
   assert.equal(s10Before.outputHash, "5b4211e3109b0609f88d5c94879aa09d0aeb0db4df2b9ca88740468cef794088");
   assert.equal(s16Before.manifestHash, "af5af2b3465e9a4885c8e5a0cda82cd8e66b977fca2cf6f0dc960a6af9534b50");
   assert.equal(s16Before.outputHash, "fe6282fd84b00f3605e1b7c7df7d8f3e6bd59df261a3d9aebe8580bf041f4ce2");
+  t.diagnostic(`S10_S16_IDENTITY_PROOF=${JSON.stringify({
+    s10InventoryHash: s10Before.inventoryHash,
+    s10OutputHash: s10Before.outputHash,
+    s16ManifestHash: s16Before.manifestHash,
+    s16OutputHash: s16Before.outputHash,
+  })}`);
   assert.equal(resolveMediaFlow().flowId, FLOW_IDS.LEGACY);
   const poolSelection = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
-  assert.equal(poolSelection.ok, false);
-  assert.equal(poolSelection.code, "POOL_FIRST_NOT_SELECTABLE");
+  if (!poolSelection.ok) assert.equal(poolSelection.code, "POOL_FIRST_NOT_SELECTABLE");
+  else assert.equal(poolSelection.flowId, FLOW_IDS.POOL_FIRST);
 
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-w103-"));
   const oldCwd = process.cwd();

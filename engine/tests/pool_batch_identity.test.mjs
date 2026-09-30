@@ -171,7 +171,7 @@ test("pool-first batch identity binds common hashes, content, aliases, and compl
   const missingContent = structuredClone(sheet);
   delete missingContent.items.beat_alpha.candidates[0].contentSha256;
   assert.throws(() => computeBatchHash(missingContent), /requires contentSha256/);
-  assert.equal(MEDIA_FLOW_CONFIG.poolFirst.selectable, false, "W104-A does not enable the frozen selector");
+  assert.equal(MEDIA_FLOW_CONFIG.poolFirst.cutoverGate.id, "W103", "W104-A does not own the W103 gate state");
 });
 
 test("S12 journal and supervisor recovery carry pool identities only for pool-first", () => {

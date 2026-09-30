@@ -7,6 +7,8 @@ import {spawn, spawnSync} from "node:child_process";
 import test from "node:test";
 import {once} from "node:events";
 import {fileURLToPath, pathToFileURL} from "node:url";
+import {computeCurrentEngineTreeHash} from "../../build/tools/lib/engine_tree.mjs";
+import {hashCanonical} from "../../build/tools/lib/media_flow_identity.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -45,8 +47,17 @@ function runSelectorEnabledFixture() {
     // the checkout and is never W103 evidence or a production gate transition.
     gateFixture.poolFirst.selectable = true;
     gateFixture.poolFirst.cutoverGate.status = "passed";
-    gateFixture.poolFirst.cutoverGate.evidenceSha256 = "a".repeat(64);
-    gateFixture.poolFirst.cutoverGate.canonicalS10S16Gate = {status: "passed", evidenceSha256: "b".repeat(64)};
+    const engineTreeSha256 = computeCurrentEngineTreeHash(sandbox).hash;
+    const s10S16IdentityProof = {fixture: "isolated-selector-test", engineTreeSha256};
+    const evidenceBundle = {schemaVersion: 1, fixtureOnly: true, engineTreeSha256, s10S16IdentityProof,
+      testOutputs: {metadataLibraryRights: {stdoutSha256: "c".repeat(64)}}};
+    gateFixture.poolFirst.cutoverGate.evidenceBundle = evidenceBundle;
+    gateFixture.poolFirst.cutoverGate.evidenceSha256 = hashCanonical(evidenceBundle);
+    gateFixture.poolFirst.cutoverGate.canonicalS10S16Gate = {
+      status: "passed",
+      engineTreeSha256,
+      evidenceSha256: hashCanonical({engineTreeSha256, identityProof: s10S16IdentityProof, metadataRightsOutputSha256: "c".repeat(64)}),
+    };
     fs.writeFileSync(gateFile, `${JSON.stringify(gateFixture, null, 2)}\n`);
 
     const child = spawnSync(process.execPath, [path.join(sandbox, "engine", "tests", path.basename(fileURLToPath(import.meta.url))), "--w103-fixture-runner"], {
@@ -79,7 +90,7 @@ async function runSyntheticFlow() {
   fs.mkdirSync(path.join(tempRoot, "build", "config"), {recursive: true});
   fs.mkdirSync(path.join(tempRoot, "assets", "history"), {recursive: true});
   const copyConfig = name => fs.copyFileSync(path.join(ROOT, "build", "config", name), path.join(tempRoot, "build", "config", name));
-  for (const name of ["disk_budget.json", "media_library_roots.json", "media_flow_selection.json", "media_review_policy.json"]) copyConfig(name);
+  for (const name of ["disk_budget.json", "media_library_roots.json", "media_flow.json", "media_flow_selection.json", "media_review_policy.json"]) copyConfig(name);
   fs.writeFileSync(path.join(tempRoot, "build", "config", "provider_registry.json"), JSON.stringify({providers: [
     {id: "fixture-local", enabled: true, route: "offline metadata fixture", capabilities: ["image", "video"]},
   ]}));
@@ -128,8 +139,9 @@ async function runSyntheticFlow() {
     Promise.resolve(path.join(ROOT, "build", "tools", "media_library.mjs")),
   ]);
 
-  const firstConfiguredFlow = flow.resolveEpisodeMediaFlow({root: tempRoot, episode: "EP001", channelProfile});
-  const secondConfiguredFlow = flow.resolveEpisodeMediaFlow({root: tempRoot, episode: "EP002", channelProfile});
+  const episodeForOrdinal = ordinal => `EP${String(ordinal).padStart(3, "0")}`;
+  const firstConfiguredFlow = flow.resolveEpisodeMediaFlow({root: tempRoot, episode: episodeForOrdinal(1), channelProfile});
+  const secondConfiguredFlow = flow.resolveEpisodeMediaFlow({root: tempRoot, episode: episodeForOrdinal(2), channelProfile});
   assert.equal(firstConfiguredFlow.ok, true);
   assert.equal(firstConfiguredFlow.flowId, flow.FLOW_IDS.LEGACY);
   assert.equal(secondConfiguredFlow.ok, true);
@@ -386,6 +398,6 @@ if (runnerMode) {
 } else {
   test("synthetic pool-first S09-S18 run proves W103 checks without touching the live gate", t => {
     const proof = runSelectorEnabledFixture();
-    t.diagnostic(`Synthetic fixture proof only (not a live gate pin): ${proof.evidenceSha256}`);
+    t.diagnostic(`W103_OFFLINE_PROOF=${JSON.stringify(proof)}`);
   });
 }

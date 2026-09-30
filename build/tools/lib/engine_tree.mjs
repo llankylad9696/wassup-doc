@@ -97,6 +97,121 @@ export function computeEngineTreeHash(root = process.cwd(), ref = "HEAD") {
   return {algorithm: "sha256(git-tree-content-v1)", hash: digest.digest("hex"), fileCount: entries.length};
 }
 
+function currentTreePaths(root) {
+  const result = spawnSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024});
+  if (!result.error && result.status === 0) return {gitBacked: true, paths: String(result.stdout || "").split("\0").filter(Boolean).map(value => value.replaceAll("\\", "/"))};
+  const rows = [];
+  const ignoredDirectories = new Set([".git", "node_modules", ".tmp", ".worktrees"]);
+  const visit = (directory, relative = "") => {
+    for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+      if (!relative && ignoredDirectories.has(entry.name)) continue;
+      const childRelative = relative ? `${relative}/${entry.name}` : entry.name;
+      const childPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) visit(childPath, childRelative);
+      else rows.push(childRelative);
+    }
+  };
+  visit(root);
+  return {gitBacked: false, paths: rows};
+}
+
+function currentTreeModes(root) {
+  const result = spawnSync("git", ["ls-files", "--stage", "-z"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024});
+  if (result.error || result.status !== 0) return new Map();
+  const modes = new Map();
+  for (const record of String(result.stdout || "").split("\0")) {
+    if (!record) continue;
+    const tab = record.indexOf("\t");
+    if (tab < 0) throw new Error("git returned a malformed index entry while fingerprinting the engine tree");
+    const [mode, , stage] = record.slice(0, tab).split(" ");
+    if (stage !== "0") throw new Error("engine tree has an unresolved index conflict; refusing W103 fingerprinting");
+    modes.set(record.slice(tab + 1).replaceAll("\\", "/"), mode);
+  }
+  return modes;
+}
+
+function normalizedCurrentTreeContent(relative, bytes) {
+  if (relative !== "build/config/media_flow.json") return bytes;
+  const config = JSON.parse(bytes.toString("utf8"));
+  if (config?.poolFirst) config.poolFirst.selectable = false;
+  const gate = config?.poolFirst?.cutoverGate;
+  if (gate) {
+    gate.status = "not-passed";
+    delete gate.evidenceSha256;
+    delete gate.evidenceBundle;
+    if (gate.canonicalS10S16Gate) {
+      gate.canonicalS10S16Gate.status = "not-passed";
+      delete gate.canonicalS10S16Gate.evidenceSha256;
+      delete gate.canonicalS10S16Gate.engineTreeSha256;
+    }
+  }
+  return Buffer.from(`${JSON.stringify(config, null, 2)}\n`, "utf8");
+}
+
+/** Hash the live engine-owned source tree, including working-tree edits and new files. */
+export function computeCurrentEngineTreeHash(root = process.cwd()) {
+  const absoluteRoot = path.resolve(root);
+  const policy = loadEngineTreePolicy(absoluteRoot);
+  const excludedPatterns = [...policy.channelOwnedPaths, ...policy.runtimeStatePaths, ...policy.releaseArtifactPaths, ...(policy.directorPaths || [])];
+  const tree = currentTreePaths(absoluteRoot);
+  const headEntries = tree.gitBacked ? engineTreeEntries(absoluteRoot, "HEAD") : [];
+  const headByPath = new Map(headEntries.map(entry => [entry.path, entry]));
+  const indexedModes = currentTreeModes(absoluteRoot);
+  const changedPaths = new Set();
+  if (tree.gitBacked) {
+    const changed = spawnSync("git", ["diff", "--name-only", "--no-renames", "-z", "HEAD", "--"], {cwd: absoluteRoot, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 256 * 1024 * 1024});
+    if (changed.error || changed.status !== 0) throw new Error("git could not establish the current engine working-tree delta");
+    for (const relative of String(changed.stdout || "").split("\0").filter(Boolean)) changedPaths.add(relative.replaceAll("\\", "/"));
+  }
+  const currentPaths = new Set(tree.paths);
+  const pathSet = new Set();
+  if (tree.gitBacked) {
+    for (const entry of headEntries) {
+      if (currentPaths.has(entry.path) || changedPaths.has(entry.path)) pathSet.add(entry.path);
+    }
+    for (const relative of currentPaths) {
+      const normalized = relative.replaceAll("\\", "/");
+      if (headByPath.has(normalized) || normalized.split("/").some(part => [".git", "node_modules", ".tmp", ".worktrees"].includes(part))) continue;
+      if (!excludedPatterns.some(pattern => globPathMatches(pattern, normalized))) pathSet.add(normalized);
+    }
+  } else {
+    for (const relative of currentPaths) {
+      const normalized = relative.replaceAll("\\", "/");
+      if (!excludedPatterns.some(pattern => globPathMatches(pattern, normalized)) && !normalized.split("/").some(part => [".git", "node_modules", ".tmp", ".worktrees"].includes(part))) pathSet.add(normalized);
+    }
+  }
+  const paths = [...pathSet].sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
+  const digest = crypto.createHash("sha256");
+  digest.update("w103-current-engine-tree-v2\n");
+  let fileCount = 0;
+  for (const relative of paths) {
+    const filename = path.join(absoluteRoot, ...relative.split("/"));
+    let stat;
+    try { stat = fs.lstatSync(filename); } catch (error) {
+      if (tree.gitBacked && changedPaths.has(relative) && error?.code === "ENOENT") continue;
+      throw new Error(`engine tree file cannot be read: ${relative}`);
+    }
+    const source = stat.isSymbolicLink() ? Buffer.from(`symlink:${fs.readlinkSync(filename)}`, "utf8")
+      : stat.isDirectory() ? Buffer.from(`gitlink:${indexedModes.get(relative) || "unindexed"}`, "utf8") : fs.readFileSync(filename);
+    const mode = stat.isSymbolicLink() ? "120000" : (process.platform !== "win32" && (stat.mode & 0o111) ? "100755" : (indexedModes.get(relative) || "100644"));
+    const headEntry = headByPath.get(relative);
+    let contentIdentity;
+    if (!changedPaths.has(relative) && relative !== "build/config/media_flow.json" && headEntry) {
+      contentIdentity = `git:${headEntry.objectId}`;
+    } else {
+      let content = normalizedCurrentTreeContent(relative, source);
+      if (!content.includes(0)) {
+        const text = content.toString("utf8");
+        if (Buffer.from(text, "utf8").equals(content)) content = Buffer.from(text.replace(/\r\n?/g, "\n"), "utf8");
+      }
+      contentIdentity = `sha256:${crypto.createHash("sha256").update(content).digest("hex")}`;
+    }
+    digest.update(`${relative}\0${mode}\0${contentIdentity}\n`);
+    fileCount += 1;
+  }
+  return {algorithm: "sha256(w103-current-engine-tree-v2)", hash: digest.digest("hex"), fileCount};
+}
+
 export function changedEnginePaths(root = process.cwd(), base = null, head = "HEAD") {
   const args = base
     ? ["diff", "--name-only", "-z", `${base}...${head}`]

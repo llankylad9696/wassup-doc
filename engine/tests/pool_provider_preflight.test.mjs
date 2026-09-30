@@ -11,7 +11,7 @@ import {
   poolMediaClassRequirements,
   providerLeaseFingerprint,
 } from "../../build/tools/lib/provider_essentiality.mjs";
-import { MEDIA_FLOW_CONFIG, FLOW_IDS } from "../../build/tools/lib/media_flow_identity.mjs";
+import { FLOW_IDS, MEDIA_FLOW_CONFIG, resolveMediaFlow } from "../../build/tools/lib/media_flow_identity.mjs";
 import { runMediaProviderPreflight } from "../stages/S08/media-provider-preflight/media_preflight_stage.mjs";
 import { validateMediaPreflightInput, validateMediaPreflightOutput } from "../stages/S08/media-provider-preflight/media_preflight_contract.mjs";
 
@@ -82,7 +82,7 @@ test("legacyFlowPreflightIdentity matches the pre-W104B fixture bytes and hashes
   const legacyPayload = {status: "PASS"};
   assert.strictEqual(attachProviderPreflightFlowIdentity(legacyPayload), legacyPayload, "default legacy payload is returned untouched");
   assert.equal(MEDIA_FLOW_CONFIG.defaultFlowId, FLOW_IDS.LEGACY);
-  assert.equal(MEDIA_FLOW_CONFIG.poolFirst.selectable, false, "W104-B leaves the W101 pool-first selector closed");
+  assert.equal(MEDIA_FLOW_CONFIG.poolFirst.cutoverGate.id, "W103", "W104-B does not own the W103 gate state");
 });
 
 test("pool provider requirements include retained slots and entity-linked media classes", () => {
@@ -157,9 +157,10 @@ test("pool lease and S08 capability identities bind flow, plan, and projection",
     items: [],
     coverageEntities: [],
   };
+  const w103 = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
   assert.throws(
     () => createProviderPreflightFlowBinding({plan: refusedPlan, planSha256: "5".repeat(64), registry: {providers: []}}),
-    error => error.code === "POOL_FIRST_NOT_SELECTABLE",
-    "the preflight cannot select pool-first while the frozen W103 gate is closed",
+    error => w103.ok ? error.code !== "POOL_FIRST_NOT_SELECTABLE" : error.code === "POOL_FIRST_NOT_SELECTABLE",
+    "provider requirements preserve the current W103 decision",
   );
 });

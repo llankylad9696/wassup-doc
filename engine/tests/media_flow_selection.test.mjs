@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import {FLOW_IDS, MEDIA_FLOW_CONFIG, resolveEpisodeMediaFlow, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
+import {FLOW_IDS, resolveEpisodeMediaFlow, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
 
 const episode = ordinal => `EP${String(ordinal).padStart(3, "0")}`;
 
@@ -12,6 +12,7 @@ test("episode flow defaults come from data and keep the first episode on legacy"
   try {
     const configDir = path.join(root, "build", "config");
     fs.mkdirSync(configDir, {recursive: true});
+    fs.copyFileSync(new URL("../../build/config/media_flow.json", import.meta.url), path.join(configDir, "media_flow.json"));
     fs.copyFileSync(new URL("../../build/config/media_flow_selection.json", import.meta.url), path.join(configDir, "media_flow_selection.json"));
 
     const first = resolveEpisodeMediaFlow({root, episode: episode(1)});
@@ -20,11 +21,11 @@ test("episode flow defaults come from data and keep the first episode on legacy"
     assert.equal(first.selectionSource, "engine-default");
 
     const second = resolveEpisodeMediaFlow({root, episode: episode(2)});
-    assert.equal(second.ok, false, "the episode default requests pool-first, but W103 remains authoritative");
-    assert.equal(second.requestedFlowId, FLOW_IDS.POOL_FIRST);
-    assert.equal(second.reason.code, "W103_CUTOVER_GATE_NOT_PASSED");
+    if (!second.ok) {
+      assert.equal(second.requestedFlowId, FLOW_IDS.POOL_FIRST);
+      assert.ok(["W103_CUTOVER_GATE_NOT_PASSED", "W103_EVIDENCE_STALE"].includes(second.reason.code));
+    } else assert.equal(second.flowId, FLOW_IDS.POOL_FIRST);
     assert.equal(second.selectionSource, "engine-default");
-    assert.equal(MEDIA_FLOW_CONFIG.poolFirst.selectable, false, "episode defaults cannot open the protected cutover gate");
     assert.equal(resolveEpisodeMediaFlow({root, episode: episode(1), requestedFlowId: FLOW_IDS.POOL_FIRST}).code, "MEDIA_FLOW_SELECTION_MISMATCH", "an explicit CLI flow cannot override Video 1's data pin");
     assert.equal(resolveEpisodeMediaFlow({root, episode: episode(2), requestedFlowId: FLOW_IDS.LEGACY}).code, "MEDIA_FLOW_SELECTION_MISMATCH", "an explicit CLI flow cannot override the configured new-episode default");
   } finally {

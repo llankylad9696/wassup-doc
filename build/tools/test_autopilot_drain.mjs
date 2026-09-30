@@ -22,6 +22,10 @@ try {
     assert.match(ship, /autopilot\.mjs" --stop --wait-ms/, "ship requests supervisor drain and bounded stop before channel sync");
     assert.doesNotMatch(ship, /Get-CimInstance Win32_Process[\s\S]{0,300}Stop-Process -Id/, "ship no longer force-stops autopilot by command-line substring");
     assert.doesNotMatch(ship, /npm\.cmd run engine:release -- --record-step/, "timing records use node directly: npm.cmd re-splits paths with spaces and the release checkout may start a release");
+    const preshipCompleted = ship.indexOf('say "preship completed"');
+    const w103Publication = ship.indexOf('node build/tools/publish_media_flow_gate.mjs');
+    assert.ok(preshipCompleted >= 0 && w103Publication > preshipCompleted, "every release republishes W103 after preship passes");
+    assert.match(ship, /W103 gate publication FAILED \(release not started\)/, "a rejected W103 publication stops the release before engine:release");
     assert.match(ship, /--record-step[^\n]*\|\| say "note: timing record failed/, "timing records are non-blocking");
     assert.match(ship, /export TQP_SHIP_PARENT_PID/, "the release marker records its ship parent so a stopped ship leaves no orphan release holding the marker");
     assert.doesNotMatch(ship, /npm\.cmd run [^\n]*"\$(channel|root|rel)"/, "ship never passes path arguments through npm.cmd (cmd re-splits paths containing spaces)");

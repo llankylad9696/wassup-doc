@@ -13,6 +13,7 @@ import {
   computePoolHash,
   computeSliceSha256,
   hashCanonical,
+  resolveMediaFlow,
 } from "../../build/tools/lib/media_flow_identity.mjs";
 import {computeBatchHash} from "../../build/tools/lib/batch_hash.mjs";
 import {buildPoolIndex} from "../../build/tools/lib/pool_index.mjs";
@@ -277,7 +278,9 @@ test("placement advisory schema is strict and its verifier binds current slot, p
     artifacts: {stageId: "S14", status: "succeeded", artifactManifestHash: H("8")},
     decisions: [{assignmentIdentity: "fixture-assignment", decision: "final"}],
   });
-  assert.equal(blockedReview.reason, "POOL_FIRST_NOT_SELECTABLE", "W106 must not make the W103 selector selectable");
+  const w103 = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
+  if (!w103.ok) assert.equal(blockedReview.reason, "POOL_FIRST_NOT_SELECTABLE", "W106 cannot bypass the closed W103 selector");
+  else assert.notEqual(blockedReview.reason, "POOL_FIRST_NOT_SELECTABLE", "W106 does not close a currently valid W103 selector");
 });
 
 test("author uses the live lean Claude route, caps prompts, and can be mocked without a CLI", async () => {

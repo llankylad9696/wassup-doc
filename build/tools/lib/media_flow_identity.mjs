@@ -4,7 +4,7 @@
  * Flow IDs are immutable contract names: legacy-per-slot-v1 and pool-first-v1. The selector
  * defaults to legacy-per-slot-v1; pool-first-v1 requires explicit selection and a passed W103
  * cutover gate (all six checks plus the canonical S10/S16 gate) with hash-bound evidence. The
- * checked-in gate is not passed, so pool-first is currently refused with POOL_FIRST_NOT_SELECTABLE.
+ * pool-first is refused unless the current W103 evidence bundle and fresh engine tree both validate.
  *
  * Flow identity binds flowId, episode, channelId, strategyId, profileSha256, schemaVersion, and
  * flowContractSha256. Artifact sets must share both flowId and flowIdentitySha256; mixed identities fail closed.
@@ -25,8 +25,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {computeCurrentEngineTreeHash} from "./engine_tree.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/;
+const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const FLOW_INTERFACE_ID = "pool-flow-interface.v1";
 export const POOL_INDEX_SCHEMA_ID = "pool-index.v1";
 export const PLACEMENT_ADVISORY_SCHEMA_ID = "placement-advisory.v1";
@@ -192,10 +195,17 @@ function selectorFailure(code, requestedFlowId, reasonCode, reason, extra = {}) 
   });
 }
 
-/** Resolve a requested flow against the immutable checked-in selector config. */
-export function resolveMediaFlow({requestedFlowId} = {}) {
+function currentMediaFlowConfig(root) {
+  return JSON.parse(fs.readFileSync(path.join(root, "build", "config", "media_flow.json"), "utf8"));
+}
+
+/** Resolve a requested flow against the current gate record and its source-tree evidence. */
+export function resolveMediaFlow({requestedFlowId, root = process.cwd()} = {}) {
   const explicit = Object.hasOwn(arguments[0] || {}, "requestedFlowId");
-  const config = MEDIA_FLOW_CONFIG;
+  let config;
+  try { config = currentMediaFlowConfig(root); } catch {
+    return selectorFailure("MEDIA_FLOW_CONFIG_INVALID", requestedFlowId, "INVALID_SELECTOR_CONFIG", "Flow selector configuration is missing or unreadable; legacy default cannot be established.");
+  }
   if (!config || config.schemaVersion !== 1 || config.interfaceId !== FLOW_INTERFACE_ID || config.defaultFlowId !== FLOW_IDS.LEGACY) {
     return selectorFailure("MEDIA_FLOW_CONFIG_INVALID", requestedFlowId, "INVALID_SELECTOR_CONFIG", "Flow selector configuration is invalid; legacy default cannot be established.");
   }
@@ -222,7 +232,21 @@ export function resolveMediaFlow({requestedFlowId} = {}) {
     && gate.requiredChecks.every((check, index) => check === W103_REQUIRED_CHECKS[index])
     && gate.canonicalS10S16Gate?.status === "passed"
     && typeof gate.canonicalS10S16Gate?.evidenceSha256 === "string"
-    && SHA256.test(gate.canonicalS10S16Gate.evidenceSha256);
+    && SHA256.test(gate.canonicalS10S16Gate.evidenceSha256)
+    && gate.canonicalS10S16Gate?.engineTreeSha256 === gate.evidenceBundle?.engineTreeSha256
+    && gate.evidenceBundle?.schemaVersion === 1
+    && typeof gate.evidenceBundle.engineTreeSha256 === "string"
+    && SHA256.test(gate.evidenceBundle.engineTreeSha256)
+    && typeof gate.evidenceBundle.s10S16IdentityProof === "object"
+    && gate.evidenceBundle.s10S16IdentityProof !== null
+    && typeof gate.evidenceBundle.testOutputs?.metadataLibraryRights?.stdoutSha256 === "string"
+    && SHA256.test(gate.evidenceBundle.testOutputs.metadataLibraryRights.stdoutSha256)
+    && gate.evidenceSha256 === hashCanonical(gate.evidenceBundle)
+    && gate.canonicalS10S16Gate.evidenceSha256 === hashCanonical({
+      engineTreeSha256: gate.evidenceBundle.engineTreeSha256,
+      identityProof: gate.evidenceBundle.s10S16IdentityProof,
+      metadataRightsOutputSha256: gate.evidenceBundle.testOutputs.metadataLibraryRights.stdoutSha256,
+    });
   if (!gatePassed) {
     return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_CUTOVER_GATE_NOT_PASSED", "Pool-first remains unavailable until the W103 metadata-only library and rights cutover gate passes.", {
       requiredGate: "W103",
@@ -231,7 +255,18 @@ export function resolveMediaFlow({requestedFlowId} = {}) {
       selectable: config.poolFirst?.selectable === true,
     });
   }
-  return Object.freeze({ok: true, flowId: selectedFlowId, explicitlySelected: true, flowContractSha256: hashCanonical(FLOW_CONTRACTS[selectedFlowId]), cutoverGateSha256: gate.evidenceSha256});
+  let freshTreeHash;
+  try { freshTreeHash = computeCurrentEngineTreeHash(MODULE_ROOT).hash; } catch {
+    return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree cannot be verified against W103 evidence.", {requiredGate: "W103", selectable: false});
+  }
+  if (freshTreeHash !== gate.evidenceBundle.engineTreeSha256) {
+    return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree differs from the tree validated by W103; republish the gate.", {
+      requiredGate: "W103", selectable: false,
+      evidenceEngineTreeSha256: gate.evidenceBundle.engineTreeSha256,
+      currentEngineTreeSha256: freshTreeHash,
+    });
+  }
+  return Object.freeze({ok: true, flowId: selectedFlowId, explicitlySelected: true, flowContractSha256: hashCanonical(FLOW_CONTRACTS[selectedFlowId]), cutoverGateSha256: gate.evidenceSha256, engineTreeSha256: freshTreeHash});
 }
 
 function validateEpisodeFlowSelection(selection) {
@@ -274,7 +309,7 @@ export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelP
   if (Object.hasOwn(arguments[0] || {}, "requestedFlowId") && requestedFlowId !== dataFlowId) {
     return selectorFailure("MEDIA_FLOW_SELECTION_MISMATCH", requestedFlowId, "EPISODE_FLOW_OVERRIDE_MISMATCH", "Requested flow conflicts with the active episode's configured flow.", {episode: normalizedEpisode, configuredFlowId: dataFlowId});
   }
-  const selection = resolveMediaFlow({requestedFlowId: dataFlowId});
+  const selection = resolveMediaFlow({requestedFlowId: dataFlowId, root});
   return Object.freeze({...selection, episode: normalizedEpisode, selectionSource: profile?.mediaFlowSelection !== undefined ? "channel-profile" : "engine-default"});
 }
 

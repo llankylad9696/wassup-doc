@@ -59,32 +59,37 @@ if [ -f "$root/.codex/control-packet.runtime.json" ]; then
 else
   rm -f "$rel/.codex/control-packet.runtime.json"
 fi
-hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
-tag="engine-release-$hash"
 # Fail fast: a channel that the release's own policy still considers dirty would block the sync AFTER a
 # 10-17 minute release; check it first (runtime classification = channel policy + the release's policy).
 dirty="$(cd "$rel" && node -e 'Promise.all([import("./build/tools/lib/channel_runtime_state.mjs"),import("./build/tools/lib/engine_tree.mjs")]).then(([r,t])=>{const pats=t.loadEngineTreePolicy(process.cwd()).runtimeStatePaths;console.log(r.statusEntries(process.argv[1],{incomingRuntimePatterns:pats}).filter(i=>!i.runtime&&i.path!=="build/stage_journal.json.lock").map(i=>i.path).join(" "))})' "$channel")"
 [ -z "$dirty" ] || { say "channel has dirty non-runtime files (sync would block): $dirty"; exit 6; }
 th() { (cd "$1" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd(),process.argv[1]).hash))' "$2"); }
+hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
+# Fast gate first (1-3 min): affected tests since the last shipped release plus the repo-wide scanners, in
+# parallel. engine:release reports NEW failures only after 15-20 min (a release was lost that way 2026-09-26).
+say "preship check"
+step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+if PRESHIP_ROOT="$rel" bash "$root/plan/tools/preship_check.sh" > "$root/.tmp/preship.log" 2>&1; then
+  record_release_step preship "$step_started_ms" "$step_started_at" completed
+else
+  record_release_step preship "$step_started_ms" "$step_started_at" failed
+  tail -25 "$root/.tmp/preship.log"; say "preship FAILED (release not started)"; exit 7
+fi
+say "preship completed"
+say "publish W103 media-flow gate"
+(cd "$rel" && node build/tools/publish_media_flow_gate.mjs > .tmp/w103-publish.log 2>&1) || { tail -25 "$rel/.tmp/w103-publish.log"; say "W103 gate publication FAILED (release not started)"; exit 7; }
+if ! git -C "$rel" diff --quiet -- build/config/media_flow.json; then
+  git -C "$rel" add -- build/config/media_flow.json
+  git -C "$rel" commit -q -m "engine: publish validated W103 media-flow gate"
+fi
+hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
+tag="engine-release-$hash"
 if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   say "reusing existing release $tag"
   relcommit="$(git -C "$root" rev-parse "$tag^{commit}")"
   step_now="$(clock_ms)"; step_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-  record_release_step preship "$step_now" "$step_at" not-required
   for step in affected critical all stress; do record_release_step "$step" "$step_now" "$step_at" not-required; done
 else
-  # Fast gate first (1-3 min): affected tests since the last shipped release plus the repo-wide scanners, in
-  # parallel. engine:release reports NEW failures only after 15-20 min (a release was lost that way 2026-09-26).
-  say "preship check"
-  step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-  if PRESHIP_ROOT="$rel" bash "$root/plan/tools/preship_check.sh" > "$root/.tmp/preship.log" 2>&1; then
-    record_release_step preship "$step_started_ms" "$step_started_at" completed
-  else
-    record_release_step preship "$step_started_ms" "$step_started_at" failed
-    tail -25 "$root/.tmp/preship.log"; say "preship FAILED (release not started)"; exit 7
-  fi
-  say "$(grep '^preship: ' "$root/.tmp/preship.log" | tail -2 | tr '
-' ' ')"
   # What the candidate engine's supervisor would do with the live jobs (read-only). A job that would stay idle is a
   # behaviour defect a green suite cannot show (2026-09-26: two releases shipped before the job was claimable).
   # The probe runs candidate code/config from ENG-rel against channel job state; a pre-sync config shape cannot mask or crash candidate behavior.

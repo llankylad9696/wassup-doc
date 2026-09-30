@@ -267,7 +267,8 @@
     {
       "path": "build/tools/lib/engine_tree.mjs",
       "tests": [
-        "build/tools/test_engine_release_train.mjs"
+        "build/tools/test_engine_release_train.mjs",
+        "engine/tests/publish_media_flow_gate.test.mjs"
       ]
     },
     {
@@ -2453,7 +2454,14 @@
       "path": "build/tools/lib/media_flow_identity.mjs",
       "tests": [
         "engine/tests/pool_flow_contract.test.mjs",
-        "engine/tests/media_flow_selection.test.mjs"
+        "engine/tests/media_flow_selection.test.mjs",
+        "engine/tests/publish_media_flow_gate.test.mjs"
+      ]
+    },
+    {
+      "path": "build/tools/publish_media_flow_gate.mjs",
+      "tests": [
+        "engine/tests/publish_media_flow_gate.test.mjs"
       ]
     },
     {
@@ -2465,7 +2473,8 @@
     {
       "path": "build/config/media_flow.json",
       "tests": [
-        "engine/tests/pool_flow_contract.test.mjs"
+        "engine/tests/pool_flow_contract.test.mjs",
+        "engine/tests/publish_media_flow_gate.test.mjs"
       ]
     },
     {
@@ -2484,6 +2493,12 @@
       "path": "engine/tests/pool_first_w103_offline.test.mjs",
       "tests": [
         "engine/tests/pool_first_w103_offline.test.mjs"
+      ]
+    },
+    {
+      "path": "engine/tests/publish_media_flow_gate.test.mjs",
+      "tests": [
+        "engine/tests/publish_media_flow_gate.test.mjs"
       ]
     },
     {

@@ -79,7 +79,7 @@ export function bindMediaPlanIntent({root = process.cwd(), episode, planFile = "
 /** Bind the pool-only deterministic coverage sidecar after the frozen selector authorizes it. */
 export async function bindPoolFirstCoverageProjection({root = process.cwd(), episode, planFile = "build/media_plan.json", beatsFile = null, requestedFlowId} = {}) {
   const {createFlowIdentity, FLOW_IDS, hashCanonical, resolveMediaFlow} = await import("./lib/media_flow_identity.mjs");
-  const selection = resolveMediaFlow({requestedFlowId});
+  const selection = resolveMediaFlow({requestedFlowId, root});
   if (!selection.ok) {
     const error = new Error(selection.reason.message);
     error.code = selection.code;

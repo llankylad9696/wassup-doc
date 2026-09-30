@@ -13,7 +13,7 @@ import {
   selectS12Flow,
 } from "../../build/tools/lib/media_pool_adapter.mjs";
 import {candidateBatchPoolBinding, candidateBatchSemanticBinding, computeBatchHash, computeItemHash} from "../../build/tools/lib/batch_hash.mjs";
-import {FLOW_IDS, MEDIA_FLOW_CONFIG, hashCanonical, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
+import {FLOW_IDS, hashCanonical, resolveMediaFlow} from "../../build/tools/lib/media_flow_identity.mjs";
 import {beginStage, readStageJournal} from "../../build/tools/lib/stage_journal.mjs";
 import {qualityGapRecoveryEligibility} from "../../build/tools/lib/autopilot_supervisor.mjs";
 import {writeJson} from "../../build/tools/lib/files.mjs";
@@ -391,21 +391,24 @@ test("exact pool checkpoint resume skips completed requests and retries only the
   assert.ok(resumed.batch.providerPassMatrix.every(row => row.status === "complete"));
 });
 
-test("coverage inventory is a metadata-only projection and the frozen selector stays disabled", async () => {
+test("coverage inventory is metadata-only and S12 follows the current W103 decision", async () => {
   const {plan} = makePlan({slotCount: 1, providers: [providerA]});
   const inventory = createPoolCoverageInventory(plan);
   assert.equal(inventory.flowId, FLOW_IDS.POOL_FIRST);
   assert.equal(inventory.coverageEntitiesSha256, plan.coverageEntitiesSha256);
   assert.ok(Object.values(inventory.entities).every(entity => !Object.hasOwn(entity, "candidates")));
   const selection = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
-  assert.equal(selection.ok, false);
-  assert.equal(selection.code, "POOL_FIRST_NOT_SELECTABLE");
-  assert.equal(MEDIA_FLOW_CONFIG.poolFirst.selectable, false);
-  assert.throws(() => selectS12Flow(plan), error => error.code === "POOL_FIRST_NOT_SELECTABLE");
-  await assert.rejects(dispatchS12CandidateFlow({plan, legacy: () => null, pool: () => null}), error => error.code === "POOL_FIRST_NOT_SELECTABLE");
+  if (selection.ok) {
+    assert.equal(selectS12Flow(plan), FLOW_IDS.POOL_FIRST);
+    assert.equal(await dispatchS12CandidateFlow({plan, legacy: () => "legacy", pool: () => "pool"}), "pool");
+  } else {
+    assert.equal(selection.code, "POOL_FIRST_NOT_SELECTABLE");
+    assert.throws(() => selectS12Flow(plan), error => error.code === "POOL_FIRST_NOT_SELECTABLE");
+    await assert.rejects(dispatchS12CandidateFlow({plan, legacy: () => null, pool: () => null}), error => error.code === "POOL_FIRST_NOT_SELECTABLE");
+  }
 });
 
-test("W103-unpassed S12 adapter validation rejects pool-first inputs before acquisition", () => {
+test("S12 adapter validation respects current W103 evidence before acquisition", () => {
   const {plan} = makePlan({slotCount: 1, providers: [providerA]});
   const result = validateCandidatesInput({
     runIdentity: "pool-fixture-run",
@@ -417,6 +420,10 @@ test("W103-unpassed S12 adapter validation rejects pool-first inputs before acqu
     plan: {stageId: "S09", status: "succeeded", plan},
     preflight: {stageId: "S08", status: "succeeded"},
   });
-  assert.equal(result.valid, false);
-  assert.ok(result.errors.some(error => error.includes("POOL_FIRST_NOT_SELECTABLE")));
+  if (resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST}).ok) {
+    assert.equal(result.errors.some(error => error.includes("POOL_FIRST_NOT_SELECTABLE")), false);
+  } else {
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(error => error.includes("POOL_FIRST_NOT_SELECTABLE")));
+  }
 });

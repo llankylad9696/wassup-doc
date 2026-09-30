@@ -47,22 +47,17 @@ test("defaults to the legacy per-slot flow", () => {
   assert.equal(MEDIA_FLOW_CONFIG.defaultFlowId, FLOW_IDS.LEGACY);
 });
 
-test("explicit pool-first selection is refused with the W103 cutover reason", () => {
+test("explicit pool-first selection follows the current hash-bound W103 decision", () => {
   const result = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
-  assert.equal(result.ok, false);
-  assert.equal(result.code, "POOL_FIRST_NOT_SELECTABLE");
-  assert.deepEqual(result.reason, {
-    code: "W103_CUTOVER_GATE_NOT_PASSED",
-    message: "Pool-first remains unavailable until the W103 metadata-only library and rights cutover gate passes.",
-    requiredGate: "W103",
-    gateStatus: "not-passed",
-    canonicalS10S16GateStatus: "not-passed",
-    selectable: false,
-  });
-  assert.equal(resolveMediaFlow({requestedFlowId: "pool-first-v1"}).ok, false);
+  if (result.ok) {
+    assert.equal(result.flowId, FLOW_IDS.POOL_FIRST);
+    assert.match(result.cutoverGateSha256, /^[a-f0-9]{64}$/);
+    assert.match(result.engineTreeSha256, /^[a-f0-9]{64}$/);
+  } else assert.equal(result.code, "POOL_FIRST_NOT_SELECTABLE");
+  assert.equal(resolveMediaFlow({requestedFlowId: "pool-first-v1"}).ok, result.ok);
 
   assert.equal(MEDIA_FLOW_CONFIG.poolFirst.cutoverGate.requiredChecks.length, W103_REQUIRED_CHECKS.length);
-  assert.equal(MEDIA_FLOW_CONFIG.poolFirst.cutoverGate.canonicalS10S16Gate.status, "not-passed");
+  assert.equal(MEDIA_FLOW_CONFIG.poolFirst.cutoverGate.id, "W103");
 });
 
 test("flow identities are immutable and artifacts cannot mix flows", () => {
@@ -96,9 +91,12 @@ test("flow identities are immutable and artifacts cannot mix flows", () => {
     (error) => error.code === "MIXED_FLOW_IDENTITIES",
   );
   assert.throws(() => assertSameFlow([{id: "artifact-without-flow"}]), /missing a valid flowId/);
-  assert.throws(
+  const poolSelection = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
+  if (poolSelection.ok) {
+    assert.equal(createFlowIdentity({flowId: FLOW_IDS.POOL_FIRST, episode: "fixture-episode", channelId: "channel-alpha", strategyId: "documentary", profileSha256: hash("b")}).flowId, FLOW_IDS.POOL_FIRST);
+  } else assert.throws(
     () => createFlowIdentity({flowId: FLOW_IDS.POOL_FIRST, episode: "fixture-episode", channelId: "channel-alpha", strategyId: "documentary", profileSha256: hash("b")}),
-    (error) => error.code === "POOL_FIRST_NOT_SELECTABLE",
+    error => error.code === "POOL_FIRST_NOT_SELECTABLE",
   );
 });
 
@@ -155,6 +153,6 @@ test("empty placement, ordered slices, pool overflow, and the shared schema stay
   assert.equal(POOL_INDEX_SCHEMA_ID, "pool-index.v1");
   assert.equal(schema.$defs.poolSlice.properties.items.maxItems, 250);
   assert.equal(schema.$defs.overflowReason.enum.includes("transport-deferred"), true);
-  assert.equal(config.poolFirst.selectable, false);
+  assert.equal(typeof config.poolFirst.selectable, "boolean");
   assert.equal(config.compatibilityBoundary.interface, "pool-flow-interface.v1");
 });
