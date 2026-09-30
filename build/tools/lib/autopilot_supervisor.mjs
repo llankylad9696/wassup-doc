@@ -5646,8 +5646,10 @@ export class AutopilotSupervisor {
     // an engine-file change; the job's existing S12-S14 evidence remains reusable.
     const terminalProofExit = stageId === "S15" && failure.classification === "nonretryable" &&
       /media:review:resolve-gaps-terminal/.test(String(failure.message || ""));
+    const adoptedS15WorkflowFailure = stageId === "S15" && failureDisposition.class === "control-flow" &&
+      String(failure.classification || "").toLowerCase() === "workflow-step-failed";
     const adoptedS15ContractChange = stageId === "S15" &&
-      (failure.classification === "review-resourcing-exhausted" || terminalProofExit);
+      (failure.classification === "review-resourcing-exhausted" || terminalProofExit || adoptedS15WorkflowFailure);
     if (failureDisposition.class !== "input-config" && !genericStageExit && !adoptedS15ContractChange) return null;
 
     let map;
@@ -5700,8 +5702,14 @@ export class AutopilotSupervisor {
     // Every newly adopted engine release restores one retry for every stage, whether or not engine files appear in that
     // stage's own fingerprint (S09's did not, so a shipped fix could not reopen it; 2026-09-27).
     engineTreeHash = this.currentEngineTreeHash();
-    const usedRetries = inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries});
     const priorInputRetryHistory = Array.isArray(state.inputChangeRetryHistory) ? state.inputChangeRetryHistory : [];
+    const alreadyRetriedOnEngine = Boolean(engineTreeHash && (
+      state.inputChangeRetryEngine?.[stageId] === engineTreeHash ||
+      priorInputRetryHistory.some(entry => entry?.stage === stageId && entry?.engineTreeHash === engineTreeHash)
+    ));
+    const usedRetries = alreadyRetriedOnEngine
+      ? Math.max(1, inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries}))
+      : inputChangeRetriesUsed({engineTreeHash, lastRetryEngine: state.inputChangeRetryEngine?.[stageId], stageRetries: counters.retries, priorInputRetries});
     const triedInputFingerprints = new Set(priorInputRetryHistory
       .filter(entry => entry?.stage === stageId && typeof entry.to === "string")
       .map(entry => entry.to));
@@ -5717,7 +5725,7 @@ export class AutopilotSupervisor {
     const at = this.timestamp();
     const inputChangeRetry = {from, to: current.sha256, at, changedPaths};
     const nextRetryCount = usedRetries + 1;
-    const inputChangeRetryHistory = [...priorInputRetryHistory, {stage: stageId, ...inputChangeRetry, ...(legacy ? {source: "legacy-last-committed-change"} : {})}];
+    const inputChangeRetryHistory = [...priorInputRetryHistory, {stage: stageId, ...inputChangeRetry, ...(engineTreeHash ? {engineTreeHash} : {}), ...(legacy ? {source: "legacy-last-committed-change"} : {})}];
     this.persist(dir, job, {
       status: "claimed",
       failure: null,

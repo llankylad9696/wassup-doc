@@ -13,6 +13,7 @@ import {classifyPreDispatchFailure, isPreDispatchFailure} from "../../build/tool
 import {classifyReviewGap, qualityGapRecoveryEligibility} from "../../build/tools/lib/autopilot_supervisor.mjs";
 import {computeStageInputFingerprint} from "../../build/tools/lib/stage_input_fingerprint.mjs";
 import {scoreCandidate} from "../../build/tools/lib/review.mjs";
+import {candidatesMissingStoredVerdict} from "../../build/tools/lib/terminal_assignment.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const source = fs.readFileSync(path.join(root, "build/tools/llm_review_media.mjs"), "utf8");
@@ -78,6 +79,7 @@ try {
     beatState, scoredBeats, failures, totalCostUsd: 0, rateLimitBlocked: false,
     TRANSPORT_ONLY: false, markTransportRetry: () => {}, recordVerdicts: () => {}, flush: () => {},
     materializationRequests: [], exactDispatchUnitFor: () => null, verifierReviewContractFor: () => "fixture-contract",
+    candidatesMissingStoredVerdict,
     sheet: {items: {[name]: record}}, hasArtifact: () => true, disqualify: () => null,
     knownContentByCandidateId: new Map(), classifyCandidates, isPreDispatchFailure,
   });

@@ -14,6 +14,84 @@ export function partialSelectionNeedsStoredHydration(scored, assetId) {
   return !scored || !Array.isArray(scored.scored) || !scored.scored.some(row => row?.candidate?.id === assetId);
 }
 
+// Comparative review is a provider call for every candidate in its payload. Keep exact
+// hash-bound checkpoint pairs out of that batch so the per-candidate checkpoint path can reuse
+// them without another request, even when the shared ledger's prompt key has since changed.
+export function candidatesMissingStoredVerdict({verdictRows = [], candidates = []} = {}) {
+  const storedPairs = new Set();
+  for (const verdict of Array.isArray(verdictRows) ? verdictRows : []) {
+    const id = String(verdict?.id || "");
+    const hash = String(verdict?.contentHash || "").toLowerCase();
+    if (!id || !/^[a-f0-9]{64}$/.test(hash) || !verdict.selection || typeof verdict.selection !== "object" || String(verdict.selection.pick || "") !== id) continue;
+    storedPairs.add(`${id}\0${hash}`);
+  }
+  return (Array.isArray(candidates) ? candidates : []).filter(candidate => {
+    const id = String(candidate?.id || "");
+    const hash = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
+    return !storedPairs.has(`${id}\0${hash}`);
+  });
+}
+
+// A canonical S12-S14 widening pass changes the whole candidate-batch hash even when it only
+// adds candidates to a few allocations. Keep an earlier provisional winner when the exact
+// candidate and reviewed bytes still exist in the new batch. The caller revalidates the verdict
+// against the current role contract before using it; this helper only carries hash-bound evidence
+// and never promotes a partial assignment.
+export function preserveWidenedReviewCheckpoint({priorSelectionDoc = {}, candidateItems = {}, activeNames = null} = {}) {
+  const prior = priorSelectionDoc?.assignmentState || {};
+  const selections = {
+    ...(priorSelectionDoc?.items && typeof priorSelectionDoc.items === "object" ? priorSelectionDoc.items : {}),
+    ...(prior?.provisionalSelections && typeof prior.provisionalSelections === "object" ? prior.provisionalSelections : {}),
+  };
+  const allowedNames = activeNames ? new Set(activeNames.map(String)) : null;
+  const candidateVerdicts = {}, provisionalSelections = {}, candidateIdsByName = {};
+  for (const [name, rows] of Object.entries(priorSelectionDoc?.candidateVerdicts || {})) {
+    if (allowedNames && !allowedNames.has(name)) continue;
+    const record = candidateItems?.[name];
+    if (!record || !Array.isArray(record.candidates)) continue;
+    const currentById = new Map();
+    for (const candidate of record.candidates) {
+      const id = String(candidate?.id || "");
+      if (!id) continue;
+      currentById.set(id, [...(currentById.get(id) || []), candidate]);
+    }
+    const retained = new Map();
+    for (const verdict of Array.isArray(rows) ? rows : []) {
+      const id = String(verdict?.id || "");
+      const artifactHash = String(verdict?.contentHash || "").toLowerCase();
+      const candidate = (currentById.get(id) || []).find(row => String(row?.reviewEvidence?.artifactSha256 || "").toLowerCase() === artifactHash);
+      if (!id || !candidate || !/^[a-f0-9]{64}$/.test(artifactHash)) continue;
+      if (!verdict.selection || typeof verdict.selection !== "object" || String(verdict.selection.pick || "") !== id) continue;
+      retained.set(`${id}\0${artifactHash}`, verdict);
+    }
+    if (retained.size) candidateVerdicts[name] = [...retained.values()];
+    const selection = selections[name];
+    if (record.outcome !== "selected" || !selection?.pick) continue;
+    const winnerRows = [...retained.values()].filter(row => String(row?.id || "") === String(selection.pick));
+    const identityFields = ["sourceWorkId", "reviewAdmissibilityContractSha256", "reviewExecutionContractSha256", "selectionProjectionSha256"];
+    const matchingWinnerRows = winnerRows.filter(row => identityFields.every(field =>
+      selection[field] === undefined || row.selection?.[field] === undefined || selection[field] === row.selection[field],
+    ));
+    const winner = matchingWinnerRows.length === 1 ? matchingWinnerRows[0] : winnerRows.length === 1 ? winnerRows[0] : null;
+    if (!winner) continue;
+    provisionalSelections[name] = {...selection, selectionState: "PROVISIONALLY_SELECTED"};
+    candidateIdsByName[name] = String(selection.pick);
+  }
+  return {candidateVerdicts, provisionalSelections, candidateIdsByName};
+}
+
+// A partial assignment is safe to hand to S15 recovery only when all unresolved rows are completed
+// quality gaps. The reviewer marks a result needsResourcing only for a completed local shortage;
+// provider, transport, authorization, and execution failures keep their own typed result.
+export function partialReviewHandoffAllowed({unresolvedDetails = {}, failures = [], transportPending = false} = {}) {
+  if (transportPending) return false;
+  const rows = Object.values(unresolvedDetails || {});
+  if (!rows.length) return false;
+  const qualityReasons = new Set(["semantic_exhausted", "global_assignment_conflict", "reuse_conflict", "terminal_miss_candidate"]);
+  if (!rows.every(row => qualityReasons.has(String(row?.reason || "")))) return false;
+  return failures.every(failure => failure?.needsResourcing === true);
+}
+
 // Reassemble a previously scored selection without reopening media or asking a provider. Older
 // partial checkpoints persisted the winner payload and candidateVerdicts separately, before the
 // comparative rejected[]/reviewTier fields were attached by assembleSelection().  The verdict rows

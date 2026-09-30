@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration, reconcileTerminalAssignment} from "./lib/terminal_assignment.mjs";
+import {candidatesMissingStoredVerdict, hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration, partialReviewHandoffAllowed, preserveWidenedReviewCheckpoint, reconcileTerminalAssignment} from "./lib/terminal_assignment.mjs";
 
 const verdict = (id, hash, score, selection = {}) => ({
   id,
@@ -14,6 +14,67 @@ const verdict = (id, hash, score, selection = {}) => ({
   assert.equal(partialSelectionNeedsStoredHydration(targetedResult, "new-frontier"), false, "a winner scored in the current subset uses normal assembly");
   assert.equal(partialSelectionNeedsStoredHydration(targetedResult, "stored-winner"), true, "a stored winner absent from the targeted subset hydrates provider-free");
   assert.equal(partialSelectionNeedsStoredHydration(null, "stored-winner"), true, "an untouched beat hydrates provider-free");
+}
+
+{
+  const exactHash = "f".repeat(64), changedHash = "e".repeat(64);
+  const candidates = [
+    {id: "reviewed", reviewEvidence: {artifactSha256: exactHash}},
+    {id: "changed-bytes", reviewEvidence: {artifactSha256: exactHash}},
+    {id: "unreviewed", reviewEvidence: {artifactSha256: exactHash}},
+  ];
+  const missing = candidatesMissingStoredVerdict({
+    candidates,
+    verdictRows: [
+      {...verdict("reviewed", exactHash, 90)},
+      {...verdict("changed-bytes", changedHash, 80)},
+    ],
+  });
+  assert.deepEqual(missing.map(candidate => candidate.id), ["changed-bytes", "unreviewed"], "comparative provider batches omit exact hash-bound reviewed pairs");
+}
+
+{
+  const winnerHash = "a".repeat(64), loserHash = "b".repeat(64), changedHash = "c".repeat(64);
+  const pick = verdict("winner", winnerHash, 91);
+  const loser = verdict("still-reviewed", loserHash, 66);
+  const stale = verdict("same-id-changed-bytes", changedHash, 72);
+  const duplicateWinner = verdict("duplicate-id", "d".repeat(64), 88, {sourceWorkId: "work-d"});
+  const duplicateOther = verdict("duplicate-id", "e".repeat(64), 73, {sourceWorkId: "work-e"});
+  const preserved = preserveWidenedReviewCheckpoint({
+    priorSelectionDoc: {
+      items: {"beat-a": {pick: "winner", scorecard: {semantic: 9}}},
+      assignmentState: {provisionalSelections: {"beat-b": {pick: "gone", scorecard: {semantic: 8}}, "beat-c": {pick: "duplicate-id", sourceWorkId: "work-d"}}},
+      candidateVerdicts: {"beat-a": [pick, loser, stale], "beat-c": [duplicateWinner, duplicateOther]},
+    },
+    candidateItems: {
+      "beat-a": {outcome: "selected", candidates: [
+        {id: "winner", reviewEvidence: {artifactSha256: winnerHash}},
+        {id: "still-reviewed", reviewEvidence: {artifactSha256: loserHash}},
+        {id: "same-id-changed-bytes", reviewEvidence: {artifactSha256: "d".repeat(64)}},
+        {id: "duplicate-id", reviewEvidence: {artifactSha256: "e".repeat(64)}},
+        {id: "duplicate-id", reviewEvidence: {artifactSha256: "d".repeat(64)}},
+      ]},
+      "beat-b": {outcome: "selected", candidates: [{id: "new", reviewEvidence: {artifactSha256: "e".repeat(64)}}]},
+      "beat-c": {outcome: "selected", candidates: [
+        {id: "duplicate-id", reviewEvidence: {artifactSha256: "e".repeat(64)}},
+        {id: "duplicate-id", reviewEvidence: {artifactSha256: "d".repeat(64)}},
+      ]},
+    },
+    activeNames: ["beat-a", "beat-b", "beat-c"],
+  });
+  assert.deepEqual(preserved.candidateVerdicts["beat-a"].map(row => row.id), ["winner", "still-reviewed"], "widening retains exact current reviewed pairs and drops changed bytes");
+  assert.equal(preserved.provisionalSelections["beat-a"].pick, "winner", "widening retains the exact earlier accepted pick as provisional");
+  assert.equal(preserved.provisionalSelections["beat-b"], undefined, "a pick without current hash-bound verdict evidence is not retained");
+  assert.deepEqual(preserved.candidateVerdicts["beat-c"].map(row => row.contentHash), ["d".repeat(64), "e".repeat(64)], "duplicate candidate IDs retain both exact reviewed byte pairs");
+  assert.equal(preserved.provisionalSelections["beat-c"].sourceWorkId, "work-d", "duplicate-ID winner identity stays bound to its selected source-work pair");
+}
+
+{
+  assert.equal(partialReviewHandoffAllowed({unresolvedDetails: {a: {reason: "global_assignment_conflict"}}, failures: []}), true, "completed assignment conflicts hand off to the bounded S15 ladder");
+  assert.equal(partialReviewHandoffAllowed({unresolvedDetails: {a: {reason: "semantic_exhausted"}}, failures: [{needsResourcing: true}]}), true, "completed semantic exhaustion hands off to the bounded S15 ladder");
+  assert.equal(partialReviewHandoffAllowed({unresolvedDetails: {a: {reason: "global_assignment_conflict"}}, failures: [{errorClass: "network", needsResourcing: false}]}), false, "transport failures cannot become quality-gap handoffs");
+  assert.equal(partialReviewHandoffAllowed({unresolvedDetails: {a: {reason: "provider_coverage_incomplete"}}, failures: []}), false, "incomplete provider coverage is not semantic completion");
+  assert.equal(partialReviewHandoffAllowed({unresolvedDetails: {a: {reason: "global_assignment_conflict"}}, failures: [], transportPending: true}), false, "pending transport cannot hand off as completed review");
 }
 
 {

@@ -57,7 +57,7 @@ import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLAS
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds, sealTransportReviewFrontier, reviewRetryEligibleAt } from "./lib/review_frontier_scope.mjs";
 import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./lib/s15_exact_review_scope.mjs";
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
-import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
+import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration, preserveWidenedReviewCheckpoint, partialReviewHandoffAllowed, candidatesMissingStoredVerdict } from "./lib/terminal_assignment.mjs";
 import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment} from "./lib/s15_parent_assignment_snapshot.mjs";
 import {
   buildReviewAdmissibilityManifest,
@@ -1067,6 +1067,7 @@ let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole:
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
 selectionDoc.assignmentState = selectionDoc.assignmentState || {status: "UNKNOWN", provisionalSelections: {}, unresolved: []};
+const priorSelectionDoc = structuredClone(selectionDoc);
 // Verifier rejections are durable exact-edge state. Keep the historical verdict rows intact and
 // normalize only this derived exclusion projection; a malformed/foreign projection fails closed
 // rather than silently restoring an invalid provisional winner.
@@ -1091,13 +1092,25 @@ const TRANSPORT_REVIEW_CONTRACT_SHA256 = TRANSPORT_ONLY && /^[a-f0-9]{64}$/i.tes
   ? String(transportMarkerReviewContractSha256 || selectionDoc.reviewContractSha256)
   : REVIEW_CONTRACT_SHA256;
 if (ALL && !resumableFrontier) {
-  // A changed candidate producer/batch is a new review frontier.  Keeping the old assignment map
-  // here was harmless while history:review rejected every partial document, but it left a stale
-  // provisional/unresolved set bound to the previous batch when the new pass stopped before solve.
-  // Reset only the derived review state; candidates, strips and the shared ledger remain reusable.
-  selectionDoc.candidateVerdicts = {};
+  // Widening changes the whole batch hash even when earlier selected candidates and their reviewed
+  // bytes remain present. Preserve those exact verdicts and provisional picks; the current pass
+  // revalidates them against the current candidates, role requirements, and global reuse solver.
+  const preserved = preserveWidenedReviewCheckpoint({
+    priorSelectionDoc,
+    candidateItems: sheet.items || {},
+    activeNames: Object.entries(sheet.items || {}).filter(([, record]) => record?.outcome === "selected").map(([name]) => name),
+  });
+  selectionDoc.candidateVerdicts = preserved.candidateVerdicts;
   selectionDoc.items = {};
-  selectionDoc.assignmentState = {status: "UNKNOWN", candidateBatchHash: sheet.batchHash, finalSelections: 0, provisionalSelections: {}, unresolved: [], unresolvedDetails: {}};
+  selectionDoc.assignmentState = {status: "UNKNOWN", candidateBatchHash: sheet.batchHash, finalSelections: 0, provisionalSelections: preserved.provisionalSelections, unresolved: [], unresolvedDetails: {}};
+  if (Object.values(preserved.candidateVerdicts).some(rows => rows.length)) {
+    for (const model of Array.isArray(priorSelectionDoc.reviewerModels) ? priorSelectionDoc.reviewerModels : [])
+      if (String(model).trim()) reviewerModels.add(String(model));
+    for (const row of Object.values(preserved.candidateVerdicts).flat()) {
+      const author = row?.authoredBy || row?.selection?.authoredBy;
+      if (author?.provider && author?.model) reviewerModels.add(`${author.provider}/${author.model}`);
+    }
+  }
 }
 // EXACT S15 DISPATCH SEAL (2026-08-23).  A typed continuation's pair request is only an
 // activation hint; the read-only dispatch summary is the authority on the deduplicated
@@ -2427,7 +2440,8 @@ async function scoreBeatInternal(name, onlyIds = null) {
   // response contract and, when allowed into this path, can spend transport quota on
   // output that cannot become hash-bound S15 evidence.  Keep it disabled for exact
   // recovery; the bounded single-candidate path below is the only admissible producer.
-  const comparative = LEDGER_RECOVERY_ONLY || exactReviewScope ? null : await comparativeAttempts(name, record, reviewable);
+  const comparativeReviewable = candidatesMissingStoredVerdict({verdictRows: selectionDoc.candidateVerdicts?.[name], candidates: reviewable});
+  const comparative = LEDGER_RECOVERY_ONLY || exactReviewScope ? null : await comparativeAttempts(name, record, comparativeReviewable);
   for (const candidate of reviewable) {
     // CHECKPOINT-FIRST REPLAY (2026-08-17). A previous pass may already contain the complete
     // semantic judgement for this exact candidate. Reuse it before rebuilding prompts, hashing
@@ -3224,12 +3238,9 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   const recordVerdicts = (name, result) => {
     if (!result.candidateVerdicts?.length) return;
     selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
-    if (!FRONTIER_ONLY && !TRANSPORT_ONLY) {
-      selectionDoc.candidateVerdicts[name] = result.candidateVerdicts;
-      return;
-    }
-    const prior = new Map((selectionDoc.candidateVerdicts[name] || []).map((row) => [row?.id, row]));
-    for (const row of result.candidateVerdicts) if (row?.id) prior.set(row.id, row);
+    const pairKey = row => `${String(row?.id || "")}\0${String(row?.contentHash || row?.artifactHash || "").toLowerCase()}`;
+    const prior = new Map((selectionDoc.candidateVerdicts[name] || []).map((row) => [pairKey(row), row]));
+    for (const row of result.candidateVerdicts) if (row?.id) prior.set(pairKey(row), row);
     selectionDoc.candidateVerdicts[name] = [...prior.values()];
   };
   // PHASE 1 -- SCORE. Judge every shortlisted candidate for every beat. No beat picks a winner here,
@@ -3685,6 +3696,11 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       persistTransportRetry();
     }
     if (rateLimitOnlyFailures || quotaLockOnlyFailures || providerTransportOnlyFailures || preDispatchOnlyFailures || rateLimitBlocked || geminiCapacityCooling() || transportPending) process.exit(75);
+    if (partialReviewHandoffAllowed({unresolvedDetails, failures, transportPending})) {
+      console.error("llm_review_media: current semantic/reuse gaps are sealed; handing the incomplete assignment to bounded S15 recovery.");
+      process.exitCode = 0;
+      return;
+    }
     process.exit(1);
   }
 
