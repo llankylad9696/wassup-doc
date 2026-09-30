@@ -12,6 +12,8 @@
 | fingerprint | stage | attempt | result | anti-loop action |
 | --- | --- | --- | --- | --- |
 | `S15|image-semantic|omniroute|gemini/gemini-2.5-flash-lite|s15-image-semantic-v1|fixture-qualification` | S15 | one bounded 20-case fixture qualification | OmniRoute omitted resolved provider/model telemetry, then all image probes returned `429 model_cooldown` | lane remains unqualified/circuit-open; do not replay identical route |
+| `W186|competitor-video-understanding|gemini|public-youtube-url` | W186 research | one static inspection of the configured Gemini client | blocked before provider dispatch: the existing adapter serializes only inline media bytes; the order disallows downloading media | do not retry through another provider/client or download; resume only when an authorized URL-capable existing-client route is available |
+| `W186|youtube-source-variety|runtime-policy|per-source-cap` | W186 sourcing policy | inspected all current `maximumEpisodeRuntimeShare` and per-source formula consumers | per-source variety values can be recorded in policy, but current shared runtime validators do not consume per-video caps or source-diversity floors | keep policy values explicit; do not claim enforcement until a separately authorized validator change and focused tests land |
 
 Record: `build/runtime/maintenance/s15_image_lane_qualification_blocker.20260827.json`.
 

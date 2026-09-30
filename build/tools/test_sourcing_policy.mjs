@@ -46,6 +46,17 @@ const genericQueries = genericNarrativeVideoQueries(narrative);
 assert.equal(genericQueries.length, 2, "narrative beats receive two bounded visual stock queries");
 assert(genericQueries.every(query => /(?:documentary footage|work process video)$/.test(query)), "queries use generic footage/process shapes");
 assert(genericQueries.every(query => !/titanic|review|\b\d+\b/i.test(query)), "generic stock terms omit named entities, narration, and dates");
+const damContextQueries = genericNarrativeVideoQueries({
+  visualRole: "narrative-broll",
+  visualIntent: "1930s construction workers excavating diversion tunnels through a desert canyon with jackhammers",
+  intendedUse: "Period footage of labor crews cutting a river route through hard canyon rock.",
+  namedEntities: ["Hoover Dam", "Black Canyon", "Colorado River"],
+  mustShow: ["workers operating jackhammers underground"],
+});
+assert.equal(damContextQueries.length, 2);
+assert(damContextQueries[0].includes("1930s") && damContextQueries[0].includes("construction workers"), "generic sourcing retains the beat's period and visible subject");
+assert(damContextQueries.some(query => /diversion tunnels|desert canyon|jackhammers/.test(query)), "generic sourcing retains the setting and visible action");
+assert(damContextQueries.every(query => !/hoover|black canyon|colorado river/i.test(query)), "generic searches remove named project entities while retaining their context");
 const stockJobs = providerQueryJobs({id: "pexels"}, narrative, narrative.searchPasses);
 const genericJobs = stockJobs.filter(job => job.queryRole === "narrative-stock-context");
 assert.equal(genericJobs.length, 2);

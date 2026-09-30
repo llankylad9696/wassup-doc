@@ -4321,7 +4321,48 @@
           "wikimedia",
           "pexels",
           "pixabay"
-        ]
+        ],
+        "genericNarrativeBrollQueryPolicy": {
+          "requiredComponents": [
+            "beat subject",
+            "era or period",
+            "setting",
+            "visible action"
+          ],
+          "preferAllComponents": true,
+          "minimumSpecificComponents": 3,
+          "keepNarrativeBrollRelevanceFloor": true,
+          "examples": [
+            "1930s construction workers black and white",
+            "concrete pour massive dam",
+            "desert canyon river aerial",
+            "drought reservoir bathtub ring"
+          ],
+          "rule": "Use generic search terms only after removing the named project or person; retain subject, era, setting and visible action so contextual footage still fits the beat."
+        },
+        "recommendedMixBandsPct": {
+          "creditedRealSubjectFootage": {
+            "min": 20,
+            "max": 35
+          },
+          "archivalActualSubjectAndEra": {
+            "min": 20,
+            "max": 30
+          },
+          "mapsDiagramsDocumentsAndMotionGraphics": {
+            "min": 35,
+            "max": 50
+          },
+          "genericStockContext": {
+            "min": 0,
+            "max": 10
+          },
+          "aiImagery": {
+            "min": 0,
+            "max": 5
+          }
+        },
+        "recommendedMixBandsSource": "Directional target bands from the existing 2026-09-30 six-video manual screen-time sample and premium real-evidence comparison; not measured from W186's top-ten Gemini sample, which is unavailable through the current URL-less adapter. Apply as runtime shares normalized to 100% after each asset receives one exclusive source class."
       },
       "review": {
         "contextEvidenceRule": "Maps, satellite views, globes and diagrams may explain geography, mechanism or scale but may not impersonate the named project, construction phase or cost record.",
@@ -4451,9 +4492,15 @@
       },
       "youtube": {
         "maximumSourceDurationSec": 7200,
-        "maximumClipSeconds": 15,
+        "maximumClipSeconds": 9,
         "maximumEpisodeRuntimeShare": 0.35,
-        "sourceAudioDefault": "sot-only",
+        "sourceAudioDefault": "muted",
+        "sourceVariety": {
+          "maxExcerptsPerSourceVideoPerEpisode": 2,
+          "maxCumulativeSecondsPerSourceVideoPerEpisode": 18,
+          "maxShareOfYoutubeExcerptRuntimePerSourceVideo": 0.2,
+          "minimumDistinctSourceVideosWhenFiveOrMoreExcerptsUsed": 5
+        },
         "faceCheck": {
           "maxFaceAreaFraction": 0.1,
           "allowFacesForPurposes": [

@@ -4,6 +4,9 @@
   "schemaVersion": 1,
   "purpose": "A second, separate, more permissive lane for center-stage source-takeover use of older/small-channel YouTube uploads (including commercials) as transformative b-roll when API-tier sourcing is exhausted for a beat, per the user's explicit 2026-07-22 directive. This is intentionally separate from credited_excerpt_policy.json (6s proof-insert excerpts) -- that policy, its consuming tools, and its two gate assertions in audit_gate_security.mjs / test_architecture_regressions.mjs remain byte-for-byte unchanged.",
   "discovery": {
+    "provider": "youtube",
+    "metadataTool": "yt-dlp",
+    "researchMetadataOnly": true,
     "youtubeDataApiMetadataOnly": false,
     "automatedYouTubeAudiovisualDownload": true,
     "downloadTool": "yt-dlp",
@@ -11,11 +14,48 @@
   },
   "maximumClipSeconds": 9,
   "maximumSourceDurationSec": 180,
-  "maximumSourceDurationSecNote2026_07_29": "Tightened from 300s to 180s: matches the user's own demonstrated manual sourcing workflow (search '<subject> review', filter to under 3 minutes, hand-pick usable candidates/segments -- Shorts and sub-1-minute ads included). provider_clients.mjs's youtube() adapter reads this same 180s default and can still be widened per-item via youtubeMaxDurationSec for a beat that genuinely needs to splice several segments out of one longer source.",
+  "maximumSourceDurationSecNote2026_09_30": "The global fallback stays 180s. The engineering-megaprojects domain overrides this to 7200s so long documentaries, public-affairs programs and news uploads can be searched for context; the selected excerpt remains capped at nine seconds.",
   "maximumEpisodeRuntimeShare": 0.35,
-  "maximumEpisodeRuntimeShareNote2026_07_29": "Raised from 0.05 (user-directed): 'we can source even more from youtube... youtube should provide enough coverage for what we need'. Kept below 0.5 deliberately -- this lane covers genuine sourcing gaps, it should not become the majority of the episode's visual diet; competitor-forensics evidence (research/reference_videos/GEMINI_REANALYSIS_2026-07-27.md) shows even channels leaning hard on this style keep literal-brand/product footage as roughly half their runtime, with abstract/process claims filled mostly by a small reused generic-broll pool, not wall-to-wall third-party excerpts. maximumClipSeconds (9s) and the per-source share formula below are unchanged -- more coverage comes from MORE distinct short excerpts across more beats, not longer individual ones.",
+  "maximumEpisodeRuntimeShareNote2026_09_30": "The 0.35 runtime ceiling is unchanged and remains a hard upper bound. The existing six-video manual screen-time sample suggests credited real-subject footage varies widely; the directional engineering-megaprojects target band is 20-35%. Use multiple source videos and the domain's per-source variety limits; competitor screen-time estimates do not establish legal permission or claim immunity.",
   "perSourceBudgetFormula": "episodeDurationSec * maximumEpisodeRuntimeShare / max(1, distinctYoutubeSourcesPlannedThisEpisode), flooredAtOneClip: maximumClipSeconds -- always computed per-episode from the real planned source count, never a flat constant.",
   "sourceAudioDefault": "muted",
+  "sourceVariety": {
+    "maxExcerptsPerSourceVideoPerEpisode": 2,
+    "maxCumulativeSecondsPerSourceVideoPerEpisode": 18,
+    "maxShareOfYoutubeExcerptRuntimePerSourceVideo": 0.2,
+    "minimumDistinctSourceVideosWhenFiveOrMoreExcerptsUsed": 5,
+    "note": "Distribute excerpts across sources so one upload does not dominate. These per-source values are additional limits under the episode-wide runtime and nine-second excerpt caps."
+  },
+  "contentIdAndClaimRisk": {
+    "risk": "A rights-holder or automated matching system may claim, block, monetize, or request removal of an excerpt even when it is credited, muted, short, and used with commentary.",
+    "mitigations": [
+      "mute source audio by default",
+      "keep each excerpt within the nine-second cap",
+      "use only the amount needed to support the narrated point",
+      "add original narration that comments on or analyzes the excerpt",
+      "display the source credit throughout the excerpt",
+      "record source URL, source interval, credit and use decision for S30"
+    ],
+    "notice": "These steps do not guarantee fair use, prevent Content ID claims, or guarantee a successful dispute."
+  },
+  "s30PackagingReport": {
+    "required": true,
+    "oneEntryPerExcerpt": true,
+    "requiredFields": [
+      "episodeStartSec",
+      "episodeEndSec",
+      "sourceTitle",
+      "sourceChannel",
+      "sourceChannelHandle",
+      "sourceUrl",
+      "sourceStartSec",
+      "sourceEndSec",
+      "creditShown",
+      "commentaryPurpose",
+      "rightsBasis",
+      "rightsEvidence"
+    ]
+  },
   "faceCheck": {
     "mandatory": true,
     "checkThumbnail": true,
@@ -28,7 +68,7 @@
     "preferOlderUpload": true,
     "preferSmallerChannel": true,
     "hardFilter": false,
-    "note": "Preference only, ranks candidates -- older uploads and smaller/unmonetized channels rank higher, but real duration (<=300s) and face-freeness are the only hard filters."
+    "note": "Preference only, ranks candidates -- older uploads and smaller channels rank higher. Source-duration eligibility resolves from the active domain; engineering-megaprojects permits up to 7200s, while excerpts remain capped at nine seconds. Face screening remains mandatory."
   },
   "allowedRightsBasis": [
     "transformative-commentary-use"
@@ -56,12 +96,10 @@
     "transformativeUseNote"
   ],
   "creditOverlay": {
-    "requiredForEntireExcerpt": false,
-    "displayMode": "pulse-start-end",
-    "pulseHoldSec": 1.6,
-    "pulseFadeSec": 0.35,
+    "requiredForEntireExcerpt": true,
+    "displayMode": "persistent-entire-excerpt",
     "opacityWhileVisible": 0.85,
-    "note2026_07_29": "Attribution is still required on every excerpt (rightsBasis stays transformative-commentary-use) but no longer stays on screen for the excerpt's entire duration -- user-directed retention concern (many 9s excerpts across an episode summed to a large on-screen share). A brief pulse at the excerpt's start and, when there's room, its end preserves real per-clip attribution at materially lower cumulative screen-time than requiredForEntireExcerpt did.",
+    "note2026_09_30": "Show the source credit visibly for the full excerpt, on a safe corner overlay. Credit is attribution; it is not permission and does not determine fair use.",
     "defaultPosition": "top-left",
     "alternatePosition": "top-right",
     "safeInsetPx": 48,

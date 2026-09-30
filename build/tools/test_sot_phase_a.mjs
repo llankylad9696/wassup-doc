@@ -40,6 +40,24 @@ const history = resolveYoutubeChannelPolicy({ root, strategyId: "landmark-histor
 assert.equal(history.maximumSourceDurationSec, 14400);
 assert.equal(history.maximumClipSeconds, 18);
 assert.ok(resolveSotChannelPolicy({ root, strategyId: "landmark-history" }).allowedSpeakerRoles.includes("caller"));
+const engineering = resolveYoutubeChannelPolicy({ root, strategyId: "engineering-megaprojects" });
+assert.equal(engineering.maximumSourceDurationSec, 7200, "engineering documentary sources may be long, while excerpts remain short");
+assert.equal(engineering.maximumClipSeconds, 9, "engineering documentary excerpts keep the protected nine-second maximum");
+assert.equal(engineering.maximumEpisodeRuntimeShare, 0.35, "domain share cannot exceed the protected global cap");
+assert.equal(engineering.sourceAudioDefault, "muted");
+assert.equal(engineering.faceCheck.mandatory, true);
+assert.equal(engineering.sourceVariety.maxExcerptsPerSourceVideoPerEpisode, 2);
+assert.equal(engineering.sourceVariety.maxCumulativeSecondsPerSourceVideoPerEpisode, 18);
+assert.equal(engineering.sourceVariety.maxShareOfYoutubeExcerptRuntimePerSourceVideo, 0.2);
+const youtubePolicy = JSON.parse(fs.readFileSync(path.join(root, "build/config/youtube_transformative_policy.json"), "utf8"));
+assert.equal(youtubePolicy.creditOverlay.requiredForEntireExcerpt, true);
+assert.equal(youtubePolicy.s30PackagingReport.required, true);
+assert(youtubePolicy.s30PackagingReport.requiredFields.includes("creditShown"));
+const domains = JSON.parse(fs.readFileSync(path.join(root, "build/config/domain_strategies.json"), "utf8"));
+const engineeringSourcing = domains.strategies["engineering-megaprojects"].sourcing;
+assert.deepEqual(engineeringSourcing.genericNarrativeBrollQueryPolicy.requiredComponents, ["beat subject", "era or period", "setting", "visible action"]);
+assert.equal(engineeringSourcing.genericNarrativeBrollQueryPolicy.keepNarrativeBrollRelevanceFloor, true);
+assert.deepEqual(engineeringSourcing.recommendedMixBandsPct.creditedRealSubjectFootage, {min: 20, max: 35});
 
 const query = buildSotSearchQuery({ quoteText: "We were told to leave before sunrise.", speaker: "archival caller", event: "county emergency evacuation" });
 assert.match(query, /"We were told to leave before sunrise\."/);
