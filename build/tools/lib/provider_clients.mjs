@@ -219,18 +219,27 @@ const NEUTRAL_RELEVANCE_STOPWORDS = Object.freeze([
   "table", "counter", "surface", "macro", "footage", "clip", "clips", "stock", "editorial", "context",
   "comparing", "detail", "details"
 ]);
+const relevanceStopwordCache = new Map();
 
 function relevanceStopwords(root = process.cwd()) {
+  const rootKey = path.resolve(root);
+  const cached = relevanceStopwordCache.get(rootKey);
+  if (cached) return new Set(cached);
+  let values = NEUTRAL_RELEVANCE_STOPWORDS;
   try {
     const configured = resolveDomainStrategy(root).relevance?.stopwords;
     if (Array.isArray(configured) && configured.length && configured.every(value => typeof value === "string" && value.trim())) {
-      return new Set(configured.map(value => value.trim().toLowerCase()));
+      values = configured.map(value => value.trim().toLowerCase());
     }
   } catch {
     // A caller that is only using the lexical helper may not have an active channel profile yet.
     // Keep the neutral, subject-preserving behavior in that diagnostic context.
   }
-  return new Set(NEUTRAL_RELEVANCE_STOPWORDS);
+  // Domain strategy and channel-profile inputs are immutable during a stage process. Cache the
+  // normalized vocabulary once per checkout so episode-wide candidate matching does not parse
+  // and hash those policy files for every candidate/query pair. A stage restart observes updates.
+  relevanceStopwordCache.set(rootKey, values);
+  return new Set(values);
 }
 
 /** The definitional inputs of relevance derivation, exposed so lib/relevance_derivation.mjs can

@@ -8,10 +8,14 @@ import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MIS
 // reviewed candidate that scored. Same single definition every downstream stage uses.
 import { disqualify } from './lib/candidate_eligibility.mjs';
 import { candidateRelevanceForRecord } from './lib/relevance_derivation.mjs';
+import { rankNarrativeBrollCandidates } from './lib/media_role_policy.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
 const triageFile='assets/history/_review/llm_triage.json';
+const mediaReviewPolicy=JSON.parse(fs.readFileSync('build/config/media_review_policy.json','utf8'));
+const topicVideoTopN=Number(mediaReviewPolicy.initialReviewBudgetPerBeat);
+if(!Number.isInteger(topicVideoTopN)||topicVideoTopN<1||topicVideoTopN>SHORTLIST_MAX)throw new Error('media_review_policy.json: initialReviewBudgetPerBeat must be an integer within the shortlist cap');
 // D8 sourcing acceleration: when llm_triage_candidates.mjs has narrowed+visually-triaged this batch
 // (same batchHash), prefer its recommendedOrder over raw fetch order -- it already rejected
 // off-topic candidates by metadata AND by opening the real preview image, cheaper and earlier than
@@ -73,7 +77,7 @@ for(const [name,record] of Object.entries(data.items)){
       return ra-rb;
     });
   }
-  const clean=candidates.filter(candidate=>!candidate.relevanceWarning);
+  const clean=candidates.filter(candidate=>!candidate.relevanceWarning || (candidate.mediaType==='video'&&candidate.topicPoolMatch?.targetVisualRole==='narrative-broll'));
   const likelyMiss=clean.length===0;
   // ATTRITION BUFFER (2026-07-31): review.mjs's floor requires min(candidateCount-1,3) rejected[]
   // entries -- i.e. at least 4 of this beat's shortlisted candidates must actually get SCORED. A
@@ -100,7 +104,14 @@ for(const [name,record] of Object.entries(data.items)){
   // Prefer candidates under the reuse cap. Only fall back to an at-cap id when this beat's own pool
   // has nothing else at all -- and when that happens, record it as a gap rather than pretending the
   // shortlist is healthy.
+  const isTopTopicVideo = candidate => candidate.mediaType==='video'
+    && candidate.topicPoolMatch?.targetVisualRole==='narrative-broll'
+    && Number(candidate.topicPoolMatch.rank)<=topicVideoTopN;
+  // Topic-pool clips are reviewed as exact candidate/allocation pairs. Do not spend the global
+  // selection reuse budget while merely offering those pairs; S15's hash-bound verdicts and the
+  // final assignment graph remain authoritative for the existing reuse cap and spacing rule.
   const unclaimed = deduped.filter(candidate=>{
+    if(isTopTopicVideo(candidate))return true;
     const owners = claimedOwners.get(candidate.id) || [];
     return reuseAllowed(owners, name) && spacingAllowed(owners, name, position);
   });
@@ -119,7 +130,10 @@ for(const [name,record] of Object.entries(data.items)){
   // Re-rank library rows against this beat's authored intent.  Historical library candidates may
   // still carry the old synthetic `library-reuse` query; never let that synthetic match outrank a
   // real current subject match.
-  const rankedDeduped = [...deduped].sort((a,b) => candidateRelevanceForRecord(record,b) - candidateRelevanceForRecord(record,a) || String(a.id).localeCompare(String(b.id)));
+  const relevanceRanked = [...deduped].sort((a,b) => candidateRelevanceForRecord(record,b) - candidateRelevanceForRecord(record,a) || String(a.id).localeCompare(String(b.id)));
+  const rankedDeduped = record.visualRole==='narrative-broll'
+    ? rankNarrativeBrollCandidates(relevanceRanked,{topVideoCount:topicVideoTopN})
+    : relevanceRanked;
   const rankedUnclaimed = rankedDeduped.filter(candidate => unclaimed.includes(candidate));
   const pool = rankedUnclaimed.length >= limit
     ? rankedUnclaimed
@@ -128,7 +142,10 @@ for(const [name,record] of Object.entries(data.items)){
     gaps.push({name, distinctCandidates: deduped.length, unclaimedCandidates: unclaimed.length, needed: limit});
   }
   const picks = pool.slice(0, limit).map(candidate=>candidate.id);
-  for(const id of picks) claimedOwners.set(id, [...(claimedOwners.get(id)||[]), {name, position}]);
+  for(const id of picks) {
+    const candidate=deduped.find(row=>row.id===id);
+    if(candidate&&!isTopTopicVideo(candidate))claimedOwners.set(id, [...(claimedOwners.get(id)||[]), {name, position}]);
+  }
   items[name]=picks;
   if(candidates.length&&items[name].length===0)throw new Error(`${name}: candidates exist but no stable candidate IDs can be shortlisted`);
 }

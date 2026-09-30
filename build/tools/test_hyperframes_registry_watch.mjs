@@ -43,8 +43,12 @@ assert.equal(third.removed, 1, "removals are recorded against the previous inven
 review = JSON.parse(fs.readFileSync(reviewFile, "utf8"));
 assert.equal(review.items[0].presentInCurrentRegistry, false);
 
-const deferred = checkHyperFramesRegistry({ root, now: new Date("2026-09-25T13:00:00Z"), policy, runHyperFrames: () => ({ status: null, error: { message: "ETIMEDOUT" }, stderr: "" }) });
+const indexFile = path.join(root, policy.domains.hyperframesRegistry.indexFile || "build/runtime/maintenance/hyperframes_catalog_index.json");
+const lastSuccessfulIndex = fs.readFileSync(indexFile);
+const deferred = checkHyperFramesRegistry({ root, now: new Date("2026-09-25T13:00:00Z"), policy, runHyperFrames: () => ({ status: null, error: { message: "ECONNRESET api_key=fixture-private-value" }, stderr: "" }) });
 assert.equal(deferred.status, "deferred");
+assert(!JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, policy.domains.hyperframesRegistry.inventoryFile), "utf8"))).includes("fixture-private-value"), "transport diagnostics are redacted before persistence");
+assert.deepEqual(fs.readFileSync(indexFile), lastSuccessfulIndex, "a typed transport defer leaves the last catalog index byte-for-byte intact");
 assert.equal(inspectHyperFramesRegistryWatch({ root, now: new Date("2026-09-25T14:00:00Z"), policy }).fresh, true, "typed six-hour cooldown prevents a startup retry loop");
 assert.throws(() => checkHyperFramesRegistry({ root, now: new Date(), policy: { domains: { hyperframesRegistry: { ...policy.domains.hyperframesRegistry, pinnedVersion: "0.8.74" } } }, runHyperFrames: invoke }), /pin 0.8.67/);
 

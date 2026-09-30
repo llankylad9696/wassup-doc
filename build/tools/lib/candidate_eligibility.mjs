@@ -12,13 +12,17 @@
 import { licenseAllowed, imageWidthShortfall } from "./review.mjs";
 
 export function disqualify(record, candidate) {
-  if (record.mediaType && candidate.mediaType !== record.mediaType) return `media type ${candidate.mediaType} cannot serve a ${record.mediaType} beat`;
+  const poolMatch = candidate.topicPoolMatch;
+  const contextualVideoPool = candidate.mediaType === "video" && poolMatch?.targetVisualRole === "narrative-broll"
+    && String(poolMatch.targetAllocationId || "") === String(record.allocationId || "")
+    && String(poolMatch.targetBeatId || "") === String(record.beatId || "");
+  if (record.mediaType && candidate.mediaType !== record.mediaType && !contextualVideoPool) return `media type ${candidate.mediaType} cannot serve a ${record.mediaType} beat`;
   if (!licenseAllowed(candidate.license, candidate)) return `rights not usable: ${candidate.license || "none recorded"}`;
   if (!candidate.previewUrl && !candidate.downloadUrl) return "no retrievable media";
   // A video must be able to cover the slot it is being considered for. This is arithmetic, not
   // judgement: a 4s clip cannot fill a 9s allocation without looping.
   const required = Number(record.timelineEndSec) - Number(record.timelineStartSec);
-  if (record.mediaType === "video" && Number.isFinite(candidate.duration) && candidate.duration > 0
+  if ((record.mediaType === "video" || contextualVideoPool) && Number.isFinite(candidate.duration) && candidate.duration > 0
       && Number.isFinite(required) && required > 0 && candidate.duration + 0.25 < required) {
     return `duration ${candidate.duration}s cannot cover the ${required.toFixed(2)}s allocation`;
   }

@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { buildHyperFramesCatalogIndex } from "./hyperframes_catalog.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {redactSecretText} from "./secret_redaction.mjs";
 
 const PIN = "0.8.67";
 const json = (file, fallback = null) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
@@ -73,7 +74,7 @@ export function checkHyperFramesRegistry({ root = process.cwd(), now = new Date(
   catch (error) {
     if (!/registry-fetch-failed|network|timeout|ECONN|ENOTFOUND|socket/i.test(error.message)) throw error;
     const existing = json(path.join(root, settings.inventoryFile), {});
-    const failure = { schemaVersion: 1, status: "deferred", deferredAt: now.toISOString(), nextEligibleAt: new Date(now.getTime() + 6 * 60 * 60 * 1000).toISOString(), reason: "hyperframes-registry-unavailable", diagnostic: error.message.slice(0, 1500), pinnedVersion: installed.version };
+    const failure = { schemaVersion: 1, status: "deferred", deferredAt: now.toISOString(), nextEligibleAt: new Date(now.getTime() + 6 * 60 * 60 * 1000).toISOString(), reason: "hyperframes-registry-unavailable", diagnostic: redactSecretText(error.message, {root}).slice(0, 1500), pinnedVersion: installed.version };
     // Keep checkedAt bound to the last successful inventory/index pair. Advancing it on a
     // transport failure made inspectHyperFramesRegistryWatch see a stale index and immediately
     // retry, defeating the typed cooldown on every startup.

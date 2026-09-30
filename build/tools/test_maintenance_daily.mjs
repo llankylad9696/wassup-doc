@@ -70,6 +70,7 @@ assert.equal(deps.upgradeProposals[0].autoApplied, false);
 
 const report = await runDaily({ root, now: new Date("2026-09-23T04:00:00Z"), fetchImpl, autoApply: true, dependencyCollector: () => deps });
 assert.equal(report.status, "FINDINGS");
+assert.equal(report.hyperframesRegistry.status, "failed", "missing watcher policy is reported while daily maintenance continues");
  assert.equal(report.stageTiming.episode, FIXTURE_EPISODE_900, "the daily report includes timings for the current authorized episode");
 assert.equal(report.stageTiming.recoveredRuns, 1, "the morning report backfills a terminalIndex interval before summarizing");
  assert.equal(report.stageTiming.topTimeSinks[0].name, "S12");
@@ -83,6 +84,60 @@ assert.notEqual(first.length, 0);
 assert.match(fs.readFileSync(path.join(root, "build/runtime/maintenance/daily_summary.md"), "utf8"), /Episode stage timing/);
 assert.match(fs.readFileSync(path.join(root, "build/runtime/maintenance/daily_summary.md"), "utf8"), /Recovered evidence: 1 stage run/);
 fs.rmSync(root, { recursive: true, force: true });
+
+// Daily maintenance runs the HyperFrames inventory watcher through an injected local seam. The
+// failed refresh is reported while the last successful index remains untouched; no CLI or network
+// call is made in this fixture.
+const registryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "maintenance-hyperframes-registry-"));
+const writeRegistry = (relative, value) => {
+  const file = path.join(registryRoot, relative);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value)}\n`);
+  return file;
+};
+writeRegistry("build/config/llm_routing.json", {tasks: {}});
+writeRegistry("build/config/maintenance_policy.json", {domains: {hyperframesRegistry: {pinnedVersion: "0.8.67", autoAdopt: false}}});
+const registryIndexFile = writeRegistry("build/runtime/maintenance/hyperframes_catalog_index.json", {kind: "previous-catalog-index", generatedAt: "2026-09-29T00:00:00.000Z"});
+const registryIndexBeforeFailure = fs.readFileSync(registryIndexFile);
+let registryWatchCalls = 0;
+const registryRefresh = async ({root: watchedRoot, policy}) => {
+  assert.equal(watchedRoot, registryRoot);
+  assert.equal(policy.domains.hyperframesRegistry.pinnedVersion, "0.8.67");
+  registryWatchCalls += 1;
+  if (registryWatchCalls === 1) {
+    writeRegistry("build/runtime/maintenance/hyperframes_catalog_index.json", {kind: "hyperframes-catalog-index", generatedAt: "2026-09-30T04:00:00.000Z", items: [], counts: {total: 0}});
+    return {status: "current", checkedAt: "2026-09-30T04:00:00.000Z", indexCount: 0};
+  }
+  throw new Error("registry inventory malformed");
+};
+const maintenanceDependencies = {failures: [], upgradeProposals: [], npmAuditProduction: {metadata: {vulnerabilities: {high: 0}}}};
+const maintenanceRoutes = {findings: [], changes: []};
+const noNetworkRefresh = async ({now: checkedAt}) => ({schemaVersion: 1, checkedAt: checkedAt.toISOString(), providers: {}});
+const firstRegistryReport = await runDaily({
+  root: registryRoot,
+  now: new Date("2026-09-30T04:00:00.000Z"),
+  refresh: noNetworkRefresh,
+  routeInspector: async () => maintenanceRoutes,
+  dependencyCollector: () => maintenanceDependencies,
+  registryWatcher: registryRefresh,
+});
+assert.equal(firstRegistryReport.hyperframesRegistry.status, "current");
+const currentRegistryIndex = fs.readFileSync(registryIndexFile);
+const failedRegistryReport = await runDaily({
+  root: registryRoot,
+  now: new Date("2026-09-30T04:01:00.000Z"),
+  refresh: noNetworkRefresh,
+  routeInspector: async () => maintenanceRoutes,
+  dependencyCollector: () => maintenanceDependencies,
+  registryWatcher: registryRefresh,
+});
+assert.equal(failedRegistryReport.hyperframesRegistry.status, "failed");
+assert.equal(failedRegistryReport.hyperframesRegistry.lastIndexPreserved, true);
+assert.deepEqual(fs.readFileSync(registryIndexFile), currentRegistryIndex);
+assert.equal(registryWatchCalls, 2);
+assert.match(fs.readFileSync(path.join(registryRoot, "build/runtime/maintenance/daily_summary.md"), "utf8"), /HyperFrames registry: failed/);
+assert.notDeepEqual(currentRegistryIndex, registryIndexBeforeFailure, "successful refresh publishes a fresh catalog index");
+fs.rmSync(registryRoot, {recursive: true, force: true});
 // Qualified free replacements are recommendations only; maintenance never edits the approved policy.
 const applyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "maint-apply-"));
 fs.mkdirSync(path.join(applyRoot, "build", "config"), { recursive: true });

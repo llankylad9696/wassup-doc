@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import {assessCandidateRelevance} from "./provider_clients.mjs";
+import {candidateIdentitySha256} from "./candidate_identity.mjs";
 import crypto from "node:crypto";
 
 const DESIGN_INTENT = /\b(?:motion graphic|animate\w*|designed (?:scene|card|treatment)|stat(?:istic)? callout|number callout|comparison(?: graphic| panel| split)?|split screen|side[- ]by[- ]side|before[- ]and[- ]after|cross[- ]section|timeline|elevation ruler|waterline ruler|diagram|chart|graph|data card|infographic|map and section|map (?:route|locator|choropleth)|trace (?:the )?(?:route|sections?))\b/i;
@@ -86,6 +88,171 @@ export function entityNames(beat = {}, record = {}) {
   }
   const seen = new Set();
   return values.filter(value => { const key = value.toLowerCase(); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 4);
+}
+
+function topicQueries(record = {}, beat = {}) {
+  const rows = [
+    ...entityNames(beat, record).map(query => ({query, specificity: "anchor"})),
+    ...(Array.isArray(beat.anchors?.actions) ? beat.anchors.actions : []).map(query => ({query: clean(query), specificity: "anchor"})),
+    ...(Array.isArray(record.mustShow) ? record.mustShow : []).map(query => ({query: clean(query), specificity: "intent"})),
+    {query: clean(beat.visualIntent), specificity: "intent"},
+    {query: clean(record.visualIntent), specificity: "intent"},
+    {query: clean(record.narrativeContext), specificity: "intent"},
+    {query: clean(beat.narration), specificity: "intent"},
+  ];
+  const seen = new Set();
+  return rows.filter(row => row.query.length >= 4 && !GENERIC_ANCHORS.test(row.query) && !seen.has(row.query.toLowerCase()) && seen.add(row.query.toLowerCase()));
+}
+
+function topicMatchForCandidate(record, beat, candidate, minimumScore, root) {
+  const values = [candidate.title, candidate.description, candidate.recordUrl, ...(Array.isArray(candidate.tags) ? candidate.tags : [])];
+  const matches = topicQueries(record, beat).flatMap(row => {
+    const score = assessCandidateRelevance(row.query, values, {root});
+    const strong = score.relevanceWarning === false;
+    return strong && score.relevanceScore >= minimumScore
+      ? [{query: row.query, score: score.relevanceScore, matchedTerms: score.matchedTerms}]
+      : [];
+  }).sort((a, b) => b.score - a.score || a.query.localeCompare(b.query));
+  return matches[0] || null;
+}
+
+function s06BeatForAllocation(record, beatIndex) {
+  const allocationBeatId = String(record?.beatId || "");
+  const direct = beatIndex instanceof Map ? beatIndex.get(allocationBeatId) : beatIndex?.[allocationBeatId];
+  if (direct) return direct;
+  // Media-plan allocations append hook/shot lineage to the S06 beat ID (for example,
+  // hook_b_<stable-id>_shot001). Resolve only the exact stable parent token; never fuzzy-match
+  // narration or a title, which could attach footage to the wrong authored beat.
+  const parentBeatId = allocationBeatId.match(/(?:^|_)(b_[a-z0-9]+)(?:_shot\d+)?$/i)?.[1];
+  return parentBeatId
+    ? (beatIndex instanceof Map ? beatIndex.get(parentBeatId) : beatIndex?.[parentBeatId])
+    : undefined;
+}
+
+const REVIEW_EVIDENCE_FIELDS = ["localPreview", "localStrip", "localReviewMedia", "localTurntableContactSheet", "reviewEvidence", "reviewSkipped", "faceCheckEvidence", "youtubePurpose", "actualReviewDuration"];
+
+/** Rank a bounded slice of the episode's already-sourced clips for each narrative B-roll allocation.
+ *  No source query is issued here. Alias rows retain candidate identity and are sealed by the S12
+ *  batch hash; S14 and S15 still materialize and review the exact candidate/allocation pair. */
+export function buildNarrativeVideoTopicPools({items = {}, beatIndex = new Map(), maxCandidatesPerAllocation = 3, minimumMatchScore = 25, isEligible = () => true, root = process.cwd()} = {}) {
+  const names = Object.keys(items).sort((a, b) => a.localeCompare(b));
+  const sourcePool = new Map();
+  const priorAliases = new Map();
+  const strippedByName = new Map();
+  for (const name of names) {
+    const record = items[name] || {};
+    const sourceRows = [];
+    for (const candidate of Array.isArray(record.candidates) ? record.candidates : []) {
+      const marker = candidate?.topicPoolMatch;
+      if (marker?.poolAlias === true) {
+        priorAliases.set(`${name}\0${candidate.id}`, candidate);
+        continue;
+      }
+      const {topicPoolMatch: _previousDerivedMatch, ...base} = candidate || {};
+      sourceRows.push(base);
+      if (base.mediaType !== "video" || !base.id) continue;
+      const sourceAllocationId = marker?.sourceAllocationId || name;
+      const existing = sourcePool.get(String(base.id));
+      const quality = row => Number(Boolean(row.candidate.reviewEvidence?.artifactSha256))
+        + Number(Boolean(row.candidate.previewUrl || row.candidate.localPreview))
+        + Number(Boolean(row.candidate.downloadUrl))
+        + Number(Number(row.candidate.duration) > 0);
+      const next = {candidate: base, sourceAllocationId};
+      if (!existing || quality(next) > quality(existing) || (quality(next) === quality(existing) && sourceAllocationId.localeCompare(existing.sourceAllocationId) < 0)) sourcePool.set(String(base.id), next);
+    }
+    strippedByName.set(name, sourceRows);
+  }
+
+  const maxRows = Math.max(1, Math.floor(Number(maxCandidatesPerAllocation) || 3));
+  const minScore = Math.max(1, Number(minimumMatchScore) || 25);
+  const candidates = [...sourcePool.values()].sort((a, b) => String(a.candidate.id).localeCompare(String(b.candidate.id)));
+  const byName = {};
+  const roles = {};
+  const stats = {narrativeAllocations: 0, matchedAllocations: 0, addedAliases: 0, matchedVideoPairs: 0, durationRejected: 0, topicMisses: 0, ineligible: 0};
+
+  for (const name of names) {
+    const record = items[name] || {};
+    const beat = s06BeatForAllocation(record, beatIndex);
+    if (!beat) {
+      byName[name] = strippedByName.get(name) || [];
+      continue;
+    }
+    const requirements = reviewRequirementsForBeat(record, beat);
+    roles[name] = requirements.visualRole;
+    if (requirements.visualRole !== "narrative-broll") {
+      byName[name] = strippedByName.get(name) || [];
+      continue;
+    }
+    stats.narrativeAllocations += 1;
+    const target = {...record, ...requirements, mediaType: "video", visualRole: "narrative-broll"};
+    const ranked = [];
+    for (const source of candidates) {
+      const candidate = source.candidate;
+      const duration = Number(candidate.duration);
+      const required = Number(record.timelineEndSec) - Number(record.timelineStartSec);
+      if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(required) || required <= 0 || duration + 0.25 < required) {
+        stats.durationRejected += 1;
+        continue;
+      }
+      const match = topicMatchForCandidate(requirements, beat, candidate, minScore, root);
+      if (!match) { stats.topicMisses += 1; continue; }
+      const proposed = {...candidate, topicPoolMatch: {schemaVersion: 1, poolAlias: true, sourceAllocationId: source.sourceAllocationId,
+        targetAllocationId: String(record.allocationId || name), targetBeatId: String(record.beatId || ""), targetVisualRole: "narrative-broll",
+        score: match.score, query: match.query, matchedTerms: match.matchedTerms}};
+      const reason = isEligible(target, proposed);
+      if (reason) { stats.ineligible += 1; continue; }
+      ranked.push({source, candidate, match});
+    }
+    ranked.sort((a, b) => b.match.score - a.match.score || String(a.candidate.id).localeCompare(String(b.candidate.id)) || a.source.sourceAllocationId.localeCompare(b.source.sourceAllocationId));
+    if (ranked.length) stats.matchedAllocations += 1;
+    stats.matchedVideoPairs += ranked.length;
+    const selected = ranked.slice(0, maxRows);
+    const currentRows = strippedByName.get(name) || [];
+    const currentById = new Map(currentRows.filter(row => row?.mediaType === "video").map(row => [String(row.id), row]));
+    const replacementById = new Map();
+    ranked.forEach(({source, candidate, match}, index) => {
+      const local = currentById.get(String(candidate.id));
+      if (!local || replacementById.has(String(candidate.id))) return;
+      replacementById.set(String(candidate.id), {...local, topicPoolMatch: {schemaVersion: 1, poolAlias: false,
+        sourceAllocationId: source.sourceAllocationId, targetAllocationId: String(record.allocationId || name),
+        targetBeatId: String(record.beatId || ""), targetVisualRole: "narrative-broll", score: match.score,
+        query: match.query, matchedTerms: match.matchedTerms, rank: index + 1,
+        reviewPriority: index < maxRows ? 0 : 2}});
+    });
+    selected.forEach(({source, candidate, match}, index) => {
+      const id = String(candidate.id);
+      const local = currentById.get(id);
+      const previous = priorAliases.get(`${name}\0${id}`);
+      const derived = {schemaVersion: 1, poolAlias: !local, sourceAllocationId: source.sourceAllocationId,
+        targetAllocationId: String(record.allocationId || name), targetBeatId: String(record.beatId || ""), targetVisualRole: "narrative-broll",
+        score: match.score, query: match.query, matchedTerms: match.matchedTerms, rank: index + 1,
+        reviewPriority: index < maxRows ? 0 : 2};
+      const base = local || candidate;
+      const output = {...base, topicPoolMatch: derived};
+      if (!local && previous && candidateIdentitySha256(previous) === candidateIdentitySha256(candidate)) {
+        for (const field of REVIEW_EVIDENCE_FIELDS) if (Object.hasOwn(previous, field)) output[field] = previous[field];
+      }
+      replacementById.set(id, output);
+      if (!local) stats.addedAliases += 1;
+    });
+    const merged = currentRows.map(row => replacementById.get(String(row?.id)) || row);
+    for (const [id, row] of replacementById) if (!currentById.has(id)) merged.push(row);
+    byName[name] = merged;
+  }
+  return {byName, roles, stats, poolCandidateCount: candidates.length, maxCandidatesPerAllocation: maxRows};
+}
+
+/** Order an initial legacy review reservoir by visual rung while leaving all verdicts to S15. */
+export function rankNarrativeBrollCandidates(candidates = [], {topVideoCount = 3} = {}) {
+  const rows = Array.isArray(candidates) ? candidates : [];
+  const topN = Math.max(1, Math.floor(Number(topVideoCount) || 3));
+  const topVideos = rows.filter(row => row?.mediaType === "video" && row.topicPoolMatch?.targetVisualRole === "narrative-broll" && Number(row.topicPoolMatch.rank) <= topN)
+    .sort((a, b) => Number(a.topicPoolMatch.rank) - Number(b.topicPoolMatch.rank) || Number(b.topicPoolMatch.score) - Number(a.topicPoolMatch.score) || String(a.id).localeCompare(String(b.id)));
+  const selectedIds = new Set(topVideos.map(row => String(row.id)));
+  const remaining = rows.filter(row => !selectedIds.has(String(row?.id)));
+  const fallbackStills = remaining.filter(row => row?.mediaType !== "video");
+  const otherVideos = remaining.filter(row => row?.mediaType === "video");
+  return [...topVideos, ...fallbackStills, ...otherVideos];
 }
 
 /** Build entity-specific, archive-only requests for the bounded S15 widening frontier. */

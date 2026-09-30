@@ -14,7 +14,7 @@ import {candidateReviewArtifactsValidator} from "./lib/recovery_resolver.mjs";
 import {download, redactSensitiveText, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
 import {searchProvider, providerCorpusFingerprint, CORPUS_STATE_UNKNOWN, assessCandidateRelevance} from "./lib/provider_clients.mjs";
 import {ensureFreshRelevance} from "./lib/relevance_derivation.mjs";
-import {validateSelection, requiredImageMinWidth} from "./lib/review.mjs";
+import {validateSelection, requiredImageMinWidth, SHORTLIST_MAX} from "./lib/review.mjs";
 import {effectiveActionRequirement} from "./lib/action_intent.mjs";
 import {planBindingValid, planContentHash, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {candidateBatchPoolBinding,candidateBatchSemanticBinding,computeBatchHash} from "./lib/batch_hash.mjs";
@@ -39,6 +39,8 @@ import {resolveYoutubeChannelPolicy} from "./lib/sot_plan.mjs";
 import {repairCandidateBatch} from "./repair_candidate_batch_integrity.mjs";
 import {inspectMediaPreflightFreshness} from "./lib/media_preflight_freshness.mjs";
 import {isPreDispatchReviewGap} from "./lib/llm_limits.mjs";
+import {disqualify} from "./lib/candidate_eligibility.mjs";
+import {buildNarrativeVideoTopicPools, loadScriptBeatIndex} from "./lib/media_role_policy.mjs";
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -1080,13 +1082,9 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         .map((candidate, index) => ({...enrichCandidate(candidate), reviewIndex: index}));
       const minimumComparisons = sharedMinimumComparisons(item);
       const belowFloor = outcome === "selected" && record.candidates.length < minimumComparisons;
-      if (belowFloor) {
-        error(item.name + ": only " + record.candidates.length + " unique candidate(s); at least " +
-          minimumComparisons + " are required for this " + item.tier +
-          " comparative selection. Record a reviewed miss and descend exactly one fallback rung.");
-      }
-      const entryFailures = entry.localHardFailures + (belowFloor ? 1 : 0);
-      if (!belowFloor) record.__sourcingKey = currentSourcingKey;
+      if (belowFloor) log(`${item.name}: local candidate count ${record.candidates.length}/${minimumComparisons}; the completed episode topic pool will be included before the batch is accepted`);
+      const entryFailures = entry.localHardFailures;
+      if (!entry.localHardFailures) record.__sourcingKey = currentSourcingKey;
       sheet.items[item.name] = record;
       hardFailures += entryFailures;
       persistCheckpoint(item.name, hardFailures);
@@ -1310,6 +1308,33 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
   }
   await flushCandidateWindow();
+  const topicPolicy = readJson(path.join(ROOT, "build", "config", "media_review_policy.json"), {});
+  const topicVideoTopN = Number(topicPolicy.initialReviewBudgetPerBeat);
+  if (!Number.isInteger(topicVideoTopN) || topicVideoTopN < 1 || topicVideoTopN > SHORTLIST_MAX) throw new Error("media_review_policy.json initialReviewBudgetPerBeat must fit the bounded shortlist");
+  const topicPool = buildNarrativeVideoTopicPools({
+    items: sheet.items,
+    beatIndex: loadScriptBeatIndex(ROOT, plan.episode),
+    maxCandidatesPerAllocation: topicVideoTopN,
+    minimumMatchScore: 25,
+    isEligible: (record, candidate) => disqualify(record, candidate),
+    root: ROOT,
+  });
+  for (const [name, record] of Object.entries(sheet.items || {})) {
+    if (topicPool.roles[name]) record.visualRole = topicPool.roles[name];
+    if (Array.isArray(topicPool.byName[name])) record.candidates = topicPool.byName[name];
+  }
+  const planItemByName = new Map(sourceItems.map(item => [item.name, item]));
+  for (const [name, record] of Object.entries(sheet.items || {})) {
+    const item = planItemByName.get(name);
+    if (record.outcome !== "selected" || !item) continue;
+    const uniqueCount = new Set((record.candidates || []).map(candidate => candidate?.id).filter(Boolean)).size;
+    const minimum = sharedMinimumComparisons(item);
+    if (uniqueCount < minimum) {
+      error(`${name}: episode topic pool has only ${uniqueCount} unique candidate(s); at least ${minimum} are required for this ${item.tier} comparative selection. Record a reviewed miss and descend exactly one fallback rung.`);
+      hardFailures += 1;
+    }
+  }
+  if (topicPool.stats.narrativeAllocations) log(`NARRATIVE VIDEO TOPIC POOL: ${topicPool.poolCandidateCount} sourced clips; ${topicPool.stats.matchedAllocations}/${topicPool.stats.narrativeAllocations} narrative allocations matched; ${topicPool.stats.addedAliases} aliases added (top ${topicPool.maxCandidatesPerAllocation} per allocation, same batch, no search calls); ${topicPool.stats.durationRejected} duration exclusions; ${topicPool.stats.ineligible} rights/retrieval exclusions`);
   const telemetryPath = path.join(ROOT, "build", "runtime", "maintenance", `source_query_telemetry.${safeName(producerRunId)}.json`);
   writeJson(telemetryPath, {...sourceQueryTelemetry, schemaVersion: 1, episode: plan.episode, stage: "S12", producerRunId, planSha256, recordedAt: timestamp()});
   if (hardFailures) {
@@ -1324,7 +1349,8 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
   // already earned (strips/waveforms/previews already materialized and reviewed) remains valid --
   // stamp its batchHash forward to the new batch so materializeStrips's cache check (which compares
   // against the CURRENT batchHash) recognizes it as still-valid and does zero redundant work.
-  for (const name of new Set([...reusedNames, ...preservedRepairNames])) {
+  for (const [name, record] of Object.entries(sheet.items || {})) {
+    if (!reusedNames.has(name) && !preservedRepairNames.has(name) && !(record.candidates || []).some(candidate => candidate?.topicPoolMatch)) continue;
     for (const candidate of sheet.items[name]?.candidates || []) {
       if (candidate.reviewEvidence) candidate.reviewEvidence.batchHash = sheet.batchHash;
     }

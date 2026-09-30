@@ -8,6 +8,7 @@ import { inspectRoutes } from "./lib/maintenance_routes.mjs";
 import { collectDependencies, rankUpgradeProposals } from "./lib/maintenance_dependencies.mjs";
 import { inspectRateLimits } from "./lib/maintenance_rate_limits.mjs";
 import { runProviderContractWatch } from "./lib/provider_contract_watch.mjs";
+import {checkHyperFramesRegistry} from "./lib/hyperframes_registry_watch.mjs";
 import { prepareOmniRouteRequest } from "./lib/omniroute_lifecycle.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
@@ -149,7 +150,9 @@ function qualifyGeminiFactory({ root, catalogs, fetchImpl = globalThis.fetch, ti
 
 function summaryMarkdown(report) {
   const findings = report.findings || [];
-  const lines = ["# Daily maintenance", "", `- Checked: ${report.checkedAt}`, `- Status: ${report.status}`, `- Catalog providers: ${Object.keys(report.catalogs?.providers || {}).length}`, `- Findings: ${findings.length}`, `- Route changes: ${(report.routeHealth?.changes || []).length}`, `- Upgrade proposals: ${(report.dependencies?.upgradeProposals || []).length}`, ""];
+  const registry = report.hyperframesRegistry || {};
+  const registryCount = Number.isFinite(Number(registry.indexCount)) ? `, ${registry.indexCount} indexed entries` : "";
+  const lines = ["# Daily maintenance", "", `- Checked: ${report.checkedAt}`, `- Status: ${report.status}`, `- Catalog providers: ${Object.keys(report.catalogs?.providers || {}).length}`, `- HyperFrames registry: ${registry.status || "unknown"}${registryCount}`, `- Findings: ${findings.length}`, `- Route changes: ${(report.routeHealth?.changes || []).length}`, `- Upgrade proposals: ${(report.dependencies?.upgradeProposals || []).length}`, ""];
   if (report.skipped?.activeRender) lines.push(`Skipped live refresh because an active render was detected: ${report.skipped.stages.map((row) => row.stage).join(", ") || "unknown stage"}.`, "");
   if (report.stageTiming) {
     const top = report.stageTiming.topTimeSinks[0];
@@ -181,7 +184,7 @@ export function applyRoutingChanges(root, changes = [], { now = new Date() } = {
   return [];
 }
 
-export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, liveQualifier = null } = {}) {
+export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch, registryWatcher = checkHyperFramesRegistry, runHyperFrames = undefined, liveQualifier = null } = {}) {
   const startedAt = Date.now();
   const render = activeRender(root);
   const cursor = readJson(path.join(root, "build", "episode_cursor.json"), {}), requestedEpisode = text(cursor?.episode || process.env.EPISODE_ID);
@@ -196,11 +199,31 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   let dependencies = { schemaVersion: 1, checkedAt: now.toISOString(), upgradeProposals: [] };
   let rateLimits = { schemaVersion: 1, configuredCount: 0, findings: [] };
   let providerDocsWatch = {status: "skipped", providers: [], degraded: [], reason: "provider contract files unavailable"};
+  let hyperframesRegistry = render.active
+    ? {status: "skipped", checkedAt: now.toISOString(), reason: "active-render"}
+    : {status: "not-run", checkedAt: now.toISOString()};
   let liveQualifications = render.active
     ? {status: "skipped", checkedAt: now.toISOString(), reason: "active-render"}
     : {status: "not-configured", checkedAt: now.toISOString(), models: []};
   const skipped = render.active ? render : null;
   if (!render.active) {
+    const registryPolicy = readJson(path.join(root, "build", "config", "maintenance_policy.json"), null);
+    const registryIndexPath = path.join(root, "build", "runtime", "maintenance", "hyperframes_catalog_index.json");
+    const priorRegistryIndexSha256 = sha256File(registryIndexPath);
+    try {
+      const result = await registryWatcher({root, now, policy: registryPolicy, runHyperFrames});
+      const currentRegistryIndexSha256 = sha256File(registryIndexPath);
+      hyperframesRegistry = result && typeof result === "object"
+        ? {...result, lastIndexPreserved: priorRegistryIndexSha256 ? currentRegistryIndexSha256 === priorRegistryIndexSha256 : currentRegistryIndexSha256 === null}
+        : {status: "failed", checkedAt: now.toISOString(), reason: "invalid-watcher-result", lastIndexPreserved: currentRegistryIndexSha256 === priorRegistryIndexSha256};
+    } catch (error) {
+      const currentRegistryIndexSha256 = sha256File(registryIndexPath);
+      hyperframesRegistry = {
+        status: "failed", checkedAt: now.toISOString(), reason: "registry-refresh-failed",
+        error: redact(error?.message || error, secrets).slice(0, 600),
+        lastIndexPreserved: priorRegistryIndexSha256 ? currentRegistryIndexSha256 === priorRegistryIndexSha256 : currentRegistryIndexSha256 === null,
+      };
+    }
     liveQualifications = await renewGeminiLiveQualifications({root, episode: currentEpisode, now, qualifier: liveQualifier});
     catalogs = await refresh({ root, now, fetchImpl });
     writeCatalogSnapshots(root, catalogs, writeJsonAtomic);
@@ -224,6 +247,8 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   const findings = [
     ...(skipped ? [{ type: "active-render-skip", severity: "info", message: "Daily maintenance was deferred until no render or delivery stage is active." }] : []),
     ...(liveQualifications.status === "deferred" || liveQualifications.status === "config-invalid" ? [{type: "gemini-live-qualification", severity: "medium", message: "One or more configured Gemini Live models need a current fixture qualification before production can use that lane."}] : []),
+    ...(hyperframesRegistry.status === "deferred" ? [{type: "hyperframes-registry-deferred", severity: "medium", message: "HyperFrames registry refresh was deferred; the last successful catalog index remains in use."}] : []),
+    ...(hyperframesRegistry.status === "failed" ? [{type: "hyperframes-registry-refresh-failed", severity: hyperframesRegistry.lastIndexPreserved ? "medium" : "high", message: hyperframesRegistry.lastIndexPreserved ? "HyperFrames registry refresh failed; the last successful catalog index remains intact." : "HyperFrames registry refresh failed and the prior catalog index was not preserved."}] : []),
     ...deprecatedReferenceFindings(root),
     ...(dependencies.failures || []).map((failure) => ({ type: "dependency-check-failed", severity: "high", check: failure.check, message: `${failure.check} could not run; dependency currency is unknown, not current.`, error: String(failure.error || "").slice(0, 300) })),
     ...(dependencies.upgradeProposals || []).filter((row) => row.latest && row.current && row.latest !== row.current).map((row) => ({ type: "dependency-outdated", severity: "medium", package: row.name, current: row.current, latest: row.latest, changelog: row.changelog, message: `${row.name} ${row.current} -> ${row.latest} available (proposal only; not auto-applied).` })),
@@ -232,7 +257,7 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   ];
   const report = {
     schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, findings, stageTiming,
+    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), hyperframesRegistry, providerDocsWatch, routeHealth, dependencies, rateLimits, liveQualifications, findings, stageTiming,
     policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: false, noPackageInstalls: true },
   };
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");
