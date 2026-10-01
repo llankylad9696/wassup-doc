@@ -4,6 +4,7 @@ import path from "node:path";
 import {pathToFileURL} from "node:url";
 import os from "node:os";
 import crypto from "node:crypto";
+import {createRequire} from "node:module";
 import sharp from "sharp";
 import {spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
@@ -18,6 +19,7 @@ import {validateSelection, requiredImageMinWidth, SHORTLIST_MAX} from "./lib/rev
 import {effectiveActionRequirement} from "./lib/action_intent.mjs";
 import {planBindingValid, planContentHash, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {candidateBatchPoolBinding,candidateBatchSemanticBinding,computeBatchHash} from "./lib/batch_hash.mjs";
+import {hashCanonical} from "./lib/media_flow_identity.mjs";
 import {dispatchS12CandidateFlow, harvestPoolFirst, poolBatchMatchesPlan, publishCompletePoolBatch, selectS12Flow} from "./lib/media_pool_adapter.mjs";
 import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
@@ -41,6 +43,9 @@ import {inspectMediaPreflightFreshness} from "./lib/media_preflight_freshness.mj
 import {isPreDispatchReviewGap} from "./lib/llm_limits.mjs";
 import {disqualify} from "./lib/candidate_eligibility.mjs";
 import {buildNarrativeVideoTopicPools, loadScriptBeatIndex} from "./lib/media_role_policy.mjs";
+import {makeRegisteredYoutubeExcerpt} from "./lib/registered_youtube_excerpt.mjs";
+
+const require = createRequire(import.meta.url);
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -152,21 +157,31 @@ export function buildYoutubeReviewExcerptArgs({url, outputTemplate, maxSeconds =
     "--output",outputTemplate,url];
 }
 
-export async function materializeYoutubeReviewExcerpt(url, dest, {maxSeconds = 9, attempts = 3, resolveBin = resolveYtDlpBin, spawn = spawnSync, sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))} = {}) {
+export async function materializeYoutubeReviewExcerpt(url, dest, {maxSeconds = 9, attempts = 3, resolveBin = resolveYtDlpBin, spawn = spawnSync,
+  ffmpegPath = process.env.FFMPEG_PATH || require("ffmpeg-static"), ffprobePath = process.env.FFPROBE_PATH || require("ffprobe-static").path,
+  sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))} = {}) {
   const {cmd,pre}=resolveBin(),parent=path.dirname(dest);
   fs.mkdirSync(parent,{recursive:true});
   const work=fs.mkdtempSync(path.join(parent,"youtube-review-"));
   const template=path.join(work,"excerpt.%(ext)s");
+  const mutedFile=`${dest}.${process.pid}.${crypto.randomUUID()}.muted.tmp.mp4`;
   let lastError="";
   try {
-    const sectionArgs=buildYoutubeReviewExcerptArgs({url,outputTemplate:template,maxSeconds});
+    const sectionArgs=buildYoutubeReviewExcerptArgs({url,outputTemplate:template,maxSeconds,ffmpegPath});
     for(let attempt=1;attempt<=attempts;attempt++){
       const result=spawn(cmd,[...pre,...sectionArgs],{shell:false,windowsHide:true,encoding:"utf8",timeout:180000,maxBuffer:64e6});
       const files=fs.existsSync(work)?fs.readdirSync(work).filter(name=>/\.(?:mp4|mkv|webm)$/i.test(name)).map(name=>path.join(work,name)):[];
       if(result.status===0&&files.length){
         const source=files.sort((a,b)=>fs.statSync(b).size-fs.statSync(a).size)[0];
         if(fs.statSync(source).size>150_000_000)throw new ProviderMaterializationError("YouTube review excerpt exceeded its 150 MB S14 review budget","PROVIDER_CONTENT_TOO_LARGE");
-        fs.rmSync(dest,{force:true});renameWithRetry(source,dest,{removeSourceOnFailure:true});
+        const stripped=spawn(ffmpegPath,["-y","-hide_banner","-loglevel","error","-i",source,"-map","0:v:0","-c:v","copy","-an","-movflags","+faststart",mutedFile],{shell:false,windowsHide:true,encoding:"utf8",timeout:180000,maxBuffer:64e6});
+        if(stripped.error||stripped.status!==0||!fs.existsSync(mutedFile))throw new ProviderMaterializationError(`YouTube excerpt source-audio stripping failed: ${redactSensitiveText(stripped.stderr||stripped.error?.message||"ffmpeg produced no silent excerpt").slice(-500)}`,"PROVIDER_CONTENT_AUDIO_NOT_STRIPPED");
+        const verification=spawn(ffprobePath,["-v","error","-show_entries","stream=codec_type","-of","json",mutedFile],{shell:false,windowsHide:true,encoding:"utf8",timeout:30000,maxBuffer:2e6});
+        if(verification.error||verification.status!==0)throw new ProviderMaterializationError(`YouTube silent excerpt verification failed: ${redactSensitiveText(verification.stderr||verification.error?.message||"ffprobe failed").slice(-500)}`,"PROVIDER_CONTENT_AUDIO_NOT_STRIPPED");
+        let streams;
+        try{streams=JSON.parse(verification.stdout||"{}").streams;}catch{streams=null;}
+        if(!Array.isArray(streams)||!streams.some(row=>row?.codec_type==="video")||streams.some(row=>row?.codec_type==="audio"))throw new ProviderMaterializationError("YouTube excerpt still contains source audio or has no video stream","PROVIDER_CONTENT_AUDIO_NOT_STRIPPED");
+        fs.rmSync(dest,{force:true});renameWithRetry(mutedFile,dest,{removeSourceOnFailure:true});
         return {bytes:fs.statSync(dest).size,contentType:"video/mp4",detectedKind:"video",startSec:0,endSec:Number(maxSeconds),durationSec:Number(maxSeconds)};
       }
       if(result.error&&!isYtDlpTransportFailure(result.error))throw result.error;
@@ -175,7 +190,7 @@ export async function materializeYoutubeReviewExcerpt(url, dest, {maxSeconds = 9
       if(attempt<attempts)await sleep(attempt*5000);
     }
     throw new ProviderMaterializationError(`yt-dlp excerpt download failed after ${attempts} attempts: ${lastError}`,"PROVIDER_REQUEST_FAILED");
-  } finally { fs.rmSync(work,{recursive:true,force:true}); }
+  } finally { fs.rmSync(work,{recursive:true,force:true}); fs.rmSync(mutedFile,{force:true}); }
 }
 
 // Not a blanket no-faces rule -- a person in a commercial/ad/article, a shopper in b-roll, or
@@ -1479,6 +1494,55 @@ async function buildPoolCandidates() {
     return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
   };
   const poolTempRoot = path.join(EPISODE_MEDIA_ROOT, plan.episode, "pool-hash");
+  const poolStreamRows = new Map();
+  let poolStreamManifestFile = null;
+  let poolStreamIdentity = null;
+  const writePoolStreamManifest = status => {
+    if (!poolStreamManifestFile) return;
+    writeJson(poolStreamManifestFile, {
+      schemaVersion: 1,
+      kind: "pool-slice-stream.v1",
+      status,
+      episode: plan.episode,
+      flowIdentitySha256: plan.flowIdentitySha256,
+      sourcePlanSha256: plan.sourcePlanSha256,
+      coverageEntitiesSha256: plan.coverageEntitiesSha256,
+      inputIdentitySha256: poolStreamIdentity,
+      downstreamWorkStatus: "awaiting-complete-S12-batch",
+      slices: [...poolStreamRows.values()].sort((a, b) => a.sliceKey.localeCompare(b.sliceKey)),
+      updatedAt: timestamp(),
+    });
+  };
+  const publishSealedPoolSlice = async (seal, {resumed}) => {
+    poolStreamIdentity = seal.inputIdentitySha256;
+    const streamDirectory = path.join(EPISODE_MEDIA_ROOT, plan.episode, "pool-slices", poolStreamIdentity);
+    fs.mkdirSync(streamDirectory, {recursive: true});
+    poolStreamManifestFile = path.join(streamDirectory, "stream.json");
+    const safePayload = redactPersistedSecrets(seal);
+    const payloadSha256 = hashCanonical(safePayload);
+    const artifact = {
+      schemaVersion: 1,
+      kind: "pool-slice-stream-artifact.v1",
+      sourceSealSha256: seal.sealSha256,
+      payloadSha256,
+      payload: safePayload,
+    };
+    const artifactFile = path.join(streamDirectory, `${seal.sealSha256}.json`);
+    writeJson(artifactFile, artifact);
+    poolStreamRows.set(seal.sliceKey, {
+      sliceKey: seal.sliceKey,
+      entityId: seal.entityId,
+      mediaType: seal.mediaType,
+      providerId: seal.providerId,
+      passId: seal.passId,
+      sourceSealSha256: seal.sealSha256,
+      payloadSha256,
+      artifactPath: path.relative(ROOT, artifactFile).replaceAll("\\", "/"),
+      resumed: resumed === true,
+      reviewStatus: "awaiting-complete-S12-batch",
+    });
+    writePoolStreamManifest("streaming-not-usable");
+  };
   const hashCandidateContent = async (candidate, job) => {
     const sourceUrl = candidate.downloadUrl || candidate.sourceUrl || candidate.previewUrl;
     let url;
@@ -1490,6 +1554,53 @@ async function buildPoolCandidates() {
     const suffix = extnameOf(url.toString()) || ".bin";
     const tempFile = path.join(poolTempRoot, `${process.pid}-${crypto.randomUUID()}${suffix}`);
     try {
+      if (candidate.provider === "youtube") {
+        const excerptFile = `${tempFile.replace(/\.[^.]+$/, "")}.excerpt.mp4`;
+        try {
+          const excerpt = await materializeYoutubeReviewExcerpt(url.toString(), excerptFile, {maxSeconds: Math.min(9, Number(YOUTUBE_POLICY.maximumClipSeconds) || 9)});
+          const mediaSha256 = memoizedSha256File(excerptFile);
+          const clipWindow = rejectIfClipHasFace(excerptFile);
+          const purpose = String(candidate.faceCheckPurpose || "b-roll").toLowerCase();
+          const faceAllowed = (YOUTUBE_POLICY.faceCheck?.allowFacesForPurposes || []).map(value => String(value).toLowerCase()).includes(purpose);
+          const rejection = youtubePresenterFaceRejection(clipWindow, faceAllowed);
+          if (rejection) throw rejection;
+          const providerMetadata = candidate.providerMetadata || {};
+          const channel = String(candidate.creator || candidate.ytDlpMetadata?.channel || providerMetadata.ytDlpMetadata?.channel || "").trim();
+          const ytDlpMetadata = providerMetadata.ytDlpMetadata || candidate.ytDlpMetadata;
+          const thumbnail = providerMetadata.thumbnailFaceCheck || candidate.thumbnailFaceCheck;
+          const segmentDuration = Math.min(Number(excerpt.durationSec || excerpt.endSec || 9), 9);
+          const registeredYoutubeExcerpt = makeRegisteredYoutubeExcerpt({
+            candidateId: candidate.id,
+            sourceUrl: url.toString(),
+            sourceVideoId: String(candidate.providerId || ""),
+            ytDlpMetadata,
+            trimmedSegment: {startSec: 0, endSec: segmentDuration, durationSec: segmentDuration, method: "yt-dlp --download-sections", mediaSha256},
+            faceCheck: {
+              thumbnail: thumbnail && {...thumbnail},
+              clipWindow: {...clipWindow, status: "passed", purpose, allowedForPurpose: faceAllowed},
+            },
+            credit: {text: `CREDIT: ${channel || candidate.providerId}`, position: "bottom-left", opacity: Number(YOUTUBE_POLICY.creditOverlay?.opacityWhileVisible || 0.63)},
+            mutedAudio: true,
+            sourceAudioRetained: false,
+          });
+          const excerptCacheRoot = path.join(EPISODE_MEDIA_ROOT, plan.episode, "youtube-excerpts");
+          const excerptCacheFile = path.join(excerptCacheRoot, `${mediaSha256}.mp4`);
+          fs.mkdirSync(excerptCacheRoot, {recursive: true});
+          if (fs.existsSync(excerptCacheFile)) {
+            if (memoizedSha256File(excerptCacheFile) !== mediaSha256) throw new Error("cached episode YouTube excerpt bytes do not match their registered content hash");
+          } else {
+            const cachedTemp = `${excerptCacheFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+            try {
+              fs.copyFileSync(excerptFile, cachedTemp);
+              if (memoizedSha256File(cachedTemp) !== mediaSha256) throw new Error("transient episode YouTube excerpt changed while it was being cached");
+              renameWithRetry(cachedTemp, excerptCacheFile, {removeSourceOnFailure: true});
+            } finally { fs.rmSync(cachedTemp, {force: true}); }
+          }
+          return {contentSha256: mediaSha256, youtubeExcerptEvidence: registeredYoutubeExcerpt};
+        } finally {
+          fs.rmSync(excerptFile, {force: true});
+        }
+      }
       await download(url.toString(), tempFile, {maxBytes: 800_000_000, timeoutMs: 90_000, expectedKind: job.mediaType});
       return memoizedSha256File(tempFile);
     } finally {
@@ -1531,6 +1642,7 @@ async function buildPoolCandidates() {
       return {...result, candidates: result.candidates.map(candidate => normalizeFallbackCandidate(candidate, searchMediaType))};
     },
     hashCandidateContent,
+    onSliceSealed: publishSealedPoolSlice,
     priorCheckpoint,
     writeCheckpoint: checkpoint => writeJson(poolCheckpointFile, checkpoint),
     maxResults: limit,
@@ -1544,6 +1656,7 @@ async function buildPoolCandidates() {
   });
 
   if (result.status !== "succeeded") {
+    writePoolStreamManifest(`${result.status}-not-usable`);
     const failureFile = path.join(REVIEW, "candidate_failure.json");
     writeJson(failureFile, {
       schemaVersion: 1,
@@ -1584,6 +1697,7 @@ async function buildPoolCandidates() {
     writeJson(candidatesFile, batch);
     writeJson(path.join(REVIEW, "candidate_identity.json"), candidateBatchSemanticBinding(batch));
   });
+  writePoolStreamManifest("s12-complete-awaiting-s13-s15");
   fs.rmSync(poolCheckpointFile, {force: true});
   fs.rmSync(progressFile, {force: true});
   fs.rmSync(path.join(REVIEW, "candidate_failure.json"), {force: true});

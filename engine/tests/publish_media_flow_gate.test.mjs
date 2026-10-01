@@ -103,6 +103,27 @@ test("publisher publishes only after both acceptance processes attest the frozen
   }
 });
 
+test("publisher can refresh only an exact copied shadow gate while leaving its source gate untouched", () => {
+  const root = createRoot();
+  const outputRoot = createRoot();
+  try {
+    const sourcePath = path.join(root, CONFIG);
+    const outputPath = path.join(outputRoot, CONFIG);
+    const sourceBefore = fs.readFileSync(sourcePath);
+    fs.writeFileSync(outputPath, sourceBefore);
+    const result = publishMediaFlowGate({root, outputRoot, runCommand: greenRunner()});
+    const sourceAfter = fs.readFileSync(sourcePath);
+    const output = JSON.parse(fs.readFileSync(outputPath, "utf8"));
+    assert.equal(result.status, "passed");
+    assert.deepEqual(sourceAfter, sourceBefore, "canonical shadow publication must not touch the source gate");
+    assert.equal(output.poolFirst.cutoverGate.status, "passed");
+    assert.equal(output.poolFirst.cutoverGate.evidenceBundle.engineTreeSha256, result.engineTreeSha256);
+  } finally {
+    fs.rmSync(root, {recursive: true, force: true});
+    fs.rmSync(outputRoot, {recursive: true, force: true});
+  }
+});
+
 for (const check of W103_REQUIRED_CHECKS) {
   test(`publisher refuses when ${check} is not proved`, () => {
     const root = createRoot();

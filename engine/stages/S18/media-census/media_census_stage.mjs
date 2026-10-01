@@ -44,7 +44,17 @@ export function runMediaCensus(input = {}) {
       outcome: residual ? "generated-selected" : source.outcome, fillRung: source.fillRung,
       tier: source.tier || planned.tier, sourceProvider: source.sourceProvider || source.sourceRecordIdentity?.providerId || source.provider,
       sourceMixClass: source.sourceMixClass, treatmentId: source.treatmentId || planned.treatmentId, heavy: source.heavy === true || planned.heavy === true,
-      availableVisualFills: source.availableVisualFills || planned.availableVisualFills};
+      outcome: source.outcome, assignmentResolution: source.assignmentResolution,
+      ...(source.evidenceCardSpec ? { evidenceCardSpec: structuredClone(source.evidenceCardSpec), evidenceCardSpecSha256: source.evidenceCardSpecSha256 } : {}),
+      availableVisualFills: source.availableVisualFills || planned.availableVisualFills,
+      ...(source.youtubeExcerptEvidence ? {
+        youtubeExcerptEvidence: structuredClone(source.youtubeExcerptEvidence),
+        youtubeExcerptEvidenceSha256: source.youtubeExcerptEvidenceSha256 || source.youtubeExcerptEvidence.evidenceSha256,
+        creditText: source.creditText,
+        creditOverlay: structuredClone(source.creditOverlay),
+        muted: source.muted,
+        sourceAudioRetained: source.sourceAudioRetained,
+      } : {})};
   });
   const alternativesByAllocation = Object.fromEntries(fillRows.filter(row => Array.isArray(row.availableVisualFills))
     .map(row => [row.allocationId, row.availableVisualFills]));
@@ -56,7 +66,32 @@ export function runMediaCensus(input = {}) {
   sourceMix.strategyId = mixConfig.strategyId;
   fillPriority.sourceMix = sourceMix;
   fillPriority.warnings.push(...sourceMix.warnings);
-  const census = { schemaVersion: MEDIA_CENSUS_SCHEMA_VERSION, runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), manifestHash: input.manifest.manifestHash ?? null, generatedManifestHash: input.generated?.generatedManifestHash ?? null, intervals, gaps: [], completeCoverage: true, visualFillPriority: fillPriority, sourceMix };
+  const sourceMap = new Map();
+  for (const row of fillRows) {
+    const evidence = row.youtubeExcerptEvidence;
+    if (!evidence) continue;
+    if (row.youtubeExcerptEvidenceSha256 !== evidence.evidenceSha256 || row.creditText !== evidence.credit?.text || row.creditOverlay?.text !== evidence.credit?.text || row.muted !== true || row.sourceAudioRetained !== false) {
+      return blocked("S18", input, "youtube_source_provenance_invalid", [`${row.allocationId}: W186 excerpt, credit, or muted-audio binding is stale`]);
+    }
+    sourceMap.set(evidence.evidenceSha256, {
+      evidenceSha256: evidence.evidenceSha256,
+      candidateId: evidence.candidateId,
+      sourceVideoId: evidence.sourceVideoId,
+      sourceTitle: evidence.ytDlpMetadata.title,
+      sourceChannel: evidence.ytDlpMetadata.channel || evidence.ytDlpMetadata.uploader,
+      sourceUrl: evidence.sourceUrl,
+      sourceStartSec: evidence.trimmedSegment.startSec,
+      sourceEndSec: evidence.trimmedSegment.endSec,
+      contentSha256: evidence.trimmedSegment.mediaSha256,
+      creditText: evidence.credit.text,
+      creditOverlay: structuredClone(row.creditOverlay),
+      muted: row.muted,
+      sourceAudioRetained: row.sourceAudioRetained,
+      allocationIds: [...new Set([...(sourceMap.get(evidence.evidenceSha256)?.allocationIds || []), row.allocationId])].sort(),
+    });
+  }
+  const sources = [...sourceMap.values()].sort((a, b) => a.evidenceSha256.localeCompare(b.evidenceSha256));
+  const census = { schemaVersion: MEDIA_CENSUS_SCHEMA_VERSION, runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), manifestHash: input.manifest.manifestHash ?? null, generatedManifestHash: input.generated?.generatedManifestHash ?? null, intervals, gaps: [], completeCoverage: true, sources, visualFillPriority: fillPriority, sourceMix };
   return result("S18", input, { status: STAGE_STATUS.SUCCEEDED, census, censusHash: digest(census), completeCoverage: true, outputTargets: ["build/storyboard/media_census.json"], errors: [] });
 }
 

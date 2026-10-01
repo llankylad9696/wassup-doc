@@ -1004,6 +1004,28 @@ async function youtube(query, {limit, mediaType, env, item}) {
         facePolicy: policy.faceCheck,
       }).rejected;
     };
+    const thumbnailFaceEvidence = (row) => {
+      const thumbPath = thumbPaths.get(row.id);
+      const face = thumbPath ? faceResults.get(thumbPath) : null;
+      if (!thumbPath || !face || face.error || typeof face.hasFace !== "boolean") return null;
+      const metadata = durationEligible.find(candidate => candidate.id === row.id) || {};
+      const screening = assessPresenterRisk({
+        faceFrames: [face],
+        title: row.title || metadata.title || "",
+        channel: row.channel || metadata.channel || "",
+        purpose,
+        facePolicy: policy.faceCheck,
+      });
+      return {
+        status: "checked",
+        checked: 1,
+        hasFace: face.hasFace,
+        maxFaceAreaFraction: Number(face.maxFaceAreaFraction || 0),
+        threshold: Number(policy.faceCheck?.maxFaceAreaFraction),
+        presenterRejected: screening.rejected === true,
+        decision: screening.reason,
+      };
+    };
     const faceFreeRows = durationEligible.filter(row => !hasThumbnailFace(row));
     const faceThumbnailRows = durationEligible.filter(row => hasThumbnailFace(row));
     const detailSlots = detailCapacity;
@@ -1069,6 +1091,17 @@ async function youtube(query, {limit, mediaType, env, item}) {
       isolateSourceAudio: hasSotIntent,
       faceCheckPurpose: purpose,
       presenterScreening: {result:"checked-thumbnail-and-metadata",rejectedPresenters:presenterRejected.length,signals:policy.faceCheck.presenterHeuristic?.titleChannelSignals||[]},
+      providerMetadata: {
+        ytDlpMetadata: {
+          id: String(video.id),
+          title: String(video.title || ""),
+          channel: String(video.channel || ""),
+          uploader: String(video.uploader || ""),
+          uploadDate: String(video.upload_date || ""),
+          durationSec: Number(video.duration || 0),
+        },
+        thumbnailFaceCheck: thumbnailFaceEvidence(video),
+      },
       attribution: `Source: ${video.channel || video.uploader || "YouTube"}`,
     }));
     return providerResult(candidates, {totalAvailable:flat.length, responseShape:"quote/speaker/event search -> channel duration filter -> purpose-aware presenter heuristic -> batched metadata-only dump-json"});

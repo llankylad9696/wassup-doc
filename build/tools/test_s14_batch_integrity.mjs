@@ -228,14 +228,19 @@ try {
   assert.ok(excerptArgs.includes("*0.000-9.000"));
   assert.ok(!excerptArgs.includes("--extract-audio"));
   assert.throws(()=>buildYoutubeReviewExcerptArgs({url:"https://www.youtube.com/watch?v=fixture",outputTemplate:"review.%(ext)s",maxSeconds:9.1}),/nine-second/);
-  const reviewExcerptFile=path.join(temp,"youtube-review","excerpt.mp4");let excerptCallArgs=null;
+  const reviewExcerptFile=path.join(temp,"youtube-review","excerpt.mp4");let excerptCallArgs=null,excerptMuteArgs=null;
   const reviewExcerpt=await materializeYoutubeReviewExcerpt("https://www.youtube.com/watch?v=fixture",reviewExcerptFile,{
     resolveBin:()=>({cmd:"yt-dlp",pre:[]}),
-    spawn:(_cmd,args)=>{excerptCallArgs=args;const template=args[args.indexOf("--output")+1];fs.writeFileSync(template.replace("%(ext)s","mp4"),"fixture excerpt bytes");return {status:0,stdout:"downloaded"};},
+    spawn:(_cmd,args)=>{
+      if(args.includes("stream=codec_type"))return {status:0,stdout:JSON.stringify({streams:[{codec_type:"video"}]})};
+      if(args.includes("-an")){excerptMuteArgs=args;fs.writeFileSync(args.at(-1),"fixture video-only bytes");return {status:0,stdout:"audio stripped"};}
+      excerptCallArgs=args;const template=args[args.indexOf("--output")+1];fs.writeFileSync(template.replace("%(ext)s","mp4"),"fixture excerpt bytes");return {status:0,stdout:"downloaded"};
+    },
   });
   assert.ok(excerptCallArgs.includes("--download-sections"),"review excerpt download uses yt-dlp's bounded section path");
-  assert.equal(fs.readFileSync(reviewExcerptFile,"utf8"),"fixture excerpt bytes");
-  assert.equal(reviewExcerpt.bytes,Buffer.byteLength("fixture excerpt bytes"));
+  assert.ok(excerptMuteArgs.includes("-map")&&excerptMuteArgs.includes("0:v:0")&&excerptMuteArgs.includes("-an"),"review excerpt maps video only and strips source audio");
+  assert.equal(fs.readFileSync(reviewExcerptFile,"utf8"),"fixture video-only bytes");
+  assert.equal(reviewExcerpt.bytes,Buffer.byteLength("fixture video-only bytes"));
 
   const faceRejection = youtubePresenterFaceRejection({hasFace: true, checked: 6, maxFaceAreaFraction: 0.45, threshold: 0.2}, false);
   assert(faceRejection instanceof ProviderMaterializationError, "presenter-face rejection is a typed provider-content error");

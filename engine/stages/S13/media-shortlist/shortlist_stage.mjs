@@ -23,7 +23,7 @@ export function runMediaShortlist(input = {}) {
     if (selection.flowId === FLOW_IDS.POOL_FIRST) {
       try {
         const inventory = input.libraryInventory?.inventory ?? input.libraryInventory ?? {};
-        const libraryIndexSha256 = input.libraryIndexSha256 || inventory.metadataLibraryIndexSha256;
+        const libraryIndexSha256 = input.libraryIndexSha256 || inventory.metadataLibraryIndexSha256 || input.libraryInventory?.inventoryHash;
         const buildArgs = {
           batch,
           plan,

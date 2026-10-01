@@ -1,5 +1,7 @@
 import { EvidenceError, secToMs } from "../evidence_context.mjs";
 import { candidateIdentitySha256 } from "../../../build/tools/lib/candidate_identity.mjs";
+import { candidateBatchPoolBinding, computeBatchHash } from "../../../build/tools/lib/batch_hash.mjs";
+import { FLOW_IDS } from "../../../build/tools/lib/media_flow_identity.mjs";
 
 const CANDIDATES = "assets/history/_review/candidates.json";
 
@@ -25,6 +27,16 @@ export function mapInput(ctx) {
   ctx.requireEpisode(sheet.episode, CANDIDATES);
   if (!sheet.items || typeof sheet.items !== "object" || Array.isArray(sheet.items)) throw new EvidenceError("evidence_malformed", [`${CANDIDATES} items must be an object`]);
   if (typeof sheet.batchHash !== "string" || !/^[a-f0-9]{64}$/i.test(sheet.batchHash)) throw new EvidenceError("evidence_malformed", [`${CANDIDATES} batchHash must be a SHA-256 hash`]);
+  let poolBatch = null;
+  if (sheet.flowId === FLOW_IDS.POOL_FIRST) {
+    try {
+      candidateBatchPoolBinding(sheet);
+      if (sheet.poolBatchComplete !== true || computeBatchHash(sheet) !== sheet.batchHash) throw new Error("pool-first batch hash is stale or incomplete");
+      poolBatch = sheet;
+    } catch (error) {
+      throw new EvidenceError("evidence_inconsistent", [`${CANDIDATES} pool-first provenance is invalid: ${error.message}`]);
+    }
+  }
 
   const byId = new Map();
   for (const [itemName, item] of Object.entries(sheet.items)) {
@@ -82,6 +94,7 @@ export function mapInput(ctx) {
     plan,
     review,
     preflight,
-    candidates: [...byId.values()].sort((a, b) => a.candidateId.localeCompare(b.candidateId))
+    candidates: [...byId.values()].sort((a, b) => a.candidateId.localeCompare(b.candidateId)),
+    ...(poolBatch ? {poolBatch} : {})
   };
 }

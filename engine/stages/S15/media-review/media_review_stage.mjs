@@ -4,6 +4,7 @@ import { MEDIA_REVIEW_SCHEMA_VERSION, REVIEW_DECISION, validateMediaReviewInput 
 import { FLOW_IDS, resolveMediaFlow } from "../../../../build/tools/lib/media_flow_identity.mjs";
 import { verifyPlacementAdvisory } from "../../../../build/tools/verify_placement_advisory.mjs";
 import { classifyVisualFill } from "../../../../build/tools/lib/visual_fill_priority.mjs";
+import {validateRegisteredYoutubeExcerpt} from "../../../../build/tools/lib/registered_youtube_excerpt.mjs";
 
 /** Bind independent reviewer decisions; provisional decisions never become final selections. */
 export function runMediaReview(input = {}) {
@@ -41,6 +42,28 @@ export function runMediaReview(input = {}) {
     return blocked("S15", input, "unknown_flow_id", ["S15 artifacts use an unknown media flow"]);
   }
   const shortlistAssignments = input.shortlist.assignments ?? input.shortlist.shortlist?.assignments ?? [];
+  const poolIndex = input.shortlist?.poolIndex ?? input.poolIndex;
+  const poolItems = (poolIndex?.slices || []).flatMap(slice => slice.items || []);
+  const artifactRows = input.artifacts?.manifest?.artifacts ?? input.artifacts?.artifacts ?? [];
+  const youtubeAssignments = new Map();
+  for (const assignment of shortlistAssignments) {
+    const source = poolItems.find(item => item.candidateId === assignment.candidateId || item.poolItemId === assignment.poolItemId);
+    if (source?.providerId !== "youtube" && source?.sourceRecordIdentity?.providerId !== "youtube") continue;
+    const evidence = source.youtubeExcerptEvidence;
+    const check = validateRegisteredYoutubeExcerpt(evidence, {candidateId: source.candidateId, contentSha256: source.contentSha256});
+    if (!check.valid || source.youtubeExcerptEvidenceSha256 !== evidence?.evidenceSha256) {
+      return blocked("S15", input, "youtube_excerpt_registration_invalid", check.errors.length ? check.errors : ["W186 excerpt evidence hash is stale"]);
+    }
+    const artifact = artifactRows.find(row => row.poolItemId === source.poolItemId);
+    if (!artifact || artifact.youtubeExcerptEvidenceSha256 !== evidence.evidenceSha256 || artifact.reviewMediaSha256 !== evidence.trimmedSegment.mediaSha256 || artifact.inlineYoutubeExcerptAvailable !== true) {
+      return blocked("S15", input, "youtube_excerpt_inline_review_missing", [`${source.candidateId}: S14 must bind these W186 excerpt bytes for inline review`]);
+    }
+    const decision = input.decisions.find(row => row.assignmentIdentity === assignment.assignmentIdentity);
+    if (!decision || decision.reviewedContentSha256 !== evidence.trimmedSegment.mediaSha256 || decision.reviewMode !== "inline-bytes") {
+      return blocked("S15", input, "youtube_excerpt_inline_review_unattested", [`${source.candidateId}: S15 decision must attest review of the trimmed excerpt inline bytes`]);
+    }
+    youtubeAssignments.set(assignment.assignmentIdentity, {source, evidence});
+  }
   const decisions = new Map(input.decisions.map((decision) => [decision.assignmentIdentity, decision]));
   const missing = shortlistAssignments.filter((assignment) => !decisions.has(assignment.assignmentIdentity));
   const provisional = input.decisions.filter((decision) => decision.decision === REVIEW_DECISION.PROVISIONAL);
@@ -55,13 +78,32 @@ export function runMediaReview(input = {}) {
   }
   const selections = shortlistAssignments.map((assignment) => {
     const selected = {...assignment, decision: REVIEW_DECISION.FINAL, reviewerId: input.reviewerId};
+    const registered = youtubeAssignments.get(assignment.assignmentIdentity);
+    if (registered) {
+      const evidence = registered.evidence;
+      Object.assign(selected, {
+        provider: "youtube",
+        sourceProvider: "youtube",
+        sourceRecordIdentity: structuredClone(registered.source.sourceRecordIdentity),
+        sourceTitle: evidence.ytDlpMetadata.title,
+        sourceUrl: evidence.sourceUrl,
+        sourceVideoId: evidence.sourceVideoId,
+        youtubeExcerptEvidence: structuredClone(evidence),
+        youtubeExcerptEvidenceSha256: evidence.evidenceSha256,
+        sourceStartSec: evidence.trimmedSegment.startSec,
+        sourceEndSec: evidence.trimmedSegment.endSec,
+        creditText: evidence.credit.text,
+        creditOverlay: {text: evidence.credit.text, position: evidence.credit.position, opacity: evidence.credit.opacity, persistent: true},
+        muted: evidence.mutedAudio,
+        sourceAudioRetained: evidence.sourceAudioRetained,
+      });
+    }
     const selectedMediaType = selected.mediaType || selected.mediaClass || selected.assetClass;
     return {...selected, ...(selectedMediaType === "model3d" && !selected.treatmentId ? {treatmentId: "object-3d"} : {}), fillRung: classifyVisualFill({selectedMediaType, actualMedia: selected.actualMedia, treatmentId: selected.treatmentId, outcome: selected.outcome})};
   }).sort((a, b) => a.assignmentIdentity.localeCompare(b.assignmentIdentity));
   // Pool-first and legacy routes serialize the same rung vocabulary. The S18 census remains the
   // authoritative cap/order gate after S16 applies this exact final assignment.
   const attestation = { schemaVersion: MEDIA_REVIEW_SCHEMA_VERSION, stageId: "S15", runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), shortlistHash: input.shortlist.shortlistHash ?? null, artifactManifestHash: input.artifacts.artifactManifestHash ?? null, producerId: input.producerId, reviewerId: input.reviewerId, selections };
-  const poolIndex = input.shortlist?.poolIndex ?? input.poolIndex;
   const boundAttestation = poolPlacement ? {
     ...attestation,
     flowId: FLOW_IDS.POOL_FIRST,

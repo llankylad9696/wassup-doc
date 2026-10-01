@@ -38,6 +38,7 @@ export function mapInput(ctx) {
   const plan = ctx.readJson(PLAN);
   ctx.requireEpisode(plan.episode, PLAN);
   if (!Array.isArray(plan.items)) throw new EvidenceError("evidence_malformed", [`${PLAN} items must be an array`]);
+  const terminalSelections = plan.items.filter(item => item?.outcome === "designed-selected" && ["designed-scene", "evidence-card"].includes(item?.tier));
   const byId = new Map();
   const conflicts = [];
   for (const item of plan.items) {
@@ -69,6 +70,7 @@ export function mapInput(ctx) {
   return {
     preflight: ctx.prior.S08,
     durationMs: secToMs(plan.durationSec),
-    allocations: [...byId.values()]
+    allocations: [...byId.values()],
+    ...(terminalSelections.length ? { terminalSelections: structuredClone(terminalSelections) } : {})
   };
 }

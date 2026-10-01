@@ -247,8 +247,8 @@ export function standingProviderRefreshAuthority(root = process.cwd(), {stage, c
   let config;
   try { config = JSON.parse(fs.readFileSync(path.join(root, STANDING_USER_AUTHORIZATIONS_FILE), "utf8")); } catch { return null; }
   if (config?.schemaVersion !== 1 || !Array.isArray(config.boundedProviderRefresh)) return null;
-  // This grant opens existing sourcing/materialization/review routes, never generation or a new budget.
-  const supported = {S12: "candidate-source-refresh", S14: "review-artifact-materialization", S15: "independent-review"};
+  // This grant opens only the declared bounded refresh/review causes; it never opens generation or a new budget.
+  const supported = {S08: "provider-preflight-refresh", S12: "candidate-source-refresh", S14: "review-artifact-materialization", S15: "independent-review"};
   if (!supported[stage] || cause !== supported[stage]) return null;
   for (const grant of config.boundedProviderRefresh) {
     if (grant?.enabled !== true || grant.authorizedBy !== "user" || !grant.id ||

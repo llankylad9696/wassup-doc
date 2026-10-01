@@ -22,6 +22,7 @@ import { runReviewArtifacts } from "../stages/S14/review-artifacts/review_artifa
 import { runMediaReview } from "../stages/S15/media-review/media_review_stage.mjs";
 import { runApplySelections } from "../stages/S16/apply-selections/apply_selections_stage.mjs";
 import { candidateIdentitySha256 } from "../../build/tools/lib/candidate_identity.mjs";
+import { createEvidenceCardSpec } from "../../build/tools/lib/evidence_card.mjs";
 
 const EPISODE = "EP900";
 const HEAD = "a".repeat(40);
@@ -258,6 +259,73 @@ test("S16 mapper feeds only succeeded review and plan priors", async () => {
   const fx = await fixture();
   const mapped = mapS16(context(fx.root, { S09: fx.plan, S12: fx.s12, S15: fx.s15 }));
   assert.equal(runApplySelections({ ...base, ...mapped }).status, "succeeded");
+});
+
+test("S09-bound native designed terminals survive S16 beside reviewed media", async () => {
+  const fx = await fixture();
+  const evidenceCardSpec = createEvidenceCardSpec({
+    episode: EPISODE,
+    beatId: "beat-3",
+    scriptBeatId: "beat-3",
+    allocationId: "a3",
+    timelineStartSec: 2,
+    timelineEndSec: 3,
+    claimText: "The sourced claim appears here.",
+    sources: [{ id: "source-3", claimText: "The sourced claim appears here.", name: "Primary record", publisher: "Archive", url: "https://example.test/source-3" }]
+  });
+  const plan = runMediaPlan({
+    ...base,
+    preflight: fx.preflight,
+    durationMs: 3000,
+    allocations: [
+      { id: "a1", startMs: 0, endMs: 1000, intent: "reviewed media", mustShow: [], mustAvoid: [], evidenceIds: [], visualKind: "primary" },
+      { id: "a2", startMs: 1000, endMs: 2000, intent: "designed scene", mustShow: [], mustAvoid: [], evidenceIds: [], visualKind: "primary" },
+      { id: "a3", startMs: 2000, endMs: 3000, intent: "sourced evidence card", mustShow: [], mustAvoid: [], evidenceIds: ["source-3"], visualKind: "primary" }
+    ],
+    terminalSelections: [
+      { name: "beat-2-designed", allocationId: "a2", tier: "designed-scene", outcome: "designed-selected", treatmentId: "designed-scene", assetClass: "designed-html" },
+      { name: "beat-3-evidence-card", allocationId: "a3", tier: "evidence-card", outcome: "designed-selected", treatmentId: "evidence-card", assignmentResolution: "evidence-card", evidenceCardSpec, evidenceCardSpecSha256: evidenceCardSpec.specSha256 }
+    ]
+  });
+  assert.equal(plan.status, "succeeded", JSON.stringify(plan.errors || []));
+  const applied = runApplySelections({ ...base, plan, review: fx.s15, candidates: fx.s12 });
+  assert.equal(applied.status, "succeeded", JSON.stringify(applied.errors || []));
+  assert.deepEqual(applied.manifest.selections.map(row => row.allocationId).sort(), ["a1", "a2", "a3"]);
+  const designed = applied.manifest.selections.find(row => row.allocationId === "a2");
+  assert.equal(designed.reviewDecision, "planned-terminal");
+  assert.equal(designed.fillRung, "catalog-treatment");
+  const card = applied.manifest.selections.find(row => row.allocationId === "a3");
+  assert.equal(card.reviewDecision, "planned-terminal");
+  assert.equal(card.fillRung, "evidence-card");
+  assert.equal(card.evidenceCardSpecSha256, evidenceCardSpec.specSha256);
+});
+
+test("S16 refuses a stale S09 evidence-card terminal hash", async () => {
+  const fx = await fixture();
+  const evidenceCardSpec = createEvidenceCardSpec({
+    episode: EPISODE,
+    beatId: "beat-2",
+    scriptBeatId: "beat-2",
+    allocationId: "a2",
+    timelineStartSec: 1,
+    timelineEndSec: 2,
+    claimText: "The sourced claim appears here.",
+    sources: [{ id: "source-2", claimText: "The sourced claim appears here.", name: "Primary record", publisher: "Archive", url: "https://example.test/source-2" }]
+  });
+  const plan = runMediaPlan({
+    ...base,
+    preflight: fx.preflight,
+    durationMs: 2000,
+    allocations: [
+      { id: "a1", startMs: 0, endMs: 1000, intent: "reviewed media", mustShow: [], mustAvoid: [], evidenceIds: [], visualKind: "primary" },
+      { id: "a2", startMs: 1000, endMs: 2000, intent: "sourced evidence card", mustShow: [], mustAvoid: [], evidenceIds: ["source-2"], visualKind: "primary" }
+    ],
+    terminalSelections: [{ name: "beat-2-evidence-card", allocationId: "a2", tier: "evidence-card", outcome: "designed-selected", treatmentId: "evidence-card", assignmentResolution: "evidence-card", evidenceCardSpec, evidenceCardSpecSha256: "f".repeat(64) }]
+  });
+  assert.equal(plan.status, "succeeded", JSON.stringify(plan.errors || []));
+  const applied = runApplySelections({ ...base, plan, review: fx.s15, candidates: fx.s12 });
+  assert.equal(applied.status, "blocked");
+  assert.equal(applied.reason, "invalid_plan_terminal_selection");
 });
 
 test("S16 mapper rejects malformed history manifest evidence", async () => {

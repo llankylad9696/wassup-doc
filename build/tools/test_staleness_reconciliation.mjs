@@ -39,6 +39,7 @@ const standing = JSON.parse(fs.readFileSync(path.join(repo, STANDING_USER_AUTHOR
 // Standing authorization is hash-bound and restricted to existing routes and budgets.
 {
   const s14 = stage("S14", "missing outcome", [], {staleCause: "review-artifact-materialization"});
+  const s08 = stage("S08", "S08 provider preflight is stale: ttl", ["build/media_preflight_pass.json"], {staleCause: "provider-preflight-refresh"});
   const root = rootFixture("standing-grant", [s14]);
   const job = {episode: EPISODE};
   const authorized = (candidate = s14) => staleProviderAuthorization(job, candidate, {root});
@@ -46,6 +47,7 @@ const standing = JSON.parse(fs.readFileSync(path.join(repo, STANDING_USER_AUTHOR
     assert.equal(authorized(), false, "no implicit authorization from the host checkout");
     write(root, STANDING_USER_AUTHORIZATIONS_FILE, standing);
     assert.equal(authorized(), true, "standing authorization covers bounded media re-materialization");
+    assert.equal(authorized(s08), true, "standing authorization covers bounded S08 TTL refresh");
     assert.equal(authorized(stage("S12", "source refresh", [], {staleCause: "candidate-source-refresh"})), true);
     assert.equal(authorized({...s14, staleCause: "unknown-cause"}), false);
     assert.equal(standingProviderRefreshAuthority(root, {stage: "S17", cause: "generation"}), null, "no generation grant");
@@ -247,14 +249,15 @@ for (const artifactsCurrent of [false, true]) {
 
 console.log("test_staleness_reconciliation: PASS");
 {
-  // S08 provider preflight TTL/binding staleness is a bounded, zero-paid-work refresh (Video 1 stalled as
+  // S08 provider preflight TTL/binding staleness is a bounded class-b refresh under its standing grant (Video 1 stalled as
   // unclassified-stale human-input on 2026-09-28).
   const config = loadStalenessReconciliation(process.cwd());
   const cause = classifyStaleStage({id: "S08", state: "COMPLETED_STALE", reason: "journal binding is stale: build\media_preflight_pass.json; S08 provider preflight is stale: ttl"}, config);
   assert.equal(cause.causeCode, "provider-preflight-refresh");
-  assert.equal(cause.class, "a");
+  assert.equal(cause.class, "b");
   assert.equal(cause.rebuildSafe, true);
-  console.log("test_staleness_reconciliation: PASS (S08 preflight refresh is class a)");
+  assert.equal(staleProviderAuthorization({episode: EPISODE}, {id: "S08"}, {root: repo, cause: "provider-preflight-refresh"}), true);
+  console.log("test_staleness_reconciliation: PASS (S08 preflight refresh is bounded class b under standing authorization)");
 }
 {
   const config = loadStalenessReconciliation(process.cwd());

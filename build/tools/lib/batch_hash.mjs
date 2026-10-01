@@ -12,6 +12,7 @@
 // drifting apart is this repo's single most repeated failure").
 import crypto from "node:crypto";
 import {FLOW_IDS, hashCanonical} from "./media_flow_identity.mjs";
+import {validateRegisteredYoutubeExcerpt} from "./registered_youtube_excerpt.mjs";
 
 export const hashJson = (value) => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const compareText = (left, right) => left < right ? -1 : left > right ? 1 : 0;
@@ -50,11 +51,17 @@ function poolItemIdentityPayload(record, name) {
       throw new TypeError(`pool-first item ${name} candidate ${candidate.id} requires contentSha256`);
     const allocationAliases = aliasesFor(candidate);
     if (!allocationAliases.length) throw new TypeError(`pool-first item ${name} candidate ${candidate.id} requires allocationAliases`);
-    return {candidateId: candidate.id, contentSha256: candidate.contentSha256, allocationAliases};
+    let youtubeExcerptEvidenceSha256;
+    if (String(candidate.provider || "").toLowerCase() === "youtube") {
+      const validation = validateRegisteredYoutubeExcerpt(candidate.youtubeExcerptEvidence, {candidateId: candidate.id, contentSha256: candidate.contentSha256});
+      if (!validation.valid) throw new Error(`pool-first YouTube candidate ${candidate.id} is not W186 registered: ${validation.errors.join("; ")}`);
+      youtubeExcerptEvidenceSha256 = candidate.youtubeExcerptEvidence.evidenceSha256;
+    }
+    return {candidateId: candidate.id, contentSha256: candidate.contentSha256, allocationAliases, ...(youtubeExcerptEvidenceSha256 ? {youtubeExcerptEvidenceSha256} : {})};
   }).sort((left, right) => compareText(left.candidateId, right.candidateId));
   return {
     allocationAliasesSha256: hashCanonical(candidateContent.map(({candidateId, allocationAliases}) => ({candidateId, allocationAliases}))),
-    candidateContentSha256: hashCanonical(candidateContent.map(({candidateId, contentSha256}) => ({candidateId, contentSha256}))),
+    candidateContentSha256: hashCanonical(candidateContent.map(({candidateId, contentSha256, youtubeExcerptEvidenceSha256}) => ({candidateId, contentSha256, ...(youtubeExcerptEvidenceSha256 ? {youtubeExcerptEvidenceSha256} : {})}))),
   };
 }
 
@@ -94,6 +101,13 @@ export function candidateBatchPoolBinding(sheet) {
   if (!Array.isArray(sheet.providerPassMatrix) || !sheet.providerPassMatrix.length)
     throw new Error("pool-first candidate batch requires a complete providerPassMatrix");
   const seenProviderPass = new Set();
+  const candidatesByAllocation = new Map();
+  for (const record of Object.values(sheet.items || {})) {
+    const allocationId = record?.allocationId;
+    if (typeof allocationId !== "string") continue;
+    if (!candidatesByAllocation.has(allocationId)) candidatesByAllocation.set(allocationId, new Map());
+    for (const candidate of record?.candidates || []) candidatesByAllocation.get(allocationId).set(candidate.id, candidate.contentSha256);
+  }
   const providerPassMatrix = sheet.providerPassMatrix.map((row, index) => {
     if (!row || typeof row !== "object" || Array.isArray(row) ||
         typeof (row.providerId ?? row.provider) !== "string" || !String(row.providerId ?? row.provider).trim() ||
@@ -103,6 +117,32 @@ export function candidateBatchPoolBinding(sheet) {
     const providerId = String(row.providerId ?? row.provider), passId = String(row.passId ?? row.pass), key = JSON.stringify([providerId, passId]);
     if (seenProviderPass.has(key)) throw new Error(`pool-first providerPassMatrix repeats ${providerId}/${passId}`);
     seenProviderPass.add(key);
+    if (Array.isArray(row.requests)) for (const [requestIndex, request] of row.requests.entries()) {
+      const requestStatus = request?.status ?? "complete";
+      if (!request || !["complete", "early-stopped"].includes(requestStatus)) throw new Error(`pool-first providerPassMatrix[${index}].requests[${requestIndex}] has an invalid terminal status`);
+      if (requestStatus === "early-stopped") {
+        const proof = request.earlyStopProof;
+        if (!proof || proof.schemaVersion !== "pool-review-quota-stop.v1" || proof.requestId !== request.requestId || proof.mediaType !== request.mediaType || !Array.isArray(proof.allocationIds) || !Array.isArray(proof.allocations))
+          throw new Error(`pool-first providerPassMatrix[${index}].requests[${requestIndex}] has no bound early-stop proof`);
+        const {proofSha256, ...proofBody} = proof;
+        if (!/^[a-f0-9]{64}$/.test(String(proofSha256 || "")) || hashCanonical(proofBody) !== proofSha256) throw new Error("pool-first early-stop proof hash is stale");
+        const originIds = [...(request.originAllocationIds || [])].sort(compareText);
+        if (originIds.length === 0 || originIds.join("\0") !== [...proof.allocationIds].sort(compareText).join("\0")) throw new Error("pool-first early-stop proof does not cover every origin allocation");
+        for (const allocationProof of proof.allocations) {
+          if (allocationProof?.schemaVersion !== "pool-review-quota-stop.v1" || allocationProof.mediaType !== request.mediaType || !originIds.includes(allocationProof.allocationId) || !Number.isInteger(allocationProof.minimumPassingCandidates) || allocationProof.minimumPassingCandidates < 2 || !Array.isArray(allocationProof.passing) || allocationProof.passing.length < allocationProof.minimumPassingCandidates)
+            throw new Error("pool-first early-stop proof has no minimum passing review quorum");
+          const {proofSha256: allocationProofSha256, ...allocationProofBody} = allocationProof;
+          if (!/^[a-f0-9]{64}$/.test(String(allocationProofSha256 || "")) || hashCanonical(allocationProofBody) !== allocationProofSha256) throw new Error("pool-first allocation quota proof hash is stale");
+          const uniquePassing = new Set();
+          for (const passing of allocationProof.passing) {
+            const contentSha256 = candidatesByAllocation.get(allocationProof.allocationId)?.get(passing?.candidateId);
+            if (uniquePassing.has(passing?.candidateId) || !contentSha256 || !/^[a-f0-9]{64}$/.test(String(passing?.reviewDecisionSha256 || "")) || String(passing?.reviewedContentSha256 || "").toLowerCase() !== String(contentSha256).toLowerCase())
+              throw new Error("pool-first early-stop proof is not backed by distinct reviewed candidates from this batch");
+            uniquePassing.add(passing.candidateId);
+          }
+        }
+      }
+    }
     return {row, providerId, passId};
   }).sort((left, right) => compareText(left.providerId, right.providerId) || compareText(left.passId, right.passId)).map(({row}) => row);
   const itemBindings = Object.entries(sheet.items || {}).sort(([left], [right]) => compareText(left, right)).map(([name, record]) => ({

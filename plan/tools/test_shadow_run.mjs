@@ -46,6 +46,7 @@ function seedCandidateLedger(root, channel) {
 try {
   fs.mkdirSync(sourceRoot, { recursive: true });
   bindFixtureJobAndCursor(sourceRoot, "S12", "S11");
+  writeJson("build/config/media_review_policy.json", JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/media_review_policy.json"), "utf8")));
   writeJson("build/media_plan.json", {
     schemaVersion: 3,
     episode,
@@ -84,7 +85,8 @@ try {
   assert.equal(report.mediaRetention.filesRemoved, 0, "transient source media is excluded during copy, so S30 has no copied episode bytes to purge");
   assert.equal(report.prerequisites.planItems, 2);
   assert.equal(report.prerequisites.uniqueAllocations, 1);
-  assert.deepEqual(report.stageResults.map((stage) => stage.id), ["S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S26", "S28", "S29", "S30"]);
+  assert.deepEqual(report.stageResults.map((stage) => stage.id), ["S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28", "S29", "S30"]);
+  assert.deepEqual(report.routingChecks.map((check) => [check.afterStage, check.route, check.status]), [["S27", "fresh-final-verification", "succeeded"]]);
   assert.equal(report.stageResults.find((stage) => stage.id === "S13").assignments, 1);
   assert.ok(report.copy.reasons["large-file"] >= 1, "large repository files are excluded from the shadow copy");
   assert.ok(report.copy.excludedDirectories >= 3, "git, dependencies and transient temp state are excluded");

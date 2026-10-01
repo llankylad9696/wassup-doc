@@ -24,16 +24,22 @@ const now = Date.now();
 try {
   for (const file of ["build/config/staleness_reconciliation.json", "build/config/generated_image_profile.json", "build/config/llm_routing.json", "build/config/media_review_policy.json", "production/SUPERVISOR_POLICY.json"])
     write(file, fs.readFileSync(path.join(repo, file), "utf8"));
+  const standingGrant = JSON.parse(fs.readFileSync(path.join(repo, "build/config/standing_user_authorizations.json"), "utf8"));
+  write("build/config/standing_user_authorizations.json", {schemaVersion: 1, boundedProviderRefresh: standingGrant.boundedProviderRefresh, mediaReviewTransmission: []});
   for (const file of ["provider_registry.json", "provider_contracts.json", "provider_docs_audit.json"]) write(`build/config/${file}`, {});
   const stamp = expiresAt => ({schemaVersion: 4, status: "PASS", episode, at: new Date(expiresAt - 4 * 3600000).toISOString(), expiresAt: new Date(expiresAt).toISOString(),
     registrySha256: hash(path.join(root, "build/config/provider_registry.json")), contractsSha256: hash(path.join(root, "build/config/provider_contracts.json")), providerDocsAuditSha256: hash(path.join(root, "build/config/provider_docs_audit.json")),
     coverageVerified: true, coverageMode: "acquisition-window", essentialIds: ["fixture"], providers: [{id: "fixture", liveProbe: true, status: "pass"}], degraded: []});
   write("build/media_preflight_pass.json", stamp(now - 1000));
-  const s08 = {id: "S08", name: "preflight", stageRunnerName: "preflight-s08", evidence: ["build/media_preflight_pass.json"], requires: [], recoveryValidator: "media-provider-preflight-current-v1"};
-  const map = {stages: [s08, ...["S09", "S10", "S11"].map((id, index) => ({id, name: id, stageRunnerName: id, requires: [index ? `S${String(8 + index).padStart(2, "0")}` : "S08"], evidence: [`build/${id}.json`]})),
+  const upstream = Array.from({length: 7}, (_, index) => {
+    const id = `S${String(index + 1).padStart(2, "0")}`;
+    return {id, name: id, stageRunnerName: id, requires: index ? [`S${String(index).padStart(2, "0")}`] : [], evidence: [`build/${id}.json`]};
+  });
+  const s08 = {id: "S08", name: "preflight", stageRunnerName: "preflight-s08", evidence: ["build/media_preflight_pass.json"], requires: ["S07"], recoveryValidator: "media-provider-preflight-current-v1"};
+  const map = {stages: [...upstream, s08, ...["S09", "S10", "S11"].map((id, index) => ({id, name: id, stageRunnerName: id, requires: [index ? `S${String(8 + index).padStart(2, "0")}` : "S08"], evidence: [`build/${id}.json`]})),
     ...["S12", "S13", "S15", "S17", "S19", "S20", "S27", "S28"].map(id => ({id, name: id, evidence: [], unattended: {safe: true}}))]};
   const journal = {schemaVersion: 1, history: [], active: {}};
-  for (const stage of map.stages.slice(0, 4)) {
+  for (const stage of map.stages.slice(0, 11)) {
     if (stage.id !== "S08") write(stage.evidence[0], {stage: stage.id, immutable: true});
     journal.history.push({event: "completed", stage: stage.stageRunnerName, episode, updatedAt: new Date(now - 10000).toISOString(), evidence: stage.evidence.map(file => ({path: file, exists: true, sha256: hash(path.join(root, file))}))});
   }
@@ -47,14 +53,22 @@ try {
     assert(["a", "b"].includes(entry.class));
     assert(fs.existsSync(path.join(repo, "build/tools/lib", entry.owner)));
     if (entry.completedStageValidator) {
-      assert.equal(entry.class, "a");
-      for (const id of entry.stages) assert(config.stages[id].causes.some(cause => cause.id === entry.id && cause.rebuildSafe && cause.steps.every(step => step.kind === "provider-health-probe")));
+      for (const id of entry.stages) {
+        const cause = config.stages[id].causes.find(cause => cause.id === entry.id);
+        assert(cause && cause.steps.every(step => step.kind === "provider-health-probe"));
+        if (entry.class === "a") assert(cause.rebuildSafe);
+        else {
+          const grants = JSON.parse(fs.readFileSync(path.join(root, "build/config/standing_user_authorizations.json"), "utf8")).boundedProviderRefresh;
+          assert(grants.some(grant => grant.enabled && grant.allowedStageCauses?.[id]?.includes(entry.id)), `${id} class-b refresh is bounded by the standing grant`);
+        }
+      }
     }
   }
   const resolve = () => resolveRecovery({root, episode, map, journal});
   const stale = resolve();
   assert.equal(stale.firstRequired.id, "S08");
-  for (const row of stale.stages.slice(1, 4)) assert.equal(classifyStaleStage(row, config).class, "upstream-pending");
+  assert(stale.stages.slice(0, 7).every(row => row.state === "COMPLETED_VALID"), "S01-S07 remain valid when only S08 TTL has expired");
+  for (const row of stale.stages.slice(8, 11)) assert.equal(classifyStaleStage(row, config).class, "upstream-pending");
   const before = {...s08, ...stale.firstRequired};
   const fingerprint = staleReconciliationFingerprint({root, episode, stage: before, cause: "provider-preflight-refresh"});
   const legacy = Object.fromEntries(["S09", "S10", "S11"].map(id => [`build/${id}.json`, hash(path.join(root, `build/${id}.json`))]));
@@ -62,14 +76,15 @@ try {
   const supervisor = new AutopilotSupervisor({root, executor: {runPackage: ({script}) => {
     assert.equal(script, "media:preflight:s08"); calls++;
     write("build/media_preflight_pass.json", stamp(now + 3600000));
-    journal.history[0].evidence[0].sha256 = hash(path.join(root, s08.evidence[0]));
+    const s08Event = journal.history.find(row => row.stage === s08.stageRunnerName);
+    s08Event.evidence[0].sha256 = hash(path.join(root, s08.evidence[0]));
     write("build/stage_journal.json", journal);
     return {ok: true};
   }}});
   const outcome = supervisor.reconcileStaleBoundary({dir: path.join(root, "production/jobs/fixture"), job, before, policy: {}});
   assert.equal(outcome.result.autoReconciled, true);
   assert.equal(calls, 1);
-  assert(resolve().stages.slice(0, 4).every(row => row.state === "COMPLETED_VALID"), "refresh restores the entire cascade without downstream producers");
+  assert(resolve().stages.slice(0, 11).every(row => row.state === "COMPLETED_VALID"), "refresh restores the entire cascade without rerunning upstream or downstream producers");
   for (const [file, expected] of Object.entries(legacy)) assert.equal(hash(path.join(root, file)), expected, "legacy downstream bytes stay unchanged");
   const updatedJob = JSON.parse(fs.readFileSync(path.join(root, "production/jobs/fixture/job.json"), "utf8"));
   assert.equal(supervisor.staleReconciliationAlreadyUsed({episode, stage: "S08", cause: "provider-preflight-refresh", fingerprint, job: updatedJob}), true);

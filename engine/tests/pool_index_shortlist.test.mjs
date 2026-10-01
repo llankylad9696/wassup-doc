@@ -239,6 +239,34 @@ test("pool index pages every candidate, binds overflow, and stays stable under p
   assert.equal(emptyShortlist.gaps[0].reason, "true-empty");
 });
 
+test("pool index merges allocation-scoped candidate aliases across compact batch rows", () => {
+  const fixture = poolFixture({count: 1});
+  const planItemB = {...fixture.plan.items[0], name: "beat-b-image", allocationId: "allocation-b", scriptBeatId: "beat-b"};
+  fixture.plan.items.push(planItemB);
+  fixture.plan.coverageEntities[0].allocationIds.push("allocation-b");
+  fixture.plan.coverageEntities[0].beatIds = ["beat-a", "beat-b"];
+  const coverageEntitiesSha256 = hashCanonical(fixture.plan.coverageEntities);
+  fixture.plan.coverageEntitiesSha256 = coverageEntitiesSha256;
+  fixture.batch.coverageEntitiesSha256 = coverageEntitiesSha256;
+  const original = fixture.batch.items["beat-a-image"].candidates[0];
+  const alias = (allocationId, beatId) => ({
+    allocationId,
+    coverageEntityId: "entity-a",
+    beatId,
+    queryLineage: [{providerId: "fixture-local", queryHash: H("e"), queryPass: 1, queryRole: "literal-subject", sourceAllocationIds: [allocationId]}],
+  });
+  original.allocationAliases = [alias("allocation-a", "beat-a")];
+  fixture.batch.items["beat-b-image"] = {
+    allocationId: "allocation-b",
+    mediaType: "image",
+    candidates: [{...structuredClone(original), allocationAliases: [alias("allocation-b", "beat-b")]}],
+  };
+  fixture.batch.batchHash = computeBatchHash(fixture.batch);
+
+  const built = buildPoolIndex({batch: fixture.batch, plan: fixture.plan, libraryIndexSha256: H("9"), providerRegistry: adapterRegistry, createdAt: fixedCreatedAt});
+  assert.deepEqual(built.index.slices[0].items[0].allocationAliases.map(row => row.allocationId).sort(), ["allocation-a", "allocation-b"]);
+});
+
 test("pool index rejects stale rights, changed-content tags, unsafe record URLs, and partial pools", () => {
   const base = poolFixture({count: 1});
   const staleRights = structuredClone(base.batch);
@@ -328,6 +356,25 @@ test("pool shortlist refuses YouTube watch-page candidates until W186 excerpt ev
   assert.deepEqual(shortlist.gaps[0].youtubeCandidateIds, [candidate.candidateId]);
 });
 
+test("pool-first S13 binds the current S10 inventory hash when no external index hash exists", () => {
+  const fixture = poolFixture({count: 2});
+  const actualHead = "a".repeat(40), inventoryHash = H("8");
+  const output = runMediaShortlist({
+    stageId: "S13", runIdentity: "s13-library-index-fallback", projectIdentity: "fixture-channel", episodeIdentity: "EP900",
+    expectedHead: actualHead, actualHead,
+    plan: {stageId: "S09", status: "succeeded", plan: fixture.plan},
+    candidates: {stageId: "S12", status: "succeeded", batch: fixture.batch, batchHash: fixture.batch.batchHash},
+    libraryInventory: {stageId: "S10", status: "succeeded", inventory: {items: []}, inventoryHash},
+    channelId: "fixture-channel", strategyId: "documentary", providerRegistry: adapterRegistry,
+  });
+  const selector = resolveMediaFlow({requestedFlowId: FLOW_IDS.POOL_FIRST});
+  if (!selector.ok) assert.equal(output.reason, "POOL_FIRST_NOT_SELECTABLE");
+  else {
+    assert.equal(output.status, "succeeded");
+    assert.equal(output.poolIndex.libraryIndexSha256, inventoryHash);
+  }
+});
+
 test("S14 reuses only exact current artifacts and requests changed or missing materialization", () => {
   const stageHead = "a".repeat(40);
   const blockedS13 = runMediaShortlist({
@@ -344,6 +391,11 @@ test("S14 reuses only exact current artifacts and requests changed or missing ma
   const built = indexFixture({count: 2});
   const shortlist = buildPoolShortlist({index: built.index, plan: built.plan, maxPerSlot: 2});
   const shortlistResult = {stageId: "S13", status: "succeeded", flowId: FLOW_IDS.POOL_FIRST, shortlist, poolIndex: built.index};
+  const aliasShortlist = structuredClone(shortlist);
+  aliasShortlist.items["allocation-alias"] = [structuredClone(shortlist.items["allocation-a"][0])];
+  aliasShortlist.shortlistHash = computePoolShortlistSha256(aliasShortlist);
+  const aliasPlan = buildPoolReviewArtifactPlan({shortlistResult: {...shortlistResult, shortlist: aliasShortlist}});
+  assert.equal(aliasPlan.materializationRequests.length, 2, "an identical shared pool item is materialized once across allocation aliases");
   assert.equal(computePoolIndexSha256(built.index), built.index.poolIndexSha256);
   assert.equal(computePoolShortlistSha256(shortlist), shortlist.shortlistHash);
   const first = shortlist.items["allocation-a"][0];

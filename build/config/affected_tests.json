@@ -1070,6 +1070,12 @@
       ]
     },
     {
+      "path": "build/config/standing_user_authorizations.json",
+      "tests": [
+        "build/tools/test_staleness_reconciliation.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/stage_input_fingerprint.mjs",
       "tests": [
         "build/tools/test_stage_input_fingerprint.mjs"

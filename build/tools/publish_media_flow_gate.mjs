@@ -147,10 +147,12 @@ function runAcceptance(root, runCommand) {
   return {outputs, fixtureProof, identityProof: identityProofs[0]};
 }
 
-export function publishMediaFlowGate({root = process.cwd(), runCommand = cleanCommand} = {}) {
+export function publishMediaFlowGate({root = process.cwd(), outputRoot = root, runCommand = cleanCommand} = {}) {
   const absoluteRoot = path.resolve(root);
+  const absoluteOutputRoot = path.resolve(outputRoot);
   if (fs.existsSync(path.join(absoluteRoot, "build", "channel_project.json"))) throw new Error("W103 publication is engine-only; channel projects are refused");
   const configPath = path.join(absoluteRoot, CONFIG_RELATIVE);
+  const outputConfigPath = path.join(absoluteOutputRoot, CONFIG_RELATIVE);
   const originalBytes = fs.readFileSync(configPath);
   const config = JSON.parse(originalBytes.toString("utf8"));
   validateConfig(config);
@@ -207,7 +209,8 @@ export function publishMediaFlowGate({root = process.cwd(), runCommand = cleanCo
     || gate.canonicalS10S16Gate.evidenceSha256 !== hashCanonical(canonicalS10S16Evidence)
     || hashCanonical(gate.evidenceBundle) !== gate.evidenceSha256) throw new Error("W103 evidence did not validate before publication");
   if (!fs.readFileSync(configPath).equals(originalBytes)) throw new Error("media_flow.json changed during acceptance; refusing to overwrite it");
-  writeJsonAtomic(configPath, config, {root: absoluteRoot});
+  if (absoluteOutputRoot !== absoluteRoot && !fs.readFileSync(outputConfigPath).equals(originalBytes)) throw new Error("shadow media_flow.json does not exactly match the accepted source pins");
+  writeJsonAtomic(outputConfigPath, config, {root: absoluteOutputRoot});
   return {status: "passed", selectable: true, evidenceSha256: gate.evidenceSha256, canonicalS10S16EvidenceSha256: gate.canonicalS10S16Gate.evidenceSha256,
     engineTreeSha256: treeAfter.hash, fixtureProofSha256: accepted.fixtureProof.evidenceSha256};
 }

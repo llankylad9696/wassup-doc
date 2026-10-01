@@ -59,6 +59,23 @@ export function validateMediaPlanInput(input = {}) {
     if (allocation.startMs < 0 || allocation.endMs > input.durationMs) errors.push(`allocations[${index}] must fit within durationMs`);
     if (typeof allocation.intent !== "string" || allocation.intent.trim() === "") errors.push(`allocations[${index}].intent is required`);
   });
+  if (input.terminalSelections !== undefined) {
+    if (!Array.isArray(input.terminalSelections)) errors.push("terminalSelections must be an array when supplied");
+    else {
+      const allocationIds = new Set(input.allocations.map(row => row?.id).filter(value => typeof value === "string"));
+      const seen = new Set();
+      for (const [index, row] of input.terminalSelections.entries()) {
+        if (!isObject(row)) { errors.push(`terminalSelections[${index}] must be an object`); continue; }
+        if (row.outcome !== "designed-selected" || !["designed-scene", "evidence-card"].includes(row.tier)) errors.push(`terminalSelections[${index}] must be a selected designed-scene or evidence-card rung`);
+        if (typeof row.allocationId !== "string" || !allocationIds.has(row.allocationId)) errors.push(`terminalSelections[${index}] references an unknown allocation`);
+        else if (seen.has(row.allocationId)) errors.push(`terminalSelections repeats allocation ${row.allocationId}`);
+        else seen.add(row.allocationId);
+        if (typeof row.name !== "string" || !row.name.trim()) errors.push(`terminalSelections[${index}].name is required`);
+        if (typeof row.treatmentId !== "string" || !row.treatmentId.trim()) errors.push(`terminalSelections[${index}].treatmentId is required`);
+        if (row.tier === "evidence-card" && row.assignmentResolution !== "evidence-card") errors.push(`terminalSelections[${index}] evidence-card requires assignmentResolution=evidence-card`);
+      }
+    }
+  }
   return { valid: errors.length === 0, errors };
 }
 

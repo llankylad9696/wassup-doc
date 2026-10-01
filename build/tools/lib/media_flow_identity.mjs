@@ -30,6 +30,16 @@ import {computeCurrentEngineTreeHash} from "./engine_tree.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/;
 const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+
+function currentEngineRootForFlowGate() {
+  const override = process.env.W190_SHADOW_ENGINE_ROOT;
+  const moduleIsCopiedChannel = fs.existsSync(path.join(MODULE_ROOT, "build", "channel_project.json"));
+  const moduleParts = MODULE_ROOT.split(path.sep).map(part => part.toLowerCase());
+  if (!override || !moduleIsCopiedChannel || !moduleParts.includes(".tmp") || !moduleParts.includes("shadow")) return MODULE_ROOT;
+  const engineRoot = path.resolve(override);
+  if (fs.existsSync(path.join(engineRoot, "build", "channel_project.json"))) return MODULE_ROOT;
+  return engineRoot;
+}
 export const FLOW_INTERFACE_ID = "pool-flow-interface.v1";
 export const POOL_INDEX_SCHEMA_ID = "pool-index.v1";
 export const PLACEMENT_ADVISORY_SCHEMA_ID = "placement-advisory.v1";
@@ -196,6 +206,14 @@ function selectorFailure(code, requestedFlowId, reasonCode, reason, extra = {}) 
 }
 
 function currentMediaFlowConfig(root) {
+  const shadowConfig = process.env.W190_SHADOW_MEDIA_FLOW_CONFIG;
+  const absoluteRoot = path.resolve(root);
+  const parts = absoluteRoot.split(path.sep).map(part => part.toLowerCase());
+  const expectedShadowConfig = path.join(absoluteRoot, "build", "runtime", "maintenance", "w190-shadow-w103", "build", "config", "media_flow.json");
+  if (shadowConfig && process.env.W190_SHADOW_ENGINE_ROOT && fs.existsSync(path.join(absoluteRoot, "build", "channel_project.json"))
+    && parts.includes(".tmp") && parts.includes("shadow") && path.resolve(shadowConfig) === path.resolve(expectedShadowConfig)) {
+    return JSON.parse(fs.readFileSync(expectedShadowConfig, "utf8"));
+  }
   return JSON.parse(fs.readFileSync(path.join(root, "build", "config", "media_flow.json"), "utf8"));
 }
 
@@ -256,7 +274,7 @@ export function resolveMediaFlow({requestedFlowId, root = process.cwd()} = {}) {
     });
   }
   let freshTreeHash;
-  try { freshTreeHash = computeCurrentEngineTreeHash(MODULE_ROOT).hash; } catch {
+  try { freshTreeHash = computeCurrentEngineTreeHash(currentEngineRootForFlowGate()).hash; } catch {
     return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree cannot be verified against W103 evidence.", {requiredGate: "W103", selectable: false});
   }
   if (freshTreeHash !== gate.evidenceBundle.engineTreeSha256) {

@@ -15,6 +15,7 @@ import {
 } from "./media_flow_identity.mjs";
 import { candidateBatchPoolBinding, computeBatchHash } from "./batch_hash.mjs";
 import { mediaTypeFallbackLadder } from "./sourcing_policy.mjs";
+import {validateRegisteredYoutubeExcerpt} from "./registered_youtube_excerpt.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/;
 const cmp = (left, right) => left < right ? -1 : left > right ? 1 : 0;
@@ -161,12 +162,24 @@ function mergeCandidates(batch) {
       const contentSha256 = sha(candidate.contentSha256, `candidate ${candidateId}.contentSha256`);
       const rightsEvidenceSha256 = sha(candidate.rightsEvidenceSha256, `candidate ${candidateId}.rightsEvidenceSha256`);
       const rightsStatus = text(candidate.rightsStatus, `candidate ${candidateId}.rightsStatus`);
+      if (String(candidate.provider || "").toLowerCase() === "youtube") {
+        const excerptCheck = validateRegisteredYoutubeExcerpt(candidate.youtubeExcerptEvidence, {candidateId, contentSha256});
+        if (!excerptCheck.valid) throw new Error(`candidate ${candidateId} is missing valid W186 registered-excerpt evidence: ${excerptCheck.errors.join("; ")}`);
+      }
       const rightsSnapshotSha256 = sha(batch.rightsSnapshotSha256, "batch.rightsSnapshotSha256");
       const previous = byId.get(candidateId);
-      if (previous && (previous.contentSha256 !== contentSha256 || previous.rightsEvidenceSha256 !== rightsEvidenceSha256 || previous.rightsStatus !== rightsStatus)) {
+      if (previous && (previous.contentSha256 !== contentSha256 || previous.rightsEvidenceSha256 !== rightsEvidenceSha256 || previous.rightsStatus !== rightsStatus || previous.youtubeExcerptEvidence?.evidenceSha256 !== candidate.youtubeExcerptEvidence?.evidenceSha256)) {
         throw new Error(`candidate ${candidateId} changed content or rights identity across allocation aliases`);
       }
-      if (!previous) byId.set(candidateId, {...candidate, id: candidateId, contentSha256, rightsEvidenceSha256, rightsStatus, rightsSnapshotSha256});
+      if (!previous) byId.set(candidateId, {...candidate, id: candidateId, contentSha256, rightsEvidenceSha256, rightsStatus, rightsSnapshotSha256, allocationAliases: [...(candidate.allocationAliases || [])]});
+      else {
+        const aliases = new Map((previous.allocationAliases || []).map(alias => [hashCanonical(alias), alias]));
+        for (const alias of candidate.allocationAliases || []) {
+          const aliasHash = hashCanonical(alias);
+          if (!aliases.has(aliasHash)) aliases.set(aliasHash, alias);
+        }
+        previous.allocationAliases = [...aliases.entries()].sort(([left], [right]) => cmp(left, right)).map(([, alias]) => alias);
+      }
     }
   }
   return byId;
@@ -239,7 +252,9 @@ export function buildPoolIndex({batch, plan, libraryIndexSha256, channelId, stra
     const items = slice.items.map((ref, itemIndex) => {
       const candidate = candidates.get(text(ref?.candidateId, `pool slice ${sliceIndex} item ${itemIndex}.candidateId`));
       if (!candidate) throw new Error(`pool slice references candidate ${ref.candidateId} absent from the complete batch`);
-      if (ref.contentSha256 !== candidate.contentSha256 || ref.rightsEvidenceSha256 !== candidate.rightsEvidenceSha256 || ref.rightsStatus !== candidate.rightsStatus || ref.rightsSnapshotSha256 !== binding.rightsSnapshotSha256) {
+      const youtubeExcerptEvidence = candidate.provider === "youtube" ? candidate.youtubeExcerptEvidence : null;
+      const excerptCheck = youtubeExcerptEvidence ? validateRegisteredYoutubeExcerpt(youtubeExcerptEvidence, {candidateId: candidate.id, contentSha256: candidate.contentSha256}) : {valid: true};
+      if (!excerptCheck.valid || ref.youtubeExcerptEvidenceSha256 !== (youtubeExcerptEvidence?.evidenceSha256 || undefined) || ref.contentSha256 !== candidate.contentSha256 || ref.rightsEvidenceSha256 !== candidate.rightsEvidenceSha256 || ref.rightsStatus !== candidate.rightsStatus || ref.rightsSnapshotSha256 !== binding.rightsSnapshotSha256) {
         throw new Error(`pool slice candidate ${candidate.id} has stale content or rights references`);
       }
       const entityId = text(slice.entityId, `pool slice ${sliceIndex}.entityId`);
@@ -308,6 +323,7 @@ export function buildPoolIndex({batch, plan, libraryIndexSha256, channelId, stra
         mediaType,
         ...(durationSec === undefined ? {} : {durationSec}),
         providerId: provider,
+        ...(youtubeExcerptEvidence ? {youtubeExcerptEvidence: structuredClone(youtubeExcerptEvidence), youtubeExcerptEvidenceSha256: youtubeExcerptEvidence.evidenceSha256} : {}),
         sourceRecordIdentity: {providerId: provider, providerItemId, recordUrl},
         coverageEntityIds: observedCoverage,
         allocationAliases: aliases,
@@ -397,11 +413,13 @@ export function buildPoolShortlist({index, plan, placementAdvisory = null, maxPe
     const mediaTypes = new Set(slotRows.flatMap(row => [row.mediaType, ...(Array.isArray(row.fallbackMediaTypes) ? row.fallbackMediaTypes : []), ...mediaTypeFallbackLadder(row.mediaType, row)]).filter(Boolean));
     const matches = [...byCandidate.values()].filter(candidate => mediaTypes.has(candidate.mediaType) && candidate.allocationAliases.some(alias => alias.allocationId === allocationId));
     const unavailable = matches.filter(candidate => ["unknown", "stale", "expired", "withdrawn", "unreachable", "rights-blocked"].includes(candidate.rights.status.toLowerCase()));
-    // W186 YouTube use is a separately gated excerpt lane: the source watch-page record
-    // cannot be accepted as an ordinary pool candidate. Until the pool batch carries the
-    // registered excerpt, face-check, transformative review, source-audio, and credit
-    // attestations, keep it visible as an explicit gap and never offer it to S15.
-    const youtubeUnregistered = matches.filter(candidate => candidate.providerId === "youtube" || candidate.sourceRecordIdentity?.providerId === "youtube");
+    // W186 YouTube use is admitted only when the batch-bound trimmed media, yt-dlp metadata,
+    // face checks, source-audio policy, and display credit survive their canonical hashes.
+    const youtubeUnregistered = matches.filter(candidate => {
+      if (candidate.providerId !== "youtube" && candidate.sourceRecordIdentity?.providerId !== "youtube") return false;
+      const check = validateRegisteredYoutubeExcerpt(candidate.youtubeExcerptEvidence, {candidateId: candidate.candidateId, contentSha256: candidate.contentSha256});
+      return !check.valid || candidate.youtubeExcerptEvidenceSha256 !== candidate.youtubeExcerptEvidence?.evidenceSha256;
+    });
     const eligible = matches.filter(candidate => !unavailable.includes(candidate) && !youtubeUnregistered.includes(candidate));
     const advised = new Set(advisoryCandidates(placementAdvisory, allocationId));
     const ranked = eligible.map(candidate => ({
@@ -416,6 +434,7 @@ export function buildPoolShortlist({index, plan, placementAdvisory = null, maxPe
       candidateId: row.candidate.candidateId,
       poolItemId: row.candidate.poolItemId,
       contentSha256: row.candidate.contentSha256,
+      ...(row.candidate.youtubeExcerptEvidence ? {youtubeExcerptEvidence: structuredClone(row.candidate.youtubeExcerptEvidence), youtubeExcerptEvidenceSha256: row.candidate.youtubeExcerptEvidenceSha256} : {}),
       mediaType: row.candidate.mediaType,
       fillRung: row.candidate.mediaType === "video" ? "real-footage" : ["image", "document", "map"].includes(row.candidate.mediaType) ? "reviewed-still" : "catalog-treatment",
       rightsSnapshotSha256: row.candidate.rights.snapshotSha256,
@@ -475,7 +494,10 @@ export function buildPoolOverflowArtifact(index) {
 function artifactIsCurrent(artifact, required, binding) {
   return artifact?.poolItemId === required.poolItemId && artifact.candidateId === required.candidateId
     && artifact.contentSha256 === required.contentSha256 && artifact.rightsSnapshotSha256 === binding.rightsSnapshotSha256
-    && artifact.placementHash === binding.placementHash && artifact.readable === true && SHA256.test(String(artifact.artifactSha256 || ""));
+    && artifact.placementHash === binding.placementHash && artifact.readable === true && SHA256.test(String(artifact.artifactSha256 || ""))
+    && artifact.youtubeExcerptEvidenceSha256 === required.youtubeExcerptEvidenceSha256
+    && artifact.reviewMediaSha256 === required.reviewMediaSha256
+    && artifact.inlineYoutubeExcerptAvailable === required.inlineYoutubeExcerptAvailable;
 }
 
 /** Reuse only unchanged S14 preview identities and return exact missing/changed materialization requests. */
@@ -495,14 +517,28 @@ export function buildPoolReviewArtifactPlan({shortlistResult, artifacts = [], pr
     if (shortlist[field] !== index[field]) throw new Error(`S14 shortlist ${field} is stale or mismatched`);
   }
   const byPoolItem = new Map(index.slices.flatMap(slice => slice.items).map(item => [item.poolItemId, item]));
-  const required = Object.values(shortlist.items || {}).flat().map(row => {
+  const requiredById = new Map();
+  for (const row of Object.values(shortlist.items || {}).flat()) {
     const item = byPoolItem.get(row.poolItemId);
     if (!item || item.candidateId !== row.candidateId || item.contentSha256 !== row.contentSha256 || item.rights.snapshotSha256 !== row.rightsSnapshotSha256) {
       throw new Error(`S14 shortlist candidate ${row.candidateId} is absent or stale in the pool index`);
     }
-    return {poolItemId: item.poolItemId, candidateId: item.candidateId, contentSha256: item.contentSha256};
-  }).sort((a, b) => cmp(a.poolItemId, b.poolItemId));
-  if (new Set(required.map(row => row.poolItemId)).size !== required.length) throw new Error("S14 pool shortlist repeats a poolItemId");
+    const evidence = item.youtubeExcerptEvidence;
+    const required = {
+      poolItemId: item.poolItemId,
+      candidateId: item.candidateId,
+      contentSha256: item.contentSha256,
+      ...(evidence ? {
+        youtubeExcerptEvidenceSha256: evidence.evidenceSha256,
+        reviewMediaSha256: evidence.trimmedSegment.mediaSha256,
+        inlineYoutubeExcerptAvailable: true,
+      } : {}),
+    };
+    const prior = requiredById.get(required.poolItemId);
+    if (prior && hashCanonical(prior) !== hashCanonical(required)) throw new Error(`S14 pool shortlist repeats ${required.poolItemId} with conflicting evidence`);
+    requiredById.set(required.poolItemId, required);
+  }
+  const required = [...requiredById.values()].sort((a, b) => cmp(a.poolItemId, b.poolItemId));
   const supplied = new Map((Array.isArray(artifacts) ? artifacts : []).map(row => [row?.poolItemId, row]));
   if (supplied.size !== (Array.isArray(artifacts) ? artifacts.length : 0) || [...supplied.keys()].some(key => !required.some(row => row.poolItemId === key))) {
     throw new Error("S14 supplied pool artifacts contain duplicate or unrequested poolItemIds");
@@ -525,7 +561,7 @@ export function buildPoolReviewArtifactPlan({shortlistResult, artifacts = [], pr
       reused.push(row.poolItemId);
       continue;
     }
-    missing.push({...candidate, requiredArtifacts: ["preview", "contact-strip-or-waveform"]});
+    missing.push({...candidate, requiredArtifacts: ["preview", "contact-strip-or-waveform", ...(candidate.youtubeExcerptEvidenceSha256 ? ["inline-youtube-review-excerpt"] : [])]});
   }
   const manifest = {
     schemaVersion: 1,

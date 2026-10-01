@@ -258,8 +258,8 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
     assert.equal(record.candidates.length, 24);
     for (const candidate of record.candidates) {
       assert.match(candidate.contentSha256, /^[a-f0-9]{64}$/);
-      assert.deepEqual(candidate.allocationAliases.map(alias => alias.allocationId), ["allocation-1", "allocation-2"]);
-      assert.ok(candidate.allocationAliases.every(alias => alias.coverageEntityId === "entity-north-bay" && alias.queryLineage.length > 0));
+      assert.ok(candidate.allocationAliases.length > 0);
+      assert.ok(candidate.allocationAliases.every(alias => record.allocationId === alias.allocationId && alias.coverageEntityId === "entity-north-bay" && alias.queryLineage.length > 0));
     }
   }
   const bound = {...first.batch, batchHash: computeBatchHash(first.batch)};
@@ -313,6 +313,22 @@ test("pool-first narrative video jobs keep generic stock queries entity-free and
   assert(jobs.every(job => !/north bay/i.test(job.query)), "generic stock terms do not receive the pool entity prefix");
 });
 
+test("pool-first entity pass aggregation preserves different roles that share a pass number", () => {
+  const {plan, providers} = makePlan({slotCount: 2, providers: [providerA]});
+  plan.items[1].searchPasses[1].role = "location";
+  const sourcePlan = structuredClone(plan);
+  for (const key of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete sourcePlan[key];
+  sourcePlan.flowId = FLOW_IDS.POOL_FIRST;
+  plan.sourcePlanSha256 = hashCanonical(sourcePlan);
+  const jobs = buildPoolSearchJobs({plan, providersFor: providerResolver(providers)});
+  const passTwo = jobs.filter(job => job.passId === "2");
+  const expectedRoles = ["location", "visible-action"];
+  for (const mediaType of new Set(passTwo.map(job => job.searchMediaType))) {
+    assert.deepEqual([...new Set(passTwo.filter(job => job.searchMediaType === mediaType).map(job => job.queryRole))].sort(), expectedRoles);
+  }
+  assert.equal(new Set(passTwo.map(job => job.searchMediaType)).size, 3, "both role-specific requests remain represented for each fallback media type");
+});
+
 test("pool-first search uses global parallelism with per-provider caps", async () => {
   const {plan, providers} = makePlan({slotCount: 2});
   let active = 0, maxActive = 0;
@@ -338,6 +354,64 @@ test("pool-first search uses global parallelism with per-provider caps", async (
   assert.equal(result.status, "succeeded");
   assert.equal(maxActive, 2, "the scheduler fills the global slots while preserving both provider caps");
   assert([...maxPerProvider.values()].every(value => value <= 1));
+});
+
+test("sealed pool slices overlap sourcing, resume by seal hash, and stop the reviewed beat media rung", async () => {
+  const {plan, providers} = makePlan({slotCount: 2, providers: [providerA]});
+  plan.items[1].beatId = plan.items[0].beatId;
+  plan.items[1].scriptBeatId = plan.items[0].scriptBeatId;
+  plan.coverageEntities[0].beatIds = [plan.items[0].scriptBeatId];
+  plan.coverageEntitiesSha256 = hashCanonical(plan.coverageEntities);
+  const sourcePlan = structuredClone(plan);
+  for (const key of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete sourcePlan[key];
+  sourcePlan.flowId = FLOW_IDS.POOL_FIRST;
+  plan.sourcePlanSha256 = hashCanonical(sourcePlan);
+  const startedAt = performance.now();
+  let lastSearchFinishedAt = 0, reviewFinishedAt = 0, reviewCalls = 0, checkpoint = null;
+  const search = async job => {
+    await new Promise(resolve => setTimeout(resolve, job.passId === "1" && job.mediaType === "image" ? 5 : 35));
+    lastSearchFinishedAt = performance.now();
+    const id = `${job.providerId}:${job.requestId.slice(0, 12)}`;
+    const candidates = [0, 1].map(index => ({
+      id: `${id}:${index}`, provider: job.providerId, providerId: `${job.requestId.slice(0, 12)}:${index}`,
+      title: `North Bay source ${job.passId}-${index}`, description: "A source record for a survey route.",
+      mediaType: job.mediaType, previewUrl: `https://example.test/preview/${id}-${index}.jpg`,
+      downloadUrl: `https://example.test/media/${id}-${index}.jpg`, recordUrl: `https://example.test/records/${id}-${index}`,
+      creator: "Fixture source", rawRights: "CC BY 4.0", license: "cc-by", rightsStatus: "review-required", attribution: "Fixture source credit",
+    }));
+    return {candidates, totalAvailable: candidates.length, responseShape: "timing-simulation.v1", next: null};
+  };
+  const onSliceSealed = async seal => {
+    reviewCalls += 1;
+    await new Promise(resolve => setTimeout(resolve, 8));
+    if (!reviewFinishedAt) reviewFinishedAt = performance.now();
+    const passingCandidates = seal.mediaType === "image" ? seal.candidates.slice(0, 2).map(candidate => ({
+      allocationId: "allocation-1", candidateId: candidate.id, passing: true,
+      reviewedContentSha256: candidate.contentSha256, reviewDecisionSha256: sha(`review:${seal.sealSha256}:${candidate.id}`),
+    })) : [];
+    return {passingCandidates};
+  };
+  const result = await harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 1, onSliceSealed, search, writeCheckpoint: value => { checkpoint = value; },
+  }));
+  assert.equal(result.status, "succeeded");
+  assert.ok(reviewCalls > 0);
+  assert.ok(reviewFinishedAt < lastSearchFinishedAt, "review of a sealed slice completes while later provider requests are still sourcing");
+  assert.ok(result.earlyStoppedJobs > 0, "once two exact-content passing candidates exist, pending image queries stop");
+  assert.ok(result.batch.providerPassMatrix.flatMap(row => row.requests).some(row => row.status === "early-stopped"));
+  assert.ok(result.batch.providerPassMatrix.flatMap(row => row.requests).filter(row => row.status === "early-stopped").every(row => row.earlyStopProof.mediaType === "image"));
+  assert.ok(Object.entries(checkpoint.stoppedAllocations).some(([key, proof]) => key === "allocation-2\u0000image" && proof.schemaVersion === "pool-review-beat-quota-stop.v1" && proof.beatId === "beat-1"), "passing candidates for allocation one stop pending same-beat allocation two sourcing too");
+  assert.equal(checkpoint.sealedSlices && Object.keys(checkpoint.sealedSlices).length, result.sealedSliceCount);
+  const sealSha = Object.values(checkpoint.sealedSlices)[0].sealSha256;
+
+  let replayCalls = 0;
+  const replay = await harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 1, priorCheckpoint: checkpoint, onSliceSealed: async seal => { replayCalls += 1; assert.equal(seal.sealSha256, checkpoint.sealedSlices[seal.sliceKey].sealSha256); return {passingCandidates: []}; },
+  }));
+  assert.equal(replay.status, "succeeded");
+  assert.equal(replayCalls, 0, "delivered slices are not reviewed again when their sealed identity is current");
+  assert.ok(sealSha);
+  assert.ok(performance.now() - startedAt > 0);
 });
 
 test("provider/pass defers stay typed and cannot publish a partial batch", async () => {

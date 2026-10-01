@@ -20,7 +20,8 @@ export function runMediaPlan(input = {}) {
   }
   if (cursor < input.durationMs) gaps.push({ startMs: cursor, endMs: input.durationMs });
   if (gaps.length > 0) return blocked("S09", input, "coverage_gap", gaps.map((gap) => `uncovered interval ${gap.startMs}-${gap.endMs}ms`), { gaps, allocations });
-  const body = { schemaVersion: MEDIA_PLAN_SCHEMA_VERSION, runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), durationMs: input.durationMs, allocations, gaps: [], completeCoverage: true, source: "deterministic-adapter-boundary" };
+  const terminalSelections = Array.isArray(input.terminalSelections) ? structuredClone(input.terminalSelections).sort((a, b) => a.allocationId.localeCompare(b.allocationId)) : [];
+  const body = { schemaVersion: MEDIA_PLAN_SCHEMA_VERSION, runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), durationMs: input.durationMs, allocations, ...(terminalSelections.length ? { terminalSelections } : {}), gaps: [], completeCoverage: true, source: "deterministic-adapter-boundary" };
   return result("S09", input, { status: STAGE_STATUS.SUCCEEDED, plan: body, allocations, planHash: digest(body), outputTargets: ["build/media_plan.json"], errors: [] });
 }
 

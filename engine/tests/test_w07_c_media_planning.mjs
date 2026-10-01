@@ -111,7 +111,11 @@ const intentionalWorktreeChanges = new Set([
   "engine/stages/S08/media-provider-preflight/media_preflight_contract.mjs",
   "engine/stages/S08/media-provider-preflight/media_preflight_stage.mjs",
   "engine/stages/S09/media-plan/media_plan_contract.mjs",
+  // W190 carries hash-bound S09 native terminal treatments into pool-first S12 outputs.
+  "engine/stages/S09/media-plan/media_plan_stage.mjs",
   "engine/stages/S10/owned-library/library_contract.mjs",
+  // W190 maps registered excerpt provenance into the successful pool-first S12 result.
+  "engine/stages/S12/candidates/candidates_stage.mjs",
   "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
   // W106 binds only explicit pool-first placement advice at S15; the legacy result baseline is covered in placement_advisory.test.mjs.
   "engine/stages/S15/media-review/media_review_stage.mjs",
