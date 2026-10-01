@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import crypto from "node:crypto";
-import {spawnSync} from "node:child_process";
+import {execFileSync, spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -176,6 +176,10 @@ function currentHead() {
       return fs.readFileSync(ref, "utf8").trim().toLowerCase();
     }
   }
+  try {
+    const head = execFileSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"]}).trim();
+    if (/^[a-f0-9]{40,64}$/i.test(head)) return head.toLowerCase();
+  } catch {}
   throw new Error("Could not resolve exact engine HEAD");
 }
 
