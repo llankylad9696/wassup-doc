@@ -103,7 +103,13 @@ export function testScopedProviderPreflightRegression() {
   const unscoped=parseProviderScope(["--acquisition-refresh"]);
   assert(unscoped.requested===false&&unscoped.providerId===null&&unscoped.acquisitionRefresh===true,
     "unscoped acquisition refresh must retain its broad mode");
-  return {cases:17};
+  const supervisorEpisode=`EP${String((process.pid%999)+1).padStart(3,"0")}`;
+  const supervisorS08=parseProviderScope(["--qualify-gemini-live",supervisorEpisode]);
+  assert(supervisorS08.requested===false&&!supervisorS08.keysOnly&&!supervisorS08.acquisitionRefresh,
+    "S08 parser must accept the episode token appended to its exact supervisor command");
+  throws(()=>parseProviderScope(["--qualify-gemini-live",supervisorEpisode,supervisorEpisode]),
+    "duplicate supervisor episode tokens must fail closed");
+  return {cases:19};
 }
 
 export function testProviderContracts(root = process.cwd()) {

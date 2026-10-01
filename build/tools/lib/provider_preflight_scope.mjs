@@ -41,9 +41,18 @@ export function parseProviderScope(argv = []) {
   const args = Array.from(argv, value => String(value));
   let providerId = null;
   let providerFlagCount = 0;
+  let episodeFlagCount = 0;
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (arg === "--keys-only" || arg === "--acquisition-refresh" || arg === "--qualify-gemini-live") continue;
+    // npm appends the supervisor's `-- EP###` to the stage_runner child argv.
+    // This command derives episode authority from the active job, so accept the
+    // routing token without treating it as a provider-scope option.
+    if (/^EP\d{3}$/i.test(arg)) {
+      episodeFlagCount += 1;
+      if (episodeFlagCount > 1) throw new Error("episode selector is duplicated");
+      continue;
+    }
     if (arg === "--provider") {
       providerFlagCount += 1;
       if (providerFlagCount > 1) throw new Error("provider scope is duplicated; select exactly one provider");

@@ -10,6 +10,7 @@ import {applyEngineGateDecision,engineStageForRunner,evaluateEngineGate,readEngi
 import {stageIdForRunner} from "./lib/stage_timing.mjs";
 import {consumeThenEvict,ensureStageDiskBudget,loadDiskBudgetConfig,recordDiskBudgetLedger} from "./lib/disk_budget.mjs";
 import {readJson} from "./lib/files.mjs";
+import {readW194DryrunContext} from "./lib/w194_dryrun_guard.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -19,7 +20,6 @@ const next=values("--next").at(-1) || "Read build/STAGE_STATUS.md and continue t
 const explicitEpisode=childArgv.find(value=>/^EP\d{3}$/i.test(value));
 const environmentEpisode=process.env.EPISODE_ID||"";
 const resolveRunnerEpisode=()=>episodeFrom(process.cwd(),explicitEpisode||"",environmentEpisode);
-const evidence=values("--evidence").map(value=>value.replaceAll("EP###",resolveRunnerEpisode()||"EP###"));
 if (!childArgv.length) throw new Error("No child command supplied");
 assertNoExternalPublication(childArgv[0],childArgv.slice(1));
 
@@ -53,7 +53,18 @@ function approvedInvocation(){
   return lifecycle;
 }
 const approvedScript=approvedInvocation();
+const w194SmokeContext=readW194DryrunContext(process.cwd(),"smoke");
+if(w194SmokeContext){
+  if(!/^(?:node|node\.exe)$/i.test(childArgv[0]))throw new Error("W194 smoke mode only accepts the real Node package target");
+  const smokeEnv={...process.env,W194_REAL_COMMAND_DRYRUN_SMOKE_CHILD:"1"};
+  const smokeResult=spawnSync(process.execPath,childArgv.slice(1),{cwd:process.cwd(),encoding:"utf8",shell:false,windowsHide:true,env:smokeEnv,timeout:20000});
+  if(smokeResult.stdout)process.stdout.write(redactSecretText(smokeResult.stdout,{env:smokeEnv}));
+  if(smokeResult.stderr)process.stderr.write(redactSecretText(smokeResult.stderr,{env:smokeEnv}));
+  if(smokeResult.error)throw new Error(`W194 real-command smoke target failed to start: ${redactSecretText(smokeResult.error.message,{env:smokeEnv})}`);
+  process.exit(smokeResult.status??1);
+}
 const runnerEpisode=resolveRunnerEpisode();
+const evidence=values("--evidence").map(value=>value.replaceAll("EP###",runnerEpisode||"EP###"));
 function w181ShadowStageAuthorization(root,stageId,episode){
   if(process.env.W181_SHADOW_ONLY!=="1"||!["S13","S15","S16","S17","S18"].includes(stageId))return null;
   const normalizedRoot=path.resolve(root).replaceAll("\\","/");
