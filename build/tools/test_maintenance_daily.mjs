@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { refreshGemini, refreshAgentSpace, refreshAi33, refreshAssemblyAi, credentialNames } from "./lib/maintenance_catalogs.mjs";
+import { parseProviderScope } from "./lib/provider_preflight_scope.mjs";
 import { inspectRoutes } from "./lib/maintenance_routes.mjs";
 import { collectDependencies } from "./lib/maintenance_dependencies.mjs";
 import { applyRoutingChanges, renewGeminiLiveQualifications, runDaily } from "./maintenance_daily.mjs";
@@ -180,6 +181,11 @@ assert.deepEqual(liveProbeModels, [livePreferred, liveFallback], "renewal includ
 assert.equal(renewed.models.every(row => row.status === "qualified"), true);
 const enginePackage = JSON.parse(fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8"));
 assert(enginePackage.scripts["media:preflight:s08"].includes("preflight_media_sources.mjs --qualify-gemini-live"), "S08 must opt into missing-model Live qualification");
+{
+  // The live S08 run failed 2026-10-01 because the parser rejected this flag; every arg the S08 script passes must parse.
+  const s08Args = enginePackage.scripts["media:preflight:s08"].split("preflight_media_sources.mjs")[1].trim().split(/\s+/).filter(Boolean);
+  assert.doesNotThrow(() => parseProviderScope(s08Args), "S08 script arguments must be accepted by the provider-scope parser");
+}
 const preflightSource = fs.readFileSync(path.join(process.cwd(), "build/tools/preflight_media_sources.mjs"), "utf8");
 assert(preflightSource.includes("renewGeminiLiveQualifications({root:ROOT,episode:EPISODE||null})"), "S08 preflight must qualify models against its current episode before stamp reuse");
 const failedRenewal = await renewGeminiLiveQualifications({root: liveRoot, episode: "fixture-episode", now: new Date("2026-09-29T00:00:00.000Z"), qualifier: async ({model}) => ({ok:false,errorClass:"quota-window-exhausted"})});

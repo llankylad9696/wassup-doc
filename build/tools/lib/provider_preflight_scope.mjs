@@ -43,7 +43,7 @@ export function parseProviderScope(argv = []) {
   let providerFlagCount = 0;
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
-    if (arg === "--keys-only" || arg === "--acquisition-refresh") continue;
+    if (arg === "--keys-only" || arg === "--acquisition-refresh" || arg === "--qualify-gemini-live") continue;
     if (arg === "--provider") {
       providerFlagCount += 1;
       if (providerFlagCount > 1) throw new Error("provider scope is duplicated; select exactly one provider");
@@ -61,7 +61,7 @@ export function parseProviderScope(argv = []) {
       providerId = value;
       continue;
     }
-    throw new Error("Usage: npm run media:preflight [-- --keys-only|--acquisition-refresh] [--provider <id>]");
+    throw new Error("Usage: npm run media:preflight [-- --keys-only|--acquisition-refresh|--qualify-gemini-live] [--provider <id>]");
   }
   return {
     requested: providerId !== null,
