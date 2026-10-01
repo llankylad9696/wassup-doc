@@ -24,3 +24,7 @@ Video 1 (Titanic Works EP001, Hoover Dam / Lake Mead) produced S01→S30 on the 
 
 ## Log
 - 20:55Z: plan written. Live: W182/W183/W184 shipped. Video 1 parked at S15 (missing selections.json) until the W189 ship.
+- 21:14Z: W188 done, ready (publisher + selector re-verification; ship republishes the gate). Waiting for W187; then the chain commits both and runs W189.
+- 22:53Z: W187 done (credits + metadata + credits docs, subject-first queries, context-fit review, variety limits, mix bands, premium treatments; 52 tests pass). Its 'no' is only the rejected live-probe copy. Chain commits W187 + W188 and starts W189.
+- 00:05Z: W189 committed e05a59a (pool-first routing, release revision S09 restart). Shadow did not reach S09: S08 TTL stale and shadow gate drift. Real gap: the pool shortlist drops YouTube excerpts. W190 dispatched (YouTube in pool, streaming S12-S15, time-proof S08, real Video 1 S09-S30 shadow). Pre-ship batch test running in parallel.
+- 05:16Z: W190 committed 0771a17. Video 1 shadow S09-S30 PASSES (credits, audio stripped, Sources section, credits document, GPU smoke). Pending: streaming consumer (S13-S15 still wait for the full S12 batch). Shipping W181-W190 now.
