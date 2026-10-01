@@ -1,5 +1,7 @@
 // Pure treatment selection. This module consumes already-authored beat/evidence/media
 // facts plus the locked adaptive contract; it never calls providers or invents display values.
+import fs from "node:fs";
+import path from "node:path";
 import { auditTreatmentCandidate, leastRecentlyUsedFamily, treatmentFamily } from "./adaptive_contract.mjs";
 import { resolveCurrentAdaptiveContract } from "./creative_director.mjs";
 import { normalizeSectionName } from "./section_boundaries.mjs";
@@ -484,9 +486,14 @@ function orderedIds(rows, config) {
  * The returned `ladder` contains eligible candidates in priority order. `treatmentLadder`
  * contains the full decision ledger suitable for S22 evidence and later render review.
  */
+// Without a persisted creative lock there is no adaptive contract to apply (as before W196).
+function currentAdaptiveContractIfLocked(root) {
+  return fs.existsSync(path.join(root, "build", "creative_contract.json")) ? resolveCurrentAdaptiveContract(root) : null;
+}
+
 export function planTreatment(beat = {}, options = {}) {
   const strategy = options.strategy || beat.strategy || {};
-  const adaptiveContract = options.adaptiveContract || resolveCurrentAdaptiveContract(options.root || process.cwd());
+  const adaptiveContract = options.adaptiveContract || currentAdaptiveContractIfLocked(options.root || process.cwd());
   const registry = options.registry || {};
   const config = treatmentConfig(strategy, registry);
   const rowsById = new Map(registryRows(registry).map(row => [normalizeId(row.id), row]));
