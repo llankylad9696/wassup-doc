@@ -45,6 +45,7 @@ import {disqualify} from "./lib/candidate_eligibility.mjs";
 import {buildNarrativeVideoTopicPools, loadScriptBeatIndex} from "./lib/media_role_policy.mjs";
 import {makeRegisteredYoutubeExcerpt} from "./lib/registered_youtube_excerpt.mjs";
 import {consumePoolSlice, createPoolSliceConsumerQueue, mergePoolSliceS14Annotations, poolSliceStreamDirectory, poolStreamReviewDirectory, readPoolStreamingPolicy, resolvePoolStreamReviewDirectory} from "./lib/pool_slice_stream.mjs";
+import {createCoalescedCheckpointWriter, readPoolSourcingPolicy} from "./lib/coalesced_checkpoint_writer.mjs";
 import {preparePoolSliceReview, validatePoolSliceReviewOutput} from "./pool_slice_review.mjs";
 import {requireStageContext} from "./lib/stage_context.mjs";
 import {contentClassFor, providerFitsContentClass, providerProfileSupportsMediaType} from "./lib/sourcing_query_planner.mjs";
@@ -1497,6 +1498,7 @@ async function buildPoolCandidates() {
 
   const priorCheckpoint = fs.existsSync(poolCheckpointFile) ? readJson(poolCheckpointFile) : null;
   const streamPolicy = readPoolStreamingPolicy(ROOT);
+  const poolSourcingPolicy = readPoolSourcingPolicy(ROOT);
   const queryJobsForSlot = (provider, slot, pass) => providerQueryJobs(provider, slot, [pass], {includeGenericStockVideo: slot.visualRole === "narrative-broll" && slot.mediaType === "video"});
   const providersFor = ({mediaType, slots}) => {
     const byId = new Map();
@@ -1524,6 +1526,7 @@ async function buildPoolCandidates() {
   let poolSliceQueue = null;
   const writePoolStreamManifest = status => {
     if (!poolStreamManifestFile) return;
+    fs.mkdirSync(path.dirname(poolStreamManifestFile), {recursive: true});
     writeJson(poolStreamManifestFile, {
       schemaVersion: 1,
       kind: "pool-slice-stream.v1",
@@ -1604,6 +1607,7 @@ async function buildPoolCandidates() {
     });
   };
   poolSliceQueue = createPoolSliceConsumerQueue({
+    maxConcurrent: poolSourcingPolicy.maxConcurrentSliceConsumers,
     consume: consumeSealedPoolSlice,
     onResult: ({seal}, consumed) => {
       const current = poolStreamRows.get(seal.sliceKey);
@@ -1650,6 +1654,7 @@ async function buildPoolCandidates() {
         }
       }
       poolStreamProducerRunId ||= String(process.env.STAGE_RUN_ID || "").trim() || null;
+      writePoolStreamManifest("streaming-initializing");
     }
     const safePayload = redactPersistedSecrets(seal);
     const payloadSha256 = hashCanonical(safePayload);
@@ -1778,7 +1783,13 @@ async function buildPoolCandidates() {
     producerRunId,
     startedAt: timestamp(),
   });
-  const result = await harvestPoolFirst({
+  const checkpointWriter = createCoalescedCheckpointWriter({
+    intervalMs: poolSourcingPolicy.checkpointCoalesceMs,
+    write: checkpoint => writeJson(poolCheckpointFile, checkpoint),
+  });
+  let result;
+  try {
+  result = await harvestPoolFirst({
     plan,
     providersFor,
     queryJobsForSlot,
@@ -1800,7 +1811,7 @@ async function buildPoolCandidates() {
     hashCandidateContent,
     onSliceSealed: publishSealedPoolSlice,
     priorCheckpoint,
-    writeCheckpoint: checkpoint => writeJson(poolCheckpointFile, checkpoint),
+    writeCheckpointLazy: factory => checkpointWriter.writeFactory(factory),
     maxResults: limit,
     concurrency: searchConcurrency.maxGlobal,
     defaultProviderConcurrency: searchConcurrency.defaultPerProvider,
@@ -1811,6 +1822,9 @@ async function buildPoolCandidates() {
     planPath: path.relative(ROOT, planFile),
     planContentSha256: planContentHash(plan),
   });
+  } finally {
+    checkpointWriter.flush();
+  }
   await poolSliceQueue.drain();
 
   if (result.status !== "succeeded") {

@@ -883,6 +883,7 @@ export async function harvestPoolFirst({
   hashCandidateContent,
   priorCheckpoint = null,
   writeCheckpoint = NOOP_CHECKPOINT,
+  writeCheckpointLazy = null,
   maxResults = 80,
   concurrency = 4,
   defaultProviderConcurrency = 2,
@@ -944,6 +945,7 @@ export async function harvestPoolFirst({
   const providerCircuitBreakers = prior.providerCircuitBreakers;
   const circuitThreshold = Math.max(1, Number.isInteger(providerZeroHitCircuitAfter) ? providerZeroHitCircuitAfter : 6);
   const sliceConsumerFailures = new Map();
+  const submittedSlices = new Set();
   const priorHashes = new Map();
   const hashPromises = new Map();
   let sliceDeliveryPromise = Promise.resolve();
@@ -955,6 +957,11 @@ export async function harvestPoolFirst({
 
   const checkpointState = () => ({sealedSlices, deliveredSlices, stoppedAllocations, earlyStoppedJobs: earlyStopped, providerCircuitBreakers});
   const persist = () => {
+    if (writeCheckpointLazy !== null) {
+      if (typeof writeCheckpointLazy !== "function") throw new TypeError("pool checkpoint lazy writer must be a function");
+      writeCheckpointLazy(() => checkpointPayload(base, completed, deferred, failed, new Date(now()).toISOString(), checkpointState()));
+      return;
+    }
     if (writeCheckpoint === NOOP_CHECKPOINT) return;
     writeCheckpoint(checkpointPayload(base, completed, deferred, failed, new Date(now()).toISOString(), checkpointState()));
   };
@@ -1097,11 +1104,16 @@ export async function harvestPoolFirst({
           sealedSlices.set(sliceKey, seal);
           persist();
         }
-        if (!onSliceSealed || deliveredSlices.has(sliceKey)) { advanceSliceTier(sliceKey); continue; }
+        // A checkpointed delivery means the callback accepted the seal, not that detached
+        // S13-S15 consumers finished writing their outputs. Re-submit each current seal once
+        // per run; the consumer's hash-bound state makes completed work cheap to reuse.
+        const priorDelivery = deliveredSlices.get(sliceKey);
+        if (!onSliceSealed || submittedSlices.has(sliceKey) || priorDelivery && priorDelivery.outcome !== null) { advanceSliceTier(sliceKey); continue; }
         if (sliceConsumerFailures.has(sliceKey)) continue;
         try {
           const outcome = await onSliceSealed(seal, {resumed: prior.sealedSlices.has(sliceKey), stoppedAllocations: Object.fromEntries(stoppedAllocations)});
           validateSliceReviewOutcome(seal, outcome, stoppedAllocations, minimumPassing);
+          submittedSlices.add(sliceKey);
           const outcomeIdentity = outcome === undefined ? null : hashCanonical(outcome);
           deliveredSlices.set(sliceKey, {sealSha256: seal.sealSha256, outcomeSha256: outcomeIdentity, outcome: outcome === undefined ? null : outcome});
           sliceConsumerFailures.delete(sliceKey);

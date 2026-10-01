@@ -1,6 +1,8 @@
 {
   "schemaVersion": 1,
   "mappings": [
+    {"path":"build/tools/lib/coalesced_checkpoint_writer.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
+    {"path":"build/tools/lib/media_pool_adapter.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
     {"path":"build/tools/test_expectation_provenance.mjs","tests":["build/tools/test_expectation_provenance.mjs"]},
     {"path":"build/tools/test_resume_anytime.mjs","tests":["build/tools/test_resume_anytime.mjs"]},
     {"path":"build/tools/lib/visual_fill_priority.mjs","tests":["build/tools/test_visual_fill_priority.mjs","build/tools/test_expectation_provenance.mjs"]},

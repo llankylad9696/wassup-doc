@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import {buildPoolSearchJobs, harvestPoolFirst} from "./lib/media_pool_adapter.mjs";
+import {createCoalescedCheckpointWriter, readPoolSourcingPolicy} from "./lib/coalesced_checkpoint_writer.mjs";
 import {candidateBatchPoolBinding, computeBatchHash} from "./lib/batch_hash.mjs";
 import {FLOW_IDS, hashCanonical} from "./lib/media_flow_identity.mjs";
 import {assignGlobally, semanticPassGraph} from "./lib/selection_graph.mjs";
@@ -179,6 +180,11 @@ test("sealed-slice S13-S15 is resumable and preserves S12 batch identity and fin
   assert.equal(streamed.status, "succeeded");
   assert.equal(streamed.sealedSliceCount, delivered.length);
   assert.ok(delivered.length > 0);
+  const resumedDeliveries = [];
+  const resumed = await harvestPoolFirst({...harvestArgs(plan, async seal => { resumedDeliveries.push(seal.sliceKey); }), priorCheckpoint: streamed.checkpoint});
+  assert.equal(resumed.status, "succeeded");
+  assert.equal(resumedDeliveries.length, delivered.length, "a delivery marker cannot suppress incomplete downstream consumers after resume");
+  assert.equal(new Set(resumedDeliveries).size, resumedDeliveries.length);
   assert.deepEqual([...new Set(calls)], ["S13", "S14", "S15"]);
   const completeBatch = raw => {
     const batch = redactPersistedSecrets(structuredClone(raw), {root: fixtureRoot});
@@ -243,6 +249,30 @@ test("sealed-slice S13-S15 is resumable and preserves S12 batch identity and fin
   assert.deepEqual(assignmentFor(merged.batch), assignmentFor(batchModeComplete), "full-batch S15 assignment remains deterministic after slice S14 work");
 });
 
+test("pool checkpoint writes coalesce to the newest snapshot and flush the final state", () => {
+  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 1});
+  writeJson(path.join(fixtureRoot, "build", "runtime", "pool_streaming.json"), {schemaVersion: 1, s12ToS15StreamingEnabled: true, checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2});
+  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2});
+  const scheduled = [];
+  const cleared = [];
+  const writes = [];
+  const writer = createCoalescedCheckpointWriter({
+    intervalMs: 2000,
+    write: value => writes.push(value),
+    setTimer: callback => { scheduled.push(callback); return scheduled.length; },
+    clearTimer: handle => cleared.push(handle),
+  });
+  writer.write({sequence: 1});
+  writer.write({sequence: 2});
+  assert.equal(writes.length, 0);
+  scheduled[0]();
+  assert.deepEqual(writes, [{sequence: 2}]);
+  writer.write({sequence: 3});
+  writer.flush();
+  assert.deepEqual(writes, [{sequence: 2}, {sequence: 3}]);
+  assert.deepEqual(cleared, [2]);
+});
+
 test("slice consumers enqueue without blocking S12 and execute serially", async () => {
   const events = [];
   let releaseFirst;
@@ -271,6 +301,21 @@ test("slice consumers enqueue without blocking S12 and execute serially", async 
   await queue.drain();
   assert.deepEqual(events.slice(1), ["start-1", "end-1", "complete-1", "start-2", "end-2", "complete-2"]);
   assert.equal(maximumActive, 1, "stage-journal writers remain serialized across slices");
+
+  let boundedActive = 0, boundedMaximum = 0, releaseBounded;
+  const boundedGate = new Promise(resolve => { releaseBounded = resolve; });
+  const configuredConcurrency = readPoolSourcingPolicy(fixtureRoot).maxConcurrentSliceConsumers;
+  const bounded = createPoolSliceConsumerQueue({
+    maxConcurrent: configuredConcurrency,
+    consume: async () => { boundedActive += 1; boundedMaximum = Math.max(boundedMaximum, boundedActive); await boundedGate; boundedActive -= 1; return {ok: true}; },
+    onResult: async () => {},
+  });
+  bounded.enqueue(1); bounded.enqueue(2); bounded.enqueue(3);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(boundedMaximum, configuredConcurrency);
+  releaseBounded();
+  await bounded.drain();
+  assert.ok(boundedMaximum <= configuredConcurrency, "configured consumer concurrency remains a hard upper bound");
 });
 
 test("failed slice consumer selects batch fallback and stops later stream stages", async () => {

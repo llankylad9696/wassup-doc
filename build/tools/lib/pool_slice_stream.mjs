@@ -12,18 +12,32 @@ const CONSUMER_ORDER = Object.freeze(["S13", "S14", "S15"]);
 const cmp = (left, right) => left < right ? -1 : left > right ? 1 : 0;
 
 /** Schedule S13-S15 without blocking S12; stage-journal writes stay serialized. */
-export function createPoolSliceConsumerQueue({consume, onResult} = {}) {
+export function createPoolSliceConsumerQueue({consume, onResult, maxConcurrent = 1} = {}) {
   if (typeof consume !== "function" || typeof onResult !== "function") throw new TypeError("pool slice queue requires consume and onResult functions");
-  let tail = Promise.resolve();
-  return {
-    enqueue(value) {
-      tail = tail.then(async () => {
+  const concurrency = Math.max(1, Math.min(8, Number.isInteger(maxConcurrent) ? maxConcurrent : 1));
+  const queued = [];
+  const active = new Set();
+  let idleWaiters = [];
+  const pump = () => {
+    while (active.size < concurrency && queued.length) {
+      const value = queued.shift();
+      const task = Promise.resolve().then(async () => {
         try { await onResult(value, await consume(value)); }
-        catch (error) { await onResult(value, {ok: false, error: String(error?.message || error)}); }
-      }).catch(() => {});
-      return undefined;
-    },
-    drain() { return tail; },
+        catch (error) { try { await onResult(value, {ok: false, error: String(error?.message || error)}); } catch {} }
+      }).finally(() => {
+        active.delete(task);
+        pump();
+        if (active.size === 0 && queued.length === 0) {
+          for (const resolve of idleWaiters) resolve();
+          idleWaiters = [];
+        }
+      });
+      active.add(task);
+    }
+  };
+  return {
+    enqueue(value) { queued.push(value); pump(); return undefined; },
+    drain() { return active.size === 0 && queued.length === 0 ? Promise.resolve() : new Promise(resolve => idleWaiters.push(resolve)); },
   };
 }
 
