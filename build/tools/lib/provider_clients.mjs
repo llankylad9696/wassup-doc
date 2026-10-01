@@ -13,9 +13,10 @@ import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
 import {dispatchSourceQuery, sourceQueryDescriptor} from "./source_query_contract.mjs";
 import {resolveDomainStrategy} from "./domain_strategy.mjs";
 import {searchNASA3D, searchPolyHaven, mapSmithsonianModel3d} from "./model3d_adapters.mjs";
-import {archivalProviderAdapters, fetchUsgs3depProfile, searchUsgs3depDemTiles} from "./providers/archival_sources.mjs";
+import {archivalAdapterFingerprintSource, archivalProviderAdapters, fetchUsgs3depProfile, searchUsgs3depDemTiles} from "./providers/archival_sources.mjs";
 import {buildSotSearchQuery} from "./transcript_match.mjs";
 import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
+import {compactProviderQuery} from "./sourcing_query_planner.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -343,7 +344,7 @@ function providerResult(candidates, {totalAvailable = candidates.length, next = 
   return {candidates, totalAvailable:Number(totalAvailable ?? candidates.length) || candidates.length, next, responseShape, ...(geodataArtifacts ? {geodataArtifacts} : {})};
 }
 
-async function wikimedia(query, {limit, mediaType, env}) {
+async function wikimedia(query, {limit, mediaType, env, requestJson: request = requestJson}) {
   const ua = credential(env, "DOCUMENTARY_USER_AGENT");
   const token = credential(env, "WIKIMEDIA_ACCESS_TOKEN");
   if (!ua) throw new Error("DOCUMENTARY_USER_AGENT is required by Wikimedia policy");
@@ -351,9 +352,20 @@ async function wikimedia(query, {limit, mediaType, env}) {
   const headers = {"user-agent": ua, "api-user-agent": ua, "authorization":`Bearer ${token}`};
   const titles = [];
   let continuation = null, totalAvailable = 0;
+  // Commons tokenizes srsearch as a conjunction. S12's planner emits a compact subject query;
+  // strip residual narration/shot terms at the API boundary as well so legacy searchPasses do
+  // not turn a valid Commons search into an accidental exact phrase requirement.
+  const compacted = compactProviderQuery(query, 6) || query;
+  // Commons' broad search ranks documents alongside photos. Search for the requested file class,
+  // and remove an era qualifier that otherwise excludes indexed titles that lack a date token.
+  const withoutEra = compacted.replace(/\b(?:early|late|mid)[- ]+(?=(?:18|19|20)\d{2}s?\b)/gi, "").replace(/\b(?:18|19|20)\d{2}s?\b/gi, "").replace(/\s+/g, " ").trim();
+  const fileClass = mediaType === "image" || mediaType === "map" ? "filetype:bitmap"
+    : mediaType === "video" ? "filetype:video"
+      : mediaType === "audio" ? "filetype:audio" : "filetype:document";
+  const searchQuery = `${withoutEra || compacted} ${fileClass}`;
   do {
-    const search = await requestJson(asUrl("https://commons.wikimedia.org/w/api.php", {
-      action:"query", list:"search", srnamespace:6, srsearch:query, srlimit:Math.min(limit - titles.length, 50), sroffset:continuation, format:"json", origin:"*"
+    const search = await request(asUrl("https://commons.wikimedia.org/w/api.php", {
+      action:"query", list:"search", srnamespace:6, srsearch:searchQuery, srlimit:Math.min(limit - titles.length, 50), sroffset:continuation, format:"json", origin:"*"
     }), {headers});
     totalAvailable = Number(search.query?.searchinfo?.totalhits || totalAvailable);
     titles.push(...(search.query?.search || []).map(item => item.title));
@@ -368,7 +380,7 @@ async function wikimedia(query, {limit, mediaType, env}) {
   const pages = {};
   for (let start = 0; start < titles.length; start += WIKIMEDIA_TITLES_PER_REQUEST) {
     const chunk = titles.slice(start, start + WIKIMEDIA_TITLES_PER_REQUEST);
-    const info = await requestJson(asUrl("https://commons.wikimedia.org/w/api.php", {
+    const info = await request(asUrl("https://commons.wikimedia.org/w/api.php", {
       action:"query", prop:"imageinfo", titles:chunk.join("|"), iiprop:"url|size|mime|extmetadata", iiurlwidth:960, format:"json", origin:"*"
     }), {headers});
     Object.assign(pages, info.query?.pages || {});
@@ -443,11 +455,15 @@ async function loc(query, {limit, mediaType}) {
   return providerResult(candidates,{totalAvailable:data.pagination?.total ?? candidates.length,next:data.pagination?.next || null,responseShape:"search results[] + pagination; per-item resources[]"});
 }
 
-async function europeana(query, {limit, mediaType, env}) {
+async function europeana(query, {limit, mediaType, env, requestJson: request = requestJson}) {
   const key = credential(env, "EUROPEANA_API_KEY");
   if (!key) throw new Error("EUROPEANA_API_KEY missing");
-  const data = await requestJson(asUrl("https://api.europeana.eu/record/v2/search.json", {
-    query, rows:Math.min(limit, 100), profile:"rich", reusability:"open", media:"true"
+  // Europeana's free-text query requires every supplied term. Keep the named subject anchor and
+  // leave detailed action/era matching to the candidate relevance score so sparse collections do
+  // not turn a valid open-media search into a zero-result query.
+  const searchQuery = compactProviderQuery(query, 2) || query;
+  const data = await request(asUrl("https://api.europeana.eu/record/v2/search.json", {
+    query:searchQuery, rows:Math.min(limit, 100), profile:"rich", reusability:"open", media:"true"
   }), {headers:{"X-Api-Key":key,"accept":"application/json"}});
   if (data.success === false) throw new Error(`Europeana API error: ${data.error || "success=false"}`);
   const candidates = (data.items || []).flatMap(item => {
@@ -1285,4 +1301,19 @@ export async function searchProvider(providerId, query, options) {
   }));
   if (cacheFile) writeProviderCache(cacheFile, result);
   return result;
+}
+
+/** Stable per-provider executable identity for S12 completed-job reuse. */
+export function providerAdapterFingerprint(providerId) {
+  const client = clients[providerId];
+  if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
+  const archival = archivalProviderAdapters[providerId];
+  const shared = ["wikimedia", "europeana"].includes(providerId)
+    ? [compactProviderQuery.toString(), candidate.toString(), providerResult.toString(), assessCandidateRelevance.toString()]
+    : providerId === "europeana"
+      ? [candidate.toString(), providerResult.toString(), assessCandidateRelevance.toString()]
+      : [];
+  const archiveSource = archival ? archivalAdapterFingerprintSource(providerId) : "";
+  const implementation = [client.toString(), ...(archival && archival !== client ? [archival.toString()] : []), archiveSource, ...shared].join("\n");
+  return crypto.createHash("sha256").update(`${providerId}\0${implementation}`).digest("hex");
 }

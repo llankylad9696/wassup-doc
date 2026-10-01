@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import {harvestPoolFirst} from "./lib/media_pool_adapter.mjs";
+import {buildPoolSearchJobs, harvestPoolFirst} from "./lib/media_pool_adapter.mjs";
 import {candidateBatchPoolBinding, computeBatchHash} from "./lib/batch_hash.mjs";
 import {FLOW_IDS, hashCanonical} from "./lib/media_flow_identity.mjs";
 import {assignGlobally, semanticPassGraph} from "./lib/selection_graph.mjs";
@@ -320,6 +320,83 @@ test("invalid slice identity refuses downstream work", async () => {
   const reviewDirectory = poolStreamReviewDirectory(fixtureRoot, plan.episode, hex("b"), hex("a"));
   await assert.rejects(() => consumePoolSlice({root: fixtureRoot, episode: plan.episode, seal: invalidSeal, plan, reviewDirectory, runStage: async () => { calls += 1; return {ok: true}; }}), /sealed slice hash is stale|does not match/);
   assert.equal(calls, 0);
+});
+
+test("pool jobs apply content-class routing and only changed adapters lose completed-job reuse", async () => {
+  const plan = makePlan();
+  const providers = [
+    {id: "nasa", capabilities: ["image", "video", "map"]},
+    {id: "nasa-3d", capabilities: ["image", "video", "map"]},
+    {id: "polyhaven", capabilities: ["image", "video", "map"]},
+    {id: "fixture-a", capabilities: ["image", "video", "map"]},
+    {id: "fixture-b", capabilities: ["image", "video", "map"]},
+  ];
+  const providersFor = () => providers;
+  const jobs = buildPoolSearchJobs({plan, providersFor});
+  assert.deepEqual([...new Set(jobs.map(job => job.providerId))].sort(), ["fixture-a", "fixture-b"], "fallback typing cannot turn unrelated media providers into relevant ones");
+  const calls = {"fixture-a": 0, "fixture-b": 0};
+  const search = async job => {
+    calls[job.providerId]++;
+    return {candidates: [{
+      id: `${job.providerId}:${job.sourceSlot.allocationId}:${job.searchMediaType}`,
+      provider: job.providerId,
+      providerId: `${job.sourceSlot.allocationId}:${job.searchMediaType}`,
+      title: "Harbor survey route",
+      mediaType: job.mediaType,
+      previewUrl: "https://example.test/preview.jpg",
+      downloadUrl: "https://example.test/media.jpg",
+      recordUrl: "https://example.test/record",
+      rawRights: "CC BY 4.0",
+    }]};
+  };
+  const fingerprint = id => `${id}-v1`;
+  const first = await harvestPoolFirst({...harvestArgs(plan), providersFor, search, adapterFingerprintFor: fingerprint});
+  assert.equal(first.status, "succeeded");
+  calls["fixture-a"] = 0; calls["fixture-b"] = 0;
+  const resumed = await harvestPoolFirst({...harvestArgs(plan), providersFor, search, priorCheckpoint: first.checkpoint, adapterFingerprintFor: id => id === "fixture-a" ? "fixture-a-v2" : fingerprint(id)});
+  assert.equal(resumed.status, "succeeded");
+  assert.ok(calls["fixture-a"] > 0, "jobs tied to a changed adapter identity rerun");
+  assert.equal(calls["fixture-b"], 0, "completed jobs tied to an unchanged adapter identity remain reusable");
+
+  const legacyProviders = [
+    {id: "wikimedia", capabilities: ["image", "video", "map"]},
+    {id: "fixture-b", capabilities: ["image", "video", "map"]},
+  ];
+  const legacyCalls = {wikimedia: 0, "fixture-b": 0};
+  const legacySearch = async job => {
+    legacyCalls[job.providerId]++;
+    return {candidates: [{
+      id: `${job.providerId}:${job.sourceSlot.allocationId}:${job.searchMediaType}`,
+      provider: job.providerId, providerId: `${job.sourceSlot.allocationId}:${job.searchMediaType}`,
+      title: "Harbor survey route", mediaType: job.mediaType,
+      previewUrl: "https://example.test/preview.jpg", downloadUrl: "https://example.test/media.jpg",
+      recordUrl: "https://example.test/record", rawRights: "CC BY 4.0",
+    }]};
+  };
+  const legacyFirst = await harvestPoolFirst({...harvestArgs(plan), providersFor: () => legacyProviders, search: legacySearch});
+  const legacyCheckpoint = structuredClone(legacyFirst.checkpoint);
+  for (const row of Object.values(legacyCheckpoint.completedJobs)) delete row.adapterFingerprint;
+  delete legacyCheckpoint.checkpointSha256;
+  legacyCheckpoint.checkpointSha256 = hashCanonical(legacyCheckpoint);
+  legacyCalls.wikimedia = 0; legacyCalls["fixture-b"] = 0;
+  const legacyResume = await harvestPoolFirst({...harvestArgs(plan), providersFor: () => legacyProviders, search: legacySearch, priorCheckpoint: legacyCheckpoint});
+  assert.equal(legacyResume.status, "succeeded");
+  assert.ok(legacyCalls.wikimedia > 0, "pre-W209 Wikimedia checkpoint rows rerun after the adapter repair");
+  assert.equal(legacyCalls["fixture-b"], 0, "pre-W209 checkpoint rows for unchanged adapters are retained");
+});
+
+test("pool provider zero-hit circuit records and deprioritizes after the configured streak", async () => {
+  const plan = makePlan();
+  const result = await harvestPoolFirst({
+    ...harvestArgs(plan),
+    search: async () => ({candidates: [], totalAvailable: 0}),
+    providerZeroHitCircuitAfter: 2,
+  });
+  assert.equal(result.status, "succeeded");
+  const circuit = result.checkpoint.providerCircuitBreakers["fixture-provider"];
+  assert.ok(circuit.consecutiveZeroHitJobs >= 2);
+  assert.equal(circuit.deprioritized, true);
+  assert.equal(circuit.reason, "consecutive-zero-hit-jobs");
 });
 
 test.after(() => {

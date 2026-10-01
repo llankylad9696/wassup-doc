@@ -331,6 +331,12 @@
       ]
     },
     {
+      "path": "build/fixtures/providers/archive_adapter_contracts.json",
+      "tests": [
+        "build/tools/test_archival_sources.mjs"
+      ]
+    },
+    {
       "path": "build/tools/lib/disk_budget.mjs",
       "tests": [
         "build/tools/test_disk_budget_lifetime.mjs"
@@ -2816,7 +2822,8 @@
     {"path":"build/tools/lib/review_contract_identity.mjs","tests":["build/tools/test_review_scoring.mjs","build/tools/test_creative_routing.mjs"]},
     {"path":"build/tools/lib/sot_phase_b.mjs","tests":["build/tools/test_sot_phase_b.mjs"]},
     {"path":"build/tools/lib/source_credit_layout.mjs","tests":["build/tools/test_clip_credit_binding.mjs"]},
-    {"path":"build/tools/lib/sourcing_query_planner.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_creative_routing.mjs"]},
+    {"path":"build/tools/lib/sourcing_query_planner.mjs","tests":["build/tools/test_sourcing_query_planner.mjs","build/tools/test_sourcing_policy.mjs","build/tools/test_creative_routing.mjs"]},
+    {"path":"build/tools/test_sourcing_query_planner.mjs","tests":["build/tools/test_sourcing_query_planner.mjs"]},
     {"path":"build/tools/lib/youtube_packaging.mjs","tests":["build/tools/test_youtube_packaging.mjs","build/tools/test_clip_credits.mjs"]},
     {"path":"build/tools/lib/youtube_source_variety.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
     {"path":"build/tools/register_credited_excerpt.mjs","tests":["build/tools/test_architecture_regressions.mjs","build/tools/test_s14_batch_integrity.mjs"]},

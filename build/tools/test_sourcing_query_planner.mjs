@@ -48,6 +48,9 @@ for (const row of roundTwoContexts) {
   assert(!row.forbidden.test(compact), `round-two noise leaked into query: ${compact}`);
   if (row.required) assert(row.required.test(compact), `round-two subject was lost: ${compact}`);
 }
+assert.equal(compactProviderQuery("worker faces documentary b roll"), "", "visual-action role prose cannot leak into a provider query");
+assert.equal(compactProviderQuery("Hoover Dam dimensions arch gravity cross"), "Hoover Dam", "structural narration noise is stripped while the named subject remains");
+assert.equal(compactProviderQuery("worker faces Archival construction Ragtown"), "construction Ragtown", "archive labels and visible-action phrasing do not become search terms");
 const tunnelStock = buildProviderSpecificQueryJobs("pexels", {visualRole:"narrative-broll",mediaType:"image",visualIntent:"dated tunnel work contemporary",narrativeContext:"Tunnel construction activity"}, [{pass:1,role:"visible-action",queries:["dated tunnel work contemporary"]}], {queryPlan:{}});
 assert(tunnelStock.some(row => row.query === "tunnel construction workers"), "tunnel stock context resolves to concrete visual nouns");
 const abstractStock = buildProviderSpecificQueryJobs("pexels", {visualRole:"narrative-broll",mediaType:"image",visualIntent:"chapter bargain upstream card"}, [{pass:1,role:"visible-action",queries:["chapter bargain upstream card"]}], {queryPlan:{}});
@@ -57,6 +60,8 @@ assert(/^Hoover Dam 1930s/.test(hoover[0]?.query || ""), "archive ladder starts 
 assert(hoover.some(row => row.query === "Boulder Dam construction"), "episode alternate entity name is included");
 assert(providerFitsContentClass("nasa", {visualIntent:"Satellite launch into orbit"}));
 assert(!providerFitsContentClass("nasa", {visualIntent:"Dam construction workers"}));
+assert(!providerFitsContentClass("nasa-3d", {mediaType:"model3d",visualIntent:"Hoover Dam engineering history"}));
+assert(providerFitsContentClass("nasa-3d", {mediaType:"model3d",visualIntent:"Satellite spacecraft model"}));
 assert(!providerFitsContentClass("polyhaven", {mediaType:"image",visualIntent:"Worker faces close up"}));
 assert(!providerFitsContentClass("brandfetch", {mediaType:"image",visualIntent:"Dam construction"}));
 
@@ -74,6 +79,7 @@ const providerRegistry = JSON.parse(fs.readFileSync("build/config/provider_regis
 const livePlanRoutes = relevantProviders({visualRole:"narrative-broll",mediaType:"image",visualIntent:"Dam construction workers pouring concrete",narrativeContext:"Hoover Dam construction",entityName:"Hoover Dam"}, providerRegistry).map(provider => provider.id);
 assert(!livePlanRoutes.includes("nasa"), "NASA does not receive dam searches");
 assert(!livePlanRoutes.includes("polyhaven"), "Poly Haven does not receive worker searches");
+assert(!livePlanRoutes.includes("nasa-3d"), "NASA 3D does not receive ordinary dam visuals");
 assert(!livePlanRoutes.includes("logo-dev") && !livePlanRoutes.includes("brandfetch"), "brand providers do not receive documentary searches");
 const sportsProviderRows = providerQueryJobs({id:"pexels"}, nonHistoryPlan.items[0], [{pass:1,role:"literal-subject",queries:["Sports drinks are marketed for hydration after exercise"]}]);
 assert(sportsProviderRows.every(row => row.query.split(/\s+/).length <= 3), "fetch_history_media caller uses short stock queries");

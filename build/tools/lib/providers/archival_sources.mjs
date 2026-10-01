@@ -5,6 +5,7 @@ import {credential} from "../env.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "../lexical_normalization.mjs";
 import {HostRateLimiterError, requestWithHostRateLimit} from "../host_rate_limiter.mjs";
 import {renameWithRetry} from "../files.mjs";
+import {compactProviderQuery} from "../sourcing_query_planner.mjs";
 
 const MEDIA_EXTENSIONS = Object.freeze({
   image: /\.(?:jpe?g|png|gif|webp|tiff?|bmp)(?:[?#].*)?$/i,
@@ -959,14 +960,17 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
   let totalAvailable = 0, next = null;
   for (const rightsUri of DPLA_FILTER_RIGHTS) {
     if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
-    const sourceType = mediaType === "video" ? "moving image" : mediaType === "document" ? "text" : "image";
+    const sourceType = mediaType === "video" ? "moving image" : mediaType === "document" ? "text" : mediaType === "audio" ? "sound" : "image";
     resolutionState.totalRequests++;
-    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: query, page_size: count, rights: `\"${rightsUri}\"`, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: query, page_size: count, "sourceResource.rights": rightsUri, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
     totalAvailable += Number(data.count || 0);
     const docs = (data.docs || []).slice(0, count);
     diagnostics.returnedDocs += docs.length;
     for (const item of docs) {
     const source = item.sourceResource || {};
+    const declaredType = asArray(source.type).map(rightsText).join(" ").toLowerCase();
+    const expectedTypes = mediaType === "video" ? /moving image|video/ : mediaType === "document" ? /text|document/ : mediaType === "audio" ? /sound|audio/ : /image|still image/;
+    if (declaredType && !expectedTypes.test(declaredType)) { reject(diagnostics, "media-type-mismatch", item.id || item.uri); continue; }
     const directFromView = asArray(item.hasView).flatMap(view => [
       view?.["@id"], view?.id, view?.url, view?.isShownBy, view?.isShownBy?.["@id"], view?.isShownBy?.id,
       ...collectUrls(view),
@@ -1000,16 +1004,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     }
     if (Number(data.start || 0) + count < Number(data.count || 0)) next = Number(data.start || 0) + count;
   }
-  return providerResult(output.slice(0, wanted), {totalAvailable: totalAvailable || output.length, next, diagnostics, responseShape: "docs[] + count/start/limit; quoted exact rights URI + exact_field_match=true + case-sensitive sourceResource.type; object/isShownAt preview allowed; IIIF/partner full-resolution resolution required before final use"});
-}
-
-function iaCollectionScore(doc) {
-  const value = asArray(doc.collection).flat(Infinity).join(" ").toLowerCase();
-  return /prelinger/.test(value) ? 0 : /public.?domain|opensource_movies/.test(value) ? 1 : 2;
-}
-
-function iaAllowedCollection(doc) {
-  return /(?:^|\b)(?:prelinger|fedflix|usgovernmentdocuments|usgovernmentdocumentsandimages)(?:\b|$)/i.test(asArray(doc.collection).flat(Infinity).join(" "));
+  return providerResult(output.slice(0, wanted), {totalAvailable: totalAvailable || output.length, next, diagnostics, responseShape: "docs[] + count/start/limit; exact sourceResource.rights URI + exact_field_match=true + sourceResource.type; object/isShownAt preview allowed; IIIF/partner full-resolution resolution required before final use"});
 }
 
 function iaAllowedRights(value) {
@@ -1022,12 +1017,12 @@ function iaAllowedRights(value) {
 export async function searchInternetArchive(query, {limit = 10, mediaType = "image", requestJson: request = null, maxMetadataRequests = 20} = {}) {
   const wanted = limitOf(limit, 12), count = Math.max(25, Math.min(50, wanted * 2)), requestedType = mediaType === "video" ? "movies" : mediaType === "document" ? "texts" : mediaType === "image" || mediaType === "map" ? "image" : "audio";
   const search = await json("internet-archive", asUrl("https://archive.org/advancedsearch.php", {
-    q: `(${query}) AND collection:(prelinger OR fedflix) AND mediatype:(${requestedType})`,
+    q: `(${query}) AND mediatype:(${requestedType})`,
     "fl[]": ["identifier", "title", "licenseurl", "possible-copyright-status", "collection", "year", "mediatype"], rows: count, output: "json",
   }), {requestJson: request});
   const output = [];
   const diagnostics = {rejectionReasons: {}, rejections: []};
-  const docs = [...(search.response?.docs || [])].filter(doc => iaAllowedCollection(doc) && String(doc.mediatype || requestedType).toLowerCase() === requestedType).sort((a, b) => iaCollectionScore(a) - iaCollectionScore(b)).slice(0, count);
+  const docs = [...(search.response?.docs || [])].filter(doc => String(doc.mediatype || requestedType).toLowerCase() === requestedType).slice(0, count);
   let metadataRequests = 0;
   for (const doc of docs) {
     if (output.length >= wanted || metadataRequests >= Math.max(1, Number(maxMetadataRequests) || 20)) break;
@@ -1042,7 +1037,6 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
     const thumbnail = files.find(file => /thumbnail|__ia_thumb\.jpg/i.test(`${file.format || ""} ${file.name || ""}`));
     const metadata = meta.metadata || {};
     const rawRights = [metadata.licenseurl, metadata.license, metadata.rights, metadata["possible-copyright-status"], doc.licenseurl, doc["possible-copyright-status"]].map(rightsText).filter(Boolean).join(" | ");
-    if (!iaAllowedCollection({collection: [metadata.collection, doc.collection]})) { reject(diagnostics, "collection-not-allowed", doc.identifier); continue; }
     if (!iaAllowedRights(rawRights)) { reject(diagnostics, "rights-not-usable", doc.identifier); continue; }
     addCandidate(output, "internet-archive", query, {
       providerId: doc.identifier, title: metadata.title || doc.title, description: metadata.description, mediaType: mediaType === "map" ? "image" : mediaType,
@@ -1053,7 +1047,7 @@ export async function searchInternetArchive(query, {limit = 10, mediaType = "ima
       attribution: "Internet Archive; verify the item-level license or copyright-status evidence before publication.",
     });
   }
-  return providerResult(output.slice(0, wanted), {totalAvailable: search.response?.numFound ?? output.length, next: docs.length >= count ? count : null, diagnostics, responseShape: "response.docs[] + response.numFound; collection:(prelinger OR fedflix); mediatype:(movies|image); item metadata rights; per-item metadata.files[]"});
+  return providerResult(output.slice(0, wanted), {totalAvailable: search.response?.numFound ?? output.length, next: docs.length >= count ? count : null, diagnostics, responseShape: "response.docs[] + response.numFound; mediatype:(movies|image|texts); strict per-item license/copyright checks; per-item metadata.files[]"});
 }
 
 function agencyAttribution(provider) { return provider === "noaa-photo" ? "NOAA Photo Library / NOAA Ocean Exploration; U.S. National Oceanic and Atmospheric Administration." : "U.S. Geological Survey; U.S. government work, with source credit retained."; }
@@ -1064,12 +1058,23 @@ function commonsAgencyForQuery(query, agency = "") {
   if (/usgs|earthquake|volcano|geolog/.test(value)) return "USGS";
   if (/nasa|space/.test(value)) return "NASA";
   if (/library of congress|loc|chronicling/.test(value)) return "LOC";
-  return String(agency || "NOAA").toUpperCase().replace(/[^A-Z0-9-]/g, "");
+  if (/usbr|bureau of reclamation|reclamation/.test(value)) return "USBR";
+  return String(agency || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
 }
 
 function commonsAgencySearchTerm(query, origin) {
-  if (origin === "LOC") return `${query} (hastemplate:PD-USGov OR insource:"Library of Congress")`;
-  return `${query} hastemplate:PD-USGov-${origin}`;
+  const contentQuery = origin === "USBR" ? query.replace(/\b(?:USBR|Bureau of Reclamation|Reclamation)\b/gi, " ").replace(/\s+/g, " ").trim() : query;
+  if (origin === "LOC") return `${contentQuery} (hastemplate:PD-USGov OR insource:"Library of Congress")`;
+  if (origin) return `${contentQuery} hastemplate:PD-USGov-${origin}`;
+  return `${contentQuery} (hastemplate:PD-USGov-NASA OR hastemplate:PD-USGov-USGS OR hastemplate:PD-USGov-NOAA OR hastemplate:PD-USGov-USACE OR hastemplate:PD-USGov-NPS OR hastemplate:PD-USGov-NARA OR hastemplate:PD-USGov-USBR)`;
+}
+
+function commonsBroadFallbackQuery(query) {
+  const cleaned = String(query || "")
+    .replace(/\b(?:USBR|Bureau of Reclamation|Reclamation|NARA|NOAA|USGS|NASA|USACE|NPS|LOC)\b/gi, " ")
+    .replace(/\b(?:early|late|mid)[- ]+(?=(?:18|19|20)\d{2}s?\b)/gi, " ")
+    .replace(/\b(?:18|19|20)\d{2}s?\b/gi, " ");
+  return compactProviderQuery(cleaned, 4);
 }
 
 export async function searchCommonsAgency(query, {limit = 10, mediaType = "image", agency = "", env = {}, requestJson: request = null} = {}) {
@@ -1078,11 +1083,20 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
   const ua = credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (Commons agency adapter)";
   const headers = {"user-agent": ua, "api-user-agent": ua, accept: "application/json"};
   const diagnostics = {rejectionReasons: {}, rejections: []};
-  const searchUrl = asUrl("https://commons.wikimedia.org/w/api.php", {
-    action: "query", list: "search", srnamespace: 6, srsearch: commonsAgencySearchTerm(query, origin), srlimit: count, format: "json", origin: "*"
+  const makeSearchUrl = srsearch => asUrl("https://commons.wikimedia.org/w/api.php", {
+    action: "query", list: "search", srnamespace: 6, srsearch: `${srsearch} filetype:bitmap`, srlimit: count, format: "json", origin: "*"
   });
-  const search = await json("commons-agency", searchUrl, {requestJson: request, requestOptions: {headers}});
-  const titles = (search.query?.search || []).map(item => item.title).filter(Boolean).slice(0, count);
+  let searchTerm = commonsAgencySearchTerm(query, origin);
+  let search = await json("commons-agency", makeSearchUrl(searchTerm), {requestJson: request, requestOptions: {headers}});
+  let titles = (search.query?.search || []).map(item => item.title).filter(Boolean).slice(0, count);
+  if (!titles.length) {
+    const broadTerm = commonsBroadFallbackQuery(query);
+    if (broadTerm && broadTerm !== searchTerm) {
+      searchTerm = broadTerm;
+      search = await json("commons-agency", makeSearchUrl(searchTerm), {requestJson: request, requestOptions: {headers}});
+      titles = (search.query?.search || []).map(item => item.title).filter(Boolean).slice(0, count);
+    }
+  }
   if (!titles.length) {
     reject(diagnostics, "no-search-results", "commons-search");
     return providerResult([], {totalAvailable: Number(search.query?.searchinfo?.totalhits || 0), diagnostics, responseShape: "Commons query.search[] + imageinfo.extmetadata[]; PD-USGov template search"});
@@ -1094,25 +1108,31 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
   for (const page of Object.values(info.query?.pages || {})) {
     const ii = page.imageinfo?.[0];
     if (!ii?.url) { reject(diagnostics, "no-media-url", page.pageid); continue; }
-    if ((mediaType === "video" && !String(ii.mime).startsWith("video/")) || (mediaType !== "video" && String(ii.mime).startsWith("video/"))) { reject(diagnostics, "media-type-mismatch", page.pageid); continue; }
+    const mime = String(ii.mime || "").toLowerCase();
+    const kind = mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : /pdf|djvu|tiff/.test(mime) ? "document" : "image";
+    const expectedKind = mediaType === "map" ? "image" : mediaType;
+    if (kind !== expectedKind) { reject(diagnostics, "media-type-mismatch", page.pageid); continue; }
     const meta = ii.extmetadata || {};
     const licenseEvidence = firstText(meta.License?.value, meta.LicenseShortName?.value, meta.UsageTerms?.value);
     const rightsFields = [meta.License?.value, meta.LicenseShortName?.value, meta.UsageTerms?.value, meta.Copyrighted?.value].filter(Boolean).join(" | ");
     if (/all rights reserved|restricted|permission required|copyrighted\s*[:=]?\s*true/i.test(rightsFields)) { reject(diagnostics, "rights-not-usable", page.pageid); continue; }
-    const templateEvidence = origin === "LOC" ? "Library of Congress source/collection; public domain" : `PD-USGov-${origin}`;
-    const licenseTemplate = /PD-USGov-|Library of Congress/i.test(licenseEvidence) ? licenseEvidence : templateEvidence;
+    const templateEvidence = /PD-USGov-|Library of Congress/i.test(licenseEvidence) ? licenseEvidence : "";
+    const itemRights = normalizeArchivalRights("commons-agency", rightsFields);
+    if (!itemRights.usable) { reject(diagnostics, "rights-not-usable", page.pageid); continue; }
+    const itemAgency = templateEvidence.match(/PD-USGov-([A-Z0-9-]+)/i)?.[1] || (/Library of Congress/i.test(templateEvidence) ? "LOC" : origin);
+    const licenseTemplate = templateEvidence;
     const rightsEvidence = [templateEvidence, rightsFields].filter(Boolean).join(" | ");
     const filePage = ii.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, "_"))}`;
     addCandidate(output, "commons-agency", query, {
       providerId: page.pageid, title: page.title.replace(/^File:/, ""), description: meta.ImageDescription?.value,
       mediaType: String(ii.mime).startsWith("video/") ? "video" : "image", previewUrl: ii.thumburl || ii.url, downloadUrl: ii.url,
       recordUrl: filePage, creator: meta.Artist?.value || meta.Credit?.value, date: meta.DateTimeOriginal?.value || meta.DateTime?.value,
-      width: ii.width, height: ii.height, rawRights: rightsEvidence, agencyPublicDomain: true,
-      originatingAgency: origin, commonsFilePageUrl: filePage, licenseTemplate: licenseTemplate || `PD-USGov-${origin}`,
-      attribution: firstText(meta.AttributionRequired?.value, `${origin}; Wikimedia Commons file page and license template retained.`),
+      width: ii.width, height: ii.height, rawRights: rightsEvidence, rights: itemRights,
+      originatingAgency: itemAgency, commonsFilePageUrl: filePage, licenseTemplate,
+      attribution: firstText(meta.AttributionRequired?.value, `${itemAgency}; Wikimedia Commons file page and license template retained.`),
     });
   }
-  return providerResult(output, {totalAvailable: Number(search.query?.searchinfo?.totalhits || output.length), next: search.continue?.sroffset ?? null, diagnostics, responseShape: "Commons query.search[] + imageinfo.extmetadata[]; PD-USGov template search"});
+  return providerResult(output, {totalAvailable: Number(search.query?.searchinfo?.totalhits || output.length), next: search.continue?.sroffset ?? null, diagnostics, responseShape: "Commons query.search[] + imageinfo.extmetadata[]; explicit item-level usable rights required"});
 }
 
 export async function searchNoaaPhoto(query, {limit = 10, mediaType = "image", requestJson: request = null} = {}) {
@@ -1251,3 +1271,16 @@ export const archivalProviderAdapters = Object.freeze({
   usgs: searchUsgs,
   "commons-agency": searchCommonsAgency,
 });
+
+/** Relevant executable source for S12's per-provider incremental reuse identity. */
+export function archivalAdapterFingerprintSource(providerId) {
+  const shared = [providerResult, addCandidate, normalizeArchivalCandidate, normalizeArchivalRights, rightsText, mediaUrl, findMediaUrl];
+  const specific = providerId === "dpla"
+    ? [searchDpla, resolveDplaFullResolution, dplaAllowedRights, dplaPartnerResolution, iiifImageCandidates]
+    : providerId === "internet-archive"
+      ? [searchInternetArchive, iaAllowedRights]
+      : providerId === "commons-agency"
+        ? [searchCommonsAgency, commonsAgencyForQuery, commonsAgencySearchTerm]
+        : [archivalProviderAdapters[providerId]];
+  return [...new Set([...specific, ...shared].filter(Boolean))].map(fn => fn.toString()).join("\n");
+}

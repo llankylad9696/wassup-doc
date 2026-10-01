@@ -10,6 +10,7 @@ const ARCHIVE_PROVIDERS = new Set([
 const STOCK_PROVIDERS = new Set(["pexels", "pixabay", "unsplash", "openverse"]);
 const BRAND_PROVIDERS = new Set(["logo-dev", "brandfetch"]);
 const MODEL3D_PROVIDERS = new Set(["polyhaven"]);
+const NASA_INTENT = /\b(?:space|aerospace|rocket|astronaut|satellite|spacecraft|planet|mars|moon|lunar|orbit|launch|telescope|earth observation)\b/i;
 const STOP = new Set(("a an and about after along across are as before behind between but by close cut during for from has have how in into is it its left of on or over return says show that the their them then these this through to under was were which while with where above at" ).split(/\s+/));
 const SHOT_NOISE = new Set(("camera reveal reveals pan pans zoom zooms closeup close-up wide shot shots frame frames cut card chapter editorial return pull pulls pulled push pushes tilt tilts dolly wider tighter widen widens establishing overlay overlays cards design designed layout graphic graphics" ).split(/\s+/));
 const SCRIPT_NOISE = new Set(("bargain dated contemporary upstream lowered hang hanging signing work works working" ).split(/\s+/));
@@ -24,8 +25,9 @@ const NUMBER_WORD = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|
 export function providerFitsContentClass(providerId, item = {}) {
   const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""}`;
   if (BRAND_PROVIDERS.has(providerId)) return Boolean(item.brandName || [item.visualRole, item.mediaType, item.tier, item.assetClass, item.productionClass].some(value => /brand|logo/i.test(String(value || ""))));
+  if (providerId === "nasa-3d") return item.mediaType === "model3d" && NASA_INTENT.test(intent);
   if (MODEL3D_PROVIDERS.has(providerId)) return item.mediaType === "model3d" || item.assetClass === "model3d" || /\b(?:hdr[ -]?i|texture|three[ -]?d|3d model|environment map)\b/i.test(intent);
-  if (["nasa", "nasa-svs"].includes(providerId)) return /\b(?:space|aerospace|rocket|astronaut|satellite|spacecraft|planet|mars|moon|lunar|orbit|launch|telescope|earth observation)\b/i.test(intent);
+  if (["nasa", "nasa-svs"].includes(providerId)) return NASA_INTENT.test(intent);
   return true;
 }
 
@@ -56,7 +58,7 @@ export function normalizeSpokenNumbers(value) {
   });
 }
 
-const QUERY_JUNK = new Set([...STOP, ...SHOT_NOISE, ...SCRIPT_NOISE, ...("return from left that close up editorial photograph photographs photo photos image images picture pictures" ).split(/\s+/)]);
+const QUERY_JUNK = new Set([...ARCHIVE_NOISE, ...SCRIPT_NOISE, ...("b roll faces dimensions arch gravity cross worker workers" ).split(/\s+/)]);
 export function compactProviderQuery(value, maxWords = 6) {
   const words = normalizeSpokenNumbers(text(value)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const cleaned = words.filter(word => !QUERY_JUNK.has(word.toLowerCase()));

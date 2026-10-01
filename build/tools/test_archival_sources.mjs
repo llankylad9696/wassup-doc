@@ -29,10 +29,11 @@ import {
   fetchUsgs3depProfile,
   searchUsgs3depDemTiles,
 } from "./lib/providers/archival_sources.mjs";
-import {supportedProviderIds} from "./lib/provider_clients.mjs";
+import {searchProvider, supportedProviderIds} from "./lib/provider_clients.mjs";
 import {SOURCE_QUERY_CONTRACTS} from "./lib/source_query_contract.mjs";
 
 const fixture = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/providers/archival_sources.json"), "utf8"));
+const recordedArchiveAdapters = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/providers/archive_adapter_contracts.json"), "utf8"));
 const assertTyped = async (task, code) => {
   await assert.rejects(task, error => error instanceof ProviderAdapterError && error.code === code);
 };
@@ -47,6 +48,28 @@ assert.equal(isBotChallengeResponse("<!doctype html><title>Just a moment...</tit
 assert.equal(isBotChallengeResponse({responseBody: "Please enable JavaScript and cookies"}), true);
 assert.equal(isBotChallengeResponse({message: "403 Forbidden"}), false);
 assert.ok(DPLA_ALLOWED_RIGHTS.includes("http://rightsstatements.org/vocab/NoC-US/1.0/"));
+
+const recordedWikimedia = await searchProvider("wikimedia", recordedArchiveAdapters.wikimedia.query, {
+  limit: 5, mediaType: "image", env: {DOCUMENTARY_USER_AGENT: "W209 fixture", WIKIMEDIA_ACCESS_TOKEN: "fixture-token"},
+  requestJson: async url => String(url).includes("list=search") ? recordedArchiveAdapters.wikimedia.search : recordedArchiveAdapters.wikimedia.info,
+});
+assert.equal(recordedWikimedia.totalAvailable, recordedArchiveAdapters.wikimedia.search.query.searchinfo.totalhits, "Wikimedia searchinfo.totalhits survives normalization");
+assert.ok(recordedWikimedia.candidates.length > 0, "recorded Commons result pages normalize into reviewable candidates");
+
+let recordedEuropeanaUrl = "";
+const recordedEuropeana = await searchProvider("europeana", recordedArchiveAdapters.europeana.query, {
+  limit: 3, mediaType: "image", env: {EUROPEANA_API_KEY: "fixture-key"}, requestJson: async url => { recordedEuropeanaUrl = url; return recordedArchiveAdapters.europeana.search; },
+});
+assert.equal(recordedEuropeana.totalAvailable, recordedArchiveAdapters.europeana.search.totalResults, "Europeana totalResults survives normalization");
+assert.ok(recordedEuropeana.candidates.length > 0, "recorded open-reuse Europeana rows normalize into candidates");
+assert.equal(new URL(recordedEuropeanaUrl).searchParams.get("query"), "Hoover Dam", "Europeana queries keep a broad named subject anchor");
+assert.equal(new URL(recordedEuropeanaUrl).searchParams.get("reusability"), "open", "Europeana keeps the open-reuse API filter");
+const recordedCommonsAgency = await searchCommonsAgency(recordedArchiveAdapters.commonsAgency.query, {
+  limit: 3, agency: "NOAA", env: {DOCUMENTARY_USER_AGENT: "W209 fixture"},
+  requestJson: async url => String(url).includes("list=search") ? recordedArchiveAdapters.commonsAgency.search : recordedArchiveAdapters.commonsAgency.info,
+});
+assert.equal(recordedCommonsAgency.totalAvailable, recordedArchiveAdapters.commonsAgency.search.query.searchinfo.totalhits, "Commons agency totalhits survives normalization");
+assert.ok(recordedCommonsAgency.candidates.every(candidate => candidate.rawRights && candidate.rightsStatus === "machine-recognized"), "Commons agency candidates retain explicit item-level public-domain/CC evidence");
 
 assert.equal(normalizeArchivalRights("loc", "http://rightsstatements.org/vocab/NoC-US/1.0/").normalizedClass, "public-domain");
 assert.equal(normalizeArchivalRights("dpla", "https://creativecommons.org/publicdomain/zero/1.0/").normalizedClass, "cc0");
@@ -231,7 +254,7 @@ assert.equal(dpla.candidates[0].license, "public-domain");
 const dplaCall = calls.find(url => url.includes("api.dp.la/v2/items"));
 assert.ok(dplaCall, "DPLA request captured");
 const dplaParams = new URL(dplaCall).searchParams;
-assert.equal(dplaParams.get("rights"), '"http://rightsstatements.org/vocab/NoC-US/1.0/"', "DPLA quotes rights URI");
+assert.equal(dplaParams.get("sourceResource.rights"), "http://rightsstatements.org/vocab/NoC-US/1.0/", "DPLA filters against the nested sourceResource rights field");
 assert.equal(dplaParams.get("exact_field_match"), "true", "DPLA enables exact field matching");
 assert.equal(dplaParams.get("sourceResource.type"), "image", "DPLA preserves case-sensitive sourceResource.type");
 assert.equal(dpla.candidates[0].downloadUrl, "https://example.test/dpla/map-full.jpg", "DPLA never promotes object thumbnail to asset");
@@ -271,9 +294,21 @@ assert.equal(ia.candidates[0].mediaType, "video");
 const iaCall = calls.find(url => url.includes("archive.org/advancedsearch"));
 assert.ok(iaCall, "Internet Archive request captured");
 const iaQuery = new URL(iaCall).searchParams.get("q");
-assert.match(iaQuery, /collection:\(prelinger OR fedflix\)/);
+assert.doesNotMatch(iaQuery, /collection:/, "Internet Archive does not constrain useful records to two collections");
 assert.match(iaQuery, /mediatype:\(movies\)/);
 assert.doesNotMatch(iaQuery, /licenseurl:/);
+let recordedIaSearchUrl = "";
+const recordedIa = await searchInternetArchive(recordedArchiveAdapters.internetArchive.query, {
+  limit: 2,
+  mediaType: "image",
+  requestJson: async url => {
+    if (url.includes("advancedsearch")) { recordedIaSearchUrl = url; return recordedArchiveAdapters.internetArchive.search; }
+    const id = decodeURIComponent(url.split("/metadata/")[1] || "");
+    return recordedArchiveAdapters.internetArchive.metadata[id] || {metadata: {}, files: []};
+  },
+});
+assert.equal(recordedIa.totalAvailable, recordedArchiveAdapters.internetArchive.search.response.numFound, "recorded Internet Archive numFound survives normalization");
+assert.doesNotMatch(new URL(recordedIaSearchUrl).searchParams.get("q"), /collection:/, "recorded result contract does not carry the historical collection restriction");
 await assertTyped(() => searchInternetArchive("broken query", {mediaType: "video", requestJson: async url => {
   if (url.includes("advancedsearch")) return fixture["internet-archive"].error;
   return fixture["internet-archive"].metadata;
@@ -312,6 +347,25 @@ const commonsEmpty = await searchCommonsAgency("no matching files", {limit: 1, a
 }});
 assert.equal(commonsEmpty.candidates.length, 0);
 assert.equal(commonsEmpty.diagnostics.rejectionReasons["no-search-results"], 1);
+const genericCommons = await searchCommonsAgency("Hoover Dam construction", {limit: 1, env, requestJson: async url => {
+  if (url.includes("list=search")) return {query: {searchinfo: {totalhits: 615}, search: [{title: "File:Dam construction.jpg"}]}};
+  return fixture["commons-agency"].info;
+}});
+assert.equal(genericCommons.candidates.length, 1, "generic agency queries can use item-level PD-USGov evidence");
+let commonsFallbackSearches = 0;
+const commonsFallback = await searchCommonsAgency("Hoover Dam high scalers ropes USBR", {limit: 5, env, requestJson: async url => {
+  const requestUrl = new URL(url);
+  if (requestUrl.searchParams.get("list") === "search") {
+    commonsFallbackSearches++;
+    return requestUrl.searchParams.get("srsearch").includes("hastemplate:PD-USGov-USBR")
+      ? {query: {searchinfo: {totalhits: 0}, search: []}}
+      : recordedArchiveAdapters.wikimedia.search;
+  }
+  return recordedArchiveAdapters.wikimedia.info;
+}});
+assert.equal(commonsFallbackSearches, 2, "a zero-hit bureau-specific search falls back to compact Commons subject search");
+assert.ok(commonsFallback.candidates.length > 0, "fallback candidates require explicit item-level rights metadata");
+assert.ok(commonsFallback.candidates.every(candidate => candidate.rawRights && candidate.rightsStatus === "machine-recognized"), "broad fallback does not bypass rights checks");
 
 await assertTyped(() => searchNara("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
 await assertTyped(() => searchDpla("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
