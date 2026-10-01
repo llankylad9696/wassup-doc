@@ -116,7 +116,7 @@ function share(count, total) { return total ? count / total : 0; }
 function targetProfileKey(value) { return clean(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
 
 /** S18 shared census check for legacy plans and pool-first terminal selections. */
-export function validateVisualFillPriority({allocations = [], policy = {}, alternativesByAllocation = {}, profile = {}} = {}) {
+export function validateVisualFillPriority({allocations = [], policy = {}, alternativesByAllocation = {}, profile = {}, sourcingMixBands = null} = {}) {
   const rows = [...(Array.isArray(allocations) ? allocations : [])]
     .filter(row => row?.lane === "visual-primary" || !row?.lane)
     .sort((a, b) => number(a.timelineStartSec) - number(b.timelineStartSec) || clean(a.allocationId).localeCompare(clean(b.allocationId)));
@@ -159,7 +159,11 @@ export function validateVisualFillPriority({allocations = [], policy = {}, alter
   const shares = Object.fromEntries(Object.entries(counts).map(([key, count]) => [key, share(count, total)]));
   const realShare = shares["real-footage"] + shares["reviewed-still"];
   if (realShare < number(targets.minimumRealVisualShare ?? 0.6)) warnings.push("real footage and reviewed stills are below the configured target mix");
-  if (shares["catalog-treatment"] > number(targets.maximumDesignedShare ?? 0.3)) warnings.push("catalog treatments exceed the configured target mix");
+  const designedBand = sourcingMixBands?.mapsDiagramsDocumentsAndMotionGraphics;
+  const maximumDesignedShare = Number.isFinite(Number(designedBand?.max))
+    ? Number(designedBand.max) / 100
+    : number(targets.maximumDesignedShare ?? 0.3);
+  if (shares["catalog-treatment"] > maximumDesignedShare) warnings.push("catalog treatments exceed the configured target mix");
   if (shares["generated-illustration"] > number(targets.maximumGeneratedShare ?? 0.05)) warnings.push("generated illustrations exceed the configured target mix");
   if (shares["real-footage"] < number(targets.minimumMovingFootageShare ?? 0.2)) warnings.push("moving footage is below the configured target share");
   const maximumCards = Math.floor(total * maxCardShare + 1e-9);

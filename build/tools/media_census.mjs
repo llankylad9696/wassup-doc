@@ -251,8 +251,8 @@ for(const allocation of allocations.slice().sort((a,b)=>a.timelineStartSec-b.tim
   alternativesByAllocation[allocation.allocationId]=[...reviewedMedia,...(plannedFill?[{treatmentId:plannedFill.treatmentId,outcome:"designed-selected",selectedMediaType:"designed",heavy:plannedFill.heavy===true,reviewed:true,eligible:true,contentMatchScore:plannedFill.contentMatchScore||1}]:[])];
   plannerHistory.push({treatmentId:terminal?.treatmentId||"",timelineStartSec:allocation.timelineStartSec,heavy:terminal?.heavy===true});
 }
-const visualFillPriority=validateVisualFillPriority({allocations,policy:mediaReviewPolicy,profile:{channelId:plan.channelId||plan.flowIdentity?.channelId,formatId:plan.formatId||plan.format},alternativesByAllocation});
 const sourceMixConfig=loadSourcingMixBands(ROOT);
+const visualFillPriority=validateVisualFillPriority({allocations,policy:mediaReviewPolicy,profile:{channelId:plan.channelId||plan.flowIdentity?.channelId,formatId:plan.formatId||plan.format},alternativesByAllocation,sourcingMixBands:sourceMixConfig.bands});
 const sourceMix=validateSourcingMixBands(allocations,sourceMixConfig.bands);
 sourceMix.strategyId=sourceMixConfig.strategyId;
 visualFillPriority.sourceMix=sourceMix;

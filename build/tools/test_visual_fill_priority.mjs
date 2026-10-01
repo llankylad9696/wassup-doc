@@ -137,6 +137,24 @@ assert.match(lyingRung.violations.join(" "), /conflicts with selected media\/out
 const warning = validateVisualFillPriority({allocations: rows(Array.from({length: 20}, () => ({selectedMediaType: "image"}))), policy});
 assert.equal(warning.status, "warning");
 assert(warning.warnings.some(value => /moving footage/.test(value)), "mix shortfalls warn without failing the census");
+const engineeringBands = JSON.parse(fs.readFileSync(new URL("../config/domain_strategies.json", import.meta.url), "utf8")).strategies["engineering-megaprojects"].sourcing.recommendedMixBandsPct;
+const designedAtFortyPercent = validateVisualFillPriority({
+  allocations: rows([...Array.from({length: 4}, () => ({selectedMediaType: "designed", outcome: "designed-selected"})), ...Array.from({length: 6}, () => ({selectedMediaType: "video"}))]),
+  policy,
+  sourcingMixBands: engineeringBands,
+});
+assert(!designedAtFortyPercent.warnings.some(value => /catalog treatments exceed/.test(value)), "the engineering domain band allows designed share through its fifty-percent ceiling");
+const designedAtSixtyPercent = validateVisualFillPriority({
+  allocations: rows([...Array.from({length: 6}, () => ({selectedMediaType: "designed", outcome: "designed-selected"})), ...Array.from({length: 4}, () => ({selectedMediaType: "video"}))]),
+  policy,
+  sourcingMixBands: engineeringBands,
+});
+assert(designedAtSixtyPercent.warnings.some(value => /catalog treatments exceed/.test(value)), "the designed warning follows the active domain maximum");
+const designedAtFortyPercentGeneric = validateVisualFillPriority({
+  allocations: rows([...Array.from({length: 4}, () => ({selectedMediaType: "designed", outcome: "designed-selected"})), ...Array.from({length: 6}, () => ({selectedMediaType: "video"}))]),
+  policy,
+});
+assert(designedAtFortyPercentGeneric.warnings.some(value => /catalog treatments exceed/.test(value)), "the generic thirty-percent target remains the fallback when no domain band exists");
 const pool = validateVisualFillPriority({allocations: rows([{allocationId: "pool-1", selectedMediaType: "video"}, ...Array.from({length: 19}, () => ({selectedMediaType: "image"}))]), policy});
 const legacy = validateVisualFillPriority({allocations: rows([{allocationId: "legacy-1", selectedMediaType: "video"}, ...Array.from({length: 19}, () => ({selectedMediaType: "image"}))]), policy});
 assert.deepEqual(pool.counts, legacy.counts, "pool-first S15/S16 and legacy plans use the same census rung accounting");

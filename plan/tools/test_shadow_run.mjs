@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { shadowRun } from "./shadow_run.mjs";
+import { copyProjectTree, shadowRun } from "./shadow_run.mjs";
 import { mockSourceBatch } from "../../engine/tests/fixtures/pipeline_mock_responses.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -19,6 +19,17 @@ const writeJsonAt = (root, relative, value) => {
 };
 const writeJson = (relative, value) => writeJsonAt(sourceRoot, relative, value);
 const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
+
+{
+  const copySource = path.join(tempRoot, "profile-copy-source"), copyTarget = path.join(tempRoot, "profile-copy-target");
+  fs.mkdirSync(path.join(copySource, "build/intelligence"), {recursive: true});
+  const profile = path.join(copySource, "build/intelligence/channel_profile.json");
+  fs.writeFileSync(profile, '{"domain_strategy":"engineering-megaprojects"}');
+  fs.appendFileSync(profile, Buffer.alloc(25 * 1024 * 1024 + 1, 0x20));
+  const copied = copyProjectTree(copySource, copyTarget);
+  assert.equal(copied.stateSnapshots.find(row => row.path === "build/intelligence/channel_profile.json")?.sha256, sha256(fs.readFileSync(profile)), "oversize channel profile is preserved as stable shadow input");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(copyTarget, "build/intelligence/channel_profile.json"), "utf8")).domain_strategy, "engineering-megaprojects");
+}
 
 function bindFixtureJobAndCursor(root, stage, previous) {
   writeJsonAt(root, "build/episode_cursor.json", { episode, generatedAt: `fixture-${stage}`, stage: { id: stage, status: "NOT_STARTED" }, recovery: { lastValidCompleted: previous ? { id: previous } : null } });
@@ -56,7 +67,7 @@ try {
       { name: "beat-one-shot001-history", allocationId: "beat-one-primary", scriptBeatId: "beat-one", timelineStartSec: 0, timelineEndSec: 1, visualIntent: "Show the harbour colour marker", evidenceSources: [{ id: "S1" }] },
     ],
   });
-  writeJson("build/intelligence/channel_profile.json", { channel_id: "fixture-channel", channel_name: "Fixture Channel", format_id: "documentary", audience: { language: "en-GB" } });
+  writeJson("build/intelligence/channel_profile.json", { channel_id: "fixture-channel", channel_name: "Fixture Channel", domain_strategy: "engineering-megaprojects", format_id: "documentary", audience: { language: "en-GB" } });
   writeJson(`scripts/${episode}/beats.json`, { episode, beats: [{ id: "beat-one", sectionTitle: "One | The colour", narration: "The harbour's colour shifts beside the centre marker.", visualIntent: "Harbour evidence", approxDurationSec: 1 }] });
   writeJson(`videos/${episode}/build/transcript/audio.json`, { text: "The harbour's colour shifts beside the centre marker.", language: "en-GB", segments: [{ start: 0, end: 1, text: "The harbour's colour shifts beside the centre marker." }] });
   writeJson("assets/history/_review/library_inventory.json", { schemaVersion: 1, episode, producerRunId: "fixture-library-producer", batchHash: sha256("fixture-inventory"), files: [{ id: "fixture-library-file", fileSha256: sha256("fixture-library-file"), kind: "image", role: "subject-media", rights: { license: "fixture", rightsStatus: "approved" } }] });
@@ -89,6 +100,7 @@ try {
   assert.deepEqual(report.routingChecks.map((check) => [check.afterStage, check.route, check.status]), [["S27", "fresh-final-verification", "succeeded"]]);
   assert.equal(report.stageResults.find((stage) => stage.id === "S13").assignments, 1);
   assert.ok(report.copy.reasons["large-file"] >= 1, "large repository files are excluded from the shadow copy");
+  assert.ok(report.gateStateCopies.some(row => row.path === "build/intelligence/channel_profile.json" && row.byteIdentical), "the channel profile is included in the stable shadow snapshot");
   assert.ok(report.copy.excludedDirectories >= 3, "git, dependencies and transient temp state are excluded");
   assert.ok(!fs.existsSync(path.join(report.shadowRoot, ".git")));
   assert.ok(!fs.existsSync(path.join(report.shadowRoot, "node_modules")));

@@ -55,8 +55,8 @@ import {makeRegisteredYoutubeExcerpt} from "../../build/tools/lib/registered_you
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const MAX_COPY_FILE_BYTES = 25 * 1024 * 1024;
-const LARGE_NONMEDIA_STATE_FILES = new Set(["build/episode_cursor.json", "build/gate_manifest.json", "build/runtime/engine_release_adoption.json"]);
-const ADOPTED_GATE_STATE_FILES = ["build/runtime/engine_release_adoption.json", "build/gate_manifest.json", "build/episode_cursor.json"];
+const LARGE_NONMEDIA_STATE_FILES = new Set(["build/episode_cursor.json", "build/gate_manifest.json", "build/runtime/engine_release_adoption.json", "build/intelligence/channel_profile.json"]);
+const SHADOW_STABLE_STATE_FILES = ["build/runtime/engine_release_adoption.json", "build/gate_manifest.json", "build/episode_cursor.json", "build/intelligence/channel_profile.json"];
 const OMIT_DIRS = new Set([".git", "node_modules", ".tmp", ".codex", ".supervisor-lease", "secrets"]);
 const OMIT_FILES = new Set([".env", ".env.local", "credentials.md"]);
 const TEXT_STATE_EXTENSIONS = new Set([".json", ".md", ".txt", ".csv", ".tsv", ".log", ".yaml", ".yml", ".xml", ".html", ".css", ".js", ".mjs", ".srt", ".vtt"]);
@@ -156,7 +156,9 @@ function writeJson(root, relative, value) {
 }
 
 function copyStableGateStateSnapshot(sourceRoot, destinationRoot, attempts = 4) {
-  const snapshotFiles = ADOPTED_GATE_STATE_FILES.filter(relative => fs.existsSync(path.join(sourceRoot, ...relative.split("/"))));
+  const profilePath = path.join(sourceRoot, "build", "intelligence", "channel_profile.json");
+  if (!fs.existsSync(profilePath)) throw new Error("shadow source channel profile is missing");
+  const snapshotFiles = SHADOW_STABLE_STATE_FILES.filter(relative => fs.existsSync(path.join(sourceRoot, ...relative.split("/"))));
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     const before = snapshotFiles.map(relative => {
       const source = path.join(sourceRoot, ...relative.split("/"));
@@ -187,7 +189,7 @@ function resolveFuturePath(target) {
   return path.resolve(fs.realpathSync(ancestor), ...suffix);
 }
 
-function copyProjectTree(sourceRoot, destinationRoot) {
+export function copyProjectTree(sourceRoot, destinationRoot) {
   const stats = { filesCopied: 0, bytesCopied: 0, excludedFiles: 0, excludedBytes: 0, excludedDirectories: 0, reasons: {} };
   const skip = (reason, size = 0) => {
     stats.excludedFiles += 1;
@@ -214,8 +216,8 @@ function copyProjectTree(sourceRoot, destinationRoot) {
       if (!trustedSourceModule && /(?:secret|credential|api[-_]?key|access[-_]?token|refresh[-_]?token)/i.test(lowerName)) { skip("secret-named-file", size); continue; }
       if (size > MAX_COPY_FILE_BYTES && !LARGE_NONMEDIA_STATE_FILES.has(relativeSourcePath)) { skip("large-file", size); continue; }
       if (LARGE_NONMEDIA_STATE_FILES.has(relativeSourcePath)) {
-        // These three pin-bearing files are copied together after the tree walk so
-        // a live cursor refresh cannot split the shadow across two source revisions.
+        // Large runtime pins and the channel strategy profile are copied together
+        // after the tree walk so the shadow sees one stable state/config snapshot.
         continue;
       }
       if (!TEXT_STATE_EXTENSIONS.has(path.extname(lowerName))) { skip("media-or-binary", size); continue; }
@@ -249,9 +251,9 @@ function verifyShadowGateStateCopies(shadowRoot, stateSnapshots = []) {
   return stateSnapshots.map(snapshot => {
     const relative = snapshot.path;
     const copy = path.join(shadowRoot, ...relative.split("/"));
-    if (!snapshot || !fs.existsSync(copy)) throw new Error(`shadow must preserve the adopted release and gate pins: ${relative} is missing`);
+    if (!snapshot || !fs.existsSync(copy)) throw new Error(`shadow must preserve required copied state: ${relative} is missing`);
     const shadowSha256 = sha256File(copy);
-    if (snapshot.sha256 !== shadowSha256 || snapshot.bytes !== fs.statSync(copy).size) throw new Error(`shadow gate-state copy changed bytes after its stable snapshot: ${relative}`);
+    if (snapshot.sha256 !== shadowSha256 || snapshot.bytes !== fs.statSync(copy).size) throw new Error(`shadow stable-state copy changed bytes after its snapshot: ${relative}`);
     return {path: relative, bytes: snapshot.bytes, sha256: shadowSha256, byteIdentical: true, sourceSnapshotSha256: snapshot.sha256};
   });
 }
@@ -823,7 +825,7 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
     outputSafe = true;
     report.copy = copyProjectTree(sourceRoot, shadowRoot);
     report.gateStateCopies = verifyShadowGateStateCopies(shadowRoot, report.copy.stateSnapshots);
-    report.copy.missingGateStateFiles = ADOPTED_GATE_STATE_FILES.filter(relative => !report.copy.stateSnapshots.some(row => row.path === relative));
+    report.copy.missingGateStateFiles = SHADOW_STABLE_STATE_FILES.filter(relative => !report.copy.stateSnapshots.some(row => row.path === relative));
     const requiresPoolFirstRevision = fromStage === "S09" && channel === "titanic-works";
     if (requiresPoolFirstRevision) {
       report.shadowRouteConfig = stageShadowRouteConfig(shadowRoot);
