@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,s15CandidateReviewTransmissionEligibility,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceReplenishmentContinuationEligibility,targetedSourceReviewContinuationEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat,workflowOrderClaimFailureEligibility,workflowRetryCauseForStage} from "./lib/autopilot_supervisor.mjs";
+import {gateFailureDiagnostic} from "./lib/autopilot_supervisor.mjs";
 import {reconcileCandidateOutcomeBinding} from "./lib/autopilot_supervisor.mjs";
 import {inputChangeRetriesUsed} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
@@ -398,6 +399,15 @@ assert.match(fs.readFileSync(path.join(process.cwd(), "build", "tools", "fetch_h
 assert.equal(classifyPackageFailure({status: 76}, {packageScript: "media:review:llm"}), "transmission-authorization-required", "missing media transmission authority is a distinct package failure");
 assert.equal(packageFailure({status: 76}, "media:review:llm", {packageScript: "media:review:llm"})?.transmissionAuthorizationRequired, true, "authorization-required review failure remains typed through the package boundary");
 assert.equal(statusForFailure("transmission-authorization-required"), "blocked-infrastructure", "missing transmission authority blocks infrastructure without becoming a provider cooldown or semantic miss");
+{
+  const suspected = gateFailureDiagnostic({stage:{id:"S08"},result:{gateId:"provider-scope-parser",gateExpectation:{value:"flag",source:{kind:"literal"}},observed:"option rejected secret=fixture-secret"},root:process.cwd()});
+  assert.equal(suspected.gateId,"provider-scope-parser");
+  assert.equal(suspected.classification,"false-blocker-suspect");
+  assert.equal(suspected.autoPass,false,"failure diagnostics never turn a blocked gate into a pass");
+  assert.match(suspected.observed,/\[REDACTED\]/,"observed gate errors redact persisted secrets");
+  const resolverBacked=gateFailureDiagnostic({stage:{id:"S18"},result:{gateExpectation:{value:{max:0.5},source:{kind:"resolver",path:"domain-strategy-resolver"}}},root:process.cwd()});
+  assert.equal(resolverBacked.classification,"gate-expectation-reported");
+}
 assert.match(supervisorSource, /Transmission authorization is a scoped permission boundary/, "authorization failure is handled before typed frontier exhaustion");
 assert.match(supervisorSource, /bounded S15 action-window transmission recovery/, "authorization-gated action recovery has an explicit bounded route");
 assert.match(supervisorSource, /bounded S15 action-window admissibility repair/, "native action-window schema repair has an explicit bounded route");

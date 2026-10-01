@@ -104,10 +104,20 @@ export function testScopedProviderPreflightRegression() {
   assert(unscoped.requested===false&&unscoped.providerId===null&&unscoped.acquisitionRefresh===true,
     "unscoped acquisition refresh must retain its broad mode");
   const supervisorEpisode=`EP${String((process.pid%999)+1).padStart(3,"0")}`;
-  const supervisorS08=parseProviderScope(["--qualify-gemini-live",supervisorEpisode]);
+  const projectRoot=process.cwd();
+  const projectPackage=readJson(path.join(projectRoot,"package.json"));
+  const executionMap=readJson(path.join(projectRoot,"production","EXECUTION_MAP.json"));
+  const s08=executionMap.stages?.find(stage=>stage.id==="S08");
+  const workflow=s08?.persistentSupervisor?.workflow||s08?.outerSupervisor?.workflow||[];
+  const s08Step=workflow.find(step=>step.packageScript);
+  const scriptText=projectPackage.scripts?.[s08Step?.packageScript]||"";
+  const scriptArgs=scriptText.match(/preflight_media_sources\.mjs\s+(.+)$/)?.[1]?.trim().split(/\s+/)||[];
+  const supervisorArgs=[...scriptArgs,...(s08Step?.args||[]).map(value=>String(value).replaceAll("EP###",supervisorEpisode)),supervisorEpisode];
+  assert(scriptArgs.length>0,"S08 parser contract test must read the live option list from package.json");
+  const supervisorS08=parseProviderScope(supervisorArgs);
   assert(supervisorS08.requested===false&&!supervisorS08.keysOnly&&!supervisorS08.acquisitionRefresh,
-    "S08 parser must accept the episode token appended to its exact supervisor command");
-  throws(()=>parseProviderScope(["--qualify-gemini-live",supervisorEpisode,supervisorEpisode]),
+    "S08 parser must accept the package-script and EXECUTION_MAP arguments used by the supervisor");
+  throws(()=>parseProviderScope([...supervisorArgs,supervisorEpisode]),
     "duplicate supervisor episode tokens must fail closed");
   return {cases:19};
 }

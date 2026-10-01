@@ -436,7 +436,7 @@ async function main() {
     const profilePath = path.join(ROOT, "build", "intelligence", "channel_profile.json");
     const profile = fs.existsSync(profilePath) ? readSharedJson(profilePath) : {};
     const policy = readSharedJson(path.join(ROOT, "build", "config", "media_review_policy.json"));
-    const target = Number(resolveVisualMixTargets(policy, profile).minimumMovingFootageShare ?? 0.20);
+    const target = resolveVisualMixTargets(policy, profile).minimumMovingFootageShare;
     if (receipt.batchHash === sheet.batchHash && Number.isFinite(Number(receipt.visualMixAssessment?.shares?.footage)))
       movingFootageBelowTarget = Number(receipt.visualMixAssessment.shares.footage) < target;
   } catch { /* No current receipt means S13 keeps the topic-pool review rung in front. */ }

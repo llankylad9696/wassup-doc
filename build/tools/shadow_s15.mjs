@@ -524,7 +524,7 @@ function prepareShadowOnlyLadder() {
       evidenceRows: planItem?.evidenceSources || [], sources: planItem?.evidenceSources || []});
     const proposed = planTreatment(fallbackBeat, {
       root: shadowRoot, registry, engineWideFillPriority: true, fillFallbackOnly: true, noConsecutiveSameTreatment: true,
-      noveltyRotation: true, maxConsecutiveHeavy: policy.visualFillPriority?.maxConsecutiveHeavy ?? 2,
+      noveltyRotation: true, maxConsecutiveHeavy: policy.visualFillPriority?.maxConsecutiveHeavy,
       history: treatmentHistoryBeforeAllocation([...plan.items, ...treatmentHistory], planItem),
     });
     const treatmentId = String(proposed.treatmentId || proposed.selected?.treatmentId || "");

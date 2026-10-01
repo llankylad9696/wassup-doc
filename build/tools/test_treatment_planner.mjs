@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { planTreatment, treatmentFallbackContext, treatmentHistoryBeforeAllocation } from "./lib/treatment_planner.mjs";
+import { planTreatment as planTreatmentCore, treatmentFallbackContext, treatmentHistoryBeforeAllocation } from "./lib/treatment_planner.mjs";
+
+const planTreatment = (beat, options = {}) => planTreatmentCore(beat, {adaptiveContract: {values: {}}, ...options});
 
 const registry = JSON.parse(fs.readFileSync(path.resolve("build/config/treatment_registry.json"), "utf8"));
 const enabled = registry.treatments.map(row => row.id);

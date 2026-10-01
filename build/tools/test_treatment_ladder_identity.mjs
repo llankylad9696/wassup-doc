@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {buildTreatmentLadderIdentityRows, stableTreatmentLadderIdentity, treatmentLadderGapBudget} from "./lib/treatment_ladder_identity.mjs";
+import {resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
 import {TREATMENT_LADDER_STATUS, TREATMENT_LADDER_VISUAL_CLASS} from "./lib/treatment_ladder_vocabulary.mjs";
 
 const rungs = ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
@@ -19,6 +21,8 @@ const planDoc = {episode: "EP999", items: [
 ]};
 const selectionDoc = {items: {}, assignmentState: {status: "INCOMPLETE", provisionalSelections: {reviewed: {pick: "reviewed-candidate", selectionState: "PROVISIONALLY_SELECTED"}}, candidateBatchHash: "batch"}};
 const missDoc = {items: {generated: {status: "verified-miss", generationEligibility: "illustrative-generatable"}}};
+const mediaPolicy = JSON.parse(fs.readFileSync(new URL("../config/media_review_policy.json", import.meta.url), "utf8"));
+const channelProfile = JSON.parse(fs.readFileSync(new URL("../intelligence/channel_profile.json", import.meta.url), "utf8"));
 const args = {
   candidateDoc,
   planDoc,
@@ -29,6 +33,7 @@ const args = {
   ]]),
   enabledTreatments: ["designed-scene", "still-motion"],
   rungs,
+  movingFootageTarget: resolveVisualMixTargets(mediaPolicy, channelProfile).minimumMovingFootageShare,
 };
 
 const first = buildTreatmentLadderIdentityRows(args);

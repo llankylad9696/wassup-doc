@@ -137,6 +137,12 @@ try {
   const written = writeCreativeContract(lockRoot);
   assert.equal(written.version, 4);
   assert.equal(Object.hasOwn(written.adaptiveContract.policyHashes, "build/config/domain_strategies.json"), false, "new creative locks omit the whole domain file hash");
+  const sourcingOnlyChange = structuredClone(originalStrategies);
+  const sourcingBand = sourcingOnlyChange.strategies["engineering-megaprojects"].sourcing.recommendedMixBandsPct.mapsDiagramsDocumentsAndMotionGraphics;
+  sourcingBand.max = Number(sourcingBand.max) + 1;
+  fs.writeFileSync(strategiesFile, `${JSON.stringify(sourcingOnlyChange, null, 2)}\n`);
+  assert.equal(loadCreativeContract(lockRoot).creativeIdentitySha256, written.creativeIdentitySha256,
+    "a sourcing-only domain band update cannot invalidate the script creative lock");
   const legacy = structuredClone(written);
   legacy.version = 3;
   delete legacy.creativeIdentitySha256;
@@ -152,8 +158,10 @@ try {
   const updatedStrategies = structuredClone(originalStrategies);
   const engineering = updatedStrategies.strategies["engineering-megaprojects"];
   engineering.sourcing.sourceLadder.push("fixture-source-policy");
-  engineering.adaptiveContract.sections.body.sourceClassMix.archival = 0.2; // the documentary style profile outranks this value; it must still not break the lock
+  engineering.adaptiveContract.sections.body.sourceClassMix.archival = Number(engineering.adaptiveContract.sections.body.sourceClassMix.archival) + 0.01; // the documentary style profile outranks this perturbation
   engineering.adaptiveContract.sections.body.variety.families.map.minSpacingSec = 44;
+  const updatedSourcingBand = engineering.sourcing.recommendedMixBandsPct.mapsDiagramsDocumentsAndMotionGraphics;
+  updatedSourcingBand.max = Number(updatedSourcingBand.max) + 1;
   fs.writeFileSync(strategiesFile, `${JSON.stringify(updatedStrategies, null, 2)}\n`);
   const migrated = loadCreativeContract(lockRoot);
   assert.equal(migrated.contractSha256, legacy.contractSha256, "legacy locks validate in place without being rewritten");

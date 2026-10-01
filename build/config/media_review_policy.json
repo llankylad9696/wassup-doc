@@ -26,23 +26,20 @@
       "minimumRealVisualShare": 0.6,
       "minimumMovingFootageShare": 0.2,
       "maximumDesignedShare": 0.3,
-      "maximumGeneratedShare": 0.05,
-      "maxEvidenceCardShare": 0.05
+      "maximumGeneratedShare": 0.05
     },
     "byFormat": {
       "documentary": {
         "minimumRealVisualShare": 0.6,
         "minimumMovingFootageShare": 0.2,
         "maximumDesignedShare": 0.3,
-        "maximumGeneratedShare": 0.05,
-        "maxEvidenceCardShare": 0.05
+        "maximumGeneratedShare": 0.05
       },
       "evidence-led-long-form-engineering-documentary-explainers": {
         "minimumRealVisualShare": 0.6,
         "minimumMovingFootageShare": 0.2,
         "maximumDesignedShare": 0.3,
-        "maximumGeneratedShare": 0.05,
-        "maxEvidenceCardShare": 0.05
+        "maximumGeneratedShare": 0.05
       }
     },
     "byChannel": {
@@ -50,8 +47,7 @@
         "minimumRealVisualShare": 0.6,
         "minimumMovingFootageShare": 0.2,
         "maximumDesignedShare": 0.3,
-        "maximumGeneratedShare": 0.05,
-        "maxEvidenceCardShare": 0.05
+        "maximumGeneratedShare": 0.05
       }
     }
   },

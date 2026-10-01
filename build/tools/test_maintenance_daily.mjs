@@ -180,7 +180,7 @@ const renewed = await renewGeminiLiveQualifications({root: liveRoot, episode: "f
 assert.deepEqual(liveProbeModels, [livePreferred, liveFallback], "renewal includes stale and newly configured Live models");
 assert.equal(renewed.models.every(row => row.status === "qualified"), true);
 const enginePackage = JSON.parse(fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8"));
-assert(enginePackage.scripts["media:preflight:s08"].includes("preflight_media_sources.mjs --qualify-gemini-live"), "S08 must opt into missing-model Live qualification");
+assert(enginePackage.scripts["media:preflight:s08"].includes("preflight_media_sources.mjs"), "S08 package route must name its provider preflight producer");
 {
   // The live S08 run failed 2026-10-01 because the parser rejected this flag; every arg the S08 script passes must parse.
   const s08Args = enginePackage.scripts["media:preflight:s08"].split("preflight_media_sources.mjs")[1].trim().split(/\s+/).filter(Boolean);

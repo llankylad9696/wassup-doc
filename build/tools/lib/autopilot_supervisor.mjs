@@ -50,6 +50,7 @@ import {
 import {isPreDispatchReviewGap} from "./llm_limits.mjs";
 import {beatVisualRole} from "./review.mjs";
 import {buildArchivalWideningRows, entityNames, loadScriptBeatIndex, reviewRequirementsForBeat} from "./media_role_policy.mjs";
+import {redactPersistedSecrets, redactSecretText} from "./secret_redaction.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -2252,6 +2253,25 @@ function atomicText(file,value) { fs.mkdirSync(path.dirname(file),{recursive:tru
 // failures record an exit/error but no provider-specific authority, so they fail closed.
 const PROCESS_CRASH_SIGNALS = new Set(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV"]);
 const PROCESS_CRASH_CODES = new Set([132, 134, 135, 136, 139, 3221225477, 3221225501, 3221225725, 3221226505, -1073741819, -1073741795, -1073741571, -1073740791]);
+const RESOLVED_EXPECTATION_SOURCE_KINDS = new Set(["resolver", "config", "execution-map", "package-json", "adaptive-contract"]);
+
+export function gateFailureDiagnostic({stage, result, root=process.cwd()}={}) {
+  const reported = result?.gateExpectation && typeof result.gateExpectation === "object" ? result.gateExpectation : null;
+  const source = reported?.source && typeof reported.source === "object"
+    ? redactPersistedSecrets(reported.source, {root})
+    : {kind:"unreported", path:null};
+  const expectedValue = reported && Object.hasOwn(reported, "value") ? redactPersistedSecrets(reported.value, {root}) : null;
+  const encodedExpected = JSON.stringify(expectedValue);
+  return {
+    gateId: String(result?.gateId || result?.workflowStep || stage?.id || "unknown-gate").slice(0, 160),
+    expected: {value: encodedExpected?.length > 1000 ? "[TRUNCATED]" : expectedValue, source},
+    observed: redactSecretText(result?.observed ?? result?.error ?? result?.message ?? "gate failed without an observed value", {root}).slice(0, 2000),
+    classification: RESOLVED_EXPECTATION_SOURCE_KINDS.has(source.kind)
+      ? "gate-expectation-reported" : "false-blocker-suspect",
+    autoPass: false,
+  };
+}
+
 export function classifyPackageFailure(result, step) {
   if (result?.status === 0 || result?.ok === true) return null;
   if (result?.status === null && result?.error) return "engine-not-ready";
@@ -6884,7 +6904,17 @@ export class AutopilotSupervisor {
       let stepOutcome = null;
       // Every early failure return records its real error on the work order (a routing/input error used to
       // surface only as "workflow step exited before durable completion", hiding the S06 job-path defect).
-      const stepFail = outcome => { if (outcome && !outcome.ok && outcome.status !== "deferred-rate-limit" && !stepOutcome) stepOutcome = outcome; return outcome; };
+      const stepFail = outcome => {
+        if (!outcome || outcome.ok || outcome.status === "deferred-rate-limit") return outcome;
+        const diagnosticOutcome = {
+          ...outcome,
+          gateId: outcome.gateId || step.id || step.packageScript || workflowStage,
+          workflowStep: step.id || null,
+          gateExpectation: outcome.gateExpectation || {value:null, source:{kind:"unreported", path:step.packageScript || step.kind || null}},
+        };
+        if (!stepOutcome) stepOutcome = diagnosticOutcome;
+        return diagnosticOutcome;
+      };
       try {
       this.heartbeat(dir);
       let args, stepEnv;
@@ -9807,11 +9837,12 @@ export class AutopilotSupervisor {
         result = {...result, ok: false, classification: "episode-repairable", error: `${before.id} ${detail}; canonical recovery remains ${after?.state || "unknown"}: ${after?.reason || "stage evidence did not validate"}`};
       }
       if (!result?.ok) {
+        const gateDiagnostic = gateFailureDiagnostic({stage: before, result, root: this.root});
         const classification = result.classification || "nonretryable";
         let resolvedFailure;
         try { resolvedFailure = resolveFailureClassification(classification, loadFailurePolicy(this.root)); }
         catch (error) {
-          this.persist(dir, job, {status: "blocked-unknown-failure-classification", failure: {classification, stage: before.id, message: result.error || error.message, recordedAt: this.timestamp()}});
+          this.persist(dir, job, {status: "blocked-unknown-failure-classification", failure: {classification, stage: before.id, message: result.error || error.message, gateDiagnostic, recordedAt: this.timestamp()}});
           this.releaseLease(dir, "unknown-failure-classification");
           return {status: "blocked-unknown-failure-classification", stage: before.id, classification};
         }
@@ -9837,7 +9868,7 @@ export class AutopilotSupervisor {
             authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead}),
             attempts = job.state?.providerPreflightRetryAttempts || {};
           if (!recovery || recovery.kind !== "refresh-prerequisite-before-retry") {
-            this.persist(dir, job, {status: "failed-nonretryable", failure: {classification, stage: before.id, message: result.error || "stale preflight recovery policy is missing", recordedAt: this.timestamp()}});
+            this.persist(dir, job, {status: "failed-nonretryable", failure: {classification, stage: before.id, message: result.error || "stale preflight recovery policy is missing", gateDiagnostic, recordedAt: this.timestamp()}});
             this.releaseLease(dir, "provider-preflight-refresh-evidence-invalid");
             return {status: "failed-nonretryable", stage: before.id, reason: "stale preflight recovery policy is missing or malformed"};
           }
@@ -9846,6 +9877,7 @@ export class AutopilotSupervisor {
               classification,
               stage: before.id,
               message: result.error || "media provider preflight is stale",
+              gateDiagnostic,
               preflightFingerprint: fingerprint,
               preflightBindings: bindings,
               recordedAt: requestedAt,
@@ -9927,6 +9959,7 @@ export class AutopilotSupervisor {
             classification,
             stage: before.id,
             message: result.error,
+            gateDiagnostic,
             provider: result.provider || null,
             deferClass: result.deferClass || null,
             recordedAt: this.timestamp(),

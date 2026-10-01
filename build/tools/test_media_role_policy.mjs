@@ -207,11 +207,13 @@ assert.match(photoCardHtml, /photo-card_still/);
 assert.match(photoCardHtml, /object-fit:cover/);
 assert.match(photoCardHtml, /photo-tint/);
 
-const target = resolveVisualMixTargets({visualMixTargets: {defaults: {minimumRealVisualShare: 0.6}, byFormat: {documentary: {maximumDesignedShare: 0.3}}, byChannel: {"titanic-works": {maximumGeneratedShare: 0.05}}}}, {format: "Documentary", channel_id: "titanic-works"});
+const mediaPolicy = JSON.parse(fs.readFileSync(new URL("../config/media_review_policy.json", import.meta.url), "utf8"));
+const target = resolveVisualMixTargets(mediaPolicy, {format: "Documentary", channel_id: "titanic-works"});
 const assessment = assessVisualMix([{visualClass: "footage"}, {visualClass: "designed"}, {visualClass: "held"}], target);
 assert.equal(assessment.status, "warning");
 assert.equal(assessment.dominantCause, "storyboard design treatments, including cards with a reviewed still");
-assert.equal(assessment.targets.minimumRealVisualShare, 0.6);
+assert.equal(assessment.targets.minimumRealVisualShare, target.minimumRealVisualShare);
+assert.equal(assessment.targets.provenance.minimumRealVisualShare.source, "build/config/media_review_policy.json");
 const photoBackedMix = assessVisualMix([{visualClass: "photo-backed-design"}, {visualClass: "footage"}, {visualClass: "held"}], target);
 assert.equal(photoBackedMix.counts.stillMotion, 1, "photo-backed cards count toward the real still share");
 assert.equal(photoBackedMix.shares.designed, 1 / 3, "photo-backed designs still count as a designed treatment against the design cap");

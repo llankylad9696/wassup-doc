@@ -368,7 +368,7 @@ if (!fs.existsSync(TREATMENT_LADDER)) {
       enabledTreatments,
       rungs: requiredRungs,
       verifiedSelectionProofs: selectionProofByName,
-      movingFootageTarget: Number(resolveVisualMixTargets(ladderPolicy, profile).minimumMovingFootageShare ?? 0.20),
+      movingFootageTarget: resolveVisualMixTargets(ladderPolicy, profile).minimumMovingFootageShare,
     });
     for (const issue of sharedIdentity.errors) errors.push(`treatment ladder identity: ${issue}`);
     const expectedByAllocation = new Map(sharedIdentity.outcomes.map(row => [row.allocationId, row]));

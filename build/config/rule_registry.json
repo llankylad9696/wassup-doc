@@ -10,6 +10,7 @@
     "build/tools/CLAUDE.md",
     "docs/ADAPTIVE_CONTRACT.md",
     "docs/ARCHIVE_API_NOTES.md",
+    "docs/CHECK_EXPECTATION_INVENTORY.md",
     "docs/CHANNELS.md",
     "docs/CHANNEL_LAUNCH_PLAYBOOK.md",
     "docs/CONTROL_PACKET_RUNTIME.md",
@@ -2954,6 +2955,34 @@
           "kind": "test",
           "file": "build/tools/test_clip_use_decision.mjs",
           "symbol": "source audio is stripped"
+        }
+      ],
+      "status": "enforced"
+    },
+    {
+      "id": "checks-use-resolved-blueprint-expectations",
+      "statement": "HARD RULE: checks derive expectations from the blueprint's resolver; no duplicated expectations. Validators and tests read resolved values with provenance, and hashes bind only the fields they govern.",
+      "source": "W199 work order (user, 2026-10-01): \"Rule registry HARD RULE (checks derive expectations from the blueprint's resolver; no duplicated expectations)\".",
+      "enforcement": [
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/media_role_policy.mjs",
+          "symbol": "resolveVisualMixTargets"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/visual_fill_priority.mjs",
+          "symbol": "validateVisualFillPriority"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_expectation_provenance.mjs",
+          "symbol": "duplicated config expectations and broad lock hashes fail static checks"
+        },
+        {
+          "kind": "test",
+          "file": "engine/tests/test_pipeline_e2e_fixture.mjs",
+          "symbol": "real S08-S30 producer-consumer chain follows EXECUTION_MAP"
         }
       ],
       "status": "enforced"

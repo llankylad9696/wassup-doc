@@ -4,6 +4,7 @@ import { auditTreatmentCandidate, leastRecentlyUsedFamily, treatmentFamily } fro
 import { resolveCurrentAdaptiveContractIfLocked } from "./creative_director.mjs";
 import { normalizeSectionName } from "./section_boundaries.mjs";
 import { sceneVarietyScore } from "./scene_router.mjs";
+import {loadVisualFillPolicy} from "./visual_fill_priority.mjs";
 
 const text = value => String(value ?? "").trim();
 const lower = value => text(value).toLowerCase();
@@ -373,10 +374,11 @@ function pacingFor(strategy, look, adaptiveContract = null, beat = {}, options =
   const derived = Number.isFinite(maxAsl) && maxAsl > 0 ? Math.max(2, Math.ceil(maxAsl)) : 3;
   const section = normalizeSectionName(beat.sectionName || beat.section) || "body";
   const adaptive = adaptiveContract?.values?.sections?.[section]?.variety;
-  const maxConsecutiveHeavy = Number(options.maxConsecutiveHeavy ?? config.pacing.maxConsecutiveHeavy ?? strategy?.pacing?.maxConsecutiveHeavy ?? 2);
+  const maxConsecutiveHeavy = Number(options.maxConsecutiveHeavy ?? config.pacing.maxConsecutiveHeavy ?? strategy?.pacing?.maxConsecutiveHeavy ?? loadVisualFillPolicy().visualFillPriority.maxConsecutiveHeavy);
   const maxHeavyPerMinute = Number(adaptive?.heavyTreatmentsPerMinute ?? config.pacing.maxHeavyPerMinute ?? config.pacing.heavyPerMinute ?? strategy?.pacing?.maxHeavyPerMinute ?? derived);
   return {
-    maxConsecutiveHeavy: Number.isInteger(maxConsecutiveHeavy) && maxConsecutiveHeavy > 0 ? maxConsecutiveHeavy : 2,
+    maxConsecutiveHeavy: Number.isInteger(maxConsecutiveHeavy) && maxConsecutiveHeavy > 0
+      ? maxConsecutiveHeavy : Number(loadVisualFillPolicy().visualFillPriority.maxConsecutiveHeavy),
     maxHeavyPerMinute: Number.isFinite(maxHeavyPerMinute) && maxHeavyPerMinute > 0 ? maxHeavyPerMinute : derived,
   };
 }

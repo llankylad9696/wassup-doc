@@ -184,7 +184,7 @@ async function applyPlannedTreatment(media, item, allocation, manifestEntry) {
     fillFallbackOnly: true,
     noConsecutiveSameTreatment: true,
     noveltyRotation: true,
-    maxConsecutiveHeavy: mediaReviewPolicy.visualFillPriority?.maxConsecutiveHeavy ?? 2,
+    maxConsecutiveHeavy: mediaReviewPolicy.visualFillPriority?.maxConsecutiveHeavy,
     history: plannerHistory.map(row => ({
       treatmentId: row.media?.treatmentId,
       timelineStartSec: row.timelineStartSec,

@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import {TREATMENT_LADDER_VISUAL_CLASS} from "./treatment_ladder_vocabulary.mjs";
+import {resolveDomainStrategy} from "./domain_strategy.mjs";
+import {resolveVisualMixTargets} from "./media_role_policy.mjs";
 
 const clean = value => String(value ?? "").trim();
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -53,17 +55,14 @@ export function loadVisualFillPolicy(root = process.cwd()) {
   return policy;
 }
 
-export function loadSourcingMixBands(root=process.cwd()) {
-  try {
-    const config=JSON.parse(fs.readFileSync(path.join(root,"build/config/domain_strategies.json"),"utf8"));
-    const profile=JSON.parse(fs.readFileSync(path.join(root,"build/intelligence/channel_profile.json"),"utf8"));
-    const requested=String(profile.domain_strategy||profile.niche_id||config.defaultStrategy||"generic").trim().toLowerCase();
-    const strategy=config.strategies?.[config.aliases?.[requested]||requested];
-    return {strategyId:strategy?.id||requested,bands:strategy?.sourcing?.recommendedMixBandsPct||null};
-  } catch { return {strategyId:null,bands:null}; }
+export function loadSourcingMixBands(root=process.cwd(), options={}) {
+  const strategy = resolveDomainStrategy(root, options);
+  const bands = strategy.sourcing?.recommendedMixBandsPct ?? null;
+  if (bands !== null && (typeof bands !== "object" || Array.isArray(bands))) throw new Error(`domain_strategy: ${strategy.id} has malformed sourcing mix bands`);
+  return {strategyId:strategy.id,bands,provenance:{source:"domain-strategy-resolver",selectedBy:strategy.source,...strategy.provenance}};
 }
 
-export function validateSourcingMixBands(allocations=[],bands=null) {
+export function validateSourcingMixBands(allocations=[],bands=null,{strategyId=null,provenance=null}={}) {
   const names=["creditedRealSubjectFootage","archivalActualSubjectAndEra","mapsDiagramsDocumentsAndMotionGraphics","genericStockContext","aiImagery"];
   const seconds=Object.fromEntries(names.map(name=>[name,0]));let total=0,unclassified=0;
   for(const row of allocations||[]){
@@ -89,10 +88,12 @@ export function validateSourcingMixBands(allocations=[],bands=null) {
     }
   }
   if(unclassified>0)warnings.push(`${unclassified.toFixed(1)}s of visual runtime has no source-mix classification`);
-  return {strategyId:null,totalSeconds:total,seconds,shares,bands,warnings,status:warnings.length?"warning":"within-targets"};
+  return {strategyId,totalSeconds:total,seconds,shares,bands,provenance,warnings,status:warnings.length?"warning":"within-targets"};
 }
 
-export function chooseVisualFill(candidates = [], {history = [], maxConsecutiveHeavy = 2} = {}) {
+export function chooseVisualFill(candidates = [], {history = [], maxConsecutiveHeavy = null} = {}) {
+  const resolvedMaxHeavy = Number(maxConsecutiveHeavy ?? loadVisualFillPolicy().visualFillPriority.maxConsecutiveHeavy);
+  if (!Number.isInteger(resolvedMaxHeavy) || resolvedMaxHeavy < 1) throw new Error("visual fill requires the resolved maxConsecutiveHeavy policy");
   const eligible = (Array.isArray(candidates) ? candidates : []).filter(row => row && row.eligible !== false && !isAtmosphereLayer(row.treatmentId));
   const ranked = eligible.map((row, index) => ({row, index, fill: classifyVisualFill(row)}))
     .sort((a, b) => FILL_RANK.get(a.fill) - FILL_RANK.get(b.fill) ||
@@ -102,7 +103,7 @@ export function chooseVisualFill(candidates = [], {history = [], maxConsecutiveH
   const lastTreatment = repeatableTreatmentId(prior.at(-1)?.treatmentId || prior.at(-1)?.selected?.treatmentId);
   const consecutiveHeavy = prior.slice().reverse().findIndex(row => row?.heavy !== true && !row?.selected?.heavy);
   const heavyRun = consecutiveHeavy < 0 ? prior.length : consecutiveHeavy;
-  const maxHeavy = Math.max(1, Math.floor(number(maxConsecutiveHeavy) || 2));
+  const maxHeavy = resolvedMaxHeavy;
   const allowed = ranked.filter(({row}) => {
     const id = repeatableTreatmentId(row.treatmentId);
     if (id && id === lastTreatment) return false;
@@ -113,18 +114,15 @@ export function chooseVisualFill(candidates = [], {history = [], maxConsecutiveH
 }
 
 function share(count, total) { return total ? count / total : 0; }
-function targetProfileKey(value) { return clean(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); }
-
 /** S18 shared census check for legacy plans and pool-first terminal selections. */
 export function validateVisualFillPriority({allocations = [], policy = {}, alternativesByAllocation = {}, profile = {}, sourcingMixBands = null} = {}) {
   const rows = [...(Array.isArray(allocations) ? allocations : [])]
     .filter(row => row?.lane === "visual-primary" || !row?.lane)
     .sort((a, b) => number(a.timelineStartSec) - number(b.timelineStartSec) || clean(a.allocationId).localeCompare(clean(b.allocationId)));
-  const formatKey = targetProfileKey(profile.formatId || profile.format || profile.domain_strategy || profile.niche_id);
-  const channelKey = targetProfileKey(profile.channel_id || profile.channelId || profile.channel);
-  const targets = {...(policy.visualMixTargets?.defaults || {}), ...(policy.visualMixTargets?.byFormat?.[formatKey] || {}), ...(policy.visualMixTargets?.byChannel?.[channelKey] || {})};
-  const maxCardShare = number(policy.visualFillPriority?.maxEvidenceCardShare ?? targets.maxEvidenceCardShare ?? 0.05);
-  const maxConsecutiveHeavy = Math.max(1, Math.floor(number(policy.visualFillPriority?.maxConsecutiveHeavy ?? 2)));
+  const targets = resolveVisualMixTargets(policy, profile);
+  const maxCardShare = targets.maxEvidenceCardShare;
+  const maxConsecutiveHeavy = number(policy.visualFillPriority?.maxConsecutiveHeavy);
+  if (!Number.isFinite(maxConsecutiveHeavy) || maxConsecutiveHeavy < 1) throw new Error("resolved media review policy is missing maxConsecutiveHeavy");
   const counts = {"real-footage": 0, "reviewed-still": 0, "catalog-treatment": 0, "generated-illustration": 0, "evidence-card": 0};
   const violations = [];
   const warnings = [];
@@ -158,15 +156,19 @@ export function validateVisualFillPriority({allocations = [], policy = {}, alter
   const total = rows.length;
   const shares = Object.fromEntries(Object.entries(counts).map(([key, count]) => [key, share(count, total)]));
   const realShare = shares["real-footage"] + shares["reviewed-still"];
-  if (realShare < number(targets.minimumRealVisualShare ?? 0.6)) warnings.push("real footage and reviewed stills are below the configured target mix");
-  const designedBand = sourcingMixBands?.mapsDiagramsDocumentsAndMotionGraphics;
+  if (realShare < targets.minimumRealVisualShare) warnings.push("real footage and reviewed stills are below the configured target mix");
+  const sourcingContract = sourcingMixBands || loadSourcingMixBands();
+  if (!Object.hasOwn(sourcingContract, "strategyId") || !sourcingContract.provenance?.source)
+    throw new Error("S18 visual validator requires the resolved domain sourcing contract with provenance");
+  const designedBand = sourcingContract.bands?.mapsDiagramsDocumentsAndMotionGraphics;
   const maximumDesignedShare = Number.isFinite(Number(designedBand?.max))
     ? Number(designedBand.max) / 100
-    : number(targets.maximumDesignedShare ?? 0.3);
+    : targets.maximumDesignedShare;
   if (shares["catalog-treatment"] > maximumDesignedShare) warnings.push("catalog treatments exceed the configured target mix");
-  if (shares["generated-illustration"] > number(targets.maximumGeneratedShare ?? 0.05)) warnings.push("generated illustrations exceed the configured target mix");
-  if (shares["real-footage"] < number(targets.minimumMovingFootageShare ?? 0.2)) warnings.push("moving footage is below the configured target share");
+  if (shares["generated-illustration"] > targets.maximumGeneratedShare) warnings.push("generated illustrations exceed the configured target mix");
+  if (shares["real-footage"] < targets.minimumMovingFootageShare) warnings.push("moving footage is below the configured target share");
   const maximumCards = Math.floor(total * maxCardShare + 1e-9);
   if (counts["evidence-card"] > maximumCards) violations.push(`plain evidence cards ${counts["evidence-card"]} exceed episode cap ${maximumCards}/${total} (${maxCardShare})`);
-  return {status: violations.length ? "blocked" : warnings.length ? "warning" : "within-targets", counts, shares, maximumCards, violations, warnings};
+  return {status: violations.length ? "blocked" : warnings.length ? "warning" : "within-targets", counts, shares, maximumCards, targets, targetProvenance:targets.provenance,
+    sourcingBandProvenance:sourcingContract.provenance||null, violations, warnings};
 }

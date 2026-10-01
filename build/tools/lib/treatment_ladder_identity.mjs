@@ -60,10 +60,11 @@ export function buildTreatmentLadderIdentityRows({
   enabledTreatments = [],
   rungs = ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"],
   verifiedSelectionProofs = null,
-  movingFootageTarget = 0.20,
+  movingFootageTarget,
 } = {}) {
   if (!candidateDoc || !planDoc || !Array.isArray(planDoc.items) || !selectionDoc || !Array.isArray(rungs))
     throw new Error("treatment ladder identity requires current candidates, plan, selections, and configured rungs");
+  if (!Number.isFinite(Number(movingFootageTarget))) throw new Error("treatment ladder identity requires the resolved moving-footage target");
 
   const enabled = new Set((enabledTreatments instanceof Set ? [...enabledTreatments] : enabledTreatments).map(text));
   const candidateRows = new Map();

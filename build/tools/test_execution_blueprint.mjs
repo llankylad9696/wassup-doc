@@ -9,6 +9,9 @@ import { pathToFileURL } from "node:url";
 const root = resolve(import.meta.dirname, "../..");
 const read = (rel) => readFileSync(resolve(root, rel), "utf8");
 const fail = [];
+const expectationTest = spawnSync(process.execPath, [resolve(root, "build/tools/test_expectation_provenance.mjs")], {cwd: root, encoding: "utf8", windowsHide: true});
+if (expectationTest.status !== 0) fail.push(`expectation provenance static checks failed: ${expectationTest.stderr || expectationTest.stdout || expectationTest.error?.message || "unknown error"}`);
+else if (expectationTest.stdout) process.stdout.write(expectationTest.stdout);
 const mapText = read("production/EXECUTION_MAP.json");
 const map = JSON.parse(mapText);
 const expectedPhases = [
@@ -24,7 +27,7 @@ if (JSON.stringify((map.phases || []).map(phase => [phase.id, phase.steps])) !==
 const flattenedPhaseSteps = (map.phases || []).flatMap(phase => phase.steps || []);
 if (flattenedPhaseSteps.length !== map.stages.length || new Set(flattenedPhaseSteps).size !== flattenedPhaseSteps.length || map.stages.some(stage => !flattenedPhaseSteps.includes(stage.id))) fail.push("phases must cover every S01-S30 step exactly once");
 for (const stage of map.stages || []) {
-  const workflow = stage.persistentSupervisor?.workflow || stage.outerSupervisor?.workflow || [];
+  const workflow = [...(stage.persistentSupervisor?.workflow || []), ...(stage.outerSupervisor?.workflow || [])];
   if (workflow.some(step => typeof step.id !== "string" || !step.id)) fail.push(`${stage.id} workflow step identities must remain explicitly declared`);
 }
 const audioConcurrency = map.phaseConcurrency?.afterVideo1;
@@ -159,15 +162,14 @@ for (const stage of map.stages || []) {
       );
     }
   }
-  if (stage.outerSupervisor) {
-    if (stage.outerSupervisor.classification !== "agent-owned-outer-supervisor-stage") fail.push(`${stage.id}: outerSupervisor classification missing or unsafe`);
-    if (!Array.isArray(stage.outerSupervisor.workflow) || !stage.outerSupervisor.workflow.length) fail.push(`${stage.id}: outerSupervisor workflow missing`);
-    for (const step of stage.outerSupervisor.workflow || []) {
-      if (!step.id || !step.kind) fail.push(`${stage.id}: outerSupervisor workflow step lacks id/kind`);
-      if (step.packageScript && !pkg.scripts?.[step.packageScript]) fail.push(`${stage.id}: outerSupervisor workflow names missing package route ${step.packageScript}`);
-      if (step.packageScript && !Array.isArray(step.args)) fail.push(`${stage.id}: ${step.id} package route lacks structured args[]`);
-      if (/^author/.test(step.kind) && (!step.owner || !step.artifact)) fail.push(`${stage.id}: ${step.id} authored artifact lacks explicit owner/artifact`);
-    }
+  if (stage.outerSupervisor && stage.outerSupervisor.classification !== "agent-owned-outer-supervisor-stage") fail.push(`${stage.id}: outerSupervisor classification missing or unsafe`);
+  if (stage.outerSupervisor && (!Array.isArray(stage.outerSupervisor.workflow) || !stage.outerSupervisor.workflow.length)) fail.push(`${stage.id}: outerSupervisor workflow missing`);
+  const workflow = [...(stage.persistentSupervisor?.workflow || []), ...(stage.outerSupervisor?.workflow || [])];
+  for (const step of workflow) {
+    if (!step.id || !step.kind) fail.push(`${stage.id}: workflow step lacks id/kind`);
+    if (step.packageScript && !pkg.scripts?.[step.packageScript]) fail.push(`${stage.id}: workflow names missing package route ${step.packageScript}`);
+    if (step.packageScript && !Array.isArray(step.args)) fail.push(`${stage.id}: ${step.id} package route lacks structured args[]`);
+    if ((stage.outerSupervisor?.workflow || []).includes(step) && /^author/.test(step.kind) && (!step.owner || !step.artifact)) fail.push(`${stage.id}: ${step.id} authored artifact lacks explicit owner/artifact`);
   }
 }
 const s06 = map.stages.find(stage => stage.id === "S06");

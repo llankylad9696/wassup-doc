@@ -165,7 +165,7 @@ if (!missesDoc) {
   missesDoc = { schemaVersion: 1, batchHash: candidatesDoc.batchHash, reviewerRole: "independent-media-critic", items: {} };
 }
 const profileForLadder = read(path.join(ROOT, "build", "intelligence", "channel_profile.json"), {});
-const movingFootageTarget = Number(resolveVisualMixTargets(mediaReviewPolicy, profileForLadder).minimumMovingFootageShare ?? 0.20);
+const movingFootageTarget = resolveVisualMixTargets(mediaReviewPolicy, profileForLadder).minimumMovingFootageShare;
 const configuredRungs = Array.isArray(mediaReviewPolicy.treatmentLadder)
   ? mediaReviewPolicy.treatmentLadder
   : ["bounded-widening", "narrative-broll", "still-motion", "designed-registry", "generated-illustrative-last"];
@@ -252,7 +252,7 @@ for (const gap of [...reviewQualityGaps].sort((a, b) => {
     claimText: authored.claimText || record?.claimText});
   const plannedTreatment = planTreatment(plannerBeat, {
     root: ROOT, registry: treatmentRegistry, engineWideFillPriority: true, fillFallbackOnly: true, noConsecutiveSameTreatment: true,
-    noveltyRotation: true, maxConsecutiveHeavy: mediaReviewPolicy.visualFillPriority?.maxConsecutiveHeavy ?? 2,
+    noveltyRotation: true, maxConsecutiveHeavy: mediaReviewPolicy.visualFillPriority?.maxConsecutiveHeavy,
     history: treatmentHistoryBeforeAllocation(plan.items, authored),
   });
   if (plannedTreatment.selected && !["evidence-card", "still-motion", "video", "designed-scene"].includes(plannedTreatment.treatmentId)) {
@@ -667,7 +667,7 @@ if (stillUnresolved.length) {
     scriptBeatById,
     enabledTreatments: (registry.treatments || []).filter(row => row?.enabledByDefault === true).map(row => row.id),
     rungs: ladder,
-    movingFootageTarget: Number(resolveVisualMixTargets(policy, profile).minimumMovingFootageShare ?? 0.20),
+    movingFootageTarget: resolveVisualMixTargets(policy, profile).minimumMovingFootageShare,
   });
   if (derived.errors.length) throw new Error(`current S15 ladder identity is incomplete: ${derived.errors.join("; ")}`);
   const visualMixAssessment = assessVisualMix(derived.outcomes, resolveVisualMixTargets(policy, profile));

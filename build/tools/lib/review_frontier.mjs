@@ -82,19 +82,17 @@ import { MAX_ASSET_REUSE } from "./review.mjs";
 // Owned by build/config/media_review_policy.json so every review-cost input sits in one policy file
 // rather than as literals spread through reviewer code. Env vars still override for diagnosis.
 const POLICY = (() => {
-  const fallback = {initialReviewBudgetPerBeat: 3, maxExpansionRounds: 3, maxReviewedPerBeat: 6, maxNewJudgmentsPerRun: 12};
+  const keys = ["initialReviewBudgetPerBeat", "maxExpansionRounds", "maxReviewedPerBeat", "maxNewJudgmentsPerRun"];
   try {
     const file = fileURLToPath(new URL("../../config/media_review_policy.json", import.meta.url));
     const loaded = JSON.parse(fs.readFileSync(file, "utf8"));
-    // Fail closed on a malformed value rather than silently reverting to an unbounded-feeling default.
-    for (const key of Object.keys(fallback)) {
+    for (const key of keys) {
       const value = Number(loaded[key]);
       if (!Number.isFinite(value) || value < 1) throw new Error(`media_review_policy.json: ${key} must be a positive number, got ${JSON.stringify(loaded[key])}`);
     }
     return loaded;
   } catch (error) {
-    if (error instanceof Error && /media_review_policy\.json:/.test(error.message)) throw error;
-    return fallback;
+    throw new Error(`review frontier policy unavailable or invalid: ${error.message}`);
   }
 })();
 

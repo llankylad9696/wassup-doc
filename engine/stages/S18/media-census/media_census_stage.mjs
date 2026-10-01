@@ -59,10 +59,10 @@ export function runMediaCensus(input = {}) {
   const alternativesByAllocation = Object.fromEntries(fillRows.filter(row => Array.isArray(row.availableVisualFills))
     .map(row => [row.allocationId, row.availableVisualFills]));
   const mixConfig = input.sourcingMixBands || loadSourcingMixBands(input.projectRoot || process.cwd());
-  const fillPriority = validateVisualFillPriority({allocations: fillRows, policy: input.visualFillPolicy || loadVisualFillPolicy(), profile: {channelId: planBody.channelId || input.projectIdentity?.channelId, formatId: planBody.formatId || planBody.format}, alternativesByAllocation, sourcingMixBands: mixConfig.bands});
+  const fillPriority = validateVisualFillPriority({allocations: fillRows, policy: input.visualFillPolicy || loadVisualFillPolicy(), profile: {channelId: planBody.channelId || input.projectIdentity?.channelId, formatId: planBody.formatId || planBody.format}, alternativesByAllocation, sourcingMixBands: mixConfig});
   if (fillPriority.violations.length > 0) return blocked("S18", input, "visual_fill_priority_violation", fillPriority.violations,
     {visualFillPriority: fillPriority});
-  const sourceMix = validateSourcingMixBands(fillRows, mixConfig.bands);
+  const sourceMix = validateSourcingMixBands(fillRows, mixConfig.bands, mixConfig);
   sourceMix.strategyId = mixConfig.strategyId;
   fillPriority.sourceMix = sourceMix;
   fillPriority.warnings.push(...sourceMix.warnings);

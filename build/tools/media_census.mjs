@@ -42,7 +42,8 @@ if(process.env.W181_SHADOW_ONLY==="1"){
   const planAllocation=new Map();
   for(const item of plan.items||[])if(item.lane==="visual-primary"&&!planAllocation.has(String(item.allocationId)))planAllocation.set(String(item.allocationId),item);
   const fillRows=assignments.map(row=>{const item=planAllocation.get(String(row.allocationId))||{};return {allocationId:row.allocationId,beatId:row.beatId||item.beatId,lane:"visual-primary",timelineStartSec:Number(item.timelineStartSec),selectedMediaType:row.outcome==="reviewed-footage"?"video":row.outcome==="still-motion"?"image":row.outcome==="generated-residual"?"generated":"designed",outcome:row.outcome==="generated-residual"?"generated-selected":row.outcome==="designed-registry"?"designed-selected":row.outcome,fillRung:row.fillRung,treatmentId:row.treatmentId,heavy:row.heavy===true};});
-  const visualFillPriority=validateVisualFillPriority({allocations:fillRows,policy:loadVisualFillPolicy(ROOT),profile:{channelId:plan.channelId,formatId:plan.formatId||plan.format}});
+  const sourceMixConfig=loadSourcingMixBands(ROOT);
+  const visualFillPriority=validateVisualFillPriority({allocations:fillRows,policy:loadVisualFillPolicy(ROOT),profile:{channelId:plan.channelId,formatId:plan.formatId||plan.format},sourcingMixBands:sourceMixConfig});
   if(visualFillPriority.violations.length)throw new Error(`W181 shadow S18 visual fill contract refused: ${visualFillPriority.violations.join("; ")}`);
   const rungMix={reviewedFootage:0,stillMotion:0,designedRegistry:0,generatedResidual:0};
   for(const row of assignments){if(row.outcome==="reviewed-footage")rungMix.reviewedFootage++;else if(row.outcome==="still-motion")rungMix.stillMotion++;else if(row.outcome==="designed-registry")rungMix.designedRegistry++;else if(row.outcome==="generated-residual")rungMix.generatedResidual++;else throw new Error(`unsupported W181 shadow rung ${row.outcome}`);}
@@ -252,9 +253,8 @@ for(const allocation of allocations.slice().sort((a,b)=>a.timelineStartSec-b.tim
   plannerHistory.push({treatmentId:terminal?.treatmentId||"",timelineStartSec:allocation.timelineStartSec,heavy:terminal?.heavy===true});
 }
 const sourceMixConfig=loadSourcingMixBands(ROOT);
-const visualFillPriority=validateVisualFillPriority({allocations,policy:mediaReviewPolicy,profile:{channelId:plan.channelId||plan.flowIdentity?.channelId,formatId:plan.formatId||plan.format},alternativesByAllocation,sourcingMixBands:sourceMixConfig.bands});
-const sourceMix=validateSourcingMixBands(allocations,sourceMixConfig.bands);
-sourceMix.strategyId=sourceMixConfig.strategyId;
+const visualFillPriority=validateVisualFillPriority({allocations,policy:mediaReviewPolicy,profile:{channelId:plan.channelId||plan.flowIdentity?.channelId,formatId:plan.formatId||plan.format},alternativesByAllocation,sourcingMixBands:sourceMixConfig});
+const sourceMix=validateSourcingMixBands(allocations,sourceMixConfig.bands,sourceMixConfig);
 visualFillPriority.sourceMix=sourceMix;
 visualFillPriority.warnings.push(...sourceMix.warnings);
 if(sourceMix.warnings.length&&visualFillPriority.status==="within-targets")visualFillPriority.status="warning";

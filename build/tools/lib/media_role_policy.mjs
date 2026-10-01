@@ -290,18 +290,25 @@ export function buildArchivalWideningRows({name, record = {}, beat = {}, registr
 
 export function resolveVisualMixTargets(policy = {}, profile = {}) {
   const defaults = policy.visualMixTargets?.defaults || {};
-  const formatKey = clean(profile.formatId || profile.format || profile.domain_strategy || profile.niche_id).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const formatKey = clean(profile.formatId || profile.format_id || profile.format || profile.domain_strategy || profile.niche_id).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const channelKey = clean(profile.channel_id || profile.channelId || profile.channel).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return {
-    minimumRealVisualShare: 0.60,
-    minimumMovingFootageShare: 0.20,
-    maximumDesignedShare: 0.30,
-    maximumGeneratedShare: 0.05,
-    maxEvidenceCardShare: 0.05,
-    ...defaults,
-    ...(policy.visualMixTargets?.byFormat?.[formatKey] || {}),
-    ...(policy.visualMixTargets?.byChannel?.[channelKey] || {}),
-  };
+  const format = policy.visualMixTargets?.byFormat?.[formatKey] || {};
+  const channel = policy.visualMixTargets?.byChannel?.[channelKey] || {};
+  const values = {...defaults, ...format, ...channel,
+    maxEvidenceCardShare: policy.visualFillPriority?.maxEvidenceCardShare};
+  const required = ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare", "maxEvidenceCardShare"];
+  for (const key of required) {
+    if (!Number.isFinite(Number(values[key]))) throw new Error(`media review policy is missing numeric visual mix target ${key}`);
+    values[key] = Number(values[key]);
+  }
+  const provenance = Object.fromEntries(required.map(key => [key, {
+    path: key === "maxEvidenceCardShare" ? "visualFillPriority.maxEvidenceCardShare"
+      : channel[key] !== undefined ? `visualMixTargets.byChannel.${channelKey}.${key}`
+        : format[key] !== undefined ? `visualMixTargets.byFormat.${formatKey}.${key}`
+          : `visualMixTargets.defaults.${key}`,
+    source: "build/config/media_review_policy.json",
+  }]));
+  return {...values, provenance};
 }
 
 export function assessVisualMix(rows = [], targets = {}) {
@@ -323,10 +330,12 @@ export function assessVisualMix(rows = [], targets = {}) {
   shares.designed = total ? counts.designedTreatment / total : 0;
   shares.designedOnly = total ? counts.designed / total : 0;
   const warnings = [];
-  if (shares.footage + shares.stillMotion < Number(targets.minimumRealVisualShare ?? 0.60)) warnings.push("real footage and reviewed stills are below the configured minimum");
-  if (shares.footage < Number(targets.minimumMovingFootageShare ?? 0.20)) warnings.push("moving footage is below the configured minimum share");
-  if (shares.designed > Number(targets.maximumDesignedShare ?? 0.30)) warnings.push("designed-only allocations exceed the configured maximum");
-  if (shares.generated > Number(targets.maximumGeneratedShare ?? 0.05)) warnings.push("generated allocations exceed the configured maximum");
+  for (const key of ["minimumRealVisualShare", "minimumMovingFootageShare", "maximumDesignedShare", "maximumGeneratedShare"])
+    if (!Number.isFinite(Number(targets[key]))) throw new Error(`resolved media review contract is missing ${key}`);
+  if (shares.footage + shares.stillMotion < Number(targets.minimumRealVisualShare)) warnings.push("real footage and reviewed stills are below the configured minimum");
+  if (shares.footage < Number(targets.minimumMovingFootageShare)) warnings.push("moving footage is below the configured minimum share");
+  if (shares.designed > Number(targets.maximumDesignedShare)) warnings.push("designed-only allocations exceed the configured maximum");
+  if (shares.generated > Number(targets.maximumGeneratedShare)) warnings.push("generated allocations exceed the configured maximum");
   const causes = [
     [counts.designedTreatment, "storyboard design treatments, including cards with a reviewed still"],
     [counts.generated, "generated residuals after current real-source coverage"],

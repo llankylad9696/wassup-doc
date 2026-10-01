@@ -43,6 +43,7 @@ import { runPreflight } from "../stages/S03/preflight/index.mjs";
 import { mockCreativeIntent, mockFrameReview, mockMediaReview, mockSourceBatch, mockStoryboardAuthor, mockStoryboardReview, mockTranscript, validateMockEnvelope } from "./fixtures/pipeline_mock_responses.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const EXECUTION_MAP = JSON.parse(fs.readFileSync(path.join(ROOT, "production/EXECUTION_MAP.json"), "utf8"));
 const EPISODE = "EP900";
 const EXACT_HEAD = git(["rev-parse", "HEAD"]).trim();
 const FPS = 30;
@@ -317,6 +318,7 @@ async function runChannel(fixture) {
   }
 }
 
+// Enforcement symbol: real S08-S30 producer-consumer chain follows EXECUTION_MAP.
 test("offline fixtures drive S01-S30 for an itemless documentary and a ranked-list channel", { timeout: 360_000 }, async () => {
   const startedAt = performance.now();
   const documentary = await runChannel(channelFixture("documentary"));
@@ -327,6 +329,10 @@ test("offline fixtures drive S01-S30 for an itemless documentary and a ranked-li
   for (const result of [documentary, ranked]) {
     assert.equal(result.stageCalls[0], "S01");
     assert.equal(result.stageCalls.at(-1), "S30");
+    const expectedBoundaries = EXECUTION_MAP.stages.filter(stage => Number(stage.id.slice(1)) >= 8).map(stage => stage.id);
+    const exercisedBoundaries = [...new Set(result.stageCalls.filter(stageId => expectedBoundaries.includes(stageId)))];
+    assert.deepEqual(exercisedBoundaries, expectedBoundaries,
+      "every current S08-S30 boundary must be exercised by the real producer-to-consumer fixture chain declared in EXECUTION_MAP");
     assert.ok(result.render.gpu);
     assert.equal(result.delivery.destructiveReset, false);
   }

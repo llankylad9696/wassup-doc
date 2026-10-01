@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import {chooseVisualFill, classifyVisualFill, isAtmosphereLayer, validateVisualFillPriority} from "./lib/visual_fill_priority.mjs";
+import {loadSourcingMixBands} from "./lib/visual_fill_priority.mjs";
 import {planTreatment} from "./lib/treatment_planner.mjs";
 import {sceneVarietyScore} from "./lib/scene_router.mjs";
 import {semanticPassGraph, assignGlobally, assignPartial} from "./lib/selection_graph.mjs";
@@ -10,9 +11,11 @@ import {youtubeSourceVarietyErrors} from "./lib/youtube_source_variety.mjs";
 
 // The S18 census rule covers plain evidence cards as a capped last resort.
 
-const policy = {visualFillPriority: {maxEvidenceCardShare: 0.05, maxConsecutiveHeavy: 2}, visualMixTargets: {defaults: {
-  minimumRealVisualShare: 0.6, minimumMovingFootageShare: 0.2, maximumDesignedShare: 0.3, maximumGeneratedShare: 0.05,
-}}};
+const policy = JSON.parse(fs.readFileSync(new URL("../config/media_review_policy.json", import.meta.url), "utf8"));
+const domainConfig = JSON.parse(fs.readFileSync(new URL("../config/domain_strategies.json", import.meta.url), "utf8"));
+const noBandStrategyId = Object.entries(domainConfig.strategies).find(([, strategy]) => !strategy.sourcing?.recommendedMixBandsPct)?.[0];
+assert.ok(noBandStrategyId, "fixture selects a registered strategy with no sourcing band to exercise the configured generic fallback");
+const genericMix = loadSourcingMixBands(process.cwd(), {channelProfile: {domain_strategy: noBandStrategyId}});
 const rows = values => values.map((value, index) => ({allocationId: `a${index}`, lane: "visual-primary", timelineStartSec: index * 5, ...value}));
 
 assert.equal(classifyVisualFill({selectedMediaType: "video"}), "real-footage");
@@ -95,7 +98,8 @@ const cardCap = validateVisualFillPriority({allocations: rows([
   ...Array.from({length: 19}, () => ({selectedMediaType: "video"})),
   {selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"},
 ]), policy});
-assert.equal(cardCap.maximumCards, 1);
+const cardAllocationTotal = Object.values(cardCap.counts).reduce((sum, count) => sum + count, 0);
+assert.equal(cardCap.maximumCards, Math.floor(cardAllocationTotal * cardCap.targets.maxEvidenceCardShare + 1e-9));
 assert.equal(cardCap.status, "within-targets");
 const overCap = validateVisualFillPriority({allocations: rows([
   {selectedMediaType: "evidence-card", assignmentResolution: "evidence-card"},
@@ -137,24 +141,19 @@ assert.match(lyingRung.violations.join(" "), /conflicts with selected media\/out
 const warning = validateVisualFillPriority({allocations: rows(Array.from({length: 20}, () => ({selectedMediaType: "image"}))), policy});
 assert.equal(warning.status, "warning");
 assert(warning.warnings.some(value => /moving footage/.test(value)), "mix shortfalls warn without failing the census");
-const engineeringBands = JSON.parse(fs.readFileSync(new URL("../config/domain_strategies.json", import.meta.url), "utf8")).strategies["engineering-megaprojects"].sourcing.recommendedMixBandsPct;
-const designedAtFortyPercent = validateVisualFillPriority({
-  allocations: rows([...Array.from({length: 4}, () => ({selectedMediaType: "designed", outcome: "designed-selected"})), ...Array.from({length: 6}, () => ({selectedMediaType: "video"}))]),
-  policy,
-  sourcingMixBands: engineeringBands,
-});
-assert(!designedAtFortyPercent.warnings.some(value => /catalog treatments exceed/.test(value)), "the engineering domain band allows designed share through its fifty-percent ceiling");
-const designedAtSixtyPercent = validateVisualFillPriority({
-  allocations: rows([...Array.from({length: 6}, () => ({selectedMediaType: "designed", outcome: "designed-selected"})), ...Array.from({length: 4}, () => ({selectedMediaType: "video"}))]),
-  policy,
-  sourcingMixBands: engineeringBands,
-});
-assert(designedAtSixtyPercent.warnings.some(value => /catalog treatments exceed/.test(value)), "the designed warning follows the active domain maximum");
-const designedAtFortyPercentGeneric = validateVisualFillPriority({
-  allocations: rows([...Array.from({length: 4}, () => ({selectedMediaType: "designed", outcome: "designed-selected"})), ...Array.from({length: 6}, () => ({selectedMediaType: "video"}))]),
-  policy,
-});
-assert(designedAtFortyPercentGeneric.warnings.some(value => /catalog treatments exceed/.test(value)), "the generic thirty-percent target remains the fallback when no domain band exists");
+const engineeringMix = loadSourcingMixBands(process.cwd(), {channelProfile: {domain_strategy: "engineering-megaprojects"}});
+const engineeringBands = engineeringMix.bands;
+const shareRows = designedPercent => rows(Array.from({length: 100}, (_, index) => index < designedPercent
+  ? ({selectedMediaType: "designed", outcome: "designed-selected"}) : ({selectedMediaType: "video"})));
+const atDomainMaximum = Math.floor(Number(engineeringBands.mapsDiagramsDocumentsAndMotionGraphics.max));
+const designedAtDomainMaximum = validateVisualFillPriority({allocations: shareRows(atDomainMaximum), policy, sourcingMixBands: engineeringMix});
+assert(!designedAtDomainMaximum.warnings.some(value => /catalog treatments exceed/.test(value)), "the engineering domain maximum is accepted");
+const designedAboveDomainMaximum = validateVisualFillPriority({allocations: shareRows(atDomainMaximum + 1), policy, sourcingMixBands: engineeringMix});
+assert(designedAboveDomainMaximum.warnings.some(value => /catalog treatments exceed/.test(value)), "the designed warning follows the active domain maximum");
+assert.equal(designedAboveDomainMaximum.sourcingBandProvenance.source, "domain-strategy-resolver");
+const genericMaximum = Math.floor(policy.visualMixTargets.defaults.maximumDesignedShare * shareRows(0).length);
+const designedAboveGenericMaximum = validateVisualFillPriority({allocations: shareRows(genericMaximum + 1), policy, sourcingMixBands: genericMix});
+assert(designedAboveGenericMaximum.warnings.some(value => /catalog treatments exceed/.test(value)), "generic designed-share warning follows the configured fallback target");
 const pool = validateVisualFillPriority({allocations: rows([{allocationId: "pool-1", selectedMediaType: "video"}, ...Array.from({length: 19}, () => ({selectedMediaType: "image"}))]), policy});
 const legacy = validateVisualFillPriority({allocations: rows([{allocationId: "legacy-1", selectedMediaType: "video"}, ...Array.from({length: 19}, () => ({selectedMediaType: "image"}))]), policy});
 assert.deepEqual(pool.counts, legacy.counts, "pool-first S15/S16 and legacy plans use the same census rung accounting");

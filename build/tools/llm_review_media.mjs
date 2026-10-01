@@ -1098,7 +1098,7 @@ if (ALL && !FRONTIER_ONLY && !TRANSPORT_ONLY && !TARGETED_SOURCE_REPLENISHMENT_O
     scriptBeatById: s06BeatById,
     enabledTreatments: (treatmentRegistry?.treatments || []).filter(row => row?.enabledByDefault === true).map(row => row.id),
     rungs: ladder,
-    movingFootageTarget: Number(targets.minimumMovingFootageShare ?? 0.20),
+    movingFootageTarget: targets.minimumMovingFootageShare,
   });
   if (queueProbe.errors.length) throw new Error(`llm_review_media: topic-pool review queue cannot bind current ladder identity: ${queueProbe.errors.join("; ")}`);
   const queueOutcomes = queueProbe.outcomes.filter(row => row.status === "queued-for-review");
@@ -1127,7 +1127,7 @@ if (ALL && !FRONTIER_ONLY && !TRANSPORT_ONLY && !TARGETED_SOURCE_REPLENISHMENT_O
       candidateFileSha256: CURRENT_CANDIDATES_SHA256,
       planSha256: sha256File(path.join(ROOT, "build", "media_plan.json")).toLowerCase(),
       movingFootageShare: queueProbe.outcomes.length ? queueProbe.outcomes.filter(row => row.visualClass === "footage").length / queueProbe.outcomes.length : 0,
-      targetMovingFootageShare: Number(targets.minimumMovingFootageShare ?? 0.20),
+      targetMovingFootageShare: targets.minimumMovingFootageShare,
       allocationCount: queued.length,
       pendingPairCount: queued.reduce((sum, row) => sum + row.pendingPairs.length, 0),
       allocations: queued,
