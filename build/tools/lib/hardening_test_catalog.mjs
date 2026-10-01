@@ -41,6 +41,7 @@ export const HOTFIX_FRESH_TESTS = Object.freeze([
 export const GIT_HEAVY_SOURCE_PATTERN = /channel_init\.mjs|["']worktree["']\s*,\s*["']add["']|worktree add/u;
 const RESOURCE_BY_TEST = Object.freeze({
   "test_engine_release_train.mjs": "git-heavy",
+  "test_creative_routing.mjs": "git-heavy", // hashes the engine tree via git ls-files per creative-reuse identity (W200); timed out in the shared release pool
   "test_auto_repair_runner.mjs": "git-heavy",
   "test_channel_init_portability.mjs": "git-heavy",
   "test_channel_projects.mjs": "git-heavy",
