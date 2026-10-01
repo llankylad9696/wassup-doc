@@ -25,7 +25,7 @@ import { isDeepStrictEqual } from "node:util";
 // precisely the silent-no-op this design exists to prevent.
 const SUPPORTED_KEYWORDS = new Set([
   "type", "properties", "required", "items", "enum", "const", "$ref", "$defs",
-  "minItems", "minLength", "minProperties", "minimum", "maximum", "pattern", "format", "uniqueItems", "additionalProperties",
+  "minItems", "minLength", "minProperties", "minimum", "maximum", "pattern", "format", "uniqueItems", "additionalProperties", "patternProperties",
   // Annotations. Carry no assertion; listed so they do not trip the unknown-keyword check.
   "$schema", "$id", "title", "description",
 ]);
@@ -63,6 +63,10 @@ function inspectSchema(schema, pointer = "(root)") {
   if (schema.items && typeof schema.items === "object") errors.push(...inspectSchema(schema.items, `${pointer}/items`));
   if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
     errors.push(...inspectSchema(schema.additionalProperties, `${pointer}/additionalProperties`));
+  }
+  for (const [pattern, child] of Object.entries(schema.patternProperties || {})) {
+    try { new RegExp(pattern, "u"); } catch { errors.push(`${pointer}/patternProperties: invalid pattern ${JSON.stringify(pattern)}`); }
+    errors.push(...inspectSchema(child, `${pointer}/patternProperties/${pattern}`));
   }
   return errors;
 }
@@ -155,15 +159,20 @@ export function validate(value, schema, pointer = "", rootSchema = schema) {
     for (const [key, subSchema] of Object.entries(schema.properties || {})) {
       if (value[key] !== undefined) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, rootSchema));
     }
+    const patternEntries = Object.entries(schema.patternProperties || {}).map(([pattern, subSchema]) => [new RegExp(pattern, "u"), subSchema]);
+    const matchesPattern = key => patternEntries.some(([re]) => re.test(key));
+    for (const key of Object.keys(value)) {
+      for (const [re, subSchema] of patternEntries) if (re.test(key)) errors.push(...validate(value[key], subSchema, `${pointer}/${key}`, rootSchema));
+    }
     if (schema.additionalProperties === false) {
       const declared = new Set(Object.keys(schema.properties || {}));
       for (const key of Object.keys(value)) {
-        if (!declared.has(key)) errors.push(`${at}: unexpected property "${key}"`);
+        if (!declared.has(key) && !matchesPattern(key)) errors.push(`${at}: unexpected property "${key}"`);
       }
     } else if (schema.additionalProperties && typeof schema.additionalProperties === "object") {
       const declared = new Set(Object.keys(schema.properties || {}));
       for (const key of Object.keys(value)) {
-        if (!declared.has(key)) errors.push(...validate(value[key], schema.additionalProperties, `${pointer}/${key}`, rootSchema));
+        if (!declared.has(key) && !matchesPattern(key)) errors.push(...validate(value[key], schema.additionalProperties, `${pointer}/${key}`, rootSchema));
       }
     }
   }
