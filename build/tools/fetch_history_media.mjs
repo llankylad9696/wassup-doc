@@ -6,10 +6,10 @@ import os from "node:os";
 import crypto from "node:crypto";
 import {createRequire} from "node:module";
 import sharp from "sharp";
-import {spawnSync} from "node:child_process";
+import {spawn, spawnSync} from "node:child_process";
 import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson, writeJson, safeName, sha256File, timestamp, flagValue, renameWithRetry} from "./lib/files.mjs";
-import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
+import {redactPersistedSecrets, redactSecretText} from "./lib/secret_redaction.mjs";
 import {asEngineDefect,assertBatchHash,isProviderMaterializationError,mergeS14Annotations,ProviderMaterializationError,restoreS14ProgressAnnotations,writeCandidateBatchAtomic} from "./lib/candidate_batch_integrity.mjs";
 import {candidateReviewArtifactsValidator} from "./lib/recovery_resolver.mjs";
 import {download, redactSensitiveText, requestJson, setDefaultUserAgent} from "./lib/http.mjs";
@@ -44,6 +44,9 @@ import {isPreDispatchReviewGap} from "./lib/llm_limits.mjs";
 import {disqualify} from "./lib/candidate_eligibility.mjs";
 import {buildNarrativeVideoTopicPools, loadScriptBeatIndex} from "./lib/media_role_policy.mjs";
 import {makeRegisteredYoutubeExcerpt} from "./lib/registered_youtube_excerpt.mjs";
+import {consumePoolSlice, createPoolSliceConsumerQueue, mergePoolSliceS14Annotations, poolSliceStreamDirectory, poolStreamReviewDirectory, readPoolStreamingPolicy, resolvePoolStreamReviewDirectory} from "./lib/pool_slice_stream.mjs";
+import {preparePoolSliceReview, validatePoolSliceReviewOutput} from "./pool_slice_review.mjs";
+import {requireStageContext} from "./lib/stage_context.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -388,11 +391,14 @@ const report = (method, ...values) => {
 };
 const log = (...values) => report("log", ...values);
 const error = (...values) => report("error", ...values);
-const REVIEW = path.join(ROOT, "assets", "history", "_review");
-const EPISODE_MEDIA_ROOT = path.join(ROOT, "build", "runtime", "episode-media");
 const args = process.argv.slice(2);
 const argValue = name => flagValue(args,name);
+const resolvedEpisode = episodeFrom(ROOT, args.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "");
+const REVIEW = resolvePoolStreamReviewDirectory(ROOT, resolvedEpisode) || path.join(ROOT, "assets", "history", "_review");
+const EPISODE_MEDIA_ROOT = path.join(ROOT, "build", "runtime", "episode-media");
 const selectedModes=[["--candidates","candidates"],["--strips","strips"],["--apply-selections","apply"],["--repair-batch-integrity","repair-batch-integrity"]].filter(([flag])=>args.includes(flag));if(selectedModes.length!==1)throw new Error("choose exactly one mode: --candidates, --strips, --apply-selections, or --repair-batch-integrity");const mode=selectedModes[0][1];
+if (args.includes("--pool-slice") && (mode !== "strips" || !resolvePoolStreamReviewDirectory(ROOT, resolvedEpisode))) throw new Error("pool slice materialization requires its sealed-slice review directory");
+if (args.includes("--pool-slice")) requireStageContext("pool-s12-slice-materialization");
 if (mode === "repair-batch-integrity") {
   YOUTUBE_POLICY = null;
   const result = repairCandidateBatch({
@@ -1476,6 +1482,7 @@ async function buildPoolCandidates() {
   }
 
   const priorCheckpoint = fs.existsSync(poolCheckpointFile) ? readJson(poolCheckpointFile) : null;
+  const streamPolicy = readPoolStreamingPolicy(ROOT);
   const queryJobsForSlot = (provider, slot, pass) => providerQueryJobs(provider, slot, [pass], {includeGenericStockVideo: slot.visualRole === "narrative-broll" && slot.mediaType === "video"});
   const providersFor = ({mediaType, slots}) => {
     const byId = new Map();
@@ -1497,6 +1504,10 @@ async function buildPoolCandidates() {
   const poolStreamRows = new Map();
   let poolStreamManifestFile = null;
   let poolStreamIdentity = null;
+  let poolStreamProducerRunId = null;
+  let poolStreamManifestLoaded = false;
+  let poolStreamConsumerStatus = streamPolicy.enabled ? "streaming" : "batch-fallback-disabled";
+  let poolSliceQueue = null;
   const writePoolStreamManifest = status => {
     if (!poolStreamManifestFile) return;
     writeJson(poolStreamManifestFile, {
@@ -1508,16 +1519,124 @@ async function buildPoolCandidates() {
       sourcePlanSha256: plan.sourcePlanSha256,
       coverageEntitiesSha256: plan.coverageEntitiesSha256,
       inputIdentitySha256: poolStreamIdentity,
-      downstreamWorkStatus: "awaiting-complete-S12-batch",
+      producerRunId: poolStreamProducerRunId,
+      downstreamWorkStatus: poolStreamConsumerStatus,
       slices: [...poolStreamRows.values()].sort((a, b) => a.sliceKey.localeCompare(b.sliceKey)),
       updatedAt: timestamp(),
     });
   };
+  const runPackageRoute = (script, routeArgs, env) => new Promise(resolve => {
+    const npmExecPath = String(process.env.npm_execpath || "").trim();
+    if (!npmExecPath) { resolve({status: null, error: new Error("npm package route is unavailable")}); return; }
+    let settled = false;
+    const finish = result => { if (settled) return; settled = true; resolve(result); };
+    const child = spawn(process.execPath, [npmExecPath, "run", script, "--", ...routeArgs], {
+      cwd: ROOT,
+      encoding: "utf8",
+      windowsHide: true,
+      shell: false,
+      stdio: ["ignore", "pipe", "pipe"],
+      env,
+    });
+    const forwardSafeOutput = (source, destination) => {
+      let pending = "";
+      source.setEncoding("utf8");
+      source.on("data", chunk => {
+        pending += chunk;
+        const newline = pending.lastIndexOf("\n");
+        if (newline >= 0) {
+          destination.write(redactSecretText(pending.slice(0, newline + 1), {env}));
+          pending = pending.slice(newline + 1);
+        }
+      });
+      source.on("end", () => { if (pending) destination.write(redactSecretText(pending, {env})); });
+    };
+    forwardSafeOutput(child.stdout, process.stdout);
+    forwardSafeOutput(child.stderr, process.stderr);
+    child.once("error", error => finish({status: null, error}));
+    child.once("close", (status, signal) => finish({status, signal}));
+  });
+  const consumeSealedPoolSlice = async ({seal, reviewDirectory}) => {
+    if (poolStreamConsumerStatus.startsWith("batch-fallback-")) return {ok: false, skipped: true};
+    const runStage = async (stage, route) => {
+      let review = null;
+      if (stage === "S15") {
+        review = preparePoolSliceReview({root: ROOT, episode: plan.episode, reviewDirectory});
+        if (!review.names.length) return {ok: validatePoolSliceReviewOutput(review), empty: true};
+      }
+      const env = {
+        ...process.env,
+        POOL_STREAM_REVIEW_DIR: reviewDirectory,
+        POOL_STREAM_INPUT_IDENTITY: seal.inputIdentitySha256,
+        POOL_STREAM_SLICE_KEY: seal.sliceKey,
+      };
+      const result = await runPackageRoute(route.script, route.args, env);
+      if (result.status === 0) {
+        if (review && !validatePoolSliceReviewOutput(review)) return {ok: false, error: "S15 pool-slice review output is incomplete or stale"};
+        return {ok: true};
+      }
+      return {ok: false, error: `${stage} pool-slice route exited ${result.status ?? result.error?.code ?? "unknown"}`};
+    };
+    return consumePoolSlice({
+      root: ROOT,
+      episode: plan.episode,
+      seal,
+      plan,
+      reviewDirectory,
+      producerAgent,
+      producerRunId: poolStreamProducerRunId,
+      planContentSha256: planContentHash(plan),
+      runStage,
+    });
+  };
+  poolSliceQueue = createPoolSliceConsumerQueue({
+    consume: consumeSealedPoolSlice,
+    onResult: ({seal}, consumed) => {
+      const current = poolStreamRows.get(seal.sliceKey);
+      if (consumed?.skipped) {
+        poolStreamRows.set(seal.sliceKey, {...current, reviewStatus: "batch-fallback-skipped-after-failure"});
+        writePoolStreamManifest("streaming-consumer-failed-batch-fallback");
+        return;
+      }
+      poolStreamRows.set(seal.sliceKey, {
+        ...current,
+        reviewStatus: consumed?.ok ? "s13-s15-stream-consumed" : "batch-fallback-consumer-failed",
+        ...(consumed?.stateFile ? {consumerStatePath: path.relative(ROOT, consumed.stateFile).replaceAll("\\", "/")} : {}),
+        ...(consumed?.failedStage ? {consumerFailedStage: consumed.failedStage} : {}),
+        ...(consumed?.error ? {consumerFailure: redactSecretText(consumed.error, {root: ROOT}).slice(0, 500)} : {}),
+      });
+      if (!consumed?.ok) poolStreamConsumerStatus = "batch-fallback-consumer-failed";
+      writePoolStreamManifest(consumed?.ok ? "streaming-consumers-complete-for-slice" : "streaming-consumer-failed-batch-fallback");
+    },
+  });
   const publishSealedPoolSlice = async (seal, {resumed}) => {
+    try {
     poolStreamIdentity = seal.inputIdentitySha256;
-    const streamDirectory = path.join(EPISODE_MEDIA_ROOT, plan.episode, "pool-slices", poolStreamIdentity);
+    const streamDirectory = poolSliceStreamDirectory(ROOT, plan.episode, poolStreamIdentity);
     fs.mkdirSync(streamDirectory, {recursive: true});
     poolStreamManifestFile = path.join(streamDirectory, "stream.json");
+    if (!poolStreamManifestLoaded) {
+      poolStreamManifestLoaded = true;
+      const priorManifest = readJson(poolStreamManifestFile);
+      const sameInputs = priorManifest?.kind === "pool-slice-stream.v1" && priorManifest.episode === plan.episode &&
+        priorManifest.flowIdentitySha256 === plan.flowIdentitySha256 && priorManifest.sourcePlanSha256 === plan.sourcePlanSha256 &&
+        priorManifest.coverageEntitiesSha256 === plan.coverageEntitiesSha256 && priorManifest.inputIdentitySha256 === poolStreamIdentity;
+      if (sameInputs && Array.isArray(priorManifest.slices)) {
+        poolStreamProducerRunId = String(priorManifest.producerRunId || "").trim() || null;
+        for (const row of priorManifest.slices) {
+          const artifactFile = path.resolve(ROOT, String(row?.artifactPath || ""));
+          const relative = path.relative(streamDirectory, artifactFile);
+          if (!/^[a-f0-9]{64}$/.test(String(row?.sliceKey || "")) || !/^[a-f0-9]{64}$/.test(String(row?.artifactSha256 || "")) ||
+              relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ||
+              !fs.existsSync(artifactFile) || sha256File(artifactFile) !== row.artifactSha256) continue;
+          const artifact = readJson(artifactFile);
+          if (artifact?.kind !== "pool-slice-stream-artifact.v1" || artifact.sourceSealSha256 !== row.sourceSealSha256 ||
+              artifact.payloadSha256 !== row.payloadSha256 || hashCanonical(artifact.payload) !== row.payloadSha256) continue;
+          poolStreamRows.set(row.sliceKey, row);
+        }
+      }
+      poolStreamProducerRunId ||= String(process.env.STAGE_RUN_ID || "").trim() || null;
+    }
     const safePayload = redactPersistedSecrets(seal);
     const payloadSha256 = hashCanonical(safePayload);
     const artifact = {
@@ -1531,6 +1650,7 @@ async function buildPoolCandidates() {
     writeJson(artifactFile, artifact);
     poolStreamRows.set(seal.sliceKey, {
       sliceKey: seal.sliceKey,
+      inputIdentitySha256: seal.inputIdentitySha256,
       entityId: seal.entityId,
       mediaType: seal.mediaType,
       providerId: seal.providerId,
@@ -1538,10 +1658,32 @@ async function buildPoolCandidates() {
       sourceSealSha256: seal.sealSha256,
       payloadSha256,
       artifactPath: path.relative(ROOT, artifactFile).replaceAll("\\", "/"),
+      artifactSha256: sha256File(artifactFile),
       resumed: resumed === true,
-      reviewStatus: "awaiting-complete-S12-batch",
+      reviewStatus: streamPolicy.enabled ? "consumer-pending" : "batch-fallback-disabled",
     });
-    writePoolStreamManifest("streaming-not-usable");
+    writePoolStreamManifest(streamPolicy.enabled ? "streaming-consumers-running" : "streaming-batch-fallback");
+    if (!streamPolicy.enabled) return undefined;
+    if (!poolStreamProducerRunId) {
+      poolStreamConsumerStatus = "batch-fallback-missing-stage-run-id";
+      poolStreamRows.set(seal.sliceKey, {...poolStreamRows.get(seal.sliceKey), reviewStatus: "batch-fallback-missing-stage-run-id"});
+      writePoolStreamManifest("streaming-consumer-refused-batch-fallback");
+      return undefined;
+    }
+    if (poolStreamConsumerStatus.startsWith("batch-fallback-")) {
+      poolStreamRows.set(seal.sliceKey, {...poolStreamRows.get(seal.sliceKey), reviewStatus: "batch-fallback-skipped-after-failure"});
+      writePoolStreamManifest("streaming-consumer-failed-batch-fallback");
+      return undefined;
+    }
+    const reviewDirectory = poolStreamReviewDirectory(ROOT, plan.episode, seal.inputIdentitySha256, seal.sliceKey);
+    poolSliceQueue.enqueue({seal, reviewDirectory});
+    return undefined;
+    } catch (error) {
+      poolStreamConsumerStatus = "batch-fallback-stream-artifact-error";
+      try { writePoolStreamManifest("streaming-artifact-error-batch-fallback"); } catch {}
+      report("error", `S12 sealed-slice consumer setup failed; continuing with batch fallback: ${redactSecretText(error?.message || error, {root: ROOT})}`);
+      return undefined;
+    }
   };
   const hashCandidateContent = async (candidate, job) => {
     const sourceUrl = candidate.downloadUrl || candidate.sourceUrl || candidate.previewUrl;
@@ -1654,6 +1796,7 @@ async function buildPoolCandidates() {
     planPath: path.relative(ROOT, planFile),
     planContentSha256: planContentHash(plan),
   });
+  await poolSliceQueue.drain();
 
   if (result.status !== "succeeded") {
     writePoolStreamManifest(`${result.status}-not-usable`);
@@ -1693,11 +1836,16 @@ async function buildPoolCandidates() {
   }
 
   publishCompletePoolBatch(result, batch => {
-    batch.batchHash = computeBatchHash(redactPersistedSecrets(batch));
-    writeJson(candidatesFile, batch);
-    writeJson(path.join(REVIEW, "candidate_identity.json"), candidateBatchSemanticBinding(batch));
+    const persisted = redactPersistedSecrets(batch);
+    persisted.batchHash = computeBatchHash(persisted);
+    const merged = mergePoolSliceS14Annotations({root: ROOT, episode: plan.episode, inputIdentitySha256: poolStreamIdentity, batch: persisted, slices: [...poolStreamRows.values()]});
+    writeJson(candidatesFile, merged.batch);
+    writeJson(path.join(REVIEW, "candidate_identity.json"), candidateBatchSemanticBinding(merged.batch));
+    if (merged.reusedCandidates) log(`S12 pool-first: carried ${merged.reusedCandidates} hash-verified S14 slice annotation(s) into the complete batch`);
   });
-  writePoolStreamManifest("s12-complete-awaiting-s13-s15");
+  if (poolStreamConsumerStatus === "streaming") poolStreamConsumerStatus = "stream-consumed-awaiting-final-assignment";
+  if (poolStreamConsumerStatus === "batch-fallback-disabled") poolStreamConsumerStatus = "batch-fallback-disabled";
+  writePoolStreamManifest(poolStreamConsumerStatus === "stream-consumed-awaiting-final-assignment" ? "s12-complete-stream-consumed" : "s12-complete-batch-fallback");
   fs.rmSync(poolCheckpointFile, {force: true});
   fs.rmSync(progressFile, {force: true});
   fs.rmSync(path.join(REVIEW, "candidate_failure.json"), {force: true});
@@ -2239,8 +2387,17 @@ async function materializeStrips() {
   const outputSheet = mergeS14Annotations(sealedSheet, sheet);
   assertBatchHash(outputSheet, batchHash, "S14 annotation overlay");
   writeCandidateBatchAtomic(candidatesFile, outputSheet, {root: ROOT, expectedBatchHash: batchHash});
-  const completion = candidateReviewArtifactsValidator(ROOT, sheet.episode);
-  if (!completion.ok) throw asEngineDefect(new Error(completion.reason), "S14 persisted completion");
+  if (args.includes("--pool-slice")) {
+    const persisted = readJson(candidatesFile);
+    if (persisted?.batchHash !== batchHash || computeBatchHash(persisted) !== batchHash) throw asEngineDefect(new Error("sealed-slice S14 candidate identity changed during materialization"), "S14 persisted completion");
+    for (const [name, ids] of Object.entries(shortlist)) for (const id of ids) {
+      const candidate = persisted.items?.[name]?.candidates?.find(row => row.id === id);
+      if (!candidate || (candidate.reviewEvidence?.batchHash !== batchHash && !candidate.reviewSkipped)) throw asEngineDefect(new Error(`sealed-slice S14 has no current artifact or typed skip for ${name}/${id}`), "S14 persisted completion");
+    }
+  } else {
+    const completion = candidateReviewArtifactsValidator(ROOT, sheet.episode);
+    if (!completion.ok) throw asEngineDefect(new Error(completion.reason), "S14 persisted completion");
+  }
   fs.rmSync(stripProgressFile,{force:true});
   log('NEXT: inspect every shortlisted preview/strip and write selections.json as {"batchHash":"...","reviewerRole":"independent-media-critic","items":{...}} with stable candidate IDs, scorecards, verifiedContent, rights evidence, and rejected[] records.');
 }

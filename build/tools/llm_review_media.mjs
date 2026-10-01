@@ -25,6 +25,8 @@ import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {download} from "./lib/http.mjs";
 import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
+import {resolvePoolStreamReviewDirectory} from "./lib/pool_slice_stream.mjs";
+import {requireStageContext} from "./lib/stage_context.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
 import { runLlmTask, geminiFlashLiteCapacityStatus, conservativeGeminiInputTokens, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
@@ -213,6 +215,8 @@ const cleanText = value => String(value || "").trim();
 const lowerText = value => cleanText(value).toLowerCase();
 const NAME = arg("--name");
 const ALL = argv.includes("--all");
+const POOL_SLICE_MODE = argv.includes("--pool-slice");
+if (!POOL_SLICE_MODE && (process.env.POOL_STREAM_REVIEW_DIR || process.env.POOL_STREAM_INPUT_IDENTITY || process.env.POOL_STREAM_SLICE_KEY)) throw new Error("pool stream environment requires the explicit --pool-slice review route");
 const SPARSE_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "typed_frontier_review.json");
 const FRONTIER_ONLY_ARG = argv.includes("--frontier");
 const VERIFIER_REPAIR_ONLY_ARG = argv.includes("--verifier-repair");
@@ -277,6 +281,11 @@ let transportMarker = null;
 // reuse by episode.
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
+if (POOL_SLICE_MODE) {
+  if (NAME || !ALL || FRONTIER_ONLY_ARG || VERIFIER_REPAIR_ONLY_ARG || TRANSPORT_ONLY_ARG || LEDGER_RECONCILE_ARG || PARENT_ASSIGNMENT_RESTORE_ARG) throw new Error("pool slice review accepts only the exact sealed-slice --all assignment");
+  if (!resolvePoolStreamReviewDirectory(ROOT, EP)) throw new Error("pool slice review requires a validated sealed-slice review directory");
+  requireStageContext("pool-s12-slice-review");
+}
 if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment) [--episode EPxxx]"); process.exit(2); }
 
 // S15 PARENT ASSIGNMENT RESTORATION (provider-free). This is intentionally before every
@@ -396,7 +405,7 @@ const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
   sharedScope: recentGeminiSharedScopeSignal(ROOT),
 });
 
-const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
+const REVIEW_DIR = POOL_SLICE_MODE ? resolvePoolStreamReviewDirectory(ROOT, EP) : path.join(ROOT, "assets", "history", "_review");
 const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 const SELECTIONS = path.join(REVIEW_DIR, "selections.json");
 const read = readSharedJson;
@@ -441,7 +450,7 @@ if (VERIFIER_REPAIR_ONLY_ARG) {
 // A provider outage is not a semantic frontier.  The marker is written only by this reviewer
 // after a current-batch row returned a typed transport/rate-limit result, and is consumed once
 // the same exact batch is retried.  Stale/foreign markers are inert; they never widen a new batch.
-if (!LEDGER_RECONCILE_ONLY && !NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FRONTIER_ONLY_ARG && fs.existsSync(TRANSPORT_FRONTIER_MARKER)) {
+if (!POOL_SLICE_MODE && !LEDGER_RECONCILE_ONLY && !NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FRONTIER_ONLY_ARG && fs.existsSync(TRANSPORT_FRONTIER_MARKER)) {
   try {
     const marker = read(TRANSPORT_FRONTIER_MARKER);
     if (marker?.episode === EP && marker.batchHash === sheet.batchHash &&
@@ -459,7 +468,7 @@ if (!LEDGER_RECONCILE_ONLY && !NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FR
     }
   } catch (error) { throw new Error(`llm_review_media: refusing malformed transport retry marker (${error.message})`); }
 }
-if (!LEDGER_RECONCILE_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!POOL_SLICE_MODE && !LEDGER_RECONCILE_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     // The pure decoder preserves the exact legacy scopes that this consumer has always
     // recognized: marker?.reviewScope === "action-only" and
@@ -482,7 +491,7 @@ if (!LEDGER_RECONCILE_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
 }
 // Targeted source replenishment is an exact new-candidate frontier. A stale marker must stop
 // before any provider call; it must never degrade to the execution map's ordinary --all route.
-if (!LEDGER_RECONCILE_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!POOL_SLICE_MODE && !LEDGER_RECONCILE_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
     if (marker?.schemaVersion === 1 && marker.reviewScope === "targeted-source-replenishment") {

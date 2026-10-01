@@ -31,18 +31,21 @@ import {readJson as readSharedJson, writeJson as writeSharedJson} from "./lib/fi
 import { FLOW_IDS, resolveMediaFlow } from "./lib/media_flow_identity.mjs";
 import { prioritizedNarrativeBrollTopicPoolVideos, resolveVisualMixTargets } from "./lib/media_role_policy.mjs";
 import { sealMissShortlistContract } from "./lib/miss_shortlist_contract.mjs";
-
-requireStageContext("media-shortlist");
+import {resolvePoolStreamReviewDirectory} from "./lib/pool_slice_stream.mjs";
 
 const ROOT = process.cwd();
 const EPISODE = episodeFrom(ROOT, process.argv.find((a) => /^EP\d{3}$/i.test(a)) || process.env.EPISODE_ID || "");
-const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
+const STREAM_POOL_SLICE = process.argv.includes("--pool-slice");
+const STREAM_REVIEW_DIR = resolvePoolStreamReviewDirectory(ROOT, EPISODE);
+if (STREAM_POOL_SLICE && !STREAM_REVIEW_DIR) throw new Error("pool slice indexing requires a sealed-slice review directory");
+const REVIEW_DIR = STREAM_REVIEW_DIR || path.join(ROOT, "assets", "history", "_review");
+requireStageContext(STREAM_POOL_SLICE ? "pool-s12-slice-index" : "media-shortlist");
 const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
 const POOL_INDEX = path.join(REVIEW_DIR, "pool_index.json");
 const POOL_OVERFLOW = path.join(REVIEW_DIR, "pool_overflow.json");
 const POOL_PLAN = path.join(ROOT, "build", "media_plan.json");
-const LIBRARY_INVENTORY = path.join(REVIEW_DIR, "library_inventory.json");
+const LIBRARY_INVENTORY = path.join(STREAM_POOL_SLICE ? path.join(ROOT, "assets", "history", "_review") : REVIEW_DIR, "library_inventory.json");
 const TRIAGE = path.join(REVIEW_DIR, "llm_triage.json");
 const PLACEMENT = path.join(REVIEW_DIR, "placement_advisory.json");
 const CANDIDATES_PER_BEAT = Number(process.env.SHORTLIST_PER_BEAT || 3);
@@ -343,7 +346,7 @@ async function main() {
     const placementAdvisory = fs.existsSync(PLACEMENT) ? readSharedJson(PLACEMENT) : null;
     const profilePath = path.join(ROOT, "build", "intelligence", "channel_profile.json");
     const profile = fs.existsSync(profilePath) ? readSharedJson(profilePath) : null;
-    const {buildPoolIndex, buildPoolOverflowArtifact, buildPoolShortlist} = await import("./lib/pool_index.mjs");
+    const {buildPoolIndex, buildPoolOverflowArtifact, buildPoolShortlist, computePoolShortlistSha256} = await import("./lib/pool_index.mjs");
     const built = buildPoolIndex({
       batch: sheet,
       plan,
@@ -354,6 +357,26 @@ async function main() {
       placementAdvisory,
     });
     const shortlist = buildPoolShortlist({index: built.index, plan, placementAdvisory: built.placementAdvisory, maxPerSlot: CANDIDATES_PER_BEAT});
+    if (STREAM_POOL_SLICE) {
+      // A sealed provider/pass slice is only a reviewable subset of the final plan. Keep its
+      // scratch shortlist scoped to allocations that actually have candidates in this slice;
+      // canonical S13 still rebuilds the complete deterministic shortlist after S12 publishes.
+      const nameByAllocation = new Map(Object.entries(sheet.items || {}).map(([name, record]) => [String(record.allocationId || ""), name]));
+      const scopedItems = Object.entries(shortlist.items || {}).flatMap(([allocationId, ids]) => {
+        const name = nameByAllocation.get(String(allocationId));
+        return name && Array.isArray(ids) && ids.length ? [[name, ids]] : [];
+      });
+      const scopedNames = new Set(scopedItems.map(([name]) => name));
+      shortlist.items = Object.fromEntries(scopedItems);
+      shortlist.reasoning = Object.fromEntries(Object.entries(shortlist.reasoning || {}).flatMap(([allocationId, rows]) => {
+        const name = nameByAllocation.get(String(allocationId));
+        return name && scopedNames.has(name) ? [[name, rows]] : [];
+      }));
+      const allocationIds = new Set([...nameByAllocation.keys()]);
+      shortlist.gaps = (shortlist.gaps || []).filter(row => allocationIds.has(String(row?.allocationId || "")));
+      delete shortlist.shortlistHash;
+      shortlist.shortlistHash = computePoolShortlistSha256(shortlist);
+    }
     writeSharedJson(POOL_INDEX, built.index);
     writeSharedJson(POOL_OVERFLOW, buildPoolOverflowArtifact(built.index));
     writeSharedJson(SHORTLIST, sealMissShortlistContract(shortlist, candidateSource));
