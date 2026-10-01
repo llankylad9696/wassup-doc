@@ -2,7 +2,7 @@
  * Frozen pool-flow interface for W102, W103, and W104-A.
  *
  * Flow IDs are immutable contract names: legacy-per-slot-v1 and pool-first-v1. The selector
- * defaults to legacy-per-slot-v1; pool-first-v1 requires explicit selection and a passed W103
+ * base selector defaults to legacy-per-slot-v1; episode routing is data-driven, and pool-first-v1 requires a passed W103
  * cutover gate (all six checks plus the canonical S10/S16 gate) with hash-bound evidence. The
  * pool-first is refused unless the current W103 evidence bundle and fresh engine tree both validate.
  *
@@ -269,16 +269,24 @@ export function resolveMediaFlow({requestedFlowId, root = process.cwd()} = {}) {
   return Object.freeze({ok: true, flowId: selectedFlowId, explicitlySelected: true, flowContractSha256: hashCanonical(FLOW_CONTRACTS[selectedFlowId]), cutoverGateSha256: gate.evidenceSha256, engineTreeSha256: freshTreeHash});
 }
 
-function validateEpisodeFlowSelection(selection) {
+function validateEpisodeFlowSelection(selection, {allowChannelOverrides = true} = {}) {
   if (!selection || selection.schemaVersion !== 1 || !Object.values(FLOW_IDS).includes(selection.defaultFlowId)
     || selection.episodeOrdinalOverrides === null || typeof selection.episodeOrdinalOverrides !== "object"
-    || Array.isArray(selection.episodeOrdinalOverrides)
-    || selection.episodeOrdinalOverrides["1"] !== FLOW_IDS.LEGACY) {
+    || Array.isArray(selection.episodeOrdinalOverrides)) {
     throw new TypeError("media flow episode selection is malformed");
   }
   for (const [ordinal, flowId] of Object.entries(selection.episodeOrdinalOverrides)) {
     if (!/^[1-9]\d{0,2}$/.test(ordinal) || !Object.values(FLOW_IDS).includes(flowId)) {
       throw new TypeError("media flow episode ordinal override is malformed");
+    }
+  }
+  if (Object.hasOwn(selection, "channelOverrides")) {
+    if (!allowChannelOverrides || selection.channelOverrides === null || typeof selection.channelOverrides !== "object" || Array.isArray(selection.channelOverrides)) {
+      throw new TypeError("media flow channel overrides are malformed");
+    }
+    for (const [channelId, route] of Object.entries(selection.channelOverrides)) {
+      if (!/^[a-z0-9][a-z0-9_-]*$/i.test(channelId)) throw new TypeError("media flow channel override identity is malformed");
+      validateEpisodeFlowSelection(route, {allowChannelOverrides: false});
     }
   }
   return selection;
@@ -297,10 +305,20 @@ export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelP
     if (!fs.existsSync(profileFile)) return null;
     return JSON.parse(fs.readFileSync(profileFile, "utf8"));
   })();
-  if (profile?.mediaFlowSelection !== undefined) configured = profile.mediaFlowSelection;
+  let selectionSource = "engine-default";
+  if (profile?.mediaFlowSelection !== undefined) {
+    configured = profile.mediaFlowSelection;
+    selectionSource = "channel-profile";
+  }
   else {
     const configFile = path.join(root, "build", "config", "media_flow_selection.json");
     if (fs.existsSync(configFile)) configured = JSON.parse(fs.readFileSync(configFile, "utf8"));
+    validateEpisodeFlowSelection(configured);
+    const channelId = String(profile?.channel_id || profile?.channel_slug || "");
+    if (channelId && configured.channelOverrides?.[channelId]) {
+      configured = configured.channelOverrides[channelId];
+      selectionSource = "channel-config";
+    }
   }
   validateEpisodeFlowSelection(configured);
 
@@ -310,7 +328,7 @@ export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelP
     return selectorFailure("MEDIA_FLOW_SELECTION_MISMATCH", requestedFlowId, "EPISODE_FLOW_OVERRIDE_MISMATCH", "Requested flow conflicts with the active episode's configured flow.", {episode: normalizedEpisode, configuredFlowId: dataFlowId});
   }
   const selection = resolveMediaFlow({requestedFlowId: dataFlowId, root});
-  return Object.freeze({...selection, episode: normalizedEpisode, selectionSource: profile?.mediaFlowSelection !== undefined ? "channel-profile" : "engine-default"});
+  return Object.freeze({...selection, episode: normalizedEpisode, selectionSource});
 }
 
 /** Build the immutable episode/channel/strategy identity bound to one frozen flow contract. */

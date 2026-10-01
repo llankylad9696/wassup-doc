@@ -78,8 +78,6 @@
         "defaultFlowId": {"enum": ["legacy-per-slot-v1", "pool-first-v1"]},
         "episodeOrdinalOverrides": {
           "type": "object",
-          "required": ["1"],
-          "properties": {"1": {"const": "legacy-per-slot-v1"}},
           "patternProperties": {"^[1-9]\\d{0,2}$": {"enum": ["legacy-per-slot-v1", "pool-first-v1"]}},
           "additionalProperties": false
         }

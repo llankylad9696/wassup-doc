@@ -315,6 +315,19 @@ test("pool shortlist carries image fallback clips and prefers footage before sti
   assert.deepEqual(shortlist.items["allocation-a"].map(row => row.fillRung), ["real-footage", "reviewed-still", "catalog-treatment"]);
 });
 
+test("pool shortlist refuses YouTube watch-page candidates until W186 excerpt evidence is registered", () => {
+  const fixture = indexFixture({count: 1, mediaTypes: ["video"]});
+  const candidate = fixture.index.slices[0].items[0];
+  candidate.providerId = "youtube";
+  candidate.sourceRecordIdentity.providerId = "youtube";
+  candidate.refetchRecipe.adapterId = "youtube";
+  fixture.index.poolIndexSha256 = computePoolIndexSha256(fixture.index);
+  const shortlist = buildPoolShortlist({index: fixture.index, plan: fixture.plan, maxPerSlot: 3});
+  assert.deepEqual(shortlist.items["allocation-a"], [], "an unregistered YouTube watch-page result is not a selectable pool candidate");
+  assert.equal(shortlist.gaps[0].reason, "youtube-requires-w186-excerpt-registration");
+  assert.deepEqual(shortlist.gaps[0].youtubeCandidateIds, [candidate.candidateId]);
+});
+
 test("S14 reuses only exact current artifacts and requests changed or missing materialization", () => {
   const stageHead = "a".repeat(40);
   const blockedS13 = runMediaShortlist({

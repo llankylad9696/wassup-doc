@@ -1670,7 +1670,8 @@
       "channel-project": ["build/channel_project.json"],
       "channel-profile": ["build/intelligence/channel_profile.json"],
       "narration-profile": ["build/config/narration_profile.json"],
-      "domain-strategies": ["build/config/domain_strategies.json"]
+      "domain-strategies": ["build/config/domain_strategies.json"],
+      "media-flow-selection": ["build/config/media_flow_selection.json"]
     },
     "channelConfigGroupsByStage": {
       "S02": ["channel-profile", "narration-profile", "domain-strategies"],
@@ -1680,7 +1681,7 @@
       "S06": ["channel-profile", "narration-profile", "domain-strategies"],
       "S07": ["channel-profile", "domain-strategies"],
       "S08": ["channel-profile", "domain-strategies"],
-      "S09": ["channel-profile", "domain-strategies"],
+      "S09": ["channel-profile", "domain-strategies", "media-flow-selection"],
       "S10": ["channel-profile", "domain-strategies"],
       "S11": ["channel-profile", "domain-strategies"],
       "S12": ["channel-profile", "domain-strategies"],

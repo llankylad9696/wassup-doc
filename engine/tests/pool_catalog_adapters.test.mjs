@@ -219,6 +219,24 @@ test("catalog failures stay isolated from independent ready S12 harvests", async
   assert.equal(failureOutcomes.length, 2);
 });
 
+test("document providers retain document search lineage while publishing visual previews as images", () => {
+  const plan = makePlan();
+  plan.items[0].mediaType = "document";
+  plan.items[0].fallbackLadder = ["historical-api"];
+  plan.items[0].searchPasses = [{pass: 1, role: "primary-source-artifact", queries: ["survey beacon original survey document"]}];
+  const sourcePlan = structuredClone(plan);
+  for (const key of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete sourcePlan[key];
+  sourcePlan.flowId = FLOW_IDS.POOL_FIRST;
+  plan.sourcePlanSha256 = hashCanonical(sourcePlan);
+  const jobs = buildPoolSearchJobs({
+    plan,
+    providersFor: () => [{id: "loc", capabilities: ["document", "image", "video", "map", "model3d"]}],
+  });
+  const documentJob = jobs.find(row => row.searchMediaType === "document");
+  assert.ok(documentJob, "the provider receives the document search route");
+  assert.equal(documentJob.mediaType, "image", "S13 pool candidates represent the reviewable page preview");
+});
+
 test("the default legacy dispatcher preserves the fixture identity, hashes, and artifact bytes", async () => {
   const legacy = {
     schemaVersion: 2,

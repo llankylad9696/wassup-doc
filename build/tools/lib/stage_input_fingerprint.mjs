@@ -180,8 +180,12 @@ export function computeStageInputFingerprint({root, episode, stage, gitHead: fal
   files["@engine/commit"] = commit;
   files["@engine/production/EXECUTION_MAP.json"] = pathDigest(engineRoot, "production/EXECUTION_MAP.json");
   files["@engine/build/gate_manifest.json"] = pathDigest(engineRoot, "build/gate_manifest.json");
-  for (const relative of GATE_FILES)
+  for (const relative of GATE_FILES) {
+    // The flow selector only changes the S09 sourcing route. Earlier episode evidence
+    // remains valid across route adoption and is deliberately retained on Video 1.
+    if (relative === "build/config/media_flow_selection.json" && Number(String(stageId || "").slice(1)) < 9) continue;
     files[`@engine/${slash(relative)}`] = pathDigest(engineRoot, relative);
+  }
 
   const normalizedFiles = Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b)));
   if (stageId === "S15") {

@@ -397,7 +397,12 @@ export function buildPoolShortlist({index, plan, placementAdvisory = null, maxPe
     const mediaTypes = new Set(slotRows.flatMap(row => [row.mediaType, ...(Array.isArray(row.fallbackMediaTypes) ? row.fallbackMediaTypes : []), ...mediaTypeFallbackLadder(row.mediaType, row)]).filter(Boolean));
     const matches = [...byCandidate.values()].filter(candidate => mediaTypes.has(candidate.mediaType) && candidate.allocationAliases.some(alias => alias.allocationId === allocationId));
     const unavailable = matches.filter(candidate => ["unknown", "stale", "expired", "withdrawn", "unreachable", "rights-blocked"].includes(candidate.rights.status.toLowerCase()));
-    const eligible = matches.filter(candidate => !unavailable.includes(candidate));
+    // W186 YouTube use is a separately gated excerpt lane: the source watch-page record
+    // cannot be accepted as an ordinary pool candidate. Until the pool batch carries the
+    // registered excerpt, face-check, transformative review, source-audio, and credit
+    // attestations, keep it visible as an explicit gap and never offer it to S15.
+    const youtubeUnregistered = matches.filter(candidate => candidate.providerId === "youtube" || candidate.sourceRecordIdentity?.providerId === "youtube");
+    const eligible = matches.filter(candidate => !unavailable.includes(candidate) && !youtubeUnregistered.includes(candidate));
     const advised = new Set(advisoryCandidates(placementAdvisory, allocationId));
     const ranked = eligible.map(candidate => ({
       candidate,
@@ -420,7 +425,12 @@ export function buildPoolShortlist({index, plan, placementAdvisory = null, maxPe
     }));
     items[allocationId] = chosen;
     reasoning[allocationId] = ranked.slice(0, chosen.length).map(row => ({candidateId: row.candidate.candidateId, relevance: row.relevance, placementHint: row.advisoryRank === 0, tagStatus: row.candidate.descriptiveTags.status}));
-    if (!chosen.length) gaps.push({allocationId, reason: matches.length ? "rights-blocked" : "true-empty", unavailableCandidateIds: unavailable.map(row => row.candidateId).sort(cmp)});
+    if (!chosen.length) gaps.push({
+      allocationId,
+      reason: youtubeUnregistered.length ? "youtube-requires-w186-excerpt-registration" : matches.length ? "rights-blocked" : "true-empty",
+      unavailableCandidateIds: unavailable.map(row => row.candidateId).sort(cmp),
+      ...(youtubeUnregistered.length ? {youtubeCandidateIds: youtubeUnregistered.map(row => row.candidateId).sort(cmp)} : {}),
+    });
   }
   const shortlist = {
     schemaVersion: "pool-shortlist.v1",

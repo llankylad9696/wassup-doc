@@ -161,8 +161,11 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
       return [primary, ...mediaTypeFallbackLadder(primary, slot)];
     }));
     for (const mediaType of mediaTypes) {
-      const outputMediaType = mediaType === "map" ? "image" : mediaType;
-      if (!new Set(["image", "video", "map", "model3d"]).has(mediaType)) throw new Error(`pool-first S12 has no core harvest adapter for media type ${mediaType}`);
+      // Document providers return a visual page or document preview. Keep the search
+      // endpoint typed as `document` for query planning, while the candidate pool and
+      // downstream review stages consume its preview as an image.
+      const outputMediaType = new Set(["map", "document"]).has(mediaType) ? "image" : mediaType;
+      if (!new Set(["image", "video", "map", "model3d", "document"]).has(mediaType)) throw new Error(`pool-first S12 has no core harvest adapter for media type ${mediaType}`);
       const slots = linkedSlots.filter(slot => slot.mediaType === mediaType || mediaTypeFallbackLadder(slot.mediaType, slot).includes(mediaType))
         .map(slot => ({...slot, mediaType}))
         .sort((a, b) => cmp(a.name || a.allocationId, b.name || b.allocationId));

@@ -1,10 +1,23 @@
 #!/usr/bin/env node
 import crypto from "node:crypto";
+import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { purgeEpisodeMedia } from "../../build/tools/lib/episode_media_retention.mjs";
+import { AutopilotSupervisor } from "../../build/tools/lib/autopilot_supervisor.mjs";
+import { bindPoolFirstCoverageProjection } from "../../build/tools/bind_media_plan_intent.mjs";
+import { harvestPoolFirst } from "../../build/tools/lib/media_pool_adapter.mjs";
+import { apiTiers, relevantProviders, providerQueryJobs } from "../../build/tools/lib/sourcing_policy.mjs";
+import { computeBatchHash } from "../../build/tools/lib/batch_hash.mjs";
+import { FLOW_IDS, hashCanonical } from "../../build/tools/lib/media_flow_identity.mjs";
+import { createClipUseDecision } from "../../build/tools/lib/clip_use_decision.mjs";
+import { assertThirdPartyCreditCoverage } from "../../build/tools/lib/clip_credit_binding.mjs";
+import { buildSourcesCreditsSection, writeCreditsDocuments } from "../../build/tools/lib/clip_credits.mjs";
+import { renderedSourceCreditCoverageErrors, validateSourceCreditPlacement } from "../../build/tools/lib/source_credit_layout.mjs";
+import { computeEngineTreeHash } from "../../build/tools/lib/engine_tree.mjs";
+import { probeSupervisor } from "../../build/tools/supervisor_probe.mjs";
 import { createEvidenceContext } from "../../engine/adapters/evidence_context.mjs";
 import { mapInput as mapS10 } from "../../engine/adapters/mappers/S10.mjs";
 import { mapInput as mapS11 } from "../../engine/adapters/mappers/S11.mjs";
@@ -38,8 +51,10 @@ import { mockFrameReview, mockMediaReview, mockSourceBatch, mockStoryboardAuthor
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const MAX_COPY_FILE_BYTES = 25 * 1024 * 1024;
-const OMIT_DIRS = new Set([".git", "node_modules", ".tmp"]);
+const LARGE_NONMEDIA_STATE_FILES = new Set(["build/gate_manifest.json"]);
+const OMIT_DIRS = new Set([".git", "node_modules", ".tmp", ".codex", ".supervisor-lease", "secrets"]);
 const OMIT_FILES = new Set([".env", ".env.local", "credentials.md"]);
+const TEXT_STATE_EXTENSIONS = new Set([".json", ".md", ".txt", ".csv", ".tsv", ".log", ".yaml", ".yml", ".xml", ".html", ".css", ".js", ".mjs", ".srt", ".vtt"]);
 const STAGE_IDS = Array.from({length: 30}, (_, index) => `S${String(index + 1).padStart(2, "0")}`);
 const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
 const sha256File = (file) => sha256(fs.readFileSync(file));
@@ -87,17 +102,60 @@ function copyProjectTree(sourceRoot, destinationRoot) {
       }
       if (!entry.isFile()) continue;
       const size = fs.statSync(from).size;
+      const relativeSourcePath = path.relative(sourceRoot, from).split(path.sep).join("/");
       const lowerName = entry.name.toLowerCase();
       if (OMIT_FILES.has(lowerName) || (lowerName.startsWith(".env.") && lowerName !== ".env.example")) { skip("secret-or-local-config", size); continue; }
-      if (size > MAX_COPY_FILE_BYTES) { skip("large-file", size); continue; }
+      const trustedSourceModule = lowerName === "secret_redaction.mjs" && path.extname(lowerName) === ".mjs";
+      if (!trustedSourceModule && /(?:secret|credential|api[-_]?key|access[-_]?token|refresh[-_]?token)/i.test(lowerName)) { skip("secret-named-file", size); continue; }
+      if (size > MAX_COPY_FILE_BYTES && !LARGE_NONMEDIA_STATE_FILES.has(relativeSourcePath)) { skip("large-file", size); continue; }
+      if (LARGE_NONMEDIA_STATE_FILES.has(relativeSourcePath)) {
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(from, to);
+        stats.filesCopied += 1;
+        stats.bytesCopied += size;
+        continue;
+      }
+      if (!TEXT_STATE_EXTENSIONS.has(path.extname(lowerName))) { skip("media-or-binary", size); continue; }
+      let content;
+      try {
+        content = fs.readFileSync(from);
+        const decoded = new TextDecoder("utf-8", {fatal: true}).decode(content);
+        if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(decoded)) throw new Error("binary control byte");
+      } catch { skip("media-or-binary", size); continue; }
       fs.mkdirSync(path.dirname(to), { recursive: true });
-      fs.copyFileSync(from, to);
+      fs.writeFileSync(to, content);
       stats.filesCopied += 1;
       stats.bytesCopied += size;
     }
   };
   walk(sourceRoot, destinationRoot);
   return stats;
+}
+
+function overlayPoolFirstReleaseFiles(shadowRoot) {
+  const files = ["build/config/media_flow.json", "build/config/media_flow_selection.json", "production/EXECUTION_MAP.json", "build/tools/refresh_episode_cursor.mjs"];
+  let filesCopied = 0;
+  for (const relative of files) {
+    const source = path.join(ROOT, ...relative.split("/")), destination = path.join(shadowRoot, ...relative.split("/"));
+    fs.mkdirSync(path.dirname(destination), {recursive: true});
+    fs.copyFileSync(source, destination);
+    filesCopied += 1;
+  }
+  const librarySource = path.join(ROOT, "build/tools/lib"), libraryTarget = path.join(shadowRoot, "build/tools/lib");
+  const copied = copyProjectTree(librarySource, libraryTarget);
+  return {filesCopied: filesCopied + copied.filesCopied, bytesCopied: copied.bytesCopied};
+}
+
+function adoptPoolFirstShadowRoute({shadowRoot, job, episode, engineTreeHash}) {
+  const dir = path.join(shadowRoot, ...path.dirname(job.relativePath).split("/"));
+  const supervisor = new AutopilotSupervisor({root: shadowRoot, executor: {}, reasoningAdapter: {}, candidateEngineRoot: ROOT, candidateEngineTreeHash: engineTreeHash, getEngineTreeHash: () => engineTreeHash});
+  const adopted = supervisor.adoptPoolFirstFlowReleaseRevision({dir, job: job.manifest, release: {engineTreeHash}});
+  if (!adopted.ok) throw new Error(`shadow pool-first route revision failed: ${adopted.reason}`);
+  if (!adopted.adopted && !adopted.alreadyPoolFirst && !adopted.repeatGuardHit) throw new Error(`shadow episode did not adopt the pool-first route: ${adopted.reason || "route selection was not eligible"}`);
+  const refresh = path.join(shadowRoot, "build/tools/refresh_episode_cursor.mjs");
+  const result = spawnSync(process.execPath, [refresh, episode], {cwd: shadowRoot, encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 1024 * 1024});
+  if (result.error || result.status !== 0) throw new Error("supported shadow cursor refresh failed after pool-first route adoption");
+  return {adoption: adopted, cursorRefresh: "build/tools/refresh_episode_cursor.mjs"};
 }
 
 function currentHead() {
@@ -161,6 +219,19 @@ function activeJob(root, episode) {
   if (inbox.length === 1) return inbox[0];
   if (inbox.length > 1) throw new Error(`copied channel has ambiguous inbox job manifests bound to ${episode}`);
   throw new Error(`copied channel has no active job manifest bound to ${episode}`);
+}
+
+function activeCopiedEpisode(root) {
+  const manifests = ["production/jobs", "production/inbox"].flatMap(relative => {
+    try { return fs.readdirSync(path.join(root, ...relative.split("/")), {withFileTypes: true}).filter(entry => entry.isDirectory()).map(entry => path.join(root, ...relative.split("/"), entry.name, "job.json")); }
+    catch { return []; }
+  }).flatMap(file => {
+    try { const job = JSON.parse(fs.readFileSync(file, "utf8")); return job.state?.status !== "completed" && /^EP\d{3,}$/i.test(String(job.episode || "")) ? [String(job.episode).toUpperCase()] : []; }
+    catch { return []; }
+  });
+  const unique = [...new Set(manifests)];
+  if (unique.length !== 1) throw new Error(`copied channel must have exactly one active episode; found ${unique.length}`);
+  return unique[0];
 }
 
 function stageIndex(stage) {
@@ -259,6 +330,119 @@ function writeMockCandidatePrerequisites({shadowRoot, channel, runId, episode, m
   return sourceMock;
 }
 
+async function harvestPoolFirstShadowCandidates({shadowRoot, episode, mediaPlan, plan, identity, ownedInventory}) {
+  const registry = readJson(shadowRoot, "build/config/provider_registry.json");
+  const apiTierSet = apiTiers(shadowRoot);
+  const priorCwd = process.cwd();
+  let providerCalls = 0, youtubeCandidates = 0, unknownRightsCandidates = 0;
+  let result;
+  try {
+    process.chdir(shadowRoot);
+    result = await harvestPoolFirst({
+      plan: mediaPlan,
+      providersFor: ({mediaType, slots}) => {
+        const byId = new Map();
+        for (const slot of slots) for (const provider of relevantProviders(slot, registry)) {
+          if ((provider.capabilities || []).includes(mediaType)) byId.set(provider.id, provider);
+        }
+        return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+      },
+      queryJobsForSlot: (provider, slot, pass) => providerQueryJobs(provider, slot, [pass], {
+        includeGenericStockVideo: slot.visualRole === "narrative-broll" && slot.mediaType === "video",
+      }),
+      isApiSlot: item => apiTierSet.has(item.tier),
+      search: async job => {
+        providerCalls += 1;
+        // Metadata-only, deterministic provider stubs. YouTube remains unverified in the
+        // pool and cannot be selected without the separately gated excerpt review lane.
+        const isYoutube = job.providerId === "youtube";
+        const isArchive = ["nara", "loc", "commons-agency", "wikimedia", "internet-archive"].includes(job.providerId);
+        const mediaType = job.mediaType;
+        const id = `${job.providerId}:${job.entityId}:${job.searchMediaType}:${job.passId}`;
+        const title = `${job.providerId === "youtube" ? "YouTube excerpt candidate" : isArchive ? "Archival record" : "Licensed footage"} for ${job.sourceSlot.visualIntent || job.query}`;
+        const candidate = {
+          id,
+          provider: job.providerId,
+          providerId: `${job.entityId}-${job.searchMediaType}-${job.passId}`,
+          title,
+          description: `Synthetic offline source record matching ${job.sourceSlot.visualIntent || job.query}; metadata stub only.`,
+          mediaType,
+          sourceUrl: `https://fixture.invalid/${encodeURIComponent(job.providerId)}/${encodeURIComponent(id)}`,
+          recordUrl: `https://fixture.invalid/records/${encodeURIComponent(job.providerId)}/${encodeURIComponent(id)}`,
+          previewUrl: `https://fixture.invalid/previews/${encodeURIComponent(id)}.jpg`,
+          downloadUrl: `https://fixture.invalid/media/${encodeURIComponent(id)}.${mediaType === "video" ? "mp4" : "jpg"}`,
+          creator: isArchive ? "Synthetic Public Archive" : `${job.providerId} fixture creator`,
+          date: "nineteen thirty eight",
+          width: 1920,
+          height: 1080,
+          duration: mediaType === "video" ? 18 : null,
+          rawRights: isYoutube ? "license and excerpt permission unverified" : isArchive ? "public domain fixture assertion" : "CC BY 4.0 fixture assertion",
+          license: isYoutube ? "unknown" : isArchive ? "public-domain" : "cc-by",
+          rightsStatus: isYoutube ? "unknown" : "licensed",
+          rights: {useScope: isYoutube ? "unverified" : "editorial", territory: "world", basis: isYoutube ? "unverified" : isArchive ? "public-domain" : "cc-by", fixtureOnly: true},
+          attribution: isYoutube ? "Unverified YouTube source" : `${job.providerId} metadata fixture`,
+        };
+        if (isYoutube) youtubeCandidates += 1;
+        if (isYoutube) unknownRightsCandidates += 1;
+        return {candidates: [candidate], totalAvailable: 1, responseShape: "offline-metadata-provider-stub.v1", next: null};
+      },
+      hashCandidateContent: async candidate => sha256(`metadata-only-shadow-content:${candidate.id}`),
+      maxResults: 4,
+      concurrency: 24,
+      defaultProviderConcurrency: 8,
+      producerAgent: "w189-shadow-provider-stubs",
+      producerRunId: `w189-${episode}-pool-first-shadow`,
+      planPath: "build/media_plan.json",
+      planContentSha256: sha256File(path.join(shadowRoot, "build/media_plan.json")),
+    });
+  } finally {
+    process.chdir(priorCwd);
+  }
+  if (result.status !== "succeeded" || !result.batch?.poolBatchComplete) throw new Error(`shadow S12 pool harvest did not complete: ${result.status}`);
+  const batch = result.batch;
+  batch.batchHash = computeBatchHash(batch);
+  const candidateById = new Map(batch.candidates.map(candidate => [candidate.id, candidate]));
+  const candidateRows = {};
+  for (const item of mediaPlan.items) {
+    if (candidateRows[item.name]) throw new Error(`shadow pool plan repeats item name ${item.name}`);
+    const candidates = batch.candidates.filter(candidate => candidate.allocationAliases.some(alias => alias.allocationId === item.allocationId)
+      && (candidate.mediaType === item.mediaType || (item.fallbackMediaTypes || []).includes(candidate.mediaType)));
+    candidateRows[item.name] = {allocationId: item.allocationId, candidates: candidates.map(candidate => ({
+      id: candidate.id,
+      identitySha256: candidate.contentSha256,
+      provider: candidate.provider,
+      providerId: candidate.providerId,
+      sourceUrl: candidate.sourceUrl,
+      recordUrl: candidate.recordUrl,
+      mediaType: candidate.mediaType,
+      rights: candidate.rights,
+      license: candidate.license,
+      rightsStatus: candidate.rightsStatus,
+      rawRights: candidate.rawRights,
+      attribution: candidate.attribution,
+      contentSha256: candidate.contentSha256,
+    }))};
+  }
+  writeJson(shadowRoot, "assets/history/_review/candidates.json", {
+    schemaVersion: 2,
+    episode,
+    producerRunId: batch.producerRunId,
+    flowId: FLOW_IDS.POOL_FIRST,
+    batchHash: batch.batchHash,
+    items: candidateRows,
+  });
+  const unavailableProviderIds = batch.providerPassMatrix.filter(row => row.returnedCount === 0).map(row => row.providerId);
+  return {
+    stageBatch: batch,
+    providerCalls,
+    candidateCount: batch.candidates.length,
+    youtubeCandidates,
+    unknownRightsCandidates,
+    unavailableProviderIds: [...new Set(unavailableProviderIds)].sort(),
+    poolIndexInput: {libraryIndexSha256: ownedInventory?.inventory?.metadataLibraryIndexSha256 || ownedInventory?.inventory?.metadataLibrarySha256},
+  };
+}
+
 function requireSucceeded(stageId, output) {
   if (!output || output.stageId !== stageId || output.status !== "succeeded") {
     const detail = [output?.reason, output?.classification, ...(output?.errors ?? [])].filter(Boolean).join("; ") || JSON.stringify(output);
@@ -297,6 +481,79 @@ function stageSummary(id, output, extra = {}) {
   return { id, status: output.status, outputHash: output.outputHash ?? output.planHash ?? output.batchHash ?? output.shortlistHash ?? output.artifactManifestHash ?? output.selectionHash ?? output.manifestHash ?? output.censusHash ?? output.musicManifestHash ?? output.sfxManifestHash ?? output.storyboardHash ?? output.renderInputHash ?? output.renderPlanHash ?? output.auditPassHash ?? output.runSummaryHash ?? output.routeHash ?? output.semanticQaHash ?? output.deliveryVerificationHash ?? output.deliveryCompleteHash ?? output.projectCloseHash ?? null, ...extra };
 }
 
+function writeShadowCreditProof({shadowRoot, episode, selections}) {
+  const records = (selections || []).map(row => row.clipUseDecision).filter(Boolean);
+  const placements = records.map(record => ({
+    id: record.id,
+    thirdParty: true,
+    decision: record,
+    creditText: record.credit.text,
+    creditOverlay: {text: record.credit.text, position: record.credit.position, visible: true, requiredForEntireClip: true},
+    muted: record.mediaType === "video" ? true : undefined,
+  }));
+  const coverage = assertThirdPartyCreditCoverage(placements);
+  if (!coverage.ok) throw new Error(`shadow source-credit coverage failed: ${coverage.errors.join("; ")}`);
+  const videoRows = records.filter(row => row.mediaType === "video").map(row => ({
+    id: row.id,
+    creditFor: row.id,
+    creditRequired: true,
+    start: row.used.startSec,
+    dur: row.used.endSec - row.used.startSec,
+    muted: row.sourceAudioRetained === false,
+    sourceAudioPolicy: row.sourceAudioRetained === false ? "stripped" : "retained",
+  }));
+  const creditRows = records.filter(row => row.mediaType === "video").map(row => ({
+    id: `${row.id}_credit`,
+    creditFor: row.id,
+    sourceCredit: true,
+    layoutRole: "source-credit",
+    creditPosition: "bottom-left",
+    start: row.used.startSec,
+    dur: row.used.endSec - row.used.startSec,
+    text: row.credit.text,
+    l: 192,
+    t: 887,
+    w: 360,
+    h: 29,
+  }));
+  const layoutErrors = [
+    ...creditRows.flatMap(row => validateSourceCreditPlacement(row)),
+    ...renderedSourceCreditCoverageErrors(videoRows, creditRows),
+  ];
+  if (layoutErrors.length) throw new Error(`shadow rendered credit layout failed: ${layoutErrors.join("; ")}`);
+  const markup = [
+    '<div class="shadow-render" data-credit-audio-policy="stripped">',
+    ...records.filter(row => row.mediaType === "video").map(row => `<div id="${row.id}_credit" data-layout-role="source-credit" data-credit-for="${row.id}" data-position="bottom-left" data-required-for-entire-clip="true" data-credit-audio-policy="stripped" style="position:absolute;left:10%;bottom:9%;font-size:19px;opacity:0.63;background:none">${escapeMarkup(row.credit.text)}</div>`),
+    "</div>",
+  ].join("\n");
+  const markupPath = path.join(shadowRoot, "build", "shadow_render_markup.html");
+  fs.mkdirSync(path.dirname(markupPath), {recursive: true});
+  fs.writeFileSync(markupPath, `${markup}\n`);
+  const sourceSection = buildSourcesCreditsSection(records);
+  const descriptionPath = path.join(shadowRoot, "videos", episode, "delivery", "metadata_description.md");
+  fs.mkdirSync(path.dirname(descriptionPath), {recursive: true});
+  fs.writeFileSync(descriptionPath, `# Metadata description\n${sourceSection}`);
+  const credits = writeCreditsDocuments({root: shadowRoot, episode, records});
+  return {
+    thirdPartyVideoCount: records.filter(row => row.mediaType === "video").length,
+    sourceSectionPresent: fs.readFileSync(descriptionPath, "utf8").includes("## Sources & credits"),
+    lowerLeftOverlayCount: creditRows.length,
+    sourceAudioStripped: videoRows.every(row => row.muted && row.sourceAudioPolicy === "stripped"),
+    renderMarkupPath: path.relative(shadowRoot, markupPath).replaceAll("\\", "/"),
+    renderMarkupSha256: sha256File(markupPath),
+    metadataDescriptionPath: path.relative(shadowRoot, descriptionPath).replaceAll("\\", "/"),
+    metadataDescriptionSha256: sha256File(descriptionPath),
+    creditsMarkdown: path.relative(shadowRoot, credits.markdown).replaceAll("\\", "/"),
+    creditsDocx: path.relative(shadowRoot, credits.docx).replaceAll("\\", "/"),
+    creditsMarkdownSha256: sha256File(credits.markdown),
+    creditsDocxSha256: sha256File(credits.docx),
+  };
+}
+
+function escapeMarkup(value) {
+  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
 export async function shadowRun({ channel, fromStage, sourceRoot = channelSourceRoot(channel), outputRoot = path.join(ROOT, ".tmp", "shadow-runs") }) {
   if (typeof channel !== "string" || !/^[a-z0-9][a-z0-9_-]*$/i.test(channel)) throw new Error("channel must be a simple channel slug");
   const requestedStageIndex = stageIndex(fromStage);
@@ -304,13 +561,19 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
   const runId = `${channel}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
   const runRoot = path.join(outputRoot, runId);
   const shadowRoot = path.join(runRoot, "channel");
-  const report = { schemaVersion: 1, runId, channel, fromStage, status: "running", startedAt, sourceRoot, shadowRoot, stageResults: [], mockedResponses: {}, defects: [], limitations: ["S25 assembly, S27 frame observations and S28 media measurements are schema-valid mocks; this run does not render or create a delivery MP4."] };
+  const report = { schemaVersion: 1, runId, channel, fromStage, status: "running", startedAt, sourceRoot, shadowRoot, stageResults: [], supervisorProbeBoundaries: [], mockedResponses: {}, defects: [], limitations: ["S25 assembly, S27 frame observations and S28 media measurements are schema-valid mocks; this run does not render or create a delivery MP4."] };
   let activeStage = null;
   let outputSafe = false;
+  let probeJob = null, candidateEngineTreeHash = null;
   const runStage = (id, callback, extra) => {
     activeStage = id;
     const output = requireSucceeded(id, callback());
     report.stageResults.push(stageSummary(id, output, extra));
+    if (probeJob && candidateEngineTreeHash) {
+      const probe = probeSupervisor({channelRoot: shadowRoot, candidateEngineRoot: ROOT, candidateEngineTreeHash});
+      const row = probe.rows.find(item => item.jobId === probeJob.jobId);
+      report.supervisorProbeBoundaries.push({afterStage: id, claimable: row?.claimable ?? null, jobStatus: row?.status ?? null, lastProgressStage: row?.stage ?? null});
+    }
     return output;
   };
   const persistReport = () => {
@@ -329,6 +592,16 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
     fs.mkdirSync(runRoot, { recursive: true });
     outputSafe = true;
     report.copy = copyProjectTree(sourceRoot, shadowRoot);
+    const requiresPoolFirstRevision = fromStage === "S09" && channel === "titanic-works";
+    if (requiresPoolFirstRevision) {
+      report.engineOverlay = overlayPoolFirstReleaseFiles(shadowRoot);
+      candidateEngineTreeHash = computeEngineTreeHash(ROOT).hash;
+      let routeJob = activeJob(shadowRoot, activeCopiedEpisode(shadowRoot));
+      const routeRevision = adoptPoolFirstShadowRoute({shadowRoot, job: routeJob, episode: routeJob.manifest.episode, engineTreeHash: candidateEngineTreeHash});
+      routeJob = activeJob(shadowRoot, routeJob.manifest.episode);
+      probeJob = routeJob.manifest;
+      report.poolFirstReleaseAdoption = {kind: routeRevision.adoption.record?.kind || (routeRevision.adoption.repeatGuardHit ? "repeat-guard" : "already-pool-first"), adopted: routeRevision.adoption.adopted === true, repeatGuardHit: routeRevision.adoption.repeatGuardHit === true, invalidatedStages: routeRevision.adoption.record?.invalidatedStages || []};
+    }
     const cursor = readJson(shadowRoot, "build/episode_cursor.json");
     const episode = String(cursor.episode || "").toUpperCase();
     if (!/^EP\d{3,}$/i.test(episode)) throw new Error("copied channel cursor has no canonical active episode");
@@ -337,6 +610,10 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
     const lastValidCompleted = cursor.recovery?.lastValidCompleted?.id ?? null;
     if (lastValidCompleted !== previousStage) throw new Error(`Copied channel does not bind ${previousStage ?? "no prior stage"} as the last valid completed stage.`);
     const job = activeJob(shadowRoot, episode);
+    if (!probeJob) {
+      probeJob = job.manifest;
+      candidateEngineTreeHash = computeEngineTreeHash(ROOT).hash;
+    }
     const profile = (() => { try { return readJson(shadowRoot, "build/intelligence/channel_profile.json"); } catch { return {}; } })();
     report.episode = episode;
     report.startingState = {jobId: job.jobId, jobPath: job.relativePath, jobStatus: job.manifest.state?.status || null, stage: fromStage, cursorGeneratedAt: cursor.generatedAt, lastValidCompleted};
@@ -344,7 +621,17 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
     recordMockedSetupStages(report, fromStage, shadowRoot, job, cursor, profile);
 
     const optionalJson = (relative) => { try { return readJson(shadowRoot, relative); } catch { return null; } };
-    const mediaPlan = optionalJson("build/media_plan.json");
+    let mediaPlan = optionalJson("build/media_plan.json");
+    if (requiresPoolFirstRevision) {
+      const projection = await bindPoolFirstCoverageProjection({
+        root: shadowRoot,
+        episode,
+        planFile: "build/media_plan.json",
+        requestedFlowId: FLOW_IDS.POOL_FIRST,
+      });
+      mediaPlan = optionalJson("build/media_plan.json");
+      report.poolFirstProjection = projection;
+    }
     const beatPackage = optionalJson(`scripts/${episode}/beats.json`);
     const transcriptSourcePath = `videos/${episode}/build/transcript/audio.json`;
     const transcriptSource = optionalJson(transcriptSourcePath);
@@ -413,9 +700,20 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
     let census = null, music = null, sfx = null;
     if (requestedStageIndex <= 19) {
       activeStage = requestedStageIndex <= 11 ? "S12" : fromStage;
-      let sourceMock = null;
+      let sourceMock = null, poolCandidateBatch = null;
       if (requestedStageIndex <= 11) {
-        sourceMock = writeMockCandidatePrerequisites({shadowRoot, channel, runId, episode, mediaPlan, identity: base});
+        if (requiresPoolFirstRevision) {
+          const pool = await harvestPoolFirstShadowCandidates({shadowRoot, episode, mediaPlan, plan, identity: base, ownedInventory});
+          poolCandidateBatch = pool.stageBatch;
+          report.mockedResponses.poolSourcing = {
+            providerCalls: pool.providerCalls,
+            candidateCount: pool.candidateCount,
+            youtubeCandidates: pool.youtubeCandidates,
+            unknownRightsCandidates: pool.unknownRightsCandidates,
+            unavailableProviderIds: pool.unavailableProviderIds,
+            byteDownloads: 0,
+          };
+        } else sourceMock = writeMockCandidatePrerequisites({shadowRoot, channel, runId, episode, mediaPlan, identity: base});
       } else if (!fs.existsSync(path.join(shadowRoot, "assets/history/_review/candidates.json"))) {
         sourceMock = writeMockCandidatePrerequisites({shadowRoot, channel, runId, episode, mediaPlan, identity: base, includeShortlist: true});
         report.mockedPrerequisites.candidates = {
@@ -427,15 +725,91 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
       }
       const mappedCandidates = mapS12(evidenceContext({ S08: preflight, S09: plan, S11: libraryReview }));
       const candidateRunner = () => runCandidates({ ...base, ...mappedCandidates });
-      candidates = requestedStageIndex <= 11 ? runStage("S12", candidateRunner, {mockedCandidates: sourceMock.results.length}) : requireSucceeded("S12", candidateRunner());
+      candidates = requestedStageIndex <= 11 ? runStage("S12", candidateRunner, sourceMock ? {mockedCandidates: sourceMock.results.length} : {poolCandidates: poolCandidateBatch?.candidates?.length ?? 0, providerCalls: report.mockedResponses.poolSourcing?.providerCalls ?? 0}) : requireSucceeded("S12", candidateRunner());
+      if (poolCandidateBatch) candidates = {...candidates, flowId: FLOW_IDS.POOL_FIRST, batch: poolCandidateBatch, batchHash: poolCandidateBatch.batchHash};
       if (sourceMock) {
         report.mockedResponses.sourcing = { provider: sourceMock.provider, model: sourceMock.model, requestId: sourceMock.requestId, resultCount: sourceMock.results.length };
         writeJson(shadowRoot, "assets/history/_review/candidate_progress.json", candidates.progress);
       }
 
-      const shortlistRunner = () => runMediaShortlist({ ...base, plan, candidates });
+      const shortlistRunner = () => runMediaShortlist({
+        ...base,
+        plan,
+        candidates,
+        libraryInventory: ownedInventory,
+        libraryIndexSha256: ownedInventory?.inventory?.metadataLibraryIndexSha256,
+        channelId: profile.channel_id || profile.channelId,
+        strategyId: mediaPlan.domainStrategy || mediaPlan.strategyId,
+      });
       shortlist = requestedStageIndex <= 12 ? runStage("S13", shortlistRunner) : requireSucceeded("S13", shortlistRunner());
-      if (requestedStageIndex <= 12) {
+      if (requestedStageIndex <= 12 && poolCandidateBatch && shortlist.flowId === FLOW_IDS.POOL_FIRST) {
+        const candidateIndex = new Map(shortlist.poolIndex.slices.flatMap(slice => slice.items).map(row => [row.candidateId, row]));
+        const providerById = new Map(readJson(shadowRoot, "build/config/provider_registry.json").providers.map(row => [row.id, row]));
+        const assignments = [];
+        for (const allocation of resolved.allocations) {
+          const ranked = shortlist.shortlist.items[allocation.id] || [];
+          const chosen = ranked.find(row => !["unknown", "unverified", "unreachable", "rights-blocked", "stale", "expired", "withdrawn"].includes(String(candidateIndex.get(row.candidateId)?.rights?.status || "").toLowerCase()));
+          if (!chosen) continue;
+          const indexed = candidateIndex.get(chosen.candidateId);
+          const sourceCandidate = poolCandidateBatch.candidates.find(row => row.id === chosen.candidateId);
+          const providerId = indexed?.providerId || sourceCandidate?.provider;
+          const tier = providerById.get(providerId)?.tier || null;
+          const sourceMixClass = tier === "youtube-transformative" ? "creditedRealSubjectFootage"
+            : tier === "historical-api" ? "archivalActualSubjectAndEra"
+              : tier === "stock-api" ? "genericStockContext"
+                : null;
+          const assignment = {
+            ...chosen,
+            allocationId: allocation.id,
+            sha256: chosen.contentSha256,
+            outcome: "selected",
+            actualMedia: {kind: chosen.mediaType},
+            tier,
+            sourceProvider: providerId,
+            sourceRecordIdentity: indexed?.sourceRecordIdentity || null,
+            sourceTitle: sourceCandidate?.title || indexed?.sourceRecordIdentity?.providerItemId || providerId,
+            sourceUrl: sourceCandidate?.recordUrl || indexed?.sourceRecordIdentity?.recordUrl || null,
+            sourceMixClass,
+            assignmentIdentity: hashCanonical({flowIdentitySha256: shortlist.flowIdentitySha256, allocationId: allocation.id, candidateId: chosen.candidateId, sha256: chosen.contentSha256}),
+          };
+          if (chosen.mediaType === "video" && providerId !== "youtube") {
+            const allocationPlan = mediaPlan.items.find(item => item.allocationId === allocation.id) || {};
+            const usedStartSec = Number(allocationPlan.timelineStartSec) || 0;
+            const usedEndSec = Number(allocationPlan.timelineEndSec) || usedStartSec + 1;
+            const usedDurationSec = Math.max(0.1, usedEndSec - usedStartSec);
+            const owner = sourceCandidate?.creator || `${providerId} fixture archive`;
+            const decision = createClipUseDecision({
+              id: `clip-${String(allocation.id).replace(/[^a-z0-9._-]/gi, "_")}`,
+              mediaType: "video",
+              sourceUrl: assignment.sourceUrl,
+              sourceTitle: assignment.sourceTitle,
+              sourceOwner: owner,
+              sourceProvider: providerId,
+              sourceStartSec: 10,
+              sourceEndSec: 10 + usedDurationSec,
+              sourceLengthSec: 180,
+              usedStartSec,
+              usedEndSec,
+              rightsBasis: ["nara", "loc", "commons-agency", "wikimedia", "internet-archive"].includes(providerId) ? "public-domain" : "licensed",
+              rightsEvidence: "Synthetic shadow metadata rights record; provider call and media bytes are disabled.",
+              creditText: `CREDIT: ${owner}`,
+              sourceAudioRetained: true,
+            });
+            assignment.clipUseDecision = decision;
+            assignment.creditText = decision.credit.text;
+            assignment.creditOverlay = {text: decision.credit.text, position: "bottom-left", visible: true, requiredForEntireClip: true};
+            assignment.muted = true;
+            assignment.sourceAudioRetained = false;
+          }
+          assignments.push(assignment);
+        }
+        const shortlistBody = {...shortlist.shortlist, assignments};
+        const {computePoolShortlistSha256} = await import("../../build/tools/lib/pool_index.mjs");
+        shortlistBody.shortlistHash = computePoolShortlistSha256(shortlistBody);
+        shortlist = {...shortlist, shortlist: shortlistBody, assignments, shortlistHash: shortlistBody.shortlistHash};
+        report.stageResults.at(-1).assignments = assignments.length;
+        report.poolFirstAssignmentCoverage = {required: resolved.allocations.length, assigned: assignments.length, gaps: resolved.allocations.length - assignments.length};
+      } else if (requestedStageIndex <= 12) {
         report.stageResults.at(-1).assignments = shortlist.assignments.length;
         const planItemByAllocation = new Map();
         for (const item of mediaPlan.items) if (!planItemByAllocation.has(item.allocationId)) planItemByAllocation.set(item.allocationId, item);
@@ -447,7 +821,19 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
         }
         writeJson(shadowRoot, "assets/history/_review/shortlist.json", {schemaVersion: 1, episode, batchHash: shortlist.shortlistHash, items: shortlistItems});
       }
-      const reviewArtifactRows = shortlist.assignments.map((assignment) => ({ assignmentIdentity: assignment.assignmentIdentity, artifactSha256: sha256(`shadow-strip:${assignment.assignmentIdentity}`), readable: true, kind: "fixture-strip" }));
+      const reviewArtifactRows = shortlist.flowId === FLOW_IDS.POOL_FIRST
+        ? Object.values(shortlist.shortlist.items).flat().map(row => ({
+          assignmentIdentity: `pool-item:${row.poolItemId}`,
+          poolItemId: row.poolItemId,
+          candidateId: row.candidateId,
+          contentSha256: row.contentSha256,
+          rightsSnapshotSha256: row.rightsSnapshotSha256,
+          placementHash: shortlist.placementHash,
+          artifactSha256: sha256(`shadow-pool-review:${row.poolItemId}`),
+          readable: true,
+          kind: row.mediaType === "video" ? "contact-strip" : "preview",
+        }))
+        : shortlist.assignments.map((assignment) => ({ assignmentIdentity: assignment.assignmentIdentity, artifactSha256: sha256(`shadow-strip:${assignment.assignmentIdentity}`), readable: true, kind: "fixture-strip" }));
       if (requestedStageIndex <= 13) {
         reviewArtifacts = runStage("S14", () => runReviewArtifacts({ ...base, shortlist, artifacts: reviewArtifactRows }), { artifacts: shortlist.assignments.length });
         writeJson(shadowRoot, "assets/history/_review/shadow_review_artifacts.json", reviewArtifacts.manifest);
@@ -473,6 +859,10 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
         const manifest = readJson(shadowRoot, "assets/history/history_manifest.json");
         selections = { stageId: "S16", status: "succeeded", manifest, manifestHash: sha256File(path.join(shadowRoot, "assets/history/history_manifest.json")) };
       }
+      if (requiresPoolFirstRevision) {
+        report.credits = writeShadowCreditProof({shadowRoot, episode, selections: selections.manifest.selections});
+        if (report.credits.thirdPartyVideoCount === 0) report.defects.push({stages: ["S16", "S21", "S23", "S30"], classification: "credit-proof-empty", summary: "Pool-first selection produced no selected third-party video excerpt, so the shadow could not demonstrate the lower-left credit overlay on rendered footage."});
+      }
 
       if (requestedStageIndex <= 16) {
         generated = runStage("S17", () => runGeneratedResiduals({ ...base, manifest: selections, residuals: [] }));
@@ -483,7 +873,7 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
       }
 
       if (requestedStageIndex <= 17) {
-        census = runStage("S18", () => runMediaCensus({ ...base, plan, manifest: selections, generated, transcriptDurationMs: durationMs }), { intervals: resolved.allocations.length });
+        census = runStage("S18", () => runMediaCensus({ ...base, plan, manifest: selections, generated, transcriptDurationMs: durationMs, projectRoot: shadowRoot }), { intervals: resolved.allocations.length });
         writeJson(shadowRoot, "build/storyboard/media_census.json", census.census);
       } else {
         const censusFile = path.join(shadowRoot, "build/storyboard/media_census.json"), value = readJson(shadowRoot, "build/storyboard/media_census.json");
@@ -623,7 +1013,7 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
       completion = readJson(shadowRoot, "build/delivery_complete.json");
     }
 
-    const retainedPaths = ["build/run_summary_identity.json", `build/semantic_qa/${episode}/review_sheet.json`, "build/delivery_verification.json", "build/delivery_complete.json", "build/render_input.json", "assets/history/history_manifest.json"];
+    const retainedPaths = ["build/run_summary_identity.json", `build/semantic_qa/${episode}/review_sheet.json`, "build/delivery_verification.json", "build/delivery_complete.json", "build/render_input.json", "assets/history/history_manifest.json", ...(report.credits ? ["build/shadow_render_markup.html", `videos/${episode}/delivery/metadata_description.md`, `videos/${episode}/delivery/credits.md`, `videos/${episode}/delivery/credits.docx`] : [])];
     const retainedEvidence = retainedPaths.map((relative) => ({ path: relative, sha256: sha256File(path.join(shadowRoot, ...relative.split("/"))) }));
     const close = runStage("S30", () => runProjectClose({ ...base, completion, retainedEvidence }));
     writeJson(shadowRoot, "build/project_close.json", close.close);

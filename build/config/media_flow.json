@@ -33,8 +33,8 @@
       ],
       "canonicalS10S16Gate": {
         "status": "passed",
-        "engineTreeSha256": "e26f2367a04d2a26e4baf7a4b4d6ce4ba1552c4cba28331ef2b73c4eed562b5c",
-        "evidenceSha256": "b2880b52a06e1069f826c2872b55055368f18d1ad8c2eb7a4b0da67ce47f7206"
+        "engineTreeSha256": "53dd19f13115d9f7d6b34e6b9893f9bba09bebb2b1d12ee53b3da5ec14232824",
+        "evidenceSha256": "da94e8ca476971d1bd49b9fe6d67f1d1f624b33302dd8d7d565b759f283b47b6"
       },
       "evidenceBundle": {
         "schemaVersion": 1,
@@ -42,10 +42,10 @@
         "workOrderId": "W188-W103-GATE-PUBLISHER",
         "sourceEngineTree": {
           "algorithm": "sha256(w103-current-engine-tree-v2)",
-          "sha256": "e26f2367a04d2a26e4baf7a4b4d6ce4ba1552c4cba28331ef2b73c4eed562b5c",
-          "fileCount": 1332
+          "sha256": "53dd19f13115d9f7d6b34e6b9893f9bba09bebb2b1d12ee53b3da5ec14232824",
+          "fileCount": 1336
         },
-        "engineTreeSha256": "e26f2367a04d2a26e4baf7a4b4d6ce4ba1552c4cba28331ef2b73c4eed562b5c",
+        "engineTreeSha256": "53dd19f13115d9f7d6b34e6b9893f9bba09bebb2b1d12ee53b3da5ec14232824",
         "testOutputs": {
           "metadataLibraryRights": {
             "command": [
@@ -55,7 +55,7 @@
               "engine/tests/metadata_library_rights.test.mjs"
             ],
             "exitCode": 0,
-            "stdoutSha256": "1d43312b786dc6418e39e381428b61a9da918435a968fd7e950529d84ee49973",
+            "stdoutSha256": "ddef7f64cbe610619050ec2787ad49d500d3df4f90b07a26b6e3624d30b05e99",
             "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
           },
           "w103OfflineFixture": {
@@ -66,7 +66,7 @@
               "engine/tests/pool_first_w103_offline.test.mjs"
             ],
             "exitCode": 0,
-            "stdoutSha256": "be143e6ea83f4015cf1ae824fd4009947910cd41a688383603b223fa423b3bde",
+            "stdoutSha256": "de9d5da72ccd746a3bf59c8a831a8b41d67a3e4e244ab180ef429225f56f6512",
             "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
           }
         },
@@ -74,7 +74,7 @@
           "schemaVersion": 1,
           "status": "passed",
           "syntheticFixture": true,
-          "evidenceSha256": "c137b6fd3b8302167ac7bc76c58f2062046c47897dce7b76e730484b7f15b211",
+          "evidenceSha256": "645bafb6b45fd3edc986ff7833117418d5d5efe002e112db65d831c3a445312c",
           "stageIds": [
             "S09",
             "S10",
@@ -117,9 +117,9 @@
           "otherChannelReadRefused": true,
           "providerStubCallCount": 32,
           "poolCandidateCount": 32,
-          "censusHash": "42939c7148eb3722539a000b8e57bec41a4d462285fc515773b88568227f177c"
+          "censusHash": "2c65846c70636af76331fc608bf9ea3ee8e48fbd64543ef81fd2349177debcc4"
         },
-        "fixtureProofSha256": "c137b6fd3b8302167ac7bc76c58f2062046c47897dce7b76e730484b7f15b211",
+        "fixtureProofSha256": "645bafb6b45fd3edc986ff7833117418d5d5efe002e112db65d831c3a445312c",
         "s10S16IdentityProof": {
           "s10InventoryHash": "bcafe67a656ef6ff95c07f17b60016fb6e793dedbfa23b3f1fb97df558b1ab34",
           "s10OutputHash": "5b4211e3109b0609f88d5c94879aa09d0aeb0db4df2b9ca88740468cef794088",
@@ -141,7 +141,7 @@
           }
         }
       },
-      "evidenceSha256": "1721402258ce6832db13351a8348db0c0d7afb46cb49232e1d9b4bd44171b60a"
+      "evidenceSha256": "078d74f7fb4ac81bb5617762732e101f7bf4bbb03c282c0ca82c72d6f6278660"
     }
   },
   "compatibilityBoundary": {

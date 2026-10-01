@@ -201,9 +201,9 @@ export function mediaTypeFallbackLadder(mediaType, item = {}) {
 /** Map-provider adapters may return a distinct `map` visual class. It is reviewed as an image;
  * the queryPass still records that the map endpoint was exercised during widening. */
 export function normalizeFallbackCandidate(candidate = {}, fallbackMediaType = "") {
-  return fallbackMediaType === "map" && candidate.mediaType === "map"
-    ? {...candidate, mediaType: "image"}
-    : candidate;
+  if (fallbackMediaType === "map" && candidate.mediaType === "map") return {...candidate, mediaType: "image", assetType: candidate.assetType || "map"};
+  if (fallbackMediaType === "document" && candidate.mediaType === "document") return {...candidate, mediaType: "image", assetType: candidate.assetType || "document"};
+  return candidate;
 }
 
 /** Return alternate-media-type widening providers, including a provider already queried at the

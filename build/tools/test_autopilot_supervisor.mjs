@@ -21,6 +21,7 @@ import {TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE,TARGETED_SOURCE_REPLENIS
 import {claimWorkOrder,completeWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,workOrderPath,WorkOrderState} from "./lib/work_orders.mjs";
 import {changedFingerprintPaths,computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
 import {sealTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
+import {resolveRecovery, RecoveryState} from "./lib/recovery_resolver.mjs";
 
 const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
@@ -2641,6 +2642,43 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(nextReleaseJob.state.inputChangeRetryHistory.at(-1).engineTreeHash,"d".repeat(64),"the next retry records its distinct engine-tree fingerprint");
   assert.equal(inputChangeRetriesUsed({engineTreeHash:"d".repeat(64),lastRetryEngine:"c".repeat(64),stageRetries:7,priorInputRetries:4}),0,"a distinct adopted engine fingerprint restores one bounded retry despite historical counters");
   fs.rmSync(r,{recursive:true,force:true});
+}
+{
+  const r = proofRoot(), episode = "EP001", jobId = "pool-first-release-revision", jobDir = path.join(r, "production/jobs", jobId), releaseHash = "f".repeat(64);
+  const executionMap = readAt(process.cwd(), "production/EXECUTION_MAP.json");
+  fs.mkdirSync(jobDir, {recursive: true});
+  writeAt(r, "production/EXECUTION_MAP.json", executionMap);
+  writeAt(r, "build/intelligence/channel_profile.json", {channel_id: "titanic-works"});
+  writeAt(r, "build/config/media_flow_selection.json", readAt(process.cwd(), "build/config/media_flow_selection.json"));
+  writeAt(r, "build/media_plan.json", {schemaVersion: 3, episode, items: [{allocationId: "one"}]});
+  const job = {jobId, episode, revision: 0, state: {status: "failed-nonretryable", lastProgressStage: "S14", failure: {stage: "S15", classification: "review-resourcing-exhausted"}, counters: {S15: {retries: 4}}}};
+  writeAt(r, `production/jobs/${jobId}/job.json`, job);
+  const supervisor = new AutopilotSupervisor({root: r, executor: {}, reasoningAdapter: {}, now: () => Date.parse("2026-10-01T00:00:00.000Z"), instanceId: "pool-first-release-revision-fixture"});
+  supervisor.adoptedEngineReleaseIdentity = () => ({engineTreeHash: releaseHash, sourceCommit: "9".repeat(40)});
+  const resolveFlow = () => ({ok: true, flowId: "pool-first-v1"});
+  const adopted = supervisor.adoptPoolFirstFlowReleaseRevision({dir: jobDir, job, resolveFlow});
+  assert.equal(adopted.adopted, true, "adopting a validated pool-first release publishes one supported route revision");
+  const persisted = readAt(r, `production/jobs/${jobId}/job.json`), record = persisted.state.poolFirstFlowReleaseRevision;
+  assert.equal(persisted.state.status, "claimed", "the failed episode is claimable after route adoption");
+  assert.equal(persisted.state.lastProgressStage, "S08", "the route revision resumes at S09");
+  assert.equal(record.fromFlowId, "legacy-per-slot-v1", "a complete pre-W104 schema-three plan with no flow fields is recognized as historical legacy input");
+  assert.deepEqual(record.preservedStages, executionMap.stages.slice(0, executionMap.stages.findIndex(stage => stage.id === "S09")).map(stage => stage.id), "S01-S08 are preserved");
+  assert.deepEqual(record.invalidatedStages, executionMap.stages.slice(executionMap.stages.findIndex(stage => stage.id === "S09")).map(stage => stage.id), "S09-S30 are invalidated together");
+  assert.equal(persisted.state.failure, null, "the prior terminal S15 failure is retired by the route revision");
+  const generationCause = workflowRetryCauseForStage(persisted, executionMap.stages.find(stage => stage.id === "S09"));
+  assert.equal(generationCause.kind, "pool-first-flow-release", "S09 receives a fresh workflow generation after route revision");
+
+  const beforeRepeat = fs.readFileSync(path.join(jobDir, "job.json"), "utf8");
+  const repeated = supervisor.adoptPoolFirstFlowReleaseRevision({dir: jobDir, job: persisted, resolveFlow});
+  assert.equal(repeated.repeatGuardHit, true, "the same release and selector hash hit the idempotent repeat guard");
+  assert.equal(fs.readFileSync(path.join(jobDir, "job.json"), "utf8"), beforeRepeat, "a repeat adoption does not rewrite durable job state");
+
+  const projectionMap = {...executionMap, stages: executionMap.stages.filter(stage => ["S09", "S10"].includes(stage.id))};
+  const recovery = resolveRecovery({root: r, episode, map: projectionMap, journal: readStageJournal(r), gateState: {ok: true}});
+  assert.equal(recovery.stages.find(stage => stage.id === "S09").state, RecoveryState.NOT_STARTED, "the old S09 completion is retired in read-only recovery projection");
+  assert.equal(recovery.stages.find(stage => stage.id === "S09").event.event, "flow-revision", "the route invalidation is represented as a typed recovery event");
+  assert.equal(recovery.firstRequired.id, "S09", "the first required stage after route adoption is S09");
+  fs.rmSync(r, {recursive: true, force: true});
 }
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");

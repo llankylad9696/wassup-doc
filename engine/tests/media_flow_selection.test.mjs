@@ -7,7 +7,7 @@ import {FLOW_IDS, resolveEpisodeMediaFlow, resolveMediaFlow} from "../../build/t
 
 const episode = ordinal => `EP${String(ordinal).padStart(3, "0")}`;
 
-test("episode flow defaults come from data and keep the first episode on legacy", () => {
+test("Titanic Works routes every ordinal to pool-first and remains fail-closed until W103 is current", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "media-flow-selection-"));
   try {
     const configDir = path.join(root, "build", "config");
@@ -15,19 +15,16 @@ test("episode flow defaults come from data and keep the first episode on legacy"
     fs.copyFileSync(new URL("../../build/config/media_flow.json", import.meta.url), path.join(configDir, "media_flow.json"));
     fs.copyFileSync(new URL("../../build/config/media_flow_selection.json", import.meta.url), path.join(configDir, "media_flow_selection.json"));
 
-    const first = resolveEpisodeMediaFlow({root, episode: episode(1)});
-    assert.equal(first.ok, true);
-    assert.equal(first.flowId, FLOW_IDS.LEGACY);
-    assert.equal(first.selectionSource, "engine-default");
-
-    const second = resolveEpisodeMediaFlow({root, episode: episode(2)});
-    if (!second.ok) {
-      assert.equal(second.requestedFlowId, FLOW_IDS.POOL_FIRST);
-      assert.ok(["W103_CUTOVER_GATE_NOT_PASSED", "W103_EVIDENCE_STALE"].includes(second.reason.code));
-    } else assert.equal(second.flowId, FLOW_IDS.POOL_FIRST);
-    assert.equal(second.selectionSource, "engine-default");
-    assert.equal(resolveEpisodeMediaFlow({root, episode: episode(1), requestedFlowId: FLOW_IDS.POOL_FIRST}).code, "MEDIA_FLOW_SELECTION_MISMATCH", "an explicit CLI flow cannot override Video 1's data pin");
-    assert.equal(resolveEpisodeMediaFlow({root, episode: episode(2), requestedFlowId: FLOW_IDS.LEGACY}).code, "MEDIA_FLOW_SELECTION_MISMATCH", "an explicit CLI flow cannot override the configured new-episode default");
+    for (const ordinal of [1, 2, 3, 235]) {
+      const selected = resolveEpisodeMediaFlow({root, episode: episode(ordinal), channelProfile: {channel_id: "titanic-works"}});
+      if (!selected.ok) {
+        assert.equal(selected.requestedFlowId, FLOW_IDS.POOL_FIRST);
+        assert.ok(["W103_CUTOVER_GATE_NOT_PASSED", "W103_EVIDENCE_STALE"].includes(selected.reason.code));
+      } else assert.equal(selected.flowId, FLOW_IDS.POOL_FIRST);
+      assert.equal(selected.selectionSource, "channel-config");
+    }
+    assert.equal(resolveEpisodeMediaFlow({root, episode: episode(1), channelProfile: {channel_id: "titanic-works"}, requestedFlowId: FLOW_IDS.LEGACY}).code, "MEDIA_FLOW_SELECTION_MISMATCH", "an explicit CLI flow cannot override the Titanic Works route");
+    assert.equal(resolveEpisodeMediaFlow({root, episode: episode(1), channelProfile: {channel_id: "other-channel"}}).flowId, FLOW_IDS.LEGACY, "other channels retain the legacy default");
   } finally {
     fs.rmSync(root, {recursive: true, force: true});
   }
@@ -43,11 +40,12 @@ test("channel profile data can override the episode defaults and malformed selec
   assert.equal(channelChoice.ok, true);
   assert.equal(channelChoice.flowId, FLOW_IDS.LEGACY);
   assert.equal(channelChoice.selectionSource, "channel-profile");
-  assert.throws(() => resolveEpisodeMediaFlow({episode: episode(1), channelProfile: {mediaFlowSelection: {
+  const poolChannelChoice = resolveEpisodeMediaFlow({episode: episode(1), channelProfile: {mediaFlowSelection: {
     schemaVersion: 1,
     defaultFlowId: FLOW_IDS.POOL_FIRST,
-    episodeOrdinalOverrides: {"1": FLOW_IDS.POOL_FIRST},
-  }}}), /media flow episode selection is malformed/);
+    episodeOrdinalOverrides: {},
+  }}});
+  assert.equal(poolChannelChoice.ok ? poolChannelChoice.flowId : poolChannelChoice.requestedFlowId, FLOW_IDS.POOL_FIRST);
   assert.throws(() => resolveEpisodeMediaFlow({episode: episode(2), channelProfile: {mediaFlowSelection: {schemaVersion: 1, defaultFlowId: "pool-first-v1", episodeOrdinalOverrides: {"1": FLOW_IDS.LEGACY, "02": FLOW_IDS.LEGACY}}}}), /ordinal override is malformed/);
   assert.throws(() => resolveEpisodeMediaFlow({episode: ""}), /active EP### identity/);
   assert.throws(() => resolveEpisodeMediaFlow({episode: "EP000"}), /positive ordinal/);

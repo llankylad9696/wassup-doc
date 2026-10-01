@@ -36,7 +36,12 @@ function fixtureProof(failedCheck = null) {
     status: "passed",
     syntheticFixture: true,
     episode: episodeForOrdinal(900),
-    defaultFlowSelection: {video1: FLOW_IDS.LEGACY, video2: FLOW_IDS.POOL_FIRST, video2Selectable: true},
+    defaultFlowSelection: {
+      video1: FLOW_IDS.POOL_FIRST,
+      video2: FLOW_IDS.POOL_FIRST,
+      video3: FLOW_IDS.POOL_FIRST,
+      allConfiguredEpisodesSelectable: true,
+    },
     stageIds: ["S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"],
     w103Checks: Object.fromEntries(W103_REQUIRED_CHECKS.map(name => [name, name === failedCheck ? "failed" : "passed"])),
     returnedMediaTypes: ["image", "video"],
@@ -82,10 +87,16 @@ test("publisher publishes only after both acceptance processes attest the frozen
     assert.equal(gate.evidenceBundle.authorization.workOrderAuthorization.workOrderId, "W188-W103-GATE-PUBLISHER");
     assert.equal(gate.evidenceBundle.authorization.workOrderAuthorization.userInstructionSha256, sha(gate.evidenceBundle.authorization.workOrderAuthorization.userInstruction));
     const selector = await selectorForRoot(root);
-    assert.equal(selector.resolveEpisodeMediaFlow({root, episode: episodeForOrdinal(1)}).flowId, FLOW_IDS.LEGACY);
-    const second = selector.resolveEpisodeMediaFlow({root, episode: episodeForOrdinal(2)});
+    const channelProfile = {channel_id: "titanic-works"};
+    const first = selector.resolveEpisodeMediaFlow({root, episode: episodeForOrdinal(1), channelProfile});
+    assert.equal(first.ok, true);
+    assert.equal(first.flowId, FLOW_IDS.POOL_FIRST);
+    const second = selector.resolveEpisodeMediaFlow({root, episode: episodeForOrdinal(2), channelProfile});
     assert.equal(second.ok, true);
     assert.equal(second.flowId, FLOW_IDS.POOL_FIRST);
+    const third = selector.resolveEpisodeMediaFlow({root, episode: episodeForOrdinal(3), channelProfile});
+    assert.equal(third.ok, true);
+    assert.equal(third.flowId, FLOW_IDS.POOL_FIRST);
     assert.equal(selector.resolveMediaFlow({root, requestedFlowId: FLOW_IDS.POOL_FIRST}).ok, true);
   } finally {
     fs.rmSync(root, {recursive: true, force: true});

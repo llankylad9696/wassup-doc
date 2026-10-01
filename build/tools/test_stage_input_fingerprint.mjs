@@ -27,6 +27,27 @@ const write = (root, relative, value) => {
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
 }
 
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "media-flow-release-fingerprint-"));
+  try {
+    fs.mkdirSync(path.join(root, "production"), {recursive: true});
+    fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
+    fs.copyFileSync(path.join(process.cwd(), "production/EXECUTION_MAP.json"), path.join(root, "production/EXECUTION_MAP.json"));
+    const selectionFile = path.join(root, "build/config/media_flow_selection.json");
+    fs.copyFileSync(path.join(process.cwd(), "build/config/media_flow_selection.json"), selectionFile);
+    const s08Before = computeStageInputFingerprint({root, episode: "EP001", stage: "S08", gitHead: "release-fixture"});
+    const s09Before = computeStageInputFingerprint({root, episode: "EP001", stage: "S09", gitHead: "release-fixture"});
+    const selection = JSON.parse(fs.readFileSync(selectionFile, "utf8"));
+    selection.channelOverrides["titanic-works"].defaultFlowId = "legacy-per-slot-v1";
+    fs.writeFileSync(selectionFile, `${JSON.stringify(selection, null, 2)}\n`);
+    const s08After = computeStageInputFingerprint({root, episode: "EP001", stage: "S08", gitHead: "release-fixture"});
+    const s09After = computeStageInputFingerprint({root, episode: "EP001", stage: "S09", gitHead: "release-fixture"});
+    assert.equal(s08After.sha256, s08Before.sha256, "flow adoption preserves the completed S08 boundary");
+    assert.notEqual(s09After.sha256, s09Before.sha256, "flow selection is a declared S09 input and opens the downstream source frontier");
+    assert.equal(s09After.sha256, computeStageInputFingerprint({root, episode: "EP001", stage: "S09", gitHead: "release-fixture"}).sha256, "the same adopted route produces a stable repeat-guard fingerprint");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+}
+
 function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:00.000Z", retries = 0, inputRetries = 0} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-input-retry-"));
   const jobId = "input-retry-fixture";

@@ -33,6 +33,7 @@ import {scriptAuthoringIdentityStatus} from "../validate_script_package.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { loadEnv, resolveEngineRoot } from "./env.mjs";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
+import {FLOW_IDS, resolveEpisodeMediaFlow} from "./media_flow_identity.mjs";
 import { creativeCallsUsed, episodeSpendTotal, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs, isCreativeAuthorRouteAllowed } from "./llm_client.mjs";
 import {runStaleStateSweep} from "./stale_state.mjs";
 import {purgeEpisodeMedia} from "./episode_media_retention.mjs";
@@ -2914,6 +2915,14 @@ export function workflowRetryCauseForStage(job, stage, {isSpent = null} = {}) {
       generationPolicy: 2,
     }, state.revisionAdoptedAt);
 
+  const flowRevision = state.poolFirstFlowReleaseRevision;
+  if (Array.isArray(flowRevision?.invalidatedStages) && flowRevision.invalidatedStages.includes(stageId))
+    add("pool-first-flow-release", `validated engine release changed the episode media route to ${flowRevision.flowId}`, {
+      releaseEngineTreeHash: flowRevision.releaseEngineTreeHash,
+      routeRevisionId: flowRevision.routeRevisionId,
+      generationPolicy: 2,
+    }, flowRevision.adoptedAt);
+
   // A history-sourcing invalidation receipt retired this stage's completion: like a job revision, it must start
   // a fresh workflow generation, or the pre-invalidation COMPLETED orders are reused and the stage never re-runs
   // (Video 1 S13 after the S12 re-source, 2026-09-28: "successful action did not advance canonical recovery").
@@ -5447,6 +5456,73 @@ export class AutopilotSupervisor {
       return {ok:false,reason:error.message,revision};
     }
   }
+  adoptPoolFirstFlowReleaseRevision({dir, job, release = this.adoptedEngineReleaseIdentity(), resolveFlow = resolveEpisodeMediaFlow} = {}) {
+    if (!dir || !job?.jobId || !job?.episode || job.state?.status === "completed") return {ok: true, adopted: false};
+    if (!release?.engineTreeHash) return {ok: true, adopted: false};
+    const cursor = (() => { try { return json(path.join(this.root, "build", "episode_cursor.json")); } catch { return null; } })();
+    const progressStage = String(job.state?.lastProgressStage || cursor?.recovery?.lastValidCompleted?.id || "");
+    const map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
+    const stageIndex = new Map((map?.stages || []).map((stage, index) => [stage.id, index]));
+    const firstSourceIndex = stageIndex.get("S09");
+    const completedIndex = stageIndex.get(progressStage);
+    if (!Number.isInteger(firstSourceIndex) || !Number.isInteger(completedIndex) || completedIndex < firstSourceIndex - 1) return {ok: true, adopted: false};
+    const profile = (() => { try { return json(path.join(this.root, "build", "intelligence", "channel_profile.json")) || {}; } catch { return {}; } })();
+    const flow = resolveFlow({root: this.root, episode: job.episode, channelProfile: profile});
+    if (!flow.ok || flow.flowId !== FLOW_IDS.POOL_FIRST) return {ok: true, adopted: false, blockedByFlowGate: !flow.ok, reason: flow.reason?.code || "configured flow is not pool-first"};
+    const plan = (() => { try { return json(path.join(this.root, "build", "media_plan.json")); } catch { return null; } })();
+    if (!plan || typeof plan !== "object") return {ok: false, reason: "active episode media plan is missing; pool-first release revision cannot establish its prior route"};
+    const declaredPriorFlowId = plan.flowId || plan.flowIdentity?.flowId || null;
+    // Pre-W104 schema-three media plans predate the flow identity fields. A complete
+    // same-episode plan with no declared identity is the historical legacy format; the
+    // supported release revision immediately invalidates it at S09 and re-authors it
+    // under the currently selected flow. Malformed/cross-episode plans still fail closed.
+    const legacySchemaThree = declaredPriorFlowId === null
+      && Number(plan.schemaVersion) === 3
+      && String(plan.episode || "").toUpperCase() === String(job.episode).toUpperCase()
+      && Array.isArray(plan.items);
+    const priorFlowId = declaredPriorFlowId || (legacySchemaThree ? FLOW_IDS.LEGACY : null);
+    if (priorFlowId === FLOW_IDS.POOL_FIRST) return {ok: true, adopted: false, alreadyPoolFirst: true};
+    if (priorFlowId !== FLOW_IDS.LEGACY) return {ok: false, reason: "active episode media plan has no recognized flow identity; release revision refuses to guess"};
+    const selectionFile = path.join(this.root, "build", "config", "media_flow_selection.json");
+    let selectionSha256;
+    try { selectionSha256 = fileDigest(selectionFile); }
+    catch { return {ok: false, reason: "configured media-flow selection data is missing or unreadable"}; }
+    const routeRevisionId = crypto.createHash("sha256").update(JSON.stringify({schemaVersion: 1, jobId: job.jobId, episode: job.episode, releaseEngineTreeHash: release.engineTreeHash, flowId: flow.flowId, selectionSha256}), "utf8").digest("hex");
+    const priorRevision = job.state?.poolFirstFlowReleaseRevision;
+    if (priorRevision?.routeRevisionId === routeRevisionId) return {ok: true, adopted: false, repeatGuardHit: true, record: priorRevision};
+    const invalidatedStages = (map.stages || []).slice(firstSourceIndex).map(stage => stage.id);
+    if (invalidatedStages[0] !== "S09" || invalidatedStages.at(-1) !== "S30") return {ok: false, reason: "execution map does not declare the complete S09-S30 invalidation frontier"};
+    const record = {
+      schemaVersion: 1,
+      kind: "validated-engine-release-media-flow-revision",
+      routeRevisionId,
+      jobId: job.jobId,
+      episode: job.episode,
+      channelId: String(profile.channel_id || profile.channel_slug || "unknown"),
+      releaseEngineTreeHash: release.engineTreeHash,
+      selectionSha256,
+      fromFlowId: priorFlowId,
+      flowId: flow.flowId,
+      preservedStages: (map.stages || []).slice(0, firstSourceIndex).map(stage => stage.id),
+      invalidatedStages,
+      previousFailure: (() => {
+        const failure = job.state?.failure || job.failure || {};
+        return failure.stage || failure.classification ? {stage: failure.stage || null, classification: failure.classification || null} : null;
+      })(),
+      adoptedAt: this.timestamp(),
+    };
+    this.persist(dir, job, {
+      status: "claimed",
+      failure: null,
+      failureDisposition: null,
+      deferredWorker: null,
+      blockedExternal: null,
+      terminalRecoveryProgress: null,
+      lastProgressStage: "S08",
+      poolFirstFlowReleaseRevision: record,
+    });
+    return {ok: true, adopted: true, record};
+  }
   hasPublishedRevision({job,policy}={}) {
     if(!job?.jobId)return false;
     const inbox=path.join(this.root,policy?.intakeRoot||"production/inbox"),expected=Number(job.state?.pendingRevision?.revision??Number(job.revision||0)+1),prefix=`${job.jobId}.rev-`;
@@ -6709,7 +6785,7 @@ export class AutopilotSupervisor {
     // An outer retry cause created after failure is newer authority than an older live DAG.
     // Keep resuming when the live generation already carries that cause; otherwise let the
     // work-order ledger supersede the stale generation before publishing the new one.
-    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry", "provider-preflight-refresh", "history-sourcing-invalidation", "s15-transport-frontier", "s15-quality-gap-recovery"]),
+    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "pool-first-flow-release", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry", "provider-preflight-refresh", "history-sourcing-invalidation", "s15-transport-frontier", "s15-quality-gap-recovery"]),
       supersedingStaleGeneration = retryCause && startsFreshGeneration.has(retryCause.kind) && activeStageOrders.some(order => order.inputs?.workflowRetry?.id !== retryCause.id),
       liveWorkflowOrders = supersedingStaleGeneration ? [] : activeStageOrders,
       liveGenerations = new Set(liveWorkflowOrders.map(order => JSON.stringify({retry: order.inputs?.workflowRetry || null, recoveryToken: order.inputs?.recoveryToken || null})));
@@ -7321,7 +7397,10 @@ export class AutopilotSupervisor {
     const revisionAdoption=this.adoptPublishedRevision({dir,job,policy});
     if(!revisionAdoption.ok){this.releaseLease(dir,"job-revision-adoption-failed");return {status:"repair-required",reason:revisionAdoption.reason,revision:revisionAdoption.revision||null};}
     if(revisionAdoption.adopted)job=json(path.join(dir,"job.json"));
-    if(revisionAdoption.preservedFailure){const failure=job.state?.failure||job.failure||{};this.releaseLease(dir,"job-revision-preserved-unaffected-terminal-failure");return {status:"failed-nonretryable",stage:revisionAdoption.failureStage||failure.stage||null,reason:"published revision preserves the unaffected terminal stage failure",revisionAdoption:revisionAdoption.record};}
+    const flowReleaseRevision=this.adoptPoolFirstFlowReleaseRevision({dir,job});
+    if(!flowReleaseRevision.ok){this.persist(dir,job,{status:"repair-required",sourcingFlowRevisionFailure:{reason:flowReleaseRevision.reason,recordedAt:this.timestamp()}});this.releaseLease(dir,"pool-first-flow-release-revision-failed");return {status:"repair-required",reason:flowReleaseRevision.reason};}
+    if(flowReleaseRevision.adopted)job=json(path.join(dir,"job.json"));
+    if(revisionAdoption.preservedFailure&&!flowReleaseRevision.adopted){const failure=job.state?.failure||job.failure||{};this.releaseLease(dir,"job-revision-preserved-unaffected-terminal-failure");return {status:"failed-nonretryable",stage:revisionAdoption.failureStage||failure.stage||null,reason:"published revision preserves the unaffected terminal stage failure",revisionAdoption:revisionAdoption.record};}
     if (staleUnknownProviderDefer(this.root, job.state, this.now())) {
       const previous = job.state.deferredWorker;
       this.persist(dir, job, {

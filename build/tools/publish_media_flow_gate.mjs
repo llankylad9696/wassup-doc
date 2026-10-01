@@ -84,9 +84,11 @@ function validateFixtureProof(proof) {
   const stageIds = ["S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"];
   if (JSON.stringify(proof.stageIds) !== JSON.stringify(stageIds)
     || JSON.stringify(proof.passedStages) !== JSON.stringify(stageIds.map(() => "succeeded"))) throw new Error("the W185 offline fixture did not pass every S09-S18 stage");
-  if (!proof.defaultFlowSelection?.video1 || proof.defaultFlowSelection.video1 !== FLOW_IDS.LEGACY
-    || proof.defaultFlowSelection.video2 !== FLOW_IDS.POOL_FIRST || proof.defaultFlowSelection.video2Selectable !== true) {
-    throw new Error("the W185 offline fixture did not prove the expected legacy and pool-first episode flows");
+  if (proof.defaultFlowSelection?.video1 !== FLOW_IDS.POOL_FIRST
+    || proof.defaultFlowSelection?.video2 !== FLOW_IDS.POOL_FIRST
+    || proof.defaultFlowSelection?.video3 !== FLOW_IDS.POOL_FIRST
+    || proof.defaultFlowSelection?.allConfiguredEpisodesSelectable !== true) {
+    throw new Error("the W185 offline fixture did not prove pool-first selection for the first, second, and third episode ordinals");
   }
   if (!proof.w103Checks || JSON.stringify(Object.keys(proof.w103Checks)) !== JSON.stringify(W103_REQUIRED_CHECKS)
     || W103_REQUIRED_CHECKS.some(check => proof.w103Checks[check] !== "passed")) {

@@ -53,13 +53,26 @@ assert.equal(runMediaReview({ ...base, plan, shortlist, artifacts, producerId: "
 const manifest = runApplySelections({ ...base, plan, review, candidates });
 assert.equal(manifest.status, "succeeded");
 assert.ok(manifest.manifest.selections[0].fillRung, "S16 carries the shared visual-fill rung into the manifest");
+const sourceSelections = review.selections.map(row => ({
+  ...row,
+  tier: "historical-api",
+  sourceProvider: "nara",
+  sourceRecordIdentity: {providerId: "nara", providerItemId: "record-1", recordUrl: "https://fixture.invalid/record-1"},
+  sourceTitle: "Synthetic NARA archival record",
+  sourceUrl: "https://fixture.invalid/record-1",
+  sourceMixClass: "archivalActualSubjectAndEra",
+}));
+const sourceManifest = runApplySelections({ ...base, plan, review: {...review, selections: sourceSelections, selectionHash: hash(JSON.stringify(sourceSelections))}, candidates });
+assert.equal(sourceManifest.manifest.selections[0].sourceProvider, "nara", "S16 preserves the source provenance needed by the mix and credit gates");
+assert.equal(sourceManifest.manifest.selections[0].sourceMixClass, "archivalActualSubjectAndEra");
 const modelManifest = runApplySelections({ ...base, plan, review: modelReview, candidates });
 assert.equal(modelManifest.manifest.selections[0].treatmentId, "object-3d", "S16 preserves concrete 3D treatment variety identity");
 const generated = runGeneratedResiduals({ ...base, manifest, residuals: [] });
 assert.equal(generated.status, "succeeded");
-const census = runMediaCensus({ ...base, plan, manifest, generated, transcriptDurationMs: 1000 });
+const census = runMediaCensus({ ...base, plan, manifest: sourceManifest, generated, transcriptDurationMs: 1000, projectRoot: root });
 assert.equal(census.status, "succeeded");
 assert.equal(census.completeCoverage, true);
+assert.equal(census.census.sourceMix.seconds.archivalActualSubjectAndEra, 1, "S18 measures the hash-bound selected provider class against the configured mix bands");
 const cardManifest = structuredClone(manifest);
 cardManifest.manifest.selections[0].fillRung = "evidence-card";
 cardManifest.manifest.selections[0].mediaType = "evidence-card";

@@ -979,6 +979,10 @@
     {
       "path": "plan/tools/shadow_run.mjs",
       "reason": "The shadow runner reads stage classifications only to include them in diagnostic failure details; it does not emit job failure classifications."
+    },
+    {
+      "path": "build/tools/lib/visual_fill_priority.mjs",
+      "reason": "Its visual source-mix classification label is descriptive media taxonomy, not an episode-stage failure classification."
     }
   ],
   "auditSources": [

@@ -81,7 +81,7 @@ try {
   assert.equal(report.closed, true);
   assert.equal(report.destructiveReset, false);
   assert.equal(report.summary.lastStage, "S30");
-  assert.ok(report.mediaRetention.filesRemoved >= 1, "S30 purges transient episode media from the shadow copy");
+  assert.equal(report.mediaRetention.filesRemoved, 0, "transient source media is excluded during copy, so S30 has no copied episode bytes to purge");
   assert.equal(report.prerequisites.planItems, 2);
   assert.equal(report.prerequisites.uniqueAllocations, 1);
   assert.deepEqual(report.stageResults.map((stage) => stage.id), ["S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S26", "S28", "S29", "S30"]);

@@ -1700,8 +1700,8 @@
     },
     {
       "id": "config-governance-media-flow-selection",
-      "statement": "New episodes resolve their requested media flow from registered selector data; the first episode ordinal remains legacy and later episodes default to pool-first, while W103 still fails closed until valid cutover evidence exists.",
-      "source": "build/config/media_flow_selection.json: \"defaultFlowId\": \"pool-first-v1\"",
+      "statement": "Titanic Works routes every episode ordinal to pool-first through its channel selector override; other channels retain the legacy default, and W103 still fails closed until valid cutover evidence exists.",
+      "source": "build/config/media_flow_selection.json: \"channelOverrides\": {\nbuild/config/media_flow_selection.json: \"titanic-works\": {\nbuild/config/media_flow_selection.json: \"defaultFlowId\": \"pool-first-v1\"",
       "enforcement": [
         {
           "kind": "validator",
@@ -1711,7 +1711,7 @@
         {
           "kind": "test",
           "file": "engine/tests/media_flow_selection.test.mjs",
-          "symbol": "episode flow defaults come from data"
+          "symbol": "Titanic Works routes every ordinal to pool-first and remains fail-closed until W103 is current"
         }
       ],
       "status": "enforced",
@@ -2613,7 +2613,7 @@
     {
       "id": "pool-flow-s12-entity-first-harvest",
       "statement": "Pool-first S12 performs deterministic entity-first provider/pass acquisition with stable allocation lineage, complete matrix gating, resumable typed defers, metadata-only coverage inventory, and atomic publication only after the full current batch is complete; the default legacy path preserves its prior artifact identity.",
-      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-C — S12 core topic-pool harvest; W104C-POOL-HARVEST work order.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-C â€” S12 core topic-pool harvest; W104C-POOL-HARVEST work order.",
       "enforcement": [
         {
           "kind": "gate",
@@ -2646,7 +2646,7 @@
     {
       "id": "pool-flow-s13-index-and-bounded-shortlist",
       "statement": "Pool-first S13 publishes a metadata-only, hash-bound index with deterministic slices and explicit overflow, caps descriptive-triage requests at 250 items, attaches only content-bound descriptive tags with mayAccept=false, and emits a bounded candidate-per-slot shortlist; S14 reuses only current preview identities and requests materialization for changed or missing artifacts. The default legacy S13/S14 path preserves its prior identities and bytes.",
-      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W105 — S13 pool index, descriptive tags, bounded shortlist, and changed/missing-only S14 materialization; build/tools/lib/media_flow_identity.mjs: frozen pool-flow interface.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W105 â€” S13 pool index, descriptive tags, bounded shortlist, and changed/missing-only S14 materialization; build/tools/lib/media_flow_identity.mjs: frozen pool-flow interface.",
       "enforcement": [
         {
           "kind": "gate",
@@ -2684,7 +2684,7 @@
     {
       "id": "pool-flow-placement-advisory",
       "statement": "Pool-first placement advice is schema checked and bound to the current slot plan, coverage projection, pool, rights snapshot, candidate aliases, and allowlisted author route; weak suggestions become typed gaps, and S13/S15 consume advice only on the explicit pool-first path. Advice cannot accept a beat or establish rights, factual truth, final assignment, or census coverage. Legacy S13-S15 identities and bytes remain stable.",
-      "source": "plan/design/POOL_FIRST_STORYBOARD.md: Placement-advisory contract; W106 — placement-advisory artifact.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: Placement-advisory contract; W106 â€” placement-advisory artifact.",
       "enforcement": [
         {
           "kind": "validator",
@@ -2722,7 +2722,7 @@
     {
       "id": "pool-flow-s08-provider-preflight-identity",
       "statement": "Pool-first S08 derives provider requirements from the retained slots and each entity-linked media class, binds provider leases and preflight evidence to the current flow and plan projection, and preserves provider defers as typed defers.",
-      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-B — S08/preflight and provider essentiality.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-B â€” S08/preflight and provider essentiality.",
       "enforcement": [
         {
           "kind": "gate",
@@ -2773,7 +2773,7 @@
     {
       "id": "pool-catalog-adapters-normalize-metadata-and-fail-closed",
       "statement": "Pool catalog adapters for maps, diagrams, and 3D previews normalize source type, provenance, deterministic identity, and rights evidence from metadata only; unavailable, deferred, malformed, or incomplete catalog results never expose a partial candidate response.",
-      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-D — isolated maps/diagrams/3D catalog adapters.",
+      "source": "plan/design/POOL_FIRST_STORYBOARD.md: W104-D â€” isolated maps/diagrams/3D catalog adapters.",
       "enforcement": [
         {
           "kind": "gate",
@@ -2907,20 +2907,56 @@
     },
     {
       "id": "third-party-video-credit-and-audio-contract",
-    "statement": "HARD RULE: Every third-party video clip has a persistent lower-left CREDIT: source label for its full visible interval, and its source audio is stripped. Every source is credited in YouTube metadata and the delivery credits document.",
+      "statement": "HARD RULE: Every third-party video clip has a persistent lower-left CREDIT: source label for its full visible interval, and its source audio is stripped. Every source is credited in YouTube metadata and the delivery credits document.",
       "source": "build/config/credited_excerpt_policy.json: \"sourceAudioPolicy\": \"strip-always\"",
       "enforcement": [
-        {"kind":"validator","file":"build/tools/lib/clip_credit_binding.mjs","symbol":"assertThirdPartyCreditCoverage"},
-        {"kind":"gate","file":"build/tools/validate_credited_excerpts.mjs","symbol":"CREDITED EXCERPT REFUSED"},
-        {"kind":"gate","file":"build/gen.mjs","symbol":"emitSourceCreditChip"},
-        {"kind":"gate","file":"build/tools/audit_layout.mjs","symbol":"renderedSourceCreditCoverageErrors"},
-        {"kind":"gate","file":"build/tools/lib/delivery_integrity.mjs","symbol":"validatePackagingOutputs"},
-        {"kind":"test","file":"build/tools/test_clip_credit_binding.mjs","symbol":"render QA detects lower-left source-credit/callout collisions"},
-        {"kind":"test","file":"build/tools/test_clip_credit_binding.mjs","symbol":"render QA detects lower-left source-credit/callout collisions"},
-        {"kind":"test","file":"build/tools/test_clip_credits.mjs","symbol":"credits.docx is a zipped OOXML document"},
-        {"kind":"test","file":"build/tools/test_clip_use_decision.mjs","symbol":"source audio is stripped"}
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/clip_credit_binding.mjs",
+          "symbol": "assertThirdPartyCreditCoverage"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/validate_credited_excerpts.mjs",
+          "symbol": "CREDITED EXCERPT REFUSED"
+        },
+        {
+          "kind": "gate",
+          "file": "build/gen.mjs",
+          "symbol": "emitSourceCreditChip"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/audit_layout.mjs",
+          "symbol": "renderedSourceCreditCoverageErrors"
+        },
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/delivery_integrity.mjs",
+          "symbol": "validatePackagingOutputs"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_clip_credit_binding.mjs",
+          "symbol": "render QA detects lower-left source-credit/callout collisions"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_clip_credit_binding.mjs",
+          "symbol": "render QA detects lower-left source-credit/callout collisions"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_clip_credits.mjs",
+          "symbol": "credits.docx is a zipped OOXML document"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_clip_use_decision.mjs",
+          "symbol": "source audio is stripped"
+        }
       ],
-      "status":"enforced"
+      "status": "enforced"
     }
   ]
 }

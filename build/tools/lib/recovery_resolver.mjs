@@ -740,12 +740,29 @@ export function resolveRecovery({
       return {jobId:job.jobId,invalidated:new Set((record.invalidatedStages||[]).map(row=>String(row.id))),changed:new Set(record.changedStageFingerprints.map(row=>String(row.id)))};
     } catch { return null; }
   })();
+  const activeFlowRevision = (() => {
+    try {
+      const jobsRoot = path.join(root, "production", "jobs");
+      const matches = fs.existsSync(jobsRoot) ? fs.readdirSync(jobsRoot, {withFileTypes: true}).filter(entry => entry.isDirectory()).map(entry => path.join(jobsRoot, entry.name)).filter(dir => {
+        try { const job = json(path.join(dir, "job.json")); return job.episode === episode && job.state?.status !== "completed" && job.state?.poolFirstFlowReleaseRevision?.kind === "validated-engine-release-media-flow-revision"; } catch { return false; }
+      }) : [];
+      if (matches.length !== 1) return null;
+      const job = json(path.join(matches[0], "job.json")), record = job.state.poolFirstFlowReleaseRevision;
+      if (!Array.isArray(record.invalidatedStages) || !record.invalidatedStages.length || !Date.parse(record.adoptedAt || "")) return null;
+      return {jobId: job.jobId, invalidated: new Set(record.invalidatedStages.map(row => String(row))), routeRevisionId: record.routeRevisionId, at: record.adoptedAt};
+    } catch { return null; }
+  })();
   for (const stage of map.stages || []) {
     if (stage.recoveryExcluded === true) continue;
     let event = eventFor(stage, journal, episode, authoritativeJobFailureEvent(root, episode, stage));
     if(activeRevision?.invalidated.has(stage.id)){
       const names=journalNames(stage),revised=(journal.jobInputRevisions||[]).filter(row=>row.episode===episode&&row.jobId===activeRevision.jobId).at(-1),at=revised?.at||revised?.updatedAt||new Date(0).toISOString();
       if(!event||!Date.parse(event.updatedAt||"")||Date.parse(event.updatedAt||"")<Date.parse(at))event={event:"superseded",stage:names[0]||stage.id,episode,updatedAt:at,revision:revised?.revision||null};
+    }
+    if(activeFlowRevision?.invalidated.has(stage.id)
+      && (!event || !Date.parse(event.updatedAt || "") || Date.parse(event.updatedAt || "") < Date.parse(activeFlowRevision.at))) {
+      const names = journalNames(stage);
+      event = {event: "flow-revision", stage: names[0] || stage.id, episode, updatedAt: activeFlowRevision.at, routeRevisionId: activeFlowRevision.routeRevisionId, projectionSource: "active-supervisor-pool-first-flow-revision"};
     }
     const active = Object.values(journal.active || {}).find(
         (x) => x.episode === episode && journalNames(stage).includes(x.stage) && journalEventEligible(stage,x),
@@ -790,6 +807,9 @@ export function resolveRecovery({
           .filter(Boolean)
           .join("; ");
       }
+    } else if (event?.event === "flow-revision") {
+      state = RecoveryState.NOT_STARTED;
+      reason = `validated engine release changed media flow; route revision ${String(event.routeRevisionId || "").slice(0, 12)} invalidated this stage`;
     } else if (event?.event === "superseded") {
       state = RecoveryState.NOT_STARTED;
       reason = `stage input fingerprint changed in adopted job revision ${event.revision || ""}`.trim();

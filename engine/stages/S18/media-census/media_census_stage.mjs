@@ -2,7 +2,7 @@ import { STAGE_STATUS } from "../../../contracts/stage_contract.mjs";
 import { blocked, digest, result } from "../../S08/media-provider-preflight/media_common.mjs";
 import { allocationsFromMediaPlan } from "../../shared/media_plan_allocations.mjs";
 import { MEDIA_CENSUS_SCHEMA_VERSION, validateMediaCensusInput } from "./media_census_contract.mjs";
-import { classifyVisualFill, loadVisualFillPolicy, validateVisualFillPriority } from "../../../../build/tools/lib/visual_fill_priority.mjs";
+import { classifyVisualFill, loadSourcingMixBands, loadVisualFillPolicy, validateSourcingMixBands, validateVisualFillPriority } from "../../../../build/tools/lib/visual_fill_priority.mjs";
 
 function selectionsOf(manifest) { return manifest?.manifest?.selections ?? manifest?.selections ?? []; }
 function generatedOf(generated) { return generated?.manifest?.generated ?? generated?.generated ?? []; }
@@ -40,9 +40,10 @@ export function runMediaCensus(input = {}) {
     const source = selected || residual || {};
     const selectedMediaType = source.mediaType || source.mediaClass || source.assetClass || planned.mediaType || planned.assetClass;
     return {allocationId: allocation.id, beatId: planned.beatId || allocation.id, lane: planned.lane || "visual-primary",
-      timelineStartSec: allocation.startMs / 1000, selectedMediaType: residual ? "generated" : selectedMediaType,
+      timelineStartSec: allocation.startMs / 1000, timelineEndSec: allocation.endMs / 1000, selectedMediaType: residual ? "generated" : selectedMediaType,
       outcome: residual ? "generated-selected" : source.outcome, fillRung: source.fillRung,
-      treatmentId: source.treatmentId || planned.treatmentId, heavy: source.heavy === true || planned.heavy === true,
+      tier: source.tier || planned.tier, sourceProvider: source.sourceProvider || source.sourceRecordIdentity?.providerId || source.provider,
+      sourceMixClass: source.sourceMixClass, treatmentId: source.treatmentId || planned.treatmentId, heavy: source.heavy === true || planned.heavy === true,
       availableVisualFills: source.availableVisualFills || planned.availableVisualFills};
   });
   const alternativesByAllocation = Object.fromEntries(fillRows.filter(row => Array.isArray(row.availableVisualFills))
@@ -50,7 +51,12 @@ export function runMediaCensus(input = {}) {
   const fillPriority = validateVisualFillPriority({allocations: fillRows, policy: input.visualFillPolicy || loadVisualFillPolicy(), profile: {channelId: planBody.channelId || input.projectIdentity?.channelId, formatId: planBody.formatId || planBody.format}, alternativesByAllocation});
   if (fillPriority.violations.length > 0) return blocked("S18", input, "visual_fill_priority_violation", fillPriority.violations,
     {visualFillPriority: fillPriority});
-  const census = { schemaVersion: MEDIA_CENSUS_SCHEMA_VERSION, runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), manifestHash: input.manifest.manifestHash ?? null, generatedManifestHash: input.generated?.generatedManifestHash ?? null, intervals, gaps: [], completeCoverage: true, visualFillPriority: fillPriority };
+  const mixConfig = input.sourcingMixBands || loadSourcingMixBands(input.projectRoot || process.cwd());
+  const sourceMix = validateSourcingMixBands(fillRows, mixConfig.bands);
+  sourceMix.strategyId = mixConfig.strategyId;
+  fillPriority.sourceMix = sourceMix;
+  fillPriority.warnings.push(...sourceMix.warnings);
+  const census = { schemaVersion: MEDIA_CENSUS_SCHEMA_VERSION, runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), manifestHash: input.manifest.manifestHash ?? null, generatedManifestHash: input.generated?.generatedManifestHash ?? null, intervals, gaps: [], completeCoverage: true, visualFillPriority: fillPriority, sourceMix };
   return result("S18", input, { status: STAGE_STATUS.SUCCEEDED, census, censusHash: digest(census), completeCoverage: true, outputTargets: ["build/storyboard/media_census.json"], errors: [] });
 }
 

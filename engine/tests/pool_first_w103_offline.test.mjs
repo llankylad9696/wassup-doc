@@ -70,7 +70,10 @@ function runSelectorEnabledFixture() {
     const proof = JSON.parse(child.stdout.trim().split(/\r?\n/).at(-1));
     assert.equal(proof.status, "passed");
     assert.deepEqual(proof.stageIds, ["S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"]);
-    assert.deepEqual(proof.defaultFlowSelection, {video1: "legacy-per-slot-v1", video2: "pool-first-v1", video2Selectable: true});
+    assert.deepEqual(proof.defaultFlowSelection, {
+      video1: "pool-first-v1", video2: "pool-first-v1", video3: "pool-first-v1",
+      allConfiguredEpisodesSelectable: true,
+    });
     assert.deepEqual(Object.values(proof.w103Checks), Array(6).fill("passed"));
     assert.deepEqual(proof.returnedMediaTypes.sort(), ["image", "video"]);
     assert.equal(proof.unavailableLibraryRowsExcluded, true);
@@ -97,6 +100,11 @@ async function runSyntheticFlow() {
   const fixtureEpisode = ordinalEpisode(900);
   const channelProfile = {
     channel_id: "synthetic-pool-channel",
+    mediaFlowSelection: {
+      schemaVersion: 1,
+      defaultFlowId: "pool-first-v1",
+      episodeOrdinalOverrides: {},
+    },
     domain_strategy: "documentary",
     research: {
       claimsFile: `research/${fixtureEpisode}/claims.json`,
@@ -142,10 +150,13 @@ async function runSyntheticFlow() {
   const episodeForOrdinal = ordinal => `EP${String(ordinal).padStart(3, "0")}`;
   const firstConfiguredFlow = flow.resolveEpisodeMediaFlow({root: tempRoot, episode: episodeForOrdinal(1), channelProfile});
   const secondConfiguredFlow = flow.resolveEpisodeMediaFlow({root: tempRoot, episode: episodeForOrdinal(2), channelProfile});
+  const thirdConfiguredFlow = flow.resolveEpisodeMediaFlow({root: tempRoot, episode: episodeForOrdinal(3), channelProfile});
   assert.equal(firstConfiguredFlow.ok, true);
-  assert.equal(firstConfiguredFlow.flowId, flow.FLOW_IDS.LEGACY);
+  assert.equal(firstConfiguredFlow.flowId, flow.FLOW_IDS.POOL_FIRST);
   assert.equal(secondConfiguredFlow.ok, true);
   assert.equal(secondConfiguredFlow.flowId, flow.FLOW_IDS.POOL_FIRST);
+  assert.equal(thirdConfiguredFlow.ok, true);
+  assert.equal(thirdConfiguredFlow.flowId, flow.FLOW_IDS.POOL_FIRST);
   const s08 = runMediaProviderPreflight({...stageInput("S08"), brief: {topic: "reservoir works"}, policy: {offlineFixture: true}, providers: {"fixture-local": {status: "pass", qualified: true, detail: "stub route ready", ttlMs: 60000}}, ttlMs: 60000});
   assert.equal(s08.status, "succeeded");
   const allocations = [
@@ -365,7 +376,12 @@ async function runSyntheticFlow() {
     status: "passed",
     syntheticFixture: true,
     episode: fixtureEpisode,
-    defaultFlowSelection: {video1: firstConfiguredFlow.flowId, video2: secondConfiguredFlow.flowId, video2Selectable: secondConfiguredFlow.ok},
+    defaultFlowSelection: {
+      video1: firstConfiguredFlow.flowId,
+      video2: secondConfiguredFlow.flowId,
+      video3: thirdConfiguredFlow.flowId,
+      allConfiguredEpisodesSelectable: [firstConfiguredFlow, secondConfiguredFlow, thirdConfiguredFlow].every(row => row.ok && row.flowId === flow.FLOW_IDS.POOL_FIRST),
+    },
     stageIds: ["S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"],
     w103Checks: {
       "metadata-only-library": persistentFiles.every(file => file.endsWith(".json")) && !persistedText.includes("synthetic applied media") ? "passed" : "failed",
