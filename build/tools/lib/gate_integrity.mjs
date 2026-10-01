@@ -475,6 +475,8 @@ export const GATE_FILES_HARDCODED = [
   "build/config/media_flow.json",
   // Episode-to-flow defaults are data; W103 remains the authority that can permit a pool-first selection.
   "build/config/media_flow_selection.json",
+  // Cloud render backend selection and per-workspace free-credit ceilings (W207); disabled until a live probe passes.
+  "build/config/render_backends.json",
   "build/config/media_library_roots.json",
   "build/config/storyboard_intelligence.json",
   // Phase 3.0 slice A: storyboard.mjs's editorialScenes gate now EXECUTES this contract -- it reads
