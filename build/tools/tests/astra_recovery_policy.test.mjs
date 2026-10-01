@@ -460,6 +460,7 @@ async function runPublicationScenario() {
   context.queries = [];
   context.genericStockQueries = [];
   context.providers = [{provider: {id: "fixture-provider"}}];
+  context.providerRouting = [];
   return await vm.runInContext(`(function () {\n${source}\nreturn {episode: record.episode, allocationId: record.allocationId, candidates: record.candidates};\n})()`, context, {
     filename: "fetch_history_media.mjs#publication-boundary",
   });

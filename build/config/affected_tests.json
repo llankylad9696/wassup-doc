@@ -6,7 +6,7 @@
     {"path":"build/tools/lib/visual_fill_priority.mjs","tests":["build/tools/test_visual_fill_priority.mjs","build/tools/test_expectation_provenance.mjs"]},
     {"path":"build/tools/test_visual_fill_priority.mjs","tests":["build/tools/test_visual_fill_priority.mjs"]},
     {"path":"build/tools/lib/sourcing_policy.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_visual_fill_priority.mjs"]},
-    {"path":"build/tools/fetch_history_media.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_fetch_history_media_identity.mjs","build/tools/test_undefined_identifiers.mjs","build/tools/test_pool_slice_stream.mjs"]},
+    {"path":"build/tools/fetch_history_media.mjs","tests":["build/tools/test_sourcing_policy.mjs","build/tools/test_fetch_history_media_identity.mjs","build/tools/test_undefined_identifiers.mjs","build/tools/test_pool_slice_stream.mjs","build/tools/tests/astra_recovery_policy.test.mjs"]},
     {"path":"build/tools/lib/pool_slice_stream.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
     {"path":"build/tools/pool_slice_review.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
     {"path":"build/tools/test_pool_slice_stream.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},

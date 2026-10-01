@@ -1341,6 +1341,14 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const preservedAttempts = (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound)
       ? (priorRecord.providersAttempted || []).filter(attempt => !retryKeys.has(attemptKey(attempt)))
       : [];
+    const providerRouting = [...providerMap.values()].filter(provider => provider.tier !== "generated-last").map(provider => {
+      const selected = providers.some(entry => entry.provider.id === provider.id && !entry.fallbackMediaType);
+      const hasRegistryMedia = provider.capabilities?.some(capability => [item.mediaType, ...(item.capabilities || [])].includes(capability));
+      const hasProfileMedia = providerProfileSupportsMediaType(provider.id, item.mediaType);
+      const fits = providerFitsContentClass(provider.id, item);
+      const reason = selected ? `profile-fit:${routingClass}` : !provider.enabled ? "provider-disabled" : !hasRegistryMedia ? "registry-media-type-mismatch" : !hasProfileMedia ? "profile-media-type-mismatch" : !fits ? `content-class-mismatch:${routingClass}` : "not-selected-by-tier-or-repair-scope";
+      return {provider: provider.id, contentClass: routingClass, mediaType: item.mediaType, decision: selected ? "route" : "skip", reason};
+    });
     const record = {
       episode: plan.episode,
       beatId: item.beatId, allocationId: item.allocationId, rung: Number(item.rung), tier: item.tier,
@@ -1356,14 +1364,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       searchPasses, queries, youtubeQueries: item.youtubeQueries || [],
       genericStockVideoQueries: genericStockQueries,
       brandName: item.brandName || undefined,
-      providerRouting: [...providerMap.values()].filter(provider => provider.tier !== "generated-last").map(provider => {
-        const selected = providers.some(entry => entry.provider.id === provider.id && !entry.fallbackMediaType);
-        const hasRegistryMedia = provider.capabilities?.some(capability => [item.mediaType, ...(item.capabilities || [])].includes(capability));
-        const hasProfileMedia = providerProfileSupportsMediaType(provider.id, item.mediaType);
-        const fits = providerFitsContentClass(provider.id, item);
-        const reason = selected ? `profile-fit:${routingClass}` : !provider.enabled ? "provider-disabled" : !hasRegistryMedia ? "registry-media-type-mismatch" : !hasProfileMedia ? "profile-media-type-mismatch" : !fits ? `content-class-mismatch:${routingClass}` : "not-selected-by-tier-or-repair-scope";
-        return {provider: provider.id, contentClass: routingClass, mediaType: item.mediaType, decision: selected ? "route" : "skip", reason};
-      }),
+      providerRouting,
       expectedProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
         ? priorRecord.expectedProviders
         : [...new Set(providers.map(({provider}) => provider.id))],
