@@ -250,7 +250,7 @@ test("sealed-slice S13-S15 is resumable and preserves S12 batch identity and fin
 });
 
 test("pool checkpoint writes coalesce to the newest snapshot and flush the final state", () => {
-  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 1});
+  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 3});
   writeJson(path.join(fixtureRoot, "build", "runtime", "pool_streaming.json"), {schemaVersion: 1, s12ToS15StreamingEnabled: true, checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2});
   assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2});
   const scheduled = [];
