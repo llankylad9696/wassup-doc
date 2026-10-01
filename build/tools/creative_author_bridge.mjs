@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {flagValue,renameWithRetry} from "./lib/files.mjs";
 import {fileURLToPath} from "node:url";
-import {runLlmTask, isCreativeAuthorRouteAllowed} from "./lib/llm_client.mjs";
+import {runLlmTask, isCreativeAuthorRouteAllowed, releaseCreativeCallForRun} from "./lib/llm_client.mjs";
+import {creativeAuthorRouteRevision, creativeAuthorReuseIdentity, sameCreativeReuseIdentity} from "./lib/creative_reuse_identity.mjs";
 import {MEDIA_INTENT_MINIMUMS, mediaIntentRowConflicts} from "./bind_media_plan_intent.mjs";
 import {validateCatalogAdoptedParams} from "../treatments/catalog_adopted.mjs";
 import {
@@ -435,7 +436,8 @@ export function promptFor(task, inputs, repairFeedback = null, root = ROOT) {
   const fallbackConstraints = mediaPlan
     ? "Use supplied beat narration and visual hints only; do not choose timing, providers, or tiers; never invent sources or evidence."
     : "Use only supplied inputs; keep exact source, rights, timing, and media identity bindings.";
-  const common = `You are ${authorRoute} acting only as the creative author for stage ${task.stage}, episode ${task.episode}. Luna/Codex or deterministic code will implement your decisions. Do not edit source files or invent evidence.\n\nWORK ORDER: ${task.purpose}\n${task.artifactContract?.instruction || ""}\n\nCONSTRAINTS:\n${(task.artifactContract?.constraints || []).join("\n") || fallbackConstraints}\n\nBOUND INPUTS:\n${documents}`;
+  const stablePurpose = mediaPlan ? "Author the S09 media-plan intent from the bound episode inputs." : task.purpose;
+  const common = `You are ${authorRoute} acting only as the creative author for stage ${task.stage}, episode ${task.episode}. Luna/Codex or deterministic code will implement your decisions. Do not edit source files or invent evidence.\n\nWORK ORDER: ${stablePurpose}\n${task.artifactContract?.instruction || ""}\n\nCONSTRAINTS:\n${(task.artifactContract?.constraints || []).join("\n") || fallbackConstraints}\n\nBOUND INPUTS:\n${documents}`;
   const catalog = task.creativeAuthorTask === "creative-storyboard-intent-draft" ? approvedCatalog(root, JSON.parse(inputs.find(row => row.path === "build/storyboard/outer_supervisor_scaffold.json")?.content || "{}")) : [];
   const catalogText = task.creativeAuthorTask === "creative-storyboard-intent-draft"
     ? formatStoryboardCatalog(root, JSON.parse(inputs.find(row => row.path === "build/storyboard/outer_supervisor_scaffold.json")?.content || "{}"))
@@ -477,7 +479,39 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
     return {ok: false, classification: "routing-policy-violation", error: "creative authorship must match its configured allowlisted task route and output ceiling"};
   }
   const inputs = readBoundInputs(root, task);
-  const creativeCallBudget = {taskName: task.creativeAuthorTask, maxCalls: task.creativeCallBudget?.maxCalls || task.model.maxCalls};
+  let creativeRouteRevision = null, creativeReuseIdentity = null, inputBindings = null;
+  if (task.creativeAuthorTask) {
+    try {
+      creativeRouteRevision = creativeAuthorRouteRevision({root, episode: task.episode, taskName, provider: task.model.provider, model: task.model.model, maxOutputTokens: task.model.maxOutputTokens});
+      if (task.creativeCallBudget?.routeRevisionId && task.creativeCallBudget.routeRevisionId !== creativeRouteRevision.routeRevisionId) {
+        return {ok: false, classification: "engine-defect", error: `creative route revision changed after supervisor task binding for ${taskName}`};
+      }
+      if (taskName === "creative-media-plan-intent-draft") {
+        inputBindings = Object.fromEntries(inputs.map(row => [row.path, row.sha256]));
+        creativeReuseIdentity = creativeAuthorReuseIdentity({episode: task.episode, taskName, inputBindings, routeRevisionId: creativeRouteRevision.routeRevisionId, engineFileFingerprint: creativeRouteRevision.engineFileFingerprint});
+        if (task.creativeReuseIdentity && !sameCreativeReuseIdentity(task.creativeReuseIdentity, creativeReuseIdentity)) {
+          return {ok: false, classification: "engine-defect", error: "S09 input bindings changed after supervisor reuse-identity binding"};
+        }
+        if (task.creativeReuseIdentity) creativeReuseIdentity = task.creativeReuseIdentity;
+      }
+    } catch (error) {
+      return {ok: false, classification: "engine-defect", error: `creative route/reuse identity could not be resolved for ${taskName}: ${error.message}`};
+    }
+  }
+  const creativeCallBudget = {
+    taskName: task.creativeAuthorTask,
+    maxCalls: task.creativeCallBudget?.maxCalls || task.model.maxCalls,
+    ...(creativeRouteRevision ? {routeRevisionId: creativeRouteRevision.routeRevisionId, engineFileFingerprint: creativeRouteRevision.engineFileFingerprint, runId: task.runId} : {}),
+  };
+  const releaseStaleS09Call = reason => task.runId
+    ? releaseCreativeCallForRun(root, task.runId, {classification: "engine-defect", reason})
+    : {released: 0};
+  const currentS09Identity = () => {
+    const currentInputs = readBoundInputs(root, task);
+    const currentRevision = creativeAuthorRouteRevision({root, episode: task.episode, taskName, provider: task.model.provider, model: task.model.model, maxOutputTokens: task.model.maxOutputTokens});
+    const currentIdentity = creativeAuthorReuseIdentity({episode: task.episode, taskName, inputBindings: Object.fromEntries(currentInputs.map(row => [row.path, row.sha256])), routeRevisionId: currentRevision.routeRevisionId, engineFileFingerprint: currentRevision.engineFileFingerprint});
+    return sameCreativeReuseIdentity(creativeReuseIdentity, currentIdentity);
+  };
   const invoke = async (feedback, callTask = task, callInputs = inputs) => {
     const prompt = promptFor(callTask, callInputs, feedback, root);
     // Tripwire against raw inputs creeping back (~900 KB before W99), not a size target: the real 50-beat Video 1
@@ -490,14 +524,23 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
       requestedOutputTokens: task.model.maxOutputTokens,
       providerMaxOutputTokens: Math.ceil(Number(task.model.maxOutputTokens) * 1.5),
       creativeCallBudget,
+      ...(creativeReuseIdentity ? {creativeReuseIdentity} : {}),
     });
     if (!response?.text || response.authoredBy?.provider !== task.model.provider || response.authoredBy?.model !== task.model.model) {
       const errorClass = response?.errorClass || "creative-author-unavailable";
       const retryable = response?.retryable === true || /network|provider|rate-limit|quota|timeout/i.test(errorClass);
       const classification = /credential|auth/i.test(errorClass) ? "credential-blocked" : retryable ? "provider-retryable" : errorClass === "creative-call-ceiling" ? "creative-call-ceiling" : /cli-missing|engine-not-ready/i.test(errorClass) ? "engine-not-ready" : "episode-repairable";
-      return {ok: false, ...(retryable ? {status: "deferred-rate-limit", nextEligibleAt: response?.retryAfterAt || null, provider: task.model.provider} : {}), classification, error: response?.reason || `required creative route returned ${errorClass}; no fallback is permitted`, route: response?.routeProvenance || null};
+      return {ok: false, ...(retryable ? {status: "deferred-rate-limit", nextEligibleAt: response?.retryAfterAt || null, provider: task.model.provider} : {}), classification, error: response?.reason || `required creative route returned ${errorClass}; no fallback is permitted`, route: response?.routeProvenance || null, ...(response?.creativeBudgetRevisionId ? {creativeBudgetRevisionId: response.creativeBudgetRevisionId} : {})};
     }
 
+    if (creativeReuseIdentity) {
+      let current;
+      try { current = currentS09Identity(); } catch { current = false; }
+      if (!current) {
+        releaseStaleS09Call("stale-reuse-input-or-route-changed-after-response");
+        return {ok: false, classification: "engine-defect", error: "S09 author response was discarded because its bound inputs, route revision, or engine fingerprint changed while the call was running"};
+      }
+    }
     try { return {ok: true, value: JSON.parse(response.text), response}; }
     catch (error) { return {ok: false, classification: "episode-repairable", error: `creative-author response is not strict JSON: ${error.message}`}; }
   };
@@ -509,24 +552,18 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
     const compactInputs = compactMediaPlanInputs(task, inputs);
     const authoringContext = {
       compactInputsSha256: sha(compactInputs),
-      task: {stage: task.stage || null, workflowStep: task.workflowStep || null, creativeAuthorTask: task.creativeAuthorTask},
+      task: {stage: task.stage || null, creativeAuthorTask: task.creativeAuthorTask},
       route: {provider: task.model.provider, model: task.model.model, maxOutputTokens: Number(task.model.maxOutputTokens)},
+      creativeReuseIdentity,
     };
     const artifact = inside(root, task.allowedArtifacts[0]);
-    const inputBindings = Object.fromEntries(inputs.map(row => [row.path, row.sha256]));
-    let reused = false, legacyContextStamped = false;
+    let reused = false;
     if (fs.existsSync(artifact)) {
       try {
         const existing = readJson(artifact);
-        const legacyAuthors = Array.isArray(existing.authoredBy) ? existing.authoredBy : existing.authoredBy ? [existing.authoredBy] : [];
-        const legacyBindingsMatch = !existing.authoringContext && existing.inputBindings && Object.keys(existing.inputBindings).length === Object.keys(inputBindings).length
-          && Object.entries(inputBindings).every(([key, value]) => existing.inputBindings[key] === value)
-          && legacyAuthors.length > 0 && legacyAuthors.every(author => author?.provider === task.model.provider && author?.model === task.model.model);
-        if (JSON.stringify(existing.authoringContext) === JSON.stringify(authoringContext) || legacyBindingsMatch) {
+        if (sameCreativeReuseIdentity(existing.authoringContext?.creativeReuseIdentity, creativeReuseIdentity)) {
           authored = existing;
           reused = true;
-          legacyContextStamped = legacyBindingsMatch;
-          authored.authoringContext = authoringContext;
         }
       } catch {}
     }
@@ -595,8 +632,17 @@ export async function executeCreativeTask({root = ROOT, task, runLlmTaskImpl = r
       writeAtomic(artifact, `${JSON.stringify(authored, null, 2)}\n`);
       return {ok: false, classification: "episode-repairable", error: `media-plan-intent-unbindable after one targeted repair: ${JSON.stringify(conflicts)}`};
     }
-    if (!reused || repaired || legacyContextStamped) writeAtomic(artifact, `${JSON.stringify(authored, null, 2)}\n`);
-    return {ok: true, model: task.model, selectedModels: authored.authoredBy || [], changedFiles: !reused || repaired || legacyContextStamped ? [norm(task.allowedArtifacts[0])] : []};
+    try {
+      if (!currentS09Identity()) {
+        releaseStaleS09Call("stale-reuse-input-or-route-changed-before-artifact-commit");
+        return {ok: false, classification: "engine-defect", error: "S09 authored output was discarded because its bound inputs, route revision, or engine fingerprint changed before artifact commit"};
+      }
+    } catch {
+      releaseStaleS09Call("stale-reuse-identity-unavailable-before-artifact-commit");
+      return {ok: false, classification: "engine-defect", error: "S09 authored output was discarded because its current reuse identity could not be verified"};
+    }
+    if (!reused || repaired) writeAtomic(artifact, `${JSON.stringify(authored, null, 2)}\n`);
+    return {ok: true, model: task.model, selectedModels: authored.authoredBy || [], changedFiles: !reused || repaired ? [norm(task.allowedArtifacts[0])] : []};
   }
 
   if (task.creativeAuthorTask === "creative-storyboard-intent-draft") {

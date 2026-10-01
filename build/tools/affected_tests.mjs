@@ -417,6 +417,7 @@ export function selectPreshipTests(root, {base = "HEAD", head = "HEAD"} = {}) {
   const universal = [
     "build/tools/test_execution_blueprint.mjs", "build/tools/test_architecture_regressions.mjs",
     "build/tools/test_schema_check.mjs", "build/tools/test_failure_policy.mjs",
+    "engine/tests/pool_first_w103_offline.test.mjs",
   ];
   return [...new Set([...affected, ...stageTests, ...critical, ...pathTests, ...universal])]
     .filter(Boolean).sort((a, b) => a.localeCompare(b));

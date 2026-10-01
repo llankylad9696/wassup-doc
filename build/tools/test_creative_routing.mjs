@@ -8,9 +8,10 @@ import {fileURLToPath} from "node:url";
 import {MEDIA_INTENT_MINIMUMS, bindMediaPlanIntent, mediaIntentRowConflicts} from "./bind_media_plan_intent.mjs";
 import {bindStoryboardIntent, executeCreativeTask, promptFor} from "./creative_author_bridge.mjs";
 import {verifyCreativeQaVerdict} from "./creative_qa_verdict.mjs";
-import {cacheFile, readCache, reserveCreativeCall, creativeCallsUsed, releaseCreativeCall, runLlmTask} from "./lib/llm_client.mjs";
+import {cacheFile, readCache, reserveCreativeCall, creativeCallsUsed, releaseCreativeCall, releaseCreativeCallForRun, runLlmTask} from "./lib/llm_client.mjs";
 import {creativeCeilingLifted, resolveCreativeAuthorModel, validateCreativeAuthorPolicy, taskFor} from "./lib/autopilot_supervisor.mjs";
 import {buildHyperFramesCatalogIndex} from "./lib/hyperframes_catalog.mjs";
+import {creativeAuthorRouteRevision, creativeAuthorReuseIdentity, sameCreativeReuseIdentity} from "./lib/creative_reuse_identity.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -35,7 +36,10 @@ const creativeRouteTasks = {
   "creative-final-qa-verdict": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 1500},
   "image-prompt-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 1200},
 };
-function writeCreativeRouteFixture(root) { write(root, "build/config/llm_routing.json", {creativeAuthorRouteAllowlist: creativeRouteAllowlist, tasks: creativeRouteTasks}); }
+function writeCreativeRouteFixture(root) {
+  write(root, "build/config/llm_routing.json", {creativeAuthorRouteAllowlist: creativeRouteAllowlist, tasks: creativeRouteTasks});
+  for (const name of ["media_flow.json", "media_flow_selection.json"]) fs.copyFileSync(path.join(ROOT, "build/config", name), path.join(root, "build/config", name));
+}
 function writeS09Inputs(root, episode, beats = null) {
   const rows = beats || [
     {id: "beat-a", sectionStart: true, sectionTitle: "Opening", narration: "The first crew marks the route before work begins.", approxDurationSec: 8, visualIntent: "Show the route markers beside the working crew.", visualAnchors: ["survey crew", "route markers"], queryFamilies: ["crew marking route", "survey route markers"], onScreenText: ["Route plan"]},
@@ -154,9 +158,9 @@ let s09PromptBytes = 0;
   const entries = new Map(); let mockProviderCalls = 0, reservationId = null, requestedOutputTokens = 0, providerMaxOutputTokens = 0;
   const mockCachedAstra = async (_root, taskName, input) => {
     requestedOutputTokens = input.requestedOutputTokens; providerMaxOutputTokens = input.providerMaxOutputTokens;
-    const key = cacheFile(root, taskName, "gpt-6-astra", `\n---\n${input.userText}`, 1, 16000, true, "", {type: "json_object"});
+    const key = cacheFile(root, taskName, "gpt-6-astra", `\n---\n${input.userText}`, 1, 16000, true, "", {type: "json_object"}, null, input.creativeReuseIdentity);
     if (entries.has(key)) return entries.get(key);
-    const reservation = reserveCreativeCall(root, {episode: input.episode, taskName, maxCalls: input.creativeCallBudget.maxCalls, provider: "agent-space", model: "gpt-6-astra"});
+    const reservation = reserveCreativeCall(root, {episode: input.episode, taskName, maxCalls: input.creativeCallBudget.maxCalls, provider: "agent-space", model: "gpt-6-astra", routeRevisionId: input.creativeCallBudget.routeRevisionId, runId: input.creativeCallBudget.runId, reuseIdentityHash: input.creativeReuseIdentity?.sha256});
     if (!reservation.ok) return {errorClass: reservation.errorClass, reason: reservation.reason};
     reservationId = reservation.reservationId;
     mockProviderCalls += 1;
@@ -164,12 +168,14 @@ let s09PromptBytes = 0;
     entries.set(key, result);
     return result;
   };
-  assert.equal((await executeCreativeTask({root, task, runLlmTaskImpl: mockCachedAstra})).ok, true);
-  assert.equal((await executeCreativeTask({root, task, runLlmTaskImpl: mockCachedAstra})).ok, true);
+  const firstCreative = await executeCreativeTask({root, task, runLlmTaskImpl: mockCachedAstra});
+  assert.equal(firstCreative.ok, true, JSON.stringify(firstCreative));
+  assert.equal((await executeCreativeTask({root, task: {...task, workflowStep: "author-media-plan-intent-validation-repair", purpose: "author-media-plan-intent-validation-repair", runId: "reasoning-repair-step"}, runLlmTaskImpl: mockCachedAstra})).ok, true, "step labels do not invalidate an otherwise exact creative artifact identity");
   assert.equal(mockProviderCalls, 1, "identical compact input reuses the route-specific cache result");
   assert.equal(requestedOutputTokens, 16000);
   assert.equal(providerMaxOutputTokens, 24000, "S09 keeps 35 percent provider output headroom");
   assert.notEqual(cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "prompt-A", 1, 16000, true), cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "prompt-B", 1, 16000, true), "changed input prompt gets a separate cache identity");
+  assert.notEqual(cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "same prompt", 1, 16000, true, "", null, null, {sha256: "a".repeat(64)}), cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "same prompt", 1, 16000, true, "", null, null, {sha256: "b".repeat(64)}), "reuse identity participates in the persistent response cache key");
   const staleCache = cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "old durable prompt", 1, 16000, true);
   fs.mkdirSync(path.dirname(staleCache), {recursive: true});
   fs.writeFileSync(staleCache, JSON.stringify({schemaVersion: 1, result: {text: "cached creative response"}}));
@@ -186,6 +192,36 @@ let s09PromptBytes = 0;
   const release = spendRows.find(row => row.reservationId === reservationId && row.creativeCallRelease);
   assert.equal(reservation.provider, "agent-space"); assert.equal(reservation.model, "gpt-6-astra");
   assert.equal(release.provider, "agent-space"); assert.equal(release.model, "gpt-6-astra");
+}
+
+// Route revisions partition the ceiling; classified engine-defect discards release only that run.
+{
+  const root = tempRoot("creative-route-revision-budget-");
+  const episode = episodeId(743), taskName = "creative-media-plan-intent-draft", oldRevision = "a".repeat(64);
+  writeCreativeRouteFixture(root);
+  const currentRevision = creativeAuthorRouteRevision({root, episode, taskName, provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000}).routeRevisionId;
+  const old = reserveCreativeCall(root, {episode, taskName, maxCalls: 1, routeRevisionId: oldRevision, runId: "old-run"});
+  assert.equal(old.ok, true);
+  assert.equal(creativeCallsUsed(root, {episode, taskName, routeRevisionId: currentRevision}), 0, "superseded route reservations are outside the new revision's budget");
+  assert.equal(creativeCeilingLifted(root, {message: `${taskName} used 1/1 authorized creative calls for ${episode}`, creativeBudgetRevisionId: oldRevision}), true, "a prior revision does not keep the current creative retry blocked");
+  const current = reserveCreativeCall(root, {episode, taskName, maxCalls: 1, routeRevisionId: currentRevision, runId: "current-run"});
+  assert.equal(current.ok, true);
+  assert.equal(reserveCreativeCall(root, {episode, taskName, maxCalls: 1, routeRevisionId: currentRevision}).errorClass, "creative-call-ceiling", "the same revision still stops at its ceiling");
+  assert.equal(creativeCeilingLifted(root, {message: `${taskName} used 1/1 authorized creative calls for ${episode}`, creativeBudgetRevisionId: oldRevision}), false, "current-revision spend still blocks the retry");
+  const released = releaseCreativeCallForRun(root, "current-run", {classification: "engine-defect", reason: "validator-false-blocker"});
+  assert.equal(released.released, 1);
+  assert.equal(creativeCallsUsed(root, {episode, taskName, routeRevisionId: currentRevision}), 0);
+  const rows = fs.readFileSync(path.join(root, "build/analytics/llm_spend.jsonl"), "utf8").trim().split(/\r?\n/).map(JSON.parse);
+  const release = rows.find(row => row.creativeCallRelease && row.runId === "current-run");
+  assert.equal(release.classification, "engine-defect");
+  assert.equal(release.reason, "validator-false-blocker");
+  assert.equal(creativeCallsUsed(root, {episode, taskName}), 1, "unscoped legacy diagnostics still see unreleased reservations across revisions");
+  const identityA = creativeAuthorReuseIdentity({episode, taskName, inputBindings: {"b.json": "c".repeat(64), "a.json": "d".repeat(64)}, routeRevisionId: currentRevision, engineFileFingerprint: "e".repeat(64)});
+  const identityB = creativeAuthorReuseIdentity({episode, taskName, inputBindings: {"a.json": "d".repeat(64), "b.json": "c".repeat(64)}, routeRevisionId: currentRevision, engineFileFingerprint: "e".repeat(64)});
+  assert.equal(sameCreativeReuseIdentity(identityA, identityB), true, "binding order does not change the shared identity");
+  assert.equal(sameCreativeReuseIdentity({...identityA, inputs: [{path: "tampered.json", sha256: "f".repeat(64)}]}, identityA), false, "a stored digest cannot mask changed binding fields");
+  assert.notEqual(creativeAuthorReuseIdentity({episode, taskName, inputBindings: {"a.json": "f".repeat(64)}, routeRevisionId: currentRevision, engineFileFingerprint: "e".repeat(64)}).sha256, identityA.sha256, "changed input hashes invalidate reuse");
+  assert.notEqual(creativeAuthorReuseIdentity({episode, taskName, inputBindings: {"a.json": "d".repeat(64), "b.json": "c".repeat(64)}, routeRevisionId: currentRevision, engineFileFingerprint: "f".repeat(64)}).sha256, identityA.sha256, "changed engine fingerprint invalidates reuse");
 }
 
 // The routed client releases an Astra call ceiling reservation when credentials stop dispatch before transport.
@@ -251,16 +287,16 @@ let s09PromptBytes = 0;
     return {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
   };
   const first = await executeCreativeTask({root, task, runLlmTaskImpl: mockFullAuthor});
-  assert.equal(first.ok, true);
+  assert.equal(first.ok, true, JSON.stringify(first));
   assert.equal(fullPrompts.length, 2, "50 beats produce two author calls");
   assert.deepEqual(fullPrompts.map(promptBeatIds), [beats.slice(0, 25).map(row => row.id), beats.slice(25).map(row => row.id)], "fresh calls contain consecutive 25-beat chunks");
   const artifactPath = path.join(root, "build/media_plan_creative_intent.json");
   const original = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
   assert.match(original.authoringContext.compactInputsSha256, /^[a-f0-9]{64}$/);
-  assert.deepEqual(original.authoringContext.task, {stage: "S09", workflowStep: "author-media-plan-intent", creativeAuthorTask: "creative-media-plan-intent-draft"});
+  assert.deepEqual(original.authoringContext.task, {stage: "S09", creativeAuthorTask: "creative-media-plan-intent-draft"});
+  assert.match(original.authoringContext.creativeReuseIdentity.sha256, /^[a-f0-9]{64}$/);
   assert.deepEqual(original.authoringContext.route, {provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000});
   const thinIds = ["beat-43", "beat-49"];
-  delete original.authoringContext; // Existing Video 1 artifacts predate the compact-input hash but carry bound inputs and author route.
   original.beats = original.beats.map(row => row.scriptBeatId === "beat-43"
     ? {...row, evidenceIntent: "Reuses sources."}
     : row.scriptBeatId === "beat-49"
@@ -270,7 +306,9 @@ let s09PromptBytes = 0;
   const repairPrompts = [];
   const mockRepair = async (_root, taskName, input) => {
     assert.equal(taskName, task.creativeAuthorTask, "repair uses the configured author task route");
-    assert.deepEqual(input.creativeCallBudget, {taskName: task.creativeAuthorTask, maxCalls: 3}, "repair shares the creative-call budget with full authoring");
+    assert.equal(input.creativeCallBudget.taskName, task.creativeAuthorTask);
+    assert.equal(input.creativeCallBudget.maxCalls, 3);
+    assert.match(input.creativeCallBudget.routeRevisionId, /^[a-f0-9]{64}$/);
     repairPrompts.push(input.userText);
     return {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
   };
@@ -282,7 +320,7 @@ let s09PromptBytes = 0;
   assert(!repairPrompts[0].includes("beat-00"), "repair prompt excludes unaffected beats");
   const merged = JSON.parse(fs.readFileSync(artifactPath, "utf8"));
   assert.deepEqual(merged.beats.map(row => row.scriptBeatId), beats.map(row => row.id), "repaired rows merge by id in canonical order");
-  assert.match(merged.authoringContext.compactInputsSha256, /^[a-f0-9]{64}$/, "legacy current artifacts receive the compact-input hash when repaired");
+  assert.match(merged.authoringContext.creativeReuseIdentity.sha256, /^[a-f0-9]{64}$/, "targeted repair preserves the current shared reuse identity");
   assert.deepEqual(merged.beats[0], original.beats.find(row => row.scriptBeatId === "beat-00"), "unaffected intent rows are preserved");
   assert.equal(merged.beats.find(row => row.scriptBeatId === "beat-49").rationale, validMediaIntentRow("beat-49").rationale, "the thin finale row is replaced by its targeted repair");
 }
@@ -305,7 +343,7 @@ let s09PromptBytes = 0;
   const result = await executeCreativeTask({root, task, runLlmTaskImpl: mock});
   assert.equal(calls, 2, "fresh authoring makes one full call and one repair call");
   assert.equal(result.ok, false);
-  assert.equal(result.classification, "episode-repairable");
+  assert.equal(result.classification, "episode-repairable", JSON.stringify(result));
   assert.match(result.error, /media-plan-intent-unbindable after one targeted repair/);
   assert.match(result.error, /evidence-intent-too-thin/);
   assert.match(result.error, /beat-b/);
@@ -431,6 +469,7 @@ let s09PromptBytes = 0;
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "creative-ceiling-lift-"));
   roots.push(root);
+  writeCreativeRouteFixture(root);
   for (const word of ["Opus", "creative"]) assert.equal(creativeCeilingLifted(root, {message: `creative-media-plan-intent-draft used 3/3 authorized ${word} calls for ${episodeId(744)}`}), true, `${word} ceiling wording lifts with no calls used`);
 }
 

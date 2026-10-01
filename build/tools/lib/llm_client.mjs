@@ -22,6 +22,7 @@ import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
 import {validateS15ProviderDispatchBoundary} from "./s15_provider_dispatch_boundary.mjs";
 import {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability} from "./s15_temporal_provenance.mjs";
 import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLlmCompletion} from "./llm_limits.mjs";
+import {creativeAuthorRouteRevision} from "./creative_reuse_identity.mjs";
 import {callClaudeLocal} from "./claude_local_client.mjs";
 import {callAgentSpaceText} from "./agent_space_client.mjs";
 export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability};
@@ -202,7 +203,7 @@ export function mediaFingerprintOf(media) {
   return crypto.createHash("sha256").update(media.map((m) => `${m?.mimeType || ""}:${m?.base64 || ""}`).join("|")).digest("hex");
 }
 
-export function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "", responseFormat = null, responseJsonSchema = null) {
+export function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "", responseFormat = null, responseJsonSchema = null, creativeReuseIdentity = null) {
   const key = JSON.stringify({
     task,
     model,
@@ -213,6 +214,7 @@ export function cacheFile(root, task, model, promptText, schemaVersion, maxToken
     jsonMode: !!jsonMode,
     responseFormat: responseFormat || null,
     responseJsonSchema: responseJsonSchema || null,
+    creativeReuseIdentity: creativeReuseIdentity?.sha256 || creativeReuseIdentity || null,
   });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   // Production checkouts share exact LLM responses through LocalAppData so a repeated prompt+
@@ -480,41 +482,72 @@ export function appendSpendLedger(root, entry) {
   });
 }
 
-// Unreleased reservations for one episode/task (the creative-call ceiling's own count).
-export function creativeCallsUsed(root, {episode, taskName, readOnly = false} = {}) {
+// Unreleased reservations for one episode/task/route revision. Calls written before revision scope
+// existed remain visible to unscoped readers, but cannot block a newly configured route revision.
+export function creativeCallsUsed(root, {episode, taskName, routeRevisionId = null, readOnly = false} = {}) {
   const key = String(episode || "").trim().toUpperCase(), task = String(taskName || "").trim();
+  const revision = String(routeRevisionId || "").trim();
   const inspect = () => {
     const entries = readSpendEntriesLocked(root);
     const released = new Set(entries.filter(row => row?.creativeCallRelease === true).map(row => row.reservationId));
-    return entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task && !released.has(row.reservationId)).length;
+    return entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task
+      && (!revision || row.routeRevisionId === revision) && !released.has(row.reservationId)).length;
   };
   return readOnly ? inspect() : withSpendLedgerLock(root, inspect);
 }
 
 export function releaseCreativeCall(root, reservationId, reason) {
   if (!reservationId) return;
-  const reservation = withSpendLedgerLock(root, () => readSpendEntriesLocked(root)).find(row => row?.creativeCallReservation === true && row.reservationId === reservationId) || {};
-  appendSpendLedger(root, {at: new Date().toISOString(), creativeCallRelease: true, reservationId, task: reservation.task || "creative-call-release", episode: reservation.episode || null, provider: reservation.provider || "claude-local", model: reservation.model || "claude-opus-5-5", reason: String(reason || "not-dispatched")});
+  return withSpendLedgerLock(root, () => {
+    const entries = readSpendEntriesLocked(root);
+    if (entries.some(row => row?.creativeCallRelease === true && row.reservationId === reservationId)) return;
+    const reservation = entries.find(row => row?.creativeCallReservation === true && row.reservationId === reservationId) || {};
+    const {dir, journal} = spendLedgerFiles(root);
+    fs.mkdirSync(dir, {recursive: true});
+    fs.appendFileSync(journal, `${JSON.stringify({at: new Date().toISOString(), creativeCallRelease: true, reservationId, task: reservation.task || "creative-call-release", episode: reservation.episode || null, provider: reservation.provider || "claude-local", model: reservation.model || "claude-opus-5-5", ...(reservation.routeRevisionId ? {routeRevisionId: reservation.routeRevisionId} : {}), ...(reservation.runId ? {runId: reservation.runId} : {}), reason: String(reason || "not-dispatched")})}\n`, "utf8");
+    spendLedgerCache.delete(root);
+  });
 }
 
-export function reserveCreativeCall(root, {episode, taskName, maxCalls, provider = "claude-local", model = "claude-opus-5-5"} = {}) {
+export function releaseCreativeCallForRun(root, runId, {classification = "engine-defect", reason = "creative-output-discarded"} = {}) {
+  const requestedRunId = String(runId || "").trim();
+  if (!requestedRunId) return {released: 0};
+  return withSpendLedgerLock(root, () => {
+    const entries = readSpendEntriesLocked(root);
+    const released = new Set(entries.filter(row => row?.creativeCallRelease === true).map(row => row.reservationId));
+    const reservations = entries.filter(row => row?.creativeCallReservation === true && row.runId === requestedRunId && !released.has(row.reservationId));
+    if (!reservations.length) return {released: 0};
+    const {dir, journal} = spendLedgerFiles(root);
+    fs.mkdirSync(dir, {recursive: true});
+    const at = new Date().toISOString();
+    for (const reservation of reservations) {
+      fs.appendFileSync(journal, `${JSON.stringify({at, creativeCallRelease: true, reservationId: reservation.reservationId, task: reservation.task, episode: reservation.episode, provider: reservation.provider, model: reservation.model, ...(reservation.routeRevisionId ? {routeRevisionId: reservation.routeRevisionId} : {}), runId: requestedRunId, classification: String(classification), reason: String(reason)})}\n`, "utf8");
+    }
+    spendLedgerCache.delete(root);
+    return {released: reservations.length, reservationIds: reservations.map(row => row.reservationId)};
+  });
+}
+
+export function reserveCreativeCall(root, {episode, taskName, maxCalls, provider = "claude-local", model = "claude-opus-5-5", routeRevisionId = null, runId = null, reuseIdentityHash = null} = {}) {
   const key = String(episode || "").trim().toUpperCase();
   const task = String(taskName || "").trim();
   const ceiling = Number(maxCalls);
   if (!/^EP\d{3}$/.test(key) || !task || !Number.isInteger(ceiling) || ceiling < 1) {
     return {ok: false, errorClass: "creative-call-budget-invalid", reason: "creative call budget needs EP###, taskName, and a positive integer ceiling"};
   }
+  const revision = String(routeRevisionId || "").trim() || null;
   return withSpendLedgerLock(root, () => {
     const entries = readSpendEntriesLocked(root);
     const released = new Set(entries.filter(row => row?.creativeCallRelease === true).map(row => row.reservationId));
-    const used = entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task && !released.has(row.reservationId)).length;
-    if (used >= ceiling) return {ok: false, errorClass: "creative-call-ceiling", reason: `${task} used ${used}/${ceiling} authorized creative calls for ${key}`};
+    const used = entries.filter(row => row?.creativeCallReservation === true && row.episode === key && row.task === task
+      && (!revision || row.routeRevisionId === revision) && !released.has(row.reservationId)).length;
+    if (used >= ceiling) return {ok: false, errorClass: "creative-call-ceiling", reason: `${task} used ${used}/${ceiling} authorized creative calls for ${key}`, routeRevisionId: revision};
     const reservationId = crypto.randomUUID();
     const {dir, journal} = spendLedgerFiles(root);
     fs.mkdirSync(dir, {recursive: true});
-    fs.appendFileSync(journal, `${JSON.stringify({at: new Date().toISOString(), task, episode: key, provider, model, creativeCallReservation: true, reservationId, maxCalls: ceiling, outcome: "reserved"})}\n`, "utf8");
+    fs.appendFileSync(journal, `${JSON.stringify({at: new Date().toISOString(), task, episode: key, provider, model, ...(revision ? {routeRevisionId: revision} : {}), ...(runId ? {runId: String(runId)} : {}), ...(reuseIdentityHash ? {reuseIdentityHash: String(reuseIdentityHash)} : {}), creativeCallReservation: true, reservationId, maxCalls: ceiling, outcome: "reserved"})}\n`, "utf8");
     spendLedgerCache.delete(root);
-    return {ok: true, reservationId, used: used + 1, maxCalls: ceiling};
+    return {ok: true, reservationId, used: used + 1, maxCalls: ceiling, routeRevisionId: revision};
   });
 }
 
@@ -1457,7 +1490,19 @@ export async function runLlmTask(root, taskName, input = {}) {
   }
 
   const creativeBudget = input.creativeCallBudget;
+  let creativeBudgetRevisionId = null;
   if (creativeBudget && (String(creativeBudget.taskName || taskName) !== taskName || resolvedRoute.requestedProvider !== spec.provider || resolvedRoute.requestedModel !== spec.model || !isCreativeAuthorRouteAllowed(routing, {provider: spec.provider, model: spec.model}))) return typedFailure({errorClass: "routing-policy-violation", reason: "creative call budget must match the configured allowlisted creative-author route", completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
+  if (creativeBudget) {
+    try {
+      const routeRevision = creativeAuthorRouteRevision({root, episode: input.episode, taskName, provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, maxOutputTokens: spec.maxTokens});
+      if (creativeBudget.routeRevisionId && creativeBudget.routeRevisionId !== routeRevision.routeRevisionId) {
+        return typedFailure({errorClass: "engine-defect", reason: "creative call route revision changed after task binding", completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
+      }
+      creativeBudgetRevisionId = routeRevision.routeRevisionId;
+    } catch (error) {
+      return typedFailure({errorClass: "engine-defect", reason: `creative call route revision could not be bound: ${error.message}`, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
+    }
+  }
 
   const episode = input.episode || "";
   const ceilingUsd = Number(routing.ceilings?.perEpisodeUsd || 0);
@@ -1486,7 +1531,8 @@ export async function runLlmTask(root, taskName, input = {}) {
   const mediaFingerprint = mediaFingerprintOf(input.media);
   // Route identity participates in the cache key.  A cached Gemma answer must never satisfy a
   // summary that explicitly selected direct Flash-Lite (or vice versa).
-  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint, structured.responseFormat, structured.schema);
+  const creativeCacheIdentity = input.creativeReuseIdentity || (creativeBudgetRevisionId ? {sha256: creativeBudgetRevisionId} : null);
+  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint, structured.responseFormat, structured.schema, creativeCacheIdentity);
   // A caller may disable the response cache when the cached answer cannot safely carry a
   // typed evidence contract (notably action-required video windows).  This is deliberately
   // per-call: the shared cache remains useful for ordinary contextual/image work, while a
@@ -1546,9 +1592,13 @@ export async function runLlmTask(root, taskName, input = {}) {
   // rejected dispatch spends no slot; a crash after transport cannot erase a sent attempt.
   let creativeReservation = null;
   if (creativeBudget) {
-    const reservation = reserveCreativeCall(root, {episode, taskName, maxCalls: creativeBudget.maxCalls, provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel});
+    const reservation = reserveCreativeCall(root, {
+      episode, taskName, maxCalls: creativeBudget.maxCalls, provider: resolvedRoute.requestedProvider,
+      model: resolvedRoute.requestedModel, routeRevisionId: creativeBudgetRevisionId,
+      runId: creativeBudget.runId || null, reuseIdentityHash: input.creativeReuseIdentity?.sha256 || null,
+    });
     creativeReservation = reservation;
-    if (!reservation.ok) return typedFailure({errorClass: reservation.errorClass, reason: reservation.reason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
+    if (!reservation.ok) return typedFailure({errorClass: reservation.errorClass, reason: reservation.reason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute, creativeBudgetRevisionId: reservation.routeRevisionId || null});
   }
 
   let result;
@@ -1808,7 +1858,9 @@ export async function runLlmTask(root, taskName, input = {}) {
   const cacheable = !input.jsonMode || (() => { try { JSON.parse(outText); return true; } catch { return false; } })();
   if (cacheable && !input.disableCache) writeCache(file, out);
   else console.error(`llm_client: "${taskName}" response did not parse as JSON -- not caching, so the next call gets a fresh attempt instead of replaying this one`);
-  return out;
+  return creativeReservation?.ok
+    ? {...out, creativeCallReservationId: creativeReservation.reservationId, creativeBudgetRevisionId: creativeReservation.routeRevisionId || null}
+    : out;
 }
 
 export function isMayAcceptTask(root, taskName) {

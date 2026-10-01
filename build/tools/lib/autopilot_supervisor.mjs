@@ -34,7 +34,8 @@ import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceRep
 import { loadEnv, resolveEngineRoot } from "./env.mjs";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
 import {FLOW_IDS, resolveEpisodeMediaFlow} from "./media_flow_identity.mjs";
-import { creativeCallsUsed, episodeSpendTotal, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs, isCreativeAuthorRouteAllowed } from "./llm_client.mjs";
+import { creativeCallsUsed, releaseCreativeCallForRun, episodeSpendTotal, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs, isCreativeAuthorRouteAllowed } from "./llm_client.mjs";
+import {creativeAuthorRouteRevision, creativeAuthorReuseIdentity} from "./creative_reuse_identity.mjs";
 import {runStaleStateSweep} from "./stale_state.mjs";
 import {purgeEpisodeMedia} from "./episode_media_retention.mjs";
 import {JOB_STATE_SCHEMA_VERSION, migrateJobStateRecord} from "./job_state.mjs";
@@ -2229,7 +2230,7 @@ export function resolveCreativeAuthorModel(root, policy, step) {
 
 export function validateArtifactProposal({root,task,result}) {
   const proposal=result?.proposal;
-  if (!proposal || proposal.runId!==task.runId || proposal.episode!==task.episode || proposal.stage!==task.stage || proposal.workflowStep!==task.workflowStep) return {ok:false,error:"structured artifact proposal identity mismatch"};
+  if (!proposal || proposal.runId!==task.runId || proposal.episode!==task.episode || proposal.stage!==task.stage || proposal.workflowStep!==task.workflowStep) return {ok:false,classification:"engine-defect",defectReason:"proposal-lock-mismatch",error:"structured artifact proposal identity mismatch"};
   if (!Array.isArray(proposal.artifacts) || !proposal.artifacts.length) return {ok:false,error:"structured artifact proposal has no artifacts"};
   const allowed=new Set(task.allowedArtifacts.map(norm)), seen=new Set();
   for (const artifact of proposal.artifacts) {
@@ -2243,7 +2244,7 @@ export function validateArtifactProposal({root,task,result}) {
   if (seen.size!==allowed.size) return {ok:false,error:"structured artifact proposal does not cover the declared artifact set"};
   for (const evidence of task.inputEvidence||[]) {
     const file=path.join(root,norm(evidence.path));
-    if (!evidence.path || path.isAbsolute(norm(evidence.path)) || norm(evidence.path).split("/").includes("..") || !fs.existsSync(file) || sha(file)!==evidence.sha256) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
+    if (!evidence.path || path.isAbsolute(norm(evidence.path)) || norm(evidence.path).split("/").includes("..") || !fs.existsSync(file) || sha(file)!==evidence.sha256) return {ok:false,classification:"engine-defect",defectReason:"stale-reuse-input-after-dispatch",error:"structured artifact proposal authoritative input is stale or missing"};
   }
   for (const artifact of proposal.artifacts) atomicText(path.join(root,artifact.path),artifact.content);
   return {ok:true};
@@ -2804,7 +2805,13 @@ export function creativeCeilingLifted(root, failure) {
   // W99 renamed "Opus calls" to "creative calls" (any allowlisted route); accept both or the block never lifts.
   const match = String(failure?.message || failure?.reason || "").match(/(\S+) used \d+\/(\d+) authorized (?:Opus|creative) calls for (EP\d{3})/);
   if (!match) return false;
-  try { return creativeCallsUsed(root, {episode: match[3], taskName: match[1]}) < Number(match[2]); } catch { return false; }
+  try {
+    const routing = json(path.join(root, "build/config/llm_routing.json"));
+    const route = routing.tasks?.[match[1]];
+    if (!route) return false;
+    const routeRevisionId = creativeAuthorRouteRevision({root, episode: match[3], taskName: match[1], provider: route.provider, model: route.model, maxOutputTokens: route.maxTokens}).routeRevisionId;
+    return creativeCallsUsed(root, {episode: match[3], taskName: match[1], routeRevisionId}) < Number(match[2]);
+  } catch { return false; }
 }
 export function inputChangeRetriesUsed({engineTreeHash = null, lastRetryEngine = null, stageRetries = 0, priorInputRetries = 0} = {}) {
   return engineTreeHash && lastRetryEngine !== engineTreeHash ? 0 : Math.max(Number(stageRetries) || 0, Number(priorInputRetries) || 0);
@@ -5677,14 +5684,23 @@ export class AutopilotSupervisor {
     }
 
     const proposalCheck = result.proposal ? validateArtifactProposal({root: this.root, task, result}) : {ok: true};
-    if (!proposalCheck.ok) return failClosed(`W62 proposal failed identity validation: ${proposalCheck.error}`);
+    if (!proposalCheck.ok) {
+      if (proposalCheck.classification === "engine-defect") releaseCreativeCallForRun(this.root, task.runId, {classification: "engine-defect", reason: proposalCheck.defectReason || "proposal-lock-mismatch"});
+      return failClosed(`W62 proposal failed identity validation: ${proposalCheck.error}`);
+    }
     const controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root, stageRunId) : null;
-    if (isolateParentHeartbeat && !controlAfter) return failClosed("W62 parent stage control-plane provenance changed");
+    if (isolateParentHeartbeat && !controlAfter) {
+      releaseCreativeCallForRun(this.root, task.runId, {classification: "engine-defect", reason: "lock-mismatch-after-creative-dispatch"});
+      return failClosed("W62 parent stage control-plane provenance changed");
+    }
     const observedAfter = this.observeChanges ? this.observeChanges("after", task) : snapshotFiles(this.root);
     const after = isolateParentHeartbeat ? snapshotReasoningFiles(this.root, stageRunId, controlAfter, observedAfter) : observedAfter;
     let changed = changedFiles(before, after);
     const sidecars = validateReasoningSidecars({root: this.root, task, result, changedFiles: changed});
-    if (!sidecars.ok) return failClosed("W62 task/result sidecar provenance failed validation");
+    if (!sidecars.ok) {
+      releaseCreativeCallForRun(this.root, task.runId, {classification: "engine-defect", reason: "reasoning-lock-or-sidecar-mismatch"});
+      return failClosed("W62 task/result sidecar provenance failed validation");
+    }
     changed = changed.filter(file => !sidecars.paths.includes(norm(file)));
     const infrastructure = removeVerifiedWorkerInfrastructure({root: this.root, result, before: observedBefore, after: observedAfter, changed});
     if (!infrastructure.ok) return failClosed(infrastructure.error);
@@ -6792,7 +6808,7 @@ export class AutopilotSupervisor {
       language = fs.existsSync(profileFile)
         ? json(profileFile)?.audience?.language
         : null;
-    let lastArtifactAuthor = null;
+    let lastArtifactAuthor = null, lastArtifactAuthorRunId = null;
     // Deterministic producers that ran after the last author (e.g. S06 script:bind). A validator-driven author repair
     // must re-run them before re-validating, or the validator sees stale derived evidence (Video 1 S06, 2026-09-27).
     let packageStepsSinceAuthor = [];
@@ -6880,6 +6896,7 @@ export class AutopilotSupervisor {
       if (currentOrder.status === WorkOrderState.COMPLETED) {
         if ((step.owner === "creative-author" || step.kind === "producer") && step.artifact) {
           lastArtifactAuthor = step;
+          lastArtifactAuthorRunId = currentOrder.result?.runId || null;
           packageStepsSinceAuthor = [];
         } else if (lastArtifactAuthor && step.packageScript && !/(validator|verifier)/i.test(String(step.kind || ""))) {
           const completedArgs = (step.args || []).map(value => String(value).replaceAll("EP###", job.episode).replaceAll("{channelProfile.audience.language}", String(language || "")));
@@ -6901,11 +6918,25 @@ export class AutopilotSupervisor {
       } catch (error) {
         return {ok: false, classification: "workflow-order-claim-failed", error: error.message};
       }
-      let stepOutcome = null;
+      let stepOutcome = null, activeCreativeRunId = null;
       // Every early failure return records its real error on the work order (a routing/input error used to
       // surface only as "workflow step exited before durable completion", hiding the S06 job-path defect).
       const stepFail = outcome => {
         if (!outcome || outcome.ok || outcome.status === "deferred-rate-limit") return outcome;
+        const validatorStep = Boolean(lastArtifactAuthorRunId && step.packageScript && /(validator|verifier)/i.test(String(step.kind || "")));
+        const expectationSourceKind = outcome.gateExpectation?.source?.kind;
+        const falseBlockerSuspect = validatorStep && (outcome.classification === "false-blocker-suspect"
+          || outcome.gateDiagnostic?.classification === "false-blocker-suspect"
+          || outcome.gateFailureDiagnostic?.classification === "false-blocker-suspect"
+          || (outcome.gateExpectation && !RESOLVED_EXPECTATION_SOURCE_KINDS.has(String(expectationSourceKind || ""))));
+        const defectReason = outcome.defectReason || outcome.engineDefectReason
+          || (outcome.classification === "engine-defect" ? "classified-engine-defect" : null)
+          || (falseBlockerSuspect ? "validator-false-blocker-suspect" : null);
+        const validatorDiscard = Boolean(validatorStep && defectReason);
+        const defectRunId = activeCreativeRunId || (validatorDiscard ? lastArtifactAuthorRunId : null);
+        if (defectReason && defectRunId) {
+          releaseCreativeCallForRun(this.root, defectRunId, {classification: "engine-defect", reason: String(outcome.defectReason || outcome.engineDefectReason || defectReason)});
+        }
         const diagnosticOutcome = {
           ...outcome,
           gateId: outcome.gateId || step.id || step.packageScript || workflowStage,
@@ -7053,10 +7084,32 @@ export class AutopilotSupervisor {
       }
       const resolvedInputs = resolveWorkflowInputs(this.root, step.inputs || [], job.episode);
       const task = taskFor({...step, inputs: resolvedInputs}, stage, job, dir, taskModel, this.root);
+      if (step.creativeAuthorTask) {
+        try {
+          const routeRevision = creativeAuthorRouteRevision({root: this.root, episode: job.episode, taskName: step.creativeAuthorTask, provider: taskModel.provider, model: taskModel.model, maxOutputTokens: taskModel.maxOutputTokens});
+          task.creativeCallBudget = {...(task.creativeCallBudget || {}), routeRevisionId: routeRevision.routeRevisionId, engineFileFingerprint: routeRevision.engineFileFingerprint};
+        } catch (error) {
+          return stepFail({ok: false, classification: "engine-defect", defectReason: "creative-route-revision-unavailable", error: `creative route revision could not be bound: ${error.message}`});
+        }
+      }
       const inputEnvelope=inputEvidenceEnvelope(this.root,resolvedInputs,job.episode);
       task.inputEvidence=inputEnvelope.evidence;
       task.requiresFileAccess=inputEnvelope.requiresFileAccess;
       task.embeddedInputBytes=inputEnvelope.embeddedBytes;
+      if (step.creativeAuthorTask) {
+        try {
+          task.creativeReuseIdentity = creativeAuthorReuseIdentity({
+            episode: job.episode,
+            taskName: step.creativeAuthorTask,
+            inputBindings: Object.fromEntries(task.inputEvidence.filter(row => row.exists && row.sha256).map(row => [row.path, row.sha256])),
+            routeRevisionId: task.creativeCallBudget.routeRevisionId,
+            engineFileFingerprint: task.creativeCallBudget.engineFileFingerprint,
+          });
+          activeCreativeRunId = task.runId;
+        } catch (error) {
+          return stepFail({ok: false, classification: "engine-defect", defectReason: "creative-reuse-identity-unavailable", error: `creative reuse identity could not be bound: ${error.message}`});
+        }
+      }
       const currentStageRunId = process.env.STAGE_RUN_ID,
         isolateParentHeartbeat = validStageRunId(currentStageRunId),
         controlBefore = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
@@ -7068,12 +7121,12 @@ export class AutopilotSupervisor {
       const proposalCheck = deferredResult ? {ok:true} : (result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true});
       if (!proposalCheck.ok) return stepFail({ok:false,classification:"episode-repairable",error:proposalCheck.error,changedFiles:[]});
       let controlAfter = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
-      if (isolateParentHeartbeat && !controlAfter) return stepFail({ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:changedFiles(before,snapshotFiles(this.root))});
+      if (isolateParentHeartbeat && !controlAfter) return stepFail({ok:false,classification:"engineering-repair-required",defectReason:"lock-mismatch-after-creative-dispatch",error:"current parent stage control-plane provenance cannot be observed",changedFiles:changedFiles(before,snapshotFiles(this.root))});
       const afterObserved = this.observeChanges ? this.observeChanges("after", task) : snapshotFiles(this.root),
         after = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlAfter,afterObserved) : afterObserved;
       let changed = changedFiles(before, after);
       const sidecars = validateReasoningSidecars({root: this.root, task, result, changedFiles: changed});
-      if (!sidecars.ok) return stepFail({ok: false, classification: "engineering-repair-required", error: "reasoning sidecar provenance is invalid", changedFiles: changed});
+      if (!sidecars.ok) return stepFail({ok: false, classification: "engine-defect", defectReason: "reasoning-lock-or-sidecar-mismatch", error: "reasoning sidecar provenance is invalid", changedFiles: changed});
       changed = changed.filter(file => !sidecars.paths.includes(norm(file)));
       if (isolateParentHeartbeat) changed = removeVerifiedCurrentStageHeartbeat({root:this.root,runId:currentStageRunId,before:controlBefore,after:controlAfter,changed});
       const infrastructure=removeVerifiedWorkerInfrastructure({root:this.root,result,before:beforeObserved,after:afterObserved,changed});
@@ -7121,7 +7174,7 @@ export class AutopilotSupervisor {
         changedFiles: changed,
         inputEvidence: task.inputEvidence,
       });
-      if (task.kind === "producer" && task.allowedArtifacts.length) { lastArtifactAuthor = step; packageStepsSinceAuthor = []; }
+      if (task.kind === "producer" && task.allowedArtifacts.length) { lastArtifactAuthor = step; lastArtifactAuthorRunId = task.runId; packageStepsSinceAuthor = []; }
       stepOutcome = {ok: true, result: {kind: "reasoning", step: stepId, runId: task.runId, changedFiles: changed}};
     } catch (error) {
       stepOutcome = stepOutcome || {ok: false, classification: "workflow-step-failed", error: `workflow step threw: ${error.message}`};

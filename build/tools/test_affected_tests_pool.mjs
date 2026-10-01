@@ -7,7 +7,7 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {canonicalTestEvidence, canonicalTestInputIdentity, getCanonicalTestCache, recordCanonicalTestResult, runAffectedTests, seedCanonicalTestCache} from "./affected_tests.mjs";
+import {canonicalTestEvidence, canonicalTestInputIdentity, getCanonicalTestCache, recordCanonicalTestResult, runAffectedTests, seedCanonicalTestCache, selectPreshipTests} from "./affected_tests.mjs";
 import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource} from "./lib/hardening_test_catalog.mjs";
 import {isSerialOnlyTest, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {createProtectedValidationEvidence, stableStringify, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
@@ -31,6 +31,7 @@ assert.equal(hardeningTestResource("engine/tests/test_pipeline_e2e_fixture.mjs")
   assert.deepEqual(unclassified, [], "worktree/channel-building tests must be classified non-general in hardening_test_catalog.mjs");
 }
 assert.deepEqual(hardeningTestCommand("build/tools/tests/control_plane_writer.test.mjs", "fixture").slice(1, 3), ["--test", "fixture"], "node:test entries use their canonical runner invocation");
+assert.ok(selectPreshipTests(process.cwd(), {base: "HEAD", head: "HEAD"}).includes("engine/tests/pool_first_w103_offline.test.mjs"), "the W103 offline publication fixture is part of every preship suite");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "affected-pool-"));
 const write = (relative, body) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, body); };

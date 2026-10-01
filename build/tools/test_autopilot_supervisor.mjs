@@ -23,6 +23,7 @@ import {claimWorkOrder,completeWorkOrder,failWorkOrder,loadWorkOrderStore,syncWo
 import {changedFingerprintPaths,computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
 import {sealTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
 import {resolveRecovery, RecoveryState} from "./lib/recovery_resolver.mjs";
+import {creativeCallsUsed, reserveCreativeCall} from "./lib/llm_client.mjs";
 
 const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
@@ -2068,9 +2069,31 @@ for(const classification of ["credential-blocked","budget-blocked","engine-not-r
   assert.deepEqual(calls,["fixture:bind","fixture:validate","fixture:bind","fixture:validate"],"bind re-runs after the author repair, before re-validation");
   fs.rmSync(r,{recursive:true,force:true});
 }
+{// A resolver-invalid validator blocker releases the immediately preceding creative reservation as an engine defect.
+  const r=proofRoot(),dir=path.join(r,"production/jobs","false-blocker-release"),job={jobId:"false-blocker-release",episode:"EP777"},revision="a".repeat(64);fs.mkdirSync(dir,{recursive:true});
+  const workflow={persistentSupervisor:{workflow:[
+    {id:"author-media-plan-intent",kind:"producer",artifact:"build/media_plan_creative_intent.json"},
+    {id:"bind-media-plan-intent",kind:"deterministic-validator",packageScript:"fixture:bind-intent",args:["EP###"]},
+  ]}};
+  let authorRunId=null;
+  const adapter={run:task=>{authorRunId=task.runId;writeAt(r,task.allowedArtifacts[0],"draft");return {ok:true};}};
+  const executor={runPackage:()=>{assert.ok(authorRunId);const reservation=reserveCreativeCall(r,{episode:job.episode,taskName:"creative-media-plan-intent-draft",maxCalls:3,routeRevisionId:revision,runId:authorRunId});assert.equal(reservation.ok,true);return {ok:false,classification:"false-blocker-suspect",error:"fixture used an independent literal target",gateExpectation:{value:50,source:{kind:"literal",path:"fixture"}}};}};
+  const result=new AutopilotSupervisor({root:r,executor,reasoningAdapter:adapter}).executeWorkflow(workflow,job,dir,readAt(r,"production/SUPERVISOR_POLICY.json"));
+  assert.equal(result.ok,false,"an unresolved validator expectation remains fail-closed");
+  const ledger=fs.readFileSync(path.join(r,"build/analytics/llm_spend.jsonl"),"utf8").trim().split(/\r?\n/).map(JSON.parse);
+  assert.equal(creativeCallsUsed(r,{episode:job.episode,taskName:"creative-media-plan-intent-draft",routeRevisionId:revision}),0,`discarded author output no longer occupies this run's creative ceiling: ${JSON.stringify({result,ledger})}`);
+  const release=ledger.find(row=>row.creativeCallRelease===true);
+  assert.equal(release.classification,"engine-defect");assert.equal(release.reason,"validator-false-blocker-suspect");
+  fs.rmSync(r,{recursive:true,force:true});
+}
 // A resumed S09 bind failure restores its completed creative author and reruns the derived media-plan producer.
 {
   const r = proofRoot(), policy = readAt(r, "production/SUPERVISOR_POLICY.json"), dir = path.join(r, "production/jobs", "s09-validator-retry"), episode = "EP777", jobId = "s09-validator-retry";
+  for (const name of ["media_flow.json", "media_flow_selection.json"]) {
+    const destination = path.join(r, "build/config", name);
+    fs.mkdirSync(path.dirname(destination), {recursive: true});
+    fs.copyFileSync(path.join(process.cwd(), "build/config", name), destination);
+  }
   policy.creativeAuthor.maxCallsPerEpisode["creative-media-plan-intent-draft"] = 3;
   writeAt(r, "production/SUPERVISOR_POLICY.json", policy);
   const routing = readAt(r, "build/config/llm_routing.json");
@@ -2111,6 +2134,11 @@ for(const classification of ["credential-blocked","budget-blocked","engine-not-r
 {// A current author with nothing to repair must not strand a stale deterministic producer: a new engine release
   // fixed the planner but the reused plan predates it (Video 1 S09, 2026-09-27). Re-run the producer, re-validate.
   const r = proofRoot(), policy = readAt(r, "production/SUPERVISOR_POLICY.json");
+  for (const name of ["media_flow.json", "media_flow_selection.json"]) {
+    const destination = path.join(r, "build/config", name);
+    fs.mkdirSync(path.dirname(destination), {recursive: true});
+    fs.copyFileSync(path.join(process.cwd(), "build/config", name), destination);
+  }
   policy.creativeAuthor.maxCallsPerEpisode["creative-media-plan-intent-draft"] = 3;
   writeAt(r, "production/SUPERVISOR_POLICY.json", policy);
   const routing = readAt(r, "build/config/llm_routing.json");
@@ -2237,7 +2265,7 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(runScenario({mutation:({r})=>writeAt(r,"runtime/unrelated.tmp","bad")}).classification,"episode-repairable","unrelated tmp mutation remains observable");
   assert.equal(runScenario({mutation:({r})=>writeAt(r,"runtime/unrelated.lock","bad")}).classification,"episode-repairable","unrelated lock mutation remains observable");
   assert.equal(runScenario({heartbeats:1,mutation:({r})=>{const file=path.join(r,"build/stage_journal.json"),journal=JSON.parse(fs.readFileSync(file));journal.lastFailure={runId:"hostile",status:"failed"};fs.writeFileSync(file,`${JSON.stringify(journal,null,2)}\n`);}}).classification,"engineering-repair-required","valid heartbeat plus control-plane tamper remains an engineering violation");
-  assert.equal(runScenario({mutation:({r})=>fs.appendFileSync(path.join(r,"build/STAGE_STATUS.md"),"\nHOSTILE STATUS")}).classification,"engineering-repair-required","arbitrary status tamper remains an engineering violation");
+  const statusTamper = runScenario({mutation:({r})=>fs.appendFileSync(path.join(r,"build/STAGE_STATUS.md"),"\nHOSTILE STATUS")});assert.equal(statusTamper.classification,"engineering-repair-required",`arbitrary status tamper remains an engineering violation: ${JSON.stringify(statusTamper)}`);
   assert.equal(runScenario({raceBefore:true,mutation:({r})=>writeAt(r,"build/unrelated.json","bad")}).classification,"episode-repairable","actual model mutation remains visible during snapshot race");
   assert.equal(runScenario({deferred:true}).status,"deferred-rate-limit","clean provider defer remains honored");
   assert.equal(runScenario({deferred:true,mutation:({r})=>writeAt(r,"runtime/deferred-tamper.json","bad")}).classification,"episode-repairable","provider defer cannot conceal an unrelated mutation");

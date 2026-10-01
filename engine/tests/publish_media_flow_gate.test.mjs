@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {fileURLToPath, pathToFileURL} from "node:url";
-import {hashCanonical, FLOW_IDS, W103_REQUIRED_CHECKS} from "../../build/tools/lib/media_flow_identity.mjs";
+import {hashCanonical, FLOW_CONTRACTS, FLOW_IDS, W103_REQUIRED_CHECKS} from "../../build/tools/lib/media_flow_identity.mjs";
 import {publishMediaFlowGate, S10_S16_IDENTITY_PROOF} from "../../build/tools/publish_media_flow_gate.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -31,15 +31,22 @@ function createRoot() {
 }
 
 function fixtureProof(failedCheck = null) {
+  const resolverDerived = Array.from({length: 3}, (_row, index) => ({
+    episode: episodeForOrdinal(index + 1),
+    ok: true,
+    flowId: FLOW_IDS.POOL_FIRST,
+    selectionSource: "channel-profile",
+    flowContractSha256: hashCanonical(FLOW_CONTRACTS[FLOW_IDS.POOL_FIRST]),
+    cutoverGateSha256: "c".repeat(64),
+    engineTreeSha256: "d".repeat(64),
+  }));
   const proof = {
     schemaVersion: 1,
     status: "passed",
     syntheticFixture: true,
     episode: episodeForOrdinal(900),
     defaultFlowSelection: {
-      video1: FLOW_IDS.POOL_FIRST,
-      video2: FLOW_IDS.POOL_FIRST,
-      video3: FLOW_IDS.POOL_FIRST,
+      resolutions: resolverDerived,
       allConfiguredEpisodesSelectable: true,
     },
     stageIds: ["S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"],
@@ -81,7 +88,7 @@ test("publisher publishes only after both acceptance processes attest the frozen
     assert.match(gate.evidenceSha256, /^[a-f0-9]{64}$/);
     assert.equal(gate.evidenceSha256, hashCanonical(gate.evidenceBundle));
     assert.equal(gate.evidenceBundle.fixtureProofSha256, gate.evidenceBundle.fixtureProof.evidenceSha256);
-    assert.doesNotMatch(JSON.stringify(gate.evidenceBundle), /\bEP\d{3}\b/, "published proof omits the synthetic episode identity");
+    assert.doesNotMatch(JSON.stringify(gate.evidenceBundle), /"episode":"EP900"/, "published proof omits the synthetic fixture episode identity");
     assert.equal(gate.canonicalS10S16Gate.status, "passed");
     assert.match(gate.canonicalS10S16Gate.evidenceSha256, /^[a-f0-9]{64}$/);
     assert.equal(gate.evidenceBundle.authorization.workOrderAuthorization.workOrderId, "W188-W103-GATE-PUBLISHER");

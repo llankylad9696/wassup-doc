@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {W103_REQUIRED_CHECKS, FLOW_IDS, hashCanonical} from "./lib/media_flow_identity.mjs";
+import {W103_REQUIRED_CHECKS, FLOW_CONTRACTS, FLOW_IDS, hashCanonical} from "./lib/media_flow_identity.mjs";
 import {computeCurrentEngineTreeHash} from "./lib/engine_tree.mjs";
 import {writeJsonAtomic} from "./lib/candidate_batch_integrity.mjs";
 
@@ -84,9 +84,15 @@ function validateFixtureProof(proof) {
   const stageIds = ["S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"];
   if (JSON.stringify(proof.stageIds) !== JSON.stringify(stageIds)
     || JSON.stringify(proof.passedStages) !== JSON.stringify(stageIds.map(() => "succeeded"))) throw new Error("the W185 offline fixture did not pass every S09-S18 stage");
-  if (proof.defaultFlowSelection?.video1 !== FLOW_IDS.POOL_FIRST
-    || proof.defaultFlowSelection?.video2 !== FLOW_IDS.POOL_FIRST
-    || proof.defaultFlowSelection?.video3 !== FLOW_IDS.POOL_FIRST
+  const defaultFlowResolutions = proof.defaultFlowSelection?.resolutions;
+  const expectedEpisodes = Array.from({length: 3}, (_row, index) => `EP${String(index + 1).padStart(3, "0")}`);
+  const expectedContractSha256 = hashCanonical(FLOW_CONTRACTS[FLOW_IDS.POOL_FIRST]);
+  if (!Array.isArray(defaultFlowResolutions) || defaultFlowResolutions.length !== expectedEpisodes.length
+    || defaultFlowResolutions.some((row, index) => row?.ok !== true || row.episode !== expectedEpisodes[index]
+      || row.flowId !== FLOW_IDS.POOL_FIRST || row.flowContractSha256 !== expectedContractSha256
+      || !SHA256.test(String(row.cutoverGateSha256 || "")) || !SHA256.test(String(row.engineTreeSha256 || "")))
+    || new Set(defaultFlowResolutions.map(row => row.cutoverGateSha256)).size !== 1
+    || new Set(defaultFlowResolutions.map(row => row.engineTreeSha256)).size !== 1
     || proof.defaultFlowSelection?.allConfiguredEpisodesSelectable !== true) {
     throw new Error("the W185 offline fixture did not prove pool-first selection for the first, second, and third episode ordinals");
   }
@@ -176,6 +182,7 @@ export function publishMediaFlowGate({root = process.cwd(), outputRoot = root, r
       evidenceSha256: accepted.fixtureProof.evidenceSha256,
       stageIds: accepted.fixtureProof.stageIds,
       passedStages: accepted.fixtureProof.passedStages,
+      defaultFlowSelection: accepted.fixtureProof.defaultFlowSelection,
       w103Checks: accepted.fixtureProof.w103Checks,
       returnedMediaTypes: accepted.fixtureProof.returnedMediaTypes,
       unavailableLibraryRowsExcluded: accepted.fixtureProof.unavailableLibraryRowsExcluded,

@@ -70,10 +70,10 @@ function runSelectorEnabledFixture() {
     const proof = JSON.parse(child.stdout.trim().split(/\r?\n/).at(-1));
     assert.equal(proof.status, "passed");
     assert.deepEqual(proof.stageIds, ["S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"]);
-    assert.deepEqual(proof.defaultFlowSelection, {
-      video1: "pool-first-v1", video2: "pool-first-v1", video3: "pool-first-v1",
-      allConfiguredEpisodesSelectable: true,
-    });
+    assert.equal(proof.defaultFlowSelection?.allConfiguredEpisodesSelectable, true);
+    assert.equal(proof.defaultFlowSelection?.resolutions?.length, 3);
+    assert.equal(new Set(proof.defaultFlowSelection.resolutions.map(row => row.flowId)).size, 1);
+    assert.ok(proof.defaultFlowSelection.resolutions.every(row => row.ok && /^[a-f0-9]{64}$/.test(row.flowContractSha256)));
     assert.deepEqual(Object.values(proof.w103Checks), Array(6).fill("passed"));
     assert.deepEqual(proof.returnedMediaTypes.sort(), ["image", "video"]);
     assert.equal(proof.unavailableLibraryRowsExcluded, true);
@@ -93,7 +93,7 @@ async function runSyntheticFlow() {
   fs.mkdirSync(path.join(tempRoot, "build", "config"), {recursive: true});
   fs.mkdirSync(path.join(tempRoot, "assets", "history"), {recursive: true});
   const copyConfig = name => fs.copyFileSync(path.join(ROOT, "build", "config", name), path.join(tempRoot, "build", "config", name));
-  for (const name of ["disk_budget.json", "media_library_roots.json", "media_flow.json", "media_flow_selection.json", "media_review_policy.json"]) copyConfig(name);
+  for (const name of ["disk_budget.json", "domain_strategies.json", "media_library_roots.json", "media_flow.json", "media_flow_selection.json", "media_review_policy.json"]) copyConfig(name);
   fs.writeFileSync(path.join(tempRoot, "build", "config", "provider_registry.json"), JSON.stringify({providers: [
     {id: "fixture-local", enabled: true, route: "offline metadata fixture", capabilities: ["image", "video"]},
   ]}));
@@ -377,9 +377,15 @@ async function runSyntheticFlow() {
     syntheticFixture: true,
     episode: fixtureEpisode,
     defaultFlowSelection: {
-      video1: firstConfiguredFlow.flowId,
-      video2: secondConfiguredFlow.flowId,
-      video3: thirdConfiguredFlow.flowId,
+      resolutions: [firstConfiguredFlow, secondConfiguredFlow, thirdConfiguredFlow].map(row => ({
+        episode: row.episode,
+        ok: row.ok,
+        flowId: row.flowId,
+        selectionSource: row.selectionSource,
+        flowContractSha256: row.flowContractSha256,
+        cutoverGateSha256: row.cutoverGateSha256 || null,
+        engineTreeSha256: row.engineTreeSha256 || null,
+      })),
       allConfiguredEpisodesSelectable: [firstConfiguredFlow, secondConfiguredFlow, thirdConfiguredFlow].every(row => row.ok && row.flowId === flow.FLOW_IDS.POOL_FIRST),
     },
     stageIds: ["S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"],
