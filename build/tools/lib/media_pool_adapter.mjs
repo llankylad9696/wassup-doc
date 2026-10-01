@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import {candidateBatchPoolBinding} from "./batch_hash.mjs";
 import {mediaTypeFallbackLadder} from "./sourcing_policy.mjs";
+import {compactProviderQuery} from "./sourcing_query_planner.mjs";
 import {
   EMPTY_PLACEMENT_HASH,
   FLOW_IDS,
@@ -129,21 +130,25 @@ function normalizedSearchText(value) {
   return String(value || "").normalize("NFKC").replace(/\s+/g, " ").trim();
 }
 
+export function normalizePoolProviderQuery(row, pass) {
+  if (!row || typeof row !== "object") throw new TypeError("provider query shaper returned a malformed row");
+  const rawQuery = requireText(row.query, "provider query");
+  // Coverage entity labels are bookkeeping (often a chapter/slot title), not search terms.
+  // Query shaping belongs to the provider planner; preserve its short query apart from spoken-
+  // number normalization and whitespace cleanup.
+  const query = requireText(normalizedSearchText(compactProviderQuery(rawQuery, 6)), "normalized provider query");
+  const queryPass = Number(row.queryPass ?? pass.pass);
+  if (!Number.isInteger(queryPass) || queryPass < 1) throw new TypeError("provider query pass must be a positive integer");
+  const queryRole = requireText(row.queryRole || pass.role, "provider query role");
+  return {...row, query, queryPass, queryRole};
+}
+
 function sourceQueries(provider, slot, pass, queryJobsForSlot) {
   const rows = queryJobsForSlot
     ? queryJobsForSlot(provider, slot, pass)
     : (pass.queries || []).map(query => ({query, queryPass: pass.pass, queryRole: pass.role}));
   if (!Array.isArray(rows)) throw new TypeError("provider query shaper must return an array");
-  return rows.map(row => {
-    if (!row || typeof row !== "object") throw new TypeError("provider query shaper returned a malformed row");
-    const rawQuery = requireText(row.query, "provider query");
-    const label = requireText(slot.__coverageEntityLabel, "coverage entity label");
-    const query = normalizedSearchText(row.queryRole === "narrative-stock-context" ? rawQuery : `${label} ${rawQuery}`);
-    const queryPass = Number(row.queryPass ?? pass.pass);
-    if (!Number.isInteger(queryPass) || queryPass < 1) throw new TypeError("provider query pass must be a positive integer");
-    const queryRole = requireText(row.queryRole || pass.role, "provider query role");
-    return {...row, query, queryPass, queryRole};
-  });
+  return rows.map(row => normalizePoolProviderQuery(row, pass));
 }
 
 /** Build sorted entity/media/provider/pass requests and retain each originating allocation. */

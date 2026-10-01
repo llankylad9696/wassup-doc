@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 3,
+  "stageId": "S09",
+  "domainStrategy": "consumer-goods",
+  "items": [
+    {
+      "name": "sports_drink_runner_broll",
+      "visualRole": "narrative-broll",
+      "mediaType": "video",
+      "visualIntent": "Runner drinking from a sports bottle after exercise",
+      "intendedUse": "Show a person hydrating after a run",
+      "narrativeContext": "Sports drinks are marketed for hydration after exercise",
+      "entityName": "sports drink",
+      "mustShow": ["A runner holding a drink bottle"],
+      "queryContext": {"activity": "running", "action": "drinking"}
+    }
+  ]
+}
