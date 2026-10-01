@@ -170,6 +170,8 @@
     "audit:visual": "node build/tools/stage_runner.mjs rendered-visual-qa --next \"concat only after every semantic and pixel verdict passes\" -- node build/tools/audit_visual.mjs",
     "ytmeta": "node build/tools/stage_runner.mjs youtube-metadata --next \"deliver final package for user acceptance\" -- node build/tools/youtube_meta.mjs",
     "render:ch": "node build/tools/stage_runner.mjs chapter-render --next \"run rendered visual and semantic QA\" -- node build/tools/render_chapter.mjs",
+    "cloud:render:probe": "node cloud/modal_render/probe.mjs",
+    "test:cloud-render": "node --test build/tools/test_cloud_render_scheduler.mjs",
     "slice": "node build/tools/stage_runner.mjs episode-slice --next \"run full audit\" -- node build/tools/slice_episode.mjs",
     "lambda:render": "node build/tools/stage_runner.mjs lambda-render --next \"run rendered visual and semantic QA\" -- node build/tools/lambda_render.mjs",
     "render:spot": "node build/tools/stage_runner.mjs spot-render --next \"review spot render before full render\" -- node build/tools/ec2_render.mjs",
@@ -227,9 +229,11 @@
     "d3": "^7.9.0",
     "dictionary-en": "^4.0.0",
     "maplibre-gl": "6.11.1",
+    "modal": "0.10.1",
     "nspell": "^2.1.5",
     "pmtiles": "4.5.0",
     "puppeteer-core": "25.12.0",
+    "smol-toml": "1.9.0",
     "three": "0.186.0"
   }
 }

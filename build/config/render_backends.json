@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "enabled": false,
+  "backend": "local",
+  "mode": "NORMAL",
+  "ceilingUsdPerWorkspaceCycle": 25,
+  "resources": { "cpu": 2, "memoryGiB": 4, "minContainers": 0 },
+  "maxContainers": { "NORMAL": 48, "FAST": 100, "TURBO": 100 },
+  "frameRangeSharding": false,
+  "billingRates": { "coreSecondUsd": 0.0000131, "gibSecondUsd": 0.00000222 }
+}
