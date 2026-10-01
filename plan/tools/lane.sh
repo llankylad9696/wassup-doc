@@ -62,7 +62,7 @@ agent_space_unavailable() {
 # Codex subscription quota exhausted (user 2026-09-25: "if my codex cli runs out of quota obviously
 # route everything through agent space for all things sol Luna Astra").
 codex_quota_exhausted() {
-  grep -qiE "usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit|401 Unauthorized|Incorrect API key" "$log"
+  tail -n "+${codex_log_from:-1}" "$log" | grep -qiE "usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit|401 Unauthorized|Incorrect API key"
 }
 # Agent.Space transport drop (websocket closed / reconnect exhausted) is usually transient (2026-09-26).
 agent_space_transient() {
@@ -77,7 +77,7 @@ codex_available() {
 }
 note_codex_exhausted() {
   local when
-  when="$(grep -oE 'try again at [A-Z][a-z]+ [0-9]+(st|nd|rd|th)?, [0-9]{4} [0-9:]+ ?[AP]M' "$log" | tail -1 | sed -E 's/try again at //; s/([0-9]+)(st|nd|rd|th)/\1/')"
+  when="$(tail -n "+${codex_log_from:-1}" "$log" | grep -oE 'try again at [A-Z][a-z]+ [0-9]+(st|nd|rd|th)?, [0-9]{4} [0-9:]+ ?[AP]M' | tail -1 | sed -E 's/try again at //; s/([0-9]+)(st|nd|rd|th)/\1/')"
   if [ -n "$when" ]; then echo "$when" > "$codex_marker"; else date -d "+6 hours" > "$codex_marker"; fi
 }
 # Multiple Codex subscription accounts (user 2026-10-01: rotate two accounts by usage availability).
@@ -95,6 +95,7 @@ run_codex_or_agent_space() {
     if [ "$home" = "default" ]; then codex_marker="$base_marker"; unset CODEX_HOME; else codex_marker="${base_marker}.${tag}"; export CODEX_HOME="$home"; fi
     if codex_available; then
       echo "[lane] Codex account: $home" >> "$log"
+      codex_log_from=$(( $(wc -l < "$log") + 1 ))  # judge exhaustion on this account's output only
       run_codex_subscription; rc=$?
       if [ $rc -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; echo "[lane] Codex account $home exhausted until $(cat "$codex_marker")" >> "$log"; continue; fi
       break
@@ -102,7 +103,7 @@ run_codex_or_agent_space() {
       echo "[lane] Codex account $home marked exhausted until $(cat "$codex_marker")" >> "$log"
     fi
   done < <(codex_homes)
-  codex_marker="$base_marker"
+  codex_marker="$base_marker"; codex_log_from=1
   if [ $rc -ne 0 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ] && { ! codex_available || codex_quota_exhausted; }; then
     echo "[lane] Codex subscription quota exhausted; continuing on Agent.Space" >> "$log"
     route=agent-space; run_agent_space; rc=$?
