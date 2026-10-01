@@ -55,18 +55,18 @@ run_codex_subscription() {
 }
 # Agent.Space failed before any work happened (no command ran) with a route-level error.
 agent_space_unavailable() {
-  ! grep -qE '^exec$|succeeded in|apply patch' "$log" && \
-    grep -qE 'unexpected status (401|402|403|404|429)|Reconnecting\.\.\. 5/5|insufficient_quota|invalid_api_key|allowance is exhausted|usage limit|provider .* not found' "$log"
+  ! grep -aqE '^exec$|succeeded in|apply patch' "$log" && \
+    grep -aqE 'unexpected status (401|402|403|404|429)|Reconnecting\.\.\. 5/5|insufficient_quota|invalid_api_key|allowance is exhausted|usage limit|provider .* not found' "$log"
 }
 
 # Codex subscription quota exhausted (user 2026-09-25: "if my codex cli runs out of quota obviously
 # route everything through agent space for all things sol Luna Astra").
 codex_quota_exhausted() {
-  tail -n "+${codex_log_from:-1}" "$log" | grep -qiE "usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit|401 Unauthorized|Incorrect API key"
+  tail -n "+${codex_log_from:-1}" "$log" | grep -aqiE "usage limit|hit your usage|rate limit reached|insufficient_quota|quota (exceeded|exhausted)|plan limit|401 Unauthorized|Incorrect API key"
 }
 # Agent.Space transport drop (websocket closed / reconnect exhausted) is usually transient (2026-09-26).
 agent_space_transient() {
-  grep -qE "Reconnecting... 5/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]|unexpected status 422 Unprocessable Entity: The request result could not be confirmed|The model request could not be completed" "$log"
+  grep -aqE "Reconnecting... 5/5|stream disconnected before completion|websocket closed by server|unexpected status 50[234]|unexpected status 422 Unprocessable Entity: The request result could not be confirmed|The model request could not be completed" "$log"
 }
 # Codex exhaustion marker (usage limit until a stated date): skip the Codex route until then.
 codex_marker="${LANE_CODEX_QUOTA_MARKER:-$root/.tmp/codex_quota_exhausted_until}"
@@ -77,7 +77,7 @@ codex_available() {
 }
 note_codex_exhausted() {
   local when
-  when="$(tail -n "+${codex_log_from:-1}" "$log" | grep -oE 'try again at [A-Z][a-z]+ [0-9]+(st|nd|rd|th)?, [0-9]{4} [0-9:]+ ?[AP]M' | tail -1 | sed -E 's/try again at //; s/([0-9]+)(st|nd|rd|th)/\1/')"
+  when="$(tail -n "+${codex_log_from:-1}" "$log" | grep -aoE 'try again at [A-Z][a-z]+ [0-9]+(st|nd|rd|th)?, [0-9]{4} [0-9:]+ ?[AP]M' | tail -1 | sed -E 's/try again at //; s/([0-9]+)(st|nd|rd|th)/\1/')"
   if [ -n "$when" ]; then echo "$when" > "$codex_marker"; else date -d "+6 hours" > "$codex_marker"; fi
 }
 # Multiple Codex subscription accounts (user 2026-10-01: rotate two accounts by usage availability).
@@ -127,11 +127,11 @@ fi
 route=agent-space
 if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
   run_agent_space; status=$?
-  if [ $status -ne 0 ] && agent_space_transient && ! grep -qE "^exec$|succeeded in|apply patch" "$log"; then
+  if [ $status -ne 0 ] && agent_space_transient && ! grep -aqE "^exec$|succeeded in|apply patch" "$log"; then
     echo "[lane] agent-space transport dropped before any work; retrying Agent.Space in 90s" >> "$log"
     sleep 90; run_agent_space; status=$?
   fi
-  if [ $status -ne 0 ] && agent_space_transient && grep -qE "^exec$|succeeded in|apply patch" "$log"; then
+  if [ $status -ne 0 ] && agent_space_transient && grep -aqE "^exec$|succeeded in|apply patch" "$log"; then
     # Mid-run transport loss (504 / reconnect exhaustion) after work began: orders tolerate partial tree
     # state, so one fresh session of the same order continues from what is already on disk.
     echo "[lane] agent-space dropped mid-run; one fresh Agent.Space session continues the order in 120s" >> "$log"
@@ -141,7 +141,7 @@ if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
     echo "[lane] agent-space unavailable before any work; falling back to the Codex subscription" >> "$log"
     route=codex-subscription; run_codex_subscription; status=$?
     if [ $status -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; fi
-  elif [ $status -ne 0 ] && grep -q '"code":"invalid_request"' "$log"; then
+  elif [ $status -ne 0 ] && grep -aq '"code":"invalid_request"' "$log"; then
     # Agent.Space rejects some long sessions mid-run (2026-09-25, W71). Orders tolerate partial tree
     # state, so a fresh run continues from what is already on disk: Codex when available, else a fresh
     # Agent.Space session (Codex usage limit, 2026-09-26).
