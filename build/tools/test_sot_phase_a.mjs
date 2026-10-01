@@ -55,7 +55,9 @@ assert.equal(youtubePolicy.s30PackagingReport.required, true);
 assert(youtubePolicy.s30PackagingReport.requiredFields.includes("creditShown"));
 const domains = JSON.parse(fs.readFileSync(path.join(root, "build/config/domain_strategies.json"), "utf8"));
 const engineeringSourcing = domains.strategies["engineering-megaprojects"].sourcing;
-assert.deepEqual(engineeringSourcing.genericNarrativeBrollQueryPolicy.requiredComponents, ["beat subject", "era or period", "setting", "visible action"]);
+assert.deepEqual(engineeringSourcing.genericNarrativeBrollQueryPolicy.requiredComponents, ["contextually relevant subject, place type, era, activity"]);
+assert.equal(engineeringSourcing.genericNarrativeBrollQueryPolicy.preferAllComponents, false);
+assert.equal(engineeringSourcing.genericNarrativeBrollQueryPolicy.minimumSpecificComponents, 1);
 assert.equal(engineeringSourcing.genericNarrativeBrollQueryPolicy.keepNarrativeBrollRelevanceFloor, true);
 assert.deepEqual(engineeringSourcing.recommendedMixBandsPct.creditedRealSubjectFootage, {min: 20, max: 35});
 

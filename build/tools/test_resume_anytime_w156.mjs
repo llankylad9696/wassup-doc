@@ -18,7 +18,7 @@ const put = (file, value) => {
 };
 const digest = file => crypto.createHash("sha256").update(fs.readFileSync(path.join(root, file))).digest("hex");
 try {
-  for (const file of ["build/config/staleness_reconciliation.json", "build/config/failure_policy.json", "build/schemas/failure_policy.schema.json"])
+  for (const file of ["build/config/staleness_reconciliation.json", "build/config/standing_user_authorizations.json", "build/config/failure_policy.json", "build/schemas/failure_policy.schema.json"])
     put(file, fs.readFileSync(path.join(process.cwd(), file), "utf8"));
   const realMap = JSON.parse(fs.readFileSync("production/EXECUTION_MAP.json", "utf8"));
   const stages = realMap.stages.filter(stage => ["S08", "S09", "S10", "S11"].includes(stage.id)).map(stage => structuredClone(stage));
@@ -81,7 +81,7 @@ try {
   assert(resolve().stages.every(row => row.state === "COMPLETED_VALID"));
   for (const row of ["S09", "S10", "S11", "S27"].map(id => ({id, state: "COMPLETED_STALE", reason: "required canonical stage S08 is not valid"})))
     assert.equal(classifyStaleStage(row, config).class, "upstream-pending", "legacy cascade reasons also classify without a human stop");
-  assert.equal(classifyStaleStage({...before, staleCause: "media-provider-preflight-stale"}, config).class, "a", "legacy typed S08 refresh remains class a");
+  assert.equal(classifyStaleStage({...before, staleCause: "media-provider-preflight-stale"}, config).class, "b", "legacy typed S08 refresh remains a bounded provider refresh");
   const terminalMap = {stages: [...stages, realMap.stages.find(stage => stage.id === "S12")]};
   put(stampFile, stamp(3, true));
   put("production/jobs/resume-anytime/job.json", {...job, state: {status: "failed-nonretryable", lastProgressStage: "S11",

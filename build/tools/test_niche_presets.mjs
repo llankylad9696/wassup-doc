@@ -13,7 +13,7 @@ const config = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/domain_s
 const soundPolicy = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/section_sound_policy.json"), "utf8"));
 const ids = ["engineering-megaprojects", "earth-ocean-science", "lost-local-history", "military-engineering-history"];
 const expected = {
-  "engineering-megaprojects": { providers: ["nara", "loc", "commons-agency", "internet-archive", "wikimedia", "pexels", "pixabay"], sound: "driving-industrial", grade: "industrial-blueprint-cool" },
+  "engineering-megaprojects": { providers: ["youtube", "news-archive", "usbr", "haer-loc", "nara", "nps", "loc", "internet-archive", "wikimedia", "commons-agency", "pexels", "pixabay", "unsplash", "openverse"], sound: "driving-industrial", grade: "industrial-blueprint-cool" },
   "earth-ocean-science": { providers: ["commons-agency", "nasa", "wikimedia", "pexels", "pixabay"], sound: "deep-aqueous-spatial", grade: "deep-teal-abyss" },
   "lost-local-history": { providers: ["commons-agency", "nara", "loc", "dpla", "internet-archive", "wikimedia"], sound: "warm-analog-room", grade: "sepia-archival-place" },
   "military-engineering-history": { providers: ["nara", "loc", "internet-archive", "commons-agency", "wikimedia"], sound: "dark-low-tense", grade: "dark-low-archival-steel" },
