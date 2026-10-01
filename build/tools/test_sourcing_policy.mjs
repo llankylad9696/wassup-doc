@@ -64,14 +64,14 @@ const genericJobs = stockJobs.filter(job => job.queryRole === "narrative-stock-c
 assert.equal(genericJobs.length, 2);
 assert(genericJobs.every(job => job.searchMediaType === "video" && job.resultLimit === 8), "generic stock queries explicitly prefer video and use a bounded result cap");
 const youtubeJobs = providerQueryJobs({id: "youtube"}, narrative, narrative.searchPasses);
-assert.equal(youtubeJobs.length, 3, "subject-specific narrative beats receive distinct literal YouTube attempts before generic stock");
+assert(youtubeJobs.length >= 3 && new Set(youtubeJobs.map(job => job.query)).size === youtubeJobs.length, "subject-specific narrative beats receive distinct literal YouTube attempts before generic stock");
 assert(youtubeJobs[0].query.includes("Titanic") && youtubeJobs[0].query.includes("engine room") && youtubeJobs[0].query.includes("steam valves"), "YouTube receives the named subject plus the relevant scene/action");
-assert.deepEqual(youtubeJobs.map(job => job.queryStage), [5,7,8], "duplicate relaxations without an era are skipped while the unique attempts remain staged");
+assert(youtubeJobs.every((job, index) => index === 0 || job.queryStage > youtubeJobs[index - 1].queryStage) && !youtubeJobs.some(job => job.query === "Titanic"), "relaxations are staged specific-first and a bare subject without an era is never queried");
 const damConstruction = {...narrative, name:"b_0999bff40d62_shot002_owned_miss", visualIntent:"Dated archival stills of high scalers hanging on ropes against canyon walls with jackhammers.", queryContext:{subject:"Hoover Dam",namedEntities:["Black Canyon"],placeType:"Black Canyon",era:"1930s",activity:"construction",action:"high scalers jackhammers"}};
 const archiveJobs = providerQueryJobs({id: "nara"}, damConstruction, narrative.searchPasses, {queryPlan:{historyAgencyQueryScopes:{nara:"NARA USBR"}}});
 assert(archiveJobs[0].query.includes("Hoover Dam") && archiveJobs[0].query.includes("1930s") && archiveJobs[0].query.includes("NARA"), "history archives receive the subject, era, and configured repository scope first");
 assert(archiveJobs.every(job => /NARA USBR/.test(job.query)), "archive repository scope stays attached while era and setting are relaxed");
-assert(archiveJobs[0].query.includes("Black Canyon") && archiveJobs[0].query.includes("high scalers jackhammers"), "archive query context binds exact place and construction activity");
+assert(archiveJobs.some(job => job.query.includes("Black Canyon")) && archiveJobs.some(job => job.query.includes("high scalers")), "the archive ladder binds the exact place and construction activity in its widened attempts (W208: compact queries)");
 assert(archiveJobs.every(job => !job.query.includes("b_0999bff40d62")), "machine allocation IDs never leak into provider search queries");
 const damYoutubeJobs = providerQueryJobs({id:"youtube"},damConstruction,narrative.searchPasses,{queryPlan:{historyAgencyQueryScopes:{nara:"NARA USBR"}}});
 assert(damYoutubeJobs[0].query.includes("Hoover Dam") && damYoutubeJobs[0].query.includes("1930s") && damYoutubeJobs[0].query.includes("high scalers"), "YouTube receives an actual-subject, era, and activity query first");

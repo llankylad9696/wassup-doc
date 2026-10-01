@@ -53,7 +53,7 @@ assert(tunnelStock.some(row => row.query === "tunnel construction workers"), "tu
 const abstractStock = buildProviderSpecificQueryJobs("pexels", {visualRole:"narrative-broll",mediaType:"image",visualIntent:"chapter bargain upstream card"}, [{pass:1,role:"visible-action",queries:["chapter bargain upstream card"]}], {queryPlan:{}});
 assert(abstractStock.length > 0 && abstractStock.every(row => /worksite|worker|document|river|tunnel|construction|signing/i.test(row.query)), "abstract stock context falls back to concrete visual terms");
 const hoover = buildSubjectLiteralQueryPlan(liveExamples[0].item, {historical:true});
-assert(hoover.some(row => row.query === "Hoover Dam 1930s"), "archive ladder starts with named subject and era");
+assert(/^Hoover Dam 1930s/.test(hoover[0]?.query || ""), "archive ladder starts with named subject and era (plus the scene activity when known)");
 assert(hoover.some(row => row.query === "Boulder Dam construction"), "episode alternate entity name is included");
 assert(providerFitsContentClass("nasa", {visualIntent:"Satellite launch into orbit"}));
 assert(!providerFitsContentClass("nasa", {visualIntent:"Dam construction workers"}));

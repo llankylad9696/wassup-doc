@@ -125,14 +125,22 @@ export function buildSubjectLiteralQueryPlan(item = {}, {historical = false, med
   const {subject, setting, era, action} = querySeed(item);
   const aliases = [...new Set([...(Array.isArray(item.entityNames) ? item.entityNames : []), ...(Array.isArray(item.namedEntities) ? item.namedEntities : []), ...(Array.isArray(item.queryEntityHints) ? item.queryEntityHints : [])].map(text).filter(value => value && value !== subject))];
   const specificAction = action || setting;
+  // Bounded widening: most specific first (subject + scene + action), then single facets, then subject + era,
+  // then the alternate name. A bare subject alone is never a query when a facet exists (too broad).
+  // Archives catalogue by subject and date, so historical searches lead with subject + era.
+  const specific = composeQuery(subject, [setting, action].filter(Boolean).join(" "));
+  const dated = era ? composeQuery(subject, [era, action || setting].filter(Boolean).join(" ")) : "";
   const queries = [
-    composeQuery(subject, era),
-    composeQuery(subject, setting || action),
-    composeQuery(subject, action),
+    historical ? dated : specific,
+    historical ? specific : composeQuery(subject, setting || action),
+    historical ? composeQuery(subject, setting || action) : composeQuery(subject, action),
+    historical ? composeQuery(subject, action) : dated,
     composeQuery(aliases[0], specificAction),
   ];
   const rolePrefix = historical ? "archive" : "subject";
-  const roles = ["literal-core", "literal-construction", "literal-action", "literal-alternate-name"];
+  const roles = historical
+    ? ["literal-core", "literal-specific", "literal-construction", "literal-action", "literal-alternate-name"]
+    : ["literal-specific", "literal-construction", "literal-action", "literal-core", "literal-alternate-name"];
   const seen = new Set();
   return queries.flatMap((query, index) => {
     query = compactProviderQuery(query, 6);
@@ -226,7 +234,10 @@ export function buildProviderSpecificQueryJobs(providerId, item = {}, searchPass
   const rows = buildSubjectLiteralQueryPlan(item, {historical, mediaType: item.mediaType});
   const archiveScope = historical ? (queryPlan.historyAgencyQueryScopes?.[providerId] || "") : "";
   return rows.map(row => {
-    const query = compactProviderQuery(archiveScope ? `${row.query} ${archiveScope}` : row.query, 6);
+    // The repository scope is always kept: compact the subject part to the room left after the scope.
+    const scopeWords = archiveScope ? archiveScope.split(/\s+/).length : 0;
+    const base = compactProviderQuery(row.query, Math.max(3, 7 - scopeWords));
+    const query = archiveScope ? `${base} ${archiveScope}` : base;
     return {...row, query, queryRole: providerId === "youtube" ? `youtube-${row.queryRole}` : `archive-${row.queryRole}`};
   });
 }

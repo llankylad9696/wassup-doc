@@ -242,7 +242,7 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
   objectPlan.sourcePlanSha256 = hashCanonical(objectSourcePlan);
   assert.ok(buildPoolSearchJobs({plan: objectPlan, providersFor: providerResolver(providers)}).some(job => job.searchMediaType === "model3d"),
     "physical object slots query licensed 3D sources");
-  assert.ok(jobs.every(job => job.query.startsWith("North Bay survey route ")), "coverage entity label leads every query");
+  assert.ok(jobs.every(job => job.query.split(/\s+/).length <= 6 && !/^North Bay survey route /.test(job.query)), "pool queries are compact and never lead with the coverage label (W208: label prefixes returned 0 results live)");
   assert.deepEqual(jobs, buildPoolSearchJobs({plan, providersFor: providerResolver([...providers].reverse())}), "provider order cannot change requests or aliases");
 
   const first = await harvestPoolFirst(harvestArgs(plan, providers));

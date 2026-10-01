@@ -991,6 +991,7 @@
     "build/tools/audit_readability.mjs",
     "build/tools/audit_visual.mjs",
     "build/tools/autopilot.mjs",
+    "build/tools/cloud_render_scheduler.mjs",
     "build/tools/creative_author_bridge.mjs",
     "build/tools/disk_evict.mjs",
     "build/tools/emit_s15_verifier_repair_work_order.mjs",
