@@ -79,6 +79,14 @@ codex_available() {
 note_codex_exhausted() {
   local when
   when="$(tail -n "+${codex_log_from:-1}" "$log" | grep -aoE 'try again at [A-Z][a-z]+ [0-9]+(st|nd|rd|th)?, [0-9]{4} [0-9:]+ ?[AP]M' | tail -1 | sed -E 's/try again at //; s/([0-9]+)(st|nd|rd|th)/\1/')"
+  if [ -z "$when" ]; then
+    # 5-hour window resets are stated as a time only ("try again at 3:46 PM"): today, or tomorrow if already past.
+    local clock; clock="$(tail -n "+${codex_log_from:-1}" "$log" | grep -aoE 'try again at [0-9]{1,2}:[0-9]{2} ?[AP]M' | tail -1 | sed -E 's/try again at //')"
+    if [ -n "$clock" ]; then
+      when="$(date -d "today $clock")"
+      [ "$(date -d "$when" +%s)" -le "$(date +%s)" ] && when="$(date -d "tomorrow $clock")"
+    fi
+  fi
   if [ -n "$when" ]; then echo "$when" > "$codex_marker"; else date -d "+6 hours" > "$codex_marker"; fi
 }
 # Multiple Codex subscription accounts (user 2026-10-01: rotate two accounts by usage availability).
