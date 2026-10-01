@@ -356,6 +356,8 @@ async function execute({channelRoot, selection, timeoutMs, smoke}) {
     process.stdout.write(`report ${path.relative(ROOT, reportPath).replaceAll("\\", "/")}\n`);
   }
   process.stdout.write(`summary stages=${report.passedStages} passed/${report.failedStages} failed commands=${commandResults.length} providerStubs=${report.providerStubResponses} egressBlocked=${report.blockedEgressAttempts} unproducedInputs=${report.fixtureDependencyAudit.unproducedConsumers.length}\n`);
+  for (const row of report.fixtureDependencyAudit.unproducedConsumers) process.stdout.write(`unproduced ${row.class} ${row.stageId || row.consumerStage || "?"} ${row.path || row.file || JSON.stringify(row).slice(0, 160)}
+`);
   return report;
 }
 
@@ -365,7 +367,8 @@ async function main() {
   try {
     if (options.smoke) workspace = makeSmokeWorkspace();
     const result = await execute({channelRoot: workspace?.channelRoot || path.resolve(options.channelRoot), selection: options.stages, timeoutMs: options.timeoutMs, smoke: options.smoke});
-    if (result.failedStages || !result.fixtureDependencyAudit.ok) process.exitCode = 1;
+    // The smoke workspace is synthetic (no channel identity files): it reports producer gaps; the full copied-state run blocks on them.
+    if (result.failedStages || (!options.smoke && !result.fixtureDependencyAudit.ok)) process.exitCode = 1;
   } finally {
     if (workspace && inDirectory(SHADOW_BASE, workspace.runRoot)) fs.rmSync(workspace.runRoot, {recursive: true, force: true});
   }

@@ -52,7 +52,10 @@
     { "path": "production/OWNED_SFX_LIBRARY.json", "kind": "project-input" },
     { "path": "production/CHANNEL_PROFILE.md", "kind": "project-input" },
     { "path": "production/AUDIENCE_STYLE.md", "kind": "project-input" },
-    { "path": "production/BRAND_SYSTEM.md", "kind": "project-input" }
+    { "path": "production/BRAND_SYSTEM.md", "kind": "project-input" },
+    { "path": "build/config/provider_registry.json", "kind": "project-input" },
+    { "path": "build/creative_contract.json", "kind": "s01-s08-output" },
+    { "path": "scripts/EP###/entities.json", "kind": "s01-s08-output", "optional": true }
   ],
   "coverageRecovery": {
     "automatic": true,
