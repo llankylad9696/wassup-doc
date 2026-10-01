@@ -906,10 +906,11 @@ export async function harvestPoolFirst({
   const isApi = typeof isApiSlot === "function" ? isApiSlot : () => true;
   const jobs = buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApiSlot: isApi, maxResults, adapterFingerprintFor});
   const runStartedAt = now();
+  const wallRunStartedAt = Date.now();
   const plannedByProvider = new Map();
   for (const job of jobs) plannedByProvider.set(job.providerId, (plannedByProvider.get(job.providerId) || 0) + 1);
   const defaultMsPerPlannedJob = Math.max(1, Number(timeBudget.defaultMsPerPlannedJob) || 30_000);
-  const runDeadlineMs = Math.max(0, Number(timeBudget.runDeadlineMs) || 0);
+  const runDeadlineMs = Math.min(2_147_483_647, Math.max(1, Number(timeBudget.runDeadlineMs) || defaultMsPerPlannedJob * Math.max(1, jobs.length)));
   const maxDeferAttempts = Math.max(1, Number(timeBudget.maxDeferAttempts) || 5);
   const providerBudgets = new Map([...plannedByProvider].map(([providerId, count]) => [providerId,
     Math.max(1, Number(timeBudget.perProviderMs?.[providerId]) || defaultMsPerPlannedJob * count)]));
@@ -946,9 +947,9 @@ export async function harvestPoolFirst({
   const circuitThreshold = Math.max(1, Number.isInteger(providerZeroHitCircuitAfter) ? providerZeroHitCircuitAfter : 6);
   const sliceConsumerFailures = new Map();
   const submittedSlices = new Set();
+  const consumerPending = new Set();
   const priorHashes = new Map();
   const hashPromises = new Map();
-  let sliceDeliveryPromise = Promise.resolve();
   for (const row of completed.values()) for (const candidate of row.candidates || []) {
     const priorHash = priorHashes.get(candidate.id);
     if (priorHash && priorHash !== candidate.contentSha256) throw new Error(`pool-first checkpoint has conflicting hashes for candidate ${candidate.id}`);
@@ -995,14 +996,15 @@ export async function harvestPoolFirst({
     pendingCount += 1;
   };
   for (const job of jobs) {
-    if (completed.has(job.requestId) || earlyStopped.has(job.requestId) || failed.get(job.requestId)?.failure?.proof) continue;
+    if (completed.has(job.requestId)) { pendingState.set(job.requestId, "complete"); continue; }
+    if (earlyStopped.has(job.requestId)) { pendingState.set(job.requestId, "early-stopped"); continue; }
+    if (failed.get(job.requestId)?.failure?.proof) { pendingState.set(job.requestId, "provider-exhausted"); continue; }
     failed.delete(job.requestId);
-    if (deferred.has(job.requestId) && Date.parse(deferred.get(job.requestId).defer.eligibleAt) > currentTime) continue;
-    deferred.delete(job.requestId);
-    const groupKey = poolTierGroupKey(job);
-    const firstTier = activeTierBySlice.get(groupKey);
-    pendingState.set(job.requestId, "waiting-tier");
-    if (Number(job.plannerTier) === firstTier) addPending(job);
+    const isDeferred = deferred.has(job.requestId) && Date.parse(deferred.get(job.requestId).defer.eligibleAt) > currentTime;
+    if (!isDeferred) deferred.delete(job.requestId);
+    const groupKey = poolTierGroupKey(job), firstTier = activeTierBySlice.get(groupKey);
+    pendingState.set(job.requestId, isDeferred ? "deferred" : "waiting-tier");
+    if (!isDeferred && Number(job.plannerTier) === firstTier) addPending(job);
     for (const allocationId of job.originAllocationIds) {
       const key = allocationMediaKey(allocationId, job.mediaType);
       if (!pendingByAllocationMedia.has(key)) pendingByAllocationMedia.set(key, new Set());
@@ -1028,7 +1030,9 @@ export async function harvestPoolFirst({
     const groupJobs = jobsByTierGroup.get(tierGroup) || [];
     const tiers = tiersBySlice.get(tierGroup) || [];
     const current = activeTierBySlice.get(tierGroup);
-    if (current === undefined) return;
+    if (current === undefined || Number(sliceJobs[0]?.plannerTier) !== current) return;
+    const currentJobs = groupJobs.filter(job => Number(job.plannerTier) === current);
+    if (currentJobs.some(job => !["complete", "provider-exhausted", "early-stopped"].includes(pendingState.get(job.requestId)))) return;
     const allocationIds = [...new Set(groupJobs.flatMap(job => job.originAllocationIds))];
     const passed = allocationIds.length > 0 && allocationIds.every(allocationId => stoppedAllocations.has(allocationMediaKey(allocationId, sliceJobs[0].mediaType)));
     if (passed) { activeTierBySlice.delete(tierGroup); return; }
@@ -1077,56 +1081,19 @@ export async function harvestPoolFirst({
     for (const [requestId, row] of earlyStopped) all.set(requestId, {status: "early-stopped", requestId, candidateCount: 0, candidates: [], proof: row.proof});
     return all;
   };
-  const deliverReadySlices = async (requestedSliceKeys = [...jobsBySlice.keys()]) => {
-    const selected = [...new Set(requestedSliceKeys)].sort(cmp);
-    const delivery = sliceDeliveryPromise.then(async () => {
-      for (const sliceKey of selected) {
-        const sliceJobs = jobsBySlice.get(sliceKey);
-        if (!sliceJobs) continue;
-        const terminal = new Map();
-        let ready = true;
-        for (const job of sliceJobs) {
-          const result = completed.get(job.requestId);
-          if (result) terminal.set(job.requestId, result);
-          else if (failed.has(job.requestId)) {
-            const failure = failed.get(job.requestId).failure;
-            terminal.set(job.requestId, {status: "provider-exhausted", requestId: job.requestId, candidateCount: 0, candidates: [], proof: failure.proof, providerId: failure.providerId, failureCode: failure.code});
-          }
-          else if (earlyStopped.has(job.requestId)) terminal.set(job.requestId, {status: "early-stopped", requestId: job.requestId, candidateCount: 0, candidates: [], proof: earlyStopped.get(job.requestId).proof});
-          else { ready = false; break; }
-        }
-        if (!ready) continue;
-        let seal = sealedSlices.get(sliceKey);
-        if (!seal) {
-          // The input plan was fully validated once before request creation and its identity
-          // is bound into every seal. Reuse that immutable lookup for each completed slice.
-          seal = sealPoolSlice({sliceKey, sliceJobs, completed: terminal, plan, slotByAllocation, inputIdentitySha256});
-          sealedSlices.set(sliceKey, seal);
-          persist();
-        }
-        // A checkpointed delivery means the callback accepted the seal, not that detached
-        // S13-S15 consumers finished writing their outputs. Re-submit each current seal once
-        // per run; the consumer's hash-bound state makes completed work cheap to reuse.
-        const priorDelivery = deliveredSlices.get(sliceKey);
-        if (!onSliceSealed || submittedSlices.has(sliceKey) || priorDelivery && priorDelivery.outcome !== null) { advanceSliceTier(sliceKey); continue; }
-        if (sliceConsumerFailures.has(sliceKey)) continue;
-        try {
-          const outcome = await onSliceSealed(seal, {resumed: prior.sealedSlices.has(sliceKey), stoppedAllocations: Object.fromEntries(stoppedAllocations)});
-          validateSliceReviewOutcome(seal, outcome, stoppedAllocations, minimumPassing);
-          submittedSlices.add(sliceKey);
-          const outcomeIdentity = outcome === undefined ? null : hashCanonical(outcome);
-          deliveredSlices.set(sliceKey, {sealSha256: seal.sealSha256, outcomeSha256: outcomeIdentity, outcome: outcome === undefined ? null : outcome});
-          sliceConsumerFailures.delete(sliceKey);
-          persist();
-          advanceSliceTier(sliceKey);
-        } catch (error) {
-          sliceConsumerFailures.set(sliceKey, {code: String(error?.code || "POOL_SLICE_CONSUMER_FAILED"), message: String(error?.message || error)});
-          persist();
-        }
-      }
-    });
-    sliceDeliveryPromise = delivery.catch(() => {});
-    await delivery;
+  const deliverReadySlices = (requestedSliceKeys = [...jobsBySlice.keys()], isSettled = () => false, schedule = () => {}) => {
+    for (const sliceKey of [...new Set(requestedSliceKeys)].sort(cmp)) {
+      const sliceJobs=jobsBySlice.get(sliceKey); if(!sliceJobs) continue;
+      const terminal=new Map(); let ready=true;
+      for(const job of sliceJobs){const result=completed.get(job.requestId);if(result)terminal.set(job.requestId,result);else if(failed.has(job.requestId)){const failure=failed.get(job.requestId).failure;terminal.set(job.requestId,{status:"provider-exhausted",requestId:job.requestId,candidateCount:0,candidates:[],proof:failure.proof,providerId:failure.providerId,failureCode:failure.code});}else if(earlyStopped.has(job.requestId))terminal.set(job.requestId,{status:"early-stopped",requestId:job.requestId,candidateCount:0,candidates:[],proof:earlyStopped.get(job.requestId).proof});else{ready=false;break;}}
+      if(!ready)continue;let seal=sealedSlices.get(sliceKey);if(!seal){seal=sealPoolSlice({sliceKey,sliceJobs,completed:terminal,plan,slotByAllocation,inputIdentitySha256});sealedSlices.set(sliceKey,seal);persist();}
+      const priorDelivery=deliveredSlices.get(sliceKey);if(!onSliceSealed||priorDelivery&&priorDelivery.outcome!==null){advanceSliceTier(sliceKey);continue;}if(submittedSlices.has(sliceKey)||sliceConsumerFailures.has(sliceKey))continue;
+      submittedSlices.add(sliceKey);
+      consumerPending.add(sliceKey);
+      Promise.resolve().then(()=>onSliceSealed(seal,{resumed:prior.sealedSlices.has(sliceKey),stoppedAllocations:Object.fromEntries(stoppedAllocations)})).then(outcome=>{if(isSettled())return;consumerPending.delete(sliceKey);validateSliceReviewOutcome(seal,outcome,stoppedAllocations,minimumPassing);advanceSliceTier(sliceKey);deliveredSlices.set(sliceKey,{sealSha256:seal.sealSha256,outcomeSha256:outcome===undefined?null:hashCanonical(outcome),outcome:outcome===undefined?null:outcome});persist();schedule();}).catch(error=>{if(isSettled())return;consumerPending.delete(sliceKey);sliceConsumerFailures.set(sliceKey,{code:String(error?.code||"POOL_SLICE_CONSUMER_FAILED"),message:String(error?.message||error)});persist();schedule();});
+      if(!onSliceSealed) advanceSliceTier(sliceKey);
+    }
+    return Promise.resolve();
   };
   const stopPendingQuotaJobs = () => {
     const changedSlices = new Set();
@@ -1156,7 +1123,7 @@ export async function harvestPoolFirst({
   };
   const stopExpiredProviderJobs = () => {
     const nowMs = now();
-    const runExpired = runDeadlineMs > 0 && nowMs - runStartedAt >= runDeadlineMs;
+    const runExpired = runDeadlineMs > 0 && Date.now() - wallRunStartedAt >= runDeadlineMs;
     const changedSlices = new Set();
     for (const [sliceKey, sliceJobs] of jobsBySlice) for (const job of sliceJobs) {
       const state = pendingState.get(job.requestId);
@@ -1180,85 +1147,21 @@ export async function harvestPoolFirst({
     if (changedSlices.size) persist();
     return [...changedSlices];
   };
-  await deliverReadySlices([...jobsBySlice.keys()]);
-  await new Promise(resolve => {
-    const pump = () => {
-      const expiredSliceKeys = stopExpiredProviderJobs();
-      if (expiredSliceKeys.length) {
-        void deliverReadySlices(expiredSliceKeys).then(() => {
-          if (pendingCount === 0 && !active) resolve();
-          else pump();
-        });
-        return;
-      }
-      const stoppedSliceKeys = stopPendingQuotaJobs();
-      if (stoppedSliceKeys.length) {
-        void deliverReadySlices(stoppedSliceKeys).then(() => {
-          if (pendingCount === 0 && !active) resolve();
-          else pump();
-        });
-        return;
-      }
-      while (active < maxGlobal && pendingCount > 0) {
-        const job = takeAvailablePending();
-        if (!job) break;
-        active += 1;
-        activeByProvider.set(job.providerId, (activeByProvider.get(job.providerId) || 0) + 1);
-        Promise.resolve().then(async () => {
-          let row;
-          try {
-          row = await runSearchJob(job, {search, hashCandidateContent, priorHashes, hashPromises, now});
-          } catch (error) {
-            const defer = deferFor(error, job, now);
-            const attempt = (deferAttempts.get(job.requestId) || 0) + 1;
-            if (defer && attempt < maxDeferAttempts) {
-              deferAttempts.set(job.requestId, attempt);
-              deferred.set(job.requestId, {status: "deferred", adapterFingerprint: job.adapterFingerprint, defer: {...defer, attempt}});
-              persist();
-              return;
-            }
-            deferred.delete(job.requestId);
-            const failureBody = {
-              schemaVersion: "pool-provider-exhausted.v1",
-              requestId: job.requestId,
-              providerId: job.providerId,
-              code: String(error?.code || (defer ? `PROVIDER_${defer.deferClass.toUpperCase()}_RETRY_BUDGET_EXHAUSTED` : "POOL_HARVEST_FAILED")),
-              deferClass: defer?.deferClass || null,
-              retryEligibility: defer?.eligibleAt || null,
-              attempts: defer ? attempt : 1,
-              exhaustedAt: new Date(now()).toISOString(),
-            };
-            const proof = {...failureBody, proofSha256: hashCanonical(failureBody)};
-            failed.set(job.requestId, {status: "failed", adapterFingerprint: job.adapterFingerprint, failure: {kind: "provider-or-content-error", providerId: job.providerId, requestId: job.requestId, code: failureBody.code, proof}});
-            persist();
-            await deliverReadySlices([poolSliceGroupKey(job)]);
-            return;
-          }
-          const circuit = providerCircuitBreakers.get(job.providerId) || {consecutiveZeroHitJobs: 0, deprioritized: false, threshold: circuitThreshold};
-          circuit.consecutiveZeroHitJobs = row.candidateCount > 0 ? 0 : Number(circuit.consecutiveZeroHitJobs || 0) + 1;
-          circuit.threshold = circuitThreshold;
-          circuit.adapterFingerprint = job.adapterFingerprint;
-          circuit.deprioritized = circuit.consecutiveZeroHitJobs >= circuitThreshold;
-          if (circuit.deprioritized && !circuit.deprioritizedAt) circuit.deprioritizedAt = new Date(now()).toISOString();
-          if (circuit.deprioritized) circuit.reason = "consecutive-zero-hit-jobs";
-          providerCircuitBreakers.set(job.providerId, circuit);
-          completed.set(job.requestId, row);
-          persist();
-          await deliverReadySlices([poolSliceGroupKey(job)]);
-        }).finally(async () => {
-          active -= 1;
-          activeByProvider.set(job.providerId, activeByProvider.get(job.providerId) - 1);
-          const stoppedSliceKeys = stopPendingQuotaJobs();
-          if (stoppedSliceKeys.length) await deliverReadySlices(stoppedSliceKeys);
-          if (pendingCount === 0 && !active) resolve();
-          else pump();
-        });
-      }
-      if (pendingCount === 0 && !active) resolve();
-    };
-    pump();
-  });
+  let settled=false,resolveHarvest,runTerminalFailure=null,wakeTimer=null,deadlineTimer=null;
+  const wakeScheduler=()=>{if(settled)return;if(wakeTimer)clearTimeout(wakeTimer);wakeTimer=setTimeout(()=>{wakeTimer=null;pump();},0);};
+  const finish=()=>{if(settled)return;settled=true;if(wakeTimer)clearTimeout(wakeTimer);if(deadlineTimer)clearTimeout(deadlineTimer);resolveHarvest();};
+  const promoteTerminalTiers=()=>{let promoted=0;for(const [group,groupJobs]of jobsByTierGroup){const tier=activeTierBySlice.get(group);if(tier===undefined)continue;const rows=groupJobs.filter(job=>Number(job.plannerTier)===tier);if(!rows.length||rows.some(job=>!["complete","provider-exhausted","early-stopped"].includes(pendingState.get(job.requestId))))continue;const sliceKey=poolSliceGroupKey(rows[0]);if(onSliceSealed&&consumerPending.has(sliceKey))continue;const before=pendingCount;advanceSliceTier(poolSliceGroupKey(rows[0]));promoted+=pendingCount-before;}return promoted;};
+  const requeueEligibleDeferred=()=>{const time=now();for(const [id,row]of [...deferred]){if(Date.parse(row.defer?.eligibleAt||"")>time)continue;const job=jobs.find(item=>item.requestId===id);if(!job)continue;deferred.delete(id);if(Number(job.plannerTier)===activeTierBySlice.get(poolTierGroupKey(job)))addPending(job);else pendingState.set(id,"waiting-tier");persist();}};
+  const scheduleDeferredWake=()=>{if(wakeTimer){clearTimeout(wakeTimer);wakeTimer=null;}const at=[...deferred.values()].map(row=>Date.parse(row.defer?.eligibleAt||"")).filter(Number.isFinite).sort((a,b)=>a-b)[0];if(at===undefined)return;const deadline=runDeadlineMs>0?Math.max(0,wallRunStartedAt+runDeadlineMs-Date.now()):Infinity;wakeTimer=setTimeout(()=>{wakeTimer=null;pump();},Math.max(0,Math.min(at-now(),deadline)));};
+  const failOutstanding=(code,kind,message)=>{const time=new Date(now()).toISOString();for(const job of jobs){if(["complete","provider-exhausted","early-stopped"].includes(pendingState.get(job.requestId)))continue;const body={schemaVersion:"pool-provider-exhausted.v1",requestId:job.requestId,providerId:job.providerId,code,kind,message,exhaustedAt:time},proof={...body,proofSha256:hashCanonical(body)};failed.set(job.requestId,{status:"failed",adapterFingerprint:job.adapterFingerprint,failure:{kind,providerId:job.providerId,requestId:job.requestId,code,proof}});deferred.delete(job.requestId);pendingState.set(job.requestId,"provider-exhausted");}pendingCount=0;runTerminalFailure={code,kind,message};persist();};
+  const pump=()=>{if(settled)return;if(sliceConsumerFailures.size){failOutstanding("S12_SLICE_CONSUMER_FAILED","slice-consumer-failed","S12 sealed-slice consumer failed");finish();return;}if(runDeadlineMs>0&&Date.now()-wallRunStartedAt>=runDeadlineMs){const unfinished=jobs.filter(job=>!["complete","provider-exhausted","early-stopped"].includes(pendingState.get(job.requestId)));const allDeferredOrTierBlocked=deferred.size>0&&active===0&&pendingCount===0&&unfinished.every(job=>deferred.has(job.requestId)||pendingState.get(job.requestId)==="waiting-tier"&&[...deferred.keys()].some(id=>{const deferredJob=jobs.find(candidate=>candidate.requestId===id);return deferredJob&&poolTierGroupKey(deferredJob)===poolTierGroupKey(job)&&Number(deferredJob.plannerTier)===activeTierBySlice.get(poolTierGroupKey(job));}));if(!allDeferredOrTierBlocked){failOutstanding("S12_RUN_DEADLINE_EXCEEDED","run-deadline-exceeded","S12 harvest run deadline elapsed before all provider work settled");void deliverReadySlices([...jobsBySlice.keys()],()=>settled,wakeScheduler);}finish();return;}
+    requeueEligibleDeferred();const expired=stopExpiredProviderJobs(),stopped=stopPendingQuotaJobs(),changed=[...new Set([...expired,...stopped])];if(changed.length)void deliverReadySlices(changed,()=>settled,wakeScheduler);promoteTerminalTiers();void deliverReadySlices([...jobsBySlice.keys()],()=>settled,wakeScheduler);let dispatched=0;
+    while(active<maxGlobal&&pendingCount>0){const job=takeAvailablePending();if(!job)break;dispatched++;active++;activeByProvider.set(job.providerId,(activeByProvider.get(job.providerId)||0)+1);
+      Promise.resolve().then(()=>runSearchJob(job,{search,hashCandidateContent,priorHashes,hashPromises,now})).then(row=>{if(settled)return;const circuit=providerCircuitBreakers.get(job.providerId)||{consecutiveZeroHitJobs:0,deprioritized:false,threshold:circuitThreshold};circuit.consecutiveZeroHitJobs=row.candidateCount>0?0:Number(circuit.consecutiveZeroHitJobs||0)+1;circuit.threshold=circuitThreshold;circuit.adapterFingerprint=job.adapterFingerprint;circuit.deprioritized=circuit.consecutiveZeroHitJobs>=circuitThreshold;if(circuit.deprioritized&&!circuit.deprioritizedAt)circuit.deprioritizedAt=new Date(now()).toISOString();if(circuit.deprioritized)circuit.reason="consecutive-zero-hit-jobs";providerCircuitBreakers.set(job.providerId,circuit);completed.set(job.requestId,row);pendingState.set(job.requestId,"complete");persist();void deliverReadySlices([poolSliceGroupKey(job)],()=>settled,wakeScheduler);}).catch(error=>{if(settled)return;const defer=deferFor(error,job,now),attempt=(deferAttempts.get(job.requestId)||0)+1;if(defer&&attempt<maxDeferAttempts){deferAttempts.set(job.requestId,attempt);deferred.set(job.requestId,{status:"deferred",adapterFingerprint:job.adapterFingerprint,defer:{...defer,attempt}});pendingState.set(job.requestId,"deferred");persist();}else{deferred.delete(job.requestId);const body={schemaVersion:"pool-provider-exhausted.v1",requestId:job.requestId,providerId:job.providerId,code:String(error?.code||(defer?"PROVIDER_"+defer.deferClass.toUpperCase()+"_RETRY_BUDGET_EXHAUSTED":"POOL_HARVEST_FAILED")),deferClass:defer?.deferClass||null,retryEligibility:defer?.eligibleAt||null,attempts:defer?attempt:1,exhaustedAt:new Date(now()).toISOString()},proof={...body,proofSha256:hashCanonical(body)};failed.set(job.requestId,{status:"failed",adapterFingerprint:job.adapterFingerprint,failure:{kind:"provider-or-content-error",providerId:job.providerId,requestId:job.requestId,code:body.code,proof}});pendingState.set(job.requestId,"provider-exhausted");persist();void deliverReadySlices([poolSliceGroupKey(job)],()=>settled,wakeScheduler);}}).finally(()=>{active=Math.max(0,active-1);activeByProvider.set(job.providerId,Math.max(0,(activeByProvider.get(job.providerId)||1)-1));if(!settled)wakeScheduler();});}
+    promoteTerminalTiers();if(pendingCount>0&&!active&&dispatched===0){failOutstanding("S12_SCHEDULER_STALLED","scheduler-stalled","S12 had pending jobs but no provider could take one");void deliverReadySlices([...jobsBySlice.keys()],()=>settled,wakeScheduler);finish();return;}const unfinished=jobs.some(job=>!["complete","provider-exhausted","early-stopped"].includes(pendingState.get(job.requestId)));if(!unfinished&&!active&&!consumerPending.size){finish();return;}scheduleDeferredWake();};
+  const runPromise=new Promise(resolve=>{resolveHarvest=resolve;});if(runDeadlineMs>0)deadlineTimer=setTimeout(()=>pump(),runDeadlineMs);pump();await runPromise;
 
+  if (runTerminalFailure) return {status:"failed",batch:null,providerFailures:[...failed.values()].map(row=>row.failure),failure:runTerminalFailure,checkpoint:checkpointPayload(base,completed,deferred,failed,new Date(now()).toISOString(),checkpointState())};
   const failures = [...deferred.values()].map(row => row.defer);
   if (sliceConsumerFailures.size) return {status: "failed", batch: null, providerFailures: failures.sort((a, b) => cmp(a.providerId, b.providerId) || cmp(a.requestId, b.requestId)), sliceConsumerFailures: Object.fromEntries(sliceConsumerFailures), checkpoint: checkpointPayload(base, completed, deferred, failed, new Date(now()).toISOString(), checkpointState())};
   if (failures.length) {

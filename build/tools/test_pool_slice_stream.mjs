@@ -77,7 +77,7 @@ function makePlan() {
 }
 
 function harvestArgs(plan, onSliceSealed = null) {
-  const provider = {id: "pixabay", capabilities: ["image", "video"]};
+  const provider = {id: "pixabay", capabilities: ["image", "video", "map"]};
   const mapProvider = {id: "wikimedia", capabilities: ["image", "video", "map"]};
   return {
     plan,
@@ -104,6 +104,7 @@ function harvestArgs(plan, onSliceSealed = null) {
     isApiSlot: () => true,
     maxResults: 12,
     concurrency: 2,
+    timeBudget: {defaultMsPerPlannedJob: 100, runDeadlineMs: 5000, maxDeferAttempts: 2, perProviderMs: {}},
     producerAgent: "pool-slice-fixture",
     producerRunId: "fixture-producer-run",
     planPath: "build/media_plan.json",
@@ -496,8 +497,8 @@ test("pool jobs apply content-class routing and only changed adapters lose compl
   const legacyProviders = [
     {id: "wikimedia", capabilities: ["image", "video", "map"]},
     {id: "nara", capabilities: ["image", "video", "map"]},
-    {id: "pexels", capabilities: ["image", "video"]},
-    {id: "pixabay", capabilities: ["image", "video"]},
+    {id: "pexels", capabilities: ["image", "video", "map"]},
+    {id: "pixabay", capabilities: ["image", "video", "map"]},
   ];
   const legacyCalls = {wikimedia: 0, nara: 0};
   const legacySearch = async job => {
@@ -534,6 +535,90 @@ test("pool provider zero-hit circuit records and deprioritizes after the configu
   assert.ok(circuit.consecutiveZeroHitJobs >= 2);
   assert.equal(circuit.deprioritized, true);
   assert.equal(circuit.reason, "consecutive-zero-hit-jobs");
+});
+
+function resumableCheckpoint(checkpoint, completedJobs, deferredJobs = {}) {
+  const copy = structuredClone(checkpoint);
+  copy.completedJobs = completedJobs;
+  copy.deferredJobs = deferredJobs;
+  copy.failedJobs = {};
+  copy.sealedSlices = {};
+  copy.deliveredSlices = {};
+  delete copy.checkpointSha256;
+  copy.checkpointSha256 = hashCanonical(copy);
+  return copy;
+}
+
+test("resumed terminal tier one promotes waiting tier two", async () => {
+  const plan = makePlan(), args = harvestArgs(plan), tiers = new Map();
+  const providersFor = () => [{id: "fast", capabilities: ["image", "video", "map"]}, {id: "slow", capabilities: ["image", "video", "map"]}];
+  const queryJobsForSlot = (provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass, tier: provider.id === "slow" ? 2 : 1}];
+  const seed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, search: async job => { tiers.set(job.requestId, job.plannerTier); return {candidates: []}; }});
+  const tierOne = Object.fromEntries(Object.entries(seed.checkpoint.completedJobs).filter(([id]) => tiers.get(id) === 1));
+  assert.ok(Object.keys(tierOne).length > 0);
+  assert.ok([...tiers.values()].includes(2));
+  const resumedTiers = [];
+  const resumed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, priorCheckpoint: resumableCheckpoint(seed.checkpoint, tierOne), search: async job => { resumedTiers.push(job.plannerTier); return {candidates: []}; }});
+  assert.equal(resumed.status, "succeeded");
+  assert.ok(resumedTiers.includes(2), "terminal tier-one checkpoint cannot strand tier-two jobs");
+});
+
+test("future deferred work gets an eligibility wake-up", async () => {
+  const plan = makePlan(), args = harvestArgs(plan), tiers = new Map();
+  const providersFor = () => [{id: "fast", capabilities: ["image", "video", "map"]}, {id: "slow", capabilities: ["image", "video", "map"]}];
+  const queryJobsForSlot = (provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass, tier: provider.id === "slow" ? 2 : 1}];
+  const seed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, search: async job => { tiers.set(job.requestId, job); return {candidates: []}; }});
+  const target = [...tiers].find(([, job]) => job.plannerTier === 1)?.[0];
+  assert.ok(target);
+  const job = tiers.get(target);
+  const held = [...tiers].find(([id, job]) => id !== target && job.plannerTier === 1)?.[0];
+  assert.ok(held);
+  const completed = Object.fromEntries(Object.entries(seed.checkpoint.completedJobs).filter(([id]) => id !== target && id !== held));
+  const deferredJobs = {[target]: {status: "deferred", adapterFingerprint: job.adapterFingerprint, defer: {kind: "provider-defer", providerId: job.providerId, requestId: target, deferClass: "transport", eligibleAt: new Date(Date.now() + 50).toISOString(), attempt: 1}}};
+  const resumedCheckpoint = resumableCheckpoint(seed.checkpoint, completed, deferredJobs);
+  const retried = [];
+  const started = Date.now();
+  const resumed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, priorCheckpoint: resumedCheckpoint, search: async current => { retried.push(current.requestId); if (current.requestId === held) await new Promise(resolve => setTimeout(resolve, 180)); return {candidates: []}; }});
+  assert.equal(resumed.status, "succeeded");
+  assert.ok(retried.includes(target), "scheduler wakes the deferred request without external delivery");
+  assert.ok(Date.now() - started < 2000);
+});
+
+test("never-settling slice consumer cannot block harvest past run deadline", async () => {
+  const plan = makePlan(), args = harvestArgs(plan), started = Date.now();
+  const providersFor = () => [{id: "fast", capabilities: ["image", "video", "map"]}, {id: "slow", capabilities: ["image", "video", "map"]}];
+  const queryJobsForSlot = (provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass, tier: provider.id === "slow" ? 2 : 1}];
+  const result = await harvestPoolFirst({...args, providersFor, queryJobsForSlot,
+    timeBudget: {defaultMsPerPlannedJob: 100, runDeadlineMs: 250, maxDeferAttempts: 2, perProviderMs: {}},
+    search: async () => ({candidates: []}), onSliceSealed: () => new Promise(() => {})});
+  assert.equal(result.status, "failed");
+  assert.equal(result.failure?.code, "S12_RUN_DEADLINE_EXCEEDED");
+  assert.ok(Date.now() - started < 2000, "hard run deadline settles the harvest promise");
+});
+
+test("deadline returns deferred with the latest eligibility time", async () => {
+  const plan = makePlan(), args = harvestArgs(plan), tiers = new Map();
+  const providersFor = () => [{id: "fast", capabilities: ["image", "video", "map"]}, {id: "slow", capabilities: ["image", "video", "map"]}];
+  const queryJobsForSlot = (provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass, tier: provider.id === "slow" ? 2 : 1}];
+  const seed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, search: async job => { tiers.set(job.requestId, job); return {candidates: []}; }});
+  const target = [...tiers].find(([, job]) => job.plannerTier === 1)?.[0], job = tiers.get(target);
+  const completed = Object.fromEntries(Object.entries(seed.checkpoint.completedJobs).filter(([id]) => id !== target));
+  const latestEligibleAt = new Date(Date.now() + 5000).toISOString();
+  const deferredJobs = {[target]: {status: "deferred", adapterFingerprint: job.adapterFingerprint, defer: {kind: "provider-defer", providerId: job.providerId, requestId: target, deferClass: "transport", eligibleAt: latestEligibleAt, attempt: 1}}};
+  const result = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, priorCheckpoint: resumableCheckpoint(seed.checkpoint, completed, deferredJobs),
+    timeBudget: {defaultMsPerPlannedJob: 100, runDeadlineMs: 100, maxDeferAttempts: 2, perProviderMs: {}}, search: async () => ({candidates: []})});
+  assert.equal(result.status, "deferred");
+  assert.equal(result.latestEligibleAt, latestEligibleAt);
+});
+
+test("hard run deadline settles a provider search that never returns", async () => {
+  const plan = makePlan(), started = Date.now();
+  const result = await harvestPoolFirst({...harvestArgs(plan),
+    timeBudget: {defaultMsPerPlannedJob: 100, runDeadlineMs: 250, maxDeferAttempts: 2, perProviderMs: {}},
+    search: () => new Promise(() => {})});
+  assert.equal(result.status, "failed");
+  assert.equal(result.failure?.code, "S12_RUN_DEADLINE_EXCEEDED");
+  assert.ok(Date.now() - started < 2000);
 });
 
 test.after(() => {

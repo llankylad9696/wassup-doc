@@ -2290,6 +2290,7 @@ export function classifyPackageFailure(result, step) {
   if (result?.status === 74 && step?.packageScript === "media:review:llm") return "quota-blocked";
   if (result?.status === 76 && step?.packageScript === "media:review:llm") return "transmission-authorization-required";
   if (result?.status === 77 && step?.packageScript === "history:candidates") return "provider-preflight-stale";
+  if (result?.status === 13 && step?.packageScript === "history:candidates") return "s12-harvest-unsettled";
   if (result?.status === 78) return "disk_budget_insufficient";
   if (result?.status === 75 && (step?.packageScript === "media:review:llm" || step?.packageScript === "history:candidates" || step?.packageScript === "preflight" || step?.kind === "provider-preflight")) return "provider-retryable";
   if (step?.kind === "startup-mode") return "engine-not-ready";

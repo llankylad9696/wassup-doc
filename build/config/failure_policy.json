@@ -945,6 +945,12 @@
       "source": [
         "build/tools/lib/claude_local_client.mjs"
       ]
+    },
+    "s12-harvest-unsettled": {
+      "class": "transient",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
     }
   },
   "auditExclusions": [

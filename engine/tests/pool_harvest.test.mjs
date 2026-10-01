@@ -124,6 +124,7 @@ function harvestArgs(plan, providers, overrides = {}) {
     producerRunId: "fixture-pool-run",
     planPath: "build/media_plan.json",
     planContentSha256: sha("current-plan-content"),
+    timeBudget: {defaultMsPerPlannedJob: 250, runDeadlineMs: 2000, maxDeferAttempts: 5, perProviderMs: {}},
     ...overrides,
   };
 }
@@ -442,14 +443,14 @@ test("bounded deferred retries become proven zero-hit outcomes and allow complet
     ? [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, tier: 1}]
     : [];
   const first = await harvestPoolFirst(harvestArgs(plan, providers, {
-    queryJobsForSlot: onlyFirstChoice, timeBudget: {maxDeferAttempts: 2}, now: () => clock,
+    queryJobsForSlot: onlyFirstChoice, timeBudget: {maxDeferAttempts: 2, runDeadlineMs: 100}, now: () => clock,
     writeCheckpoint: value => { checkpoint = value; }, search,
   }));
   assert.equal(first.status, "deferred");
   const nextEligibleAt = Math.max(...Object.values(checkpoint.deferredJobs).map(row => Date.parse(row.defer.eligibleAt)));
   clock = nextEligibleAt + 1;
   const exhausted = await harvestPoolFirst(harvestArgs(plan, providers, {
-    queryJobsForSlot: onlyFirstChoice, timeBudget: {maxDeferAttempts: 2}, now: () => clock,
+    queryJobsForSlot: onlyFirstChoice, timeBudget: {maxDeferAttempts: 2, runDeadlineMs: 100}, now: () => clock,
     priorCheckpoint: checkpoint, writeCheckpoint: value => { checkpoint = value; }, search,
   }));
   assert.equal(exhausted.status, "succeeded");

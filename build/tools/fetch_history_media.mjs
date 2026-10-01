@@ -1514,6 +1514,14 @@ async function buildPoolCandidates() {
         byId.set(provider.id, provider);
       }
     }
+    // Profile routing must never strand an entity media class: when no profile-fit provider
+    // carries this media type, fall back to every preflight-authorized provider that does.
+    if (!byId.size) {
+      for (const provider of registry.providers) {
+        if (!provider.enabled || !(provider.capabilities || []).includes(mediaType) || !acquisitionProviderIds.has(provider.id) || !configured(provider)) continue;
+        byId.set(provider.id, provider);
+      }
+    }
     return [...byId.values()];
   };
   const poolTempRoot = path.join(EPISODE_MEDIA_ROOT, plan.episode, "pool-hash");

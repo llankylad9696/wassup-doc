@@ -158,6 +158,9 @@ try {
   assert.equal(resolveFailureClassification("rights-failure", projectPolicy).class, "policy-rights");
   assert.equal(resolveFailureClassification("interrupted", projectPolicy).class, "control-flow");
   assert.equal(classifyPackageFailure({status: 139}, {packageScript: "fixture:crash"}), "tool-crash");
+  assert.equal(resolveFailureClassification("s12-harvest-unsettled", projectPolicy).class, "transient", "an unsettled S12 harvest uses the configured transient retry policy");
+  assert.equal(classifyPackageFailure({status: 13}, {packageScript: "history:candidates"}), "s12-harvest-unsettled");
+  assert.equal(classifyPackageFailure({status: 13}, {packageScript: "fixture:failed"}), "nonretryable", "exit 13 remains terminal outside S12 harvesting");
   assert.equal(classifyPackageFailure({status: 1}, {packageScript: "fixture:failed"}), "nonretryable", "ordinary nonzero exits do not auto-repair without crash evidence");
   assert.equal(classifyPackageFailure({status: 1, stdout: "FAILURE_CLASSIFICATION=rights-failure"}, {kind: "deterministic-review-verifier"}), "rights-failure", "verifier rights classifications survive package-exit mapping");
   assert.equal(classifyPackageFailure({status: 1, classification: "content-rejected"}, {kind: "deterministic-review-verifier"}), "content-rejected", "canonical verifier quality classifications survive package-exit mapping");
