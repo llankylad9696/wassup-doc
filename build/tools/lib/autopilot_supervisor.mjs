@@ -6805,7 +6805,9 @@ export class AutopilotSupervisor {
     if (String(priorTreeHash).toLowerCase() === String(adoptedTreeHash).toLowerCase()) return job;
     const counters = Object.fromEntries(Object.entries(job.state?.counters || {}).map(([stage, value]) => [
       stage,
-      {...value, noProgress: 0},
+      // A newly adopted engine tree is a new retry generation for every stage (2026-10-01: Video 1 S10 stayed
+      // retry-limit blocked after the release that fixed its root cause).
+      {...value, noProgress: 0, retries: 0},
     ]));
     const failure = job.state?.failure || job.failure || {};
     const releasableNoProgress = failure.classification === "episode-repairable" &&

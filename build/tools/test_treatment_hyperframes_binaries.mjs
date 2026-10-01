@@ -45,6 +45,8 @@ const chapter = fs.readFileSync(path.join(ROOT, "build", "tools", "render_chapte
 // W77 routes every chapter HyperFrames call through runHyperFrames (catalog chapters use a
 // network-isolated CLI); render must still pass --gpu and both calls carry the spawn options.
 assert.match(chapter, /runHyperFrames\(chDir,\s*\["render"[\s\S]*?"--gpu"[\s\S]*?withHyperframesSpawnOptions\(/, "chapter render keeps --gpu through the shared spawn options");
+assert.match(chapter, /renderSession\.render\(/, "batched chapters render through the reusable producer session");
+assert.match(chapter, /if \(all\)[\s\S]*?startHyperFramesRenderSession[\s\S]*?for \(const d of dirs\)[\s\S]*?renderOne\(d, renderSession\)/, "--all uses one producer session for its sequential chapter loop");
 assert.match(chapter, /runHyperFrames\(d,\s*\["check"[\s\S]*?withHyperframesSpawnOptions\(/, "chapter check carries the shared spawn options");
 assert.match(chapter, /function runHyperFrames[\s\S]*?sh\("npx", \["hyperframes", \.\.\.commandArgs\]/, "non-catalog chapters still use the audited npx hyperframes shim");
 const fixture = fs.readFileSync(path.join(ROOT, "build", "tools", "render_treatment_fixture.mjs"), "utf8");
@@ -55,5 +57,9 @@ assert.match(ec2, /npx hyperframes render chapter[^\n]*--gpu/, "EC2 chapter rend
 const lambda = fs.readFileSync(path.join(ROOT, "build", "tools", "lambda_render.mjs"), "utf8");
 assert.match(lambda, /verifyGateIntegrity\("lambda_render\.mjs"\)[\s\S]*HARD FAIL: HyperFrames Lambda has no --gpu option/);
 assert.doesNotMatch(lambda, /hyperframes",\s*"lambda",\s*"render"/, "Lambda must not start a non-GPU HyperFrames render");
+const wrapper = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "hyperframes_render_wrapper.mjs"), "utf8");
+assert.match(wrapper, /createNetworkIsolatedHyperFramesCli\(root,\s*\{ producerServer: true \}\)/, "the producer session inherits the network-isolated pinned CLI bundle");
+assert.match(wrapper, /PRODUCER_MAX_CONCURRENT_RENDERS: "1"[\s\S]*?PRODUCER_ENABLE_BROWSER_POOL: "true"/, "one producer session pools one browser and serializes render requests");
+assert.match(wrapper, /format: "mp4", workers: 1, gpu: true/, "producer requests retain MP4, serial workers, and GPU encoding");
 
 console.log("test_treatment_hyperframes_binaries: PASS (absolute bundled media/browser binaries, overrides, child env, render/check wiring, --gpu)");

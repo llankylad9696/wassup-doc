@@ -2734,7 +2734,7 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(adopted.state.failure,null,"the stale no-progress failure is retired on adoption");
   assert.equal(adopted.state.counters.S08.noProgress,0,"S08 no-progress is reset");
   assert.equal(adopted.state.counters.S09.noProgress,0,"S09 no-progress is reset");
-  assert.equal(adopted.state.counters.S09.retries,1,"adoption preserves the separate retry counter");
+  assert.equal(adopted.state.counters.S09.retries,0,"a newly adopted engine tree is a new retry generation (2026-10-01: S10 stayed retry-limit blocked after its fix shipped)");
   assert.equal(adopted.state.noProgressEngineTreeHash,newTree,"reset evidence is bound to the adopted engine tree");
   fs.rmSync(r,{recursive:true,force:true});
 }

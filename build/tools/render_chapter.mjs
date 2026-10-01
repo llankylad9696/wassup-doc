@@ -17,7 +17,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
-import {createNetworkIsolatedHyperFramesCli} from "./lib/hyperframes_render_wrapper.mjs";
+import {createNetworkIsolatedHyperFramesCli, startHyperFramesRenderSession} from "./lib/hyperframes_render_wrapper.mjs";
 import {verifyGenericCatalogChapter} from "./lib/generic_catalog_emission.mjs";
 import {loadDeliveryProfile} from "./lib/delivery_profiles.mjs";
 import {readJson, renameWithRetry} from "./lib/files.mjs";
@@ -143,7 +143,7 @@ function ensureChapterJunctions(chDir) {
   }
 }
 
-function renderOne(chDir) {
+async function renderOne(chDir, renderSession = null) {
   const chId = path.basename(chDir);
   const key = `${epOf(chDir)}/${chId}`;
   const manifestPath = path.join(path.dirname(chDir), "manifest.json");
@@ -209,13 +209,25 @@ function renderOne(chDir) {
   // Keep them after success so an interrupted re-render can resume rather than recapturing
   // several minutes of identical chapter frames. Short chapters retain the simpler path.
   const segmentedArgs = isLongChapter ? ["--resume", "--keep-segments"] : [];
-  const r = runHyperFrames(chDir, ["render", chDir,
-    "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu", ...segmentedArgs],
-    withHyperframesSpawnOptions({ stdio: "inherit", cwd: ROOT,
-      env: { ...process.env, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout,
-        ...(isLongChapter ? { HF_SEGMENTED_CAPTURE: "true" } : {}) } }));
+  let r;
+  let failure = "";
+  if (renderSession) {
+    try {
+      r = await renderSession.render({ projectDir: chDir, outputPath: out, fps, quality, timeoutMs: Number(encTimeout) + 600_000 });
+      console.log(`HyperFrames producer render ${chId}: ${r.elapsedSeconds.toFixed(2)}s; perf=${JSON.stringify(r.perf)}`);
+    } catch (error) {
+      failure = `${error.classification || "render-failed"}: ${error.message}`;
+      r = { status: null };
+    }
+  } else {
+    r = runHyperFrames(chDir, ["render", chDir,
+      "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu", ...segmentedArgs],
+      withHyperframesSpawnOptions({ stdio: "inherit", cwd: ROOT,
+        env: { ...process.env, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout,
+          ...(isLongChapter ? { HF_SEGMENTED_CAPTURE: "true" } : {}) } }));
+  }
   if (r.status !== 0 || !fs.existsSync(out)) {
-    state("render", key, "fail", `exit=${r.status} output=${fs.existsSync(out) ? "present" : "MISSING"}`);
+    state("render", key, "fail", failure || `exit=${r.status} output=${fs.existsSync(out) ? "present" : "MISSING"}`);
     console.error(`✘ ${chId} render FAILED`);
     return false;
   }
@@ -315,10 +327,26 @@ for (const d of dirs) {
 
 // FAIL-FAST (master §14): a failed chapter is a HARD STOP — fix the root cause before any
 // further assembly. No "render the rest and hope"; deviation is a fail, not a detour.
+let renderSession = null;
+if (all) {
+  const durations = dirs.map(d => Number(readJson(path.join(path.dirname(d), "manifest.json")).find(c => c.id === path.basename(d))?.dur) || 600);
+  const maxDurationSeconds = Math.max(...durations);
+  try {
+    renderSession = await startHyperFramesRenderSession(ROOT, { maxDurationSeconds });
+    console.log(`HyperFrames producer session ready in ${renderSession.startupSeconds.toFixed(2)}s; chapters render sequentially on its pooled browser.`);
+  } catch (error) {
+    const first = dirs[0];
+    state("render", `${epOf(first)}/${path.basename(first)}`, "fail", `producer-session-startup: ${error.message}`);
+    console.error(`HARD STOP: HyperFrames producer session failed to start: ${error.message}`);
+    process.exit(1);
+  }
+}
 for (const d of dirs) {
-  if (!renderOne(d)) {
+  if (!await renderOne(d, renderSession)) {
+    await renderSession?.close();
     console.error("HARD STOP: fix the failed chapter (see PIPELINE_STATE/LESSONS) before continuing assembly.");
     process.exit(1);
   }
 }
+await renderSession?.close();
 process.exit(0);
