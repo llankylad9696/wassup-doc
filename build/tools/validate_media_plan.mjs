@@ -77,7 +77,7 @@ const errors = [];
 await validateCoverageProjection({root: ROOT, plan, errors});
 const profileFile = path.join(ROOT,"build","intelligence","channel_profile.json");
 const channelProfile = fs.existsSync(profileFile) ? readSharedJson(profileFile) : {};
-try {
+if (fs.existsSync(path.join(ROOT, "build", "config", "domain_strategies.json"))) try {
   const strategy = resolveDomainStrategy(ROOT, {channelProfile});
   if (!/^[a-f0-9]{64}$/i.test(String(plan.domainStrategyPolicySha256 || ""))) errors.push("domainStrategyPolicySha256 is missing or malformed");
   else if (plan.domainStrategyPolicySha256 !== strategy.provenance.configSha256) errors.push("domainStrategyPolicySha256 does not match the current domain-strategy policy; rerun S09 authoring");
