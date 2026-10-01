@@ -39,7 +39,7 @@ export function testProviderCoverageRegression() {
     "coverage binding must bind the episode, current plan, prior batch, live route set, and collective result");
   const poolPlan={flowId:"pool-first-v1",items:[{name:"pool-image",allocationId:"alloc-image",tier:"open-media-api",mediaType:"image",outcome:"selected"}],coverageEntities:[{entityId:"entity-image",allocationIds:["alloc-image"]}]};
   const poolFlowBinding={flowId:"pool-first-v1",flowIdentitySha256:"flow-hash",sourcePlanSha256:"source-plan-hash",sourceLedgerSha256:"source-ledger-hash",coverageEntitiesSha256:"entities-hash",planSha256:"pool-plan-hash",poolMediaClasses:["image"],cutoverGateSha256:"gate-hash"};
-  const poolArgs={episode:"EP742",plan:poolPlan,planSha256:"pool-plan-hash",priorCandidatesSha256:"prior-hash",registry:{providers:[{id:"pool-provider",enabled:true,required:true,tier:"open-media-api",capabilities:["image"]}]},liveProviderIds:new Set(["pool-provider"]),flowBinding:poolFlowBinding};
+  const poolArgs={episode:`EP${String(700+Math.floor(Math.random()*200)).padStart(3,"0")}`,plan:poolPlan,planSha256:"pool-plan-hash",priorCandidatesSha256:"prior-hash",registry:{providers:[{id:"pool-provider",enabled:true,required:true,tier:"open-media-api",capabilities:["image"]}]},liveProviderIds:new Set(["pool-provider"]),flowBinding:poolFlowBinding};
   const s08Stamp=buildProviderCoverageBinding(poolArgs);
   const s12Current=buildProviderCoverageBinding(poolArgs);
   assert(s08Stamp.coverage.ok&&JSON.stringify(s08Stamp.binding)===JSON.stringify(s12Current.binding),
