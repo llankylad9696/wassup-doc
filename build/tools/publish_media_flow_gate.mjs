@@ -182,7 +182,11 @@ export function publishMediaFlowGate({root = process.cwd(), outputRoot = root, r
       evidenceSha256: accepted.fixtureProof.evidenceSha256,
       stageIds: accepted.fixtureProof.stageIds,
       passedStages: accepted.fixtureProof.passedStages,
-      defaultFlowSelection: accepted.fixtureProof.defaultFlowSelection,
+      // Persist episode ordinals, not EP### literals: engine config must stay episode-neutral (the full proof stays hash-bound via evidenceSha256).
+      defaultFlowSelection: {
+        ...accepted.fixtureProof.defaultFlowSelection,
+        resolutions: accepted.fixtureProof.defaultFlowSelection.resolutions.map(({episode, ...row}) => ({...row, episodeOrdinal: Number(String(episode).slice(2))})),
+      },
       w103Checks: accepted.fixtureProof.w103Checks,
       returnedMediaTypes: accepted.fixtureProof.returnedMediaTypes,
       unavailableLibraryRowsExcluded: accepted.fixtureProof.unavailableLibraryRowsExcluded,
@@ -217,6 +221,9 @@ export function publishMediaFlowGate({root = process.cwd(), outputRoot = root, r
     || hashCanonical(gate.evidenceBundle) !== gate.evidenceSha256) throw new Error("W103 evidence did not validate before publication");
   if (!fs.readFileSync(configPath).equals(originalBytes)) throw new Error("media_flow.json changed during acceptance; refusing to overwrite it");
   if (absoluteOutputRoot !== absoluteRoot && !fs.readFileSync(outputConfigPath).equals(originalBytes)) throw new Error("shadow media_flow.json does not exactly match the accepted source pins");
+  // Engine config is episode-neutral (test_execution_blueprint / test_architecture_regressions run only at release, after this step).
+  const episodeLiteral = JSON.stringify(config).match(/EP\d{3}/);
+  if (episodeLiteral) throw new Error(`refusing to publish media_flow.json containing the episode literal ${episodeLiteral[0]}`);
   writeJsonAtomic(outputConfigPath, config, {root: absoluteOutputRoot});
   return {status: "passed", selectable: true, evidenceSha256: gate.evidenceSha256, canonicalS10S16EvidenceSha256: gate.canonicalS10S16Gate.evidenceSha256,
     engineTreeSha256: treeAfter.hash, fixtureProofSha256: accepted.fixtureProof.evidenceSha256};
