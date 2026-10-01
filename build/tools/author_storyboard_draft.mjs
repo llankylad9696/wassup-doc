@@ -44,7 +44,7 @@ import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { hasTreatmentPlannerSignals, planTreatment } from "./lib/treatment_planner.mjs";
 import { GeodataError } from "./lib/geodata_adapters.mjs";
 import { prepareGeodataForBeat } from "./lib/geodata_acquisition.mjs";
-import { loadCreativeContract } from "./lib/creative_director.mjs";
+import { resolveCurrentAdaptiveContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
 import { chooseAdaptiveTransition } from "./lib/adaptive_contract.mjs";
 import { validateImageTreatmentBinding } from "./lib/image_treatment.mjs";
@@ -72,7 +72,7 @@ const plan = readJson(planPath);
 const manifest = readJson(manifestPath);
 const intel = readJson(intelPath);
 const channelProfile = readJson(channelProfilePath);
-const adaptiveContract = loadCreativeContract(ROOT).adaptiveContract;
+const adaptiveContract = resolveCurrentAdaptiveContract(ROOT);
 
 const treatmentRegistryPath = path.resolve(ROOT, "build", "config", "treatment_registry.json");
 const treatmentRegistry = fs.existsSync(treatmentRegistryPath) ? readJson(treatmentRegistryPath) : null;

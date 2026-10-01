@@ -1,8 +1,10 @@
-import fs from "node:fs";
-import path from "node:path";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveCreativeContract } from "./lib/creative_director.mjs";
+import { loadCreativeContract, resolveCreativeContract, resolveCurrentAdaptiveContract, writeCreativeContract } from "./lib/creative_director.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -15,7 +17,7 @@ const documentary = resolveCreativeContract(root, {
     profile_mix: {},
   },
 });
-assert.equal(documentary.version, 3, "creative contract version tracks the current resolved schema");
+assert.equal(documentary.version, 4, "creative contract version tracks the scoped identity schema");
 assert.equal(documentary.profiles.dominant, "documentary");
 assert.equal(documentary.profiles.mix.documentary, 1);
 assert.equal(documentary.presenter.mode, "faceless", "omitting presenter config must resolve through the active policy default rather than hardcoded channel logic");
@@ -116,5 +118,53 @@ assert.match(
   "channel template must allow the full registered style-profile namespace, including aliases when supported",
 );
 assert.equal(template.presenter.mode, "faceless", "canonical template should expose the active portable presenter default");
+
+// A schema-v3 lock that binds the entire domain strategy file remains valid when
+// only S09+ sourcing and treatment settings change. Those current settings still
+// resolve for downstream consumers and the media plan carries their own identity.
+const lockRoot = fs.mkdtempSync(path.join(os.tmpdir(), "w196-creative-contract-"));
+try {
+  for (const directory of ["config", "style_profiles"]) {
+    fs.cpSync(path.join(root, "build", directory), path.join(lockRoot, "build", directory), {recursive: true});
+  }
+  const profile = {domain_strategy: "engineering-megaprojects", format_id: "documentary", profile_mix: {documentary: 1}, audience: {language: "en-GB"}};
+  const profileFile = path.join(lockRoot, "build/intelligence/channel_profile.json");
+  fs.mkdirSync(path.dirname(profileFile), {recursive: true});
+  fs.writeFileSync(profileFile, `${JSON.stringify(profile, null, 2)}\n`);
+  const strategiesFile = path.join(lockRoot, "build/config/domain_strategies.json");
+  const originalStrategies = JSON.parse(fs.readFileSync(strategiesFile, "utf8"));
+  const originalStrategiesSha = crypto.createHash("sha256").update(fs.readFileSync(strategiesFile)).digest("hex");
+  const written = writeCreativeContract(lockRoot);
+  assert.equal(written.version, 4);
+  assert.equal(Object.hasOwn(written.adaptiveContract.policyHashes, "build/config/domain_strategies.json"), false, "new creative locks omit the whole domain file hash");
+  const legacy = structuredClone(written);
+  legacy.version = 3;
+  delete legacy.creativeIdentitySha256;
+  legacy.adaptiveContract.policyHashes["build/config/domain_strategies.json"] = originalStrategiesSha;
+  const adaptiveBody = {...legacy.adaptiveContract};
+  delete adaptiveBody.contractSha256;
+  legacy.adaptiveContract.contractSha256 = crypto.createHash("sha256").update(JSON.stringify(adaptiveBody)).digest("hex");
+  const legacyBody = {...legacy};
+  delete legacyBody.contractSha256;
+  legacy.contractSha256 = crypto.createHash("sha256").update(JSON.stringify(legacyBody)).digest("hex");
+  fs.writeFileSync(path.join(lockRoot, "build/creative_contract.json"), `${JSON.stringify(legacy, null, 2)}\n`);
+
+  const updatedStrategies = structuredClone(originalStrategies);
+  const engineering = updatedStrategies.strategies["engineering-megaprojects"];
+  engineering.sourcing.sourceLadder.push("fixture-source-policy");
+  engineering.adaptiveContract.sections.body.sourceClassMix.archival = 0.2; // the documentary style profile outranks this value; it must still not break the lock
+  engineering.adaptiveContract.sections.body.variety.families.map.minSpacingSec = 44;
+  fs.writeFileSync(strategiesFile, `${JSON.stringify(updatedStrategies, null, 2)}\n`);
+  const migrated = loadCreativeContract(lockRoot);
+  assert.equal(migrated.contractSha256, legacy.contractSha256, "legacy locks validate in place without being rewritten");
+  const currentAdaptive = resolveCurrentAdaptiveContract(lockRoot);
+  assert.ok(currentAdaptive?.values?.sections?.body, "S09+ resolves the current adaptive contract under the old creative lock");
+
+  updatedStrategies.strategies["engineering-megaprojects"].lookProfile.brand += " changed";
+  fs.writeFileSync(strategiesFile, `${JSON.stringify(updatedStrategies, null, 2)}\n`);
+  assert.throws(() => loadCreativeContract(lockRoot), /creative identity changed after contract lock/, "creative look changes still require the supported S07 lock path");
+} finally {
+  fs.rmSync(lockRoot, {recursive: true, force: true});
+}
 
 console.log("test_creative_director: PASS (registry-owned aliases, hybrid normalization, policy-bound transitions/audio/narrative/presenter data, fail-closed identities, CTA/geography/attribution contract)");

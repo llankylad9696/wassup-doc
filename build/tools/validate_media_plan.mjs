@@ -8,6 +8,7 @@ import {flattenedQueries, validateSearchPasses, apiTiers, sourcingTierOrder} fro
 import {EVIDENCE_CARD_TIER, evidenceCardEligibility} from "./lib/evidence_card.mjs";
 import {loadChannelStandards, evaluateVisualStandards} from "./lib/channel_standards.mjs";
 import {readJson as readSharedJson} from "./lib/files.mjs";
+import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
 
 const TERMINAL_OUTCOMES = new Set(["selected", "generated-selected", "designed-selected", "owned-selected"]);
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
@@ -76,6 +77,11 @@ const errors = [];
 await validateCoverageProjection({root: ROOT, plan, errors});
 const profileFile = path.join(ROOT,"build","intelligence","channel_profile.json");
 const channelProfile = fs.existsSync(profileFile) ? readSharedJson(profileFile) : {};
+try {
+  const strategy = resolveDomainStrategy(ROOT, {channelProfile});
+  if (!/^[a-f0-9]{64}$/i.test(String(plan.domainStrategyPolicySha256 || ""))) errors.push("domainStrategyPolicySha256 is missing or malformed");
+  else if (plan.domainStrategyPolicySha256 !== strategy.provenance.configSha256) errors.push("domainStrategyPolicySha256 does not match the current domain-strategy policy; rerun S09 authoring");
+} catch (error) { errors.push(`cannot resolve current domain-strategy policy: ${error.message}`); }
 const channelStandards = loadChannelStandards(ROOT,channelProfile,{required:Boolean(channelProfile.channel_id)});
 let channelVisualWarnings=[];
 if(channelStandards){

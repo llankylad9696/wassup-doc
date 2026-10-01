@@ -45,7 +45,7 @@ import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReview
 // Resolved once at load: it cannot change mid-run, and a missing profile must stop the
 // run before any candidate is scored, not partway through the pool.
 import { channelFraming } from "./lib/channel_framing.mjs";
-import { loadCreativeContract } from "./lib/creative_director.mjs";
+import { resolveCurrentAdaptiveContract } from "./lib/creative_director.mjs";
 import { resolveYoutubeChannelPolicy } from "./lib/sot_plan.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { effectiveActionRequirement } from "./lib/action_intent.mjs";
@@ -111,7 +111,7 @@ const reviewWindowValidForCapability = (record, mediaType, selection, duration, 
 };
 
 const ROOT = process.cwd();
-const ADAPTIVE_CONTRACT = loadCreativeContract(ROOT).adaptiveContract;
+const ADAPTIVE_CONTRACT = resolveCurrentAdaptiveContract(ROOT);
 const YOUTUBE_POLICY = resolveYoutubeChannelPolicy({root: ROOT});
 function initialReviewBudgetFor(record) {
   const sectionName = String(record?.sectionName || record?.section || record?.contractRequirements?.sectionName || "body");

@@ -1,6 +1,7 @@
 // Pure treatment selection. This module consumes already-authored beat/evidence/media
 // facts plus the locked adaptive contract; it never calls providers or invents display values.
-import { auditTreatmentCandidate, leastRecentlyUsedFamily, loadPersistedAdaptiveContract, treatmentFamily } from "./adaptive_contract.mjs";
+import { auditTreatmentCandidate, leastRecentlyUsedFamily, treatmentFamily } from "./adaptive_contract.mjs";
+import { resolveCurrentAdaptiveContract } from "./creative_director.mjs";
 import { normalizeSectionName } from "./section_boundaries.mjs";
 import { sceneVarietyScore } from "./scene_router.mjs";
 
@@ -485,7 +486,7 @@ function orderedIds(rows, config) {
  */
 export function planTreatment(beat = {}, options = {}) {
   const strategy = options.strategy || beat.strategy || {};
-  const adaptiveContract = options.adaptiveContract || loadPersistedAdaptiveContract(options.root || process.cwd());
+  const adaptiveContract = options.adaptiveContract || resolveCurrentAdaptiveContract(options.root || process.cwd());
   const registry = options.registry || {};
   const config = treatmentConfig(strategy, registry);
   const rowsById = new Map(registryRows(registry).map(row => [normalizeId(row.id), row]));

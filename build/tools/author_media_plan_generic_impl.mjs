@@ -11,7 +11,7 @@ import { loadEntities } from "./lib/entity_manifest.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
-import { loadCreativeContract } from "./lib/creative_director.mjs";
+import { loadCreativeContract, resolveCurrentAdaptiveContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionAtTime } from "./lib/section_boundaries.mjs";
 import {evidenceSourcesForBeat, loadEpisodeResearchLedger} from "./lib/media_plan_evidence.mjs";
 import {buildProviderSpecificQueryJobs} from "./lib/sourcing_query_planner.mjs";
@@ -26,7 +26,7 @@ if (!EPISODE) throw new Error("author_media_plan_generic: could not resolve acti
 const strategy = resolveDomainStrategy(ROOT);
 if (strategy.mediaPlanMode !== "generic-v1") throw new Error(`author_media_plan_generic received non-generic strategy ${strategy.id}`);
 const creativeContract = loadCreativeContract(ROOT);
-const adaptiveContract = creativeContract.adaptiveContract;
+const adaptiveContract = resolveCurrentAdaptiveContract(ROOT);
 if (!adaptiveContract?.values?.sections) throw new Error("author_media_plan_generic: current adaptive creative contract is required");
 
 const registry = readSharedJson(path.join(ROOT, "build", "config", "provider_registry.json"));
@@ -420,6 +420,7 @@ const plan = {
   domainStrategy:strategy.id,
   strategyProvenance:strategy.provenance,
   creativeContractSha256:creativeContract.contractSha256,
+  domainStrategyPolicySha256:strategy.provenance.configSha256,
   adaptiveContractSha256:adaptiveContract.contractSha256,
   adaptiveContractProvenance:adaptiveContract.provenance,
   creativeContractProvenance:creativeContract.provenance,

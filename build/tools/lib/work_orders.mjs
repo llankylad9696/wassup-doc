@@ -920,7 +920,11 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
           "adopted-engine-repair", "bounded-stage-retry", "history-sourcing-invalidation", "input-change", "job-revision",
           "provider-preflight-refresh", "s15-quality-gap-recovery", "s15-transport-frontier", "terminal-recovery",
         ].includes(workflowRetry.cause.kind);
-        const invalidateCompletedSteps = ["job-revision", "history-sourcing-invalidation"].includes(workflowRetry.cause.kind) || s06InputChangeRetry;
+        // An adopted engine repair and the pool-first flow release both change the
+        // executable contract for the stage. Reusing a completed predecessor step
+        // here can make the supervisor report success without running the newly
+        // declared package workflow (S08 provider preflight and S09 plan rebuild).
+        const invalidateCompletedSteps = ["job-revision", "history-sourcing-invalidation", "adopted-engine-repair", "adopted-engine-release", "pool-first-flow-release"].includes(workflowRetry.cause.kind) || s06InputChangeRetry;
         const invalidateThisCompletedStep = invalidateCompletedSteps || s15ReceiptRefreshRetry || (selectiveS06Retry && previous?.status === WorkOrderState.COMPLETED && !sameS06Inputs);
         if (previous?.status === WorkOrderState.COMPLETED && !invalidateThisCompletedStep) {
           next.status = WorkOrderState.COMPLETED;

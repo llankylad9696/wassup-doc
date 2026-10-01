@@ -37,7 +37,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {loadCreativeContract} from "./lib/creative_director.mjs";
+import {resolveCurrentAdaptiveContract} from "./lib/creative_director.mjs";
 import {spokenDurationSeconds} from "./lib/adaptive_contract.mjs";
 import {buildSectionBoundaries, sectionNameFor} from "./lib/section_boundaries.mjs";
 verifyGateIntegrity("storyboard_advisor.mjs");
@@ -63,7 +63,7 @@ if (doc.styleProfile) {
   const profPath = path.join(ROOT, "build", "style_profiles", `${doc.styleProfile}.json`);
   if (fs.existsSync(profPath)) prof = JSON.parse(fs.readFileSync(profPath, "utf8"));
 }
-const adaptiveContract = loadCreativeContract(ROOT).adaptiveContract;
+const adaptiveContract = resolveCurrentAdaptiveContract(ROOT);
 // mirrors FLOOR.thCeiling in audit_layout.mjs (PRODUCTION_MASTER §4), including its channel-level
 // override file, so this advisor's guidance doesn't silently drift from the actual enforced
 // ceiling when build/audit_rules.json overrides it. (Episode-level audit_rules.json is skipped

@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
-import { loadCreativeContract } from "./lib/creative_director.mjs";
+import { resolveCurrentAdaptiveContract } from "./lib/creative_director.mjs";
 import {
   semanticReviewInputHash, finalSelectionInputHash, goldenFileFor,
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
@@ -36,7 +36,7 @@ const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 let GOLDEN = null;
 
 function currentInitialReviewBudgetBySection() {
-  const contract = loadCreativeContract(ROOT).adaptiveContract;
+  const contract = resolveCurrentAdaptiveContract(ROOT);
   return Object.fromEntries(Object.entries(contract.values.sections).map(([section, values]) => [section, values.review.initialCandidatesPerBeat]));
 }
 

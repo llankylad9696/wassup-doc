@@ -11,6 +11,32 @@ fs.mkdirSync(path.join(root,"build","config"),{recursive:true});
 fs.copyFileSync(path.join(process.cwd(),"build","config","free_first_routing.json"),path.join(root,"build","config","free_first_routing.json"));
 const put=(relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value));return file;};
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+// A new adopted engine contract must execute provider preflight and the pool-first
+// media-plan workflow again. Completed predecessor work orders are not current
+// evidence for either release cause.
+{
+  const map=JSON.parse(fs.readFileSync(path.join(process.cwd(),"production/EXECUTION_MAP.json"),"utf8"));
+  for(const [stage,causeKind] of [["S08","adopted-engine-repair"],["S08","adopted-engine-release"],["S09","pool-first-flow-release"],["S09","adopted-engine-release"]]){
+    const id=`release-${stage}-${causeKind}`,workflow=map.stages.find(row=>row.id===stage).persistentSupervisor.workflow;
+    let prior=syncWorkflowWorkOrders({root,episode,jobId:id,stage,workflow});
+    const priorSteps=new Set(Object.values(prior.orders).filter(row=>row.stage===stage&&row.inputs?.stepId).map(row=>row.id));
+    assert.equal(priorSteps.size,workflow.length,`${stage} publishes one work order per declared step`);
+    while(priorSteps.size){
+      const ready=readyWorkOrders({root,episode,jobId:id}).filter(order=>priorSteps.has(order.id));
+      assert(ready.length,`${stage} predecessor workflow remains claimable in dependency order`);
+      for(const order of ready){
+        claimWorkOrder({root,episode,jobId:id,id:order.id,owner:`release-${stage}-fixture`});
+        completeWorkOrder({root,episode,jobId:id,id:order.id,owner:`release-${stage}-fixture`,result:{ok:true}});
+        priorSteps.delete(order.id);
+      }
+    }
+    const retryCause={id:crypto.createHash("sha256").update(`${stage}:${causeKind}`).digest("hex"),kind:causeKind,reason:"new validated engine release"};
+    const next=syncWorkflowWorkOrders({root,episode,jobId:id,stage,workflow,retryCause,engineTreeHash:"b".repeat(64)});
+    const generation=Object.values(next.orders).filter(row=>row.stage===stage&&row.inputs.workflowRetry?.id===retryCause.id);
+    assert.equal(generation.length,workflow.length,`${stage} publishes the full declared workflow for ${causeKind}`);
+    assert(generation.every(row=>row.status!==WorkOrderState.COMPLETED&&!row.reusedFromOrderId),`${stage} re-runs every completed predecessor step after release adoption`);
+  }
+}
 const input=put("inputs/source.json",{"source":"current"}),evidence=put("evidence/result.json",{"ok":true});
 const base={episode,stage:"S15",type:"MATERIALIZE_CANDIDATE",inputs:{beat:"beat_one",candidateId:"candidate_one",apiKey:"sk-secret-value-that-must-not-persist"},inputHashes:{"inputs/source.json":sha(input)},dependencies:[],allowedCapabilities:["artifact-materialization"],completionContract:{validation:"candidate-materialization-v2"},attemptPolicy:{maxAttempts:1}};
 const first=makeWorkOrder({root,...base}),second=makeWorkOrder({root,...base,type:"REVIEW_CANDIDATE",inputs:{beat:"beat_one",candidateId:"candidate_one"},dependencies:[first.id],allowedCapabilities:["multimodal-review"],completionContract:{validation:"media-review-v4"}});

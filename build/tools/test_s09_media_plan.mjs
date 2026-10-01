@@ -7,6 +7,7 @@ import {evaluateVisualStandards} from "./lib/channel_standards.mjs";
 import {evidenceCardEligibility} from "./lib/evidence_card.mjs";
 import {evidenceSourcesForBeat, loadEpisodeResearchLedger} from "./lib/media_plan_evidence.mjs";
 import {validateMediaPlan} from "./validate_media_plan.mjs";
+import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s09-media-plan-"));
 const write = (relative, value) => {
@@ -49,7 +50,8 @@ try {
   assert.equal(selected.metrics["visual.familyShare.archival-still"].status, "hard-fail");
 
   const episode = `EP${String(777).padStart(3, "0")}`;
-  write("build/intelligence/channel_profile.json", {research: {claimsFile: "research/episodes/EP###/claims.json", sourcesFile: "research/episodes/EP###/sources.json"}});
+  write("build/config/domain_strategies.json", JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/config/domain_strategies.json"), "utf8")));
+  write("build/intelligence/channel_profile.json", {domain_strategy: "engineering-megaprojects", research: {claimsFile: "research/episodes/EP###/claims.json", sourcesFile: "research/episodes/EP###/sources.json"}});
   write(`research/episodes/${episode}/claims.json`, {claims: [
     {id: "C1", status: "verified", safe_wording: "Use the reviewed wording for claim one.", claim: "Alternate wording.", support: [{source_id: "S1"}]},
     {id: "C2", status: "verified", claim: "Fallback claim wording for claim two.", support: [{sourceId: "S2"}]},
@@ -75,7 +77,7 @@ try {
   write("build/config/provider_registry.json", {providers: [], policy: {fallbackOrder: ["owned-library", "historical-api", "open-media-api", "stock-api", "evidence-card", "designed-scene", "generated-last"]}});
   write("build/config/storyboard_intelligence.json", {timeline: {hookSecondsPerVisual: 10}});
   write(`scripts/${episode}/beats.json`, {beats: ["b1", "b2", "b3"].map(id => ({id}))});
-  const validPlan = {schemaVersion: 3, episode, durationSec: 30, items: [0, 1, 2].map(index => ({
+  const validPlan = {schemaVersion: 3, episode, durationSec: 30, domainStrategy: "engineering-megaprojects", domainStrategyPolicySha256: resolveDomainStrategy(root).provenance.configSha256, items: [0, 1, 2].map(index => ({
     name: `hook_part${index + 1}_shot001_designed`,
     beatId: `hook_part${index + 1}_shot001`,
     scriptBeatId: `b${index + 1}`,
@@ -108,6 +110,14 @@ try {
   missingSource.items[0].planningError = {code: "S09_EVIDENCE_SOURCE_MISSING"};
   write("build/media_plan.json", missingSource);
   await assert.rejects(() => validateMediaPlan({root}), /S09_EVIDENCE_SOURCE_MISSING/);
+  const changedStrategy = JSON.parse(fs.readFileSync(path.join(root, "build/config/domain_strategies.json"), "utf8"));
+  changedStrategy.strategies["engineering-megaprojects"].sourcePolicyFingerprintFixture = "changed";
+  write("build/config/domain_strategies.json", changedStrategy);
+  write("build/media_plan.json", validPlan);
+  await assert.rejects(() => validateMediaPlan({root}), /domainStrategyPolicySha256 does not match/);
+  const reboundPlan = {...validPlan, domainStrategyPolicySha256: resolveDomainStrategy(root).provenance.configSha256};
+  write("build/media_plan.json", reboundPlan);
+  assert.deepEqual(await validateMediaPlan({root}), {episode, itemCount: 3, allocationCount: 3, durationSec: 30}, "S09 rebinds a plan to the current source policy without changing the creative lock");
 } finally {
   fs.rmSync(root, {recursive: true, force: true});
 }

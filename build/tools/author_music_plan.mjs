@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { readJson, writeJson, flagValue } from "./lib/files.mjs";
 import { validateMusicPlan } from "./validate_music_plan.mjs";
 import { resolveSonicIdentity } from "./lib/ambience_planner.mjs";
-import { loadPersistedAdaptiveContract } from "./lib/adaptive_contract.mjs";
+import { resolveCurrentAdaptiveContract } from "./lib/creative_director.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
 
 const ROOT = process.cwd();
@@ -158,7 +158,7 @@ function cueFor(section, index, plan, motifId) {
 
 export function authorMusicPlan({ episode = ["EP", "000"].join(""), sections = [], look = null, domainStrategy = null, sonicIdentity = null, root = ROOT, outputFile = null, motifId = "documentary-continuity", adaptiveContract: suppliedAdaptiveContract = null } = {}) {
   if (!/^EP\d{3}$/i.test(String(episode))) throw new Error("music plan requires an EP### episode");
-  const adaptiveContract = suppliedAdaptiveContract || loadPersistedAdaptiveContract(root);
+  const adaptiveContract = suppliedAdaptiveContract || resolveCurrentAdaptiveContract(root);
   const policy = readSectionSoundPolicy(root), emotionPlan = deriveSectionEmotionPlan(sections, { policy, look, domainStrategy, sonicIdentity, adaptiveContract });
   const allowedDescriptors = new Set(policy.controlledVocabulary?.descriptors || []), allowedInstrumentation = new Set(policy.controlledVocabulary?.instrumentation || []);
   for (const section of emotionPlan.sections) {

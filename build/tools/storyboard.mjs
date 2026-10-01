@@ -90,7 +90,7 @@ import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
 import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./lib/editorial_scenes.mjs";
 import { readEpisodeItemStructure } from "./lib/item_structure.mjs";
 import { validateMusicTimeline } from "./lib/audio_timeline.mjs";
-import { loadCreativeContract } from "./lib/creative_director.mjs";
+import { loadCreativeContract, resolveCurrentAdaptiveContract } from "./lib/creative_director.mjs";
 import { auditAdaptiveStoryboard, scorecardFloorsForBeat } from "./lib/adaptive_contract.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
 import { validateImageTreatmentBinding } from "./lib/image_treatment.mjs";
@@ -142,7 +142,7 @@ function validateBeats(doc, stage) {
   let creativeContract;
   try { creativeContract = loadCreativeContract(ROOT); }
   catch (error) { die(`${stage}: ${error.message}`); }
-  const adaptiveContract = creativeContract.adaptiveContract;
+  const adaptiveContract = resolveCurrentAdaptiveContract(ROOT);
   const scriptBeatsFile = path.join(ROOT, "scripts", doc.episode, "beats.json");
   let scriptBeatIds, scriptBeatsDoc;
   try {

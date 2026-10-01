@@ -2831,6 +2831,13 @@ export function workflowRetryCauseForStage(job, stage, {isSpent = null} = {}) {
     previousEngineTreeHash: adoptedRetry.previousEngineTreeHash || null,
     adoptedEngineTreeHash: adoptedRetry.adoptedEngineTreeHash || null,
   }, adoptedRetry.at);
+  const adoptedTreeReset = state.noProgressEngineTreeReset;
+  if (Array.isArray(adoptedTreeReset?.resetStages) && adoptedTreeReset.resetStages.includes(stageId) &&
+      /^[a-f0-9]{64}$/i.test(String(adoptedTreeReset.adoptedEngineTreeHash || ""))) add("adopted-engine-release", "a new adopted engine tree reopened this stage workflow", {
+    previousEngineTreeHash: adoptedTreeReset.previousEngineTreeHash || null,
+    adoptedEngineTreeHash: adoptedTreeReset.adoptedEngineTreeHash,
+    generationPolicy: 1,
+  }, adoptedTreeReset.at);
 
   const providerPreflightRetry = state.providerPreflightRetry;
   if (stageId === "S08" && stage?.state === RecoveryState.COMPLETED_STALE && stage?.validator?.ok === false) add("provider-preflight-refresh", "stale canonical S08 provider preflight must be refreshed", {
@@ -6730,6 +6737,33 @@ export class AutopilotSupervisor {
     return this._engineTreeHash;
   }
 
+  resetNoProgressForAdoptedEngine({dir, job} = {}) {
+    const adoptedTreeHash = this.adoptedReleaseEngineTreeHash();
+    if (!adoptedTreeHash) return job;
+    const priorTreeHash = job.state?.noProgressEngineTreeHash ||
+      job.state?.poolFirstFlowReleaseRevision?.releaseEngineTreeHash ||
+      job.state?.adoptedRepairRetry?.adoptedEngineTreeHash || null;
+    if (!priorTreeHash) {
+      this.persist(dir, job, {noProgressEngineTreeHash: adoptedTreeHash});
+      return json(path.join(dir, "job.json"));
+    }
+    if (String(priorTreeHash).toLowerCase() === String(adoptedTreeHash).toLowerCase()) return job;
+    const counters = Object.fromEntries(Object.entries(job.state?.counters || {}).map(([stage, value]) => [
+      stage,
+      {...value, noProgress: 0},
+    ]));
+    const failure = job.state?.failure || job.failure || {};
+    const releasableNoProgress = failure.classification === "episode-repairable" &&
+      ["successful action did not advance canonical recovery", "declared stage workflow did not advance canonical evidence"].includes(failure.message);
+    this.persist(dir, job, {
+      counters,
+      noProgressEngineTreeHash: adoptedTreeHash,
+      noProgressEngineTreeReset: {previousEngineTreeHash: priorTreeHash, adoptedEngineTreeHash: adoptedTreeHash, resetStages: Object.keys(counters), at: this.timestamp()},
+      ...(releasableNoProgress ? {status: "claimed", failure: null, failureDisposition: null, deferredWorker: null} : {}),
+    });
+    return json(path.join(dir, "job.json"));
+  }
+
   executeWorkflow(stage, job, dir, policy, {workflowRetry: workflowRetryOverride = null} = {}) {
     const model = resolveReasoningModel(this.root, policy),
       runs = [],
@@ -6785,7 +6819,7 @@ export class AutopilotSupervisor {
     // An outer retry cause created after failure is newer authority than an older live DAG.
     // Keep resuming when the live generation already carries that cause; otherwise let the
     // work-order ledger supersede the stale generation before publishing the new one.
-    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "pool-first-flow-release", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "terminal-recovery", "bounded-stage-retry", "provider-preflight-refresh", "history-sourcing-invalidation", "s15-transport-frontier", "s15-quality-gap-recovery"]),
+    const startsFreshGeneration = new Set(["input-change", "s06-authoring-input-drift", "job-revision", "pool-first-flow-release", "creative-budget-restored", "infrastructure-change", "adopted-engine-repair", "adopted-engine-release", "terminal-recovery", "bounded-stage-retry", "provider-preflight-refresh", "history-sourcing-invalidation", "s15-transport-frontier", "s15-quality-gap-recovery"]),
       supersedingStaleGeneration = retryCause && startsFreshGeneration.has(retryCause.kind) && activeStageOrders.some(order => order.inputs?.workflowRetry?.id !== retryCause.id),
       liveWorkflowOrders = supersedingStaleGeneration ? [] : activeStageOrders,
       liveGenerations = new Set(liveWorkflowOrders.map(order => JSON.stringify({retry: order.inputs?.workflowRetry || null, recoveryToken: order.inputs?.recoveryToken || null})));
@@ -7397,6 +7431,10 @@ export class AutopilotSupervisor {
     const revisionAdoption=this.adoptPublishedRevision({dir,job,policy});
     if(!revisionAdoption.ok){this.releaseLease(dir,"job-revision-adoption-failed");return {status:"repair-required",reason:revisionAdoption.reason,revision:revisionAdoption.revision||null};}
     if(revisionAdoption.adopted)job=json(path.join(dir,"job.json"));
+    // No-progress is an engine-contract budget. Adoption of a new validated tree
+    // is the supported release transition that resets it and reopens a matching
+    // no-progress repair-required job without hand-editing durable episode state.
+    job = this.resetNoProgressForAdoptedEngine({dir, job});
     const flowReleaseRevision=this.adoptPoolFirstFlowReleaseRevision({dir,job});
     if(!flowReleaseRevision.ok){this.persist(dir,job,{status:"repair-required",sourcingFlowRevisionFailure:{reason:flowReleaseRevision.reason,recordedAt:this.timestamp()}});this.releaseLease(dir,"pool-first-flow-release-revision-failed");return {status:"repair-required",reason:flowReleaseRevision.reason};}
     if(flowReleaseRevision.adopted)job=json(path.join(dir,"job.json"));
@@ -9746,11 +9784,25 @@ export class AutopilotSupervisor {
           episode: job.episode,
           map,
         }),
-        advanced =
-          Boolean(result?.progressed) ||
-          after?.id !== before.id ||
-          after?.state !== before.state;
+        beforeStageIndex = (map.stages || []).findIndex(stage => stage.id === before.id),
+        afterStageIndex = after ? (map.stages || []).findIndex(stage => stage.id === after.id) : -1,
+        canonicalAdvanced = !after || (!after.engineGate && (
+          afterStageIndex > beforeStageIndex ||
+          (beforeStageIndex < 0 && after.id !== before.id) ||
+          (afterStageIndex === beforeStageIndex && after?.state === RecoveryState.COMPLETED_VALID && before.state !== RecoveryState.COMPLETED_VALID)
+        )),
+        advanced = canonicalAdvanced;
       const nextPhaseId = map.phases?.find(phase => phase.steps?.includes(after?.id))?.id || null;
+      const isDeclaredStageAction = Boolean(before.persistentSupervisor?.workflow || before.outerSupervisor?.workflow || before.script || before.unattended?.safe);
+      if (result?.ok && isDeclaredStageAction && !canonicalAdvanced) {
+        const runs = Array.isArray(result.reasoningRuns) ? result.reasoningRuns : [];
+        const reused = runs.filter(run => run.kind === "workflow-reused").map(run => run.step).filter(Boolean);
+        const executed = runs.filter(run => run.kind !== "workflow-reused").map(run => run.packageScript || run.step || run.kind).filter(Boolean);
+        const detail = reused.length && !executed.length
+          ? `all declared workflow steps were reused as completed (${reused.join(", ")}) without executing the stage workflow`
+          : `declared stage action returned success (${executed.join(", ") || before.script || before.id})`;
+        result = {...result, ok: false, classification: "episode-repairable", error: `${before.id} ${detail}; canonical recovery remains ${after?.state || "unknown"}: ${after?.reason || "stage evidence did not validate"}`};
+      }
       if (!result?.ok) {
         const classification = result.classification || "nonretryable";
         let resolvedFailure;
@@ -9920,6 +9972,7 @@ export class AutopilotSupervisor {
         retries: 0,
         noProgress: advanced ? 0 : counters.noProgress + 1,
         ...(retryIdentity ? { retryIdentity } : {}),
+        ...(this.adoptedReleaseEngineTreeHash() ? {noProgressEngineTreeHash: this.adoptedReleaseEngineTreeHash()} : {}),
       };
       if (next.noProgress >= policy.noProgressLimit) {
         this.persist(dir, job, {

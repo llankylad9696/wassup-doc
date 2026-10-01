@@ -1824,11 +1824,12 @@ assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identitie
   const supervisor = new AutopilotSupervisor({root: r, gitHead: "new-legacy-s15-contract", executor: {resolve: () => retryStage, runPackage: ({script}) => {calls.push(script); return {ok: true};}}, reasoningAdapter: {run: () => ({ok: true})}});
   const result = supervisor.run();
   const after = jobAt(r, "legacy-s15-supervisor");
-  assert.equal(result.status, "no-progress", "supervisor consumes legacy authorization and resumes the current S15 boundary");
+  assert.equal(result.status, "failed-nonretryable", "a successful S15 command without canonical evidence progress is not reported as stage success");
   assert.deepEqual(calls, ["media:review:llm"], "legacy recovery invokes S15 through the supervisor exactly once");
   assert.equal(after.state.terminalRecovery.reason, "bounded S15 legacy provenance recovery", "new recovery receipt records the bounded legacy reason");
   assert.equal(after.state.terminalRecovery.legacyProvenance.newAuthorityCommit, "new-legacy-s15-contract", "new recovery receipt records the authorizing commit");
-  assert.equal(after.state.failure, null, "successful supervisor retry clears only the current failure");
+  assert.equal(after.state.failure.classification, "episode-repairable", "no-progress is typed as a stage evidence failure");
+  assert.match(after.state.failure.message, /declared stage action returned success.*canonical recovery remains/, "no-progress reports the exact workflow/evidence reason");
   assert.equal(after.state.failureHistory.at(-1).batchHash, batchHash, "historical S15 failure remains in recovery history");
   assert.equal(after.state.failureHistory.at(-1).message, failure.message, "historical failure message is preserved semantically");
   fs.rmSync(r, {recursive: true, force: true});
@@ -2023,7 +2024,7 @@ assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identitie
 {const r=proofRoot();addAt(r,"stale-authoring");writeAt(r,"build/config/staleness_reconciliation.json",JSON.parse(fs.readFileSync(path.join(process.cwd(),"build/config/staleness_reconciliation.json"),"utf8")));writeAt(r,"scripts/EP777/script.md","script");let pos=0;const packages=[],stale={id:"S06",state:"COMPLETED_STALE",reason:"S06 script artifact stale",evidence:["scripts/EP###/script.md"],staleRecovery:{kind:"deterministic-validator",packageScript:"script:validate",args:["EP###"],requiresExistingEvidence:true,requiresCurrentInputs:true},persistentSupervisor:{workflow:[{id:"author-script",kind:"deterministic-producer",packageScript:"script:author-fixture",args:[]},{id:"validate-script",kind:"deterministic-validator",packageScript:"script:validate",args:["EP###"]}]}},next=stage("S07"),supervisor=new AutopilotSupervisor({root:r,executor:{startup:()=>({ok:true}),resolve:()=>pos?next:stale,runPackage:call=>{packages.push(call.script);assert.deepEqual(call.args,call.script==="script:validate"?["EP777"]:[]);pos++;return {ok:true};}},reasoningAdapter:{run:()=>{throw new Error("fixture workflow should remain deterministic")}}});assert.equal(supervisor.run().status,"progressed","missing S06 authoring identity runs its declared workflow through stale reconciliation");assert.deepEqual(packages,["script:author-fixture","script:validate"],"stale S06 runs authoring and validation steps instead of validator-only recovery");fs.rmSync(r,{recursive:true,force:true});}
 {const r=proofRoot();addAt(r,"cross");let pos=0,clock=Date.now();const stages=[stage("OLD"),stage("NEW"),stage("DONE")],executor={startup:()=>({ok:true}),resolve:()=>stages[pos],runRecoveryStep:()=>pos===0?{ok:false,classification:"provider-retryable",error:"provider failed"}:(pos++,{ok:true})},sup=new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})},now:()=>clock});assert.equal(sup.run().status,"deferred-rate-limit");assert.equal(jobAt(r,"cross").state.failure.stage,"OLD","real provider failure writes current failure");clock=Date.parse(jobAt(r,"cross").state.deferredWorker.nextEligibleAt)+1;pos=1;assert.equal(sup.run().status,"progressed");assert.deepEqual(jobAt(r,"cross").state.counters.NEW,{retries:0,noProgress:0},"successful later stage does not inherit prior retry count");fs.rmSync(r,{recursive:true,force:true});}
 for(const classification of ["credential-blocked","budget-blocked","engine-not-ready"]){const r=proofRoot();addAt(r,`static-${classification}`);const f=makeProgressSupervisor(r,[stage("STATIC")],{failure:classification});assert.equal(f.supervisor.run().status,"blocked-infrastructure");assert.equal(f.supervisor.run().status,"idle",`${classification} is not re-claimed while its environment fingerprint is unchanged`);assert.equal(jobAt(r,`static-${classification}`).state.status,"blocked-infrastructure",`${classification} remains durably blocked`);assert.equal(jobAt(r,`static-${classification}`).state.counters.STATIC.retries,0,`${classification} does not consume provider retry`);fs.rmSync(r,{recursive:true,force:true});}
-{const r=proofRoot();addAt(r,"nop");const f=makeProgressSupervisor(r,[stage("STILL")],{noProgress:true});assert.equal(f.supervisor.run().status,"no-progress");assert.equal(jobAt(r,"nop").state.counters.STILL.noProgress,1);assert.equal(f.supervisor.run().status,"repair-required");assert.equal(f.calls(),2,"no-progress stops rather than looping");assert.equal(jobAt(r,"nop").state.counters.STILL.retries,0,"no-progress consumes no provider retry");assert.equal(jobAt(r,"nop").state.failure.classification,"episode-repairable","no-progress limit writes a new repairable failure");assert.equal(jobAt(r,"nop").state.failure.message,"successful action did not advance canonical recovery","no-progress failure message is truthful");fs.rmSync(r,{recursive:true,force:true});}
+{const r=proofRoot();addAt(r,"nop");const f=makeProgressSupervisor(r,[stage("STILL")],{noProgress:true});assert.equal(f.supervisor.run().status,"failed-nonretryable","a declared action that returns success without canonical evidence is rejected immediately");assert.equal(jobAt(r,"nop").state.counters.STILL.noProgress,0,"false success does not consume the generic no-progress budget");f.supervisor.run();assert.equal(f.calls(),1,"the precise no-progress failure prevents an unchanged action loop");assert.equal(jobAt(r,"nop").state.counters.STILL.retries,0,"false success consumes no provider retry");assert.equal(jobAt(r,"nop").state.failure.classification,"episode-repairable","false success is typed as an episode evidence failure");assert.match(jobAt(r,"nop").state.failure.message,/declared stage action returned success.*canonical recovery remains/,"false success records the declared action and unchanged canonical boundary");fs.rmSync(r,{recursive:true,force:true});}
 
 // 5: scope is observed from disk, including previously-excluded job-control state.
 {const r=proofRoot(),policy=JSON.parse(fs.readFileSync(path.join(r,"production/SUPERVISOR_POLICY.json"))),workflow={outerSupervisor:{workflow:[{id:"author",kind:"author",artifact:"build/allowed.json"}]}};let runNumber=0;const run=fn=>{const jobId=`scope-${++runNumber}`,dir=path.join(r,"production/jobs",jobId),job={jobId,episode:"EP777"};fs.mkdirSync(dir,{recursive:true});return new AutopilotSupervisor({root:r,executor:{},reasoningAdapter:{run:task=>{fn(task);return {ok:true,changedFiles:[]};}}}).executeWorkflow(workflow,job,dir,policy);};assert.equal(run(task=>writeAt(r,task.allowedArtifacts[0],"ok")).ok,true,"allowed artifact write passes");assert.equal(run(task=>{writeAt(r,task.allowedArtifacts[0],"ok3");writeAt(r,"build/doctor/report.json","{}");writeAt(r,"build/STAGE_STATUS.md","status");}).ok,true,"a concurrent doctor/status write is not charged to the worker");assert.equal(run(task=>{writeAt(r,task.allowedArtifacts[0],"ok2");writeAt(r,"build/unrelated.json","bad");}).classification,"episode-repairable","unrelated episode write fails closed");assert.equal(run(()=>writeAt(r,"build/tools/hostile.mjs","bad")).classification,"engineering-repair-required","protected source write requires engineering repair");assert.equal(run(()=>writeAt(r,"production/jobs/other/job.json","bad")).classification,"engineering-repair-required","job-control mutation is observed despite fake changedFiles claim");assert(snapshotFiles(r).has("production/jobs/other/job.json"),"control plane is included in snapshots");fs.rmSync(r,{recursive:true,force:true});}
@@ -2679,6 +2680,47 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   assert.equal(recovery.stages.find(stage => stage.id === "S09").event.event, "flow-revision", "the route invalidation is represented as a typed recovery event");
   assert.equal(recovery.firstRequired.id, "S09", "the first required stage after route adoption is S09");
   fs.rmSync(r, {recursive: true, force: true});
+}
+// Adopting a different engine tree clears no-progress counters and automatically
+// reopens the matching repair-required boundary; the director never edits job state.
+{
+  const r=proofRoot(),jobId="adopted-tree-no-progress",episode="EP777",dir=path.join(r,"production/jobs",jobId),oldTree="a".repeat(64),newTree="b".repeat(64);
+  fs.mkdirSync(dir,{recursive:true});
+  const job={jobId,episode,state:{status:"repair-required",lastProgressStage:"S08",failure:{classification:"episode-repairable",stage:"S09",message:"successful action did not advance canonical recovery"},poolFirstFlowReleaseRevision:{releaseEngineTreeHash:oldTree},counters:{S08:{retries:2,noProgress:4},S09:{retries:1,noProgress:2}}}};
+  writeAt(r,`production/jobs/${jobId}/job.json`,job);
+  const supervisor=new AutopilotSupervisor({root:r,executor:{},reasoningAdapter:{}});
+  supervisor.adoptedReleaseEngineTreeHash=()=>newTree;
+  supervisor.resetNoProgressForAdoptedEngine({dir,job});
+  const adopted=readAt(r,`production/jobs/${jobId}/job.json`);
+  assert.equal(adopted.state.status,"claimed","new adopted tree reopens the exact no-progress repair-required job");
+  assert.equal(adopted.state.failure,null,"the stale no-progress failure is retired on adoption");
+  assert.equal(adopted.state.counters.S08.noProgress,0,"S08 no-progress is reset");
+  assert.equal(adopted.state.counters.S09.noProgress,0,"S09 no-progress is reset");
+  assert.equal(adopted.state.counters.S09.retries,1,"adoption preserves the separate retry counter");
+  assert.equal(adopted.state.noProgressEngineTreeHash,newTree,"reset evidence is bound to the adopted engine tree");
+  fs.rmSync(r,{recursive:true,force:true});
+}
+// The normal supervisor boundary performs the reset after release adoption before
+// it dispatches S08; no operator edit or direct stage invocation is required.
+{
+  const r=proofRoot(),jobId="adopted-tree-boundary",episode="EP777",oldTree="c".repeat(64),newTree="d".repeat(64),map=readAt(process.cwd(),"production/EXECUTION_MAP.json");
+  writeAt(r,"production/EXECUTION_MAP.json",map);
+  addAt(r,jobId,episode);
+  const inboxJob=readAt(r,`production/inbox/${jobId}/job.json`);
+  inboxJob.state={status:"repair-required",startupComplete:true,lastProgressStage:"S07",failure:{classification:"episode-repairable",stage:"S08",message:"successful action did not advance canonical recovery"},poolFirstFlowReleaseRevision:{releaseEngineTreeHash:oldTree},counters:{S08:{retries:1,noProgress:4},S09:{retries:0,noProgress:2}}};
+  writeAt(r,`production/inbox/${jobId}/job.json`,inboxJob);
+  const calls=[],s08={...map.stages.find(row=>row.id==="S08"),state:"NOT_STARTED"};
+  const supervisor=new AutopilotSupervisor({root:r,executor:{resolve:()=>s08,runPackage:({script})=>{calls.push(script);return{ok:true};}},reasoningAdapter:{run:()=>({ok:true})},candidateEngineRoot:r,candidateEngineTreeHash:newTree,getSourceRevision:()=>"w195-release-fixture"});
+  supervisor.adoptPoolFirstFlowReleaseRevision=()=>({ok:true,adopted:false});
+  supervisor.run();
+  const adopted=jobAt(r,jobId),store=loadWorkOrderStore({root:r,episode,jobId}),freshOrders=Object.values(store.orders).filter(order=>order.stage==="S08"&&order.inputs?.workflowRetry?.kind==="adopted-engine-release");
+  assert.deepEqual(calls,["media:preflight:s08"],"normal adoption boundary dispatches the declared S08 package");
+  assert.equal(adopted.state.noProgressEngineTreeHash,newTree,"normal boundary binds reset to the adopted tree");
+  assert.equal(adopted.state.counters.S08.noProgress,0,"normal boundary resets S08 no-progress before dispatch");
+  assert.equal(adopted.state.counters.S09.noProgress,0,"normal boundary resets downstream no-progress before dispatch");
+  assert.equal(freshOrders.length,1,"normal boundary publishes a fresh release-bound S08 work order");
+  assert.match(adopted.state.failure.message,/declared stage action returned success.*canonical recovery remains/,"normal boundary rejects a successful package without valid S08 evidence");
+  fs.rmSync(r,{recursive:true,force:true});
 }
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");

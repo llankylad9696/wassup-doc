@@ -401,7 +401,6 @@ export function resolveAdaptiveContract({ root = process.cwd(), channelProfile, 
 
   const channelProfileFile = channelProfile.__sourceFile || path.join(root, "build", "intelligence", "channel_profile.json");
   const policyFiles = [
-    strategy.configFile,
     path.join(root, "build", "config", "style_profile_registry.json"),
     path.join(root, "build", "config", "transition_policy.json"),
     path.join(root, "build", "config", "audio_event_policy.json"),
@@ -428,6 +427,43 @@ export function resolveAdaptiveContract({ root = process.cwd(), channelProfile, 
   };
   result.contractSha256 = digest(JSON.stringify(result));
   return result;
+}
+
+/** Creative identity omits source/treatment budgets: those are refreshed by S09 and
+ * bound to the media plan. The values remain in the full adaptive contract for use
+ * by downstream reviewers and storyboard validators. */
+export function creativeAdaptiveProjection(contract) {
+  const projected = clone(contract);
+  if (!projected || typeof projected !== "object") return projected;
+  delete projected.contractSha256;
+  delete projected.policyHashes?.["build/config/domain_strategies.json"];
+  if (projected.values?.sections && typeof projected.values.sections === "object") {
+    for (const section of Object.values(projected.values.sections)) {
+      if (!section || typeof section !== "object") continue;
+      delete section.sourceClassMix;
+      delete section.variety;
+    }
+  }
+  if (projected.values) delete projected.values.episode;
+  if (projected.provenance && typeof projected.provenance === "object") {
+    for (const key of Object.keys(projected.provenance)) {
+      if (/^sections\.[^.]+\.(sourceClassMix|variety)(?:\.|$)/.test(key) || key.startsWith("episode.")) delete projected.provenance[key];
+    }
+  }
+  return projected;
+}
+
+function profileEntriesFromCreativeLock(root, creative) {
+  const entries = [];
+  for (const [id, weight] of Object.entries(creative?.profiles?.mix || {})) {
+    const source = creative.profiles?.sources?.[id];
+    if (!source?.path || !/^[a-f0-9]{64}$/i.test(String(source.sha256 || ""))) throw new Error(`adaptive-contract: creative lock lacks profile source binding for ${id}`);
+    const file = path.resolve(root, source.path);
+    if (!fs.existsSync(file) || digest(fs.readFileSync(file)) !== source.sha256) throw new Error(`adaptive-contract: style profile is stale: ${source.path}`);
+    entries.push({id, weight: Number(weight), file, profile: readJson(file)});
+  }
+  if (!entries.length) throw new Error("adaptive-contract: creative lock has no resolved style profiles");
+  return entries;
 }
 
 export function adaptiveValue(contract, dottedPath, fallback = undefined) {
@@ -458,9 +494,21 @@ export function loadPersistedAdaptiveContract(root = process.cwd(), { required =
   const copy = { ...contract };
   delete copy.contractSha256;
   if (digest(JSON.stringify(copy)) !== contract.contractSha256) throw new Error("adaptive-contract: persisted adaptive contract hash mismatch");
+  const channelProfileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+  if (!fs.existsSync(channelProfileFile)) throw new Error("adaptive-contract: current channel profile is missing");
+  const currentAdaptive = resolveAdaptiveContract({
+    root,
+    channelProfile: readJson(channelProfileFile),
+    profileEntries: profileEntriesFromCreativeLock(root, creative),
+  });
+  if (JSON.stringify(creativeAdaptiveProjection(currentAdaptive)) !== JSON.stringify(creativeAdaptiveProjection(contract))) {
+    throw new Error("adaptive-contract: creative policy changed after lock; rerun briefing");
+  }
   for (const [relative, expected] of Object.entries(contract.policyHashes || {})) {
     const source = path.resolve(root, relative);
-    if (!fs.existsSync(source) || digest(fs.readFileSync(source)) !== expected) throw new Error(`adaptive-contract: persisted policy is stale: ${relative}`);
+    if (fs.existsSync(source) && digest(fs.readFileSync(source)) === expected) continue;
+    if (relative === "build/config/domain_strategies.json") continue;
+    throw new Error(`adaptive-contract: persisted policy is stale: ${relative}`);
   }
   return contract;
 }

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { resolveDomainStrategy } from "./domain_strategy.mjs";
-import { resolveAdaptiveContract, chooseAdaptiveTransition } from "./adaptive_contract.mjs";
+import { resolveAdaptiveContract, creativeAdaptiveProjection, chooseAdaptiveTransition } from "./adaptive_contract.mjs";
 
 const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const sha256File = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -149,6 +149,46 @@ function getPath(object, dottedPath) {
   return String(dottedPath || "").split(".").filter(Boolean).reduce((value, key) => value?.[key], object);
 }
 
+export function creativeIdentityProjection(contract) {
+  const provenance = contract?.provenance || {};
+  return {
+    channel: contract?.channel || null,
+    domainStrategy: {
+      id: contract?.domainStrategy?.id || null,
+      sceneGrammar: contract?.domainStrategy?.sceneGrammar || null,
+    },
+    adaptiveContract: creativeAdaptiveProjection(contract?.adaptiveContract),
+    formatOverlay: contract?.formatOverlay || null,
+    look: contract?.look || null,
+    profiles: contract?.profiles || null,
+    pacing: contract?.pacing || null,
+    hook: contract?.hook || null,
+    retention: contract?.retention || null,
+    transitions: contract?.transitions || null,
+    motion: contract?.motion || null,
+    foley: contract?.foley || null,
+    presenter: contract?.presenter || null,
+    cta: contract?.cta || null,
+    annotations: contract?.annotations || null,
+    geography: contract?.geography || null,
+    structure: contract?.structure || null,
+    safetyConstraints: contract?.safetyConstraints || [],
+    provenance: {
+      registry: provenance.registry || null,
+      defaults: provenance.defaults || null,
+      transitionPolicy: provenance.transitionPolicy || null,
+      audioEventPolicy: provenance.audioEventPolicy || null,
+      narrativeIntelligence: provenance.narrativeIntelligence || null,
+      presenterModes: provenance.presenterModes || null,
+      channelProfile: provenance.channelProfile || null,
+    },
+  };
+}
+
+export function creativeIdentitySha256(contract) {
+  return crypto.createHash("sha256").update(JSON.stringify(creativeIdentityProjection(contract))).digest("hex");
+}
+
 function resolvePresenter(channelProfile, presenterPolicy) {
   const requested = channelProfile?.presenter && typeof channelProfile.presenter === "object" ? channelProfile.presenter : {};
   const modeId = String(requested.mode || presenterPolicy.defaultMode || "").trim();
@@ -250,7 +290,7 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
 
   const sectionInterrupts = Object.fromEntries(Object.entries(adaptiveContract.values.sections).map(([name, row]) => [name, row.visual.patternInterruptIntervalSec]));
   const contract = {
-    version: 3,
+    version: 4,
     kind: "resolved-creative-contract",
     channel: {
       primaryNiche: channelProfile.primary_niche || null,
@@ -395,6 +435,7 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
     },
   };
 
+  contract.creativeIdentitySha256 = creativeIdentitySha256(contract);
   contract.contractSha256 = crypto.createHash("sha256").update(JSON.stringify(contract)).digest("hex");
   return contract;
 }
@@ -426,15 +467,33 @@ export function loadCreativeContract(root = process.cwd(), { resolveIfMissing = 
   if (crypto.createHash("sha256").update(JSON.stringify(adaptive)).digest("hex") !== contract.adaptiveContract.contractSha256) {
     throw new Error("creative-director: persisted adaptive contract hash mismatch");
   }
-  for (const [relative, expected] of Object.entries(contract.adaptiveContract.policyHashes || {})) {
-    const source = path.resolve(root, relative);
-    if (!fs.existsSync(source) || sha256File(source) !== expected) {
-      throw new Error(`creative-director: adaptive policy input changed after contract lock (${relative}); rerun briefing`);
-    }
-  }
   const profile = path.join(root, "build", "intelligence", "channel_profile.json");
   if (contract.provenance?.channelProfile?.sha256 && fs.existsSync(profile) && sha256File(profile) !== contract.provenance.channelProfile.sha256) {
     throw new Error("creative-director: channel profile changed after contract lock; rerun briefing");
   }
+  const lockedIdentity = creativeIdentitySha256(contract);
+  if (contract.creativeIdentitySha256 && contract.creativeIdentitySha256 !== lockedIdentity) {
+    throw new Error("creative-director: persisted creative identity hash mismatch");
+  }
+  const currentIdentity = creativeIdentitySha256(resolveCreativeContract(root));
+  if (currentIdentity !== lockedIdentity) {
+    throw new Error("creative-director: creative identity changed after contract lock; rerun briefing");
+  }
+  for (const [relative, expected] of Object.entries(contract.adaptiveContract.policyHashes || {})) {
+    const source = path.resolve(root, relative);
+    if (fs.existsSync(source) && sha256File(source) === expected) continue;
+    // Schema-v3 locks included the entire domain-strategy file in adaptive policy
+    // provenance. Keep them valid when the current creative projection is identical;
+    // current sourcing policy is rebound by the S09 media-plan fingerprint.
+    if (relative === "build/config/domain_strategies.json") continue;
+    throw new Error(`creative-director: adaptive policy input changed after contract lock (${relative}); rerun briefing`);
+  }
   return contract;
+}
+
+/** Current non-creative adaptive budgets are consumed from S09 onward and may
+ * change without replacing the episode's persisted creative identity lock. */
+export function resolveCurrentAdaptiveContract(root = process.cwd()) {
+  loadCreativeContract(root);
+  return resolveCreativeContract(root).adaptiveContract;
 }
