@@ -35,6 +35,25 @@
       "acceptance-tokens"
     ]
   },
+  "inputSources": [
+    { "path": "build/channel_project.json", "kind": "project-input" },
+    { "path": "assets/credited_excerpts/manifest.json", "kind": "project-input", "optional": true },
+    { "path": "build/config/media_library_roots.json", "kind": "project-input" },
+    { "path": "build/config/domain_strategies.json", "kind": "project-input" },
+    { "path": "build/config/narration_profile.json", "kind": "project-input" },
+    { "path": "build/config/media_flow_selection.json", "kind": "project-input" },
+    { "path": "build/config/media_review_policy.json", "kind": "project-input" },
+    { "path": "build/config/treatment_registry.json", "kind": "project-input" },
+    { "path": "build/config/music_scoring_policy.json", "kind": "project-input" },
+    { "path": "build/config/storyboard_intelligence.json", "kind": "project-input" },
+    { "path": "build/intelligence/channel_profile.json", "kind": "project-input" },
+    { "path": "assets/history/history_manifest.json", "kind": "project-input", "optional": true },
+    { "path": "production/FORMAT_DNA.json", "kind": "project-input" },
+    { "path": "production/OWNED_SFX_LIBRARY.json", "kind": "project-input" },
+    { "path": "production/CHANNEL_PROFILE.md", "kind": "project-input" },
+    { "path": "production/AUDIENCE_STYLE.md", "kind": "project-input" },
+    { "path": "production/BRAND_SYSTEM.md", "kind": "project-input" }
+  ],
   "coverageRecovery": {
     "automatic": true,
     "trigger": [
@@ -495,8 +514,17 @@
       "requires": [
         "S09"
       ],
+      "inputs": [
+        "build/media_plan.json",
+        "build/config/media_library_roots.json",
+        "build/media_library/index.json",
+        "build/media_library/rights_snapshot.json",
+        "assets/credited_excerpts/manifest.json"
+      ],
       "evidence": [
-        "assets/history/_review/library_inventory.json"
+        "assets/history/_review/library_inventory.json",
+        "build/media_library/index.json",
+        "build/media_library/rights_snapshot.json"
       ],
       "next": "S11",
       "persistentSupervisor": {
@@ -649,6 +677,10 @@
       "evidence": [
         "assets/history/_review/strips"
       ],
+      "outputs": [
+        "assets/history/_review/media",
+        "assets/history/_review/previews"
+      ],
       "recoveryValidator": "candidate-review-artifacts-current-v1",
       "next": "S15",
       "persistentSupervisor": {
@@ -696,6 +728,10 @@
         "assets/history/_review/selections.json",
         "assets/history/_review/review_attestation.json",
         "assets/history/_review/treatment_ladder_receipt.json"
+      ],
+      "outputs": [
+        "assets/history/_review/misses.json",
+        "assets/history/_review/shortlist_gaps.json"
       ],
       "recoveryValidator": "media-review-current-v1",
       "next": "S16",
@@ -836,6 +872,9 @@
       ],
       "evidence": [
         "assets/history/history_manifest.json"
+      ],
+      "outputs": [
+        "assets/history/_review/terminal_miss_attestation.json"
       ],
       "next": "S17",
       "persistentSupervisor": {

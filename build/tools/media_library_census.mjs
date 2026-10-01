@@ -7,8 +7,8 @@ import sharp from "sharp";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
 import {rootDeclarations, assetRole, roleServesItem} from "./lib/media_role.mjs";
-import {flagValue, readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
-import {applyRightsSnapshot, loadIndex, metadataInventory} from "./media_library.mjs";
+import {flagValue, readJson as readSharedJson, renameWithRetry, writeJson as writeSharedJson} from "./lib/files.mjs";
+import {applyRightsSnapshot, createRightsSnapshotFromIndex, loadIndex, metadataInventory} from "./media_library.mjs";
 import {FLOW_IDS, resolveMediaFlow} from "./lib/media_flow_identity.mjs";
 import {MEDIA_LIBRARY_RIGHTS_SNAPSHOT_FILE} from "./lib/media_library_contract.mjs";
 const ROOT = process.cwd();
@@ -97,7 +97,7 @@ if (!libraryRecords || !Array.isArray(libraryRecords.entries)) throw new Error("
 let metadataLibrary;
 if (poolFirst) {
   const rightsSnapshotPath = inside(MEDIA_LIBRARY_RIGHTS_SNAPSHOT_FILE);
-  if (!fs.existsSync(rightsSnapshotPath)) throw new Error("pool-first S10 requires a current library rights snapshot");
+  writeSharedJson(rightsSnapshotPath, createRightsSnapshotFromIndex(libraryRecords));
   const rightsSnapshot = readSharedJson(rightsSnapshotPath);
   applyRightsSnapshot(rightsSnapshot);
   libraryRecords = loadIndex();

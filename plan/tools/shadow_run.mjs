@@ -51,6 +51,8 @@ import { runProjectClose } from "../../engine/stages/S30/project-close/index.mjs
 import { allocationsFromMediaPlan } from "../../engine/stages/shared/media_plan_allocations.mjs";
 import { digest } from "../../engine/stages/S08/media-provider-preflight/media_common.mjs";
 import { mockFrameReview, mockMediaReview, mockSourceBatch, mockStoryboardAuthor, mockStoryboardReview } from "../../engine/tests/fixtures/pipeline_mock_responses.mjs";
+import {auditStageArtifactProducers} from "./stage_artifact_contract.mjs";
+import {overlayShadowEngineSources} from "./shadow_engine_overlay.mjs";
 import {makeRegisteredYoutubeExcerpt} from "../../build/tools/lib/registered_youtube_excerpt.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -824,12 +826,18 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
     fs.mkdirSync(runRoot, { recursive: true });
     outputSafe = true;
     report.copy = copyProjectTree(sourceRoot, shadowRoot);
+    report.engineOverlay = overlayShadowEngineSources({engineRoot: ROOT, shadowRoot});
     report.gateStateCopies = verifyShadowGateStateCopies(shadowRoot, report.copy.stateSnapshots);
     report.copy.missingGateStateFiles = SHADOW_STABLE_STATE_FILES.filter(relative => !report.copy.stateSnapshots.some(row => row.path === relative));
     const requiresPoolFirstRevision = fromStage === "S09" && channel === "titanic-works";
-    if (requiresPoolFirstRevision) {
+    const copiedMediaPlan = (() => { try { return JSON.parse(fs.readFileSync(path.join(shadowRoot, "build", "media_plan.json"), "utf8")); } catch { return null; } })();
+    const refreshPoolFirstGateForContinuation = channel === "titanic-works" && requestedStageIndex >= 9 && copiedMediaPlan?.flowId === FLOW_IDS.POOL_FIRST;
+    const refreshPoolFirstGateInShadow = requiresPoolFirstRevision || refreshPoolFirstGateForContinuation;
+    if (refreshPoolFirstGateInShadow) {
+      if (requiresPoolFirstRevision) {
       report.shadowRouteConfig = stageShadowRouteConfig(shadowRoot);
       report.engineOverlay = stageShadowReleaseIdentity(shadowRoot);
+      }
       candidateEngineTreeHash = computeCurrentEngineTreeHash(ROOT).hash;
       const sourceFlowConfig = path.join(ROOT, "build", "config", "media_flow.json");
       const sourceFlowConfigSha256 = sha256File(sourceFlowConfig);
@@ -845,19 +853,31 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
       report.shadowW103Refresh = {...shadowGateRefresh, target: "shadow runtime sidecar only", sourceGateSha256Unchanged: sourceFlowConfigSha256,
         adoptedGateManifestUnchanged: report.gateStateCopies.find(row => row.path === "build/gate_manifest.json")?.byteIdentical === true};
       process.env.W190_SHADOW_ENGINE_ROOT = ROOT;
-      process.env.W190_SHADOW_MEDIA_FLOW_CONFIG = shadowGateConfig;
-      let routeJob = activeJob(shadowRoot, activeCopiedEpisode(shadowRoot));
-      const routeRevision = adoptPoolFirstShadowRoute({shadowRoot, job: routeJob, episode: routeJob.manifest.episode, engineTreeHash: candidateEngineTreeHash});
-      routeJob = activeJob(shadowRoot, routeJob.manifest.episode);
-      probeJob = routeJob.manifest;
-      report.poolFirstReleaseAdoption = {kind: routeRevision.adoption.record?.kind || (routeRevision.adoption.repeatGuardHit ? "repeat-guard" : "already-pool-first"), adopted: routeRevision.adoption.adopted === true, repeatGuardHit: routeRevision.adoption.repeatGuardHit === true, invalidatedStages: routeRevision.adoption.record?.invalidatedStages || []};
+      if (requiresPoolFirstRevision) {
+        process.env.W190_SHADOW_MEDIA_FLOW_CONFIG = shadowGateConfig;
+        let routeJob = activeJob(shadowRoot, activeCopiedEpisode(shadowRoot));
+        const routeRevision = adoptPoolFirstShadowRoute({shadowRoot, job: routeJob, episode: routeJob.manifest.episode, engineTreeHash: candidateEngineTreeHash});
+        routeJob = activeJob(shadowRoot, routeJob.manifest.episode);
+        probeJob = routeJob.manifest;
+        report.poolFirstReleaseAdoption = {kind: routeRevision.adoption.record?.kind || (routeRevision.adoption.repeatGuardHit ? "repeat-guard" : "already-pool-first"), adopted: routeRevision.adoption.adopted === true, repeatGuardHit: routeRevision.adoption.repeatGuardHit === true, invalidatedStages: routeRevision.adoption.record?.invalidatedStages || []};
+      }
     }
     process.chdir(shadowRoot);
     process.env.W190_SHADOW_ENGINE_ROOT = ROOT;
-    process.env.W190_SHADOW_MEDIA_FLOW_CONFIG = path.join(shadowRoot, "build", "runtime", "maintenance", "w190-shadow-w103", "build", "config", "media_flow.json");
+    if (refreshPoolFirstGateInShadow) process.env.W190_SHADOW_MEDIA_FLOW_CONFIG = path.join(shadowRoot, "build", "runtime", "maintenance", "w190-shadow-w103", "build", "config", "media_flow.json");
+    else delete process.env.W190_SHADOW_MEDIA_FLOW_CONFIG;
     const cursor = readCursorProjection(shadowRoot);
     const episode = String(cursor.episode || "").toUpperCase();
     if (!/^EP\d{3,}$/i.test(episode)) throw new Error("copied channel cursor has no canonical active episode");
+    report.fixtureDependencyAudit = auditStageArtifactProducers({
+      map: readJson(ROOT, "production/EXECUTION_MAP.json"),
+      root: shadowRoot,
+      episode,
+      fromStage: Number(String(fromStage).slice(1)) >= 10 ? fromStage : "S10",
+      throughStage: "S30",
+    });
+    if (!report.fixtureDependencyAudit.ok) report.defects.push(...report.fixtureDependencyAudit.unproducedConsumers.map(row => ({stage: row.stageId, path: row.path, class: row.class, summary: "A consumed file has no earlier declared stage producer or project-input declaration."})));
+    if (!report.fixtureDependencyAudit.ok) throw new Error(`fixture dependency audit found ${report.fixtureDependencyAudit.unproducedConsumers.length} undeclared or fixture-only stage input(s)`);
     const shadowTtlRefresh = requiresPoolFirstRevision && fromStage === "S09"
       && cursor.stage?.id === "S08"
       && cursor.stage?.status === "COMPLETED_STALE"
@@ -1370,7 +1390,7 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
     report.mediaRetention = { filesRemoved: mediaRetention.filesRemoved, bytesFreed: mediaRetention.bytesFreed };
     if (requestedStageIndex <= 19) report.defects.push({ stages: ["S13", "S18"], summary: "The live media plan stores duplicate rows for shared allocationIds. The shadow path exercises canonical allocation conversion and deduplication while blocking conflicting intervals." });
     if (ownedInventoryInput?.library?.length === 0) report.defects.push({ stages: ["S10"], summary: "The copied owned-library inventory is empty and valid; the shadow stage accepts an empty array while still requiring the library field to be an array." });
-    report.status = close.status === "succeeded" && close.closed ? "succeeded" : "failed";
+    report.status = close.status === "succeeded" && close.closed && report.fixtureDependencyAudit?.ok !== false ? "succeeded" : "failed";
     report.closed = close.closed;
     report.destructiveReset = close.destructiveReset;
   report.summary = { lastStage: "S30", stagesRun: report.stageResults.map((item) => item.id), allocationCount: resolved.allocations.length, candidateCount: report.mockedResponses.poolSourcing?.candidateCount ?? candidates?.batch?.candidates?.length ?? null, assignments: shortlist?.assignments?.length ?? null, scenes: storyboard?.storyboard?.scenes?.length ?? composition?.chapters?.length ?? null, chapters: composition?.chapters?.length ?? null, durationMs };

@@ -5,6 +5,7 @@ export const W194_DRYRUN_ORDER_ID = "W194-REAL-COMMAND-DRYRUN";
 export const W194_DRYRUN_MARKER = ".shadow-channel.json";
 
 export function readW194DryrunContext(root = process.cwd(), mode = process.env.W194_REAL_COMMAND_DRYRUN) {
+  if (mode !== process.env.W194_REAL_COMMAND_DRYRUN) return null;
   if (!new Set(["full", "smoke"]).has(mode)) return null;
   const absoluteRoot = path.resolve(root);
   const configuredEngineRoot = process.env.W194_REAL_COMMAND_ENGINE_ROOT || "";

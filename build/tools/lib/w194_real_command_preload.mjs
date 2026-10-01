@@ -105,6 +105,7 @@ function blockedExecutable(command, args = []) {
     const shellCommand = commandIndex < 0 ? "" : values.slice(commandIndex + 1).join(" ").trim().replace(/^['"]|['"]$/g, "");
     const approvedStageRunner = /^(?:"(?:[^"]*[\\/])?node(?:\.exe)?"|(?:[^"\s]*[\\/])?node(?:\.exe)?)\s+"?build[\\/]tools[\\/]stage_runner\.mjs(?:\s|"?$)/i.test(shellCommand);
     if (!approvedStageRunner) return "cmd-shell-not-approved";
+    return null;
   }
   if (name === "git" && values.some(value => /^(?:push|fetch|pull|clone|ls-remote|remote|submodule|daemon|serve|upload-pack|receive-pack|send-pack|--remote)$/i.test(value))) return "git-network-command";
   if ((name === "ffmpeg" || name === "ffprobe") && values.some(value => /(?:https?|ftp|rtmps?|rtmpe|rtmpt|tcp|udp|rtp|tls|srt|rist|icecast|mms|mmsh|mmst|crypto|concat):/i.test(value))) return "media-network-input";

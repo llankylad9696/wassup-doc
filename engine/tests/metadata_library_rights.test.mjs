@@ -166,6 +166,13 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
         rightsRecordUrl: "https://rights.fixture.invalid/item", sourceContentSha256: entry.sourceSha256, evidenceSha256: hash("a")}],
     };
     library.applyRightsSnapshot(validRights, {now});
+    const currentRightsIndex = library.loadIndex();
+    const generatedRightsSnapshot = library.createRightsSnapshotFromIndex(currentRightsIndex);
+    assert.equal(generatedRightsSnapshot.channelId, currentRightsIndex.channelId);
+    assert.equal(generatedRightsSnapshot.sourceIndexSha256, currentRightsIndex.indexSha256);
+    assert.equal(generatedRightsSnapshot.entries[0].id, entry.id);
+    assert.equal(generatedRightsSnapshot.entries[0].checkedAt, currentRightsIndex.entries[0].rightsValidation.checkedAt);
+    library.applyRightsSnapshot(generatedRightsSnapshot, {now});
     const currentInventory = library.metadataInventory(library.loadIndex(), {requireCurrentRights: true, now});
     assert.equal(currentInventory.length, 1);
     assert.equal(currentInventory[0].rightsValidation.status, "active");
@@ -232,6 +239,16 @@ test("an empty schema-1 media library index from a pre-W103 channel reads as an 
     process.chdir(temp);
     const library = await import(`${new URL("../../build/tools/media_library.mjs", import.meta.url).href}?v1-test=${crypto.randomUUID()}`);
     assert.deepEqual(library.findMatches({tags: ["hoover dam"], mediaType: "video"}), []);
+    const emptyIndex = library.loadIndex({rebuild: true});
+    const emptyRightsSnapshot = library.createRightsSnapshotFromIndex(emptyIndex);
+    assert.equal(emptyRightsSnapshot.sourceIndexSha256, emptyIndex.indexSha256);
+    assert.deepEqual(emptyRightsSnapshot.entries, [], "an absent or empty library produces a valid bound empty snapshot");
+    assert.deepEqual(library.applyRightsSnapshot(emptyRightsSnapshot), {
+      channelId: emptyIndex.channelId,
+      indexSha256: library.loadIndex().indexSha256,
+      rightsSnapshotSha256: library.loadIndex().rightsSnapshotSha256,
+      count: 0,
+    });
     fs.writeFileSync(path.join(temp, "build", "media_library", "index.json"), JSON.stringify({schemaVersion: 1, entries: [{id: "x"}]}));
     assert.throws(() => library.findMatches({tags: ["hoover dam"], mediaType: "video"}), /schema is unsupported/);
   } finally {

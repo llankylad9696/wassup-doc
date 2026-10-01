@@ -9,6 +9,8 @@ import {episodeFrom} from "../../build/tools/lib/stage_journal.mjs";
 import {invocationFor} from "../../build/tools/lib/recovery_resolver.mjs";
 import {redactPersistedSecrets,redactSecretText} from "../../build/tools/lib/secret_redaction.mjs";
 import {W194_DRYRUN_MARKER, W194_DRYRUN_ORDER_ID} from "../../build/tools/lib/w194_dryrun_guard.mjs";
+import {overlayShadowEngineSources} from "./shadow_engine_overlay.mjs";
+import {auditStageArtifactProducers} from "./stage_artifact_contract.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PRELOAD = path.join(ROOT, "build", "tools", "lib", "w194_real_command_preload.mjs");
@@ -84,8 +86,12 @@ export function resolveRealCommandPlan({map, packageJson, episode, selection = n
   const selectedStages = selectStages(map.stages, selection);
   const commands = [], skipped = [];
   for (const stage of selectedStages) {
-    const workflow = stage.outerSupervisor?.workflow;
-    if (Array.isArray(workflow)) {
+    const workflow = stage.outerSupervisor?.workflow?.length
+      ? stage.outerSupervisor.workflow
+      : Number(String(stage.id).slice(1)) >= 10 && stage.persistentSupervisor?.workflow?.length
+        ? stage.persistentSupervisor.workflow
+        : null;
+    if (workflow) {
       for (const step of workflow) {
         if (!step.packageScript) {
           skipped.push({stageId: stage.id, stepId: step.id, kind: step.kind || "author", reason: "workflow step has no package.json command; provider or creative calls are not made by this dry-run"});
@@ -97,7 +103,7 @@ export function resolveRealCommandPlan({map, packageJson, episode, selection = n
           packageScript: step.packageScript,
           args: substituteEpisode(step.args || [], episode),
           env: substituteEpisode(step.env || {}, episode),
-          commandSource: "EXECUTION_MAP.json outerSupervisor.workflow",
+          commandSource: stage.outerSupervisor?.workflow?.length ? "EXECUTION_MAP.json outerSupervisor.workflow" : "EXECUTION_MAP.json persistentSupervisor.workflow",
         });
       }
       continue;
@@ -247,7 +253,22 @@ function makeSmokeWorkspace() {
   fs.mkdirSync(path.join(channelRoot, "build"), {recursive: true});
   fs.mkdirSync(path.join(channelRoot, "production"), {recursive: true});
   fs.copyFileSync(path.join(ROOT, "package.json"), path.join(channelRoot, "package.json"));
-  fs.copyFileSync(path.join(ROOT, "production", "EXECUTION_MAP.json"), path.join(channelRoot, "production", "EXECUTION_MAP.json"));
+  const mapFile = path.join(ROOT, "production", "EXECUTION_MAP.json");
+  const map = loadJson(mapFile);
+  fs.copyFileSync(mapFile, path.join(channelRoot, "production", "EXECUTION_MAP.json"));
+  const fingerprint = map.failureInputFingerprint || {};
+  const configGroups = fingerprint.channelConfigGroups || {};
+  const stageGroups = new Set([
+    ...(fingerprint.defaultChannelConfigGroups || []),
+    ...(fingerprint.channelConfigGroupsByStage?.S08 || []),
+  ]);
+  for (const group of stageGroups) {
+    for (const relative of configGroups[group] || []) {
+      const file = path.join(channelRoot, ...String(relative).split("/"));
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      if (!fs.existsSync(file)) fs.writeFileSync(file, "{}\n");
+    }
+  }
   for (const directory of ["build", "engine"]) copySmokeTree(path.join(ROOT, directory), path.join(channelRoot, directory));
   fs.writeFileSync(path.join(channelRoot, W194_DRYRUN_MARKER), `${JSON.stringify(markerFor(randomEpisode()), null, 2)}\n`);
   return {runRoot, channelRoot};
@@ -276,15 +297,27 @@ async function execute({channelRoot, selection, timeoutMs, smoke}) {
   const absoluteRoot = fs.realpathSync(channelRoot);
   if (!inDirectory(SHADOW_BASE, absoluteRoot)) throw new Error("copied-channel must be inside this engine checkout's .tmp/shadow directory");
   if (!fs.statSync(absoluteRoot).isDirectory()) throw new Error("copied-channel must be a directory");
+  const engineOverlay = overlayShadowEngineSources({engineRoot: ROOT, shadowRoot: absoluteRoot});
   const mediaAudit = smoke ? {mediaFiles: 0, symlinks: 0} : assertNoMediaOrLinks(absoluteRoot);
   const episode = smoke ? loadJson(path.join(absoluteRoot, W194_DRYRUN_MARKER)).episode : episodeFor(absoluteRoot);
   fs.writeFileSync(path.join(absoluteRoot, W194_DRYRUN_MARKER), `${JSON.stringify(markerFor(episode), null, 2)}\n`);
   const packageJson = loadJson(path.join(absoluteRoot, "package.json"));
   const map = loadJson(path.join(absoluteRoot, "production", "EXECUTION_MAP.json"));
   const plan = resolveRealCommandPlan({map, packageJson, episode, selection});
+  const fixtureDependencyAudit = auditStageArtifactProducers({
+    map,
+    root: absoluteRoot,
+    episode,
+    fromStage: plan.stages[0]?.id || "S10",
+    throughStage: plan.stages.at(-1)?.id || "S30",
+  });
   const baseEnv = {...safeEnvironment(), ...nodeOptionsFor(smoke ? "smoke" : "full", absoluteRoot)};
   const byStage = new Map(plan.stages.map(stage => [stage.id, []]));
   const commandResults = [];
+  process.stdout.write(`fixture-dependency-audit consumed=${fixtureDependencyAudit.consumedCount} unproduced=${fixtureDependencyAudit.unproducedConsumers.length}\n`);
+  for (const row of fixtureDependencyAudit.unproducedConsumers) {
+    process.stdout.write(`fixture-dependency-audit ${row.class} consumer=${row.stageId} path=${row.path}\n`);
+  }
   process.stdout.write(`W194 real-command dry-run: ${plan.commands.length} package commands across ${plan.stages.length} stages; mode=${smoke ? "smoke" : "full"}\n`);
   for (const command of plan.commands) {
     process.stdout.write(`start ${command.stageId} ${command.packageScript}\n`);
@@ -303,7 +336,9 @@ async function execute({channelRoot, selection, timeoutMs, smoke}) {
     episode,
     engineHead: String(nodeSpawnSync("git", ["rev-parse", "HEAD"], {cwd: ROOT, encoding: "utf8", windowsHide: true, shell: false}).stdout || "").trim() || null,
     copiedChannelHead: String(nodeSpawnSync("git", ["rev-parse", "HEAD"], {cwd: absoluteRoot, encoding: "utf8", windowsHide: true, shell: false}).stdout || "").trim() || null,
+    engineOverlay,
     mediaAudit,
+    fixtureDependencyAudit,
     startedAt,
     finishedAt: new Date().toISOString(),
     totalDurationMs: commandResults.reduce((sum, row) => sum + row.durationMs, 0),
@@ -320,7 +355,7 @@ async function execute({channelRoot, selection, timeoutMs, smoke}) {
     fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     process.stdout.write(`report ${path.relative(ROOT, reportPath).replaceAll("\\", "/")}\n`);
   }
-  process.stdout.write(`summary stages=${report.passedStages} passed/${report.failedStages} failed commands=${commandResults.length} providerStubs=${report.providerStubResponses} egressBlocked=${report.blockedEgressAttempts}\n`);
+  process.stdout.write(`summary stages=${report.passedStages} passed/${report.failedStages} failed commands=${commandResults.length} providerStubs=${report.providerStubResponses} egressBlocked=${report.blockedEgressAttempts} unproducedInputs=${report.fixtureDependencyAudit.unproducedConsumers.length}\n`);
   return report;
 }
 
@@ -330,7 +365,7 @@ async function main() {
   try {
     if (options.smoke) workspace = makeSmokeWorkspace();
     const result = await execute({channelRoot: workspace?.channelRoot || path.resolve(options.channelRoot), selection: options.stages, timeoutMs: options.timeoutMs, smoke: options.smoke});
-    if (result.failedStages) process.exitCode = 1;
+    if (result.failedStages || !result.fixtureDependencyAudit.ok) process.exitCode = 1;
   } finally {
     if (workspace && inDirectory(SHADOW_BASE, workspace.runRoot)) fs.rmSync(workspace.runRoot, {recursive: true, force: true});
   }

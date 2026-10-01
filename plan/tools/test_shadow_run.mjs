@@ -42,6 +42,28 @@ function bindFixtureJobAndCursor(root, stage, previous) {
   writeJsonAt(root, "production/inbox/stale-revision/job.json", {schemaVersion: 1, jobId: "fixture-job", episode, state: {status: "submitted"}, inputs: {audio: "missing.wav", script: "missing.md"}});
 }
 
+function seedDeclaredProjectInputs(root) {
+  const map = JSON.parse(fs.readFileSync(path.join(ROOT, "production/EXECUTION_MAP.json"), "utf8"));
+  const fingerprint = map.failureInputFingerprint || {};
+  const groups = new Set([
+    ...(fingerprint.defaultChannelConfigGroups || []),
+    ...Object.values(fingerprint.channelConfigGroupsByStage || {}).flat(),
+  ]);
+  const paths = new Set((map.inputSources || []).map(source => typeof source === "string" ? source : source.path).filter(Boolean));
+  for (const group of groups) for (const relative of fingerprint.channelConfigGroups?.[group] || []) paths.add(relative);
+  for (const relative of paths) {
+    const target = path.join(root, ...relative.split("/"));
+    if (fs.existsSync(target)) continue;
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    if (relative === "build/channel_project.json") {
+      fs.writeFileSync(target, `${JSON.stringify({schemaVersion: 1, slug: "fixture-channel", engineRoot: ROOT}, null, 2)}\n`);
+      continue;
+    }
+    const source = path.join(ROOT, ...relative.split("/"));
+    if (fs.existsSync(source)) fs.copyFileSync(source, target);
+  }
+}
+
 function seedCandidateLedger(root, channel) {
   const mediaPlan = JSON.parse(fs.readFileSync(path.join(root, "build/media_plan.json"), "utf8"));
   const base = { runIdentity: "fixture-candidate-run", projectIdentity: "fixture-channel", episodeIdentity: episode };
@@ -56,6 +78,7 @@ function seedCandidateLedger(root, channel) {
 
 try {
   fs.mkdirSync(sourceRoot, { recursive: true });
+  seedDeclaredProjectInputs(sourceRoot);
   bindFixtureJobAndCursor(sourceRoot, "S12", "S11");
   writeJson("build/config/media_review_policy.json", JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/media_review_policy.json"), "utf8")));
   writeJson("build/media_plan.json", {
@@ -88,7 +111,7 @@ try {
 
   const planBefore = sha256(fs.readFileSync(path.join(sourceRoot, "build", "media_plan.json")));
   const report = await shadowRun({ channel: "fixture-channel", fromStage: "S12", sourceRoot, outputRoot });
-  assert.equal(report.status, "succeeded", JSON.stringify(report.failure));
+  assert.equal(report.status, "succeeded", JSON.stringify({failure: report.failure, unproducedInputs: report.fixtureDependencyAudit?.unproducedConsumers}));
   assert.equal(report.startingState.jobPath, "production/jobs/fixture-job/job.json", "the reservation resolves to the active job while ignoring a stale inbox revision");
   assert.equal(report.closed, true);
   assert.equal(report.destructiveReset, false);
@@ -118,7 +141,7 @@ try {
   for (const relative of ["build/media_plan.json", `scripts/${episode}/beats.json`, `scripts/${episode}/narration.txt`, `videos/${episode}/build/transcript/audio.json`]) fs.rmSync(path.join(freshRoot, ...relative.split("/")), {force: true});
   bindFixtureJobAndCursor(freshRoot, "S01", null);
   const fresh = await shadowRun({ channel: "fresh-synthetic", fromStage: "S01", sourceRoot: freshRoot, outputRoot });
-  assert.equal(fresh.status, "succeeded", JSON.stringify(fresh.failure));
+  assert.equal(fresh.status, "succeeded", JSON.stringify({failure: fresh.failure, unproducedInputs: fresh.fixtureDependencyAudit?.unproducedConsumers}));
   assert.equal(fresh.stageResults[0].id, "S01");
   assert.ok(fresh.stageResults.some((stage) => stage.id === "S08"));
   assert.ok(fresh.mockedResponses.setup.stages.includes("S05"));

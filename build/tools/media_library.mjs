@@ -348,6 +348,33 @@ export function loadIndex({rebuild = false} = {}) {
   return readIndexSnapshot();
 }
 
+/** Build the canonical S10 input from the current immutable library index without refreshing or inventing rights. */
+export function createRightsSnapshotFromIndex(index = loadIndex()) {
+  if (!index || !Array.isArray(index.entries) || typeof index.channelId !== "string" || !/^[a-f0-9]{64}$/i.test(String(index.indexSha256 || ""))) {
+    throw new Error("cannot create a rights snapshot from an invalid or unbound media library index");
+  }
+  return {
+    schemaVersion: 1,
+    channelId: index.channelId,
+    sourceIndexSha256: index.indexSha256,
+    entries: index.entries.map(entry => {
+      if (!entry || typeof entry.id !== "string" || !entry.id) throw new Error("media library index contains an entry without an id");
+      const rights = entry.rightsValidation || {};
+      return {
+        id: entry.id,
+        sourceReachable: rights.sourceReachable === true,
+        status: rights.status || "unknown",
+        rightsRecordUrl: rights.rightsRecordUrl || null,
+        checkedAt: rights.checkedAt || null,
+        recheckAt: rights.recheckAt || null,
+        expiresAt: rights.expiresAt ?? null,
+        evidenceSha256: rights.evidenceSha256 || null,
+        sourceContentSha256: rights.sourceContentSha256 || null,
+      };
+    }),
+  };
+}
+
 // Same generic-word exclusion idea as provider_clients.mjs's relevanceTerms(): anchor matching
 // on real subject nouns, not framing/scene words that are shared by every query.
 const STOPWORDS = new Set([
