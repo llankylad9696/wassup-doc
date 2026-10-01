@@ -30,7 +30,7 @@ fi
 # the global npm codex (0.147) is only a fallback. Override with LANE_CODEX_BIN.
 codex_bin="${LANE_CODEX_BIN:-$root/build/runtime/tools/codex-cli/node_modules/.bin/codex}"
 [ -x "$codex_bin" ] || codex_bin=codex
-common=(-s workspace-write -c approval_policy="never" -c model_reasoning_effort="xhigh"
+common=(-s workspace-write -c windows.sandbox="elevated" -c approval_policy="never" -c model_reasoning_effort="xhigh"
   -c features.apps=false -c features.browser_use=false -c features.computer_use=false)
 
 run_agent_space() {
@@ -88,11 +88,23 @@ codex_homes() {
   echo "default"
   [ -f "$root/.tmp/codex_homes" ] && grep -vE '^\s*(#|$)' "$root/.tmp/codex_homes"
 }
-run_codex_or_agent_space() {
-  local rc=1 base_marker="$codex_marker" home tag
+account_marker() {  # sets codex_marker and CODEX_HOME for one account
+  local home="$1" tag; tag="$(printf '%s' "$home" | tr -c 'A-Za-z0-9' '_')"
+  if [ "$home" = "default" ]; then codex_marker="$base_codex_marker"; unset CODEX_HOME; else codex_marker="${base_codex_marker}.${tag}"; export CODEX_HOME="$home"; fi
+}
+base_codex_marker="$codex_marker"
+# True when at least one listed Codex account is not marked exhausted.
+any_codex_available() {
+  local home ok=1
+  while IFS= read -r home; do account_marker "$home"; if codex_available; then ok=0; break; fi; done < <(codex_homes)
+  codex_marker="$base_codex_marker"; unset CODEX_HOME
+  return $ok
+}
+# Try each available account in order; returns the last Codex exit status (1 when none was available).
+run_codex_accounts() {
+  local rc=1 home
   while IFS= read -r home; do
-    tag="$(printf '%s' "$home" | tr -c 'A-Za-z0-9' '_')"
-    if [ "$home" = "default" ]; then codex_marker="$base_marker"; unset CODEX_HOME; else codex_marker="${base_marker}.${tag}"; export CODEX_HOME="$home"; fi
+    account_marker "$home"
     if codex_available; then
       echo "[lane] Codex account: $home" >> "$log"
       codex_log_from=$(( $(wc -l < "$log") + 1 ))  # judge exhaustion on this account's output only
@@ -103,8 +115,13 @@ run_codex_or_agent_space() {
       echo "[lane] Codex account $home marked exhausted until $(cat "$codex_marker")" >> "$log"
     fi
   done < <(codex_homes)
-  codex_marker="$base_marker"; codex_log_from=1
-  if [ $rc -ne 0 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ] && { ! codex_available || codex_quota_exhausted; }; then
+  codex_marker="$base_codex_marker"; codex_log_from=1; unset CODEX_HOME
+  return $rc
+}
+run_codex_or_agent_space() {
+  local rc
+  run_codex_accounts; rc=$?
+  if [ $rc -ne 0 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ] && ! any_codex_available; then
     echo "[lane] Codex subscription quota exhausted; continuing on Agent.Space" >> "$log"
     route=agent-space; run_agent_space; rc=$?
   fi
@@ -119,7 +136,7 @@ if [ "${LANE_ROUTE:-}" = "codex-subscription" ]; then
 fi
 # Luna lanes default to the Codex subscription; Agent.Space carries other tiers and is the configured
 # quota fallback for Luna.
-if [ -z "${LANE_ROUTE:-}" ] && case "$model" in *luna*) true ;; *) false ;; esac && codex_available; then
+if [ -z "${LANE_ROUTE:-}" ] && case "$model" in *luna*) true ;; *) false ;; esac && any_codex_available; then
   route=codex-subscription; run_codex_or_agent_space; status=$?
   echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
   exit $status
@@ -137,18 +154,16 @@ if [ -n "${AGENT_SPACE_API_KEY:-}" ]; then
     echo "[lane] agent-space dropped mid-run; one fresh Agent.Space session continues the order in 120s" >> "$log"
     sleep 120; run_agent_space; status=$?
   fi
-  if [ $status -ne 0 ] && agent_space_unavailable && case "$model" in *luna*) codex_available ;; *) false ;; esac; then
+  if [ $status -ne 0 ] && agent_space_unavailable && case "$model" in *luna*) any_codex_available ;; *) false ;; esac; then
     echo "[lane] agent-space unavailable before any work; falling back to the Codex subscription" >> "$log"
-    route=codex-subscription; run_codex_subscription; status=$?
-    if [ $status -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; fi
+    route=codex-subscription; run_codex_accounts; status=$?
   elif [ $status -ne 0 ] && grep -aq '"code":"invalid_request"' "$log"; then
     # Agent.Space rejects some long sessions mid-run (2026-09-25, W71). Orders tolerate partial tree
     # state, so a fresh run continues from what is already on disk: Codex when available, else a fresh
     # Agent.Space session (Codex usage limit, 2026-09-26).
-    if case "$model" in *luna*) codex_available ;; *) false ;; esac; then
+    if case "$model" in *luna*) any_codex_available ;; *) false ;; esac; then
       echo "[lane] agent-space rejected the session mid-run (invalid_request); continuing on the Codex subscription" >> "$log"
-      route=codex-subscription; run_codex_subscription; status=$?
-      if [ $status -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; fi
+      route=codex-subscription; run_codex_accounts; status=$?
     fi
     if [ $status -ne 0 ]; then
       echo "[lane] continuing the order in a fresh Agent.Space session" >> "$log"
