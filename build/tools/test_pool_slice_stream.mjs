@@ -313,6 +313,87 @@ test("default stream switch is on and an empty slice writes a typed review summa
   assert.equal(JSON.parse(fs.readFileSync(review.selectionsFile, "utf8")).status, "no-reviewable-candidates");
 });
 
+test("tiered S12 seals 95 entities with exhausted failures and never widens passing tier-one reviews", async () => {
+  const allocationItems = Array.from({length: 95}, (_, index) => ({
+    name: `allocation-${String(index + 1).padStart(3, "0")}`,
+    beatId: `beat-${String(index + 1).padStart(3, "0")}`,
+    scriptBeatId: `beat-${String(index + 1).padStart(3, "0")}`,
+    allocationId: `allocation-${String(index + 1).padStart(3, "0")}`,
+    rung: 1, tier: "open-media-api", lane: "visual-primary", productionClass: "documentary-context",
+    sourcingProfile: "contextual-default", evidenceIntent: "Review the exact current visual source.",
+    timelineStartSec: index * 5, timelineEndSec: (index + 1) * 5, fallbackLadder: ["open-media-api"],
+    excludedTierRationales: {}, outcome: "selected", fallbackTerminal: null,
+    intendedUse: "Show workers at an outdoor site.", narrativeContext: "A field team prepares an outdoor work site.",
+    visualIntent: "Workers inspect equipment at a work site.", mustShow: ["workers at the site"], mustAvoid: ["unrelated skylines"],
+    mediaType: "image",
+    searchPasses: [
+      {pass: 1, role: "literal-subject", rationale: "Search the exact subject first.", queries: [`exact harbor route ${index + 1}`]},
+      {pass: 2, role: "broader-context", rationale: "Broaden only after exact subject review fails.", queries: [`broader harbor survey ${index + 1}`]},
+    ],
+  }));
+  const entities = allocationItems.map((item, index) => ({
+    entityId: `entity-${String(index + 1).padStart(3, "0")}`, type: "place", normalizedLabel: `harbor route ${index + 1}`,
+    priority: 1, evidenceClass: "verified-source", sourceIds: ["fixture-source"], claimIds: ["fixture-claim"],
+    allocationIds: [item.allocationId], beatIds: [item.beatId],
+  }));
+  const plan = {
+    schemaVersion: 3, episode: FIXTURE_EPISODE, flowId: FLOW_IDS.POOL_FIRST,
+    items: allocationItems, coverageEntities: entities, flowIdentitySha256: hex("1"), sourceLedgerSha256: hex("2"),
+    coverageEntitiesSha256: hashCanonical(entities), coverageProjectionVersion: 1,
+  };
+  const source = structuredClone(plan);
+  for (const field of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete source[field];
+  source.flowId = FLOW_IDS.POOL_FIRST;
+  plan.sourcePlanSha256 = hashCanonical(source);
+
+  const providers = [
+    {id: "fast", capabilities: ["image", "video", "map", "model3d", "document"]},
+    {id: "slow", capabilities: ["image", "video", "map", "model3d", "document"]},
+  ];
+  const requests = [];
+  let simulatedFailures = 0;
+  const started = Date.now();
+  const result = await harvestPoolFirst({
+    ...harvestArgs(plan),
+    providersFor: () => providers,
+    queryJobsForSlot: (provider, slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role,
+      queryStage: pass.pass, tier: provider.id === "slow" ? 2 : pass.pass}],
+    concurrency: 16, providerConcurrency: {fast: 4, slow: 4},
+    timeBudget: {defaultMsPerPlannedJob: 1000, runDeadlineMs: 2000, maxDeferAttempts: 1, perProviderMs: {}},
+    search: async job => {
+      requests.push({allocationId: job.sourceSlot.allocationId, providerId: job.providerId, tier: job.plannerTier, mediaType: job.mediaType, searchMediaType: job.searchMediaType});
+      await new Promise(resolve => setTimeout(resolve, job.providerId === "slow" ? 10 : 1));
+      if (job.searchMediaType === "image" && job.plannerTier === 1 && job.providerId === "fast" && job.passId === "1" && Number(job.entityId.slice(-3)) <= 5) {
+        simulatedFailures += 1;
+        throw Object.assign(new Error("simulated transport exhaustion"), {status: 503, code: "SIMULATED_TRANSPORT"});
+      }
+      return {candidates: [0, 1].map(index => ({
+        id: `${job.providerId}:${job.sourceSlot.allocationId}:${job.searchMediaType}:${job.passId}:${index}`,
+        provider: job.providerId, providerId: `${job.sourceSlot.allocationId}:${job.searchMediaType}:${job.passId}:${index}`,
+        title: "Harbor survey route", description: "A survey route along a harbor edge.", mediaType: job.mediaType,
+        recordUrl: `https://example.test/${job.providerId}/${job.sourceSlot.allocationId}/${index}`,
+        rawRights: "CC BY 4.0", license: "cc-by", rightsStatus: "usable", attribution: "Fixture archive",
+      }))};
+    },
+    onSliceSealed: async seal => ({passingCandidates: seal.candidates.map(candidate => ({
+      candidateId: candidate.id, allocationId: candidate.allocationAliases[0].allocationId, passing: true,
+      reviewDecisionSha256: hex("a"), reviewedContentSha256: candidate.contentSha256,
+    }))}),
+  });
+  assert.equal(result.status, "succeeded");
+  assert.equal(result.batch.poolBatchComplete, true);
+  assert.equal(Object.keys(result.batch.items).length, 95);
+  assert.equal(result.providerFailures.filter(row => row.code === "SIMULATED_TRANSPORT").length, 5, "terminal provider failures retain hash-bound evidence without blocking publication");
+  const tierOnePass = new Set(requests.filter(row => row.providerId === "fast" && row.tier === 1 && row.searchMediaType === "image").map(row => row.allocationId));
+  const tierOneJobs = requests.filter(row => row.providerId === "fast" && row.tier === 1 && row.searchMediaType === "image").length;
+  const widened = new Set(requests.filter(row => row.tier > 1 && row.searchMediaType === "image").map(row => row.allocationId));
+  assert.equal(tierOnePass.size, 95, "every allocation receives its planned first-choice request");
+  assert.equal(Math.round(simulatedFailures / tierOneJobs * 100), 5, "five of the 95 first-choice allocation requests fail");
+  assert.equal(widened.size, 5, "allocations passing tier-one review do not issue later-tier requests");
+  assert.deepEqual([...widened].sort(), allocationItems.slice(0, 5).map(item => item.allocationId).sort());
+  assert.ok(Date.now() - started < 2000, "the simulated slow provider run stays within the configured deadline");
+});
+
 test("invalid slice identity refuses downstream work", async () => {
   const plan = makePlan();
   let calls = 0;

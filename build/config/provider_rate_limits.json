@@ -20,11 +20,21 @@
   },
   "mediaAcquisition": {
     "searchConcurrency": {
-      "maxGlobal": 10,
+      "maxGlobal": 16,
       "defaultPerProvider": 2,
       "perProvider": {
         "youtube": 2,
-        "unsplash": 1
+        "unsplash": 1,
+        "nara": 4,
+        "pexels": 4,
+        "pixabay": 4,
+        "openverse": 4
+      },
+      "timeBudget": {
+        "defaultMsPerPlannedJob": 30000,
+        "runDeadlineMs": 3600000,
+        "maxDeferAttempts": 5,
+        "perProviderMs": {}
       }
     }
   },

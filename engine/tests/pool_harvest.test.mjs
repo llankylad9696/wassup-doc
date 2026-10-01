@@ -243,7 +243,11 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
   assert.ok(buildPoolSearchJobs({plan: objectPlan, providersFor: providerResolver(providers)}).some(job => job.searchMediaType === "model3d"),
     "physical object slots query licensed 3D sources");
   assert.ok(jobs.every(job => job.query.split(/\s+/).length <= 6 && !/^North Bay survey route /.test(job.query)), "pool queries are compact and never lead with the coverage label (W208: label prefixes returned 0 results live)");
-  assert.deepEqual(jobs, buildPoolSearchJobs({plan, providersFor: providerResolver([...providers].reverse())}), "provider order cannot change requests or aliases");
+  const reorderedJobs = buildPoolSearchJobs({plan, providersFor: providerResolver([...providers].reverse())});
+  assert.deepEqual(jobs.map(({requestId, queryHash, originAllocationIds}) => ({requestId, queryHash, originAllocationIds})),
+    reorderedJobs.map(({requestId, queryHash, originAllocationIds}) => ({requestId, queryHash, originAllocationIds})),
+    "provider order cannot change request identity or allocation aliases");
+  assert.notDeepEqual(jobs.map(job => job.plannerTier), reorderedJobs.map(job => job.plannerTier), "planner order controls review tiers without changing request identity");
 
   const first = await harvestPoolFirst(harvestArgs(plan, providers));
   const reordered = await harvestPoolFirst(harvestArgs(plan, [...providers].reverse()));
@@ -426,6 +430,32 @@ test("provider/pass defers stay typed and cannot publish a partial batch", async
   let publishCalls = 0;
   assert.throws(() => publishCompletePoolBatch(result, () => { publishCalls += 1; }), error => error.code === "S12_POOL_HARVEST_DEFERRED");
   assert.equal(publishCalls, 0);
+});
+
+test("bounded deferred retries become proven zero-hit outcomes and allow complete publication", async () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
+  let clock = Date.UTC(2026, 8, 28, 12, 0, 0);
+  let checkpoint = null;
+  const search = async () => { throw Object.assign(new Error("mock temporary transport failure"), {code: "ETIMEDOUT"}); };
+  const onlyFirstChoice = (_, slot, pass) => pass.pass === 1
+    ? [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, tier: 1}]
+    : [];
+  const first = await harvestPoolFirst(harvestArgs(plan, providers, {
+    queryJobsForSlot: onlyFirstChoice, timeBudget: {maxDeferAttempts: 2}, now: () => clock,
+    writeCheckpoint: value => { checkpoint = value; }, search,
+  }));
+  assert.equal(first.status, "deferred");
+  const nextEligibleAt = Math.max(...Object.values(checkpoint.deferredJobs).map(row => Date.parse(row.defer.eligibleAt)));
+  clock = nextEligibleAt + 1;
+  const exhausted = await harvestPoolFirst(harvestArgs(plan, providers, {
+    queryJobsForSlot: onlyFirstChoice, timeBudget: {maxDeferAttempts: 2}, now: () => clock,
+    priorCheckpoint: checkpoint, writeCheckpoint: value => { checkpoint = value; }, search,
+  }));
+  assert.equal(exhausted.status, "succeeded");
+  assert.ok(exhausted.batch.poolBatchComplete);
+  assert.ok(exhausted.providerFailures.length > 0);
+  assert.ok(exhausted.providerFailures.every(row => row.proof?.attempts === 2 && row.proof?.deferClass === "transport"));
+  assert.ok(exhausted.batch.providerPassMatrix.every(row => row.requests.every(request => request.status === "provider-exhausted" && request.returnedCount === 0)));
 });
 
 test("exact pool checkpoint resume skips completed requests and retries only the eligible defer", async () => {

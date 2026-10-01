@@ -1499,7 +1499,7 @@ async function buildPoolCandidates() {
         byId.set(provider.id, provider);
       }
     }
-    return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+    return [...byId.values()];
   };
   const poolTempRoot = path.join(EPISODE_MEDIA_ROOT, plan.episode, "pool-hash");
   const poolStreamRows = new Map();
@@ -1792,6 +1792,7 @@ async function buildPoolCandidates() {
     concurrency: searchConcurrency.maxGlobal,
     defaultProviderConcurrency: searchConcurrency.defaultPerProvider,
     providerConcurrency: searchConcurrency.perProvider,
+    timeBudget: searchConcurrency.timeBudget,
     producerAgent,
     producerRunId,
     planPath: path.relative(ROOT, planFile),

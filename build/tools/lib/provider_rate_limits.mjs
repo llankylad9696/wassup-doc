@@ -25,7 +25,22 @@ export function mediaSearchConcurrencyPolicy(root, file = "build/config/provider
       throw new Error(`media search concurrency cap is invalid for provider ${provider}`);
     perProvider[provider] = Number(value);
   }
-  return {maxGlobal: Number(policy.maxGlobal), defaultPerProvider: Number(policy.defaultPerProvider), perProvider};
+  const timeBudget = policy.timeBudget || {};
+  const positiveBudget = value => Number.isInteger(Number(value)) && Number(value) >= 1;
+  if (Object.keys(timeBudget).length && (!positiveBudget(timeBudget.defaultMsPerPlannedJob) || !positiveBudget(timeBudget.runDeadlineMs) || !positiveBudget(timeBudget.maxDeferAttempts) ||
+      !timeBudget.perProviderMs || typeof timeBudget.perProviderMs !== "object" || Array.isArray(timeBudget.perProviderMs)))
+    throw new Error("media search time-budget policy is malformed");
+  const perProviderMs = {};
+  for (const [provider, value] of Object.entries(timeBudget.perProviderMs || {})) {
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/i.test(provider) || !positiveBudget(value)) throw new Error(`media search time budget is invalid for provider ${provider}`);
+    perProviderMs[provider] = Number(value);
+  }
+  return {maxGlobal: Number(policy.maxGlobal), defaultPerProvider: Number(policy.defaultPerProvider), perProvider, timeBudget: {
+    defaultMsPerPlannedJob: Number(timeBudget.defaultMsPerPlannedJob || 30_000),
+    runDeadlineMs: Number(timeBudget.runDeadlineMs || 3_600_000),
+    maxDeferAttempts: Number(timeBudget.maxDeferAttempts || 5),
+    perProviderMs,
+  }};
 }
 
 export function mediaSearchProviderConcurrency(policy, providerId) {

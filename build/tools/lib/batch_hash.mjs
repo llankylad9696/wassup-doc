@@ -119,7 +119,13 @@ export function candidateBatchPoolBinding(sheet) {
     seenProviderPass.add(key);
     if (Array.isArray(row.requests)) for (const [requestIndex, request] of row.requests.entries()) {
       const requestStatus = request?.status ?? "complete";
-      if (!request || !["complete", "early-stopped"].includes(requestStatus)) throw new Error(`pool-first providerPassMatrix[${index}].requests[${requestIndex}] has an invalid terminal status`);
+      if (!request || !["complete", "early-stopped", "provider-exhausted"].includes(requestStatus)) throw new Error(`pool-first providerPassMatrix[${index}].requests[${requestIndex}] has an invalid terminal status`);
+      if (requestStatus === "provider-exhausted") {
+        const proof = request.failureProof;
+        const {proofSha256, ...proofBody} = proof || {};
+        if (Number(request.returnedCount) !== 0 || !proof || proof.schemaVersion !== "pool-provider-exhausted.v1" || proof.requestId !== request.requestId || proof.providerId !== providerId || !/^[a-f0-9]{64}$/.test(String(proofSha256 || "")) || hashCanonical(proofBody) !== proofSha256)
+          throw new Error(`pool-first providerPassMatrix[${index}].requests[${requestIndex}] has no valid provider exhaustion proof`);
+      }
       if (requestStatus === "early-stopped") {
         const proof = request.earlyStopProof;
         if (!proof || proof.schemaVersion !== "pool-review-quota-stop.v1" || proof.requestId !== request.requestId || proof.mediaType !== request.mediaType || !Array.isArray(proof.allocationIds) || !Array.isArray(proof.allocations))
