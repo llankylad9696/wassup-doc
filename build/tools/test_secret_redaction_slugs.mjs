@@ -18,5 +18,5 @@ assert.deepEqual(redactPersistedSecrets({recordUrl: slug}, {env}), {recordUrl: s
 
 const source = fs.readFileSync(fileURLToPath(new URL("./fetch_history_media.mjs", import.meta.url)), "utf8");
 assert.match(source, /sheet\.batchHash = computeBatchHash\(redactPersistedSecrets\(sheet\)\)/, "the legacy S12 batch is sealed over its persisted (redacted) form");
-assert.match(source, /batch\.batchHash = computeBatchHash\(redactPersistedSecrets\(batch\)\)/, "the pool S12 batch is sealed over its persisted (redacted) form");
+assert.match(source, /batch\.batchHash = computeBatchHash\(redactPersistedSecrets\(batch\)\)|const persisted = redactPersistedSecrets\(batch\);\s*persisted\.batchHash = computeBatchHash\(persisted\)/, "the pool S12 batch is sealed over its persisted (redacted) form");
 console.log("test_secret_redaction_slugs: PASS (slugs/paths kept, standalone tokens redacted, S12 seals persisted bytes)");
