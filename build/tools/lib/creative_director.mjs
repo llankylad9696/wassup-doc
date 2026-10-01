@@ -493,6 +493,11 @@ export function loadCreativeContract(root = process.cwd(), { resolveIfMissing = 
 
 /** Current non-creative adaptive budgets are consumed from S09 onward and may
  * change without replacing the episode's persisted creative identity lock. */
+// Null when the episode has no persisted creative lock yet (pure consumers that tolerated a missing contract before W196).
+export function resolveCurrentAdaptiveContractIfLocked(root = process.cwd()) {
+  return fs.existsSync(path.join(root, "build", "creative_contract.json")) ? resolveCurrentAdaptiveContract(root) : null;
+}
+
 export function resolveCurrentAdaptiveContract(root = process.cwd()) {
   loadCreativeContract(root);
   return resolveCreativeContract(root).adaptiveContract;

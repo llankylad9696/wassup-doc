@@ -9791,10 +9791,13 @@ export class AutopilotSupervisor {
           (beforeStageIndex < 0 && after.id !== before.id) ||
           (afterStageIndex === beforeStageIndex && after?.state === RecoveryState.COMPLETED_VALID && before.state !== RecoveryState.COMPLETED_VALID)
         )),
-        advanced = canonicalAdvanced;
+        // A fingerprint-bounded stale reconciliation (repeat-stopped by stale-reconciliation-repeat) is real progress
+        // even though the stage itself has not advanced yet.
+        reconciled = Boolean(result?.ok && result?.autoReconciled && result?.progressed),
+        advanced = canonicalAdvanced || reconciled;
       const nextPhaseId = map.phases?.find(phase => phase.steps?.includes(after?.id))?.id || null;
       const isDeclaredStageAction = Boolean(before.persistentSupervisor?.workflow || before.outerSupervisor?.workflow || before.script || before.unattended?.safe);
-      if (result?.ok && isDeclaredStageAction && !canonicalAdvanced) {
+      if (result?.ok && isDeclaredStageAction && !canonicalAdvanced && !reconciled) {
         const runs = Array.isArray(result.reasoningRuns) ? result.reasoningRuns : [];
         const reused = runs.filter(run => run.kind === "workflow-reused").map(run => run.step).filter(Boolean);
         const executed = runs.filter(run => run.kind !== "workflow-reused").map(run => run.packageScript || run.step || run.kind).filter(Boolean);
