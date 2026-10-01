@@ -80,14 +80,29 @@ note_codex_exhausted() {
   when="$(grep -oE 'try again at [A-Z][a-z]+ [0-9]+(st|nd|rd|th)?, [0-9]{4} [0-9:]+ ?[AP]M' "$log" | tail -1 | sed -E 's/try again at //; s/([0-9]+)(st|nd|rd|th)/\1/')"
   if [ -n "$when" ]; then echo "$when" > "$codex_marker"; else date -d "+6 hours" > "$codex_marker"; fi
 }
+# Multiple Codex subscription accounts (user 2026-10-01: rotate two accounts by usage availability).
+# Each account is a CODEX_HOME directory holding its own `codex login`. Order: the default home, then
+# every directory listed one per line in .tmp/codex_homes (e.g. C:/Users/<you>/.codex-b). Each account
+# keeps its own exhaustion marker, so an exhausted account is skipped until its stated reset time.
+codex_homes() {
+  echo "default"
+  [ -f "$root/.tmp/codex_homes" ] && grep -vE '^\s*(#|$)' "$root/.tmp/codex_homes"
+}
 run_codex_or_agent_space() {
-  local rc=1
-  if codex_available; then
-    run_codex_subscription; rc=$?
-    if [ $rc -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; fi
-  else
-    echo "[lane] Codex subscription marked exhausted until $(cat "$codex_marker")" >> "$log"
-  fi
+  local rc=1 base_marker="$codex_marker" home tag
+  while IFS= read -r home; do
+    tag="$(printf '%s' "$home" | tr -c 'A-Za-z0-9' '_')"
+    if [ "$home" = "default" ]; then codex_marker="$base_marker"; unset CODEX_HOME; else codex_marker="${base_marker}.${tag}"; export CODEX_HOME="$home"; fi
+    if codex_available; then
+      echo "[lane] Codex account: $home" >> "$log"
+      run_codex_subscription; rc=$?
+      if [ $rc -ne 0 ] && codex_quota_exhausted; then note_codex_exhausted; echo "[lane] Codex account $home exhausted until $(cat "$codex_marker")" >> "$log"; continue; fi
+      break
+    else
+      echo "[lane] Codex account $home marked exhausted until $(cat "$codex_marker")" >> "$log"
+    fi
+  done < <(codex_homes)
+  codex_marker="$base_marker"
   if [ $rc -ne 0 ] && [ -n "${AGENT_SPACE_API_KEY:-}" ] && { ! codex_available || codex_quota_exhausted; }; then
     echo "[lane] Codex subscription quota exhausted; continuing on Agent.Space" >> "$log"
     route=agent-space; run_agent_space; rc=$?
