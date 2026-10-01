@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {buildProviderSpecificQueryJobs, buildSubjectLiteralQueryPlan, compactProviderQuery, normalizeSpokenNumbers, providerFitsContentClass} from "./lib/sourcing_query_planner.mjs";
+import {buildProviderSpecificQueryJobs, buildSubjectLiteralQueryPlan, compactProviderQuery, contentClassFor, formatProviderNativeQuery, normalizeSpokenNumbers, providerFitsContentClass} from "./lib/sourcing_query_planner.mjs";
 import {normalizePoolProviderQuery} from "./lib/media_pool_adapter.mjs";
 import {providerQueryJobs, relevantProviders} from "./lib/sourcing_policy.mjs";
 
@@ -72,7 +72,48 @@ for (const item of nonHistoryPlan.items) {
   assert(stock.length > 0, "S09 consumer-goods fixture produces b-roll terms");
   assert(stock.every(row => row.query.split(/\s+/).length <= 3), "stock queries stay compact");
   assert(!stock.some(row => /hoover|titanic|1930/i.test(row.query)), "planner remains niche agnostic");
-  assert.deepEqual(buildProviderSpecificQueryJobs("nasa", item, [{pass:1,role:"literal-subject",queries:["sports drink runner"]}], {queryPlan:{}}), [], "NASA is excluded for consumer-goods visuals");
+assert.deepEqual(buildProviderSpecificQueryJobs("nasa", item, [{pass:1,role:"literal-subject",queries:["sports drink runner"]}], {queryPlan:{}}), [], "NASA is excluded for consumer-goods visuals");
+
+const historicSlot = {visualRole:"narrative-broll",mediaType:"video",visualIntent:"1930s bridge construction newsreel",narrativeContext:"Construction activity in the 1930s",queryContext:{era:"1930s",activity:"construction"}};
+assert.equal(contentClassFor(historicSlot), "historical");
+for (const id of ["pixabay", "pexels", "unsplash", "openverse"]) assert.equal(providerFitsContentClass(id, historicSlot), false, `${id} must not receive dated archival footage queries`);
+const genericSlot = {visualRole:"narrative-broll",mediaType:"image",visualIntent:"water moving through a desert reservoir today",narrativeContext:"Present day water and landscape",queryContext:{era:"present day"}};
+assert.equal(contentClassFor(genericSlot), "modern-generic");
+assert.equal(providerFitsContentClass("nara", genericSlot), false, "NARA must not receive generic contemporary b-roll searches");
+for (const id of ["pexels", "pixabay", "unsplash"]) assert.equal(providerFitsContentClass(id, genericSlot), true, `${id} should receive modern generic b-roll`);
+assert.equal(providerFitsContentClass("unsplash", {...genericSlot,mediaType:"video"}), false, "photo-only Unsplash must not receive video slots");
+const landmarkSlot = {visualRole:"narrative-broll",mediaType:"image",visualIntent:"present day Eiffel Tower at sunset",entityName:"Eiffel Tower",queryContext:{era:"present day"}};
+assert.equal(contentClassFor(landmarkSlot), "named-landmark");
+for (const id of ["pixabay", "pexels", "unsplash", "wikimedia", "commons-agency", "openverse"]) assert.equal(providerFitsContentClass(id, landmarkSlot), true);
+
+const documentedFormats = {
+  wikimedia:{endpoint:"/w/api.php", params:{srnamespace:6}},
+  "commons-agency":{endpoint:"/w/api.php", params:{srnamespace:6}},
+  "internet-archive":{endpoint:"/advancedsearch.php", params:{q:"mediatype:movies"}},
+  nara:{endpoint:"/api/v2/records/search", params:{typeOfMaterials:"Moving Images"}},
+  loc:{endpoint:"/film-and-videos/", params:{fo:"json"}},
+  europeana:{endpoint:"/record/v2/search.json", params:{reusability:"open",qf:["TYPE:VIDEO","YEAR:[1930 TO 1939]"]}},
+  dpla:{endpoint:"/v2/items", params:{"sourceResource.date.after":1930,"sourceResource.date.before":1939}},
+  smithsonian:{endpoint:"/openaccess/api/v1.0/search", params:{q:"bridge construction online_media_type:Images"}},
+  openverse:{endpoint:"/v1/images/", params:{license_type:"commercial"}},
+  pexels:{endpoint:"/v1/videos/search", params:{query:"bridge construction"}},
+  pixabay:{endpoint:"/api/videos/", params:{q:"bridge construction"}},
+  unsplash:{endpoint:"/search/photos", params:{query:"bridge construction"}},
+  freesound:{endpoint:"/apiv2/search/", params:{query:"bridge construction newsreel",filter:"(license:\"Creative Commons 0\" OR license:\"Attribution\" OR license:\"Attribution Share Alike\")"}},
+  klipy:{endpoint:"/api/v1/{app_key}/gifs/search", params:{q:"bridge construction newsreel",page:1,per_page:10}},
+  youtube:{endpoint:"/youtube/v3/search", params:{type:"video"}},
+};
+for (const [provider, expected] of Object.entries(documentedFormats)) {
+  const native = formatProviderNativeQuery(provider, "bridge construction newsreel", {...historicSlot,mediaType:"video"});
+  assert.equal(native.endpoint, expected.endpoint, `${provider} endpoint follows documented API shape`);
+  for (const [name, value] of Object.entries(expected.params)) {
+    if (name === "q" && provider === "internet-archive") assert.match(native.params.q, /mediatype:movies/);
+    else if (["query", "q"].includes(name) && ["pexels", "pixabay", "unsplash"].includes(provider)) assert.match(native.params[name], /^bridge construction/);
+    else if (name === "q" && provider === "smithsonian") assert.match(native.params.q, /online_media_type:Images/);
+    else if (name === "qf" && provider === "europeana") assert.deepEqual(native.params.qf, value);
+    else assert.equal(native.params[name], value, `${provider} uses documented ${name} parameter`);
+  }
+}
 }
 
 const providerRegistry = JSON.parse(fs.readFileSync("build/config/provider_registry.json", "utf8"));

@@ -44,33 +44,33 @@ for(const id of ["trove"]){const provider=byId.get(id);assert(provider,`${id} do
 // actually relaxes anything) or always returns "non-essential" (relaxes but never actually blocks).
 {
   const fakeRegistry={providers:[
-    {id:"down-with-peer",enabled:true,required:true,tier:"historical-api",capabilities:["image"],priority:10},
-    {id:"healthy-peer",enabled:true,required:true,tier:"historical-api",capabilities:["image"],priority:20},
-    {id:"down-alone",enabled:true,required:true,tier:"stock-api",capabilities:["video"],priority:10},
+    {id:"pexels",enabled:true,required:true,tier:"stock-api",capabilities:["image"],priority:10},
+    {id:"pixabay",enabled:true,required:true,tier:"stock-api",capabilities:["image"],priority:20},
+    {id:"nara",enabled:true,required:true,tier:"national-archives-api",capabilities:["video"],priority:10},
   ]};
   const fakePlan={planSha256:"plan-abc",items:[
     {name:"covered-item",tier:"historical-api",mediaType:"image",outcome:"selected"},
-    {name:"blocked-item",tier:"stock-api",mediaType:"video",outcome:"selected"},
+    {name:"blocked-item",tier:"national-archives-api",mediaType:"video",visualIntent:"1930s newsreel",outcome:"selected"},
   ]};
   // Case 1: a down provider WITH a healthy same-tier peer and no prior candidates -- redundancy
   // proxy must mark it non-essential (the whole point: continue without it).
   const redundancyCase=computeEssentialProviders({registry:fakeRegistry,plan:fakePlan,priorCandidates:null});
-  assert(!redundancyCase.essential.has("down-with-peer"),"provider with a healthy same-tier peer must be classified non-essential");
+  assert(!redundancyCase.essential.has("pexels"),"provider with a healthy same-tier peer must be classified non-essential");
   // Case 2: a down provider with NO peer for its item -- must stay essential and name the blocked item.
-  assert(redundancyCase.essential.has("down-alone"),"sole provider for an item's tier/capability must stay essential");
-  assert.deepEqual(redundancyCase.blockedBy.get("down-alone"),["blocked-item"],"essential-provider failure must name the exact blocked item");
+  assert(redundancyCase.essential.has("nara"),"sole provider for an item's tier/capability must stay essential");
+  assert.deepEqual(redundancyCase.blockedBy.get("nara"),["blocked-item"],"essential-provider failure must name the exact blocked item");
   // Case 3: already-fetched proxy -- prior candidates already clear the floor without this
   // provider's contribution, so it must be non-essential even with NO peer at all.
   const alreadyFetchedPlan={planSha256:"plan-xyz",items:[{name:"already-covered",tier:"stock-api",mediaType:"video",outcome:"selected"}]};
   const alreadyFetchedCandidates={planSha256:"plan-xyz",items:{"already-covered":{candidates:[
     {provider:"other-provider-a"},{provider:"other-provider-b"},{provider:"other-provider-c"},{provider:"other-provider-d"},
   ]}}};
-  const alreadyFetchedRegistry={providers:[{id:"down-alone",enabled:true,required:true,tier:"stock-api",capabilities:["video"],priority:10}]};
+  const alreadyFetchedRegistry={providers:[{id:"pixabay",enabled:true,required:true,tier:"stock-api",capabilities:["video"],priority:10}]};
   const alreadyFetchedCase=computeEssentialProviders({registry:alreadyFetchedRegistry,plan:alreadyFetchedPlan,priorCandidates:alreadyFetchedCandidates});
-  assert(!alreadyFetchedCase.essential.has("down-alone"),"provider whose item already cleared the floor from other providers must be non-essential, even with no live peer");
+  assert(!alreadyFetchedCase.essential.has("pixabay"),"provider whose item already cleared the floor from other providers must be non-essential, even with no live peer");
   // Case 4: fail-closed bootstrap -- no plan at all yet must keep EVERY required provider essential.
   const bootstrapCase=computeEssentialProviders({registry:fakeRegistry,plan:null,priorCandidates:null});
-  assert.deepEqual([...bootstrapCase.essential].sort(),["down-alone","down-with-peer","healthy-peer"],"no-plan bootstrap must fail closed to every required provider essential");
+  assert.deepEqual([...bootstrapCase.essential].sort(),["nara","pexels","pixabay"],"no-plan bootstrap must fail closed to every required provider essential");
 }
 
 const gate=read("build/tools/lib/gate_integrity.mjs");

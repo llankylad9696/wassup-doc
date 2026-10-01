@@ -1,0 +1,13 @@
+﻿{
+    "provider":  "nasa-svs",
+    "probeStatus":  200,
+    "responseKeys":  [
+                         "count",
+                         "next",
+                         "previous",
+                         "results"
+                     ],
+    "resultCount":  1,
+    "probeDate":  "2026-10-01",
+    "source":  "read-only live API response shape; no media bytes or credential values"
+}

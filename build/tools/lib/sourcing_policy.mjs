@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { validateTerminalReviewAttestation } from "./terminal_review_recovery.mjs";
-import {buildProviderSpecificQueryJobs, buildStockQueryJobs, compactProviderQuery, loadDomainProviderQueryPlan, providerFitsContentClass} from "./sourcing_query_planner.mjs";
+import {broadestProviderContentFit, buildProviderSpecificQueryJobs, buildStockQueryJobs, compactProviderQuery, formatProviderNativeQuery, loadDomainProviderQueryPlan, providerFitsContentClass, providerTierRankFor} from "./sourcing_query_planner.mjs";
 
 // API_TIERS (2026-07-27, P5b fix): previously hand-duplicated as an identical literal Set in 3
 // files (validate_media_plan.mjs, media_census.mjs, fetch_history_media.mjs) -- real drift risk,
@@ -152,11 +152,13 @@ export function relevantProviders(item, registry) {
     ? providerQueryPlan.historyProviderOrder || ["commons-agency", "loc", "nara", "internet-archive", "youtube", "wikimedia", "europeana", "dpla", "trove"]
     : providerQueryPlan.subjectProviderOrder || ["youtube", "internet-archive", "nara", "loc", "commons-agency", "wikimedia", "europeana", "dpla", "trove"];
   const subjectOrder = id => { const index = orderedSubjectProviders.indexOf(id); return index < 0 ? 999 : index; };
-  return registry.providers
+  const matches = registry.providers
     .filter(provider => provider.enabled && provider.tier !== "generated-last" && intersects(provider.capabilities || [], capabilities) && providerFitsContentClass(provider.id, item))
     .sort((a, b) => {
       const ai = preferred.indexOf(a.id), bi = preferred.indexOf(b.id);
       if (ai >= 0 || bi >= 0) return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+      const tierRankDelta = providerTierRankFor(a.id, item) - providerTierRankFor(b.id, item);
+      if (tierRankDelta) return tierRankDelta;
       if (item.visualRole === "evidence" || item.evidenceBearing === true || item.visualRole === "narrative-broll") {
         const aSubject = subjectOrder(a.id), bSubject = subjectOrder(b.id);
         if (aSubject !== bSubject) return aSubject - bSubject;
@@ -165,6 +167,13 @@ export function relevantProviders(item, registry) {
       }
       return (a.priority || 50) - (b.priority || 50);
     });
+  if (matches.length) return matches;
+  // Broaden only to profiles that still declare the same content class (or its documented broad
+  // fallback) and the requested media type, so an unusual editorial label remains sourceable
+  // without sending it to unrelated providers.
+  return registry.providers.filter(provider => provider.enabled && provider.tier !== "generated-last" &&
+    intersects(provider.capabilities || [], capabilities) && broadestProviderContentFit(provider.id, item))
+    .sort((a, b) => providerTierRankFor(a.id, item) - providerTierRankFor(b.id, item) || (a.priority || 50) - (b.priority || 50));
 }
 
 // MEDIA-TYPE FALLBACK LADDER (2026-07-31, user-directed: "no beats should ever be forced to a
@@ -300,10 +309,11 @@ export function genericNarrativeVideoQueries(item = {}) {
 // Queries are provider-shaped. Exact-subject/archive attempts run ahead of stock searches;
 // the planner tags relaxed attempts so S12 can dispatch them only after zero-result responses.
 export function providerQueryJobs(provider, item, searchPasses, {includeGenericStockVideo = true, queryPlan} = {}) {
-  if (provider.id === "logo-dev" && item.brandName) return [{query: compactProviderQuery(item.brandName, 6), queryPass: 1, queryRole: "brand-name-prefix-search"}];
-  const planned = buildProviderSpecificQueryJobs(provider.id, item, searchPasses, {includeGenericStockVideo, queryPlan});
-  if (planned !== null) return planned;
-  return searchPasses.flatMap(pass => pass.queries.map(query => ({query:compactProviderQuery(query, 6), queryPass:pass.pass, queryRole:pass.role, queryStage:Number(pass.pass)+1})).filter(row=>row.query));
+  const planned = provider.id === "logo-dev" && item.brandName
+    ? [{query:compactProviderQuery(item.brandName, 6),queryPass:1,queryRole:"brand-name-prefix-search"}]
+    : buildProviderSpecificQueryJobs(provider.id, item, searchPasses, {includeGenericStockVideo, queryPlan});
+  const jobs = planned !== null ? planned : searchPasses.flatMap(pass => pass.queries.map(query => ({query:compactProviderQuery(query, 6), queryPass:pass.pass, queryRole:pass.role, queryStage:Number(pass.pass)+1})).filter(row=>row.query));
+  return jobs.map(job => ({...job, nativeQuery:formatProviderNativeQuery(provider.id, job.query, {...item, mediaType:job.searchMediaType || item.mediaType})}));
 }
 export function validateSearchPasses(item = {}, label = item.name || "media item") {
   const passes = normalizeSearchPasses(item), roles = requiredSearchRoles(item), errors = [];

@@ -1,0 +1,10 @@
+﻿{
+    "provider":  "nasa",
+    "probeStatus":  200,
+    "responseKeys":  [
+                         "collection"
+                     ],
+    "resultCount":  0,
+    "probeDate":  "2026-10-01",
+    "source":  "read-only live API response shape; no media bytes or credential values"
+}

@@ -85,7 +85,7 @@ const historyRegistry = {providers:[
   {id:"nara",enabled:true,capabilities:["video"],priority:5},
 ]};
 assert.deepEqual(relevantProviders({...damConstruction,mediaType:"video",visualRole:"narrative-broll"},historyRegistry).map(row=>row.id),
-  ["loc","nara","youtube","pexels"], "a numeric era queryContext selects archive-first providers before stock video");
+  ["loc","nara","youtube"], "a numeric era queryContext excludes generic stock from archival work");
 assert.equal(providerQueryJobs({id: "pixabay"}, {...narrative, visualRole: "evidence"}, narrative.searchPasses).some(job => job.queryRole === "narrative-stock-context"), false,
   "generic stock wording is scoped to narrative B-roll");
 const evidenceStockJobs = providerQueryJobs({id:"pixabay"}, {...narrative,visualRole:"evidence"}, narrative.searchPasses);

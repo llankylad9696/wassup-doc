@@ -47,6 +47,7 @@ import {makeRegisteredYoutubeExcerpt} from "./lib/registered_youtube_excerpt.mjs
 import {consumePoolSlice, createPoolSliceConsumerQueue, mergePoolSliceS14Annotations, poolSliceStreamDirectory, poolStreamReviewDirectory, readPoolStreamingPolicy, resolvePoolStreamReviewDirectory} from "./lib/pool_slice_stream.mjs";
 import {preparePoolSliceReview, validatePoolSliceReviewOutput} from "./pool_slice_review.mjs";
 import {requireStageContext} from "./lib/stage_context.mjs";
+import {contentClassFor, providerFitsContentClass, providerProfileSupportsMediaType} from "./lib/sourcing_query_planner.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -594,6 +595,7 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
             sourceQueryTrace: job.sourceWorkId ? {sourceWorkId: job.sourceWorkId, queryHash: job.queryHash || null} : null,
             telemetry,
             requestDeadlineMs: 90_000,
+            nativeQuery: job.nativeQuery,
           }).then(result => {
             if (!validQueryResult(result)) throw new Error("adapter returned an invalid normalized result envelope");
             successful.set(key, result);
@@ -1331,6 +1333,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       ...(targetedSourceRefreshProviders?.length ? targetedSourceRefreshProviders : actionSourceProviders?.length ? actionSourceProviders : primaryProviders).map(provider => ({provider, fallbackMediaType: null})),
       ...fallbackEntries,
     ];
+    const routingClass = contentClassFor(item);
     const outcome = item.outcome || "selected";
     if (!["selected", "documented-miss"].includes(outcome))
       throw new Error(item.name + ": outcome must be selected or documented-miss");
@@ -1353,6 +1356,14 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       searchPasses, queries, youtubeQueries: item.youtubeQueries || [],
       genericStockVideoQueries: genericStockQueries,
       brandName: item.brandName || undefined,
+      providerRouting: [...providerMap.values()].filter(provider => provider.tier !== "generated-last").map(provider => {
+        const selected = providers.some(entry => entry.provider.id === provider.id && !entry.fallbackMediaType);
+        const hasRegistryMedia = provider.capabilities?.some(capability => [item.mediaType, ...(item.capabilities || [])].includes(capability));
+        const hasProfileMedia = providerProfileSupportsMediaType(provider.id, item.mediaType);
+        const fits = providerFitsContentClass(provider.id, item);
+        const reason = selected ? `profile-fit:${routingClass}` : !provider.enabled ? "provider-disabled" : !hasRegistryMedia ? "registry-media-type-mismatch" : !hasProfileMedia ? "profile-media-type-mismatch" : !fits ? `content-class-mismatch:${routingClass}` : "not-selected-by-tier-or-repair-scope";
+        return {provider: provider.id, contentClass: routingClass, mediaType: item.mediaType, decision: selected ? "route" : "skip", reason};
+      }),
       expectedProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
         ? priorRecord.expectedProviders
         : [...new Set(providers.map(({provider}) => provider.id))],
@@ -1391,7 +1402,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         : actionSourceRepair
         ? actionSourceRepair.filter(row => row.provider === provider.id).map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
       : providerQueryJobs(provider,record,searchPasses,{includeGenericStockVideo: !fallbackMediaType});
-      for (const {query, queryPass, queryRole, queryStage, queryKind, operation, endpoint, sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, mediaType, searchMediaType, resultLimit, queryHash} of providerJobs) {
+      for (const {query, queryPass, queryRole, queryStage, queryKind, operation, endpoint, sourceWorkId, requirementId, workOrderHash, strategyFingerprint, strategy, cycle, mediaType, searchMediaType, resultLimit, queryHash, nativeQuery} of providerJobs) {
         if (coverageRepair && !retryKeys.has(attemptKey({provider: provider.id, query, queryRole}))) continue;
         const descriptor = sourceQueryDescriptor({providerId: provider.id, queryKind, query, operation, endpoint, requireQueryKind: Boolean(queryKind)});
         jobs.push({
@@ -1400,6 +1411,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
           queryPass: fallbackMediaType ? queryPass + "-mediatype-fallback-" + fallbackMediaType : queryPass,
           queryRole, queryStage: Number.isInteger(Number(queryStage)) ? Number(queryStage) : null,
           searchMediaType: fallbackMediaType || searchMediaType || item.mediaType, item,
+          nativeQuery,
           itemLimit: resultLimit || itemLimit,
         });
       }

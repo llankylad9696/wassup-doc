@@ -460,13 +460,14 @@ function naraRestrictionIsUsable(record) {
   return status.trim().toLowerCase() === "unrestricted";
 }
 
-export async function searchNara(query, {limit = 10, mediaType = "image", env = {}, requestJson: request = null, startDate = "", endDate = "", series = "", typeOfMaterials = "", fieldFilters = {}, facets = true} = {}) {
+export async function searchNara(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, startDate = "", endDate = "", series = "", typeOfMaterials = "", fieldFilters = {}, facets = true} = {}) {
   const key = credential(env, "NARA_API_KEY");
   if (!key) throw new ProviderAdapterError("nara", "missing-credential", "NARA_API_KEY is missing", {credential: "NARA_API_KEY"});
   const wanted = limitOf(limit, 50);
   const pageSize = Math.max(25, Math.min(50, Math.max(wanted * 2, 25)));
   const sourceIncludes = "naId,title,useRestriction.status,digitalObjects.objectUrl,digitalObjects.objectType,digitalObjects.objectFilename,digitalObjects.objectFileSize,digitalObjects.objectTitle,digitalObjects.objectFormat,scopeAndContentNote,description,seriesTitle,typeOfMaterials,productionDates,extractedText";
-  const catalogQuery = buildNaraCatalogQuery(query, {startDate, endDate, series, typeOfMaterials, fieldFilters});
+  const era = nativeQuery?.era;
+  const catalogQuery = buildNaraCatalogQuery(nativeQuery?.params?.q || query, {startDate: startDate || (era ? String(era.from) : ""), endDate: endDate || (era ? String(era.to) : ""), series, typeOfMaterials: typeOfMaterials || nativeQuery?.params?.typeOfMaterials || "", fieldFilters});
   const headers = {"x-api-key": key, "content-type": "application/json", accept: "application/json"};
   const output = [];
   const seen = new Set();
@@ -947,7 +948,7 @@ export async function searchLoc(query, {limit = 10, mediaType = "image", request
   });
 }
 
-export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, requestJson: request = null, geometryTarget = null} = {}) {
+export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, nativeQuery = null, requestJson: request = null, geometryTarget = null} = {}) {
   const key = credential(env, "DPLA_API_KEY");
   if (!key) throw new ProviderAdapterError("dpla", "missing-credential", "DPLA_API_KEY is missing", {credential: "DPLA_API_KEY"});
   const wanted = limitOf(limit, 50);
@@ -962,7 +963,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
     const sourceType = mediaType === "video" ? "moving image" : mediaType === "document" ? "text" : mediaType === "audio" ? "sound" : "image";
     resolutionState.totalRequests++;
-    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: query, page_size: count, "sourceResource.rights": rightsUri, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: nativeQuery?.params?.q || query, page_size: count, ...(nativeQuery?.era ? {"sourceResource.date.after": nativeQuery.era.from, "sourceResource.date.before": nativeQuery.era.to} : {}), "sourceResource.rights": rightsUri, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
     totalAvailable += Number(data.count || 0);
     const docs = (data.docs || []).slice(0, count);
     diagnostics.returnedDocs += docs.length;
@@ -1014,10 +1015,10 @@ function iaAllowedRights(value) {
     && !/under[_ -]?copyright|copyright status unknown|all rights reserved|restricted/i.test(raw);
 }
 
-export async function searchInternetArchive(query, {limit = 10, mediaType = "image", requestJson: request = null, maxMetadataRequests = 20} = {}) {
+export async function searchInternetArchive(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null, maxMetadataRequests = 20} = {}) {
   const wanted = limitOf(limit, 12), count = Math.max(25, Math.min(50, wanted * 2)), requestedType = mediaType === "video" ? "movies" : mediaType === "document" ? "texts" : mediaType === "image" || mediaType === "map" ? "image" : "audio";
   const search = await json("internet-archive", asUrl("https://archive.org/advancedsearch.php", {
-    q: `(${query}) AND mediatype:(${requestedType})`,
+    q: nativeQuery?.params?.q || `(${query}) AND mediatype:(${requestedType})`,
     "fl[]": ["identifier", "title", "licenseurl", "possible-copyright-status", "collection", "year", "mediatype"], rows: count, output: "json",
   }), {requestJson: request});
   const output = [];
@@ -1077,14 +1078,16 @@ function commonsBroadFallbackQuery(query) {
   return compactProviderQuery(cleaned, 4);
 }
 
-export async function searchCommonsAgency(query, {limit = 10, mediaType = "image", agency = "", env = {}, requestJson: request = null} = {}) {
+export async function searchCommonsAgency(query, {limit = 10, mediaType = "image", agency = "", env = {}, nativeQuery = null, requestJson: request = null} = {}) {
   const count = limitOf(limit, 25);
   const origin = commonsAgencyForQuery(query, agency);
   const ua = credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (Commons agency adapter)";
   const headers = {"user-agent": ua, "api-user-agent": ua, accept: "application/json"};
   const diagnostics = {rejectionReasons: {}, rejections: []};
+  const nativeSearch = String(nativeQuery?.params?.srsearch || "");
+  const fileFilter = nativeSearch.match(/\bfiletype:\S+/i)?.[0] || "filetype:bitmap";
   const makeSearchUrl = srsearch => asUrl("https://commons.wikimedia.org/w/api.php", {
-    action: "query", list: "search", srnamespace: 6, srsearch: `${srsearch} filetype:bitmap`, srlimit: count, format: "json", origin: "*"
+    action: "query", list: "search", srnamespace: 6, srsearch: `${srsearch} ${fileFilter}`, srlimit: count, format: "json", origin: "*"
   });
   let searchTerm = commonsAgencySearchTerm(query, origin);
   let search = await json("commons-agency", makeSearchUrl(searchTerm), {requestJson: request, requestOptions: {headers}});
@@ -1135,9 +1138,9 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
   return providerResult(output, {totalAvailable: Number(search.query?.searchinfo?.totalhits || output.length), next: search.continue?.sroffset ?? null, diagnostics, responseShape: "Commons query.search[] + imageinfo.extmetadata[]; explicit item-level usable rights required"});
 }
 
-export async function searchNoaaPhoto(query, {limit = 10, mediaType = "image", requestJson: request = null} = {}) {
+export async function searchNoaaPhoto(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
   const count = limitOf(limit, 25);
-  const url = asUrl("https://www.photolib.noaa.gov/search", {_format: "json", search_api_fulltext: query, page: 0, items_per_page: count});
+  const url = asUrl("https://www.photolib.noaa.gov/search", {_format: "json", search_api_fulltext: nativeQuery?.params?.search_api_fulltext || query, page: nativeQuery?.params?.page ?? 0, items_per_page: Math.min(count, Number(nativeQuery?.params?.items_per_page) || count)});
   const data = await json("noaa-photo", url, {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
   const items = data.results || data.items || data.data || [];
   const output = [];
@@ -1157,9 +1160,9 @@ export async function searchNoaaPhoto(query, {limit = 10, mediaType = "image", r
   return providerResult(output, {totalAvailable: data.total ?? data.count ?? items.length, next: items.length >= count ? count : null, responseShape: "NOAA search results/items[] with direct image URL"});
 }
 
-export async function searchUsgs(query, {limit = 10, mediaType = "image", requestJson: request = null} = {}) {
+export async function searchUsgs(query, {limit = 10, mediaType = "image", nativeQuery = null, requestJson: request = null} = {}) {
   const count = limitOf(limit, 25);
-  const data = await json("usgs", asUrl("https://www.sciencebase.gov/catalog/items", {format: "json", q: query, max: count}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+  const data = await json("usgs", asUrl("https://www.sciencebase.gov/catalog/items", {format: nativeQuery?.params?.format || "json", q: nativeQuery?.params?.q || query, max: Math.min(count, Number(nativeQuery?.params?.max) || count)}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
   const items = data.items || data.results || [];
   const output = [];
   for (const item of items.slice(0, count)) {

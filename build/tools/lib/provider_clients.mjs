@@ -344,7 +344,7 @@ function providerResult(candidates, {totalAvailable = candidates.length, next = 
   return {candidates, totalAvailable:Number(totalAvailable ?? candidates.length) || candidates.length, next, responseShape, ...(geodataArtifacts ? {geodataArtifacts} : {})};
 }
 
-async function wikimedia(query, {limit, mediaType, env, requestJson: request = requestJson}) {
+async function wikimedia(query, {limit, mediaType, env, nativeQuery, requestJson: request = requestJson}) {
   const ua = credential(env, "DOCUMENTARY_USER_AGENT");
   const token = credential(env, "WIKIMEDIA_ACCESS_TOKEN");
   if (!ua) throw new Error("DOCUMENTARY_USER_AGENT is required by Wikimedia policy");
@@ -362,7 +362,9 @@ async function wikimedia(query, {limit, mediaType, env, requestJson: request = r
   const fileClass = mediaType === "image" || mediaType === "map" ? "filetype:bitmap"
     : mediaType === "video" ? "filetype:video"
       : mediaType === "audio" ? "filetype:audio" : "filetype:document";
-  const searchQuery = `${withoutEra || compacted} ${fileClass}`;
+  const nativeSearch = String(nativeQuery?.params?.srsearch || "").trim();
+  const nativeTerms = nativeSearch.replace(/\bfiletype:\S+/ig, "").replace(/\b(?:18|19|20)\d{2}s?\b/ig, "").replace(/\s+/g, " ").trim();
+  const searchQuery = `${nativeTerms || withoutEra || compacted} ${fileClass}`;
   do {
     const search = await request(asUrl("https://commons.wikimedia.org/w/api.php", {
       action:"query", list:"search", srnamespace:6, srsearch:searchQuery, srlimit:Math.min(limit - titles.length, 50), sroffset:continuation, format:"json", origin:"*"
@@ -418,9 +420,9 @@ async function wikimedia(query, {limit, mediaType, env, requestJson: request = r
   return providerResult(candidates,{totalAvailable,next:continuation,responseShape:"query.pages[].imageinfo[]"});
 }
 
-async function loc(query, {limit, mediaType}) {
+async function loc(query, {limit, mediaType, nativeQuery}) {
   const segment = mediaType === "video" ? "film-and-videos" : mediaType === "map" ? "maps" : mediaType === "audio" ? "audio" : mediaType === "document" ? "newspapers" : "photos";
-  const data = await requestJson(asUrl(`https://www.loc.gov/${segment}/`, {q:query, fo:"json", c:Math.min(limit, 25)}), {headers:{"accept":"application/json"}}, 75000);
+  const data = await requestJson(asUrl(`https://www.loc.gov/${segment}/`, {q:nativeQuery?.params?.q||query, fo:nativeQuery?.params?.fo||"json", c:Math.min(limit, 25)}), {headers:{"accept":"application/json"}}, 75000);
   const searchItems = (data.results || []).slice(0, Math.min(limit, 25));
   const resolved = await Promise.allSettled(searchItems.map(async item => {
     const itemUrl = item.id || item.url;
@@ -455,7 +457,7 @@ async function loc(query, {limit, mediaType}) {
   return providerResult(candidates,{totalAvailable:data.pagination?.total ?? candidates.length,next:data.pagination?.next || null,responseShape:"search results[] + pagination; per-item resources[]"});
 }
 
-async function europeana(query, {limit, mediaType, env, requestJson: request = requestJson}) {
+async function europeana(query, {limit, mediaType, env, nativeQuery, requestJson: request = requestJson}) {
   const key = credential(env, "EUROPEANA_API_KEY");
   if (!key) throw new Error("EUROPEANA_API_KEY missing");
   // Europeana's free-text query requires every supplied term. Keep the named subject anchor and
@@ -463,7 +465,7 @@ async function europeana(query, {limit, mediaType, env, requestJson: request = r
   // not turn a valid open-media search into a zero-result query.
   const searchQuery = compactProviderQuery(query, 2) || query;
   const data = await request(asUrl("https://api.europeana.eu/record/v2/search.json", {
-    query:searchQuery, rows:Math.min(limit, 100), profile:"rich", reusability:"open", media:"true"
+    query:nativeQuery?.params?.query || searchQuery, qf:nativeQuery?.params?.qf, rows:Math.min(limit, 100), profile:"rich", reusability:"open", media:"true"
   }), {headers:{"X-Api-Key":key,"accept":"application/json"}});
   if (data.success === false) throw new Error(`Europeana API error: ${data.error || "success=false"}`);
   const candidates = (data.items || []).flatMap(item => {
@@ -485,10 +487,10 @@ async function europeana(query, {limit, mediaType, env, requestJson: request = r
   return providerResult(candidates,{totalAvailable:data.totalResults ?? candidates.length,next:data.nextCursor || null,responseShape:"items[] + totalResults + nextCursor"});
 }
 
-async function smithsonian(query, {limit, env, mediaType = "image"}) {
+async function smithsonian(query, {limit, env, mediaType = "image", nativeQuery}) {
   const key = credential(env, "DATA_GOV_API_KEY");
   if (!key) throw new Error("DATA_GOV_API_KEY missing");
-  const data = await requestJson(asUrl("https://api.si.edu/openaccess/api/v1.0/search", {q:query, rows:Math.min(limit, 100), api_key:key}));
+  const data = await requestJson(asUrl("https://api.si.edu/openaccess/api/v1.0/search", {q:nativeQuery?.params?.q||query, rows:Math.min(limit, 100), api_key:key}));
   const candidates = (data.response?.rows || []).flatMap(row => {
     if (mediaType === "model3d") {
       const model = mapSmithsonianModel3d(row, query);
@@ -514,14 +516,14 @@ async function smithsonian(query, {limit, env, mediaType = "image"}) {
   return providerResult(candidates,{totalAvailable:data.response?.rowCount ?? candidates.length,responseShape:"response.rows[] + response.rowCount; model3d filters explicit CC0 glTF/GLB/STL media"});
 }
 
-async function internetArchive(query, {limit, mediaType}) {
+async function internetArchive(query, {limit, mediaType, nativeQuery}) {
   // 2026-07-17: archive.org's advancedsearch.php and metadata endpoints have shown real
   // multi-request latency spikes under repeated querying (observed >20s response times causing
   // AbortError even after 3 retries) -- 40s timeout matches actually-observed behavior, not a
   // guess. Still retried by requestJson's transient-error handling on top of this.
   const IA_TIMEOUT_MS = 40000;
   const search = await requestJson(asUrl("https://archive.org/advancedsearch.php", {
-    q:`(${query})`, "fl[]":["identifier","title","licenseurl","collection","year"], rows:Math.min(limit, 12), output:"json"
+    q:nativeQuery?.params?.q || `(${query})`, "fl[]":["identifier","title","licenseurl","collection","year"], rows:Math.min(limit, 12), output:"json"
   }), {}, IA_TIMEOUT_MS);
   const output = [];
   for (const doc of (search.response?.docs || []).slice(0, 8)) {
@@ -545,11 +547,11 @@ async function internetArchive(query, {limit, mediaType}) {
   return providerResult(output,{totalAvailable:search.response?.numFound ?? output.length,responseShape:"response.docs[] + response.numFound; per-item metadata.files[]"});
 }
 
-async function openverse(query, {limit, mediaType}) {
+async function openverse(query, {limit, mediaType, nativeQuery}) {
   if (mediaType === "video") return providerResult([],{totalAvailable:0,responseShape:"provider has no video search route"});
   const audio = ["audio","sfx","ambience","foley"].includes(mediaType);
   const route = audio ? "audio" : "images";
-  const data = await requestJson(asUrl(`https://api.openverse.org/v1/${route}/`, {q:query, license:"by,by-sa,cc0,pdm", page_size:Math.min(limit, 20)}));
+  const data = await requestJson(asUrl(`https://api.openverse.org/v1/${route}/`, {q:nativeQuery?.params?.q || query, license:"by,by-sa,cc0,pdm", license_type:nativeQuery?.params?.license_type || "commercial", category:nativeQuery?.params?.category, page_size:Math.min(limit, 20)}));
   const candidates = (data.results || []).flatMap(item => {
     const downloadUrl = item.url || item.original_url;
     if (!downloadUrl) return [];
@@ -612,10 +614,10 @@ async function dpla(query, {limit, env}) {
   return providerResult(candidates,{totalAvailable:data.count ?? candidates.length,responseShape:"docs[] + count/start/limit"});
 }
 
-async function trove(query,{limit,mediaType,env}){
+async function trove(query,{limit,mediaType,env,nativeQuery}){
   const key=credential(env,"TROVE_API_KEY");if(!key)throw new Error("TROVE_API_KEY missing");
-  const category=mediaType==="image"||mediaType==="map"?"image":mediaType==="audio"?"music":mediaType==="document"?"diary":"all";
-  const data=await requestJson(asUrl("https://api.trove.nla.gov.au/v3/result",{key,category,q:query,n:Math.min(limit,100),s:"*",sortBy:"relevance",reclevel:"full",include:"all",encoding:"json"}));
+  const category=nativeQuery?.params?.category||((mediaType==="image"||mediaType==="map")?"image":mediaType==="audio"?"music":mediaType==="document"?"diary":"all");
+  const data=await requestJson(asUrl("https://api.trove.nla.gov.au/v3/result",{key,category,q:nativeQuery?.params?.q||query,n:Math.min(limit,100,Number(nativeQuery?.params?.n)||100),s:"*",sortBy:nativeQuery?.params?.sortBy||"relevance",reclevel:"full",include:"all",encoding:"json"}));
   if(!Array.isArray(data.category))throw new Error("Trove v3 response is missing category[]");
   const groups=data.category.map(entry=>entry.records||{}),records=groups.flatMap(group=>[...(group.work||[]),...(group.article||[]),...(group.record||[])]),wanted=mediaType==="video"?/\.(?:mp4|mov|webm)(?:\?|$)/i:mediaType==="audio"?/\.(?:mp3|wav|ogg|flac|m4a)(?:\?|$)/i:/\.(?:jpe?g|png|webp|tiff?|pdf)(?:\?|$)/i;
   const candidates=records.flatMap(record=>{const direct=urlsIn(record).find(url=>wanted.test(url));if(!direct)return[];const id=record.id||record.identifier||record.url;return[candidate("trove",query,{providerId:id,title:record.heading||record.title||record.name,description:record.snippet||record.description,mediaType:mediaType==="map"||mediaType==="document"?"image":mediaType,previewUrl:direct,downloadUrl:direct,recordUrl:record.troveUrl||record.url||`https://trove.nla.gov.au/work/${id}`,creator:first(record.contributor)||first(record.creator),date:record.issued||record.date,rawRights:String(record.rights||record.license||"Trove partner record; per-item rights review required"),rightsStatus:"review-required"})]});
@@ -623,14 +625,14 @@ async function trove(query,{limit,mediaType,env}){
   return providerResult(candidates,{totalAvailable:total||records.length,next,responseShape:"category[].records.{work|article|record}[] + total + nextStart"});
 }
 
-async function pexels(query, {limit, mediaType, env, item}) {
+async function pexels(query, {limit, mediaType, env, item, nativeQuery}) {
   const key = credential(env, "PEXELS_API_KEY");
   if (!key) throw new Error("PEXELS_API_KEY missing");
   const video = mediaType === "video";
   const data = await requestJson(asUrl(video ? "https://api.pexels.com/v1/videos/search" : "https://api.pexels.com/v1/search", {
     query,
     per_page:Math.min(limit, 80),
-    orientation:item?.orientation || "landscape",
+    orientation:nativeQuery?.params?.orientation || item?.orientation || "landscape",
     size:"medium",
   }), {headers:{authorization:key}});
   const candidates = (video ? data.videos || [] : data.photos || []).flatMap(item => {
@@ -663,18 +665,19 @@ export function pixabayRequestQuery(query, maxLength = 100) {
   return bounded || normalized.slice(0, maxLength);
 }
 
-async function pixabay(query, {limit, mediaType, env}) {
+async function pixabay(query, {limit, mediaType, env, nativeQuery}) {
   const key = credential(env, "PIXABAY_API_KEY");
   if (!key) throw new Error("PIXABAY_API_KEY missing");
   const video = mediaType === "video";
   const data = await requestJson(asUrl(video ? "https://pixabay.com/api/videos/" : "https://pixabay.com/api/", {
     key,
-    q:pixabayRequestQuery(query),
+    q:pixabayRequestQuery(nativeQuery?.params?.q || query),
     per_page:Math.min(limit, 50),
     safesearch:"true",
     order:"popular",
     min_width:1280,
     min_height:720,
+    ...(nativeQuery?.params?.category ? {category:nativeQuery.params.category} : {}),
     ...(video ? {video_type:"film"} : {image_type:"photo",orientation:"horizontal"}),
   }));
   const candidates = (data.hits || []).flatMap(item => {
@@ -696,10 +699,10 @@ async function pixabay(query, {limit, mediaType, env}) {
   return providerResult(candidates,{totalAvailable:data.totalHits ?? data.total ?? candidates.length,responseShape:"hits[] + total/totalHits"});
 }
 
-async function unsplash(query,{limit,mediaType,env,item}){
+async function unsplash(query,{limit,mediaType,env,item,nativeQuery}){
   if(!["image","stock-photo","contemporary-broll"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports still images only"});
   const key=credential(env,"UNSPLASH_ACCESS_KEY");if(!key)throw new Error("UNSPLASH_ACCESS_KEY missing");
-  const orientation=item?.orientation||"landscape";
+  const orientation=nativeQuery?.params?.orientation||item?.orientation||"landscape";
   const data=await requestJson(asUrl("https://api.unsplash.com/search/photos",{query,page:1,per_page:Math.min(limit,30),order_by:"relevant",content_filter:"high",orientation}),{headers:{authorization:`Client-ID ${key}`,accept:"application/json","accept-version":"v1"}});
   if(!Array.isArray(data.results))throw new Error("Unsplash response is missing results[]");
   const candidates=data.results.flatMap(photo=>{const source=photo.urls?.raw||photo.urls?.full||photo.urls?.regular;const downloadUrl=resizedUnsplashUrl(source);if(!downloadUrl||!photo.links?.download_location)return[];const creator=photo.user?.name||photo.user?.username||"Unknown photographer";return[candidate("unsplash",query,{providerId:photo.id,title:photo.description||photo.alt_description||`Unsplash photo ${photo.id}`,description:photo.alt_description||photo.description,mediaType:"image",previewUrl:photo.urls?.small||photo.urls?.regular||downloadUrl,downloadUrl,downloadLocation:photo.links.download_location,recordUrl:photo.links?.html||`https://unsplash.com/photos/${photo.id}`,creator,width:Math.min(Number(photo.width||1920),1920),height:photo.height,date:photo.created_at,rawRights:"Unsplash License",license:"unsplash-license",rightsStatus:"machine-recognized",attribution:`Photo by ${creator} on Unsplash`})]});
@@ -715,7 +718,7 @@ function freesoundRange(name, value) {
   return `${name}:[${low} TO ${high}]`;
 }
 
-export function buildFreesoundSearchParams({query = "", limit = 10, acousticFilters = {}, similarTo = null, similaritySpace = ""} = {}) {
+export function buildFreesoundSearchParams({query = "", limit = 10, acousticFilters = {}, nativeQuery = null, similarTo = null, similaritySpace = ""} = {}) {
   const filters = [
     freesoundRange("duration", acousticFilters.duration),
     freesoundRange("brightness", acousticFilters.brightness),
@@ -725,6 +728,7 @@ export function buildFreesoundSearchParams({query = "", limit = 10, acousticFilt
   const fields = "id,name,description,url,license,username,duration,previews,images,tags,bpm,brightness,pitch";
   const params = {page_size: Math.min(limit, 150), fields};
   if (filters.length) params.filter = filters.join(" ");
+  if (nativeQuery?.params?.filter) params.filter = [params.filter, nativeQuery.params.filter].filter(Boolean).join(" ");
   if (similarTo != null && similarTo !== "") {
     const id = String(similarTo);
     if (!/^\d+$/.test(id)) throw new Error("Freesound similar-sound target must be a numeric sound ID");
@@ -735,11 +739,11 @@ export function buildFreesoundSearchParams({query = "", limit = 10, acousticFilt
   return {url: asUrl("https://freesound.org/apiv2/search/", params), fields, filters};
 }
 
-async function freesound(query, {limit, mediaType, env, requestJson = requestJsonDefault, acousticFilters = {}, similarTo = null, similaritySpace = ""}) {
+async function freesound(query, {limit, mediaType, env, nativeQuery, requestJson = requestJsonDefault, acousticFilters = {}, similarTo = null, similaritySpace = ""}) {
   if (!["audio","sfx","ambience","foley"].includes(mediaType)) return providerResult([],{totalAvailable:0,responseShape:"provider route is audio-only"});
   const key = credential(env, "FREESOUND_API_KEY");
   if (!key) throw new Error("FREESOUND_API_KEY missing");
-  const search = buildFreesoundSearchParams({query, limit, acousticFilters, similarTo, similaritySpace});
+  const search = buildFreesoundSearchParams({query:nativeQuery?.params?.query || query, limit, acousticFilters, nativeQuery, similarTo, similaritySpace});
   const data = await requestJson(search.url, {headers:{authorization:`Token ${key}`,accept:"application/json"}});
   const candidates = (data.results || []).flatMap(item => {
     const preview = item.previews?.["preview-hq-mp3"] || item.previews?.["preview-hq-ogg"] || item.previews?.["preview-lq-mp3"] || item.previews?.["preview-lq-ogg"];
@@ -816,9 +820,9 @@ function nasaSvsResolution(detail, assets) {
   return text || file?.match(/(?:uhd|4k|1080p|720p|hires|high[-_]?res)/i)?.[0] || "metadata-only";
 }
 
-async function nasaSvs(query, {limit, mediaType, requestJson = requestJsonDefault}) {
+async function nasaSvs(query, {limit, mediaType, nativeQuery, requestJson = requestJsonDefault}) {
   if (!["image", "video"].includes(mediaType)) return providerResult([],{totalAvailable:0,responseShape:"NASA SVS route supports image/video evidence only"});
-  const searchUrl = asUrl("https://svs.gsfc.nasa.gov/api/search/", {search:query,limit:Math.min(Number(limit)||10,50),offset:0});
+  const searchUrl = asUrl("https://svs.gsfc.nasa.gov/api/search/", {search:nativeQuery?.params?.search||query,limit:Math.min(Number(limit)||10,50,Number(nativeQuery?.params?.limit)||50),offset:Number(nativeQuery?.params?.offset)||0});
   const listing = await requestJson(searchUrl,{headers:{accept:"application/json"}});
   const items = Array.isArray(listing.results) ? listing.results.slice(0,Math.min(Number(limit)||10,50)) : [];
   const details = await Promise.all(items.map(async item => {
@@ -851,55 +855,64 @@ async function usgs3dep(query,{terrainOperation="profile",path=[],bbox=null,reso
   return providerResult([], {totalAvailable:result.samples?.length??result.products?.length??0,responseShape:result.responseShape,geodataArtifacts:[result]});
 }
 
-async function nasa(query,{limit,mediaType}){
+async function nasa(query,{limit,mediaType,nativeQuery}){
   if(!["image","video"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports image/video only"});
-  const search=await requestJson(asUrl("https://images-api.nasa.gov/search",{q:query,media_type:mediaType,page_size:Math.min(limit,100)})),items=(search.collection?.items||[]).slice(0,Math.min(limit,30));
+  const search=await requestJson(asUrl("https://images-api.nasa.gov/search",{q:nativeQuery?.params?.q||query,media_type:nativeQuery?.params?.media_type||mediaType,year_start:nativeQuery?.params?.year_start,year_end:nativeQuery?.params?.year_end,page_size:Math.min(limit,100)})),items=(search.collection?.items||[]).slice(0,Math.min(limit,30));
   const resolved=await Promise.allSettled(items.map(async item=>({item,assets:await requestJson(item.href)})));if(items.length&&resolved.every(row=>row.status==="rejected"))throw new Error("NASA asset-manifest resolution failed for every result");
   const candidates=resolved.flatMap(row=>{if(row.status!=="fulfilled")return[];const {item,assets}=row.value,data=item.data?.[0]||{},links=item.links||[],urls=(assets.collection?.items||[]).map(x=>x.href).filter(Boolean),downloadUrl=urls.find(url=>mediaType==="video"?/\.(?:mp4|mov|webm)(?:\?|$)/i.test(url):/\.(?:jpe?g|png|tiff?)(?:\?|$)/i.test(url));if(!downloadUrl)return[];return[candidate("nasa",query,{providerId:data.nasa_id||item.href,title:data.title,description:data.description||data.description_508,mediaType,previewUrl:links.find(x=>x.render==="image")?.href||downloadUrl,downloadUrl,recordUrl:`https://images.nasa.gov/details/${encodeURIComponent(data.nasa_id||"")}`,creator:data.photographer||data.center||"NASA",date:data.date_created,rawRights:"NASA media usage guidelines; item credits and third-party restrictions require review",rightsStatus:"review-required"})];});
   return providerResult(candidates,{totalAvailable:search.collection?.metadata?.total_hits??candidates.length,responseShape:"collection.items[] then per-item asset collection.items[].href"});
 }
 
-async function nasa3d(query,{limit,mediaType}) {
+async function nasa3d(query,{limit,mediaType,nativeQuery}) {
   if (mediaType !== "model3d") return providerResult([],{totalAvailable:0,responseShape:"NASA 3D Resources route supports model3d only"});
-  const result = await searchNASA3D(query, {limit});
+  const result = await searchNASA3D(nativeQuery?.params?.localIndexQuery||query, {limit});
   const candidates = result.candidates.map(row => candidate("nasa-3d", query, row));
   return providerResult(candidates, {totalAvailable: result.totalAvailable, next: result.next, responseShape: result.responseShape});
 }
 
-async function polyhaven(query,{limit,mediaType}) {
+async function polyhaven(query,{limit,mediaType,nativeQuery}) {
   if (mediaType !== "model3d") return providerResult([],{totalAvailable:0,responseShape:"Poly Haven route supports model3d only"});
-  const result = await searchPolyHaven(query, {limit});
+  const result = await searchPolyHaven(nativeQuery?.params?.localIndexQuery||query, {limit});
   const candidates = result.candidates.map(row => candidate("polyhaven", query, row));
   return providerResult(candidates, {totalAvailable: result.totalAvailable, next: result.next, responseShape: result.responseShape});
 }
 
-async function logoDev(query,{limit,mediaType,env}){
+async function logoDev(query,{limit,mediaType,env,nativeQuery}){
   if(!["image","brand-logo","brand-assets"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports brand images only"});
   const secret=credential(env,"LOGODEV_SECRET_KEY"),publicKey=credential(env,"LOGODEV_PUBLIC_KEY");
   if(!secret||!publicKey)throw new Error("LOGODEV_SECRET_KEY and LOGODEV_PUBLIC_KEY are required");
-  const data=await requestJson(asUrl("https://api.logo.dev/search",{q:query}),{headers:{authorization:`Bearer ${secret}`,accept:"application/json"}});
+  const data=await requestJson(asUrl("https://api.logo.dev/search",{q:nativeQuery?.params?.q||query}),{headers:{authorization:`Bearer ${secret}`,accept:"application/json"}});
   if(!Array.isArray(data))throw new Error("Logo.dev search response is not an array");
   const candidates=data.slice(0,Math.min(limit,30)).flatMap(item=>{const domain=String(item.domain||"").trim().toLowerCase();if(!domain)return[];return[candidate("logo-dev",query,{providerId:domain,title:item.name||domain,description:`Official-domain brand asset candidate for ${domain}`,mediaType:"image",previewUrl:asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:512,format:"png",fallback:"404"}),downloadUrl:asUrl(`https://img.logo.dev/${domain}`,{token:publicKey,size:800,format:"png",fallback:"404"}),recordUrl:`https://${domain}`,creator:item.name||domain,rawRights:"Logo.dev brand asset; exact identity and editorial use reviewed",license:"logo-dev-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${item.name||domain} via Logo.dev`})]});
   return providerResult(candidates,{totalAvailable:data.length,responseShape:"brand search array"});
 }
 
-async function brandfetch(query,{mediaType,env,item}){
+async function brandfetch(query,{mediaType,env,item,nativeQuery}){
   if(!["image","brand-logo","brand-assets"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports brand images only"});
   const key=credential(env,"BRANDFETCH_API_KEY");if(!key)throw new Error("BRANDFETCH_API_KEY missing");
-  const domain=String(item?.domain||query||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"");
+  const domain=String(item?.domain||item?.brandDomain||nativeQuery?.params?.domain||query||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"");
   if(!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain))throw new Error("brand-domain lookup requires an exact canonical hostname; fuzzy identifiers are not silently guessed");
   const data=await requestJson(`https://api.brandfetch.io/v2/brands/domain/${encodeURIComponent(domain)}`,{headers:{authorization:`Bearer ${key}`,accept:"application/json"}});
   const candidates=(data.logos||[]).flatMap((logo,logoIndex)=>(logo.formats||[]).filter(format=>format.src&&/^(?:svg|png|jpeg|jpg|webp)$/i.test(format.format||"")).map((format,formatIndex)=>candidate("brandfetch",query,{providerId:`${data.id||domain}:${logoIndex}:${formatIndex}`,title:`${data.name||domain} ${logo.type||"logo"} ${logo.theme||"default"}`,description:`Brandfetch ${logo.type||"logo"}, ${logo.theme||"default"} theme, ${format.format||"format"}`,mediaType:"image",previewUrl:format.src,downloadUrl:format.src,recordUrl:`https://${data.domain||domain}`,creator:data.name||domain,width:format.width,height:format.height,rawRights:"Brandfetch brand asset; exact identity and editorial use reviewed",license:"brandfetch-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${data.name||domain} via Brandfetch`})));
   return providerResult(candidates,{totalAvailable:candidates.length,responseShape:"brand object + logos[].formats[]"});
 }
 
-async function klipy(query,{limit,mediaType,env}){
+async function klipy(query,{limit,mediaType,env,nativeQuery}){
   if(!["image","gif","sticker"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports GIF/sticker images only"});
   const key=credential(env,"KLIPY_API_KEY");if(!key)throw new Error("KLIPY_API_KEY missing");
-  const data=await requestJson(asUrl("https://api.klipy.com/v2/search",{q:query,key,client_key:"tqp-hyper",limit:Math.min(limit,50),contentfilter:"high",media_filter:"gif,tinygif"}));
-  if(!Array.isArray(data.results))throw new Error("KLIPY response is missing results[]");
-  const candidates=data.results.flatMap(item=>{const format=item.media_formats?.gif||item.media_formats?.tinygif,url=format?.url;if(!url)return[];return[candidate("klipy",query,{providerId:item.id,title:item.content_description||item.title||`KLIPY ${item.id}`,description:item.content_description,mediaType:"image",previewUrl:item.media_formats?.tinygif?.url||url,downloadUrl:url,recordUrl:item.itemurl||item.url||"https://klipy.com",creator:item.user?.display_name||item.user?.username||"KLIPY contributor",width:format.dims?.[0],height:format.dims?.[1],duration:format.duration,rawRights:"KLIPY content API terms and required attribution",license:"klipy-content-license",rightsStatus:"review-required",attribution:"Powered by KLIPY"})]});
-  return providerResult(candidates,{totalAvailable:candidates.length,next:data.next||null,responseShape:"results[] + next + media_formats"});
+  const media = mediaType === "sticker" ? "stickers" : "gifs";
+  const params = nativeQuery?.params || {};
+  const data=await requestJson(asUrl(`https://api.klipy.com/api/v1/${encodeURIComponent(key)}/${media}/search`,{
+    q:params.q||query,
+    page:params.page||1,
+    per_page:Math.min(limit,50),
+    content_filter:"high",
+    format_filter:"gif,webp",
+  }));
+  const results=data.data?.data;
+  if(data.result!==true||!Array.isArray(results))throw new Error("KLIPY response is missing result=true and data.data[]");
+  const candidates=results.flatMap(item=>{const format=item.file?.hd?.gif||item.file?.md?.gif||item.file?.sm?.gif||item.file?.hd?.webp||item.file?.md?.webp||item.file?.sm?.webp,url=format?.url;if(!url)return[];return[candidate("klipy",query,{providerId:item.id||item.slug,title:item.title||`KLIPY ${item.id||item.slug}`,description:item.title,mediaType:"image",previewUrl:item.file?.sm?.gif?.url||item.file?.sm?.webp?.url||url,downloadUrl:url,recordUrl:item.url||`https://klipy.com`,creator:item.user?.display_name||item.user?.username||"KLIPY contributor",width:format.width,height:format.height,rawRights:"KLIPY content API terms and required attribution",license:"klipy-content-license",rightsStatus:"review-required",attribution:"Powered by KLIPY"})]});
+  return providerResult(candidates,{totalAvailable:Number(data.data?.total)||candidates.length,next:data.data?.next_page||null,responseShape:"result + data.data[] + file.{hd,md,sm}.{gif,webp}"});
 }
 
 // yt-dlp is a pip package, not always on PATH as a standalone binary (confirmed on this
@@ -949,7 +962,7 @@ function ytDlpJson(args, {timeoutMs = 90_000} = {}) {
   });
 }
 
-async function youtube(query, {limit, mediaType, env, item}) {
+async function youtube(query, {limit, mediaType, env, item, nativeQuery}) {
   if (mediaType !== "video") return providerResult([],{totalAvailable:0,responseShape:"provider route supports video only"});
   const queryDeadlineAt = Date.now() + 90_000;
   const remainingMs = () => Math.max(1_000, queryDeadlineAt - Date.now());
@@ -961,7 +974,7 @@ async function youtube(query, {limit, mediaType, env, item}) {
   const hasSotIntent = Boolean(sot?.quoteText && (sot?.speakerRole || sot?.purpose || item?.kind === "sot"));
   const searchQuery = item?.sotSearchQuery || (hasSotIntent ? buildSotSearchQuery({
     quoteText: sot.quoteText, speaker: sot.speakerName || sot.speakerRole, event: sot.event || sot.sourceEvent, sourceHint: sot.sourceHint,
-  }) : query);
+  }) : nativeQuery?.params?.q || query);
   const purpose = hasSotIntent ? "sot" : String(item?.purpose || item?.mediaPurpose || "b-roll").toLowerCase();
   // Default tightened 300s -> 180s (2026-07-29, user-directed): matches the user's own demonstrated
   // manual workflow (search "<subject> review", filter to under 3 minutes, then hand-pick usable

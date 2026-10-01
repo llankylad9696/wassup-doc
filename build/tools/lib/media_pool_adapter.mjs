@@ -186,14 +186,18 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
       const providers = providersFor({entity, mediaType, slots});
       if (!Array.isArray(providers) || providers.length === 0) throw new Error(`pool-first S12 has no preflight-authorized provider for ${entity.entityId}/${mediaType}`);
       const providerMap = new Map();
+      const mediaCompatible = new Map();
       for (const provider of providers) {
         const providerId = requireText(provider?.id, "provider.id");
         const capabilities = provider.capabilities || [];
         if (capabilities.length && !capabilities.includes(mediaType)) continue;
-        if (!slots.some(slot => providerFitsContentClass(providerId, {...slot, mediaType: slot.__sourceMediaType}))) continue;
+        if (!mediaCompatible.has(providerId)) mediaCompatible.set(providerId, provider);
+        if (!slots.some(slot => providerFitsContentClass(providerId, {...slot, mediaType}))) continue;
         if (providerMap.has(providerId)) continue;
         providerMap.set(providerId, provider);
       }
+      // Profile routing never leaves an entity without providers: fall back to every media-compatible provider.
+      if (providerMap.size === 0) for (const [providerId, provider] of mediaCompatible) providerMap.set(providerId, provider);
       if (providerMap.size === 0) throw new Error(`pool-first S12 has no media-compatible provider for ${entity.entityId}/${mediaType}`);
 
       const passMap = new Map();

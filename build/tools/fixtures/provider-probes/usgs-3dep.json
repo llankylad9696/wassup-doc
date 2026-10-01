@@ -1,0 +1,15 @@
+﻿{
+    "provider":  "usgs-3dep",
+    "probeStatus":  200,
+    "responseKeys":  [
+                         "total",
+                         "items",
+                         "errors",
+                         "messages",
+                         "sciencebaseQuery",
+                         "filteredOut"
+                     ],
+    "resultCount":  1,
+    "probeDate":  "2026-10-01",
+    "source":  "read-only live API response shape; no media bytes or credential values"
+}

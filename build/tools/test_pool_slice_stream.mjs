@@ -76,14 +76,15 @@ function makePlan() {
 }
 
 function harvestArgs(plan, onSliceSealed = null) {
-  const provider = {id: "fixture-provider", capabilities: ["image", "video", "map", "model3d"]};
+  const provider = {id: "pixabay", capabilities: ["image", "video"]};
+  const mapProvider = {id: "wikimedia", capabilities: ["image", "video", "map"]};
   return {
     plan,
-    providersFor: () => [provider],
+    providersFor: () => [provider, mapProvider],
     search: async job => ({
       candidates: [{
-        id: `${provider.id}:${job.sourceSlot.allocationId}:${job.searchMediaType}`,
-        provider: provider.id,
+        id: `${job.providerId}:${job.sourceSlot.allocationId}:${job.searchMediaType}`,
+        provider: job.providerId,
         providerId: `${job.sourceSlot.allocationId}:${job.searchMediaType}`,
         title: "Harbor survey route",
         description: "A survey route along a harbor edge.",
@@ -409,13 +410,14 @@ test("pool jobs apply content-class routing and only changed adapters lose compl
     {id: "nasa", capabilities: ["image", "video", "map"]},
     {id: "nasa-3d", capabilities: ["image", "video", "map"]},
     {id: "polyhaven", capabilities: ["image", "video", "map"]},
-    {id: "fixture-a", capabilities: ["image", "video", "map"]},
-    {id: "fixture-b", capabilities: ["image", "video", "map"]},
+    {id: "pexels", capabilities: ["image", "video", "map"]},
+    {id: "pixabay", capabilities: ["image", "video", "map"]},
+    {id: "wikimedia", capabilities: ["image", "video", "map"]},
   ];
   const providersFor = () => providers;
   const jobs = buildPoolSearchJobs({plan, providersFor});
-  assert.deepEqual([...new Set(jobs.map(job => job.providerId))].sort(), ["fixture-a", "fixture-b"], "fallback typing cannot turn unrelated media providers into relevant ones");
-  const calls = {"fixture-a": 0, "fixture-b": 0};
+  assert.deepEqual([...new Set(jobs.map(job => job.providerId))].sort(), ["pexels", "pixabay", "wikimedia"], "fallback typing cannot turn unrelated media providers into relevant ones");
+  const calls = {pexels: 0, pixabay: 0, wikimedia: 0};
   const search = async job => {
     calls[job.providerId]++;
     return {candidates: [{
@@ -433,17 +435,26 @@ test("pool jobs apply content-class routing and only changed adapters lose compl
   const fingerprint = id => `${id}-v1`;
   const first = await harvestPoolFirst({...harvestArgs(plan), providersFor, search, adapterFingerprintFor: fingerprint});
   assert.equal(first.status, "succeeded");
-  calls["fixture-a"] = 0; calls["fixture-b"] = 0;
-  const resumed = await harvestPoolFirst({...harvestArgs(plan), providersFor, search, priorCheckpoint: first.checkpoint, adapterFingerprintFor: id => id === "fixture-a" ? "fixture-a-v2" : fingerprint(id)});
+  calls.pexels = 0; calls.pixabay = 0; calls.wikimedia = 0;
+  const resumed = await harvestPoolFirst({...harvestArgs(plan), providersFor, search, priorCheckpoint: first.checkpoint, adapterFingerprintFor: id => id === "pexels" ? "pexels-v2" : fingerprint(id)});
   assert.equal(resumed.status, "succeeded");
-  assert.ok(calls["fixture-a"] > 0, "jobs tied to a changed adapter identity rerun");
-  assert.equal(calls["fixture-b"], 0, "completed jobs tied to an unchanged adapter identity remain reusable");
+  assert.ok(calls.pexels > 0, "jobs tied to a changed adapter identity rerun");
+  assert.equal(calls.pixabay, 0, "completed jobs tied to an unchanged adapter identity remain reusable");
+  assert.equal(calls.wikimedia, 0, "completed jobs tied to an unchanged map adapter remain reusable");
 
+  const legacyPlan = makePlan();
+  for (const item of legacyPlan.items) item.narrativeContext = "A survey route in the nineteen thirties near the harbor edge.";
+  const legacySource = structuredClone(legacyPlan);
+  for (const field of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageEntities", "coverageEntitiesSha256", "coverageProjectionVersion"]) delete legacySource[field];
+  legacySource.flowId = FLOW_IDS.POOL_FIRST;
+  legacyPlan.sourcePlanSha256 = hashCanonical(legacySource);
   const legacyProviders = [
     {id: "wikimedia", capabilities: ["image", "video", "map"]},
-    {id: "fixture-b", capabilities: ["image", "video", "map"]},
+    {id: "nara", capabilities: ["image", "video", "map"]},
+    {id: "pexels", capabilities: ["image", "video"]},
+    {id: "pixabay", capabilities: ["image", "video"]},
   ];
-  const legacyCalls = {wikimedia: 0, "fixture-b": 0};
+  const legacyCalls = {wikimedia: 0, nara: 0};
   const legacySearch = async job => {
     legacyCalls[job.providerId]++;
     return {candidates: [{
@@ -454,16 +465,16 @@ test("pool jobs apply content-class routing and only changed adapters lose compl
       recordUrl: "https://example.test/record", rawRights: "CC BY 4.0",
     }]};
   };
-  const legacyFirst = await harvestPoolFirst({...harvestArgs(plan), providersFor: () => legacyProviders, search: legacySearch});
+  const legacyFirst = await harvestPoolFirst({...harvestArgs(legacyPlan), plan:legacyPlan, providersFor: () => legacyProviders, search: legacySearch});
   const legacyCheckpoint = structuredClone(legacyFirst.checkpoint);
   for (const row of Object.values(legacyCheckpoint.completedJobs)) delete row.adapterFingerprint;
   delete legacyCheckpoint.checkpointSha256;
   legacyCheckpoint.checkpointSha256 = hashCanonical(legacyCheckpoint);
-  legacyCalls.wikimedia = 0; legacyCalls["fixture-b"] = 0;
-  const legacyResume = await harvestPoolFirst({...harvestArgs(plan), providersFor: () => legacyProviders, search: legacySearch, priorCheckpoint: legacyCheckpoint});
+  legacyCalls.wikimedia = 0; legacyCalls.nara = 0;
+  const legacyResume = await harvestPoolFirst({...harvestArgs(legacyPlan), plan:legacyPlan, providersFor: () => legacyProviders, search: legacySearch, priorCheckpoint: legacyCheckpoint});
   assert.equal(legacyResume.status, "succeeded");
   assert.ok(legacyCalls.wikimedia > 0, "pre-W209 Wikimedia checkpoint rows rerun after the adapter repair");
-  assert.equal(legacyCalls["fixture-b"], 0, "pre-W209 checkpoint rows for unchanged adapters are retained");
+  assert.equal(legacyCalls.nara, 0, "pre-W209 checkpoint rows for unchanged adapters are retained");
 });
 
 test("pool provider zero-hit circuit records and deprioritizes after the configured streak", async () => {
@@ -474,7 +485,7 @@ test("pool provider zero-hit circuit records and deprioritizes after the configu
     providerZeroHitCircuitAfter: 2,
   });
   assert.equal(result.status, "succeeded");
-  const circuit = result.checkpoint.providerCircuitBreakers["fixture-provider"];
+  const circuit = result.checkpoint.providerCircuitBreakers.pixabay;
   assert.ok(circuit.consecutiveZeroHitJobs >= 2);
   assert.equal(circuit.deprioritized, true);
   assert.equal(circuit.reason, "consecutive-zero-hit-jobs");

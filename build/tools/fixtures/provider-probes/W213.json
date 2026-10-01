@@ -1,0 +1,122 @@
+{
+  "order": "W213",
+  "capturedAt": "2026-10-01",
+  "readOnly": true,
+  "results": [
+    {
+      "provider": "wikimedia",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "batchcomplete",
+        "continue",
+        "query"
+      ],
+      "count": 0
+    },
+    {
+      "provider": "commons-agency",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "batchcomplete",
+        "continue",
+        "query"
+      ],
+      "count": 0
+    },
+    {
+      "provider": "internet-archive",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "responseHeader",
+        "response"
+      ],
+      "count": 1
+    },
+    {
+      "provider": "openverse",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "result_count",
+        "page_count",
+        "page_size",
+        "page",
+        "results"
+      ],
+      "count": 1
+    },
+    {
+      "provider": "nasa",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "collection"
+      ],
+      "count": 0
+    },
+    {
+      "provider": "nasa-svs",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "count",
+        "next",
+        "previous",
+        "results"
+      ],
+      "count": 1
+    },
+    {
+      "provider": "nasa-3d",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "count": 7
+    },
+    {
+      "provider": "polyhaven",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "aarfontein_dawn_2",
+        "aarfontein_dirt_road",
+        "aarfontein_dusk",
+        "aarfontein_pan",
+        "aarfontein_sunrise",
+        "abandoned_bakery",
+        "abandoned_church",
+        "abandoned_construction",
+        "abandoned_factory_canteen_01",
+        "abandoned_factory_canteen_02",
+        "abandoned_games_room_01",
+        "abandoned_games_room_02"
+      ],
+      "count": 0
+    },
+    {
+      "provider": "usgs-3dep",
+      "status": 200,
+      "ok": true,
+      "keys": [
+        "total",
+        "items",
+        "errors",
+        "messages",
+        "sciencebaseQuery",
+        "filteredOut"
+      ],
+      "count": 1
+    }
+  ]
+}

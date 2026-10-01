@@ -14,8 +14,8 @@ function assert(condition, message) { if (!condition) throw new Error(message); 
 
 export function testProviderCoverageRegression() {
   const registry={providers:[
-    {id:"provider-a",enabled:true,required:true,tier:"open-media-api",capabilities:["image"]},
-    {id:"provider-b",enabled:true,required:true,tier:"open-media-api",capabilities:["image"]},
+    {id:"pexels",enabled:true,required:true,tier:"stock-api",capabilities:["image"]},
+    {id:"pixabay",enabled:true,required:true,tier:"stock-api",capabilities:["image"]},
   ]};
   const item={name:"coverage-shot",mediaType:"image",tier:"open-media-api",outcome:"selected"};
   const plan={items:[item]}, planSha256="current-plan";
@@ -27,19 +27,19 @@ export function testProviderCoverageRegression() {
 
   assert(!assess({priorCandidates:null,liveProviderIds:new Set()}).ok,
     "all offline relevant providers without current candidates must fail coverage");
-  assert(assess({priorCandidates:null,liveProviderIds:new Set(["provider-a"])}).ok,
+  assert(assess({priorCandidates:null,liveProviderIds:new Set(["pexels"])}).ok,
     "one live relevant provider must cover an item for fresh sourcing");
   assert(assess({priorCandidates:currentBatch,liveProviderIds:new Set()}).ok,
     "a current-plan candidate batch at the comparison floor must cover an offline item");
   assert(!assess({priorCandidates:staleBatch,liveProviderIds:new Set()}).ok,
     "stale-plan candidates must not cover an offline item");
-  const onlineCoverage=assess({priorCandidates:null,liveProviderIds:new Set(["provider-a"])});
-  const binding=coverageStampBinding({episode:"EP###",planSha256,priorCandidatesSha256:null,coverage:onlineCoverage,liveProviderIds:new Set(["provider-a"])});
-  assert(JSON.stringify(binding)===JSON.stringify({episode:"EP###",planSha256,priorCandidatesSha256:null,liveProviderIds:["provider-a"],selectedItemCount:1,coveredItemCount:1,uncoveredItemCount:0}),
+  const onlineCoverage=assess({priorCandidates:null,liveProviderIds:new Set(["pexels"])});
+  const binding=coverageStampBinding({episode:"EP###",planSha256,priorCandidatesSha256:null,coverage:onlineCoverage,liveProviderIds:new Set(["pexels"])});
+  assert(JSON.stringify(binding)===JSON.stringify({episode:"EP###",planSha256,priorCandidatesSha256:null,liveProviderIds:["pexels"],selectedItemCount:1,coveredItemCount:1,uncoveredItemCount:0}),
     "coverage binding must bind the episode, current plan, prior batch, live route set, and collective result");
   const poolPlan={flowId:"pool-first-v1",items:[{name:"pool-image",allocationId:"alloc-image",tier:"open-media-api",mediaType:"image",outcome:"selected"}],coverageEntities:[{entityId:"entity-image",allocationIds:["alloc-image"]}]};
   const poolFlowBinding={flowId:"pool-first-v1",flowIdentitySha256:"flow-hash",sourcePlanSha256:"source-plan-hash",sourceLedgerSha256:"source-ledger-hash",coverageEntitiesSha256:"entities-hash",planSha256:"pool-plan-hash",poolMediaClasses:["image"],cutoverGateSha256:"gate-hash"};
-  const poolArgs={episode:`EP${String(700+Math.floor(Math.random()*200)).padStart(3,"0")}`,plan:poolPlan,planSha256:"pool-plan-hash",priorCandidatesSha256:"prior-hash",registry:{providers:[{id:"pool-provider",enabled:true,required:true,tier:"open-media-api",capabilities:["image"]}]},liveProviderIds:new Set(["pool-provider"]),flowBinding:poolFlowBinding};
+  const poolArgs={episode:`EP${String(700+Math.floor(Math.random()*200)).padStart(3,"0")}`,plan:poolPlan,planSha256:"pool-plan-hash",priorCandidatesSha256:"prior-hash",registry:{providers:[{id:"pixabay",enabled:true,required:true,tier:"stock-api",capabilities:["image"]}]},liveProviderIds:new Set(["pixabay"]),flowBinding:poolFlowBinding};
   const s08Stamp=buildProviderCoverageBinding(poolArgs);
   const s12Current=buildProviderCoverageBinding(poolArgs);
   assert(s08Stamp.coverage.ok&&JSON.stringify(s08Stamp.binding)===JSON.stringify(s12Current.binding),

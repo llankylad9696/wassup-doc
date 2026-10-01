@@ -1,0 +1,14 @@
+﻿{
+    "provider":  "openverse",
+    "probeStatus":  200,
+    "responseKeys":  [
+                         "result_count",
+                         "page_count",
+                         "page_size",
+                         "page",
+                         "results"
+                     ],
+    "resultCount":  1,
+    "probeDate":  "2026-10-01",
+    "source":  "read-only live API response shape; no media bytes or credential values"
+}

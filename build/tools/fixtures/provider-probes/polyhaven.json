@@ -1,0 +1,21 @@
+﻿{
+    "provider":  "polyhaven",
+    "probeStatus":  200,
+    "responseKeys":  [
+                         "aarfontein_dawn_2",
+                         "aarfontein_dirt_road",
+                         "aarfontein_dusk",
+                         "aarfontein_pan",
+                         "aarfontein_sunrise",
+                         "abandoned_bakery",
+                         "abandoned_church",
+                         "abandoned_construction",
+                         "abandoned_factory_canteen_01",
+                         "abandoned_factory_canteen_02",
+                         "abandoned_games_room_01",
+                         "abandoned_games_room_02"
+                     ],
+    "resultCount":  0,
+    "probeDate":  "2026-10-01",
+    "source":  "read-only live API response shape; no media bytes or credential values"
+}

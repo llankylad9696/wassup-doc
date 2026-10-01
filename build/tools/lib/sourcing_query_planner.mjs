@@ -23,12 +23,87 @@ const ORDINALS = Object.freeze({first:1, second:2, third:3, fourth:4, fifth:5, s
 const NUMBER_WORD = /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)(?:[- ](?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth|thirties|forties|fifties|sixties|seventies|eighties|nineties))*\b/gi;
 
 export function providerFitsContentClass(providerId, item = {}) {
-  const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""}`;
-  if (BRAND_PROVIDERS.has(providerId)) return Boolean(item.brandName || [item.visualRole, item.mediaType, item.tier, item.assetClass, item.productionClass].some(value => /brand|logo/i.test(String(value || ""))));
+  const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""} ${item.queryContext?.era || ""}`;
+  const profiles = loadMediaProviderProfiles();
+  const profile = profiles[providerId];
+  if (!profile) return false;
+  if (item.mediaType && Array.isArray(profile.mediaTypes) && !profile.mediaTypes.includes(item.mediaType)) return false;
+  if (BRAND_PROVIDERS.has(providerId)) {
+    if (providerId === "brandfetch") return /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(item.domain || item.brandDomain || "").trim());
+    return Boolean(item.brandName || item.domain || item.brandDomain || [item.visualRole, item.mediaType, item.tier, item.assetClass, item.productionClass].some(value => /brand|logo/i.test(String(value || ""))));
+  }
   if (providerId === "nasa-3d") return item.mediaType === "model3d" && NASA_INTENT.test(intent);
   if (MODEL3D_PROVIDERS.has(providerId)) return item.mediaType === "model3d" || item.assetClass === "model3d" || /\b(?:hdr[ -]?i|texture|three[ -]?d|3d model|environment map)\b/i.test(intent);
-  if (["nasa", "nasa-svs"].includes(providerId)) return NASA_INTENT.test(intent);
+  if (["nasa", "nasa-svs"].includes(providerId) && !NASA_INTENT.test(intent)) return false;
+  const itemClass = contentClassFor(item);
+  if (itemClass === "historical") return profile.strengths.includes("historical") && !STOCK_PROVIDERS.has(providerId) && providerId !== "openverse";
+  if (itemClass === "modern-generic") return profile.strengths.includes("modern-generic") && ["stock-api", "open-media-api"].includes(profile.tier);
+  if (itemClass === "named-landmark") return profile.strengths.includes("named-landmark") && (STOCK_PROVIDERS.has(providerId) || ["wikimedia", "commons-agency", "openverse"].includes(providerId));
+  return profile.strengths.includes(itemClass);
+}
+
+let cachedMediaProfiles;
+function loadMediaProviderProfiles(root = process.cwd()) {
+  if (cachedMediaProfiles) return cachedMediaProfiles;
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_capabilities.json"), "utf8"));
+    const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_registry.json"), "utf8"));
+    cachedMediaProfiles = Object.fromEntries(Object.entries(config.mediaProviders?.profiles || {}).map(([id, profile]) => {
+      const provider = registry.providers.find(row => row.id === id);
+      return [id, {...profile, tier: provider?.tier || ""}];
+    }));
+  } catch { cachedMediaProfiles = {}; }
+  return cachedMediaProfiles;
+}
+
+export function providerTierRankFor(providerId, item = {}) {
+  const profile = loadMediaProviderProfiles()[providerId];
+  const rank = Number(profile?.tierOrder?.[contentClassFor(item)]);
+  return Number.isFinite(rank) && rank > 0 ? rank : 99;
+}
+
+export function hasMediaProviderProfile(providerId) {
+  return Boolean(loadMediaProviderProfiles()[providerId]);
+}
+export function providerProfileSupportsMediaType(providerId, mediaType) {
+  const profile = loadMediaProviderProfiles()[providerId];
+  return Boolean(profile && profile.mediaTypes?.includes(mediaType));
+}
+
+const BROADEST_CLASS_FALLBACKS = Object.freeze({
+  historical:["historical"],
+  "modern-generic":["modern-generic"],
+  "named-landmark":["named-landmark","modern-generic"],
+  "people-events":["people-events","named-landmark","modern-generic"],
+  "scientific-space":["scientific-space"],
+  "maps-documents":["maps-documents","named-landmark"],
+  model3d:["model3d"],
+  brand:["brand"],
+});
+export function broadestProviderContentFit(providerId, item = {}) {
+  const profile = loadMediaProviderProfiles()[providerId];
+  if (!profile || (item.mediaType && !profile.mediaTypes?.includes(item.mediaType))) return false;
+  const itemClass = contentClassFor(item);
+  const strengths = BROADEST_CLASS_FALLBACKS[itemClass] || [];
+  if (!strengths.some(strength => profile.strengths.includes(strength))) return false;
+  if (itemClass === "historical" && (STOCK_PROVIDERS.has(providerId) || providerId === "openverse")) return false;
+  if (itemClass === "modern-generic" && !["stock-api","open-media-api"].includes(profile.tier)) return false;
+  if (itemClass === "named-landmark" && !profile.strengths.includes("named-landmark") && !["stock-api","open-media-api"].includes(profile.tier)) return false;
+  if (["nasa","nasa-svs","nasa-3d"].includes(providerId) && !NASA_INTENT.test(`${item.visualIntent||""} ${item.intendedUse||""} ${item.narrativeContext||""}`)) return false;
   return true;
+}
+
+export function contentClassFor(item = {}) {
+  const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""} ${item.queryContext?.era || ""}`;
+  if (item.brandName || /\b(?:brand|logo)\b/i.test(String(item.visualRole || item.assetClass || ""))) return "brand";
+  if (item.mediaType === "model3d" || item.assetClass === "model3d" || /\b(?:hdr[ -]?i|texture|three[ -]?d|3d model|environment map)\b/i.test(intent)) return "model3d";
+  if (NASA_INTENT.test(intent)) return "scientific-space";
+  if (["map", "document"].includes(item.mediaType) || /\b(?:map|chart|document|letter|newspaper|record|archive document)\b/i.test(intent)) return "maps-documents";
+  const temporal = `${item.queryContext?.era || ""} ${item.visualIntent || ""} ${item.narrativeContext || ""}`;
+  if (/\b(?:18|19|20)\d{2}s?\b|\b(?:historic|historical|archival|archive|newsreel|period footage)\b/i.test(normalizeSpokenNumbers(temporal))) return "historical";
+  if (/\b(?:people|person|persons|workers?|crew|crowd|parade|protest|demonstration|ceremony|event|conference|meeting|celebration|rescue|arrival|departure)\b/i.test(intent)) return "people-events";
+  const named = item.entityName || item.subjectName || item.namedEntity || item.queryContext?.subject || entityPhrases(item).length;
+  return named ? "named-landmark" : "modern-generic";
 }
 
 function numberWordsValue(phrase) {
@@ -63,6 +138,45 @@ export function compactProviderQuery(value, maxWords = 6) {
   const words = normalizeSpokenNumbers(text(value)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const cleaned = words.filter(word => !QUERY_JUNK.has(word.toLowerCase()));
   return [...new Map(cleaned.map(word => [word.toLowerCase(), word])).values()].slice(0, Math.max(1, Number(maxWords) || 6)).join(" ");
+}
+
+export function formatProviderNativeQuery(providerId, query, item = {}) {
+  const q = compactProviderQuery(query, providerId === "pixabay" || providerId === "pexels" ? 3 : 6) || text(query);
+  const era = normalizeSpokenNumbers(text(item.queryContext?.era || `${item.visualIntent || ""} ${item.narrativeContext || ""}`)).match(/\b(?:18|19|20)\d{2}s?\b/);
+  const firstYear = era ? Number(era[0].slice(0, 4)) : null;
+  const params = {q};
+  let endpoint = "";
+  switch (providerId) {
+    case "wikimedia": case "commons-agency":
+      endpoint = "/w/api.php"; params.action = "query"; params.list = "search"; params.srnamespace = 6; params.srsearch = `${q} filetype:${item.mediaType === "video" ? "video" : item.mediaType === "audio" ? "audio" : "bitmap"}`; break;
+    case "internet-archive":
+      endpoint = "/advancedsearch.php"; params.q = `(${q}) AND mediatype:${item.mediaType === "video" ? "movies" : item.mediaType === "audio" ? "audio" : item.mediaType === "document" ? "texts" : "image"}`; if (firstYear) params.q += ` AND date:[${firstYear} TO ${firstYear + (era[0].endsWith("s") ? 9 : 0)}]`; break;
+    case "nara": endpoint = "/api/v2/records/search"; params.q = q; params.typeOfMaterials = ({video:"Moving Images",audio:"Sound Recordings",map:"Maps and Charts",document:"Textual Records",image:"Photographs and other Graphic Materials"})[item.mediaType] || "Photographs and other Graphic Materials"; break;
+    case "europeana": endpoint = "/record/v2/search.json"; params.query = q; params.qf = [`TYPE:${item.mediaType === "video" ? "VIDEO" : item.mediaType === "audio" ? "SOUND" : "IMAGE"}`]; params.reusability = "open"; if (firstYear) params.qf.push(`YEAR:[${firstYear} TO ${firstYear + (era[0].endsWith("s") ? 9 : 0)}]`); break;
+    case "dpla": endpoint = "/v2/items"; params.q = q; if (firstYear) { params["sourceResource.date.after"] = firstYear; params["sourceResource.date.before"] = firstYear + (era[0].endsWith("s") ? 9 : 0); } params["sourceResource.type"] = item.mediaType === "video" ? "Moving Image" : item.mediaType === "document" ? "Text" : item.mediaType === "map" ? "Map" : "Image"; break;
+    case "smithsonian": endpoint = "/openaccess/api/v1.0/search"; params.q = `${q} online_media_type:${item.mediaType === "model3d" ? "3D" : "Images"}`; break;
+    case "openverse": endpoint = `/v1/${item.mediaType === "audio" ? "audio" : "images"}/`; params.q = q; params.license_type = "commercial"; params.category = item.contentCategory || undefined; break;
+    case "pixabay": endpoint = item.mediaType === "image" ? "/api/" : "/api/videos/"; params.q = q; params.category = item.queryContext?.category || undefined; break;
+    case "pexels": endpoint = item.mediaType === "image" ? "/v1/search" : "/v1/videos/search"; params.query = q; params.orientation = item.orientation || undefined; break;
+    case "unsplash": endpoint = "/search/photos"; params.query = q; params.orientation = item.orientation || undefined; break;
+    case "freesound": endpoint = "/apiv2/search/"; params.query = q; params.filter = '(license:"Creative Commons 0" OR license:"Attribution" OR license:"Attribution Share Alike")'; break;
+    case "klipy": endpoint = `/api/v1/{app_key}/${item.mediaType === "sticker" ? "stickers" : "gifs"}/search`; params.q = q; params.page = 1; params.per_page = item.resultLimit || 10; break;
+    case "noaa-photo": endpoint = "/search"; params._format = "json"; params.search_api_fulltext = q; params.page = 0; params.items_per_page = item.resultLimit || 10; break;
+    case "usgs": endpoint = "/catalog/items"; params.format = "json"; params.q = q; params.max = item.resultLimit || 10; break;
+    case "trove": endpoint = "/v3/result"; params.category = ({video:"all",audio:"music",map:"image",document:"diary"})[item.mediaType] || "image"; params.q = q; params.n = item.resultLimit || 10; params.sortBy = "relevance"; break;
+    case "nasa-svs": endpoint = "/api/search/"; params.search = q; params.limit = Math.min(item.resultLimit || 10, 50); params.offset = 0; break;
+    case "nasa-3d": endpoint = "https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/{default_branch}"; params.recursive = "1"; params.localIndexQuery = q; break;
+    case "polyhaven": endpoint = "https://api.polyhaven.com/assets"; params.type = ["models", "hdris", "textures"]; params.localIndexQuery = q; break;
+    case "usgs-3dep": endpoint = "https://tnmaccess.nationalmap.gov/api/v1/products"; params.queryOperation = item.terrainOperation || "profile-or-dem-tiles"; params.geometry = item.bbox || item.path || "required-by-terrain-operation"; break;
+    case "logo-dev": endpoint = "https://api.logo.dev/search"; params.q = q; break;
+    case "brandfetch": endpoint = "/v2/brands/domain/{domain}"; params.domain = item.domain || item.brandDomain || q; break;
+    case "fixture-local": endpoint = "fixture-manifest"; params.q = q; break;
+    case "loc": endpoint = `/${item.mediaType === "video" ? "film-and-videos" : item.mediaType === "map" ? "maps" : item.mediaType === "audio" ? "audio" : item.mediaType === "document" ? "newspapers" : "photos"}/`; params.q = q; params.fo = "json"; break;
+    case "youtube": endpoint = "/youtube/v3/search"; params.q = q; params.type = "video"; break;
+    case "nasa": endpoint = "/search"; params.q = q; params.media_type = item.mediaType === "video" ? "video" : "image"; if (firstYear) { params.year_start = firstYear; params.year_end = firstYear + (era[0].endsWith("s") ? 9 : 0); } break;
+    default: endpoint = "provider-query";
+  }
+  return {providerId, query:q, endpoint, params:Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined)), era: firstYear ? {from:firstYear,to:firstYear + (era[0].endsWith("s") ? 9 : 0)} : null, mediaType:item.mediaType || null, licenceFilter:"provider-native only when documented; final rights gate remains authoritative"};
 }
 
 export function loadDomainProviderQueryPlan(root=process.cwd()) {

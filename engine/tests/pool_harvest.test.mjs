@@ -22,8 +22,8 @@ import {providerQueryJobs} from "../../build/tools/lib/sourcing_policy.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const HEX = character => character.repeat(64);
-const providerA = {id: "provider-a", capabilities: ["image", "video", "map", "model3d"]};
-const providerB = {id: "provider-b", capabilities: ["image", "video", "map", "model3d"]};
+const providerA = {id: "wikimedia", capabilities: ["image", "video", "map"]};
+const providerB = {id: "commons-agency", capabilities: ["image", "video", "map"]};
 
 function makePlan({slotCount = 2, providers = [providerA, providerB]} = {}) {
   const items = Array.from({length: slotCount}, (_, index) => ({
@@ -240,7 +240,7 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
   for (const key of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete objectSourcePlan[key];
   objectSourcePlan.flowId = FLOW_IDS.POOL_FIRST;
   objectPlan.sourcePlanSha256 = hashCanonical(objectSourcePlan);
-  assert.ok(buildPoolSearchJobs({plan: objectPlan, providersFor: providerResolver(providers)}).some(job => job.searchMediaType === "model3d"),
+  assert.ok(buildPoolSearchJobs({plan: objectPlan, providersFor: providerResolver([...providers, {id:"polyhaven",capabilities:["model3d"]}])}).some(job => job.searchMediaType === "model3d"),
     "physical object slots query licensed 3D sources");
   assert.ok(jobs.every(job => job.query.split(/\s+/).length <= 6 && !/^North Bay survey route /.test(job.query)), "pool queries are compact and never lead with the coverage label (W208: label prefixes returned 0 results live)");
   const reorderedJobs = buildPoolSearchJobs({plan, providersFor: providerResolver([...providers].reverse())});
@@ -296,6 +296,7 @@ test("pool-first narrative video jobs keep generic stock queries entity-free and
   const {plan, providers} = makePlan({slotCount: 1, providers: [
     {id: "pexels", capabilities: ["image", "video", "map"]},
     {id: "pixabay", capabilities: ["image", "video", "map"]},
+    {id: "wikimedia", capabilities: ["image", "video", "map"]},
   ]});
   Object.assign(plan.items[0], {visualRole: "narrative-broll", namedEntities: ["North Bay"],
     visualIntent: "Show a repair crew inspecting harbor machinery and checking gauges.",
@@ -342,7 +343,7 @@ test("pool-first search uses global parallelism with per-provider caps", async (
   const result = await harvestPoolFirst(harvestArgs(plan, providers, {
     concurrency: 4,
     defaultProviderConcurrency: 1,
-    providerConcurrency: {"provider-a": 1, "provider-b": 1},
+    providerConcurrency: {wikimedia: 1, "commons-agency": 1},
     search: async job => {
       active += 1;
       maxActive = Math.max(maxActive, active);
