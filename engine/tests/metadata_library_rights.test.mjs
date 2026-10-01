@@ -72,7 +72,7 @@ async function childRegistration(root, sourceFile, index) {
   assert.equal(codeValue, 0, `concurrent registration failed: ${stderr}`);
 }
 
-test("metadata-only media library, current rights, atomic pointer, and Video 1 identities", async t => {
+test("metadata-only media library, current rights, atomic pointer, and Video 1 identities", {timeout: 60_000}, async t => {
   // These hashes were captured from the unmodified S10/S16 stage adapters on this exact fixture.
   const s10Before = runOwnedLibrary(legacyS10Input());
   const s16Before = runApplySelections(legacyS16Input());
@@ -197,25 +197,31 @@ test("metadata-only media library, current rights, atomic pointer, and Video 1 i
     process.chdir(temp);
     fs.rmSync(isolated, {recursive: true, force: true});
 
-    const concurrent = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-cas-"));
-    setupRoot(concurrent);
-    const workers = 4;
-    const sources = [];
-    for (let index = 0; index < workers; index += 1) {
-      const file = path.join(concurrent, `candidate-${index}.mp4`);
-      fs.writeFileSync(file, Buffer.from(`candidate-${index}`));
-      sources.push(file);
+    const workers = 8;
+    for (let round = 0; round < 4; round += 1) {
+      const concurrent = fs.mkdtempSync(path.join(os.tmpdir(), "metadata-library-cas-"));
+      setupRoot(concurrent);
+      const sources = [];
+      for (let index = 0; index < workers; index += 1) {
+        const file = path.join(concurrent, `candidate-${index}.mp4`);
+        fs.writeFileSync(file, Buffer.from(`candidate-${index}`));
+        sources.push(file);
+      }
+      try {
+        await Promise.all(sources.map((file, index) => childRegistration(concurrent, file, index)));
+        process.chdir(concurrent);
+        const concurrentLibrary = await import(`${new URL("../../build/tools/media_library.mjs", import.meta.url).href}?concurrent-test=${crypto.randomUUID()}`);
+        const concurrentIndex = concurrentLibrary.loadIndex();
+        assert.equal(concurrentIndex.revision, workers, `round ${round + 1}: one revision per writer`);
+        assert.equal(concurrentIndex.entries.length, workers, `round ${round + 1}: concurrent updates lose no entry`);
+        assert.equal(concurrentIndex.records.length, workers);
+        assert.deepEqual(concurrentIndex.entries.map(entry => entry.providerId).sort(), Array.from({length: workers}, (_, index) => `asset-${index}`));
+        assert.equal(mediaFiles(concurrent).filter(file => !file.endsWith(".json")).length, 0);
+      } finally {
+        process.chdir(temp);
+        fs.rmSync(concurrent, {recursive: true, force: true});
+      }
     }
-    await Promise.all(sources.map((file, index) => childRegistration(concurrent, file, index)));
-    process.chdir(concurrent);
-    const concurrentLibrary = await import(`${new URL("../../build/tools/media_library.mjs", import.meta.url).href}?concurrent-test=${crypto.randomUUID()}`);
-    const concurrentIndex = concurrentLibrary.loadIndex();
-    assert.equal(concurrentIndex.revision, workers, "exclusive lock plus compare-and-swap keeps one revision per writer");
-    assert.equal(concurrentIndex.entries.length, workers, "concurrent metadata pointer updates lose no entry");
-    assert.equal(concurrentIndex.records.length, workers);
-    assert.equal(mediaFiles(concurrent).filter(file => !file.endsWith(".json")).length, 0);
-    process.chdir(temp);
-    fs.rmSync(concurrent, {recursive: true, force: true});
 
     const s10After = runOwnedLibrary(legacyS10Input());
     const s16After = runApplySelections(legacyS16Input());

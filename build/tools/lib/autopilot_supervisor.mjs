@@ -273,6 +273,9 @@ export function staleReconciliationFingerprint({root, episode, stage, cause} = {
   return canonicalJsonSha256({episode, stage: stage?.id, cause,
     evidence: hashBoundEvidence(root, {...stage, evidence: [...new Set(declared)].sort()}, episode),
     validator: stage?.validator?.fingerprint || null,
+    // Time-driven causes (S08 provider TTL): each expiry window is a new cause instance, so time passing never
+    // turns a routine refresh into a repeat stop (2026-10-01: Video 1 parked at S08 after its second TTL expiry).
+    expiryWindow: stage?.validator?.expiryWindow || null,
     binding: stage?.event?.evidence || [],
     // Each adopted engine release permits one more bounded attempt for the same evidence (as stage retries do):
     // parked Video 1 S14 was blocked by the repeat guard after an engine defect (the media sweep) re-deleted the
@@ -5728,6 +5731,22 @@ export class AutopilotSupervisor {
   parkClassDisposition({dir, job} = {}) {
     const state = job?.state || {}, failure = state.failure || job?.failure || {};
     if (!failure.classification) return null;
+    if (failure.classification === "stale-reconciliation-repeat" && failure.stage) {
+      // A repeat stop holds only while the cause instance is unchanged; a new fingerprint (new TTL window, new
+      // evidence, or a newly adopted engine) reopens the stage through the bounded reconciliation path.
+      const recorded = String(failure.message || "").match(/fingerprint ([a-f0-9]{64})/)?.[1] || null;
+      let current = null;
+      try {
+        const map = json(path.join(this.root, "production/EXECUTION_MAP.json"));
+        const recovery = resolveRecovery({root: this.root, episode: job.episode, map, journal: readStageJournal(this.root)});
+        const row = recovery.stages.find(item => item.id === failure.stage);
+        if (row) current = staleReconciliationFingerprint({root: this.root, episode: job.episode, stage: {...map.stages.find(item => item.id === row.id), ...row}, cause: failure.cause});
+      } catch { current = null; }
+      if (recorded && current && current !== recorded) {
+        this.persist(dir, job, {status: "claimed", failure: null, failureDisposition: null, staleReconciliation: null, lastProgressStage: failure.stage || state.lastProgressStage});
+        return null;
+      }
+    }
     if (state.status === "blocked-unknown-failure-classification") {
       const currentEngineTreeHash = this.adoptedReleaseEngineTreeHash();
       const blockedEngineTreeHash = state.failureDisposition?.blockedEngineTreeHash || null;

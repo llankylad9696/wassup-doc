@@ -250,6 +250,34 @@ function atomicWritePointer(pointer) {
   renameWithRetry(temp, INDEX_FILE, {removeSourceOnFailure: true});
 }
 
+function revisionClaimFile(revision) {
+  return `${INDEX_FILE}.revision-${revision}.claim`;
+}
+
+function claimRevision(revision) {
+  const claim = revisionClaimFile(revision);
+  const temp = `${claim}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, JSON.stringify({pid: process.pid, host: os.hostname(), token: crypto.randomUUID()}), {flag: "wx"});
+  try {
+    try {
+      fs.linkSync(temp, claim);
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+      const owner = readJsonSafe(claim, null);
+      if (ownerAlive(owner)) throw new Error("media library pointer compare-and-swap failed; immutable records left for rebuild");
+      fs.rmSync(claim, {force: true});
+      try { fs.linkSync(temp, claim); }
+      catch (retryError) {
+        if (retryError?.code === "EEXIST") throw new Error("media library pointer compare-and-swap failed; immutable records left for rebuild");
+        throw retryError;
+      }
+    }
+  } finally {
+    fs.rmSync(temp, {force: true});
+  }
+  return claim;
+}
+
 function publishIndex(entries, previous) {
   const expectedRawSha256 = previous.rawSha256;
   const refs = entries.map(entry => ({id: entry.id, recordSha256: writeImmutableRecord(entry)}))
@@ -268,8 +296,19 @@ function publishIndex(entries, previous) {
     entries: recordEntries,
   };
   const pointer = {...body, indexSha256: sha256Canonical(body)};
-  if (pointerRawSha256() !== expectedRawSha256) throw new Error("media library pointer compare-and-swap failed; immutable records left for rebuild");
-  atomicWritePointer(pointer);
+  const claim = revisionClaimFile(pointer.revision);
+  let claimed = false;
+  try {
+    if (pointerRawSha256() !== expectedRawSha256) throw new Error("media library pointer compare-and-swap failed; immutable records left for rebuild");
+    claimRevision(pointer.revision);
+    claimed = true;
+    // The exclusive revision claim makes this compare-and-publish sequence linearizable even if
+    // Windows briefly allows two writers past the delete-pending index lock.
+    if (pointerRawSha256() !== expectedRawSha256) throw new Error("media library pointer compare-and-swap failed; immutable records left for rebuild");
+    atomicWritePointer(pointer);
+  } finally {
+    if (claimed) fs.rmSync(claim, {force: true});
+  }
   return readIndexSnapshot();
 }
 
