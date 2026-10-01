@@ -7,9 +7,18 @@ import {spawnSync} from "node:child_process";
 const POLICY_PATH = "build/config/engine_tree_policy.json";
 const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
+// Compiled once per pattern: engine-tree hashing matches every tracked file against every policy glob (2026-10-01:
+// rebuilding the RegExp per call cost ~56 s per tree hash in test_creative_routing).
+const GLOB_CACHE = new Map();
 export function globPathMatches(pattern, relative) {
-  const normalizedPattern = String(pattern).replaceAll("\\", "/").replace(/^\.\//, "");
   const normalizedPath = String(relative).replaceAll("\\", "/").replace(/^\.\//, "");
+  let compiled = GLOB_CACHE.get(pattern);
+  if (!compiled) { compiled = compileGlob(pattern); GLOB_CACHE.set(pattern, compiled); }
+  return compiled.test(normalizedPath);
+}
+
+function compileGlob(pattern) {
+  const normalizedPattern = String(pattern).replaceAll("\\", "/").replace(/^\.\//, "");
   let expression = "^";
   for (let index = 0; index < normalizedPattern.length; index += 1) {
     const char = normalizedPattern[index];
@@ -29,7 +38,7 @@ export function globPathMatches(pattern, relative) {
       expression += char.replace(/[|\\{}()[\]^$+?.]/g, "\\$&");
     }
   }
-  return new RegExp(`${expression}$`).test(normalizedPath);
+  return new RegExp(`${expression}$`);
 }
 
 function git(root, args) {
