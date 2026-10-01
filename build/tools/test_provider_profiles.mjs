@@ -6,7 +6,8 @@ import {providerQueryJobs, relevantProviders} from "./lib/sourcing_policy.mjs";
 const config = JSON.parse(fs.readFileSync("build/config/provider_capabilities.json", "utf8"));
 const registry = JSON.parse(fs.readFileSync("build/config/provider_registry.json", "utf8"));
 const profiles = config.mediaProviders.profiles;
-const mediaProviders = registry.providers.filter(provider => provider.enabled && provider.tier !== "generated-last" && !["deepseek", "alibaba", "claude-local", "agent-space", "gemini", "fixture-local"].includes(provider.id));
+const NON_MEDIA_TIERS = new Set(["generated-last", "deprecated", "fixture", "authoring"]);
+const mediaProviders = registry.providers.filter(provider => provider.enabled && !NON_MEDIA_TIERS.has(provider.tier));
 const requiredNativeParams = {
   wikimedia:["action","srnamespace","srsearch"], "commons-agency":["action","srnamespace","srsearch"], "internet-archive":["q"], nara:["q","typeOfMaterials"], loc:["q","fo"],
   europeana:["query","qf","reusability"], dpla:["q","sourceResource.type"], smithsonian:["q"], "noaa-photo":["_format","search_api_fulltext"], usgs:["format","q","max"],
