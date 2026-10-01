@@ -1,0 +1,21 @@
+# Work order W190-POOL-YOUTUBE-STREAMING-PROOF — pool-first gets YouTube/news excerpts, streaming review, time-proof preflight, and a real Video 1 S09-S30 shadow
+
+Worker: gpt-6-luna. Work ONLY in `.worktrees/W190` (fresh at current HEAD incl. W181-W189). ORDER = W190. No provider calls. Never write the live channel `C:\Users\munya\Desktop\TQP hyper\channels\titanic-works` (read it; copy non-media state into `.worktrees/W190/.tmp/shadow/`).
+
+## Evidence (plan/orders/W189/W189.report.md)
+- Pool-first routing and the W103 gate are in place (Titanic Works: every episode goes to pool-first; the release revision keeps S01-S08 and restarts S09-S30 once).
+- **Gap 1 (critical for quality):** the pool shortlist rejects YouTube watch-page candidates because the hash-bound W186 registered-excerpt evidence is not carried through the W104 pool batch. Without this, Video 1 loses the subject-literal YouTube/news/agency footage that is our main premium source (sourcing_dna.md: top competitors put 55-60% of runtime here).
+- **Gap 2 (wall clock):** S12→S13 handoff waited 9:51 after publication. Review does not overlap sourcing, and early stop per beat is unproven.
+- **Gap 3 (time-passing):** on the copied live state, S08 was stale by provider-preflight TTL and the cursor refresh stopped at S04 on protected gate drift, so the shadow never reached S09. The user's rule: time passing must never break resume. A TTL-expired provider preflight must refresh automatically under the standing bounded-provider-refresh grant and must not reopen upstream stages. The shadow copier must reproduce the live adopted gate manifest/pins exactly, so shadows see what live sees.
+
+## Tasks
+1. Carry W186 registered-excerpt evidence (yt-dlp metadata, trimmed segment window, face-check result, credit fields, muted-audio flag, hash) through the pool batch, the S13 pool index/shortlist, S15 review (Gemini reviews the trimmed excerpt as inline bytes), S16 apply and S18 census, consistent with W187 credits and metadata. Tests.
+2. Streaming S12→S15: publish pool slices as they complete, so S13/S14 materialise and S15 review starts on finished slices while sourcing continues (sealed per slice, resumable, deterministic final assignment). Early stop per beat once enough passing candidates exist. Remove the post-publication idle wait. Tests and a timing simulation.
+3. Time-proof S08: a TTL-expired provider preflight is re-run automatically as a bounded refresh (class b, standing grant), never reopening S01-S07. Shadow fidelity: the shadow copier copies the adopted release marker, gate manifest and pins, so a shadow on live state behaves like live after adoption. Tests.
+4. **Proof:** run the Video 1 shadow on the copied CURRENT state with the release revision applied: S09 through S30 in order with real stage runners, stubbed providers (realistic: YouTube excerpt candidates, archives, stock video and stills, unavailable/unverified rights) and tiny `--gpu` smoke renders. Show every gate passing, supervisor_probe claimability at each boundary, the credit labels in render markup, the metadata Sources section and credits document at S30, and the mix result. Fix every blocker found in one batch. If a blocker exists only in the shadow environment, fix the shadow tooling, not the gate.
+
+## Authorization and rules
+Standing user statement (2026-09-28, verbatim): "Everything that needs to be approved for full channels and episodes going forward is appproved". User 2026-09-30: Video 1 must run "fully from top to bottom" on the sourcing-first engine; stage upgrades permitted. Hard rules: visual fill priority; small semi-transparent lower-left CREDIT label on every excerpt, source audio stripped, sources in metadata plus a credits document; subject-literal sourcing first; mix bands are the floor to beat. Never re-pin gates by hand; never weaken truthfulness/rights/secret/credit checks; never hand-edit job/cursor/evidence. Do the work yourself; never re-dispatch. No commits; do not edit the control packet or plan/OVERNIGHT_*.md. Tests must pass after the director commits.
+
+## Acceptance
+Video 1 shadow S09-S30 PASS summary, focused tests, node --check, `npm.cmd run test:affected -- --base HEAD`, `npm.cmd run test:blueprint`, defect ledger rows. End with exactly `W190-READY-TO-SHIP: yes` or `W190-READY-TO-SHIP: no`.
