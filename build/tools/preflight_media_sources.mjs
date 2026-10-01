@@ -7,7 +7,7 @@ import {readJson, renameWithRetry} from "./lib/files.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {loadEnv, credential, resolveEngineRoot, validateWikimediaAccessToken} from "./lib/env.mjs";
 import {asUrl, requestJson, withRequestPolicy, setDefaultUserAgent, redactSensitiveText} from "./lib/http.mjs";
-import {assessProviderCoverage,attachProviderPreflightFlowIdentity,computeEssentialProviders,coverageStampBinding,createProviderPreflightFlowBinding,deferredProvidersForUncoveredCoverage,mediaSearchRegistry,providerLeaseFingerprint as buildProviderLeaseFingerprint} from "./lib/provider_essentiality.mjs";
+import {attachProviderPreflightFlowIdentity,buildProviderCoverageBinding,computeEssentialProviders,createProviderPreflightFlowBinding,deferredProvidersForUncoveredCoverage,mediaSearchRegistry,providerLeaseFingerprint as buildProviderLeaseFingerprint} from "./lib/provider_essentiality.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
@@ -99,10 +99,8 @@ if(!keysOnly&&!scoped){
       const essentialIdsNow=[...essentialIds].sort();
       const stampedEssentialIds=(existing.essentialIds||[]).slice().sort();
       const stampedLiveProviderIds=new Set((existing.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id));
-      const stampedCoverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:stampedLiveProviderIds});
-      const stampedBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCoverage,liveProviderIds:stampedLiveProviderIds,flowBinding:preflightFlowBinding});
-      const stampedCurrentCoverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds:new Set()});
-      const stampedCurrentBinding=coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:stampedCurrentCoverage,liveProviderIds:new Set(),flowBinding:preflightFlowBinding});
+      const {coverage:stampedCoverage,binding:stampedBinding}=buildProviderCoverageBinding({episode:EPISODE,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,priorCandidatesSha256,registry:mediaRegistry,liveProviderIds:stampedLiveProviderIds,flowBinding:preflightFlowBinding});
+      const {coverage:stampedCurrentCoverage,binding:stampedCurrentBinding}=buildProviderCoverageBinding({episode:EPISODE,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,priorCandidatesSha256,registry:mediaRegistry,liveProviderIds:new Set(),flowBinding:preflightFlowBinding});
       const currentBatchReuse=!acquisitionRefresh&&existing.coverageMode==="current-batch"&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planFileSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&priorCandidatesSha256===existing.priorCandidatesSha256&&stampedCurrentCoverage.ok&&JSON.stringify(existing.coverage)===JSON.stringify(stampedCurrentBinding)&&(existing.providers||[]).every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true);
       reuse = !acquisitionRefresh && existing.schemaVersion===4 && existing.status==="PASS" && existing.episode===EPISODE
         && existing.registrySha256===sha(REGISTRY) && existing.contractsSha256===sha(CONTRACTS) && existing.providerDocsAuditSha256===sha(DOCS_AUDIT)
@@ -212,12 +210,13 @@ for(const provider of registry.providers.filter(p=>p.enabled===false&&p.status))
 // mode is deliberately narrow: exact file hash, exact plan binding, schema-valid coverage, and
 // zero live-provider claims.  Stale or under-floor candidates fall through to ordinary probes.
 const currentBatchCoverage=coveragePriorCandidates&&coveragePriorCandidates.schemaVersion===2&&priorCandidatesSha256===sha(PRIOR_CANDIDATES)&&coveragePriorCandidates.planSha256===planSha256
-  ? assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds:new Set()}) : null;
+  ? buildProviderCoverageBinding({episode:EPISODE,plan,priorCandidates:coveragePriorCandidates,planSha256,priorCandidatesSha256,registry:mediaRegistry,liveProviderIds:new Set(),flowBinding:preflightFlowBinding}).coverage : null;
 const exactCurrentBatch=Boolean(!acquisitionRefresh&&!keysOnly&&priorCandidates?.schemaVersion===2&&priorCandidates.episode===EPISODE&&priorCandidates.planSha256===planSha256&&typeof priorCandidates.producerRunId==="string"&&priorCandidates.producerRunId.trim().length>0&&priorCandidates.batchHash===computeBatchHash(priorCandidates)&&currentBatchCoverage?.ok&&priorCandidatesSha256===sha(PRIOR_CANDIDATES));
 if(exactCurrentBatch){
   const skipped=enabled.map(provider=>({id:provider.id,name:provider.name,required:true,credentialsReady:(provider.keys||[]).every(present),liveProbe:false,validatedShape:"covered-by-current-batch",error:null,route:provider.route,status:"skipped",coveredByCurrentBatch:true}));
   const TTL_MS=4*60*60*1000;
-  const payload=attachProviderPreflightFlowIdentity({schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"current-batch",coverageBasis:"current-plan-candidates",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:skipped,degraded:[],coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage:currentBatchCoverage,liveProviderIds:new Set(),flowBinding:preflightFlowBinding})},preflightFlowBinding);
+  const currentBatchBinding=buildProviderCoverageBinding({episode:EPISODE,plan,priorCandidates:coveragePriorCandidates,planSha256,priorCandidatesSha256,registry:mediaRegistry,liveProviderIds:new Set(),flowBinding:preflightFlowBinding}).binding;
+  const payload=attachProviderPreflightFlowIdentity({schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"current-batch",coverageBasis:"current-plan-candidates",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:skipped,degraded:[],coverageVerified:true,coverage:currentBatchBinding},preflightFlowBinding);
   const temp=`${STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(payload,null,2)}\n`,{flag:"wx"});renameWithRetry(temp,STAMP,{removeSourceOnFailure:true});
   console.log(`\nMEDIA SOURCE PREFLIGHT PASS: exact current candidate batch covers every selected item; skipped ${skipped.length} live probes and stamped covered-by-current-batch evidence.`);
   process.exit(0);
@@ -323,7 +322,7 @@ for(const {provider,missing,probe} of probed){
   }
 }
 const liveProviderIds=new Set(probed.filter(({probe})=>probe.ok).map(({provider})=>provider.id));
-const coverage=assessProviderCoverage({registry:mediaRegistry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds});
+const {coverage, binding:coverageBinding}=buildProviderCoverageBinding({episode:EPISODE,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,priorCandidatesSha256,registry:mediaRegistry,liveProviderIds,flowBinding:preflightFlowBinding});
 if(preflightFlowBinding){
   const additionalDeferrals=deferredProvidersForUncoveredCoverage({
     coverage,
@@ -356,7 +355,7 @@ else{
   // refresh a timestamp, not because connectivity actually changed. 4 hours spans a realistic
   // single-episode sourcing session while still forcing re-validation across a genuine break.
   const TTL_MS=4*60*60*1000;
-  const payload=attachProviderPreflightFlowIdentity({schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"acquisition-window",coverageBasis:acquisitionRefresh?"live-providers-only":"current-plan-candidates-or-live",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded,coverageVerified:true,coverage:coverageStampBinding({episode:EPISODE,planSha256,priorCandidatesSha256,coverage,liveProviderIds,flowBinding:preflightFlowBinding})},preflightFlowBinding);
+  const payload=attachProviderPreflightFlowIdentity({schemaVersion:4,status:"PASS",episode:EPISODE,at:new Date().toISOString(),expiresAt:new Date(Date.now()+TTL_MS).toISOString(),coverageMode:"acquisition-window",coverageBasis:acquisitionRefresh?"live-providers-only":"current-plan-candidates-or-live",registry:path.relative(ROOT,REGISTRY),registrySha256:sha(REGISTRY),contracts:path.relative(ROOT,CONTRACTS),contractsSha256:sha(CONTRACTS),providerDocsAudit:path.relative(ROOT,DOCS_AUDIT),providerDocsAuditSha256:sha(DOCS_AUDIT),planSha256,priorCandidatesSha256,essentialIds:[...essentialIds].sort(),providers:results,degraded,coverageVerified:true,coverage:coverageBinding},preflightFlowBinding);
   writeResult(attachProviderPreflightFlowIdentity({schemaVersion:1,status:"PASS",episode:EPISODE,at:payload.at,providers:results.map(provider=>({id:provider.id,status:provider.status,liveProbe:provider.liveProbe}))},preflightFlowBinding));
   // Temp name carries random bytes, not just the pid (2026-08-06): with a pid-only name, a run
   // killed between writeFileSync and renameSync leaves <STAMP>.<pid>.tmp behind forever, and the

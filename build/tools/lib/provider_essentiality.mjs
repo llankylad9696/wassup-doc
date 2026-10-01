@@ -394,6 +394,16 @@ export function coverageStampBinding({ episode, planSha256 = null, priorCandidat
   return binding;
 }
 
+/** Build the coverage result and its complete stamp binding through one S08/S12 path. */
+export function buildProviderCoverageBinding({ episode, plan, planSha256 = null, priorCandidates = null, priorCandidatesSha256 = null, registry, liveProviderIds = new Set(), flowBinding } = {}) {
+  const identity = flowBinding === undefined
+    ? createProviderPreflightFlowBinding({plan, planSha256, registry})
+    : flowBinding;
+  const coverage = assessProviderCoverage({registry, plan, priorCandidates, planSha256, liveProviderIds});
+  const binding = coverageStampBinding({episode, planSha256, priorCandidatesSha256, coverage, liveProviderIds, flowBinding: identity});
+  return {coverage, binding, flowBinding: identity};
+}
+
 const STAMP = (root) => path.join(root, "build", "media_preflight_pass.json");
 
 /**

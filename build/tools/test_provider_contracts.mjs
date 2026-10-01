@@ -7,7 +7,7 @@ import strictAssert from "node:assert/strict";
 import {readJson} from "./lib/files.mjs";
 import {requestJson, withRequestPolicy} from "./lib/http.mjs";
 import {pixabayRequestQuery,supportedProviderIds,searchProvider,providerSearchIsCacheable,buildFreesoundSearchParams} from "./lib/provider_clients.mjs";
-import {assessProviderCoverage,coverageStampBinding,isMediaSearchProvider,mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,buildProviderCoverageBinding,coverageStampBinding,isMediaSearchProvider,mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
 
 function assert(condition, message) { if (!condition) throw new Error(message); }
@@ -37,6 +37,19 @@ export function testProviderCoverageRegression() {
   const binding=coverageStampBinding({episode:"EP###",planSha256,priorCandidatesSha256:null,coverage:onlineCoverage,liveProviderIds:new Set(["provider-a"])});
   assert(JSON.stringify(binding)===JSON.stringify({episode:"EP###",planSha256,priorCandidatesSha256:null,liveProviderIds:["provider-a"],selectedItemCount:1,coveredItemCount:1,uncoveredItemCount:0}),
     "coverage binding must bind the episode, current plan, prior batch, live route set, and collective result");
+  const poolPlan={flowId:"pool-first-v1",items:[{name:"pool-image",allocationId:"alloc-image",tier:"open-media-api",mediaType:"image",outcome:"selected"}],coverageEntities:[{entityId:"entity-image",allocationIds:["alloc-image"]}]};
+  const poolFlowBinding={flowId:"pool-first-v1",flowIdentitySha256:"flow-hash",sourcePlanSha256:"source-plan-hash",sourceLedgerSha256:"source-ledger-hash",coverageEntitiesSha256:"entities-hash",planSha256:"pool-plan-hash",poolMediaClasses:["image"],cutoverGateSha256:"gate-hash"};
+  const poolArgs={episode:"EP742",plan:poolPlan,planSha256:"pool-plan-hash",priorCandidatesSha256:"prior-hash",registry:{providers:[{id:"pool-provider",enabled:true,required:true,tier:"open-media-api",capabilities:["image"]}]},liveProviderIds:new Set(["pool-provider"]),flowBinding:poolFlowBinding};
+  const s08Stamp=buildProviderCoverageBinding(poolArgs);
+  const s12Current=buildProviderCoverageBinding(poolArgs);
+  assert(s08Stamp.coverage.ok&&JSON.stringify(s08Stamp.binding)===JSON.stringify(s12Current.binding),
+    "S08 producer and S12 consumer must derive identical pool-first bindings through the shared builder");
+  assert(s12Current.binding.flowId==="pool-first-v1"&&s12Current.binding.cutoverGateSha256==="gate-hash"&&s12Current.binding.poolMediaClasses[0]==="image",
+    "pool-first binding must carry its full flow identity into S12 validation");
+  const preflightSource=readFileSync(new URL("./preflight_media_sources.mjs",import.meta.url),"utf8");
+  const s12Source=readFileSync(new URL("./fetch_history_media.mjs",import.meta.url),"utf8");
+  assert(preflightSource.includes("buildProviderCoverageBinding")&&s12Source.includes("buildProviderCoverageBinding"),
+    "real S08 producer and S12 consumer must both use the shared coverage-binding builder");
   const longQuery = "named subject evidence detail inspection process editorial photograph historical archive primary source artifact";
   const boundedQuery = pixabayRequestQuery(longQuery);
   assert(boundedQuery.length <= 100 && boundedQuery.length > 0, "Pixabay adapter must bound long queries to its 100-character request limit");
