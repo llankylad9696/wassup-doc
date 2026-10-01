@@ -26,7 +26,8 @@ export function providerFitsContentClass(providerId, item = {}) {
   const intent = `${item.visualIntent || ""} ${item.intendedUse || ""} ${item.narrativeContext || ""} ${item.queryContext?.activity || ""} ${item.queryContext?.era || ""}`;
   const profiles = loadMediaProviderProfiles();
   const profile = profiles[providerId];
-  if (!profile) return false;
+  // Providers without a capability profile (new or fixture providers) keep the pre-profile permissive routing.
+  if (!profile) return true;
   if (item.mediaType && Array.isArray(profile.mediaTypes) && !profile.mediaTypes.includes(item.mediaType)) return false;
   if (BRAND_PROVIDERS.has(providerId)) {
     if (providerId === "brandfetch") return /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(item.domain || item.brandDomain || "").trim());
