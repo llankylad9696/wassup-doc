@@ -1048,6 +1048,7 @@
     "build/tools/qualify_gemini_flash_temporal.mjs",
     "build/tools/qualify_gemini_live.mjs",
     "build/tools/refresh_omniroute_models.mjs",
+    "build/tools/render_chapter.mjs",
     "build/tools/render_treatment_fixture.mjs",
     "build/tools/run_episode.mjs",
     "build/tools/run_summary_router.mjs",
