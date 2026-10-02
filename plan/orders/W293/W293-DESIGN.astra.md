@@ -227,3 +227,36 @@ Use `no` if any direct test, integration suite, schema check, prose-hash check, 
 - Changes to `build/config/llm_routing.json`, `build/config/worker_orchestration.json`, Astra/Sol cleanup, or production model orchestration.
 - Adding any production route other than the separately governed Opus 5.5 and Luna routes.
 - Candidate selection, phoneme alignment, or phoneme alignment artifacts, as explicitly excluded by the order.
+
+
+## Amendment 1
+
+1. **Preserve the existing S06 contract unchanged.**  
+   Do not modify `build/contracts/s06_script_package.schema.json` and do not replace it with a `$ref`. Its current schema remains authoritative for the separate legacy S06 documents (`beats.json`, `sources.json`, `pronunciations.json`, and the other existing S06 artifacts) because the retained S06 conversion and evidence-validation consumers still validate those documents against that file. Existing S06 files remain readable and writable until downstream migration is complete.
+
+   `build/schemas/ScriptPackageV2.schema.json` is authoritative only for the new aggregate `ScriptPackageV2` document. `convertS06ToScriptPackageV2` in `build/tools/lib/script_package.mjs` reads the legacy S06 records, validates their existing contract first, and produces `scripts/EP001/script_package_v2.json` separately. No legacy artifact is rewritten to the V2 shape.
+
+2. **Remove all Hoover-specific fixture requirements.**  
+   The retained source `scripts/EP001/script.md` concerns bread brands, so `build/tools/fixtures/script_package_v2_valid.json` and `build/tools/test_script_package_v2.mjs` must contain no Hoover, Hoover Dam, construction-worker, 1930s, excavation, concrete, or dam-specific values or assertions.
+
+   The valid fixture must use the exact retained `scriptText`, chapter/beat prose, source spans, and source-backed contextual records from `scripts/EP001/script.md` and the existing S06/research evidence identified by `SYSTEM_INVENTORY.md`. Populate `entity.label`, `date.*`, `place.*`, `action.*`, `claim.*`, `sourceRefs.*`, `pronunciations.*`, and `negativeContext.*` only from those records. Preserve their existing IDs. Do not invent missing contextual evidence.
+
+3. **Make the valid-fixture shape follow the retained script.**  
+   Remove the artificial requirement that the fixture contain “at least two chapters” and “three beats.” `parseRetainedScript` must emit only the explicit chapter and beat boundaries present in `scripts/EP001/script.md`, in source order, with their actual prose spans. The test must assert that the emitted `order` values are monotonically source-ordered and that every `chapter.beatIds` list exactly matches the beats assigned to that chapter.
+
+   If the retained script has fewer chapters or beats, the fixture and test use that actual count. Every emitted beat still requires nonempty `claimIds`, `entityIds`, `dateIds`, `placeIds`, `actionIds`, `sourceRefIds`, `pronunciationIds` where applicable, and `negativeContextIds`; conversion fails closed when existing evidence cannot supply a required field.
+
+4. **Keep the keyword-only rejection fixture and make its error classification explicit.**  
+   `build/tools/fixtures/script_package_v2_keyword_only.json` remains exactly:
+
+   ```json
+   { "keyword": "workers" }
+   ```
+
+   `validateScriptPackageV2` must detect this legacy keyword-only shape before ordinary V2 schema validation and return `valid: false` with an error whose exact `code` is `KEYWORD_ONLY_CONTEXT`. Missing V2 top-level fields or `additionalProperties` errors do not replace that required classification.
+
+5. **Use the repository’s direct-test location.**  
+   Create and run only `build/tools/test_script_package_v2.mjs`. Do not create or use `build/test/script_package.test.mjs`; `W293-LUNA.md` identifies that path as the original order wording, while the applicable repository convention in the Director notes is `build/tools/test_*.mjs`.
+
+6. **Keep legacy integration validation in scope.**  
+   The direct test must validate the new aggregate against `build/schemas/ScriptPackageV2.schema.json`. The director’s retained S06 conversion and evidence-validation suite must continue validating the unchanged `build/contracts/s06_script_package.schema.json` and its separate legacy documents. W293 is ready to ship only when both validation paths pass, along with the retained-script hash check and the direct acceptance commands.
