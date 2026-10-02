@@ -310,6 +310,17 @@
   ],
   "rules": [
     {
+      "id": "p07a-opus-base-signature-allocation",
+      "statement": "P07a allocates only current enumerated candidate and qualified treatment IDs, covers every mandatory signature opportunity, binds aligned word timing and an Opus budget receipt, and pauses on Opus outage.",
+      "source": "W298 schematic: P07a base/signature allocation; shared contract index: StoryboardAllocationV1 and BeatAllocationV1.",
+      "enforcement": [
+        {"kind": "validator", "file": "build/tools/p07_base_allocation.mjs", "symbol": "export async function allocateBaseAndSignature"},
+        {"kind": "validator", "file": "build/tools/p07_base_allocation.mjs", "symbol": "export function validateStoryboardAllocation"},
+        {"kind": "test", "file": "build/tools/test_p07_base_allocation.mjs", "symbol": "mandatory signature coverage"}
+      ],
+      "status": "enforced"
+    },
+    {
       "id": "token-lean-opus",
       "statement": "token-lean Opus, in development and in video production (user, 2026-09-27: \"this needs to be a hard rule going forward from here on out and anytime we work on this project\" / \"not just as we work on this project when we are producing actual videos as well\"). Every Claude/Opus call the engine makes goes through `build/tools/lib/claude_local_client.mjs`, which launches the bundled `claude.exe` directly (no shell) with `CLAUDE_LEAN_ARGS`: no tools, `--strict-mcp-config`, empty `--setting-sources`, and a one-line `--system-prompt`. That cuts the default ~48k-token CLI context per call to ~2.6k and keeps prompt caching effective. Never add another Claude CLI launcher, never drop a lean flag, never use `--bare` (it disables subscription login); `test_architecture_regressions.mjs` enforces this. Build prompts with the stable instructions first and the per-episode data last, so repeat and repair calls reuse the cached prefix. Reuse an existing current artifact and repair only the failing parts rather than re-authoring the whole. The spend log records real input, including prompt-cache writes and reads. The director session follows the same spirit: delegate bulk work to Luna lanes and use Opus only for decisions and integration.",
       "source": "AGENTS.md: HARD RULE: token-lean Opus, in development and in video production (user, 2026-09-27: \"this needs to be a hard rule going forward from here on out and anytime we work on this project\" / \"not just as we work on this project when we are producing actual videos as well\"). Every Claude/Opus call the engine makes goes through `build/tools/lib/claude_local_client.mjs`, which launches the bundled `claude.exe` directly (no shell) with `CLAUDE_LEAN_ARGS`: no tools, `--strict-mcp-config`, empty `--setting-sources`, and a one-line `--system-prompt`. That cuts the default ~48k-token CLI context per call to ~2.6k and keeps prompt caching effective. Never add another Claude CLI launcher, never drop a lean flag, never use `--bare` (it disables subscription login); `test_architecture_regressions.mjs` enforces this. Build prompts with the stable instructions first and the per-episode data last, so repeat and repair calls reuse the cached prefix. Reuse an existing current artifact and repair only the failing parts rather than re-authoring the whole. The spend log records real input, including prompt-cache writes and reads. The director session follows the same spirit: delegate bulk work to Luna lanes and use Opus only for decisions and integration.",

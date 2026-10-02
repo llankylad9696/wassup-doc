@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StoryboardAllocationV1.schema.json",
+  "title": "StoryboardAllocationV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "allocationId", "beats", "opusDecisionReceipt"],
+  "properties": {
+    "schemaVersion": {"const": "StoryboardAllocationV1"},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "allocationId": {"type": "string", "minLength": 1},
+    "beats": {"type": "array", "minItems": 1, "items": {"$ref": "BeatAllocationV1.schema.json"}},
+    "opusDecisionReceipt": {"$ref": "BeatAllocationV1.schema.json#/$defs/receipt"}
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "BeatAllocationV1.schema.json",
+  "title": "BeatAllocationV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["beatId", "wordStartMs", "wordEndMs", "candidateId", "treatmentId", "opportunityIds", "rationale", "fallbackChain", "parameterOptions", "opusDecisionReceipt"],
+  "properties": {
+    "beatId": {"type": "string", "minLength": 1},
+    "wordStartMs": {"type": "integer", "minimum": 0},
+    "wordEndMs": {"type": "integer", "minimum": 1},
+    "candidateId": {"type": "string", "minLength": 1},
+    "treatmentId": {"type": "string", "minLength": 1},
+    "opportunityIds": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "rationale": {"type": "string", "minLength": 1},
+    "fallbackChain": {"type": "array", "items": {"$ref": "#/$defs/fallback"}},
+    "parameterOptions": {"type": "array", "items": {"$ref": "#/$defs/parameterOption"}},
+    "opusDecisionReceipt": {"$ref": "#/$defs/receipt"}
+  },
+  "$defs": {
+    "fallback": {"type": "object", "additionalProperties": false, "required": ["candidateId", "treatmentId"], "properties": {"candidateId": {"type": "string", "minLength": 1}, "treatmentId": {"type": "string", "minLength": 1}}},
+    "parameterOption": {"type": "object", "additionalProperties": false, "required": ["name", "value"], "properties": {"name": {"type": "string", "minLength": 1}, "value": {}}},
+    "receipt": {"type": "object", "additionalProperties": false, "required": ["provider", "model", "requestId", "budgetReservationId", "decisionHash"], "properties": {"provider": {"const": "claude-local"}, "model": {"const": "claude-opus-5-5"}, "requestId": {"type": "string", "minLength": 1}, "budgetReservationId": {"type": "string", "minLength": 1}, "decisionHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}}
+  }
+}

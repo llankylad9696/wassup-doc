@@ -797,6 +797,9 @@ export const GATE_FILES_AUTO = [
   "build/tools/qualify_gemini_live.mjs",
   "build/tools/qualify_gemini_flash_temporal.mjs",
   "build/tools/lib/llm_client.mjs",
+  // P07a makes the production editorial allocation over bounded, current inventory options.
+  "build/tools/p07_base_allocation.mjs",
+  "build/tools/test_p07_base_allocation.mjs",
   "build/tools/lib/llm_rate_tracker.mjs",
   "build/tools/lib/review_provider_pool.mjs",
   // Shared lower-boundary S15 dispatch validation is trust-bearing: it re-reads
