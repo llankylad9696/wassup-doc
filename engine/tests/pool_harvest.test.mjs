@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
@@ -19,6 +20,7 @@ import {qualityGapRecoveryEligibility} from "../../build/tools/lib/autopilot_sup
 import {writeJson} from "../../build/tools/lib/files.mjs";
 import {validateCandidatesInput} from "../stages/S12/candidates/candidates_contract.mjs";
 import {providerQueryJobs} from "../../build/tools/lib/sourcing_policy.mjs";
+import {loadDomainProviderQueryPlan} from "../../build/tools/lib/sourcing_query_planner.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const HEX = character => character.repeat(64);
@@ -67,7 +69,7 @@ function makePlan({slotCount = 2, providers = [providerA, providerB]} = {}) {
   }];
   const plan = {
     schemaVersion: 3,
-    episode: "EP900",
+    episode: `EP${100 + (Date.now() % 900)}`,
     flowId: FLOW_IDS.POOL_FIRST,
     items,
     coverageEntities,
@@ -128,6 +130,132 @@ function harvestArgs(plan, providers, overrides = {}) {
     ...overrides,
   };
 }
+
+function largeStartupPlan() {
+  const slotCount = 369;
+  const entityCount = 95;
+  const items = Array.from({length: slotCount}, (_, index) => ({
+    name: `profile-slot-${String(index + 1).padStart(3, "0")}`,
+    beatId: `profile-beat-${String(index + 1).padStart(3, "0")}`,
+    scriptBeatId: `profile-beat-${String(index + 1).padStart(3, "0")}`,
+    allocationId: `profile-allocation-${String(index + 1).padStart(3, "0")}`,
+    tier: "open-media-api",
+    visualRole: "evidence",
+    evidenceBearing: true,
+    mediaType: "image",
+    visualIntent: `Historic survey crew records archive evidence at station ${index + 1}`,
+    narrativeContext: "The documentary follows a survey crew documenting an archival site.",
+    searchPasses: [
+      {pass: 1, role: "literal-subject", queries: [`Historic survey station record ${index + 1}`]},
+      {pass: 2, role: "visible-action", queries: [`Survey crew documenting archival station ${index + 1}`]},
+    ],
+  }));
+  const coverageEntities = Array.from({length: entityCount}, (_, index) => {
+    const start = Math.floor(index * slotCount / entityCount);
+    const end = Math.floor((index + 1) * slotCount / entityCount);
+    const linked = items.slice(start, end);
+    return {
+      entityId: `profile-entity-${String(index + 1).padStart(3, "0")}`,
+      type: "place",
+      normalizedLabel: `Historic survey entity ${index + 1}`,
+      priority: index + 1,
+      evidenceClass: "verified-source",
+      sourceIds: [`source-${index + 1}`],
+      claimIds: [`claim-${index + 1}`],
+      allocationIds: linked.map(item => item.allocationId),
+      beatIds: linked.map(item => item.beatId),
+    };
+  });
+  const plan = {
+    schemaVersion: 3,
+    episode: "EP900",
+    flowId: FLOW_IDS.POOL_FIRST,
+    items,
+    coverageEntities,
+    flowIdentitySha256: HEX("3"),
+    sourceLedgerSha256: HEX("4"),
+    coverageEntitiesSha256: hashCanonical(coverageEntities),
+    coverageProjectionVersion: 1,
+  };
+  const sourcePlan = structuredClone(plan);
+  for (const key of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete sourcePlan[key];
+  sourcePlan.flowId = FLOW_IDS.POOL_FIRST;
+  plan.sourcePlanSha256 = hashCanonical(sourcePlan);
+  return plan;
+}
+
+test("large S12 plan and checkpoint dispatch their first search within one minute", async () => {
+  const plan = largeStartupPlan();
+  const providers = ["wikimedia", "commons-agency", "internet-archive", "nara", "europeana"]
+    .map(id => ({id, capabilities: ["image", "video"]}));
+  const completedJobs = Object.fromEntries(Array.from({length: 5000}, (_, index) => [
+    `stale-checkpoint-request-${String(index).padStart(5, "0")}`,
+    {status: "complete", adapterFingerprint: HEX("5"), candidates: []},
+  ]));
+  const priorCheckpoint = {
+    schemaVersion: 1,
+    kind: "pool-harvest-checkpoint.v1",
+    status: "interrupted-not-usable",
+    inputIdentitySha256: HEX("6"),
+    completedJobs,
+    deferredJobs: {},
+    failedJobs: {},
+    sealedSlices: {},
+    deliveredSlices: {},
+    stoppedAllocations: {},
+    earlyStoppedJobs: {},
+    providerCircuitBreakers: {},
+    updatedAt: new Date().toISOString(),
+  };
+  priorCheckpoint.checkpointSha256 = hashCanonical(priorCheckpoint);
+  let firstDispatchMs = null;
+  let plannedQueryJobs = 0;
+  const started = performance.now();
+  await harvestPoolFirst({
+    plan,
+    providersFor: () => providers,
+    queryJobsForSlot: (provider, slot, pass) => {
+      const jobs = providerQueryJobs(provider, slot, [pass]);
+      plannedQueryJobs += jobs.length;
+      return jobs;
+    },
+    search: () => {
+      firstDispatchMs = performance.now() - started;
+      return new Promise(() => {});
+    },
+    hashCandidateContent: async () => HEX("7"),
+    priorCheckpoint,
+    maxResults: 20,
+    concurrency: 1,
+    producerAgent: "fixture",
+    producerRunId: "fixture-startup-profile",
+    timeBudget: {runDeadlineMs: 500, defaultMsPerPlannedJob: 1},
+  });
+  assert.ok(firstDispatchMs !== null, "the synthetic plan reached its first provider search");
+  assert.ok(plannedQueryJobs >= 5_000, `synthetic plan built only ${plannedQueryJobs} query jobs`);
+  assert.ok(firstDispatchMs < 60_000, `first provider search took ${(firstDispatchMs / 1000).toFixed(2)} seconds`);
+});
+
+test("domain provider query plan cache reloads after its source files change", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "domain-query-plan-"));
+  const configFile = path.join(root, "build", "config", "domain_strategies.json");
+  const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+  fs.mkdirSync(path.dirname(configFile), {recursive: true});
+  fs.mkdirSync(path.dirname(profileFile), {recursive: true});
+  const writeConfig = scope => fs.writeFileSync(configFile, JSON.stringify({
+    defaultStrategy: "test",
+    strategies: {test: {sourcing: {providerQueryPlan: {historyAgencyQueryScopes: {wikimedia: scope}}}}},
+  }));
+  try {
+    fs.writeFileSync(profileFile, JSON.stringify({domain_strategy: "test"}));
+    writeConfig("first scope");
+    assert.deepEqual(loadDomainProviderQueryPlan(root).historyAgencyQueryScopes, {wikimedia: "first scope"});
+    writeConfig("replacement scope");
+    assert.deepEqual(loadDomainProviderQueryPlan(root).historyAgencyQueryScopes, {wikimedia: "replacement scope"});
+  } finally {
+    fs.rmSync(root, {recursive: true, force: true});
+  }
+});
 
 function legacyFixture() {
   return {

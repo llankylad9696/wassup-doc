@@ -1643,7 +1643,7 @@ async function buildPoolCandidates() {
     poolStreamManifestFile = path.join(streamDirectory, "stream.json");
     if (!poolStreamManifestLoaded) {
       poolStreamManifestLoaded = true;
-      const priorManifest = readJson(poolStreamManifestFile);
+      const priorManifest = fs.existsSync(poolStreamManifestFile) ? readJson(poolStreamManifestFile) : null;
       const sameInputs = priorManifest?.kind === "pool-slice-stream.v1" && priorManifest.episode === plan.episode &&
         priorManifest.flowIdentitySha256 === plan.flowIdentitySha256 && priorManifest.sourcePlanSha256 === plan.sourcePlanSha256 &&
         priorManifest.coverageEntitiesSha256 === plan.coverageEntitiesSha256 && priorManifest.inputIdentitySha256 === poolStreamIdentity;

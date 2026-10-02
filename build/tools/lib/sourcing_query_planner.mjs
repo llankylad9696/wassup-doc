@@ -180,14 +180,32 @@ export function formatProviderNativeQuery(providerId, query, item = {}) {
   return {providerId, query:q, endpoint, params:Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined)), era: firstYear ? {from:firstYear,to:firstYear + (era[0].endsWith("s") ? 9 : 0)} : null, mediaType:item.mediaType || null, licenceFilter:"provider-native only when documented; final rights gate remains authoritative"};
 }
 
-export function loadDomainProviderQueryPlan(root=process.cwd()) {
+let domainProviderQueryPlanCache = null;
+function fileSignature(file) {
   try {
-    const config=JSON.parse(fs.readFileSync(path.join(root,"build/config/domain_strategies.json"),"utf8"));
-    const profile=JSON.parse(fs.readFileSync(path.join(root,"build/intelligence/channel_profile.json"),"utf8"));
+    const stat = fs.statSync(file);
+    return `${stat.dev}|${stat.ino}|${stat.size}|${stat.mtimeMs}|${stat.ctimeMs}`;
+  } catch (error) {
+    return `missing:${error?.code || "unknown"}`;
+  }
+}
+
+export function loadDomainProviderQueryPlan(root=process.cwd()) {
+  const absoluteRoot = path.resolve(root);
+  const configFile = path.join(absoluteRoot,"build/config/domain_strategies.json");
+  const profileFile = path.join(absoluteRoot,"build/intelligence/channel_profile.json");
+  const signature = `${fileSignature(configFile)}\n${fileSignature(profileFile)}`;
+  if (domainProviderQueryPlanCache?.root === absoluteRoot && domainProviderQueryPlanCache.signature === signature) return domainProviderQueryPlanCache.value;
+  let value = {};
+  try {
+    const config=JSON.parse(fs.readFileSync(configFile,"utf8"));
+    const profile=JSON.parse(fs.readFileSync(profileFile,"utf8"));
     const requested=String(profile.domain_strategy||profile.niche_id||config.defaultStrategy||"generic").trim().toLowerCase();
     const strategy=config.strategies?.[config.aliases?.[requested]||requested];
-    return strategy?.sourcing?.providerQueryPlan||{};
-  } catch { return {}; }
+    value = strategy?.sourcing?.providerQueryPlan||{};
+  } catch {}
+  domainProviderQueryPlanCache = {root: absoluteRoot, signature, value};
+  return value;
 }
 
 function terms(value, {noise = ARCHIVE_NOISE, limit = 8} = {}) {
