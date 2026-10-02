@@ -382,3 +382,96 @@ W294-READY-TO-SHIP: yes
      `videos/EP###/build/transcript/narration_alignment.v1.json`.
    - No AssemblyAI call, retranscription, provider route, Astra/Sol route, `xhigh`, or `max` setting may be added.
    - Luna may report `W294-READY-TO-SHIP: yes` only after the direct tests, the director’s ffprobe/S05 retained-artifact suite, the real-consumer alignment-gate suite, and the map/validator registration checks all pass.
+
+
+## Amendment 1
+
+1. **Decision: resume implementation; this amendment supersedes the contradictory consumer inventory and validator-registration instructions.** Luna’s findings are correct:
+   - `build/tools/lib/sfx_autlace.mjs` is **not** the filename; modify **`build/tools/lib/sfx_autoplace.mjs`**. Its `readTranscript()`, `wordRows()`, `intervalsFor()`, and `autoPlaceSfx()` currently consume raw transcript timing.
+   - `build/tools/author_sfx_autoplace.mjs`, `authorSfxAutoplace()`, supplies that timing through `transcriptFrom()`.
+   - `build/tools/lib/recovery_resolver.mjs`, `validateDeclared()`, dispatches `validators[stage.recoveryValidator]`; an S05 `validators` array would not register anything.
+   - Keep the existing schema, retained chapter producer, and other consumer migrations except where explicitly amended below. Do not claim tests have run.
+
+2. **Decision: provide one synchronous retained-artifact loader for production consumers and recovery validation.** In `build/tools/lib/narration_alignment.mjs`, add:
+   ```js
+   export function loadNarrationTimingSource({
+     root = process.cwd(),
+     episodeId
+   }) -> { alignment: object, expectedAudioHash: string };
+   ```
+   Implement it as follows:
+   - Require `episodeId` in `EP###` form.
+   - Read `build/intake/current_input_binding.json` beneath `root`; validate it with `validateCurrentInputBinding()` from `episode_intake.mjs`, and require `binding.episode === episodeId`.
+   - Resolve `binding.audio.path` beneath `root`, reject repository escape, freshly SHA-256 hash the audio bytes, and require equality with `binding.audio.sha256`. These fields are evidenced by `intakeStartupValidator()` in `recovery_resolver.mjs`.
+   - Read only the fixed alignment artifact `videos/${episodeId}/build/transcript/narration_alignment.v1.json`; call `assertNarrationTimingSource(alignment, expectedAudioHash)`.
+   - Read the bytes of `videos/${episodeId}/build/transcript/audio.json` for provenance verification. Require the exact `provenance.sourceArtifactPath` and matching `sha256:`-prefixed `sourceArtifactHash`.
+   - Recompute authored chapters with `produceNarrationChapters()`, passing absolute `scriptPath` and `beatsPath` beneath `root` and the retained transcript. Require exact canonical equality with `alignment.chapters`.
+   - Recompute `buildNarrationAlignmentInputFingerprint()` using `episodeId`, the fresh audio hash, fresh transcript hash, recomputed chapters, and `alignment.provenance.engineCommit`. Compare against `provenance.inputFingerprint`, represented as `sha256:${fingerprint}`. The producer commit is provenance; a subsequent checkout commit alone does not invalidate retention.
+   - Throw errors with `.code = "MISSING_FIELD"` for absent required files/fields and `.code = "SCHEMA_MISMATCH"` for malformed JSON, invalid records, contradictory bindings, or stale hashes/chapters.
+   - Do not probe audio, write artifacts, adapt raw words into a replacement timing source, or call providers here. Reading raw words to verify authored chapter bindings is permitted; using them for downstream cue timing is not.
+
+3. **Decision: migrate the SFX timing library without a raw-transcript compatibility fallback.** In `build/tools/lib/sfx_autoplace.mjs`:
+   - Replace the `autoPlaceSfx()` parameters `transcript` and `narration` with required `alignment` and `expectedAudioHash`. Keep its exported aliases `buildSfxCuePlan`, `autoplaceSfx`, and `placeSfxCues` pointing to the migrated function.
+   - Call `assertNarrationTimingSource(alignment, expectedAudioHash)` before any timing calculation, including before the existing disabled-SFX early return. Missing alignment or expected hash must fail; an empty palette is not a gate bypass.
+   - Delete `readTranscript()`. Replace `wordRows()` with projection from validated `alignment.words` only:
+     ```js
+     { start: word.startMs / 1000, end: word.endMs / 1000, text: word.text }
+     ```
+     Preserve validated source order. Do not sort invalid timing into validity, concatenate segment words, accept timing aliases, or silently return empty intervals.
+   - Change the public helper to:
+     ```js
+     export function shiftFromNarration(
+       atSec,
+       alignment,
+       { expectedAudioHash, ...policyOptions } = {}
+     )
+     ```
+     It must assert the timing source before constructing intervals. Move the existing interval-based shifting algorithm into a private `shiftFromIntervals()` helper; `autoPlaceSfx()` may use that helper after its single entry validation. Externally supplied interval objects must no longer bypass validation.
+   - Reject supplied legacy `transcript` or `narration` options with `SCHEMA_MISMATCH`; update all repository callers and tests rather than silently ignoring those options.
+   - Preserve locked beat/reveal/SOT composition timing and the existing `durationOf()` composition-duration calculation. Alignment is the sole **narration** timing source, not a replacement for final visual or SOT timing. Convert narration milliseconds to seconds exactly once; no inferred offsets or rescaling.
+
+4. **Decision: the production SFX author loads alignment itself and cannot accept timing overrides.** In `build/tools/author_sfx_autoplace.mjs`:
+   - Delete `transcriptFrom()` and remove the `transcript` argument from `authorSfxAutoplace()`.
+   - Immediately after resolving and validating `resolvedEpisode`, call:
+     ```js
+     const { alignment, expectedAudioHash } =
+       loadNarrationTimingSource({ root, episodeId: resolvedEpisode });
+     ```
+   - Pass those exact values to `autoPlaceSfx()`. Place them **after** `...options` so options cannot replace them. Reject `options.alignment`, `options.expectedAudioHash`, `options.transcript`, and `options.narration` with `SCHEMA_MISMATCH`.
+   - Reject an explicitly supplied legacy top-level `transcript` argument with `SCHEMA_MISMATCH`. Remove CLI forwarding of `--transcript`; explicitly reject that flag with a message naming the fixed alignment path. Do not introduce an arbitrary `--alignment` path.
+   - Do not read `input.transcriptFile` or `input.transcript` for timing; their presence in an older render-input document need not invalidate that document.
+   - Missing or invalid alignment must throw before the output directory/temp file is created; an existing plan must remain unchanged.
+   - Leave materialization, library selection, provider acquisition policy, and plan schema versions unchanged.
+
+5. **Decision: register the S05 validator in the actual recovery dispatch, not an invented map dispatcher.**
+   - In the S05 stage object in `production/EXECUTION_MAP.json`, preserve existing evidence and append:
+     ```json
+     "videos/EP###/build/transcript/narration_alignment.v1.json"
+     ```
+     Set:
+     ```json
+     "recoveryValidator": "narration-alignment-v1"
+     ```
+   - Withdraw the requirement to add this ID to `S05.validators`; remove that entry if introduced by W294. Preserve unrelated validator declarations.
+   - In `build/tools/lib/recovery_resolver.mjs`, add:
+     ```js
+     export function narrationAlignmentRecoveryValidator(root, episode, evidence)
+     ```
+     Require `evidence` to include both fixed episode-relative transcript and alignment paths. Call `loadNarrationTimingSource({ root, episodeId: episode })`; return `{ ok: true, reason }` on success and `{ ok: false, code, reason }` on failure. Include the typed code in the failure reason.
+   - Register this function under `"narration-alignment-v1"` in the existing frozen `validators` object. `validateDeclared()` remains the dispatcher; no second registry or generic `validators`-array dispatcher is required.
+   - Do not enable `recoveryAuthoritativeCheckpoint`, change recovery safety flags, or treat artifact presence as producer completion. Existing `resolveRecovery()` semantics must continue to classify a completed stage with failed validation as `COMPLETED_STALE`.
+   - Preserve the pre-write validation in `retainS05NarrationAlignment()` in `build/tools/transcribe_aai.mjs`. That is producer validation, not registry dispatch. Recovery validation must never rerun transcription or repair artifacts.
+
+6. **Decision: expand the migration inventory and use the same production binding checks throughout.**
+   - Required production entry points are now `validateScriptPackage()` in `build/tools/validate_script_package.mjs`, `validateSfxPlan()` in `build/tools/validate_sfx_plan.mjs`, and `authorSfxAutoplace()` in `build/tools/author_sfx_autoplace.mjs`.
+   - All three load through `loadNarrationTimingSource()`. Retain the migration of `evaluateScriptStandards()` in `build/tools/lib/channel_standards.mjs` to validated alignment.
+   - `autoPlaceSfx()` and public `shiftFromNarration()` independently enforce their explicit alignment/hash contracts.
+   - Withdraw the assertion that two validators constitute a complete inventory. Classify additional raw-transcript readers as retention/provenance-only or migrate their narration timing before acceptance. No silent fallback is permitted.
+
+7. **Decision: acceptance must prove both newly identified paths work and fail closed.**
+   - Extend `build/tools/test_alignment_gate.mjs` to exercise real `authorSfxAutoplace()` output and the migrated library/public helper, alongside the two previously required validators.
+   - Cover valid alignment; missing alignment/hash binding; malformed records; wrong audio hash; changed transcript bytes; changed authored chapters; legacy raw-transcript arguments; forbidden options overrides; raw `audio.json` without alignment; and disabled SFX with invalid alignment.
+   - Include millisecond-to-second cue-shift assertions and verify failed authoring leaves an existing output file byte-identical.
+   - Extend `build/tools/test_s05_retained_artifact_validation.mjs` to invoke `resolveRecovery()` with the actual S05 map entry and fixture journal completion: valid bound evidence passes; missing, corrupt, stale, or audio-mismatched alignment produces `COMPLETED_STALE`. Also prove valid artifacts without producer completion are not automatically accepted.
+   - Add syntax checks for both SFX files and `recovery_resolver.mjs`; run affected direct SFX regression tests with alignment fixtures. Keep ffprobe/child-process integration suites with the director.
+   - These checks address the concrete risks: divergent cue timing, thousand-fold unit errors, disabled-path/option bypasses, and a declared but undispatched validator. Report `W294-READY-TO-SHIP: yes` only after all original and amended acceptance checks pass; otherwise report `W294-READY-TO-SHIP: no`.
