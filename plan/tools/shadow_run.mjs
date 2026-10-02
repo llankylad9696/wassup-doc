@@ -1410,13 +1410,26 @@ export async function shadowRun({ channel, fromStage, sourceRoot = channelSource
 
 const direct = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 if (direct) {
-  const [, , channel, fromStage] = process.argv;
-  if (!channel || !fromStage) {
-    console.error("usage: node plan/tools/shadow_run.mjs <channel> <fromStage>");
-    process.exitCode = 2;
+  if (process.argv[2] === "--channel") {
+    const {parseShadowRunArgs, shadowStageRun} = await import("./shadow_stage_run.mjs");
+    try {
+      const result = await shadowStageRun(parseShadowRunArgs(process.argv.slice(2)));
+      if (result.error) console.error(result.error);
+      console.log(`shadow-run ${result.status}`);
+      if (result.status !== "passed") process.exitCode = 1;
+    } catch (error) {
+      console.error(error.message);
+      process.exitCode = 2;
+    }
   } else {
-    const report = await shadowRun({ channel, fromStage });
-    console.log(JSON.stringify(report, null, 2));
-    if (report.status !== "succeeded") process.exitCode = 1;
+    const [, , channel, fromStage] = process.argv;
+    if (!channel || !fromStage) {
+      console.error("usage: node plan/tools/shadow_run.mjs <channel> <fromStage>");
+      process.exitCode = 2;
+    } else {
+      const report = await shadowRun({ channel, fromStage });
+      console.log(JSON.stringify(report, null, 2));
+      if (report.status !== "succeeded") process.exitCode = 1;
+    }
   }
 }
