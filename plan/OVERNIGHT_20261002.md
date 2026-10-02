@@ -17,3 +17,7 @@ Budgets:
 - Agent.Space: no parallel Astra sessions; at most one Astra call at a time.
 - Never touch the channel repo or EP001 tonight.
 Report: append progress to this file; give a morning summary.
+
+## Progress
+- 22:20 W307 master schematics done (33 orders + INDEX + WAVES). Wave runner (plan/tools/wave_run.sh) started.
+- 22:40 Wave 0: W272 merged (bd076bb) after fixing lane_build (reports kept out of code commits). Wave 1 started: W273 W276 W293 W294.
