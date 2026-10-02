@@ -115,3 +115,5 @@ when its key has budget; 429 still triggers cooldown and is logged as a schedule
 6. Search grounding (1.5K RPD/key): probe claim verification for the script-evidence stage (observer only).
 7. Embeddings (100 RPM, 1K RPD): candidate dedupe/similarity.
 Each becomes a registered capability with its probe evidence; downstream use is wired by the owning stage lanes.
+- Baseline evidence: plan/orders/W271/BASELINE_FINDINGS.md and baseline_summary.json.
+- From the W271 baseline: semantic-frame-review truncates at maxTokens 1500 (callout/chart/diagram) and gemma-4-31b-it returned 500/503 on keys 6/14/16. The scheduler must size maxTokens per task and retry 5xx on another key, then the next model tier, before BLOCKED.

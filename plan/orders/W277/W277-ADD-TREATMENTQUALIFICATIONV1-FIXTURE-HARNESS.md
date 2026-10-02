@@ -28,3 +28,4 @@ Title: Add TreatmentQualificationV1 fixture harness
 - Suites that spawn child processes fail with spawn EPERM in the lane sandbox: list them under integration-time suites; the director runs them.
 - Lanes have no provider keys: build live-probe tools that the director runs at integration (print key labels only, never values).
 - Keep changes scoped to this order; other lanes run in parallel on the same base.
+- Baseline evidence: plan/orders/W271/BASELINE_FINDINGS.md and baseline_summary.json.
