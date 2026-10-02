@@ -1,0 +1,7 @@
+[0] build/tools/test_common_error.mjs :: CommonErrorV1 tests passed
+[0] build/tools/test_run_config.mjs :: RunConfigV1 tests passed
+[0] build/tools/test_schema_check.mjs ::   ok   every schema keyword in build/schemas/ is checkable  SCHEMA VALIDATOR TEST PASS: unimplemented keywords are refused rather than ignored, and the render plan contract is enforced from the schema file instead of a second copy in JavaScript.
+[0] build/tools/test_work_unit_key.mjs :: Work-unit key tests passed
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: 565 gate files, 29 provider contracts, 26 adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the sonnet-low production model ceiling verified.
+[0] build/tools/test_execution_blueprint.mjs :: test_expectation_provenance: resolved visual/media/domain policy, package argv, lock scope, and S08-S30 fixture coverage passed EXECUTION BLUEPRINT TEST PASS: 10 supervised phases covering 30 ordered steps, idle cursor schema and fixture episode/map hash, episode-neutral entry files, acquisition bud
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (122 rules; 15 AGENTS HARD RULE declarations; all config files tiered)

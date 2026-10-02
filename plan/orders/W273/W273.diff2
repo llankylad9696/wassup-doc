@@ -1,0 +1,626 @@
+diff --git a/build/schemas/ArtifactManifestV1.schema.json b/build/schemas/ArtifactManifestV1.schema.json
+new file mode 100644
+index 0000000..888f76c
+--- /dev/null
++++ b/build/schemas/ArtifactManifestV1.schema.json
+@@ -0,0 +1,45 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "build/schemas/ArtifactManifestV1.schema.json",
++  "title": "ArtifactManifestV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "schemaVersion",
++    "artifactId",
++    "contentHash",
++    "byteLength",
++    "mediaType",
++    "artifactKind",
++    "runId",
++    "producerStageId",
++    "producerVersion",
++    "payloadSchema",
++    "sourceHashes"
++  ],
++  "properties": {
++    "schemaVersion": { "const": "ArtifactManifestV1" },
++    "artifactId": { "type": "string", "pattern": "^artifact-v1-[0-9a-f]{64}$" },
++    "contentHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
++    "byteLength": { "type": "integer", "minimum": 0 },
++    "mediaType": { "type": "string", "pattern": "^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$" },
++    "artifactKind": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{1,63}$" },
++    "runId": { "type": "string", "pattern": "^run-v1-[0-9a-f]{64}$" },
++    "producerStageId": { "type": "string", "minLength": 1 },
++    "producerVersion": { "type": "string", "minLength": 1 },
++    "payloadSchema": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["name", "version"],
++      "properties": {
++        "name": { "type": "string", "minLength": 1 },
++        "version": { "type": "string", "pattern": "^V[0-9]+$" }
++      }
++    },
++    "sourceHashes": {
++      "type": "array",
++      "uniqueItems": true,
++      "items": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
++    }
++  }
++}
+diff --git a/build/schemas/CommonErrorV1.schema.json b/build/schemas/CommonErrorV1.schema.json
+new file mode 100644
+index 0000000..b8c77df
+--- /dev/null
++++ b/build/schemas/CommonErrorV1.schema.json
+@@ -0,0 +1,70 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "build/schemas/CommonErrorV1.schema.json",
++  "title": "CommonErrorV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "schemaVersion",
++    "code",
++    "stageId",
++    "unitId",
++    "providerId",
++    "retryClass",
++    "attempt",
++    "inputHashes",
++    "recoveryAction",
++    "message"
++  ],
++  "properties": {
++    "schemaVersion": { "const": "CommonErrorV1" },
++    "code": {
++      "type": "string",
++      "enum": [
++        "SCHEMA_MISMATCH",
++        "MISSING_FIELD",
++        "AUTH_UNAVAILABLE",
++        "RATE_LIMIT",
++        "TRANSPORT_FAILURE",
++        "PROVIDER_SHAPE_ERROR",
++        "UNKNOWN_RIGHTS",
++        "TECHNICAL_REJECT",
++        "RELEVANCE_REJECT",
++        "NO_COVERAGE",
++        "CAPABILITY_UNAVAILABLE",
++        "QUOTA_EXHAUSTED",
++        "RENDER_FAILURE",
++        "QA_FAILURE",
++        "STALE_CHECKPOINT"
++      ]
++    },
++    "stageId": { "type": "string", "minLength": 1 },
++    "unitId": { "type": "string", "minLength": 1 },
++    "providerId": { "type": ["string", "null"], "minLength": 1 },
++    "retryClass": { "type": "string", "enum": ["NONE", "BACKOFF", "DEFERRED", "REPAIR", "TERMINAL"] },
++    "attempt": { "type": "integer", "minimum": 1 },
++    "inputHashes": {
++      "type": "object",
++      "patternProperties": {
++        "^[A-Za-z0-9][A-Za-z0-9._/-]*$": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
++      },
++      "additionalProperties": false
++    },
++    "recoveryAction": {
++      "type": "string",
++      "enum": [
++        "NONE",
++        "RETRY",
++        "BACKOFF",
++        "DEFER",
++        "REPAIR_INPUT",
++        "REQUALIFY_PROVIDER",
++        "QUARANTINE_UNIT",
++        "REJECT_UNIT",
++        "BLOCK_RUN",
++        "REOPEN_CHECKPOINT"
++      ]
++    },
++    "message": { "type": "string", "minLength": 1 }
++  }
++}
+diff --git a/build/schemas/RunConfigV1.schema.json b/build/schemas/RunConfigV1.schema.json
+new file mode 100644
+index 0000000..2f38d90
+--- /dev/null
++++ b/build/schemas/RunConfigV1.schema.json
+@@ -0,0 +1,47 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "build/schemas/RunConfigV1.schema.json",
++  "title": "RunConfigV1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "schemaVersion",
++    "runId",
++    "episodeId",
++    "channelId",
++    "engineCommit",
++    "profileHash",
++    "policyHash",
++    "capabilitySnapshotHash",
++    "deliveryProfileHash",
++    "providerContractHashes",
++    "inputHashes",
++    "reasoningEffort"
++  ],
++  "properties": {
++    "schemaVersion": { "const": "RunConfigV1" },
++    "runId": { "type": "string", "pattern": "^run-v1-[0-9a-f]{64}$" },
++    "episodeId": { "type": "string", "minLength": 1 },
++    "channelId": { "type": "string", "minLength": 1 },
++    "engineCommit": { "type": "string", "minLength": 1 },
++    "profileHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
++    "policyHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
++    "capabilitySnapshotHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
++    "deliveryProfileHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
++    "providerContractHashes": {
++      "type": "object",
++      "patternProperties": {
++        "^[a-z0-9][a-z0-9._-]*$": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
++      },
++      "additionalProperties": false
++    },
++    "inputHashes": {
++      "type": "object",
++      "patternProperties": {
++        "^[A-Za-z0-9][A-Za-z0-9._/-]*$": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
++      },
++      "additionalProperties": false
++    },
++    "reasoningEffort": { "type": "string", "enum": ["medium", "high"] }
++  }
++}
+diff --git a/build/tools/lib/artifact_manifest.mjs b/build/tools/lib/artifact_manifest.mjs
+new file mode 100644
+index 0000000..cc34b14
+--- /dev/null
++++ b/build/tools/lib/artifact_manifest.mjs
+@@ -0,0 +1,41 @@
++import fs from "node:fs";
++import {validate as validateSchema} from "./schema_check.mjs";
++import {sha256Hex} from "./stage_input_fingerprint.mjs";
++
++const ARTIFACT_MANIFEST_SCHEMA = JSON.parse(fs.readFileSync(new URL("../../schemas/ArtifactManifestV1.schema.json", import.meta.url), "utf8"));
++
++/** Build a content-addressed manifest for exact artifact bytes. */
++export function createArtifactManifest(input) {
++  if (!input || typeof input !== "object" || Array.isArray(input))
++    throw new TypeError("ArtifactManifestV1 input must be an object");
++  if (!(input.bytes instanceof Uint8Array))
++    throw new TypeError("ArtifactManifestV1 bytes must be a Uint8Array");
++  if (!Array.isArray(input.sourceHashes))
++    throw new TypeError("ArtifactManifestV1 sourceHashes must be an array");
++
++  const contentHash = sha256Hex(input.bytes);
++  const value = {
++    schemaVersion: "ArtifactManifestV1",
++    artifactId: `artifact-v1-${contentHash.slice("sha256:".length)}`,
++    contentHash,
++    byteLength: input.bytes.byteLength,
++    mediaType: input.mediaType,
++    artifactKind: input.artifactKind,
++    runId: input.runId,
++    producerStageId: input.producerStageId,
++    producerVersion: input.producerVersion,
++    payloadSchema: input.payloadSchema,
++    sourceHashes: [...new Set(input.sourceHashes)].sort(),
++  };
++  const result = validateArtifactManifest(value);
++  if (!result.ok) throw new TypeError(`ArtifactManifestV1 failed schema validation: ${result.errors.join("; ")}`);
++  return value;
++}
++
++/** Validate manifest structure and enforce the contentHash-derived artifactId relationship. */
++export function validateArtifactManifest(value) {
++  const errors = validateSchema(value, ARTIFACT_MANIFEST_SCHEMA);
++  if (errors.length === 0 && value.artifactId !== `artifact-v1-${value.contentHash.slice("sha256:".length)}`)
++    errors.push("(root): artifactId must equal artifact-v1- followed by the hexadecimal portion of contentHash");
++  return errors.length ? {ok: false, errors} : {ok: true, value};
++}
+diff --git a/build/tools/lib/stage_input_fingerprint.mjs b/build/tools/lib/stage_input_fingerprint.mjs
+index 7e92447..a2a013e 100644
+--- a/build/tools/lib/stage_input_fingerprint.mjs
++++ b/build/tools/lib/stage_input_fingerprint.mjs
+@@ -6,6 +6,7 @@ import {GATE_FILES} from "./gate_integrity.mjs";
+ import {engineTreeEntries} from "./engine_tree.mjs";
+ import {RESEARCH_PLACEHOLDERS, resolveResearchPlaceholder} from "./channel_research.mjs";
+ import {jobDirectoryForEpisode, jobStructureFile} from "./job_store.mjs";
++import {validate as validateSchema} from "./schema_check.mjs";
+ 
+ const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+ const slash = value => String(value || "").replaceAll("\\", "/");
+@@ -239,3 +240,111 @@ export function committedInputChangesAfterFailure({root, inputPaths = [], record
+     return Number.isFinite(timestamp) && timestamp > failureAt;
+   }).sort((a, b) => a.localeCompare(b));
+ }
++
++let runConfigSchemaCache;
++const RUN_CONFIG_EFFORTS = new Set(["medium", "high"]);
++
++function runConfigSchema() {
++  if (!runConfigSchemaCache)
++    runConfigSchemaCache = JSON.parse(fs.readFileSync(new URL("../../schemas/RunConfigV1.schema.json", import.meta.url), "utf8"));
++  return runConfigSchemaCache;
++}
++
++function runConfigIdentity(input) {
++  if (!input || typeof input !== "object" || Array.isArray(input))
++    throw new TypeError("RunConfigV1 input must be an object");
++  if (!RUN_CONFIG_EFFORTS.has(input.reasoningEffort))
++    throw new TypeError('RunConfigV1 reasoningEffort must be "medium" or "high"');
++  return {
++    episodeId: input.episodeId,
++    channelId: input.channelId,
++    engineCommit: input.engineCommit,
++    profileHash: input.profileHash,
++    policyHash: input.policyHash,
++    capabilitySnapshotHash: input.capabilitySnapshotHash,
++    deliveryProfileHash: input.deliveryProfileHash,
++    providerContractHashes: input.providerContractHashes,
++    inputHashes: input.inputHashes,
++    reasoningEffort: input.reasoningEffort,
++  };
++}
++
++/** Serialize JSON-compatible values with stable object-key ordering. */
++export function canonicalizeForHash(value) {
++  const ancestors = new WeakSet();
++
++  const visit = current => {
++    if (current === null) return "null";
++    if (typeof current === "string" || typeof current === "boolean") return JSON.stringify(current);
++    if (typeof current === "number") {
++      if (!Number.isFinite(current)) throw new TypeError("Cannot canonicalize a non-finite number");
++      return JSON.stringify(current);
++    }
++    if (typeof current !== "object")
++      throw new TypeError(`Cannot canonicalize unsupported ${typeof current} value`);
++    if (ancestors.has(current)) throw new TypeError("Cannot canonicalize a cyclic value");
++
++    ancestors.add(current);
++    try {
++      if (Array.isArray(current)) {
++        const keys = Reflect.ownKeys(current);
++        if (keys.some(key => typeof key === "symbol" || (key !== "length" &&
++            (!/^(0|[1-9][0-9]*)$/.test(key) || !Number.isSafeInteger(Number(key)) || Number(key) >= current.length))))
++          throw new TypeError("Cannot canonicalize an array with non-index properties");
++        const values = [];
++        for (let index = 0; index < current.length; index += 1) {
++          const descriptor = Object.getOwnPropertyDescriptor(current, String(index));
++          if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value"))
++            throw new TypeError("Cannot canonicalize an array with a hole or accessor");
++          values.push(visit(descriptor.value));
++        }
++        return `[${values.join(",")}]`;
++      }
++
++      const prototype = Object.getPrototypeOf(current);
++      if (prototype !== Object.prototype && prototype !== null)
++        throw new TypeError("Cannot canonicalize a non-plain object");
++      const keys = Reflect.ownKeys(current);
++      if (keys.some(key => typeof key === "symbol"))
++        throw new TypeError("Cannot canonicalize an object with symbol keys");
++      const entries = keys.map(key => {
++        const descriptor = Object.getOwnPropertyDescriptor(current, key);
++        if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value"))
++          throw new TypeError("Cannot canonicalize a non-enumerable property or accessor");
++        return [key, descriptor.value];
++      }).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
++      return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${visit(item)}`).join(",")}}`;
++    } finally {
++      ancestors.delete(current);
++    }
++  };
++
++  return visit(value);
++}
++
++/** Return a self-describing SHA-256 digest for text or the exact bytes of a Uint8Array. */
++export function sha256Hex(value) {
++  if (typeof value !== "string" && !(value instanceof Uint8Array))
++    throw new TypeError("sha256Hex expects a string or Uint8Array");
++  return `sha256:${sha256(value)}`;
++}
++
++/** Compute a run identity from every RunConfig identity field except runId itself. */
++export function computeRunId(input) {
++  const identity = runConfigIdentity(input);
++  const digest = sha256Hex(canonicalizeForHash(identity)).slice("sha256:".length);
++  return `run-v1-${digest}`;
++}
++
++/** Create and schema-check a deterministic RunConfigV1 document. */
++export function createRunConfig(input) {
++  const identity = runConfigIdentity(input);
++  const value = {
++    schemaVersion: "RunConfigV1",
++    runId: `run-v1-${sha256Hex(canonicalizeForHash(identity)).slice("sha256:".length)}`,
++    ...identity,
++  };
++  const errors = validateSchema(value, runConfigSchema());
++  if (errors.length) throw new TypeError(`RunConfigV1 failed schema validation: ${errors.join("; ")}`);
++  return value;
++}
+diff --git a/build/tools/lib/work_unit_key.mjs b/build/tools/lib/work_unit_key.mjs
+new file mode 100644
+index 0000000..15fa127
+--- /dev/null
++++ b/build/tools/lib/work_unit_key.mjs
+@@ -0,0 +1,22 @@
++import {canonicalizeForHash, sha256Hex} from "./stage_input_fingerprint.mjs";
++
++const WORK_UNIT_KEY_PATTERN = /^work-v1-[0-9a-f]{64}$/;
++
++/** Create a retry-stable key from the full logical work-unit identity tuple. */
++export function createWorkUnitKey(input) {
++  if (!input || typeof input !== "object" || Array.isArray(input))
++    throw new TypeError("Work-unit key input must be an object");
++  const identity = {
++    runId: input.runId,
++    stageId: input.stageId,
++    unitType: input.unitType,
++    unitId: input.unitId,
++    inputHashes: input.inputHashes,
++    producerVersion: input.producerVersion,
++  };
++  return `work-v1-${sha256Hex(canonicalizeForHash(identity)).slice("sha256:".length)}`;
++}
++
++export function isWorkUnitKey(value) {
++  return typeof value === "string" && WORK_UNIT_KEY_PATTERN.test(value);
++}
+diff --git a/build/tools/test_common_error.mjs b/build/tools/test_common_error.mjs
+new file mode 100644
+index 0000000..115193e
+--- /dev/null
++++ b/build/tools/test_common_error.mjs
+@@ -0,0 +1,75 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import {validate} from "./lib/schema_check.mjs";
++
++const HASH_A = `sha256:${"a".repeat(64)}`;
++const schema = JSON.parse(fs.readFileSync(new URL("../schemas/CommonErrorV1.schema.json", import.meta.url), "utf8"));
++const mappings = {
++  SCHEMA_MISMATCH: ["REPAIR", "REPAIR_INPUT"],
++  MISSING_FIELD: ["REPAIR", "REPAIR_INPUT"],
++  AUTH_UNAVAILABLE: ["DEFERRED", "DEFER"],
++  RATE_LIMIT: ["BACKOFF", "BACKOFF"],
++  TRANSPORT_FAILURE: ["BACKOFF", "RETRY"],
++  PROVIDER_SHAPE_ERROR: ["TERMINAL", "QUARANTINE_UNIT"],
++  UNKNOWN_RIGHTS: ["TERMINAL", "REJECT_UNIT"],
++  TECHNICAL_REJECT: ["TERMINAL", "REJECT_UNIT"],
++  RELEVANCE_REJECT: ["TERMINAL", "REJECT_UNIT"],
++  NO_COVERAGE: ["TERMINAL", "BLOCK_RUN"],
++  CAPABILITY_UNAVAILABLE: ["TERMINAL", "BLOCK_RUN"],
++  QUOTA_EXHAUSTED: ["DEFERRED", "DEFER"],
++  RENDER_FAILURE: ["BACKOFF", "RETRY"],
++  QA_FAILURE: ["TERMINAL", "BLOCK_RUN"],
++  STALE_CHECKPOINT: ["REPAIR", "REOPEN_CHECKPOINT"],
++};
++const errorFor = code => ({
++  schemaVersion: "CommonErrorV1",
++  code,
++  stageId: "S12",
++  unitId: "unit-1",
++  providerId: code === "PROVIDER_SHAPE_ERROR" || code === "AUTH_UNAVAILABLE" ? "provider-a" : null,
++  retryClass: mappings[code]?.[0],
++  attempt: 1,
++  inputHashes: {"build/input.json": HASH_A},
++  recoveryAction: mappings[code]?.[1],
++  message: "Fixture failure",
++});
++const policyErrors = error => {
++  const errors = validate(error, schema);
++  const expected = mappings[error?.code];
++  if (errors.length === 0 && expected && (error.retryClass !== expected[0] || error.recoveryAction !== expected[1]))
++    errors.push(`code ${error.code} must map to ${expected[0]} / ${expected[1]}`);
++  return errors;
++};
++
++for (const code of Object.keys(mappings)) {
++  const error = errorFor(code);
++  assert.deepEqual(policyErrors(error), [], `${code} must be accepted with its approved mapping`);
++  assert.equal(error.schemaVersion, "CommonErrorV1");
++  assert.ok(error.stageId.length > 0);
++  assert.ok(error.unitId.length > 0);
++  assert.ok(error.attempt >= 1);
++  assert.ok(Object.values(error.inputHashes).every(value => /^sha256:[0-9a-f]{64}$/.test(value)));
++  assert.ok(error.message.length > 0);
++  assert.ok(error.providerId === null || error.providerId.length > 0);
++  const mismatchedRetry = {...error, retryClass: error.retryClass === "BACKOFF" ? "TERMINAL" : "BACKOFF"};
++  assert.ok(policyErrors(mismatchedRetry).length, `${code} must reject a mismatched retry mapping`);
++  const mismatched = {...error, recoveryAction: error.recoveryAction === "BLOCK_RUN" ? "REJECT_UNIT" : "BLOCK_RUN"};
++  assert.ok(policyErrors(mismatched).length, `${code} must reject a mismatched recovery mapping`);
++}
++
++for (const retryClass of ["NONE", "BACKOFF", "DEFERRED", "REPAIR", "TERMINAL"])
++  assert.deepEqual(validate({...errorFor("SCHEMA_MISMATCH"), retryClass}, schema), [], `${retryClass} is a valid enum value`);
++for (const recoveryAction of ["NONE", "RETRY", "BACKOFF", "DEFER", "REPAIR_INPUT", "REQUALIFY_PROVIDER", "QUARANTINE_UNIT", "REJECT_UNIT", "BLOCK_RUN", "REOPEN_CHECKPOINT"])
++  assert.deepEqual(validate({...errorFor("SCHEMA_MISMATCH"), recoveryAction}, schema), [], `${recoveryAction} is a valid enum value`);
++
++assert.ok(validate({...errorFor("SCHEMA_MISMATCH"), code: "UNKNOWN_FAILURE"}, schema).length);
++assert.ok(validate({...errorFor("SCHEMA_MISMATCH"), attempt: 0}, schema).length);
++assert.ok(validate({...errorFor("SCHEMA_MISMATCH"), inputHashes: {bad: "not-a-hash"}}, schema).length);
++for (const field of ["providerId", "retryClass", "attempt", "inputHashes", "recoveryAction", "message"]) {
++  const omitted = {...errorFor("SCHEMA_MISMATCH")};
++  delete omitted[field];
++  assert.ok(validate(omitted, schema).length, `${field} is required`);
++}
++assert.ok(validate({...errorFor("SCHEMA_MISMATCH"), extra: true}, schema).length);
++
++console.log("CommonErrorV1 tests passed");
+diff --git a/build/tools/test_run_config.mjs b/build/tools/test_run_config.mjs
+new file mode 100644
+index 0000000..af97db2
+--- /dev/null
++++ b/build/tools/test_run_config.mjs
+@@ -0,0 +1,53 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import {canonicalizeForHash, computeRunId, createRunConfig, sha256Hex} from "./lib/stage_input_fingerprint.mjs";
++import {validate} from "./lib/schema_check.mjs";
++
++const HASH_A = `sha256:${"a".repeat(64)}`;
++const HASH_B = `sha256:${"b".repeat(64)}`;
++const HASH_C = `sha256:${"c".repeat(64)}`;
++const input = {
++  episodeId: "fixture-episode",
++  channelId: "fixture-channel",
++  engineCommit: "0123456789abcdef0123456789abcdef01234567",
++  profileHash: HASH_A,
++  policyHash: HASH_B,
++  capabilitySnapshotHash: HASH_C,
++  deliveryProfileHash: HASH_A,
++  providerContractHashes: {"provider.beta": HASH_B, "provider.alpha": HASH_A},
++  inputHashes: {"script/narration.txt": HASH_C, "build/profile.json": HASH_A},
++  reasoningEffort: "medium",
++};
++const schema = JSON.parse(fs.readFileSync(new URL("../schemas/RunConfigV1.schema.json", import.meta.url), "utf8"));
++
++const config = createRunConfig(input);
++assert.equal(config.schemaVersion, "RunConfigV1");
++assert.match(config.runId, /^run-v1-[0-9a-f]{64}$/);
++assert.equal(config.runId, computeRunId(input));
++assert.deepEqual(validate(config, schema), []);
++assert.deepEqual(Object.keys(config).sort(), [
++  "capabilitySnapshotHash", "channelId", "deliveryProfileHash", "engineCommit", "episodeId", "inputHashes",
++  "policyHash", "profileHash", "providerContractHashes", "reasoningEffort", "runId", "schemaVersion",
++].sort());
++
++const reordered = {
++  ...input,
++  providerContractHashes: {"provider.alpha": HASH_A, "provider.beta": HASH_B},
++  inputHashes: {"build/profile.json": HASH_A, "script/narration.txt": HASH_C},
++};
++assert.equal(createRunConfig(reordered).runId, config.runId, "map insertion order must not affect run identity");
++assert.notEqual(createRunConfig({...input, profileHash: HASH_C}).runId, config.runId);
++assert.notEqual(createRunConfig({...input, providerContractHashes: {...input.providerContractHashes, "provider.alpha": HASH_C}}).runId, config.runId);
++assert.notEqual(createRunConfig({...input, inputHashes: {...input.inputHashes, "script/narration.txt": HASH_B}}).runId, config.runId);
++assert.equal(createRunConfig({...input, reasoningEffort: "medium"}).reasoningEffort, "medium");
++assert.equal(createRunConfig({...input, reasoningEffort: "high"}).reasoningEffort, "high");
++assert.throws(() => createRunConfig({...input, reasoningEffort: "xhigh"}), /reasoningEffort/);
++assert.throws(() => createRunConfig({...input, reasoningEffort: "max"}), /reasoningEffort/);
++
++assert.equal(canonicalizeForHash({z: 1, a: [true, "x"]}), '{"a":[true,"x"],"z":1}');
++assert.equal(sha256Hex("abc"), "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
++assert.equal(sha256Hex(new Uint8Array([0, 1, 255])), "sha256:26a66b061e8f48f39927c312f25293959729eee95978e2892d49d3512a5cc092");
++for (const unsupported of [undefined, Number.NaN, Number.POSITIVE_INFINITY, () => {}, 1n])
++  assert.throws(() => canonicalizeForHash(unsupported));
++
++console.log("RunConfigV1 tests passed");
+diff --git a/build/tools/test_work_unit_key.mjs b/build/tools/test_work_unit_key.mjs
+new file mode 100644
+index 0000000..2b4d0be
+--- /dev/null
++++ b/build/tools/test_work_unit_key.mjs
+@@ -0,0 +1,36 @@
++import assert from "node:assert/strict";
++import {createWorkUnitKey, isWorkUnitKey} from "./lib/work_unit_key.mjs";
++
++const HASH_A = `sha256:${"a".repeat(64)}`;
++const HASH_B = `sha256:${"b".repeat(64)}`;
++const tuple = {
++  runId: `run-v1-${"1".repeat(64)}`,
++  stageId: "S12",
++  unitType: "provider-page",
++  unitId: "provider-a/query-3/page-2",
++  inputHashes: {"build/plan.json": HASH_A, "build/provider.json": HASH_B},
++  producerVersion: "candidate-fetch-v2",
++};
++const key = createWorkUnitKey(tuple);
++assert.match(key, /^work-v1-[0-9a-f]{64}$/);
++assert.equal(createWorkUnitKey({...tuple, inputHashes: {"build/provider.json": HASH_B, "build/plan.json": HASH_A}}), key);
++
++const changes = [
++  ["runId", `run-v1-${"2".repeat(64)}`],
++  ["stageId", "S13"],
++  ["unitType", "candidate"],
++  ["unitId", "provider-a/query-3/page-3"],
++  ["producerVersion", "candidate-fetch-v3"],
++  ["inputHashes", {...tuple.inputHashes, "build/plan.json": `sha256:${"c".repeat(64)}`}],
++];
++for (const [field, value] of changes)
++  assert.notEqual(createWorkUnitKey({...tuple, [field]: value}), key, `${field} must affect the work-unit key`);
++
++const retryFixtures = [1, 2].map(attempt => ({attempt, logicalInput: tuple}));
++assert.equal(createWorkUnitKey(retryFixtures[0].logicalInput), createWorkUnitKey(retryFixtures[1].logicalInput));
++assert.equal(isWorkUnitKey(key), true);
++assert.equal(isWorkUnitKey(`run-v1-${"0".repeat(64)}`), false);
++for (const malformed of ["", "work-v1-abc", "work-v1-" + "A".repeat(64), null, 42, {}, undefined])
++  assert.equal(isWorkUnitKey(malformed), false);
++
++console.log("Work-unit key tests passed");
+diff --git a/plan/orders/W273/W273.report.md b/plan/orders/W273/W273.report.md
+index 6315d88..4343767 100644
+--- a/plan/orders/W273/W273.report.md
++++ b/plan/orders/W273/W273.report.md
+@@ -1,11 +1,48 @@
+-{
+-  "W273-READY-TO-SHIP": "no",
+-  "implementation": "complete",
+-  "tests": "Three direct acceptance tests, existing fingerprint regression, and syntax checks passed.",
+-  "blockers": [
+-    "W272 completion evidence unverified.",
+-    "Schema suite fails on concurrent QueryVariantV1.schema.json: unsupported maxLength.",
+-    "Full artifact-DAG integration validation pending."
+-  ],
+-  "report": "plan/orders/W273/W273.report.json"
+-}
+\ No newline at end of file
++# W273 review round one report
++
++## Status
++
++`W273-READY-TO-SHIP: no`
++
++The fixture correction is complete and the direct W273 tests pass. Readiness remains blocked on the review's schema-registry and artifact-DAG integration evidence, which must be run by the director outside this lane sandbox. The execution-blueprint, architecture-regression, and rule-registry suites also hit sandbox `EPERM` when they attempted child processes.
++
++## Work completed
++
++- Replaced the test fixture's hardcoded episode identifier with `fixture-episode` in `build/tools/test_run_config.mjs`.
++- Left `build/tools/lib/schema_check.mjs`, `build/tools/test_schema_check.mjs`, and routing/provider configuration unchanged.
++
++## Verification
++
++| Command | Result |
++| --- | --- |
++| `node --check build/tools/lib/stage_input_fingerprint.mjs` | PASS, exit 0 |
++| `node --check build/tools/lib/artifact_manifest.mjs` | PASS, exit 0 |
++| `node --check build/tools/lib/work_unit_key.mjs` | PASS, exit 0 |
++| `node build/tools/test_run_config.mjs` | PASS, exit 0 |
++| `node build/tools/test_work_unit_key.mjs` | PASS, exit 0 |
++| `node build/tools/test_common_error.mjs` | PASS, exit 0 |
++| `node build/tools/test_schema_check.mjs` | PASS, exit 0 |
++| `node build/tools/test_stage_input_fingerprint.mjs` | PASS, exit 0 |
++| `node build/tools/test_execution_blueprint.mjs` | BLOCKED, exit 1: nested `node.exe` launch returned `EPERM` |
++| `node build/tools/test_architecture_regressions.mjs` | BLOCKED, exit 1: nested process launch returned `EPERM` (the probe returned `null` instead of its expected exit code) |
++| `node build/tools/test_rule_registry.mjs` | BLOCKED, exit 1: nested `git ls-files` returned `EPERM`, leaving `stdout` unavailable |
++
++## Director integration checks still required
++
++- **Schema registry:** not run. This checkout has `schema_check.mjs` and `test_schema_check.mjs`, but no schema-ID registry integration suite. `test_schema_check.mjs` passing confirms supported schema keywords; it does not establish ID resolution or the review's valid/invalid fixture assertions.
++- **Artifact DAG:** not run. No artifact-DAG integration suite is present in this checkout. The review's required reference-resolution, source-hash, shared-run, duplicate-content, retry-key, source-hash ordering/deduplication, and inconsistent-ID assertions remain unverified as an integrated DAG.
++
++The environment exposes no non-sandbox runner to this lane. Do not treat the earlier `W273.suites1.txt` pass entries for spawn-based suites as evidence for this rerun; their current attempts were blocked by `EPERM`.
++
++## Handoff metadata
++
++- Order: W273, review round one
++- Requested worker: `gpt-6-luna`; returned model/effort: unavailable in the Codex execution host
++- Protocol: Codex execution host; request/response IDs and exact token usage unavailable
++- Authority mode: explicit bounded W273 work order; no control-packet entry required
++- Completion: fixture correction and direct checks complete; integration and spawn-based suite evidence pending
++- Changed paths: `build/tools/test_run_config.mjs`, `plan/orders/W273/W273.report.md`
++- Evidence SHA-256: `build/tools/test_run_config.mjs` — `517c2c92be518c0f202a0860c088a15629856fe6fab78c1159a26632450d4460`
++- Next permitted action: director runs the required integration suites and spawn-based regression suites in the authorized non-sandbox environment, then updates readiness from those results.
++
++W273-READY-TO-SHIP: no
