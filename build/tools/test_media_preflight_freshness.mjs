@@ -61,6 +61,13 @@ const resolve = () => resolveRecovery({root, episode: fixtureEpisode, map, journ
 try {
   write(stampPath, stamp());
   assert.equal(inspectMediaPreflightFreshness({root, episode: fixtureEpisode, nowMs}).ok, true, "current S08 provider stamp validates");
+  // Regression (2026-10-02): the S08 producer records transiently unreachable non-essential providers
+  // as "deferred"; the validator only accepted fail/skipped, so a fresh stamp read as stale forever.
+  write(stampPath, stamp({degraded: [{id: "unsplash", liveProbe: false, status: "deferred", essential: false, code: "provider-deferred"}]}));
+  assert.equal(inspectMediaPreflightFreshness({root, episode: fixtureEpisode, nowMs}).ok, true, "a deferred non-essential provider keeps the stamp valid");
+  write(stampPath, stamp({degraded: [{id: "unsplash", liveProbe: false, status: "deferred", essential: true}]}));
+  assert.equal(inspectMediaPreflightFreshness({root, episode: fixtureEpisode, nowMs}).ok, false, "an essential degraded provider still invalidates the stamp");
+  write(stampPath, stamp());
 
   write(registryPath, {schemaVersion: 2, providers: [{id: "new-route", enabled: true}]});
   const registryStale = inspectMediaPreflightFreshness({root, episode: fixtureEpisode, nowMs});

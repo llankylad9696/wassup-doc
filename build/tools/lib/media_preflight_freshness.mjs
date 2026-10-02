@@ -46,7 +46,7 @@ export function inspectMediaPreflightFreshness({root = process.cwd(), episode, n
         typeof provider.id === "string" && provider.id.trim() && provider.liveProbe === false &&
         provider.status === "skipped" && provider.coveredByCurrentBatch === true);
       const degradedRows = stamp.degraded.every(provider => provider && typeof provider.id === "string" &&
-        provider.liveProbe === false && ["fail", "skipped"].includes(provider.status) && provider.essential === false);
+        provider.liveProbe === false && ["fail", "skipped", "deferred"].includes(provider.status) && provider.essential === false);
       const essentialCovered = stamp.essentialIds.every(id => stamp.providers.some(provider => provider.id === id));
       const validCoverage = (stamp.coverageMode === "current-batch" && currentBatchRows) ||
         (stamp.coverageMode !== "current-batch" && stamp.providers.length > 0 && passRows);
