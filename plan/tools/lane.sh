@@ -21,7 +21,7 @@ export -n LANE_ROOT LANE_SNAPSHOT 2>/dev/null || true
 # Every lane works in its own .worktrees/<ID> checkout, never the main checkout (2026-10-02: lanes whose orders did not
 # name a worktree all edited the main checkout at once). The ID comes from the order path plan/orders/<ID>/...;
 # a missing worktree is created fresh from HEAD. LANE_WORKTREE overrides the path (still never the main checkout).
-order_id="$(printf '%s' "$order" | sed -nE 's#.*plan/orders/([A-Za-z0-9_-]+)/[^/]+$##p')"
+case "$order" in *plan/orders/*/*) order_id="$(basename "$(dirname "$order")")" ;; *) order_id= ;; esac
 wt="${LANE_WORKTREE:-}"
 if [ -z "$wt" ]; then
   [ -n "$order_id" ] || { echo "lane refused: order path must be plan/orders/<ID>/<file> (got $order)" >&2; exit 68; }
