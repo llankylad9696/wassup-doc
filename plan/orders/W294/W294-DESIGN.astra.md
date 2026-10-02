@@ -261,3 +261,23 @@ W294-READY-TO-SHIP: yes
 - New model/provider routes, Astra/Sol production use, Luna decision logic, or live provider requests.
 - Changes to retained S05 transcript content beyond deterministic adaptation and validation.
 - Replacing or deleting the existing `audio.json`; it remains input provenance, not pacing truth.
+
+
+## Amendment 1
+
+1. **Decision: W294 remains blocked; do not implement guessed integration.** The supplied context contains `W294-DESIGN.astra.md`, `W294-LUNA.md`, and Luna’s report—not the repository source. Exact chapter producers, timing consumers, and validator-dispatch fields cannot be established from this material. Keep `W294-READY-TO-SHIP: no`; do not claim tests passed.
+
+2. **Chapter source: withdraw the instruction to require `chapters` from the existing S05 caller until its producer is identified.** Luna reports that S05 currently receives only audio, language, and output directory. The design’s proposed `chapters` parameter is not evidence of an existing upstream chapter source. Do not synthesize a single whole-audio chapter, infer chapters from transcript segments, invent a sidecar contract, or call a provider to obtain boundaries. Preserve the required `NarrationAlignmentV1.chapters` fields: `chapterId`, `startMs`, `endMs`, `startWordId`, and `endWordId`. Missing chapters must still block retention with `MISSING_FIELD`.
+
+3. **Timing consumers: retain the sole-source requirement, but block production cutover until the actual consumers are enumerated.** Merely exporting `assertNarrationTimingSource` or adding S05 evidence does not wire a gate. Every existing consumer of `audio.json` timing must be identified before assigning migration edits. No consumer may silently fall back to raw transcript timing after cutover. Do not delete or replace `audio.json`; it remains retained provenance. An adapter-only implementation must not be reported as satisfying production gate integration.
+
+4. **Required source evidence before implementation resumes:** provide:
+   - `build/tools/transcribe_aai.mjs` and its actual S05 callers.
+   - The existing chapter-producing code and a representative chapter artifact, if any.
+   - Every module reading `audio.json` for timing, including indirect shared readers.
+   - `production/EXECUTION_MAP.json` and the code that dispatches its validators.
+   - `build/tools/lib/stage_input_fingerprint.mjs`.
+
+   The next amendment must name the chapter producer, its availability before retention, the exact caller argument mapping, every timing-consumer file/function, and the actual registration point for `narration-alignment-v1`. If no upstream chapter producer exists, explicitly approve and specify one rather than assigning that design decision to Luna.
+
+5. **Acceptance remains fail-closed.** Preserve the schema and validation requirements in `W294-DESIGN.astra.md`. Do not mark `build/tools/test_alignment_gate.mjs` complete based solely on direct tests of `assertNarrationTimingSource`; it must exercise the real consumer integration. Director integration must demonstrate that missing, malformed, stale, and audio-mismatched alignment artifacts block those consumers before timing is used. These requirements prevent an apparently valid retained artifact from masking continued production dependence on `audio.json`.
