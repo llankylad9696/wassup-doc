@@ -21,3 +21,4 @@ Report: append progress to this file; give a morning summary.
 ## Progress
 - 22:20 W307 master schematics done (33 orders + INDEX + WAVES). Wave runner (plan/tools/wave_run.sh) started.
 - 22:40 Wave 0: W272 merged (bd076bb) after fixing lane_build (reports kept out of code commits). Wave 1 started: W273 W276 W293 W294.
+- 23:08 Wave 1 merged (W273 W276 W293 W294). 23:29 wave 2: W284 W286 W295 merged; W274 fixed by director (fixture episode in test) and merged (ebebd75); W277 blocked on a schematic count error (49 vs 46 catalog treatments) -> clarified, rebuilding, then waves 3+ continue.
