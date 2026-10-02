@@ -260,3 +260,121 @@ Use `no` if any direct test, integration suite, schema check, prose-hash check, 
 
 6. **Keep legacy integration validation in scope.**  
    The direct test must validate the new aggregate against `build/schemas/ScriptPackageV2.schema.json`. The director’s retained S06 conversion and evidence-validation suite must continue validating the unchanged `build/contracts/s06_script_package.schema.json` and its separate legacy documents. W293 is ready to ship only when both validation paths pass, along with the retained-script hash check and the direct acceptance commands.
+
+
+## Amendment 2
+
+1. **Proceed with implementation; do not invent the missing evidence.**  
+   This amendment supersedes the full-context and retained-fixture requirements that prevent implementation. The supplied evidence is Luna’s report: `scripts/EP001/script.md` is unmarked prose, the 16 legacy beats lack structured contextual records, and `research/EP001` does not exist. No implementation source was attached that establishes additional evidence. Do not create research records, infer historical facts from narration, or treat visual anchors/query families as factual provenance.
+
+2. **Separate structural validity from contextual readiness.**  
+   In `build/schemas/ScriptPackageV2.schema.json`, add the required top-level field:
+   ```text
+   contextStatus: "READY" | "BLOCKED"
+   ```
+   Keep all previously specified top-level arrays required, but permit empty arrays. Keep every beat reference-array field required, but permit empty arrays. An empty array means “no supported records available,” not “not applicable” or “verified absent.”
+
+   `validateScriptPackageV2(packageValue, { requireContext: false })` validates schema, IDs, populated references, conflicts, hashes, and spans without demanding unavailable context. It must never waive malformed records, unresolved populated references, or factual claims without sources.
+
+   Keep `requireContext: true` as the default. In that mode, additionally require, for every beat:
+   - Nonempty `claimIds`, `entityIds`, `dateIds`, `placeIds`, `actionIds`, `sourceRefIds`, and `negativeContextIds`.
+   - A non-null `chapterId` and `sourceSpan`.
+   - A resolvable reference for every populated ID.
+
+   `aliasIds` and `pronunciationIds` may be empty in either mode; do not invent aliases or pronunciations merely to populate them. Existing pronunciation records must still contain `ipa` or `respelling`.
+
+   Compute `contextStatus` as `READY` exactly when those strict context requirements pass; otherwise use `BLOCKED`. Reject an incorrectly declared status with `CONTEXT_STATUS_MISMATCH`. Standards readiness remains separate.
+
+3. **Represent the unmarked retained script without fabricated chapters or boundaries.**  
+   `parseRetainedScript(scriptText)` in `build/tools/lib/script_package.mjs` must return:
+   ```js
+   { chapters: [], beats: [] }
+   ```
+   for the reported unmarked `scripts/EP001/script.md`. Do not synthesize a chapter, title, or script-derived beat. This parser result does not discard the independently supplied legacy beats.
+
+   Amend `BeatV2`:
+   ```text
+   chapterId: string | null
+   sourceSpan: {startChar: integer>=0, endChar: integer>=0} | null
+   legacyRecord: object | null
+   ```
+   All three fields are required. `legacyRecord` is the untouched legacy beat object, validated against the existing legacy contract; its keys are not renamed. This explicit compatibility payload is the exception to closed V2 object definitions.
+
+   For EP001, emit the 16 legacy beats in their existing array order. Preserve each existing beat ID, set `order` to its zero-based array index, set `prose` to its existing narration verbatim, and set `chapterId` and `sourceSpan` to `null`. Store the complete original beat in `legacyRecord`, preserving timing, visual anchors, query families, and source IDs. Do not assert that legacy narration is an exact substring of retained prose.
+
+   Chapters remain `[]`. A null span is structurally valid but blocks strict context validation. For non-null spans, use zero-based, end-exclusive JavaScript string offsets; require in-bounds spans and exact equality between `prose` and the corresponding `scriptText` slice.
+
+4. **Normalize only records supported by actual inputs.**  
+   `convertS06ToScriptPackageV2` must validate present legacy inputs against the unchanged `build/contracts/s06_script_package.schema.json` before normalization. Missing optional context inputs normalize to empty arrays; a nonexistent `research/EP001` is not an implementation error. Present but invalid inputs remain errors.
+
+   For each context record, emit a V2 record only when supplied evidence supports every required V2 value. Do not fill unknown values with invented labels, placeholder sources, fabricated URLs, zero years, or generic exclusions. Existing documented IDs remain unchanged.
+
+   For a legacy beat, populate a V2 reference array only with IDs of successfully normalized, actually related records. Original source IDs whose source records are absent or incomplete remain in `legacyRecord`; do not copy them into `sourceRefIds` as dangling V2 references. Explicitly supplied V2 references that do not resolve must still fail with `BROKEN_REFERENCE`.
+
+   Existing duplicate-ID conflicts remain `CONTEXT_CONFLICT`. Every emitted factual claim must have at least one resolving `sourceRefId`; absence remains `MISSING_FIELD`. Missing structured claims, dates, places, actions, or negative context must leave their arrays empty and make `contextStatus` `BLOCKED`.
+
+5. **Permit a blocked conversion artifact, not unattended downstream use.**  
+   `convertS06ToScriptPackageV2` must construct the package, compute `contextStatus`, and call `assertScriptPackageV2(result, { sourceText: scriptText, requireContext: false })`. It must not fail solely because evidence is missing.
+
+   `writeScriptPackageV2` must also validate with `requireContext: false` before its atomic write. It may write a structurally valid blocked package to `scripts/EP001/script_package_v2.json`; that generated episode artifact must not be committed.
+
+   The known EP001 missing-context case must produce `contextStatus: "BLOCKED"`. Any consumer requiring contextual readiness must use the default strict validator and refuse this package. V2 is therefore an additive migration artifact in W293, not a replacement production input. Do not migrate downstream consumers in this lane. This prevents structural success from silently authorizing context-free video production.
+
+6. **Keep standards evidence independent and conservative.**  
+   Missing or unknown standards input must produce exactly:
+   ```json
+   {
+     "status": "BLOCKED",
+     "standardIds": [],
+     "violations": []
+   }
+   ```
+   Explicit supported standards evidence may produce `PASS` or `FAIL`; absence of violations alone is not evidence of `PASS`. Neither `contextStatus: "READY"` nor successful schema validation overrides a blocked or failed standards status.
+
+7. **Correct the hash requirement to match the converter’s inputs.**  
+   In `build/tools/lib/script_package.mjs`, extend the converter argument object with optional `expectedScriptHash`. Compute `scriptHash` as SHA-256 of `Buffer.from(scriptText, "utf8")`. If `expectedScriptHash` is supplied and differs, throw `ScriptPackageValidationError` with code `SCRIPT_HASH_MISMATCH`.
+
+   For retained conversion, read `scripts/EP001/script.md` as bytes, calculate `expectedScriptHash` from those bytes, decode UTF-8 without normalization, and verify that re-encoding reproduces the original bytes. Reject a non-round-trippable input; never repair it. Pass the expected hash to the converter.
+
+   Validation must always verify the package’s internal text/hash pair. When `sourceText` is supplied, also require exact text equality. Leave `scripts/EP001/script.md` byte-for-byte unchanged.
+
+8. **Make the retained fixture valid structurally and explicitly blocked.**  
+   `build/tools/fixtures/script_package_v2_valid.json` now means “structurally valid,” not “ready for contextual production.” Build it from the actual retained script and legacy inputs using the conversion rules above. It must contain:
+   - Exact retained `scriptText` and its computed hash.
+   - `chapters: []`.
+   - The 16 ordered legacy beats, with preserved IDs, narration, and `legacyRecord`.
+   - Only supported normalized contextual records.
+   - `contextStatus: "BLOCKED"`.
+   - Evidence-derived standards status, or the exact blocked default in decision 6.
+
+   Generate this fixture through the converter and commit the fixture, not the runtime episode output. Do not add Hoover-related material or artificial chapter/context records to this retained fixture.
+
+   For positive strict-validation tests, explicitly permit **synthetic, in-memory test data** in `build/tools/test_script_package_v2.mjs`. Use a separate `episodeId: "TEST_SYNTHETIC"` and clearly fictional text, sources, and context. Never merge that data into EP001 or represent it as retained research evidence.
+
+9. **Update the direct tests to exercise both validation modes.**  
+   Create and run only `build/tools/test_script_package_v2.mjs`. Tests must assert:
+   - Unmarked retained prose parses to empty chapter/beat arrays.
+   - Legacy conversion retains all 16 beats, original IDs, array order, narration, and complete legacy records.
+   - Missing research/context inputs do not prevent structural conversion.
+   - The retained fixture passes the authoritative V2 schema and validation with `requireContext: false`.
+   - The same fixture fails default strict validation with `MISSING_FIELD` errors for missing required context; `contextStatus` is `BLOCKED`.
+   - Synthetic complete data passes strict validation; removing a required contextual reference makes it fail.
+   - Missing a required reference-array **field** fails in both modes, even though an empty array is structurally permitted.
+   - Broken populated references, unsupported factual claims, ID conflicts, incorrect context status, and hash mismatches fail in both modes.
+   - Missing standards evidence produces `BLOCKED`, never `PASS`.
+   - Atomic writing succeeds for the structurally valid blocked fixture.
+   - Conversion is deterministic and retained script bytes remain unchanged.
+
+   Keep `build/tools/fixtures/script_package_v2_keyword_only.json` exactly `{ "keyword": "workers" }`. Both validation modes must report `KEYWORD_ONLY_CONTEXT` before ordinary schema errors. Full legacy narration accompanied by its original structured legacy record is not keyword-only merely because contextual evidence is absent.
+
+10. **Preserve compatibility and amend the shipping gate explicitly.**  
+    Do not change `build/contracts/s06_script_package.schema.json`, existing legacy artifacts, `build/config/llm_routing.json`, or `build/config/worker_orchestration.json`. `build/schemas/ScriptPackageV2.schema.json` governs only the new aggregate. No model/provider calls or routing changes are authorized.
+
+    Run:
+    ```sh
+    node --check build/tools/lib/script_package.mjs
+    node build/tools/test_script_package_v2.mjs
+    ```
+    The director must still run the previously listed legacy integration suites and confirm schema validation, retained-byte/hash preservation, populated-reference integrity, and unchanged routing.
+
+    `W293-READY-TO-SHIP: yes` now means the additive converter and its fail-closed readiness gate pass those checks. An **expected and tested** EP001 strict-context rejection is not an implementation failure. It does not authorize production consumption of that package. Report `no` while required checks are unrun or if any actual check fails. Filling EP001’s missing evidence and enabling strict production consumption require a separate evidence-backed order.
