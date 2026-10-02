@@ -18,6 +18,19 @@ trap 'rm -f "$LANE_SNAPSHOT"' EXIT
 order="$1"; report="$2"; log="$3"; model="${4:-gpt-6-luna}"; net="${5:-0}"
 root="${LANE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export -n LANE_ROOT LANE_SNAPSHOT 2>/dev/null || true
+# Every lane works in its own .worktrees/<ID> checkout, never the main checkout (2026-10-02: lanes whose orders did not
+# name a worktree all edited the main checkout at once). The ID comes from the order path plan/orders/<ID>/...;
+# a missing worktree is created fresh from HEAD. LANE_WORKTREE overrides the path (still never the main checkout).
+order_id="$(printf '%s' "$order" | sed -nE 's#.*plan/orders/([A-Za-z0-9_-]+)/[^/]+$##p')"
+wt="${LANE_WORKTREE:-}"
+if [ -z "$wt" ]; then
+  [ -n "$order_id" ] || { echo "lane refused: order path must be plan/orders/<ID>/<file> (got $order)" >&2; exit 68; }
+  wt="$root/.worktrees/$order_id"
+fi
+case "$(cd "$wt" 2>/dev/null && pwd)" in "$root") echo "lane refused: a lane may not run in the main checkout" >&2; exit 68 ;; esac
+if [ ! -d "$wt" ]; then
+  git -C "$root" worktree add --detach "$wt" HEAD >/dev/null 2>&1 || { echo "lane refused: could not create worktree $wt" >&2; exit 68; }
+fi
 # HARD RULE (user, 2026-10-02): "everything that is complex should go to astra not luna". Every order declares
 # `Kind:`; Luna may take only `facts` (inventories/audits with citations) or `mechanical` (a small, fully
 # specified change from an already-decided design). Every other kind requires gpt-6-astra. No override.
@@ -70,7 +83,7 @@ common=(-s workspace-write -c windows.sandbox="unelevated" -c notify=[] -c appro
   -c features.apps=false -c features.browser_use=false -c features.computer_use=false)
 
 run_agent_space() {
-  "$codex_bin" exec -C "$root" \
+  "$codex_bin" exec -C "$wt" \
     -c model_providers.agent-space.name="Agent.Space" \
     -c model_providers.agent-space.base_url="https://api.agent.space/v1" \
     -c model_providers.agent-space.wire_api="responses" \
@@ -86,7 +99,7 @@ tier_value="${LANE_SERVICE_TIER-$default_tier}"
 tier=(); [ -n "$tier_value" ] && tier=(-c service_tier="$tier_value")
 run_codex_subscription() {
   case "${LANE_CODEX_MODEL:-$model}" in *luna*) ;; *) echo "[lane] Codex subscription is Luna-only; refusing model ${LANE_CODEX_MODEL:-$model}" >> "$log"; return 64 ;; esac
-  "$codex_bin" exec -C "$root" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${tier[@]}" "${extra[@]}" \
+  "$codex_bin" exec -C "$wt" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${tier[@]}" "${extra[@]}" \
     -o "$report" - < "$order" >> "$log" 2>&1
 }
 # Agent.Space failed before any work happened (no command ran) with a route-level error.
