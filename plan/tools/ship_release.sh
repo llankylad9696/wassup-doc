@@ -64,6 +64,14 @@ fi
 dirty="$(cd "$rel" && node -e 'Promise.all([import("./build/tools/lib/channel_runtime_state.mjs"),import("./build/tools/lib/engine_tree.mjs")]).then(([r,t])=>{const pats=t.loadEngineTreePolicy(process.cwd()).runtimeStatePaths;console.log(r.statusEntries(process.argv[1],{incomingRuntimePatterns:pats}).filter(i=>!i.runtime&&i.path!=="build/stage_journal.json.lock").map(i=>i.path).join(" "))})' "$channel")"
 [ -z "$dirty" ] || { say "channel has dirty non-runtime files (sync would block): $dirty"; exit 6; }
 th() { (cd "$1" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd(),process.argv[1]).hash))' "$2"); }
+# Publish the deterministic W103 gate before preship so its committed engine-tree hash is the one
+# whose protected test results can be reused by engine:release.
+say "publish W103 media-flow gate"
+(cd "$rel" && node build/tools/publish_media_flow_gate.mjs > .tmp/w103-publish.log 2>&1) || { tail -25 "$rel/.tmp/w103-publish.log"; say "W103 gate publication FAILED (release not started)"; exit 7; }
+if ! git -C "$rel" diff --quiet -- build/config/media_flow.json; then
+  git -C "$rel" add -- build/config/media_flow.json
+  git -C "$rel" commit -q -m "engine: publish validated W103 media-flow gate"
+fi
 hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 # Fast gate first (1-3 min): affected tests since the last shipped release plus the repo-wide scanners, in
 # parallel. engine:release reports NEW failures only after 15-20 min (a release was lost that way 2026-09-26).
@@ -76,13 +84,6 @@ else
   tail -25 "$root/.tmp/preship.log"; say "preship FAILED (release not started)"; exit 7
 fi
 say "preship completed"
-say "publish W103 media-flow gate"
-(cd "$rel" && node build/tools/publish_media_flow_gate.mjs > .tmp/w103-publish.log 2>&1) || { tail -25 "$rel/.tmp/w103-publish.log"; say "W103 gate publication FAILED (release not started)"; exit 7; }
-if ! git -C "$rel" diff --quiet -- build/config/media_flow.json; then
-  git -C "$rel" add -- build/config/media_flow.json
-  git -C "$rel" commit -q -m "engine: publish validated W103 media-flow gate"
-fi
-hash="$(cd "$rel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 tag="engine-release-$hash"
 if git -C "$root" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   say "reusing existing release $tag"
@@ -135,10 +136,14 @@ fi
 chash="$(cd "$channel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 [ "$chash" = "$hash" ] || { say "channel engine tree $chash != $hash (reset drifted engine-owned files)"; exit 5; }
 step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-if (cd "$channel" && PRODUCTION_AGENT=agent npm.cmd run mode -- --adopt-release --episode "$episode" 2>&1 | tail -1); then
+if adopt_output="$(cd "$channel" && PRODUCTION_AGENT=agent npm.cmd run mode -- --adopt-release --episode "$episode" 2>&1)"; then
+  printf '%s\n' "$adopt_output" | tail -1
   record_release_step adopt "$step_started_ms" "$step_started_at" completed
 else
+  adopt_status=$?
+  printf '%s\n' "$adopt_output" | tail -1
   record_release_step adopt "$step_started_ms" "$step_started_at" failed
+  say "adopt FAILED (exit $adopt_status)"
   exit 1
 fi
 git -C "$channel" add -f build/gate_manifest.json

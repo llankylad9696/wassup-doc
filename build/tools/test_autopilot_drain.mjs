@@ -24,12 +24,20 @@ try {
     assert.doesNotMatch(ship, /npm\.cmd run engine:release -- --record-step/, "timing records use node directly: npm.cmd re-splits paths with spaces and the release checkout may start a release");
     const preshipCompleted = ship.indexOf('say "preship completed"');
     const w103Publication = ship.indexOf('node build/tools/publish_media_flow_gate.mjs');
-    assert.ok(preshipCompleted >= 0 && w103Publication > preshipCompleted, "every release republishes W103 after preship passes");
+    const preshipStarted = ship.indexOf('say "preship check"');
+    assert.ok(w103Publication >= 0 && w103Publication < preshipStarted && preshipStarted < preshipCompleted, "every release publishes W103 before preship validates the final release tree");
     assert.match(ship, /W103 gate publication FAILED \(release not started\)/, "a rejected W103 publication stops the release before engine:release");
+    assert.match(ship, /if adopt_output="\$\(cd "\$channel" && PRODUCTION_AGENT=agent npm\.cmd run mode -- --adopt-release --episode "\$episode" 2>&1\)"; then/, "adoption checks npm's exit status before printing only its final output line");
+    assert.doesNotMatch(ship, /npm\.cmd run mode -- --adopt-release[^\n]*\| tail -1/, "adoption does not mask npm failure with tail's exit status");
     assert.match(ship, /--record-step[^\n]*\|\| say "note: timing record failed/, "timing records are non-blocking");
     assert.match(ship, /export TQP_SHIP_PARENT_PID/, "the release marker records its ship parent so a stopped ship leaves no orphan release holding the marker");
     assert.doesNotMatch(ship, /npm\.cmd run [^\n]*"\$(channel|root|rel)"/, "ship never passes path arguments through npm.cmd (cmd re-splits paths containing spaces)");
   });
+
+  const preship = fs.readFileSync(path.resolve("plan/tools/preship_check.sh"), "utf8");
+  assert.match(preship, /verify_project_hardening\.mjs --all \|\| exit \$\?/, "preship fails when its all-suite validation fails");
+  assert.match(preship, /verify_project_hardening\.mjs --critical \|\| exit \$\?/, "preship runs the protected critical suite and propagates failure");
+  assert.match(preship, /if \[ "\$stress_required" = yes \]; then[\s\S]*verify_project_hardening\.mjs --stress \|\| exit \$\?[\s\S]*fi/, "preship runs stress validation only when release policy requires it");
 
   const supervisorRoot = path.join(root, "supervisor");
   fs.mkdirSync(supervisorRoot, {recursive: true});
