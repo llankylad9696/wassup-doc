@@ -144,7 +144,7 @@ try {
   fs.copyFileSync(path.join(process.cwd(), "build/config/failure_policy.json"), path.join(resumeRoot, "build/config/failure_policy.json"));
   const creativeAuthor = {schemaVersion: 1, adapter: "llm-client", implementationAdapter: "llm-client", maxCallsPerEpisode: {"creative-storyboard-intent-draft": 1}, failClosed: true, cacheByInputHash: true};
   putResume("production/SUPERVISOR_POLICY.json", {schemaVersion: 1, productionMode: "codex-only", intakeRoot: "production/inbox", activeRoot: "production/jobs", completedRoot: "production/completed", retryLimit: 3, noProgressLimit: 2, leaseTimeoutSeconds: 30, costPolicy: "build/config/llm_routing.json", reasoning: {tier: "cheap", codexModel: "fixture-cheap-model", allowHeavyEscalation: false}, creativeAuthor});
-  putResume("build/config/llm_routing.json", {ceilings: {productionCeiling: "cheap"}, creativeAuthorRouteAllowlist: ["claude-local/claude-opus-5-5", "agent-space/gpt-6-astra"], tasks: {"creative-storyboard-intent-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 4000}}});
+  putResume("build/config/llm_routing.json", {ceilings: {productionCeiling: "cheap"}, creativeAuthorRouteAllowlist: ["claude-local/claude-opus-5-5"], tasks: {"creative-storyboard-intent-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 4000}}});
   const providerConfig = {schemaVersion: 1, providers: {}};
   const providerFiles = {
     registry: putResume("build/config/provider_registry.json", {schemaVersion: 2, providers: []}),

@@ -305,6 +305,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/creative_author_bridge.mjs",
   "build/tools/creative_qa_verdict.mjs",
   "build/tools/test_creative_routing.mjs",
+  "build/tools/test_production_model_routes.mjs",
   "build/schemas/creative_author_policy.schema.json",
   "build/tools/validate_script_package.mjs",
   "build/contracts/s06_script_package.schema.json",

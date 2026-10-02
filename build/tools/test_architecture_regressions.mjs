@@ -135,15 +135,8 @@ assert.equal(workerPolicy.director?.directRepairDefault,true,"ordinary engineeri
 assert.equal(workerPolicy.director?.readOnly,false,"the active execution coordinator must not be frozen into a read-only role");
 assert.deepEqual(workerPolicy.director?.delegatesTo,["gpt-6-luna-specialist","dynamic-opencode-catalog-workers"],"Codex Luna must be first while optional catalog specialists remain isolated");
 assert.equal(workerPolicy.routingContract?.schemaVersion,1,"model routing contract schema must be explicit");
-assert.deepEqual(workerPolicy.routingContract?.authority,{model:"gpt-6-astra",provider:"agent-space",baseUrl:"https://api.agent.space/v1"},"Astra authority must remain on the direct Agent.Space route");
-assert.equal(workerPolicy.routingContract?.fallbackAuthority?.model,"claude-opus-5-5","Opus fallback must name the attested Opus model");
-assert.equal(workerPolicy.routingContract?.fallbackAuthority?.provider,"claude-subscription","Opus fallback must use the authenticated Claude subscription");
-assert.equal(workerPolicy.routingContract?.fallbackAuthority?.sameBuild1Scope,true,"Opus fallback must retain the full Build-1 scope");
-assert.equal(workerPolicy.routingContract?.fallbackAuthority?.sameAuthorityCapabilitiesAs,"gpt-6-astra","Opus must have Astra-parity authority capabilities");
-assert.deepEqual(workerPolicy.routingContract?.fallbackAuthority?.authorityCapabilities,["architecture","engineering","orchestration","policy","work-order-authorization","full-overhaul-scope"],"Opus authority capabilities must be explicit");
-assert.equal(workerPolicy.routingContract?.fallbackAuthority?.auditOnly,false,"attested Opus fallback must not be audit-only");
-assert.deepEqual(workerPolicy.routingContract?.fallbackAuthority?.exclusiveWith,["gpt-6-astra"],"Astra and Opus must never be concurrent authorities");
-assert.equal(workerPolicy.routingContract?.fallbackAuthority?.requiresAuthorityMode,"opus-fallback","Opus fallback must require the typed opus-fallback authority mode");
+assert.deepEqual(workerPolicy.routingContract?.authority,{model:"claude-opus-5-5",provider:"claude-local",protocol:"claude-code-cli",command:"claude",sameBuild1Scope:true,authorityCapabilities:["architecture","engineering","orchestration","policy","work-order-authorization","full-overhaul-scope"],auditOnly:false,exclusiveWith:["gpt-6-astra"],requiresAuthorityMode:"opus-fallback"},"production authority must retain the full, exclusive Build-1 Opus authority contract");
+assert.equal(workerPolicy.routingContract?.fallbackAuthority,undefined,"the removed Opus-during-Astra-outage fallback must not remain after Opus promotion");
 assert.equal(workerPolicy.routingContract?.localLuna?.model,"gpt-6-luna","Codex Luna route must name the exact model");
 assert.equal(workerPolicy.routingContract?.localLuna?.primaryAdapter,"codex-subscription","Codex subscription must be the first Luna adapter");
 assert.deepEqual(workerPolicy.routingContract?.localLuna?.fallback,{adapter:"agent-space",model:"gpt-6-luna",condition:"codex-quota-exhausted"},"Agent.Space may carry Luna only after Codex quota exhaustion");
@@ -379,6 +372,7 @@ for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
 // broken input (a fake multimodal-but-retired-provider task, a fake mayAccept:true triage task, a
 // zeroed ceiling) before being trusted here, per the plan's own verification requirement.
 const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
+const supervisorPolicy=JSON.parse(read("production/SUPERVISOR_POLICY.json"));
 const KNOWN_PROVIDERS=new Set(["gemini","claude-local","agent-space"]);
 const multimodalModels=new Set(llmRouting.multimodalModels||[]);
 const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
@@ -398,7 +392,8 @@ assert(/^gemini-3\.5-flash-lite$/.test(String(geminiFallback[0]||""))&&/^gemini-
 assert.equal(llmRouting.tasks?.["media-review"]?.provider,"gemini","default media-review remains on the configured supported Gemini/Gemma route");
 for(const taskName of ["narration-review","owned-library-review","music-review","sfx-review"]){assert.equal(llmRouting.tasks?.[taskName]?.model,"gemini-3.5-flash-lite",`${taskName} must start on the high-RPD Lite route; regular Flash is emergency fallback only`);}
 assert.equal(llmRouting.tasks?.["semantic-frame-review"]?.model,"gemma-4-31b-it","semantic frame audit must start on the high-quota Gemma vision route");
-for (const [task, provider, model] of [["script-draft","claude-local","claude-opus-5-5"],["script-revise","claude-local","claude-opus-5-5"],["storyboard-revision-draft","claude-local","claude-opus-5-5"],["storyboard-review-draft","claude-local","claude-opus-5-5"],["youtube-metadata-draft","claude-local","claude-opus-5-5"],["doc-consolidation-draft","claude-local","claude-opus-5-5"],["script-critique","agent-space","gpt-6-astra"]]) { assert.equal(llmRouting.tasks?.[task]?.provider,provider,`${task} provider drifted`); assert.equal(llmRouting.tasks?.[task]?.model,model,`${task} model drifted`); }
+for (const [task, provider, model] of [["script-draft","claude-local","claude-opus-5-5"],["script-revise","claude-local","claude-opus-5-5"],["storyboard-revision-draft","claude-local","claude-opus-5-5"],["storyboard-review-draft","claude-local","claude-opus-5-5"],["youtube-metadata-draft","claude-local","claude-opus-5-5"],["doc-consolidation-draft","claude-local","claude-opus-5-5"],["script-critique","claude-local","claude-opus-5-5"]]) { assert.equal(llmRouting.tasks?.[task]?.provider,provider,`${task} provider drifted`); assert.equal(llmRouting.tasks?.[task]?.model,model,`${task} model drifted`); }
+assert.equal(supervisorPolicy.creativeAuthor?.maxCallsPerEpisode?.["script-critique"],2,"script-critique must have a persistent per-episode Opus call ceiling");
 for (const [model, ceiling] of Object.entries({"gemma-4-31b-it":[30,16000,14400],"gemma-4-26b-a4b-it":[30,16000,14400],"gemini-3.5-flash-lite":[15,250000,500],"gemini-3.1-flash-lite":[15,250000,500],"gemini-3.8-flash":[5,250000,20],"gemini-3.7-flash":[5,250000,20],"gemini-3.6-flash":[5,250000,20],"gemini-3.5-flash":[5,250000,20],"gemini-3-flash-preview":[5,250000,20]})) { const row=llmRouting.geminiModelLimits?.[model]; assert(row,`missing Gemini limit for ${model}`); assert(row.rpm<=Math.max(1,Math.floor(ceiling[0]*.8))&&row.tpm<=Math.max(1,Math.floor(ceiling[1]*.8))&&row.rpd<=Math.max(1,Math.floor(ceiling[2]*.8)),`${model} exceeds 80% safety limit`); }
 for (const model of ["gemma-4-31b-it","gemma-4-26b-a4b-it","gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-3.8-flash","gemini-3.7-flash","gemini-3.6-flash","gemini-3.5-flash","gemini-3-flash-preview"]) {
   assert(Number.isInteger(llmRouting.geminiModelLimits?.[model]?.maxOutputTokens) && llmRouting.geminiModelLimits[model].maxOutputTokens >= 4050, `${model} must declare durable output capacity with review headroom`);

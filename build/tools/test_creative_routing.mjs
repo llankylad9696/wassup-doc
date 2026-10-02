@@ -12,6 +12,8 @@ import {cacheFile, readCache, reserveCreativeCall, creativeCallsUsed, releaseCre
 import {creativeCeilingLifted, resolveCreativeAuthorModel, validateCreativeAuthorPolicy, taskFor} from "./lib/autopilot_supervisor.mjs";
 import {buildHyperFramesCatalogIndex} from "./lib/hyperframes_catalog.mjs";
 import {creativeAuthorRouteRevision, creativeAuthorReuseIdentity, sameCreativeReuseIdentity} from "./lib/creative_reuse_identity.mjs";
+import {runScriptLoop} from "./script_loop.mjs";
+import {classifyClaudeCliError} from "./lib/claude_local_client.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -27,10 +29,10 @@ function promptBeatIds(prompt) {
   return JSON.parse(match[1]).beats.map(beat => beat.id);
 }
 
-const creativeRouteAllowlist = ["claude-local/claude-opus-5-5", "agent-space/gpt-6-astra"];
+const creativeRouteAllowlist = ["claude-local/claude-opus-5-5"];
 const creativeRouteTasks = {
   "creative-storyboard-intent-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 6000},
-  "creative-media-plan-intent-draft": {provider: "agent-space", model: "gpt-6-astra", maxTokens: 16000, mayAccept: false},
+  "creative-media-plan-intent-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 16000, mayAccept: false},
   "creative-music-plan-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 5000},
   "creative-sfx-plan-draft": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 3500},
   "creative-final-qa-verdict": {provider: "claude-local", model: "claude-opus-5-5", maxTokens: 1500},
@@ -70,14 +72,14 @@ let s09PromptBytes = 0;
   assert.equal(resolved.maxCalls, 2);
   const mediaStep = {creativeAuthorTask: "creative-media-plan-intent-draft", inputs: []};
   const mediaModel = resolveCreativeAuthorModel(root, {creativeAuthor: policy, costPolicy: "build/config/llm_routing.json"}, mediaStep);
-  assert.equal(mediaModel.provider, "agent-space");
-  assert.equal(mediaModel.model, "gpt-6-astra");
+  assert.equal(mediaModel.provider, "claude-local");
+  assert.equal(mediaModel.model, "claude-opus-5-5");
   assert.equal(mediaModel.maxOutputTokens, 16000);
   const builtS09 = taskFor({...mediaStep, id: "author-media-plan-intent"}, {id: "S09"}, {episode: episodeId(799), jobId: "fixture-job"}, path.join(root, "production/jobs/fixture-job"), mediaModel, root);
-  assert.equal(builtS09.model.provider, "agent-space", "S09 supervisor task uses its configured Agent.Space route");
-  assert.equal(builtS09.model.model, "gpt-6-astra");
+  assert.equal(builtS09.model.provider, "claude-local", "S09 supervisor task uses its configured Opus route");
+  assert.equal(builtS09.model.model, "claude-opus-5-5");
   let rejectedDispatches = 0;
-  const rejected = await executeCreativeTask({root, task: {...builtS09, model: {...builtS09.model, provider: "agent-space", model: "gpt-6-luna"}}, runLlmTaskImpl: async () => { rejectedDispatches += 1; }});
+  const rejected = await executeCreativeTask({root, task: {...builtS09, model: {...builtS09.model, provider: "claude-local", model: "gpt-6-luna"}}, runLlmTaskImpl: async () => { rejectedDispatches += 1; }});
   assert.equal(rejected.classification, "routing-policy-violation", "a non-allowlisted creative route is rejected before dispatch");
   assert.equal(rejectedDispatches, 0);
   assert.throws(() => resolveCreativeAuthorModel(root, {creativeAuthor: policy, costPolicy: "build/config/llm_routing.json"}, {creativeAuthorTask: "unknown-creative-task"}), /no configured call ceiling/);
@@ -154,17 +156,17 @@ let s09PromptBytes = 0;
   const episode = episodeId(743);
   writeCreativeRouteFixture(root);
   const inputs = writeS09Inputs(root, episode);
-  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000, maxCalls: 1}, creativeCallBudget: {maxCalls: 1}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
+  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "claude-local", model: "claude-opus-5-5", maxOutputTokens: 16000, maxCalls: 1}, creativeCallBudget: {maxCalls: 1}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
   const entries = new Map(); let mockProviderCalls = 0, reservationId = null, requestedOutputTokens = 0, providerMaxOutputTokens = 0;
   const mockCachedAstra = async (_root, taskName, input) => {
     requestedOutputTokens = input.requestedOutputTokens; providerMaxOutputTokens = input.providerMaxOutputTokens;
-    const key = cacheFile(root, taskName, "gpt-6-astra", `\n---\n${input.userText}`, 1, 16000, true, "", {type: "json_object"}, null, input.creativeReuseIdentity);
+    const key = cacheFile(root, taskName, "claude-opus-5-5", `\n---\n${input.userText}`, 1, 16000, true, "", {type: "json_object"}, null, input.creativeReuseIdentity);
     if (entries.has(key)) return entries.get(key);
-    const reservation = reserveCreativeCall(root, {episode: input.episode, taskName, maxCalls: input.creativeCallBudget.maxCalls, provider: "agent-space", model: "gpt-6-astra", routeRevisionId: input.creativeCallBudget.routeRevisionId, runId: input.creativeCallBudget.runId, reuseIdentityHash: input.creativeReuseIdentity?.sha256});
+    const reservation = reserveCreativeCall(root, {episode: input.episode, taskName, maxCalls: input.creativeCallBudget.maxCalls, provider: "claude-local", model: "claude-opus-5-5", routeRevisionId: input.creativeCallBudget.routeRevisionId, runId: input.creativeCallBudget.runId, reuseIdentityHash: input.creativeReuseIdentity?.sha256});
     if (!reservation.ok) return {errorClass: reservation.errorClass, reason: reservation.reason};
     reservationId = reservation.reservationId;
     mockProviderCalls += 1;
-    const result = {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
+    const result = {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}};
     entries.set(key, result);
     return result;
   };
@@ -174,24 +176,24 @@ let s09PromptBytes = 0;
   assert.equal(mockProviderCalls, 1, "identical compact input reuses the route-specific cache result");
   assert.equal(requestedOutputTokens, 16000);
   assert.equal(providerMaxOutputTokens, 24000, "S09 keeps 35 percent provider output headroom");
-  assert.notEqual(cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "prompt-A", 1, 16000, true), cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "prompt-B", 1, 16000, true), "changed input prompt gets a separate cache identity");
-  assert.notEqual(cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "same prompt", 1, 16000, true, "", null, null, {sha256: "a".repeat(64)}), cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "same prompt", 1, 16000, true, "", null, null, {sha256: "b".repeat(64)}), "reuse identity participates in the persistent response cache key");
-  const staleCache = cacheFile(root, "creative-media-plan-intent-draft", "gpt-6-astra", "old durable prompt", 1, 16000, true);
+  assert.notEqual(cacheFile(root, "creative-media-plan-intent-draft", "claude-opus-5-5", "prompt-A", 1, 16000, true), cacheFile(root, "creative-media-plan-intent-draft", "claude-opus-5-5", "prompt-B", 1, 16000, true), "changed input prompt gets a separate cache identity");
+  assert.notEqual(cacheFile(root, "creative-media-plan-intent-draft", "claude-opus-5-5", "same prompt", 1, 16000, true, "", null, null, {sha256: "a".repeat(64)}), cacheFile(root, "creative-media-plan-intent-draft", "claude-opus-5-5", "same prompt", 1, 16000, true, "", null, null, {sha256: "b".repeat(64)}), "reuse identity participates in the persistent response cache key");
+  const staleCache = cacheFile(root, "creative-media-plan-intent-draft", "claude-opus-5-5", "old durable prompt", 1, 16000, true);
   fs.mkdirSync(path.dirname(staleCache), {recursive: true});
   fs.writeFileSync(staleCache, JSON.stringify({schemaVersion: 1, result: {text: "cached creative response"}}));
   fs.utimesSync(staleCache, new Date(Date.now() - 31 * 24 * 60 * 60 * 1000), new Date(Date.now() - 31 * 24 * 60 * 60 * 1000));
   assert.equal(readCache(staleCache)?.text, undefined, "ordinary response cache keeps its configured expiry");
   assert.equal(readCache(staleCache, {persistent: true})?.text, "cached creative response", "hash-bound creative decisions remain resumable after the generic cache TTL");
-  assert.equal(creativeCallsUsed(root, {episode, taskName: task.creativeAuthorTask}), 1, "Astra reservation counts against the creative task ceiling");
+  assert.equal(creativeCallsUsed(root, {episode, taskName: task.creativeAuthorTask}), 1, "Opus reservation counts against the creative task ceiling");
   assert.equal(fs.existsSync(path.join(root, "build/analytics/llm_spend.json.lock")), false, "the spend ledger lock is released after its owned directory operation");
-  assert.equal(reserveCreativeCall(root, {episode, taskName: task.creativeAuthorTask, maxCalls: 1, provider: "agent-space", model: "gpt-6-astra"}).errorClass, "creative-call-ceiling");
-  releaseCreativeCall(root, reservationId, "agent-space-auth-required");
-  assert.equal(creativeCallsUsed(root, {episode, taskName: task.creativeAuthorTask}), 0, "released Astra reservation no longer consumes the creative-call ceiling");
+  assert.equal(reserveCreativeCall(root, {episode, taskName: task.creativeAuthorTask, maxCalls: 1, provider: "claude-local", model: "claude-opus-5-5"}).errorClass, "creative-call-ceiling");
+  releaseCreativeCall(root, reservationId, "claude-auth-required");
+  assert.equal(creativeCallsUsed(root, {episode, taskName: task.creativeAuthorTask}), 0, "released Opus reservation no longer consumes the creative-call ceiling");
   const spendRows = fs.readFileSync(path.join(root, "build/analytics/llm_spend.jsonl"), "utf8").trim().split(/\r?\n/).map(JSON.parse);
   const reservation = spendRows.find(row => row.reservationId === reservationId && row.creativeCallReservation);
   const release = spendRows.find(row => row.reservationId === reservationId && row.creativeCallRelease);
-  assert.equal(reservation.provider, "agent-space"); assert.equal(reservation.model, "gpt-6-astra");
-  assert.equal(release.provider, "agent-space"); assert.equal(release.model, "gpt-6-astra");
+  assert.equal(reservation.provider, "claude-local"); assert.equal(reservation.model, "claude-opus-5-5");
+  assert.equal(release.provider, "claude-local"); assert.equal(release.model, "claude-opus-5-5");
 }
 
 // Route revisions partition the ceiling; classified engine-defect discards release only that run.
@@ -199,7 +201,7 @@ let s09PromptBytes = 0;
   const root = tempRoot("creative-route-revision-budget-");
   const episode = episodeId(743), taskName = "creative-media-plan-intent-draft", oldRevision = "a".repeat(64);
   writeCreativeRouteFixture(root);
-  const currentRevision = creativeAuthorRouteRevision({root, episode, taskName, provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000}).routeRevisionId;
+  const currentRevision = creativeAuthorRouteRevision({root, episode, taskName, provider: "claude-local", model: "claude-opus-5-5", maxOutputTokens: 16000}).routeRevisionId;
   const old = reserveCreativeCall(root, {episode, taskName, maxCalls: 1, routeRevisionId: oldRevision, runId: "old-run"});
   assert.equal(old.ok, true);
   assert.equal(creativeCallsUsed(root, {episode, taskName, routeRevisionId: currentRevision}), 0, "superseded route reservations are outside the new revision's budget");
@@ -224,32 +226,6 @@ let s09PromptBytes = 0;
   assert.notEqual(creativeAuthorReuseIdentity({episode, taskName, inputBindings: {"a.json": "d".repeat(64), "b.json": "c".repeat(64)}, routeRevisionId: currentRevision, engineFileFingerprint: "f".repeat(64)}).sha256, identityA.sha256, "changed engine fingerprint invalidates reuse");
 }
 
-// The routed client releases an Astra call ceiling reservation when credentials stop dispatch before transport.
-{
-  const root = tempRoot("creative-agent-space-release-");
-  const episode = episodeId(743);
-  writeCreativeRouteFixture(root);
-  const priorKey = process.env.AGENT_SPACE_API_KEY;
-  try {
-    delete process.env.AGENT_SPACE_API_KEY;
-    const result = await runLlmTask(root, "creative-media-plan-intent-draft", {
-      userText: "Return a small JSON object.", jsonMode: true, episode,
-      requestedOutputTokens: 16000, providerMaxOutputTokens: 24000,
-      creativeCallBudget: {taskName: "creative-media-plan-intent-draft", maxCalls: 1},
-    });
-    assert.equal(result.errorClass, "agent-space-auth-required", "missing Agent.Space credential fails before dispatch");
-    assert.equal(creativeCallsUsed(root, {episode, taskName: "creative-media-plan-intent-draft"}), 0, "pre-dispatch Astra failure releases its creative-call reservation");
-    const rows = fs.readFileSync(path.join(root, "build/analytics/llm_spend.jsonl"), "utf8").trim().split(/\r?\n/).map(JSON.parse);
-    const reservation = rows.find(row => row.creativeCallReservation);
-    const release = rows.find(row => row.creativeCallRelease);
-    assert.equal(reservation.provider, "agent-space"); assert.equal(reservation.model, "gpt-6-astra");
-    assert.equal(release.provider, "agent-space"); assert.equal(release.model, "gpt-6-astra");
-  } finally {
-    if (priorKey === undefined) delete process.env.AGENT_SPACE_API_KEY;
-    else process.env.AGENT_SPACE_API_KEY = priorKey;
-  }
-}
-
 // A bounded 50-beat S09 task compacts its hash-bound inputs deterministically and omits transcript timings and unrelated strategies.
 {
   const root = tempRoot("creative-s09-compact-input-");
@@ -257,7 +233,7 @@ let s09PromptBytes = 0;
   writeCreativeRouteFixture(root);
   const beats = Array.from({length: 50}, (_value, index) => ({id: `beat-${String(index).padStart(2, "0")}`, sectionTitle: index < 25 ? "Opening" : "Resolution", narration: `Beat ${index} explains a distinct part of the verified story with a concise spoken sentence.`, approxDurationSec: 7 + index % 3, visualIntent: `Show the specific mechanism and consequence for beat ${index}.`, visualAnchors: [`visible subject ${index}`, `physical detail ${index}`], queryFamilies: [`subject action ${index}`, `context evidence ${index}`], onScreenText: [`Detail ${index}`]}));
   const inputs = writeS09Inputs(root, episode, beats);
-  const task = {episode, stage: "S09", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {provider: "agent-space", model: "gpt-6-astra"}, artifactContract: {instruction: "Do not choose timing."}};
+  const task = {episode, stage: "S09", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {provider: "claude-local", model: "claude-opus-5-5"}, artifactContract: {instruction: "Do not choose timing."}};
   const prompt = promptFor(task, inputs, null, root);
   s09PromptBytes = Buffer.byteLength(prompt, "utf8");
   assert(s09PromptBytes < 60 * 1024, `50-beat S09 prompt is ${s09PromptBytes} bytes, below 60 KiB`);
@@ -280,11 +256,11 @@ let s09PromptBytes = 0;
   writeCreativeRouteFixture(root);
   const beats = Array.from({length: 50}, (_value, index) => ({id: `beat-${String(index).padStart(2, "0")}`, section: "Story", narration: `The verified narration for beat ${index} describes one concrete development.`}));
   const inputs = writeS09Inputs(root, episode, beats);
-  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000, maxCalls: 3}, creativeCallBudget: {maxCalls: 3}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
+  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "claude-local", model: "claude-opus-5-5", maxOutputTokens: 16000, maxCalls: 3}, creativeCallBudget: {maxCalls: 3}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
   const fullPrompts = [];
   const mockFullAuthor = async (_root, _taskName, input) => {
     fullPrompts.push(input.userText);
-    return {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
+    return {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}};
   };
   const first = await executeCreativeTask({root, task, runLlmTaskImpl: mockFullAuthor});
   assert.equal(first.ok, true, JSON.stringify(first));
@@ -295,7 +271,7 @@ let s09PromptBytes = 0;
   assert.match(original.authoringContext.compactInputsSha256, /^[a-f0-9]{64}$/);
   assert.deepEqual(original.authoringContext.task, {stage: "S09", creativeAuthorTask: "creative-media-plan-intent-draft"});
   assert.match(original.authoringContext.creativeReuseIdentity.sha256, /^[a-f0-9]{64}$/);
-  assert.deepEqual(original.authoringContext.route, {provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000});
+  assert.deepEqual(original.authoringContext.route, {provider: "claude-local", model: "claude-opus-5-5", maxOutputTokens: 16000});
   const thinIds = ["beat-43", "beat-49"];
   original.beats = original.beats.map(row => row.scriptBeatId === "beat-43"
     ? {...row, evidenceIntent: "Reuses sources."}
@@ -310,7 +286,7 @@ let s09PromptBytes = 0;
     assert.equal(input.creativeCallBudget.maxCalls, 3);
     assert.match(input.creativeCallBudget.routeRevisionId, /^[a-f0-9]{64}$/);
     repairPrompts.push(input.userText);
-    return {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
+    return {text: JSON.stringify({schemaVersion: 1, episode, beats: promptBeatIds(input.userText).map(validMediaIntentRow)}), finishReason: "stop", authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}};
   };
   const repaired = await executeCreativeTask({root, task, runLlmTaskImpl: mockRepair});
   assert.equal(repaired.ok, true);
@@ -331,14 +307,14 @@ let s09PromptBytes = 0;
   const episode = episodeId(748);
   writeCreativeRouteFixture(root);
   const inputs = writeS09Inputs(root, episode);
-  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000, maxCalls: 3}, creativeCallBudget: {maxCalls: 3}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
+  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "claude-local", model: "claude-opus-5-5", maxOutputTokens: 16000, maxCalls: 3}, creativeCallBudget: {maxCalls: 3}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
   let calls = 0;
   const thin = {...validMediaIntentRow("beat-b"), evidenceIntent: "Reuses sources."};
   const mock = async (_root, _taskName, input) => {
     calls += 1;
     const ids = promptBeatIds(input.userText);
     const rows = ids.map(id => id === "beat-b" ? thin : validMediaIntentRow(id));
-    return {text: JSON.stringify({schemaVersion: 1, episode, beats: rows}), finishReason: "stop", authoredBy: {provider: "agent-space", model: "gpt-6-astra"}, routeProvenance: {routeId: "agent-space/gpt-6-astra"}};
+    return {text: JSON.stringify({schemaVersion: 1, episode, beats: rows}), finishReason: "stop", authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}, routeProvenance: {routeId: "claude-local/claude-opus-5-5"}};
   };
   const result = await executeCreativeTask({root, task, runLlmTaskImpl: mock});
   assert.equal(calls, 2, "fresh authoring makes one full call and one repair call");
@@ -349,22 +325,87 @@ let s09PromptBytes = 0;
   assert.match(result.error, /beat-b/);
 }
 
-// An unavailable configured Astra route is a typed defer with no alternate creative provider.
+// An unavailable configured Opus route is a typed defer with no alternate creative provider.
 {
   const root = tempRoot("creative-unavailable-");
   const episode = episodeId(745);
   writeCreativeRouteFixture(root);
   const inputs = writeS09Inputs(root, episode);
-  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "agent-space", model: "gpt-6-astra", maxOutputTokens: 16000, maxCalls: 1}, creativeCallBudget: {maxCalls: 1}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
+  const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "claude-local", model: "claude-opus-5-5", maxOutputTokens: 16000, maxCalls: 1}, creativeCallBudget: {maxCalls: 1}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
   let called = 0;
-  const result = await executeCreativeTask({root, task, runLlmTaskImpl: async () => { called += 1; return {errorClass: "agent-space-unavailable", retryable: true, reason: "fixture outage"}; }});
-  assert.equal(called, 1, "only the configured Agent.Space adapter was consulted");
+  const result = await executeCreativeTask({root, task, runLlmTaskImpl: async () => { called += 1; return {errorClass: "claude-timeout", retryable: true, reason: "fixture Claude CLI timeout"}; }});
+  assert.equal(called, 1, "only the configured Opus route was consulted");
   assert.equal(result.status, "deferred-rate-limit");
   assert.equal(result.classification, "provider-retryable");
   assert.equal(fs.existsSync(path.join(root, "build/media_plan_creative_intent.json")), false, "unavailable author writes no creative artifact");
 }
 
-// S09 binds Astra intent into the exact schema plan without editing source evidence or timing.
+// The routed Claude client preserves bound inputs, releases pre-dispatch reservations, and never
+// accepts an artifact when its CLI, subscription auth, or quota is unavailable.
+{
+  const priorEnv = {NODE_ENV: process.env.NODE_ENV};
+  const cases = [
+    {name: "cli-missing", expected: "claude-cli-missing", message: "ENOENT: Claude Code CLI was not found"},
+    {name: "auth", expected: "claude-auth-required", message: "Not logged in - Please run /login"},
+    {name: "quota", expected: "claude-usage-limit", message: "Claude usage limit reached; resets at 2099-01-01T00:00:00Z"},
+  ];
+  try {
+    for (const [index, fixture] of cases.entries()) {
+      const root = tempRoot(`creative-claude-${fixture.name}-`), episode = episodeId(760 + index);
+      writeCreativeRouteFixture(root);
+      const inputs = writeS09Inputs(root, episode);
+      const inputHashes = inputs.map(row => digest(fs.readFileSync(path.join(root, row.path))));
+      const task = {episode, stage: "S09", workflowStep: "author-media-plan-intent", purpose: "media intent", creativeAuthorTask: "creative-media-plan-intent-draft", model: {adapter: "llm-client", provider: "claude-local", model: "claude-opus-5-5", maxOutputTokens: 16000, maxCalls: 1}, creativeCallBudget: {maxCalls: 1}, allowedArtifacts: ["build/media_plan_creative_intent.json"], optionalInputs: [], artifactContract: {instruction: "Author visual intent."}, inputEvidence: inputs};
+      let routedFailure = null;
+      process.env.NODE_ENV = "test";
+      const result = await executeCreativeTask({root, task, runLlmTaskImpl: async (...args) => {
+        const input = args[2];
+        const testClaudeLocalClient = async () => {
+          const error = new Error(fixture.message);
+          error.errorClass = classifyClaudeCliError(error);
+          error.code = error.errorClass;
+          throw error;
+        };
+        routedFailure = await runLlmTask(args[0], args[1], {...input, testClaudeLocalClient});
+        return routedFailure;
+      }});
+      assert.equal(routedFailure?.errorClass, fixture.expected, `${fixture.name} remains a typed Claude route failure: ${JSON.stringify(routedFailure)}`);
+      assert.equal(routedFailure?.routeProvenance?.requestedProvider, "claude-local", "no alternate model may replace the configured Opus provider");
+      assert.equal(result.ok, false, `${fixture.name} cannot produce an accepted creative result`);
+      assert.equal(result.route?.requestedModel || routedFailure.routeProvenance?.requestedModel, "claude-opus-5-5");
+      assert.equal(fs.existsSync(path.join(root, "build/media_plan_creative_intent.json")), false, `${fixture.name} writes no accepted artifact`);
+      assert.deepEqual(inputs.map(row => digest(fs.readFileSync(path.join(root, row.path)))), inputHashes, `${fixture.name} preserves the input checkpoint`);
+      assert.equal(creativeCallsUsed(root, {episode, taskName: task.creativeAuthorTask}), 0, `${fixture.name} releases its pre-dispatch creative reservation so a later resume can retry`);
+    }
+  } finally {
+    for (const [key, value] of Object.entries(priorEnv)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  }
+}
+
+// S06 critique reservations span separate loop invocations and resumes for the same episode.
+{
+  const root = tempRoot("creative-script-critique-budget-"), episode = episodeId(766);
+  fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
+  fs.mkdirSync(path.join(root, "production"), {recursive: true});
+  fs.copyFileSync(path.join(ROOT, "build/config/llm_routing.json"), path.join(root, "build/config/llm_routing.json"));
+  fs.copyFileSync(path.join(ROOT, "production/SUPERVISOR_POLICY.json"), path.join(root, "production/SUPERVISOR_POLICY.json"));
+  const priorEnv = {NODE_ENV: process.env.NODE_ENV};
+  process.env.NODE_ENV = "test";
+  try {
+    let draft = 0;
+    const options = {root, episode, script: "Initial sourced script with enough words.", narration: "narration", beats: {beats: []}, sources: {sources: []}, maxRounds: 1, callClaude: async () => ({text: JSON.stringify({scriptMarkdown: `Draft ${++draft} sourced script with enough words.`}), authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}})};
+    const callCritique = async ({prompt}) => runLlmTask(root, "script-critique", {userText: prompt, jsonMode: true, episode, providerMaxOutputTokens: 12000, creativeCallBudget: {taskName: "script-critique", maxCalls: 2}, testClaudeLocalClient: async () => ({text: JSON.stringify({blockingFindings: [], findings: []}), finishReason: "stop", usage: {available: false, promptTokens: 0, completionTokens: 0}, authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}})});
+    await runScriptLoop({...options, callCritique});
+    await runScriptLoop({...options, callCritique});
+    assert.equal(creativeCallsUsed(root, {episode, taskName: "script-critique"}), 2, "critique use remains recorded across independent loop invocations");
+    await assert.rejects(() => runScriptLoop({...options, callCritique}), /script-critique unavailable:.*authorized creative calls/i, "a later retry/resume cannot exceed the per-episode critique ceiling");
+    assert.equal(creativeCallsUsed(root, {episode, taskName: "script-critique"}), 2, "rejected critique attempts do not raise the authorized ceiling");
+  } finally {
+    for (const [key, value] of Object.entries(priorEnv)) value === undefined ? delete process.env[key] : process.env[key] = value;
+  }
+}
+
+// S09 binds Opus intent into the exact schema plan without editing source evidence or timing.
 {
   assert.deepEqual(mediaIntentRowConflicts(validMediaIntentRow("beat-a")), [], "the binder's shared minimum checks accept a complete row");
   assert.deepEqual(mediaIntentRowConflicts({...validMediaIntentRow("beat-query-context"),queryContext:{subject:"bridge",namedEntities:[],placeType:"river canyon",era:"",activity:"construction",action:"concrete pouring"}}), [], "structured sourcing context may leave unsupported era/entity details empty");
@@ -425,12 +466,12 @@ let s09PromptBytes = 0;
   assert(cycle.includes("reviewerRunId===rev.authorRunId"), "storyboard cycle still refuses author/reviewer run reuse");
 }
 
-// The task route table owns each provider/model; the allowlist contains only the two approved creative routes.
+// The task route table owns each provider/model; the creative allowlist contains only Opus.
 {
   const map = JSON.parse(fs.readFileSync(path.join(ROOT, "production/EXECUTION_MAP.json"), "utf8"));
   const policy = JSON.parse(fs.readFileSync(path.join(ROOT, "production/SUPERVISOR_POLICY.json"), "utf8"));
   const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/llm_routing.json"), "utf8"));
-  assert.deepEqual(routing.creativeAuthorRouteAllowlist, ["claude-local/claude-opus-5-5", "agent-space/gpt-6-astra"]);
+  assert.deepEqual(routing.creativeAuthorRouteAllowlist, ["claude-local/claude-opus-5-5"]);
   const routeId = task => `${task?.provider}/${task?.model}`;
   for (const [taskName, maxCalls] of Object.entries(policy.creativeAuthor.maxCallsPerEpisode)) {
     assert(Number.isInteger(maxCalls) && maxCalls > 0, `${taskName} has a positive per-episode creative-call ceiling`);

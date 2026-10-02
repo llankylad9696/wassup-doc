@@ -1604,7 +1604,10 @@ export async function runLlmTask(root, taskName, input = {}) {
   let result;
   try {
     if (spec.provider === "claude-local") {
-      result = await callClaudeLocal({
+      const claudeClient = process.env.NODE_ENV === "test" && typeof input.testClaudeLocalClient === "function"
+        ? input.testClaudeLocalClient
+        : callClaudeLocal;
+      result = await claudeClient({
         model: resolvedRoute.requestedModel, systemText: input.systemText, userText: input.userText,
         jsonMode: Boolean(input.jsonMode), maxOutputTokens: outputBudget.providerOutputTokens,
         timeoutMs: input.timeoutMs,

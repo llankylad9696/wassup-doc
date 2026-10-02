@@ -48,7 +48,7 @@
   "geminiModelFallback": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview"],
   "mediaPayloadCaps": {"maxImagesPerRequest": 4, "maxFramesPerRequest": 4, "maxInlineMediaBytesPerItem": 4000000, "maxInlineMediaBytesTotal": 12000000, "gemmaTokenMath": {"textTokens": 1000, "tokensPerImageOrFrame": 700, "maxOutputTokens": 1500, "worstCase": 5300, "limit": 12800, "headroomRatio": 0.5859375}},
   "ceilings": {"perEpisodeUsd": 2.0, "perCallMaxTokens": 6000},
-  "creativeAuthorRouteAllowlist": ["claude-local/claude-opus-5-5", "agent-space/gpt-6-astra"],
+  "creativeAuthorRouteAllowlist": ["claude-local/claude-opus-5-5"],
   "tasks": {
     "media-triage-metadata": {"provider": "gemini", "model": "gemma-4-26b-a4b-it", "fallbackModels": ["gemma-4-31b-it"], "maxTokens": 1200, "mayAccept": false},
     "media-triage-visual": {"provider": "gemini", "model": "gemma-4-31b-it", "fallbackModels": ["gemma-4-26b-a4b-it"], "requiresVision": true, "maxTokens": 1200, "mayAccept": false},
@@ -74,7 +74,7 @@
     "storyboard-review-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 6000, "mayAccept": false},
     "youtube-metadata-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 2000, "mayAccept": false},
     "doc-consolidation-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 4000, "mayAccept": false},
-    "script-critique": {"provider": "agent-space", "model": "gpt-6-astra", "maxTokens": 4000, "mayAccept": false},
+    "script-critique": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 4000, "mayAccept": false},
     "image-prompt-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 1200, "mayAccept": false}
   },
   "deprecatedProviders": {"deepseek": "provider-deprecated", "alibaba": "provider-deprecated"}

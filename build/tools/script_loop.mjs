@@ -36,15 +36,15 @@ function localDraftCheck(script) {
   return {ok: errors.length === 0, errors};
 }
 function assertProvider(result, expected, label) {
+  if (result?.fallback) throw new Error(`${label} unavailable: ${result.reason || result.errorClass || "typed provider failure"}`);
   const actual = String(result?.authoredBy?.provider || "").toLowerCase();
   if (actual !== expected) throw new Error(`${label} must use ${expected}; received ${actual || "unattributed"}`);
-  if (result?.fallback) throw new Error(`${label} unavailable: ${result.reason || result.errorClass || "typed provider failure"}`);
 }
 
-/** Execute the bounded S06 Opus -> Astra -> Opus loop. */
+/** Execute the bounded S06 Opus script authoring and critique loop. */
 export async function runScriptLoop({
   root = process.cwd(), episode, script = "", narration = "", beats = {}, sources = {},
-  maxRounds = 2, callClaude = null, callAstra = null, validate = localDraftCheck,
+  maxRounds = 2, callClaude = null, callCritique = null, validate = localDraftCheck,
 } = {}) {
   const normalizedEpisode = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode)) throw new Error("script loop requires episode EP###");
@@ -55,7 +55,12 @@ export async function runScriptLoop({
     if (!Number.isInteger(maxCalls) || maxCalls < 1) throw new Error(`${task} has no policy-pinned Opus call ceiling`);
     return runLlmTask(root, task, {userText: prompt, jsonMode: true, episode: normalizedEpisode, providerMaxOutputTokens: 12000, creativeCallBudget: {taskName: task, maxCalls}});
   });
-  const astra = callAstra || (async ({prompt}) => runLlmTask(root, "script-critique", {userText: prompt, jsonMode: true, episode: normalizedEpisode, providerMaxOutputTokens: 12000}));
+  const critiqueCall = callCritique || (async ({prompt}) => {
+    const policy = JSON.parse(fs.readFileSync(path.join(root, "production", "SUPERVISOR_POLICY.json"), "utf8"));
+    const maxCalls = Number(policy.creativeAuthor?.maxCallsPerEpisode?.["script-critique"] || 0);
+    if (!Number.isInteger(maxCalls) || maxCalls < 1) throw new Error("script-critique has no policy-pinned Opus call ceiling");
+    return runLlmTask(root, "script-critique", {userText: prompt, jsonMode: true, episode: normalizedEpisode, providerMaxOutputTokens: 12000, creativeCallBudget: {taskName: "script-critique", maxCalls}});
+  });
   let current = String(script).trim();
   const rounds = [];
   for (let round = 1; round <= Math.max(1, Math.min(2, Number(maxRounds) || 2)); round += 1) {
@@ -66,9 +71,9 @@ export async function runScriptLoop({
     if (!draft.trim()) throw new Error(`script-draft round ${round} returned no script`);
     const draftCheck = validate(draft, {phase: "draft", round, episode: normalizedEpisode, beats, sources});
     if (draftCheck && draftCheck.ok === false) throw new Error(`script draft failed contract: ${(draftCheck.errors || []).join("; ")}`);
-    const critiquePrompt = `You are Codex ASTRA, an adversarial script reviewer. Check every claim against SOURCES.JSON, then assess structure, retention, unsupported certainty, and visual/sourceability. Return ONLY strict JSON with {"blockingFindings":[{"id":"...","severity":"blocking","claim":"...","sourceId":"...","reason":"...","requiredChange":"..."}],"findings":[],"summary":"..."}. An empty blockingFindings array is a clean review.\n\n${packageContext({episode: normalizedEpisode, script: draft, narration, beats, sources})}`;
-    const critiqueResult = await astra({prompt: critiquePrompt, round, draft});
-    assertProvider(critiqueResult, "agent-space", "script-critique");
+    const critiquePrompt = `You are Claude Opus 5.5, an adversarial script reviewer. Check every claim against SOURCES.JSON, then assess structure, retention, unsupported certainty, and visual/sourceability. Return ONLY strict JSON with {"blockingFindings":[{"id":"...","severity":"blocking","claim":"...","sourceId":"...","reason":"...","requiredChange":"..."}],"findings":[],"summary":"..."}. An empty blockingFindings array is a clean review.\n\n${packageContext({episode: normalizedEpisode, script: draft, narration, beats, sources})}`;
+    const critiqueResult = await critiqueCall({prompt: critiquePrompt, round, draft});
+    assertProvider(critiqueResult, "claude-local", "script-critique");
     const critique = parseJson(critiqueResult?.text ?? critiqueResult);
     const blocking = blockingFindings(critique);
     rounds.push({round, draftPromptSha256: hash(draftPrompt), draftOutputSha256: hash(draft), critiquePromptSha256: hash(critiquePrompt), critiqueOutputSha256: hash(critiqueResult?.text ?? json(critique)), critique, authoredBy: {draft: draftResult?.authoredBy || null, critique: critiqueResult?.authoredBy || null}});

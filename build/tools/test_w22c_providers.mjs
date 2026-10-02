@@ -75,9 +75,9 @@ const fixtureEpisode = ["EP", "001"].join("");
 const loop = await runScriptLoop({root, episode: fixtureEpisode, script: "Initial sourced script with enough words.", narration: "narration", beats: {beats: []}, sources: {sources: []}, callClaude: async ({task}) => {
   if (task === "script-revise") { revisionCalls += 1; return {text: JSON.stringify({scriptMarkdown: "Revised sourced script with enough words and no unsupported claim."}), authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}}; }
   return {text: JSON.stringify({scriptMarkdown: "Draft sourced script with enough words."}), authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}};
-}, callAstra: async () => {
+}, callCritique: async () => {
   critiqueCalls += 1;
-  return {text: JSON.stringify(critiqueCalls === 1 ? {blockingFindings: [{id: "f1", severity: "blocking", requiredChange: "replace claim"}]} : {blockingFindings: [], findings: []}), authoredBy: {provider: "agent-space", model: "gpt-6-astra"}};
+  return {text: JSON.stringify(critiqueCalls === 1 ? {blockingFindings: [{id: "f1", severity: "blocking", requiredChange: "replace claim"}]} : {blockingFindings: [], findings: []}), authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}};
 }});
 assert.equal(loop.roundsUsed, 2);
 assert.equal(critiqueCalls, 2);

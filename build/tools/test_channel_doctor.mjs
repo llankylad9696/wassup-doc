@@ -110,15 +110,15 @@ function fixture() {
     policy: {networkRequired: true},
     providers: [
       {id: "fixture-media", name: "Fixture local media route", route: "fixture-route", enabled: true, required: true, keys: ["FIXTURE_MEDIA_KEY"]},
-      {id: "agent-space", name: "Fixture Agent.Space", route: "fixture-agent", enabled: true, required: true, keys: ["AGENT_SPACE_API_KEY"], models: ["gpt-6-astra"]},
+      {id: "agent-space", name: "Fixture Agent.Space", route: "fixture-agent", enabled: true, required: true, keys: ["AGENT_SPACE_API_KEY"], models: []},
       {id: "gemini", name: "Fixture Gemini", route: "fixture-gemini", enabled: true, required: true, keys: ["GEMINI_API_KEY"]},
       {id: "claude-local", name: "Fixture Claude Code", route: "fixture-claude", enabled: true, required: true, model: "claude-opus-5-5"},
     ],
   });
   write(engine, "build/config/provider_capabilities.json", {schemaVersion: 1, geminiKeyPool: {keyEnvNames: ["GEMINI_API_KEY"]}});
   const llmTasks = [
-    ["script-critique", "agent-space", "gpt-6-astra"],
-    ["creative-media-plan-intent-draft", "agent-space", "gpt-6-astra"],
+    ["script-critique", "claude-local", "claude-opus-5-5"],
+    ["creative-media-plan-intent-draft", "claude-local", "claude-opus-5-5"],
     ["creative-storyboard-intent-draft", "claude-local", "claude-opus-5-5"],
     ["owned-library-review", "gemini", "gemini-fixture"],
     ["media-review", "gemini", "gemini-fixture"],
@@ -134,7 +134,7 @@ function fixture() {
     ["script-revise", "claude-local", "claude-opus-5-5"],
     ["youtube-metadata-draft", "claude-local", "claude-opus-5-5"],
   ];
-  write(engine, "build/config/llm_routing.json", {schemaVersion: 1, creativeAuthorRouteAllowlist: ["claude-local/claude-opus-5-5", "agent-space/gpt-6-astra"], tasks: Object.fromEntries(llmTasks.map(([id, provider, model]) => [id, {provider, model, maxTokens: id === "creative-media-plan-intent-draft" ? 16000 : 4000}]))});
+  write(engine, "build/config/llm_routing.json", {schemaVersion: 1, creativeAuthorRouteAllowlist: ["claude-local/claude-opus-5-5"], tasks: Object.fromEntries(llmTasks.map(([id, provider, model]) => [id, {provider, model, maxTokens: id === "creative-media-plan-intent-draft" ? 16000 : 4000}]))});
   write(engine, "build/config/disk_budget.json", {schemaVersion: 2, hardFloorBytes: 100, defaultProjectedNeedBytes: 0, estimators: {reviewPreviewBytesPerCandidate: 12, renderBytesPerSecond: 100, assemblyOverheadFactor: 1.1}});
   const skillsRoot = path.join(engine, ".agents/skills");
   for (const skill of ["hyperframes-core", "hyperframes-creative", "hyperframes-cli"])
@@ -198,27 +198,15 @@ try {
   assert.equal(check(report, "S23", "S23-skills").status, "PASS", "advisory skills do not become missing-skill blockers");
   const withoutClaude = {probes: {...fixtureProbe, claudeLauncher: () => ({found: false, runnable: false, error: "fixture Claude CLI missing"})}};
   report = run(f, withoutClaude);
-  assert.equal(check(report, "S09", "S09-creative-author").status, "PASS", "S09 Astra route does not require the Claude CLI");
-  const envBeforeAgentSpaceRemoval = fs.readFileSync(f.envFile, "utf8");
-  const processAgentSpaceKey = process.env.AGENT_SPACE_API_KEY;
-  try {
-    delete process.env.AGENT_SPACE_API_KEY;
-    fs.writeFileSync(f.envFile, envBeforeAgentSpaceRemoval.replace(/^AGENT_SPACE_API_KEY=.*\r?\n/m, ""));
-    report = run(f, withoutClaude);
-    assert.equal(check(report, "S09", "S09-creative-author").status, "FAIL", "S09 requires the Agent.Space credential for its configured Astra route");
-  } finally {
-    fs.writeFileSync(f.envFile, envBeforeAgentSpaceRemoval);
-    if (processAgentSpaceKey === undefined) delete process.env.AGENT_SPACE_API_KEY;
-    else process.env.AGENT_SPACE_API_KEY = processAgentSpaceKey;
-  }
+  assert.equal(check(report, "S09", "S09-creative-author").status, "FAIL", "S09 Opus route requires the Claude CLI");
   report = run(f);
   const providerRegistryFile = path.join(f.engine, "build/config/provider_registry.json");
   const providerRegistry = JSON.parse(fs.readFileSync(providerRegistryFile, "utf8"));
-  providerRegistry.providers.find(row => row.id === "agent-space").enabled = false;
+  providerRegistry.providers.find(row => row.id === "claude-local").enabled = false;
   write(f.engine, "build/config/provider_registry.json", providerRegistry);
   report = run(f);
   assert.equal(check(report, "S06", "S06-llm-script-critique").status, "FAIL", "a disabled stage-routed provider blocks startup");
-  providerRegistry.providers.find(row => row.id === "agent-space").enabled = true;
+  providerRegistry.providers.find(row => row.id === "claude-local").enabled = true;
   write(f.engine, "build/config/provider_registry.json", providerRegistry);
   report = run(f);
   const lowDiskIdentity = channelDoctorIdentity({root: f.channel, jobDir: f.jobDir, job: JSON.parse(fs.readFileSync(path.join(f.jobDir, "job.json"), "utf8")), probes: {...fixtureProbe, probeDisk: () => ({bavail: 100, bsize: 1})}}).fingerprint;
