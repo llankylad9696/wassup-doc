@@ -1,0 +1,312 @@
+## 1. Decisions
+
+- **Approve W276 as a deterministic registry and validation change; shipping requires W272 and director integration checks.** `ADDENDUM.astra.md` §3 explicitly distinguishes enablement from qualification.
+- Use exactly four lowercase statuses: `enabled` = configured but unqualified; `qualified` = qualification claimed and verified; `blocked` = unavailable; `deprecated` = retained for reference but unavailable for new allocations.
+- Retain the existing `enabled` boolean for compatibility; require `true` for `enabled|qualified` and `false` for `blocked|deprecated`, preventing contradictory records.
+- Migrate existing `enabled:true` records to `status:"enabled"` and `enabled:false` records to `status:"blocked"`; create no qualified or deprecated records.
+- Keep `object-3d` blocked with `enabled:false` and no qualification references; `SYSTEM_INVENTORY.md` cites its hold at `build/config/treatment_registry.json:1349` and failed W258 visual review.
+- Qualification requires an explicit `qualified` declaration, current passing evidence, complete dependency declarations, and available renderer manifests; receipts alone never promote a treatment.
+- Represent unknown required-data and renderer declarations as `null`; reserve `[]` for a verified absence of requirements, avoiding invented capability metadata.
+- Initialize fallback lists to `[]`; never infer fallback safety from treatment names, automatically select a fallback, or treat a fallback as qualification of its parent.
+- Define `registryHash` over the capability definition, excluding lifecycle fields; define `snapshotHash` over the complete snapshot, so promotion avoids circular evidence hashes while lifecycle changes still invalidate snapshots.
+- Bind qualification to the exact supplied `engineCommit`; an engine change requires requalification, accepting conservative invalidation over stale acceptance.
+- Invalid registry structure fails validation; stale or unavailable qualification produces an effective `blocked` snapshot entry without modifying the registry.
+- Introduce no model calls, production routes, effort settings, provider probes, or credentials; this order is entirely local and deterministic.
+- **Reuse no W261 code as approved evidence.** No draft diff or callable workspace was supplied here; the inventory reports missing W261 evidence. Retain only the addendum’s qualification-field requirements and coverage intent.
+- The supplied inventory does not expose existing capability APIs, W272 exports, or integration-suite filenames; the APIs and new test paths below are explicit additions, not claims about inspected code.
+
+## 2. Files
+
+**`build/config/treatment_registry.json` — modify.**
+
+Preserve its existing container layout, IDs, record order, and unrelated fields. Add these fields to every existing treatment record:
+
+```text
+status: "enabled" | "qualified" | "blocked" | "deprecated"
+statusReason: nonempty string
+qualificationRefs: unique SHA-256 strings[]
+requiredDataKinds: null | unique nonempty strings[]
+rendererDependencies: null | RendererDependency[]
+fallbackTreatmentIds: unique existing treatment IDs[]
+```
+
+`RendererDependency` is a closed object:
+
+```text
+rendererId: nonempty string
+manifestHash: SHA-256 string
+```
+
+Migration values:
+
+- `status`: the boolean mapping in Decisions.
+- `statusReason`: `"LEGACY_ENABLED_UNQUALIFIED"` or `"LEGACY_DISABLED"` respectively.
+- `object-3d.statusReason`: `"W258_VISUAL_REVIEW_HOLD"`.
+- `qualificationRefs: []`, `requiredDataKinds: null`, `rendererDependencies: null`, `fallbackTreatmentIds: []`.
+
+These nulls deliberately record the inventory’s missing dependency detail; W276 must not invent renderer IDs or required-data catalogs.
+
+**`build/tools/lib/capability_registry.mjs` — create or extend.**
+
+Add these named exports; preserve any existing exports and their signatures:
+
+```js
+export const CAPABILITY_STATUSES;
+// Object.freeze(["enabled", "qualified", "blocked", "deprecated"])
+
+export function validateTreatmentRegistry(registry);
+// -> void; throws on invalid input
+
+export function computeRegistryHash(registry);
+// -> lowercase 64-character SHA-256
+
+export function validateTreatmentQualification(
+  qualification,
+  { treatmentId, registryHash, engineCommit, resolveArtifact }
+);
+// -> void; throws on invalid, stale, failed, or unresolved evidence
+
+export function buildCapabilitySnapshot({
+  registry,
+  engineCommit,
+  rendererManifests,
+  resolveArtifact
+});
+// -> CapabilitySnapshotV1
+
+export function validateCapabilitySnapshot(snapshot, context);
+// -> void; rebuilds from context and requires deep equality
+
+export function assertTreatmentAvailable(snapshot, treatmentId, context);
+// -> snapshot treatment entry; validates snapshot first;
+// throws unless entry.status === "qualified" && entry.executable === true
+```
+
+Explicit input and implementation contracts:
+
+- `registry` is the parsed registry file. Its `treatments` member may be an existing array of records with `id`, or an existing object keyed by treatment ID. Support both deterministically; reject other layouts. For a keyed object, any explicit `id` must equal its key. Do not silently restructure the file.
+- `rendererManifests` is a plain object mapping renderer IDs to `{manifestHash, available:boolean}`; both fields required.
+- `resolveArtifact(hash)` is a synchronous caller-supplied function returning `Uint8Array` bytes from a trusted local artifact store, or `null` when absent. It performs no network requests. Exceptions mean unavailable evidence.
+- `context` contains exactly the four inputs accepted by `buildCapabilitySnapshot`.
+- All artifact references hash **raw bytes**. Hash bytes before parsing qualification JSON.
+- `engineCommit` must match `^(?:[0-9a-f]{40}|[0-9a-f]{64})$`; never run Git inside these functions.
+- Canonical JSON recursively sorts object keys lexically, preserves array order, uses JSON primitive encoding and no whitespace; reject non-JSON values and nonfinite numbers. Use Node `crypto` SHA-256 over UTF-8.
+- Registry hash projection is a deep copy of the complete registry with only root `registryHash` and treatment-level `status`, `statusReason`, `enabled`, and `qualificationRefs` removed. If a root `registryHash` exists, require equality to the computed hash.
+- Snapshot hash uses the same canonical encoding with only root `snapshotHash` removed.
+- Treat required-data, qualification-reference, and renderer lists as sets: reject duplicates; sort copies in snapshot output. Preserve fallback order because it expresses preference.
+- Reject unknown fallback IDs, self-fallbacks, and directed fallback cycles. A blocked fallback may remain listed; listing never makes it executable.
+- A declared qualified record requires nonempty `qualificationRefs`, non-null dependency declarations, and at least one renderer dependency.
+- Every referenced qualification must pass validation; there is no “any passing receipt wins” rule.
+- No global caches, input mutation, filesystem writes, clock reads, subprocesses, or environment reads.
+
+Throw `Error` objects with deterministic `code` and `path` properties:
+
+| Condition | `code` |
+|---|---|
+| Missing required field | `MISSING_FIELD` |
+| Invalid type, enum, duplicate, contradiction, graph, or hash | `SCHEMA_MISMATCH` |
+| Registry/commit mismatch against current context | `STALE_CHECKPOINT` |
+| Failed, absent, unreadable evidence or unavailable treatment/renderer | `CAPABILITY_UNAVAILABLE` |
+
+Validate shape before semantic checks; inspect treatment IDs lexically and array items in order.
+
+**`build/schemas/CapabilitySnapshotV1.schema.json` — create or extend.**
+
+Use JSON Schema draft 2020-12. All objects below are closed; every listed field is required.
+
+```text
+schemaVersion: const "CapabilitySnapshotV1"
+registryHash: Hash
+snapshotHash: Hash
+engineCommit: Commit
+treatments: TreatmentEntry[]  // unique treatmentId; lexical order
+```
+
+`TreatmentEntry`:
+
+```text
+treatmentId: nonempty string
+registryStatus: Status
+status: Status
+statusReason: nonempty string
+enabled: boolean
+executable: boolean
+qualificationRefs: unique Hash[]
+requiredDataKinds: null | unique nonempty strings[]
+rendererDependencies: null | RendererDependency[]
+fallbackTreatmentIds: unique nonempty strings[]
+blockReasons: unique BlockReason[]
+```
+
+Definitions:
+
+```text
+Hash = string matching ^[0-9a-f]{64}$
+Commit = string matching ^(?:[0-9a-f]{40}|[0-9a-f]{64})$
+Status = enabled | qualified | blocked | deprecated
+
+BlockReason =
+  REGISTRY_BLOCKED
+  REGISTRY_DEPRECATED
+  QUALIFICATION_REQUIRED
+  DEPENDENCY_DECLARATION_UNKNOWN
+  QUALIFICATION_UNAVAILABLE
+  QUALIFICATION_INVALID
+  QUALIFICATION_FAILED
+  QUALIFICATION_STALE
+  RENDERER_UNAVAILABLE
+  RENDERER_MANIFEST_MISMATCH
+```
+
+Snapshot semantics:
+
+- `enabled` copies the registry boolean and reflects configuration, including when an effective qualification becomes blocked.
+- Declared `enabled`: effective `enabled`, `executable:false`, reason `QUALIFICATION_REQUIRED`; also add `DEPENDENCY_DECLARATION_UNKNOWN` when either declaration is null.
+- Declared `blocked|deprecated`: preserve status, `executable:false`, corresponding registry reason.
+- Declared `qualified`: effective `qualified` and `executable:true` only when every receipt and renderer dependency passes; otherwise effective `blocked`.
+- `statusReason` copies the registry explanation; `blockReasons` contains computed reasons in the enum order above.
+- Missing resolver result or resolver exception → `QUALIFICATION_UNAVAILABLE`; malformed bytes/schema/hash → `QUALIFICATION_INVALID`; failing verdict/check → `QUALIFICATION_FAILED`; identity mismatch → `QUALIFICATION_STALE`.
+- Missing renderer or `available:false` → `RENDERER_UNAVAILABLE`; available renderer with a different manifest hash → `RENDERER_MANIFEST_MISMATCH`.
+- Evaluate all qualification and renderer references and deduplicate reasons.
+
+**`build/schemas/TreatmentQualificationV1.schema.json` — create or extend.**
+
+Use the same schema dialect and hash definitions. All listed fields required; all objects closed.
+
+```text
+schemaVersion: const "TreatmentQualificationV1"
+treatmentId: nonempty string
+registryHash: Hash
+engineCommit: Commit
+fixtureId: nonempty string
+inputManifestHash: Hash
+renderHash: Hash
+outputProbe: OutputProbe
+timingChecks: Check
+dataFidelityChecks: Check
+visualReview: Check
+performanceMetrics: PerformanceMetrics
+knownLimitations: string[]
+verdict: "PASS" | "FAIL"
+qualifiedAt: UTC RFC3339 timestamp string
+```
+
+Nested types:
+
+```text
+Check {
+  passed: boolean,
+  evidenceRefs: unique Hash[]  // minItems: 1
+}
+
+OutputProbe {
+  passed: boolean,
+  evidenceRefs: unique Hash[], // minItems: 1
+  deliveryProfileHash: Hash,
+  width: integer >= 1,
+  height: integer >= 1,
+  durationMs: number > 0,
+  frameRate: number > 0,
+  videoCodec: nonempty string,
+  pixelFormat: nonempty string
+}
+
+PerformanceMetrics {
+  renderWallTimeMs: number >= 0,
+  peakMemoryBytes: integer >= 0,
+  evidenceRefs: unique Hash[] // minItems: 1
+}
+```
+
+Require a real calendar timestamp with `Z` suffix, optional fractional seconds, and no leap-second value. Runtime validation must enforce schema constraints, not just document them.
+
+Acceptance of a qualification requires:
+
+- Matching treatment ID, registry hash, and engine commit.
+- `verdict:"PASS"` and all four `passed` flags true.
+- Successful byte-hash resolution of input manifest, render, delivery profile, and every nested evidence reference.
+- No inference from filenames, model downloads, or the presence of a receipt.
+
+W276 verifies receipt integrity and declared outcomes; later qualification work owns measuring thresholds, rendering, and authoring trusted visual-review receipts.
+
+**Tests to create:**
+
+- `build/tools/test_capability_registry.mjs`
+- `build/tools/test_treatment_status_validation.mjs`
+- `build/tools/test_p00_capability_snapshot.mjs`
+- `build/tools/test_capability_profile_validation.mjs`
+
+Use direct Node entry points and `node:assert/strict`. Test evidence consists of in-memory byte buffers and receipts, never production qualification records.
+
+## 3. Steps
+
+1. Confirm W272 is integrated; record its commit in the lane report. If missing, implementation may proceed, but readiness remains `no`.
+2. Read the actual registry and existing module. Apply the specified array/object adapter; report an unsupported layout as a blocker rather than inventing a third representation.
+3. Add the two schemas and implement runtime structural validation with matching constraints.
+4. Implement canonical hashing, registry validation, qualification validation, snapshot construction, snapshot revalidation, and availability assertion in that order.
+5. Apply the exact migration to every existing treatment; preserve all IDs and legacy booleans.
+6. Implement the four tests below using injected artifact resolution and renderer manifests.
+7. Run lane commands; record results and any integration checks still pending. Never convert sandbox `EPERM` into a pass.
+8. Director runs integration suites against the merged W272/W276 tree and updates the final readiness line.
+
+## 4. Tests
+
+**`build/tools/test_capability_registry.mjs` — lane.**
+
+- Test array and keyed-object registries: identical record semantics produce identical snapshot entries; mismatched key/ID and duplicate IDs throw `SCHEMA_MISMATCH`.
+- Assert actual registry treatment count, IDs, order, and legacy booleans are preserved by migration; every true record is `enabled`, every false record is `blocked`, and none is `qualified`.
+- Assert `object-3d` is blocked, false, has empty references, and has reason `W258_VISUAL_REVIEW_HOLD`.
+- Reorder object keys: hash unchanged. Change required data, renderer manifest, fallback order, or other definition metadata: hash changed.
+- Change only lifecycle fields: registry hash unchanged; snapshot hash changed.
+- Repeated builds with deeply frozen inputs produce deep-equal snapshots and no mutations.
+- Missing/unknown/self/cyclic fallbacks and duplicate renderer IDs throw the specified structural error.
+- Assert enabled, blocked, and deprecated entries are never executable; available qualified fixtures are executable.
+- For each renderer absence, unavailable flag, and hash mismatch, assert effective `blocked` and the exact corresponding reason.
+
+**`build/tools/test_treatment_status_validation.mjs` — lane.**
+
+- Table-test all eight status/boolean combinations; only the four specified combinations pass.
+- Delete each required field, use unknown status, add unexpected receipt/snapshot properties, and provide malformed hashes/commits: assert rejection and exact error code.
+- Qualified records with empty references, null declarations, or no renderer dependency throw `SCHEMA_MISMATCH`.
+- Valid synthetic receipt passes; independently change treatment ID, registry hash, or engine commit and assert rejection.
+- Independently fail verdict and each check: assert `CAPABILITY_UNAVAILABLE`.
+- For every reference location, test missing bytes and tampered bytes: assert unavailable and hash-mismatch rejection respectively.
+- Include one passing and one failed receipt: snapshot is blocked with `QUALIFICATION_FAILED`.
+- Invalid calendar timestamp, zero dimensions/frame rate/duration, negative metrics, or empty evidence list is rejected.
+- Loading schemas and exercising the corresponding runtime validators must cover every schema constraint above.
+
+**Director integration suites:**
+
+- **`build/tools/test_p00_capability_snapshot.mjs`:** serialize/reload a snapshot; validation succeeds unchanged; registry definition, lifecycle, commit, renderer manifest, or receipt changes invalidate the old snapshot. Stale qualified evidence produces a blocked entry and `assertTreatmentAvailable` throws.
+- **`build/tools/test_capability_profile_validation.mjs`:** use a minimal essential-treatment ID list and the public availability assertion; qualified IDs pass, enabled/blocked/deprecated/missing IDs fail. A qualified listed fallback does not automatically satisfy an unqualified primary. Explicitly selecting that qualified fallback passes. `object-3d` fails.
+- These are explicitly new integration contract tests; they do not approve a channel profile.
+- Director additionally runs every existing P00 capability-snapshot and profile-validation suite discovered in the merged tree. Their exact existing filenames are absent from the supplied inventory and must be recorded in the report.
+- Any child-process suites run only under the director; lane `spawn EPERM` results remain pending integration.
+
+## 5. Acceptance
+
+Lane commands must exit zero:
+
+```sh
+node --check build/tools/lib/capability_registry.mjs
+node build/tools/test_capability_registry.mjs
+node build/tools/test_treatment_status_validation.mjs
+git diff --check
+```
+
+Director commands must exit zero:
+
+```sh
+node build/tools/test_p00_capability_snapshot.mjs
+node build/tools/test_capability_profile_validation.mjs
+```
+
+The director must also record passing existing P00/profile suites, W272 integration, unchanged production routing, and preservation of the `object-3d` hold. No rendering, live-provider, or model probe is required for W276.
+
+Use `yes` only after all required lane and director checks pass; missing dependency evidence, pending integration, or a failed suite means `no`. This specification is not execution evidence.
+
+`W276-READY-TO-SHIP: no`
+
+## 6. Out of scope
+
+Rendering fixtures; qualification harness execution; visual-review authorship; qualification or activation of any real treatment; changing `object-3d` to qualified; channel-profile schemas, approval, or migration; production allocation/P00 orchestration rewiring; automatic fallback selection; data-kind producer catalogs; provider probes; routing changes; unrelated W261 work.

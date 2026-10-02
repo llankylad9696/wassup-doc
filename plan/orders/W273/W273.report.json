@@ -1,0 +1,61 @@
+﻿{
+    "order":  "W273",
+    "W273-READY-TO-SHIP":  "no",
+    "completion":  "implementation-complete; integration-pending",
+    "requestedModel":  "gpt-6-astra",
+    "returnedModel":  "unavailable",
+    "requestedEffort":  "medium/high",
+    "returnedEffort":  "unavailable",
+    "protocol":  "Codex execution host",
+    "authorityMode":  "explicit user implementation order",
+    "requestId":  "unavailable",
+    "responseId":  "unavailable",
+    "usage":  "unavailable",
+    "sourceRevision":  "53880e7094083e164931a339c6913e8afae2f9b6",
+    "changedPaths":  [
+                         "build/tools/lib/stage_input_fingerprint.mjs",
+                         "build/tools/lib/artifact_manifest.mjs",
+                         "build/tools/lib/work_unit_key.mjs",
+                         "build/tools/lib/common_error.mjs",
+                         "build/tools/lib/gate_integrity.mjs",
+                         "build/schemas/RunConfigV1.schema.json",
+                         "build/schemas/ArtifactManifestV1.schema.json",
+                         "build/schemas/CommonErrorV1.schema.json",
+                         "build/tools/test_run_config.mjs",
+                         "build/tools/test_work_unit_key.mjs",
+                         "build/tools/test_common_error.mjs"
+                     ],
+    "tests":  {
+                  "schemaRegistry":  "FAIL: concurrent QueryVariantV1.schema.json uses unsupported maxLength",
+                  "directWorkUnitKey":  "PASS",
+                  "directCommonError":  "PASS",
+                  "existingStageInputFingerprint":  "PASS",
+                  "fullArtifactDAG":  "not run; director integration-time suite",
+                  "directRunConfig":  "PASS (includes manifest verification)",
+                  "syntax":  "PASS"
+              },
+    "evidenceHashes":  {
+                           "build/tools/lib/stage_input_fingerprint.mjs":  "11b5264074b5844ced2cf139d39152fe2298fe65453b1cfd511e58996800fac8",
+                           "build/tools/lib/artifact_manifest.mjs":  "eafef3cc8861f2b6857cd5533cec77415d8f79ce2a5fc31cc6fb12abd03852a4",
+                           "build/tools/lib/work_unit_key.mjs":  "bdf95fdc3e7698ddab0117b4565456e7d02a55e6078652b4e3aec16c4195c318",
+                           "build/tools/lib/common_error.mjs":  "1c5a1d39efc7a7659fd7d665822c2113a9aff00f3cf005c77dcbcb1333b74561",
+                           "build/tools/lib/gate_integrity.mjs":  "fbfdb0902ce7f548eae6b07d824fb5fb275b3fee7d74d6e144f28b49a6dee3eb",
+                           "build/schemas/RunConfigV1.schema.json":  "37c8d9cd63c255cb00f20be98200fe94feaba73af5e5454624e27da885a60aa6",
+                           "build/schemas/ArtifactManifestV1.schema.json":  "d90c26b405f7869ded2f9cc7b3055370ea2f22268d704dad6974238a1d6dd0a2",
+                           "build/schemas/CommonErrorV1.schema.json":  "71ab90ccba86a88901e3145265130516dc24eccb3164964578530c0be7fd4515",
+                           "build/tools/test_run_config.mjs":  "faa5313801f73d97c695367e3577d6686e7953c72773dd5cd49f3cc63fbbbccd",
+                           "build/tools/test_work_unit_key.mjs":  "c0f22f042b4fdbc41c7760dba165fdbf50b178f8475b2938430e75db9a597b66",
+                           "build/tools/test_common_error.mjs":  "ee2163cf202b6d226f463026b5fc40dcb1f74f7c0437f01783ea392359e2730c"
+                       },
+    "blockers":  [
+                     "W272 completion evidence not present in inspected order directory",
+                     "Schema registry failure outside W273",
+                     "Full artifact-DAG integration validation pending"
+                 ],
+    "notes":  [
+                  "retryClass uses existing AGENTS.md blocker classes; no speculative automatic retry policy",
+                  "HARDCODED registration added; no gate manifest or approval mutation",
+                  "Existing stage fingerprint algorithm unchanged"
+              ],
+    "nextPermittedAction":  "Director confirms W272, resolves schema registry mismatch, and runs full artifact-DAG validation before release."
+}
