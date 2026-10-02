@@ -6,6 +6,7 @@ import {fileURLToPath} from "node:url";
 import strictAssert from "node:assert/strict";
 import {readJson} from "./lib/files.mjs";
 import {requestJson, withRequestPolicy} from "./lib/http.mjs";
+import {loadProviderContract, validateProviderContract} from "./lib/provider_contracts.mjs";
 import {pixabayRequestQuery,supportedProviderIds,searchProvider,providerSearchIsCacheable,buildFreesoundSearchParams} from "./lib/provider_clients.mjs";
 import {assessProviderCoverage,buildProviderCoverageBinding,coverageStampBinding,isMediaSearchProvider,mediaSearchRegistry} from "./lib/provider_essentiality.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
@@ -173,6 +174,15 @@ export function testProviderContracts(root = process.cwd()) {
   for (const id of Object.keys(contracts.providers || {})) if (!registryIds.has(id)) errors.push(`${id}: provider_contracts.json defines a contract with no provider_registry.json entry`);
   for (const provider of sourceProviders) if (!adapters.has(provider.id)) errors.push(`${provider.id}: enabled search provider has no executable adapter`);
   for (const adapter of adapters) if (!registryIds.has(adapter)) errors.push(`${adapter}: executable adapter has no registry entry`);
+  for (const adapter of adapters) {
+    if (!contracts.providers?.[adapter]?.contract) { errors.push(`${adapter}: missing executable ProviderContractV2`); continue; }
+    const machineContract = loadProviderContract(root, adapter);
+    const validation = validateProviderContract(machineContract);
+    if (!validation.ok) errors.push(`${adapter}: ${validation.errors.join("; ")}`);
+    if (machineContract.queryLimitApplies && machineContract.documentedMaxQueryChars === null && machineContract.routeState !== "INELIGIBLE") {
+      errors.push(`${adapter}: undocumented query-length limit must make the route ineligible`);
+    }
+  }
   if (!contracts.providers?.["usgs-3dep"]?.resultExtensions?.includes("geodataArtifacts")) errors.push("usgs-3dep: geodataArtifacts result extension is not declared");
   if (JSON.stringify(contracts.normalizedEnvelope) !== JSON.stringify(["candidates","totalAvailable","next","responseShape"])) errors.push("normalized provider envelope contract changed or is incomplete");
 
@@ -211,21 +221,16 @@ export async function testUnderusedProviderRoutes() {
   strictAssert.match(soundUrl.searchParams.get("filter"),/duration:\[1 TO 8\].*brightness:\[0.2 TO 0.7\].*pitch:\[100 TO 600\].*bpm:\[60 TO 140\]/);
   const similarParams=buildFreesoundSearchParams({query:"rain",limit:5,similarTo:123,similaritySpace:"freesound_classic"});
   strictAssert.match(similarParams.url,/sounds\/123\/similar/);strictAssert.equal(new URL(similarParams.url).searchParams.get("similarity_space"),"freesound_classic");
-  const soundResult=await searchProvider("freesound","rain on metal",{limit:4,mediaType:"audio",env:{FREESOUND_API_KEY:"fixture-secret"},acousticFilters:{duration:[1,8],brightness:[0.2,0.7]},requestJson:async(url,options)=>{
-    const parsed=new URL(url);strictAssert.equal(parsed.searchParams.get("query"),"rain on metal");strictAssert.equal(parsed.searchParams.get("page_size"),"4");strictAssert.equal(parsed.searchParams.get("filter"),"duration:[1 TO 8] brightness:[0.2 TO 0.7]");strictAssert.equal(options.headers.authorization,"Token fixture-secret");
-    return{count:1,results:[{id:77,name:"Rain on a steel awning",description:"Steady rain",url:"https://freesound.org/people/example/sounds/77/",license:"https://creativecommons.org/licenses/by/4.0/",username:"example",duration:5,brightness:0.42,pitch:250,bpm:80,previews:{"preview-hq-mp3":"https://freesound.org/data/previews/77.mp3"}}]};
-  }});
-  strictAssert.equal(soundResult.candidates[0].providerMetadata.acousticDescriptors.brightness,0.42);
-  strictAssert.match(soundResult.candidates[0].rawRights,/creativecommons.org/);
-  let svsCalls=0;
-  const svs=await searchProvider("nasa-svs","ocean circulation",{limit:2,mediaType:"video",requestJson:async url=>{
-    svsCalls++;
-    if(url.includes("/api/search/"))return{count:1,results:[{id:9412,title:"Global Ocean Circulation",description:"Ocean science visualization",release_date:"2025-10-04",url:"https://svs.gsfc.nasa.gov/api/9412/"}]};
-    return{id:9412,title:"Global Ocean Circulation",credits:[{role:"Visualizer",people:[{name:"A Person",employer:"NASA/GSFC"}]}],release_date:"2025-10-04",main_video:{url:"https://svs.gsfc.nasa.gov/vis/a010000/a014900/a014912/14912_GlobalOcean_1080p.mp4",width:1920,height:1080,media_type:"Movie"},media_groups:[{title:"Frame Sequence",widget:"Image sequence",items:[{media:{url:"https://svs.gsfc.nasa.gov/vis/a014900/a014912/frames/1920x1080/0001.jpg",filename:"0001.jpg",width:1920,height:1080}},{media:{url:"https://svs.gsfc.nasa.gov/vis/a014900/a014912/frames/1920x1080/0002.jpg",filename:"0002.jpg",width:1920,height:1080}}]}]};
-  }});
-  strictAssert.equal(svsCalls,2);strictAssert.match(svs.candidates[0].providerMetadata.credit,/Visualizer: A Person \(NASA\/GSFC\)/);strictAssert.equal(svs.candidates[0].providerMetadata.releaseDate,"2025-10-04");strictAssert.equal(svs.candidates[0].providerMetadata.frameSequences[0].count,2);strictAssert.equal(svs.candidates[0].providerMetadata.assetResolutions[0].width,1920);strictAssert.equal(svs.candidates[0].rightsStatus,"review-required");
-  const terrain=await searchProvider("usgs-3dep","valley transect",{terrainOperation:"profile",path:[[37,-122],[38,-121]],resolutionM:10,pointsPerSegment:2,requestJson:async(_url,options)=>{const body=JSON.parse(options.body);strictAssert.equal(body.inputs.find(input=>input.id==="3dep_res").value,"10");strictAssert.equal(body.inputs.find(input=>input.id==="numpts").value,"2");return{type:"FeatureCollection",features:[{geometry:{coordinates:[-122,37]},properties:{elevation_m:100,distance_m:0}},{geometry:{coordinates:[-121,38]},properties:{elevation_m:250,distance_m:100}}]};}});
-  strictAssert.equal(terrain.candidates.length,0);strictAssert.equal(terrain.geodataArtifacts[0].samples.length,2);strictAssert.equal(terrain.geodataArtifacts[0].samples[1].elevationM,250);strictAssert.equal(terrain.geodataArtifacts[0].verticalDatum,"not-reported");
+  let routeCalls=0;
+  const blocked=async(providerId,query,options={})=>strictAssert.rejects(
+    () => searchProvider(providerId,query,{...options,requestJson:async()=>{routeCalls++;throw new Error("ineligible provider must not dispatch");}}),
+    error=>error.code==="CAPABILITY_UNAVAILABLE",
+    `${providerId} must be blocked before a provider request without documented query limits`,
+  );
+  await blocked("freesound","rain on metal",{limit:4,mediaType:"audio",acousticFilters:{duration:[1,8],brightness:[0.2,0.7]}});
+  await blocked("nasa-svs","ocean circulation",{limit:2,mediaType:"video"});
+  await blocked("usgs-3dep","valley transect",{terrainOperation:"profile",path:[[37,-122],[38,-121]],resolutionM:10,pointsPerSegment:2});
+  strictAssert.equal(routeCalls,0,"ineligible routes must not invoke injected provider request functions");
   return {cases:15};
 }
 

@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tqp.invalid/schemas/CandidateV2.schema.json",
+  "title": "CandidateV2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "candidateId", "providerId", "providerItemId", "mediaType", "sourceUrl", "directUrl", "thumbnailUrl",
+    "rights", "technical", "relevance", "contentHash", "requestHash", "fieldStates", "provenance"
+  ],
+  "properties": {
+    "schemaVersion": {"const": "2.0.0"},
+    "candidateId": {"type": "string", "minLength": 1},
+    "providerId": {"type": "string", "minLength": 1},
+    "providerItemId": {"type": "string", "minLength": 1},
+    "mediaType": {"type": ["string", "null"]},
+    "sourceUrl": {"type": ["string", "null"]},
+    "directUrl": {"type": ["string", "null"]},
+    "thumbnailUrl": {"type": ["string", "null"]},
+    "rights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "license", "statement", "evidenceUri"],
+      "properties": {
+        "status": {"enum": ["KNOWN", "UNKNOWN", "INVALID", "NOT_APPLICABLE", "SYNTHETIC"]},
+        "license": {"type": ["string", "null"]},
+        "statement": {"type": ["string", "null"]},
+        "evidenceUri": {"type": ["string", "null"]}
+      }
+    },
+    "technical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mimeType", "codec", "bytes", "width", "height", "durationMs", "frameRate", "colorSpace", "audioChannels"],
+      "properties": {
+        "mimeType": {"type": ["string", "null"]},
+        "codec": {"type": ["string", "null"]},
+        "bytes": {"type": ["integer", "null"], "minimum": 0},
+        "width": {"type": ["integer", "null"], "minimum": 1},
+        "height": {"type": ["integer", "null"], "minimum": 1},
+        "durationMs": {"type": ["number", "null"], "minimum": 0},
+        "frameRate": {"type": ["number", "null"], "minimum": 0},
+        "colorSpace": {"type": ["string", "null"]},
+        "audioChannels": {"type": ["integer", "null"], "minimum": 1}
+      }
+    },
+    "relevance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["queryTerms", "matchedTerms", "coverage", "score", "warning"],
+      "properties": {
+        "queryTerms": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "matchedTerms": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "coverage": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "score": {"type": ["number", "null"]},
+        "warning": {"type": ["boolean", "null"]}
+      }
+    },
+    "contentHash": {"type": ["string", "null"], "pattern": "^[a-fA-F0-9]{64}$"},
+    "requestHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "fieldStates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mediaType", "sourceUrl", "directUrl", "thumbnailUrl", "rights", "mimeType", "codec", "bytes", "width", "height", "durationMs", "frameRate", "colorSpace", "audioChannels", "contentHash"],
+      "properties": {
+        "mediaType": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "sourceUrl": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "directUrl": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "thumbnailUrl": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "rights": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "mimeType": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "codec": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "bytes": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "width": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "height": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "durationMs": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "frameRate": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "colorSpace": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "audioChannels": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
+        "contentHash": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]}
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractHash", "requestHash", "rawRecordHash", "queryVariantId", "retrievedAt"],
+      "properties": {
+        "contractHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "requestHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "rawRecordHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "queryVariantId": {"type": "string", "minLength": 1},
+        "retrievedAt": {"type": "string", "format": "date-time"}
+      }
+    }
+  }
+}

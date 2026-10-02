@@ -18,6 +18,8 @@ import {buildSotSearchQuery} from "./transcript_match.mjs";
 import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
 import {compactProviderQuery} from "./sourcing_query_planner.mjs";
 import {channelSearchCacheIdentity, readChannelSearchCache, writeChannelSearchCache} from "./channel_search_cache.mjs";
+import {ContractError, buildQueryVariant, contractHash, loadProviderContract, validateProviderContract, validateQueryVariant} from "./provider_contracts.mjs";
+import {normalizeProviderRecord, ProviderShapeError} from "./provider_normalizer.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -338,6 +340,17 @@ function candidate(provider, query, data) {
     polygonCount: Number(data.polygonCount || 0) || null,
     hints: data.hints && typeof data.hints === "object" ? data.hints : null,
     ...(data.providerMetadata && typeof data.providerMetadata === "object" ? {providerMetadata: data.providerMetadata} : {}),
+    technicalEvidence: {
+      mimeType: data.mimeType ?? data.mime ?? null,
+      bytes: data.bytes ?? data.sizeBytes ?? null,
+      width: data.width ?? null,
+      height: data.height ?? null,
+      durationMs: data.durationMs ?? null,
+      frameRate: data.frameRate ?? null,
+      codec: data.codec ?? null,
+      colorSpace: data.colorSpace ?? null,
+      audioChannels: data.audioChannels ?? null,
+    },
     previewUrl: data.previewUrl || data.downloadUrl,
     downloadUrl: data.downloadUrl || "",
     recordUrl,
@@ -440,7 +453,8 @@ async function wikimedia(query, {limit, mediaType, env, nativeQuery, requestJson
       providerId: page.pageid, title: page.title.replace(/^File:/, ""), description: meta.ImageDescription?.value,
       mediaType: kind, previewUrl: ii.thumburl || ii.url, downloadUrl: ii.url, recordUrl: ii.descriptionurl,
       creator: meta.Artist?.value || meta.Credit?.value, date: meta.DateTimeOriginal?.value || meta.DateTime?.value,
-      width: ii.width, height: ii.height, rawRights: rights, attribution: meta.AttributionRequired?.value
+      width: ii.width, height: ii.height, rawRights: rights, attribution: meta.AttributionRequired?.value,
+      mime: ii.mime, bytes: ii.size,
     })];
   });
   return providerResult(candidates,{totalAvailable,next:continuation,responseShape:"query.pages[].imageinfo[]"});
@@ -1353,6 +1367,72 @@ export function providerCorpusFingerprint(providerId) {
 export const CORPUS_STATE_UNKNOWN = "corpus-state-unknown";
 export const supportedProviderIds = Object.freeze(Object.keys(clients));
 
+function providerQueryVariant(providerId, query, options, queryKind) {
+  const root = process.cwd();
+  const contract = loadProviderContract(root, providerId);
+  const validation = validateProviderContract(contract);
+  if (!validation.ok) throw new ContractError("SCHEMA_MISMATCH", validation.errors.join("; "), {providerId});
+  const filters = {...(options?.contractFilters || options?.filters || {})};
+  if (options?.mediaType && !Object.hasOwn(filters, "mediaType")) filters.mediaType = options.mediaType;
+  const variant = buildQueryVariant({
+    contract,
+    query,
+    queryKind,
+    requirementId: options?.requirementId || options?.item?.id || "provider-search",
+    filters,
+    protectedContext: options?.protectedContext,
+    negativeContext: options?.negativeContext ?? [],
+    cursor: options?.cursor ?? options?.nativeQuery?.cursor ?? null,
+  });
+  const errors = validateQueryVariant(variant).errors;
+  if (errors.length) throw new ContractError("SCHEMA_MISMATCH", errors.join("; "), {providerId});
+  return {contract, variant};
+}
+
+function normalizeProviderResult(providerId, result, contract, queryVariant, query, options = {}) {
+  const readPath = (object, pathName) => String(pathName || "").split(".").filter(Boolean).reduce((value, key) => value?.[key], object);
+  const sourceCandidates = result && typeof result === "object" ? readPath(result, contract.response.itemsPath) : null;
+  if (!result || typeof result !== "object" || !Array.isArray(sourceCandidates)) throw new ProviderShapeError(providerId, `provider adapter response is missing ${contract.response.itemsPath}`);
+  const allowedEnvelope = new Set(["candidates", "totalAvailable", "next", "responseShape", "geodataArtifacts", "diagnostics", "facets", "textSearch", "queryVariant", "contractHash", "paginationContract", "contractErrors", "quarantinedCandidates"]);
+  const unknownEnvelopeFields = Object.keys(result).filter(key => !allowedEnvelope.has(key));
+  if (unknownEnvelopeFields.length) throw new ProviderShapeError(providerId, "adapter envelope contains fields outside its declared response contract", {unknownFields: unknownEnvelopeFields.sort()});
+  const totalAvailable = Number(readPath(result, contract.response.totalPath) ?? sourceCandidates.length);
+  if (!Number.isFinite(totalAvailable) || totalAvailable < 0) throw new ProviderShapeError(providerId, "provider response has an invalid totalAvailable value");
+  const cursor = readPath(result, contract.response.cursorPath) ?? null;
+  if (cursor !== null && typeof cursor !== "string" && !Number.isSafeInteger(cursor)) throw new ProviderShapeError(providerId, "provider response has an invalid pagination cursor");
+  if (cursor !== null && contract.pagination.style === "none") throw new ProviderShapeError(providerId, "provider returned a cursor without a declared pagination contract");
+  const accepted = [];
+  const quarantined = [];
+  for (const source of sourceCandidates) {
+    const raw = source && typeof source === "object" ? {...source} : source;
+    if (raw && typeof raw === "object") delete raw.candidateV2;
+    try {
+      const candidateV2 = normalizeProviderRecord({
+        providerId,
+        raw,
+        contract,
+        requestContext: {query, queryVariant, queryVariantId: queryVariant.variantId, mediaType: options.mediaType},
+      });
+      accepted.push({...source, candidateV2});
+    } catch (error) {
+      if (!(error instanceof ProviderShapeError)) throw error;
+      quarantined.push({candidateId: typeof source?.id === "string" ? source.id : null, code: error.code, message: error.message});
+    }
+  }
+  if (sourceCandidates.length && !accepted.length) {
+    throw new ProviderShapeError(providerId, "nonempty provider response normalized to zero CandidateV2 records", {quarantined});
+  }
+  return {
+    ...result,
+    candidates: accepted,
+    queryVariant,
+    contractHash: contractHash(contract),
+    paginationContract: {style: contract.pagination.style, cursor, completed: cursor === null, totalAvailable, pageSize: contract.pagination.pageSize},
+    contractErrors: accepted.length ? [] : [{code: "NO_COVERAGE", providerId, message: "provider returned an empty result page"}],
+    quarantinedCandidates: quarantined,
+  };
+}
+
 export async function searchProvider(providerId, query, options) {
   const client = clients[providerId];
   if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
@@ -1363,11 +1443,14 @@ export async function searchProvider(providerId, query, options) {
     operation: options?.operation,
     endpoint: options?.endpoint,
   });
+  const {contract, variant: queryVariant} = providerQueryVariant(providerId, descriptor.normalizedQuery, options || {}, descriptor.queryKind);
   const normalizedOptions = {
     ...(options || {}),
     queryKind: descriptor.queryKind,
     operation: descriptor.operation,
     endpoint: descriptor.endpoint,
+    providerContract: contract,
+    queryVariant,
     item: options?.item ? {...options.item, ...(descriptor.queryKind === "domain" ? {domain: descriptor.normalizedQuery} : {})} : options?.item,
   };
   // NARA terms explicitly prohibit caching returned catalog content. Injected request functions
@@ -1383,7 +1466,7 @@ export async function searchProvider(providerId, query, options) {
     if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object" && Array.isArray(normalizedOptions.telemetry.dispatchTrace) && normalizedOptions.sourceQueryTrace) {
       normalizedOptions.telemetry.dispatchTrace.push({...normalizedOptions.sourceQueryTrace, phase: "cache", provider: descriptor.providerId, queryKind: descriptor.queryKind, query: descriptor.normalizedQuery, operation: descriptor.operation, endpoint: descriptor.endpoint});
     }
-    return cached;
+    return normalizeProviderResult(providerId, cached, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
   }
   const result = await withRequestPolicy({totalDeadlineMs:Number(options?.requestDeadlineMs || 0), telemetry: normalizedOptions.telemetry || null}, () => dispatchSourceQuery({
     providerId,
@@ -1397,7 +1480,7 @@ export async function searchProvider(providerId, query, options) {
   }));
   if (cacheIdentity) writeChannelSearchCache({root: process.cwd(), identity: cacheIdentity, result, ...channelPolicy});
   else if (cacheFile) writeProviderCache(cacheFile, result);
-  return result;
+  return normalizeProviderResult(providerId, result, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
 }
 
 /** Stable per-provider executable identity for S12 completed-job reuse. */
