@@ -43,6 +43,18 @@ const recovery = resolveRecovery({ root, episode, map, journal: readStageJournal
 const current = recovery.firstRequired;
 const prior = recovery.lastValidCompleted;
 const stage = map.stages.find(value => value.id === current?.id);
+// The cursor is a small projection. The gate manifest (every delegated approval with its full
+// validation evidence) grew to ~500 MB and broke JSON.stringify; keep only its identity and counts.
+function cursorGateState(state) {
+  if (!state || typeof state !== "object") return state;
+  const {manifest, ...rest} = state;
+  if (!manifest || typeof manifest !== "object") return rest;
+  return {...rest, manifestSummary: {
+    delegatedApprovals: Array.isArray(manifest.delegatedApprovals) ? manifest.delegatedApprovals.length : 0,
+    autoApprovals: Array.isArray(manifest.autoApprovals) ? manifest.autoApprovals.length : 0,
+    pinnedAt: manifest.pinnedAt || manifest.updatedAt || null,
+  }};
+}
 const doc = {
   schemaVersion: 2, generatedAt: new Date().toISOString(), episode,
   executionMapSha256: createHash("sha256").update(mapText).digest("hex"),
@@ -50,7 +62,7 @@ const doc = {
   stage: { id: current?.id || null, name: stage?.name || null, status: current?.state || "COMPLETED", exactCommand: commandFor(stage, episode), nextStageId: stage?.next || null },
   phase: recovery.phase || null,
   phaseStep: recovery.phaseStep || null,
-  recovery: { lastValidCompleted: prior ? { id: prior.id, name: prior.name, reason: prior.reason } : null, firstRequired: current ? { id: current.id, name: current.name, state: current.state, reason: current.reason } : null, episodeEvidenceValid: recovery.episodeEvidenceValid, engineGateReady: recovery.engineGateReady, gateState },
+  recovery: { lastValidCompleted: prior ? { id: prior.id, name: prior.name, reason: prior.reason } : null, firstRequired: current ? { id: current.id, name: current.name, state: current.state, reason: current.reason } : null, episodeEvidenceValid: recovery.episodeEvidenceValid, engineGateReady: recovery.engineGateReady, gateState: cursorGateState(gateState) },
   itemCursor: { completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: [] },
   acquisitionBudget: { planIsGapFree: recovery.stages?.find(row => row.id === "S18")?.state === "COMPLETED_VALID", autonomousRecovery: map.recovery || {} },
   contextFiles: { startup: map.resumeReadOrder || [], requiredNow: stage?.evidence || [] },
