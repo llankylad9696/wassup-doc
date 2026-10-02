@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "build/schemas/CommonErrorV1.schema.json",
+  "title": "CommonErrorV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "code",
+    "stageId",
+    "unitId",
+    "providerId",
+    "retryClass",
+    "attempt",
+    "inputHashes",
+    "recoveryAction",
+    "message"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "CommonErrorV1" },
+    "code": {
+      "type": "string",
+      "enum": [
+        "SCHEMA_MISMATCH",
+        "MISSING_FIELD",
+        "AUTH_UNAVAILABLE",
+        "RATE_LIMIT",
+        "TRANSPORT_FAILURE",
+        "PROVIDER_SHAPE_ERROR",
+        "UNKNOWN_RIGHTS",
+        "TECHNICAL_REJECT",
+        "RELEVANCE_REJECT",
+        "NO_COVERAGE",
+        "CAPABILITY_UNAVAILABLE",
+        "QUOTA_EXHAUSTED",
+        "RENDER_FAILURE",
+        "QA_FAILURE",
+        "STALE_CHECKPOINT"
+      ]
+    },
+    "stageId": { "type": "string", "minLength": 1 },
+    "unitId": { "type": "string", "minLength": 1 },
+    "providerId": { "type": ["string", "null"], "minLength": 1 },
+    "retryClass": { "type": "string", "enum": ["NONE", "BACKOFF", "DEFERRED", "REPAIR", "TERMINAL"] },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "inputHashes": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._/-]*$": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      },
+      "additionalProperties": false
+    },
+    "recoveryAction": {
+      "type": "string",
+      "enum": [
+        "NONE",
+        "RETRY",
+        "BACKOFF",
+        "DEFER",
+        "REPAIR_INPUT",
+        "REQUALIFY_PROVIDER",
+        "QUARANTINE_UNIT",
+        "REJECT_UNIT",
+        "BLOCK_RUN",
+        "REOPEN_CHECKPOINT"
+      ]
+    },
+    "message": { "type": "string", "minLength": 1 }
+  }
+}

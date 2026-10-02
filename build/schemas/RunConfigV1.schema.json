@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "build/schemas/RunConfigV1.schema.json",
+  "title": "RunConfigV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runId",
+    "episodeId",
+    "channelId",
+    "engineCommit",
+    "profileHash",
+    "policyHash",
+    "capabilitySnapshotHash",
+    "deliveryProfileHash",
+    "providerContractHashes",
+    "inputHashes",
+    "reasoningEffort"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "RunConfigV1" },
+    "runId": { "type": "string", "pattern": "^run-v1-[0-9a-f]{64}$" },
+    "episodeId": { "type": "string", "minLength": 1 },
+    "channelId": { "type": "string", "minLength": 1 },
+    "engineCommit": { "type": "string", "minLength": 1 },
+    "profileHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "policyHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "capabilitySnapshotHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "deliveryProfileHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "providerContractHashes": {
+      "type": "object",
+      "patternProperties": {
+        "^[a-z0-9][a-z0-9._-]*$": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      },
+      "additionalProperties": false
+    },
+    "inputHashes": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9._/-]*$": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      },
+      "additionalProperties": false
+    },
+    "reasoningEffort": { "type": "string", "enum": ["medium", "high"] }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "build/schemas/ArtifactManifestV1.schema.json",
+  "title": "ArtifactManifestV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "artifactId",
+    "runId",
+    "artifactType",
+    "producerVersion",
+    "contentHash",
+    "payloadSchema",
+    "sourceRefs",
+    "metadata"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "ArtifactManifestV1" },
+    "artifactId": { "type": "string", "pattern": "^artifact-v1-[0-9a-f]{64}$" },
+    "runId": { "type": "string", "pattern": "^run-v1-[0-9a-f]{64}$" },
+    "artifactType": { "type": "string", "pattern": "^[a-z][a-z0-9._-]{1,63}$" },
+    "producerVersion": { "type": "string", "minLength": 1 },
+    "contentHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "payloadSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "pattern": "^V[0-9]+$" }
+      }
+    },
+    "sourceRefs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+    },
+    "metadata": { "type": "object" }
+  }
+}

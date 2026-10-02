@@ -8,6 +8,7 @@ import {engineTreeEntries} from "./engine_tree.mjs";
 import {RESEARCH_PLACEHOLDERS, resolveResearchPlaceholder} from "./channel_research.mjs";
 import {jobDirectoryForEpisode, jobStructureFile} from "./job_store.mjs";
 import {buildReuseIdentity, reuseValueHash} from "./reuse_identity.mjs";
+import {validate as validateSchema} from "./schema_check.mjs";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 
@@ -280,4 +281,112 @@ export function committedInputChangesAfterFailure({root, inputPaths = [], record
     const timestamp = changedAt instanceof Date ? changedAt.getTime() : typeof changedAt === "number" ? changedAt : Date.parse(changedAt || "");
     return Number.isFinite(timestamp) && timestamp > failureAt;
   }).sort((a, b) => a.localeCompare(b));
+}
+
+let runConfigSchemaCache;
+const RUN_CONFIG_EFFORTS = new Set(["medium", "high"]);
+
+function runConfigSchema() {
+  if (!runConfigSchemaCache)
+    runConfigSchemaCache = JSON.parse(fs.readFileSync(new URL("../../schemas/RunConfigV1.schema.json", import.meta.url), "utf8"));
+  return runConfigSchemaCache;
+}
+
+function runConfigIdentity(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    throw new TypeError("RunConfigV1 input must be an object");
+  if (!RUN_CONFIG_EFFORTS.has(input.reasoningEffort))
+    throw new TypeError('RunConfigV1 reasoningEffort must be "medium" or "high"');
+  return {
+    episodeId: input.episodeId,
+    channelId: input.channelId,
+    engineCommit: input.engineCommit,
+    profileHash: input.profileHash,
+    policyHash: input.policyHash,
+    capabilitySnapshotHash: input.capabilitySnapshotHash,
+    deliveryProfileHash: input.deliveryProfileHash,
+    providerContractHashes: input.providerContractHashes,
+    inputHashes: input.inputHashes,
+    reasoningEffort: input.reasoningEffort,
+  };
+}
+
+/** Serialize JSON-compatible values with stable object-key ordering. */
+export function canonicalizeForHash(value) {
+  const ancestors = new WeakSet();
+
+  const visit = current => {
+    if (current === null) return "null";
+    if (typeof current === "string" || typeof current === "boolean") return JSON.stringify(current);
+    if (typeof current === "number") {
+      if (!Number.isFinite(current)) throw new TypeError("Cannot canonicalize a non-finite number");
+      return JSON.stringify(current);
+    }
+    if (typeof current !== "object")
+      throw new TypeError(`Cannot canonicalize unsupported ${typeof current} value`);
+    if (ancestors.has(current)) throw new TypeError("Cannot canonicalize a cyclic value");
+
+    ancestors.add(current);
+    try {
+      if (Array.isArray(current)) {
+        const keys = Reflect.ownKeys(current);
+        if (keys.some(key => typeof key === "symbol" || (key !== "length" &&
+            (!/^(0|[1-9][0-9]*)$/.test(key) || !Number.isSafeInteger(Number(key)) || Number(key) >= current.length))))
+          throw new TypeError("Cannot canonicalize an array with non-index properties");
+        const values = [];
+        for (let index = 0; index < current.length; index += 1) {
+          const descriptor = Object.getOwnPropertyDescriptor(current, String(index));
+          if (!descriptor || !descriptor.enumerable || !Object.hasOwn(descriptor, "value"))
+            throw new TypeError("Cannot canonicalize an array with a hole or accessor");
+          values.push(visit(descriptor.value));
+        }
+        return `[${values.join(",")}]`;
+      }
+
+      const prototype = Object.getPrototypeOf(current);
+      if (prototype !== Object.prototype && prototype !== null)
+        throw new TypeError("Cannot canonicalize a non-plain object");
+      const keys = Reflect.ownKeys(current);
+      if (keys.some(key => typeof key === "symbol"))
+        throw new TypeError("Cannot canonicalize an object with symbol keys");
+      const entries = keys.map(key => {
+        const descriptor = Object.getOwnPropertyDescriptor(current, key);
+        if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value"))
+          throw new TypeError("Cannot canonicalize a non-enumerable property or accessor");
+        return [key, descriptor.value];
+      }).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
+      return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${visit(item)}`).join(",")}}`;
+    } finally {
+      ancestors.delete(current);
+    }
+  };
+
+  return visit(value);
+}
+
+/** Return a self-describing SHA-256 digest for text or the exact bytes of a Uint8Array. */
+export function sha256Hex(value) {
+  if (typeof value !== "string" && !(value instanceof Uint8Array))
+    throw new TypeError("sha256Hex expects a string or Uint8Array");
+  return `sha256:${sha256(value)}`;
+}
+
+/** Compute a run identity from every RunConfig identity field except runId itself. */
+export function computeRunId(input) {
+  const identity = runConfigIdentity(input);
+  const digest = sha256Hex(canonicalizeForHash(identity)).slice("sha256:".length);
+  return `run-v1-${digest}`;
+}
+
+/** Create and schema-check a deterministic RunConfigV1 document. */
+export function createRunConfig(input) {
+  const identity = runConfigIdentity(input);
+  const value = {
+    schemaVersion: "RunConfigV1",
+    runId: `run-v1-${sha256Hex(canonicalizeForHash(identity)).slice("sha256:".length)}`,
+    ...identity,
+  };
+  const errors = validateSchema(value, runConfigSchema());
+  if (errors.length) throw new TypeError(`RunConfigV1 failed schema validation: ${errors.join("; ")}`);
+  return value;
 }
