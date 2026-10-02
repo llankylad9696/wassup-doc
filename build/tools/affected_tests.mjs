@@ -6,7 +6,7 @@ import {pathToFileURL} from "node:url";
 import {spawnSync} from "node:child_process";
 import os from "node:os";
 import {defaultTestConcurrency, testTimeoutMs} from "./lib/test_timeouts.mjs";
-import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource} from "./lib/hardening_test_catalog.mjs";
+import {CRITICAL_TESTS, discoverHardeningTests, hardeningTestArguments, hardeningTestCommand, hardeningTestResource, quietTestEnvironment} from "./lib/hardening_test_catalog.mjs";
 import {computeEngineTreeHash, globPathMatches} from "./lib/engine_tree.mjs";
 import {RELEASE_OWNER_ENV, releaseAwareConcurrency, releaseMarkerPath} from "./lib/release_marker.mjs";
 
@@ -109,7 +109,7 @@ export function canonicalTestEnvironment() {
     .filter(([key]) => !key.startsWith("TEST_PLAN_") && !NON_TEST_LAUNCHER_ENV.has(key))
     .sort(([a], [b]) => a.localeCompare(b)));
 }
-const testChildEnvironment = () => canonicalTestEnvironment();
+const testChildEnvironment = () => quietTestEnvironment(canonicalTestEnvironment());
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
   if (!value || typeof value !== "object") return JSON.stringify(value);
@@ -453,7 +453,7 @@ async function poolMain(args) {
     const child = spawn(command[0], command.slice(1), {cwd: root, env: testChildEnvironment(), windowsHide: true, shell: false});
     const timer = setTimeout(() => child.kill(), timeoutArg || testTimeoutMs(test));
     child.stdout.on("data", chunk => chunks.push(chunk)); child.stderr.on("data", chunk => chunks.push(chunk));
-    child.on("close", code => { clearTimeout(timer); const output = Buffer.concat(chunks); rows[index] = {test, status: code === 0 ? "passed" : "failed", exitCode: code, error: code === null ? "timed out or killed" : null, outputSha256: sha256(output), output: output.toString("utf8").slice(-6000)}; resolve(); });
+    child.on("close", code => { clearTimeout(timer); const output = Buffer.concat(chunks); rows[index] = {test, status: code === 0 ? "passed" : "failed", exitCode: code, error: code === null ? "timed out or killed" : null, outputSha256: sha256(output), outputBytes: output.length, output: output.toString("utf8").slice(-6000)}; resolve(); });
     child.on("error", error => { clearTimeout(timer); rows[index] = {test, status: "failed", exitCode: null, error: error.message, output: ""}; resolve(); });
   });
   const lanes = new Map();
@@ -530,9 +530,10 @@ export function runAffectedTests(root, tests, {timeoutMs = null, run = spawnSync
       exitCode: Number.isInteger(result.status) ? result.status : null,
       error: result.error?.message || null,
       outputSha256: sha256(combinedOutput),
+      outputBytes: Buffer.byteLength(combinedOutput),
       output: combinedOutput.slice(-6000),
     };
-    if (!passed && !continueOnFailure) throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})`);
+    if (!passed && !continueOnFailure) throw new Error(`affected test failed: ${test} (exit ${result.status ?? "unknown"}${result.error ? `: ${result.error.message}` : ""})\n${combinedOutput}`);
     results.push(row);
   }
   return results;
@@ -559,8 +560,16 @@ function main() {
     console.log(JSON.stringify({status: "planned", ...plan}, null, 2));
     return;
   }
-  const results = runAffectedTests(root, plan.tests);
-  console.log(JSON.stringify({status: "passed", ...plan, results}, null, 2));
+  process.env.TQP_QUIET = "1";
+  const results = runAffectedTests(root, plan.tests, {continueOnFailure: true});
+  if (process.env.TQP_QUIET === "1") {
+    for (const row of results) {
+      if (row.status !== "passed" && row.output) process.stderr.write(`${row.output}\n`);
+      process.stdout.write(`${row.status === "passed" ? "PASS" : "FAIL"} ${row.test} outputBytes=${row.outputBytes ?? Buffer.byteLength(row.output || "")}\n`);
+    }
+    console.log(`AFFECTED_TESTS_SUMMARY passed=${results.filter(row => row.status === "passed").length} failed=${results.filter(row => row.status !== "passed").length}`);
+    if (results.some(row => row.status !== "passed")) throw new Error("one or more affected tests failed");
+  } else console.log(JSON.stringify({status: "passed", ...plan, results}, null, 2));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href && process.argv.includes("--pool-json")) {

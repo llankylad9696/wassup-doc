@@ -34,10 +34,12 @@ try {
     assert.doesNotMatch(ship, /npm\.cmd run [^\n]*"\$(channel|root|rel)"/, "ship never passes path arguments through npm.cmd (cmd re-splits paths containing spaces)");
   });
 
-  const preship = fs.readFileSync(path.resolve("plan/tools/preship_check.sh"), "utf8");
-  assert.match(preship, /verify_project_hardening\.mjs --all \|\| exit \$\?/, "preship fails when its all-suite validation fails");
-  assert.match(preship, /verify_project_hardening\.mjs --critical \|\| exit \$\?/, "preship runs the protected critical suite and propagates failure");
-  assert.match(preship, /if \[ "\$stress_required" = yes \]; then[\s\S]*verify_project_hardening\.mjs --stress \|\| exit \$\?[\s\S]*fi/, "preship runs stress validation only when release policy requires it");
+  runEngineOnly(process.cwd(), "test_autopilot_drain.mjs preship suite assertions", () => {
+    const preship = fs.readFileSync(path.resolve("plan/tools/preship_check.sh"), "utf8");
+    assert.match(preship, /verify_project_hardening\.mjs --all \|\| exit \$\?/, "preship fails when its all-suite validation fails");
+    assert.match(preship, /verify_project_hardening\.mjs --critical \|\| exit \$\?/, "preship runs the protected critical suite and propagates failure");
+    assert.match(preship, /if \[ "\$stress_required" = yes \]; then[\s\S]*verify_project_hardening\.mjs --stress \|\| exit \$\?[\s\S]*fi/, "preship runs stress validation only when release policy requires it");
+  });
 
   const supervisorRoot = path.join(root, "supervisor");
   fs.mkdirSync(supervisorRoot, {recursive: true});

@@ -68,6 +68,10 @@ export function hardeningTestCommand(name, file) {
   return [process.execPath, ...(basename.endsWith(".test.mjs") ? ["--test"] : []), file, ...hardeningTestArguments(name)];
 }
 
+export function quietTestEnvironment(environment) {
+  return {...environment, TQP_QUIET: "1"};
+}
+
 export function discoverHardeningTests(root) {
   const toolsRoot = path.join(root, "build/tools");
   const toolTests = fs.existsSync(toolsRoot)

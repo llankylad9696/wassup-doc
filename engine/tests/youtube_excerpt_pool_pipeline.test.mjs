@@ -16,6 +16,7 @@ import {runMediaReview} from "../stages/S15/media-review/index.mjs";
 import {runApplySelections} from "../stages/S16/apply-selections/index.mjs";
 import {runMediaCensus} from "../stages/S18/media-census/index.mjs";
 import {computeCurrentEngineTreeHash} from "../../build/tools/lib/engine_tree.mjs";
+import {loadSourcingMixBands} from "../../build/tools/lib/visual_fill_priority.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const H = char => char.repeat(64);
@@ -141,7 +142,8 @@ function runPipelineProof() {
   const s16 = runApplySelections({...base, stageId: "S16", plan, review: s15});
   assert.equal(s16.status, "succeeded");
   assert.equal(s16.manifest.selections[0].youtubeExcerptEvidenceSha256, evidence.evidenceSha256);
-  const s18 = runMediaCensus({...base, stageId: "S18", plan, manifest: s16, generated: {stageId: "S17", status: "succeeded", manifest: {generated: []}}, transcriptDurationMs: 5000, projectRoot: process.cwd(), sourcingMixBands: {strategyId: "fixture", bands: null}});
+  const sourcingMixBands = loadSourcingMixBands(process.cwd(), {channelProfile: {domain_strategy: planBody.domainStrategy}});
+  const s18 = runMediaCensus({...base, stageId: "S18", plan, manifest: s16, generated: {stageId: "S17", status: "succeeded", manifest: {generated: []}}, transcriptDurationMs: 5000, projectRoot: process.cwd(), sourcingMixBands});
   assert.equal(s18.status, "succeeded");
   assert.equal(s18.census.sources.length, 1);
   assert.equal(s18.census.sources[0].sourceTitle, evidence.ytDlpMetadata.title);
