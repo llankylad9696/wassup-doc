@@ -10,6 +10,7 @@ import path from "node:path";
 import {readJson} from "./files.mjs";
 import { loadPersistedAdaptiveContract } from "./adaptive_contract.mjs";
 import { buildSectionBoundaries, sectionNameFor } from "./section_boundaries.mjs";
+import { loadNarrationTimingSource, NARRATION_ALIGNMENT_BASENAME, validateNarrationAlignment } from "./narration_alignment.mjs";
 import { DEFAULT_CUE_RULES, normalizeCues, deriveDefaultCues, deriveSemanticCues, CUE_KINDS, transitionCueRule, alignPeakCue, storyboardSfxTargets } from "./sfx_cues.mjs";
 
 export const DEFAULT_SFX_POLICY = Object.freeze({
@@ -46,29 +47,27 @@ function beatTiming(beat, index, priorEnd = 0) {
 
 function readTranscript(value, root = process.cwd(), episode = "") {
   if (value && typeof value === "object") return value;
-  if (typeof value === "string" && fs.existsSync(path.resolve(root, value))) {
-    try { return readJson(path.resolve(root, value)); } catch { return null; }
+  let episodeId = String(episode || "").toUpperCase();
+  if (typeof value === "string" && value.trim()) {
+    const absolute = path.resolve(root, value);
+    const match = absolute.match(/^(.*?)[\\/]videos[\\/](EP\d{3})[\\/]build[\\/]transcript[\\/][^\\/]+$/i);
+    if (!match) throw new Error("SFX timing path must identify a retained episode transcript artifact");
+    root = match[1] || path.parse(absolute).root;
+    episodeId = match[2].toUpperCase();
   }
-  if (episode) {
-    const file = path.join(root, "videos", episode, "build", "transcript", "audio.json");
-    try { return readJson(file); } catch { return null; }
+  if (!/^EP\d{3}$/.test(episodeId)) return null;
+  if (!value) {
+    const transcriptDir = path.join(root, "videos", episodeId, "build", "transcript");
+    if (!fs.existsSync(path.join(transcriptDir, "audio.json")) && !fs.existsSync(path.join(transcriptDir, NARRATION_ALIGNMENT_BASENAME))) return null;
   }
-  return null;
+  return loadNarrationTimingSource({root, episodeId});
 }
 
 function wordRows(transcript) {
   if (!transcript || typeof transcript !== "object") return [];
-  const rows = [];
-  const add = word => {
-    const start = Number(word?.start ?? word?.startSec ?? word?.offset);
-    const end = Number(word?.end ?? word?.endSec ?? (Number.isFinite(start) ? start + Number(word?.duration || 0) : NaN));
-    if (Number.isFinite(start) && start >= 0) rows.push({ start, end: Number.isFinite(end) && end >= start ? end : start, text: text(word?.text || word?.word) });
-  };
-  if (Array.isArray(transcript.words)) transcript.words.forEach(add);
-  for (const segment of transcript.segments || []) {
-    if (Array.isArray(segment?.words)) segment.words.forEach(add);
-  }
-  return rows.sort((a, b) => a.start - b.start || a.end - b.end);
+  const validation = validateNarrationAlignment(transcript);
+  if (!validation.valid) throw new Error("SFX timing requires NarrationAlignmentV1: " + validation.errors.join("; "));
+  return transcript.words.map(word => ({start: word.startMs / 1000, end: word.endMs / 1000, text: text(word.text)}));
 }
 
 function intervalsFor(transcript, { stressSec = DEFAULT_SFX_POLICY.narrationStressSec } = {}) {

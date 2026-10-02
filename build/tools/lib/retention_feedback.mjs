@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {validateNarrationAlignment} from "./narration_alignment.mjs";
 
 const slug = value => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const round = value => Number(Number(value).toFixed(3));
@@ -34,21 +35,13 @@ function interpolate(points, atSec) {
 }
 
 function flattenWords(transcript) {
-  const rows = [];
-  const seen = new Set();
-  const add = row => {
-    const startSec = Number(row?.startSec ?? row?.start ?? row?.offset);
-    const endSec = Number(row?.endSec ?? row?.end ?? (Number.isFinite(startSec) ? startSec + Number(row?.duration || 0) : NaN));
-    if (!Number.isFinite(startSec) || startSec < 0 || !Number.isFinite(endSec) || endSec < startSec) return;
-    const normalized = { startSec, endSec, text: String(row?.text ?? row?.word ?? "") };
-    const key = `${normalized.startSec}\0${normalized.endSec}\0${normalized.text}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    rows.push(normalized);
-  };
-  if (Array.isArray(transcript?.words)) transcript.words.forEach(add);
-  for (const segment of transcript?.segments || []) for (const row of segment?.words || []) add(row);
-  return rows.sort((a, b) => a.startSec - b.startSec || a.endSec - b.endSec);
+  const validation = validateNarrationAlignment(transcript);
+  if (!validation.valid) throw new Error("retention timing requires valid NarrationAlignmentV1; " + validation.errors.join("; "));
+  return transcript.words.map(word => ({
+    startSec: word.startMs / 1000,
+    endSec: word.endMs / 1000,
+    text: String(word.text ?? ""),
+  }));
 }
 
 function beatRows(storyboard) {

@@ -19,6 +19,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import crypto from "node:crypto";
+import {adaptRetainedS05, writeNarrationAlignmentArtifact} from "./lib/narration_alignment.mjs";
 import {
   buildWarp, findCue, loadWords, norm, resolveCue, resolveOrderedCues, tokenize,
 } from "./lib/transcript_cue.mjs";
@@ -31,9 +33,28 @@ const check = (name, fn) => {
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "transcript-cue-"));
 let seq = 0;
-const writeTranscript = (doc) => {
-  const file = path.join(tmpRoot, `t${seq++}.json`);
-  fs.writeFileSync(file, JSON.stringify(doc));
+const writeTranscript = (doc, episode = `EP${String(++seq).padStart(3, "0")}`) => {
+  const audioFile = path.join(tmpRoot, "assets", `${episode}.mp3`);
+  fs.mkdirSync(path.dirname(audioFile), {recursive: true});
+  const audioBytes = Buffer.from(`fixture audio ${episode}`);
+  fs.writeFileSync(audioFile, audioBytes);
+  const audioSha256 = crypto.createHash("sha256").update(audioBytes).digest("hex");
+  const words = Array.isArray(doc.words) ? doc.words : (doc.segments || []).flatMap(segment => segment.words || []);
+  const durationMs = Number(doc.audioDurationMs) || Math.max(1000, ...words.map(word => Math.round(Number(word.end) * 1000)));
+  const transcript = {...doc, audioSha256, audioDurationMs: durationMs, sampleRateHz: 48000, audioFile: path.relative(tmpRoot, audioFile).replaceAll("\\", "/")};
+  const file = path.join(tmpRoot, "videos", episode, "build", "transcript", "audio.json");
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, JSON.stringify(transcript));
+  try {
+    const artifact = adaptRetainedS05({
+      transcript,
+      audio: {sha256: audioSha256, durationMs, sampleRateHz: 48000},
+      chapters: [],
+      episodeId: episode,
+      engineCommit: "b".repeat(40),
+    });
+    writeNarrationAlignmentArtifact({root: tmpRoot, episode, artifact});
+  } catch {}
   return file;
 };
 // Word list shaped the way loadWords returns it, for the pure matchers.
@@ -43,49 +64,44 @@ const wordsFrom = (sentence, startAt = 0) => sentence.split(/\s+/).map((text, i)
 
 console.log("LOAD WORDS");
 
-check("reads AssemblyAI word-level segments", () => {
-  const file = writeTranscript({ segments: [{ id: 0, words: [{ word: "hello", start: 0.2, end: 0.6 }, { word: "there", start: 0.6, end: 1.0 }] }] });
+check("reads the retained S05 word alignment", () => {
+  const file = writeTranscript({ segments: [{ id: 0, words: [{ word: "hello", start: 0.2, end: 0.6, confidence: 0.99 }, { word: "there", start: 0.6, end: 1.0, confidence: 0.99 }] }] });
   const { words, durationSec } = loadWords(file);
   assert.equal(words.length, 2);
   assert.deepEqual(words[0], { text: "hello", norm: "hello", start: 0.2, end: 0.6 });
   assert.equal(durationSec, 1.0);
 });
 
-check("a segment-only transcript THROWS instead of degrading to segment timing", () => {
+check("a segment-only transcript cannot become a timing source", () => {
   // This is the incident, in one assertion. A segment-only transcript is exactly what the old code
   // consumed happily, and consuming it is what produced 74 seconds of drift.
   const file = writeTranscript({ segments: [{ id: 3, start: 0.2, end: 121.9, text: "the whole hook and item ten" }] });
-  assert.throws(() => loadWords(file), /word-level/, "a transcript with no word timings cannot verify anything");
+  assert.throws(() => loadWords(file), /NarrationAlignmentV1 is missing/, "a transcript with no word timings cannot verify anything");
 });
 
-check("the throw names the offending segment", () => {
+check("raw transcript shapes are rejected without a retained alignment", () => {
   const file = writeTranscript({ segments: [{ id: 7, words: [] }] });
-  assert.throws(() => loadWords(file), /segment 7/);
+  assert.throws(() => loadWords(file), /NarrationAlignmentV1 is missing/);
 });
 
-check("an unrecognised transcript shape throws rather than yielding zero words", () => {
-  assert.throws(() => loadWords(writeTranscript({ text: "just a string" })), /unrecognized transcript format/);
+check("an unrecognised transcript shape does not yield timing", () => {
+  assert.throws(() => loadWords(writeTranscript({ text: "just a string" })), /NarrationAlignmentV1 is missing/);
 });
 
-check("a well-formed but empty transcript throws", () => {
-  assert.throws(() => loadWords(writeTranscript({ segments: [] })), /zero words/);
+check("an empty transcript does not yield timing", () => {
+  assert.throws(() => loadWords(writeTranscript({ segments: [] })), /NarrationAlignmentV1 is missing/);
 });
 
-check("the whisper-style transcription[] shape is read, and bracketed tokens dropped", () => {
-  const file = writeTranscript({ transcription: [{ tokens: [
-    { text: "[MUSIC]", offsets: { from: 0, to: 500 } },
-    { text: "right", offsets: { from: 500, to: 900 } },
-  ] }] });
-  const { words } = loadWords(file);
-  assert.equal(words.length, 1, "[MUSIC] and similar annotations are not narration");
-  assert.equal(words[0].start, 0.5, "whisper offsets are milliseconds and must be converted");
+check("alternate transcription shapes are not timing fallbacks", () => {
+  const file = writeTranscript({ transcription: [{ tokens: [{text: "right", offsets: {from: 0, to: 500}}] }] });
+  assert.throws(() => loadWords(file), /NarrationAlignmentV1 is missing/);
 });
 
 check("the hash is content-bound and stable", () => {
-  const doc = { segments: [{ id: 0, words: [{ word: "a", start: 0, end: 1 }] }] };
-  assert.equal(loadWords(writeTranscript(doc)).hash, loadWords(writeTranscript(doc)).hash);
-  const other = { segments: [{ id: 0, words: [{ word: "b", start: 0, end: 1 }] }] };
-  assert.notEqual(loadWords(writeTranscript(doc)).hash, loadWords(writeTranscript(other)).hash);
+  const doc = { segments: [{ id: 0, words: [{ word: "a", start: 0, end: 1, confidence: 0.99 }] }] };
+  assert.equal(loadWords(writeTranscript(doc, "EP900")).hash, loadWords(writeTranscript(doc, "EP900")).hash);
+  const other = { segments: [{ id: 0, words: [{ word: "b", start: 0, end: 1, confidence: 0.99 }] }] };
+  assert.notEqual(loadWords(writeTranscript(doc, "EP900")).hash, loadWords(writeTranscript(other, "EP900")).hash);
 });
 
 console.log("\nCUE MATCHING");

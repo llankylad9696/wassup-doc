@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { collectEpisodeHeroFrames } from "./package_thumbnails.mjs";
+import { adaptRetainedS05 } from "./lib/narration_alignment.mjs";
 import {
   buildCaptionPackage,
   buildDeliveryRightsPacket,
@@ -22,8 +23,14 @@ const sourceWords = [
   ["This", 1.75, 2.02], ["old", 2.05, 2.3], ["gate", 2.33, 2.65], ["still", 2.68, 2.98], ["holds.", 3.01, 3.4],
 ].map(([word, start, end]) => ({ word, start, end }));
 const episode = "episode-fixture";
+const alignmentFor = words => {
+  const audioSha256 = "a".repeat(64);
+  const durationMs = Math.max(1, ...words.map(word => Math.round(word.end * 1000)));
+  const transcript = {audioSha256, audioDurationMs: durationMs, words: words.map(word => ({text: word.word, startMs: Math.round(word.start * 1000), endMs: Math.round(word.end * 1000), confidence: 0.99}))};
+  return adaptRetainedS05({transcript, audio: {sha256: audioSha256, durationMs, sampleRateHz: 48000}, chapters: [], episodeId: "EP742", engineCommit: "b".repeat(40)});
+};
 const captionPackage = buildCaptionPackage({
-  segments: [{ words: sourceWords }],
+  alignment: alignmentFor(sourceWords),
   scriptText: "The river turns here. This old gate still holds.",
 });
 assert.match(captionPackage.srt, /^1\r?\n00:00:00,000 --> /);
@@ -33,9 +40,10 @@ assert.equal(captionPackage.accuracy.score, 1);
 assert.ok(captionPackage.cues.every(row => row.text.split("\n").length <= 2));
 assert.ok(captionPackage.cues.every(row => row.text.split("\n").every(line => Array.from(line).length <= 42)));
 assert.ok(captionPackage.cues.every(row => row.charactersPerSecond <= 20));
-assert.throws(() => buildCaptionPackage({ segments: [{ words: [{ word: "fast", start: 0, end: 0.1 }] }], scriptText: "fast" }), /characters per second/);
-assert.throws(() => buildCaptionPackage({ segments: [{ words: [{ word: "one", start: 0, end: 1 }, { word: "two", start: 0.9, end: 2 }] }], scriptText: "one two" }), /overlap/);
-assert.throws(() => buildCaptionPackage({ segments: [{ words: [{ word: "other", start: 0, end: 1 }] }], scriptText: "expected" }), /accuracy/);
+assert.throws(() => buildCaptionPackage({ alignment: alignmentFor([{word: "fast", start: 0, end: 0.1}]), scriptText: "fast" }), /characters per second/);
+assert.throws(() => alignmentFor([{word: "one", start: 0, end: 1}, {word: "two", start: 0.9, end: 2}]), /overlaps/);
+assert.throws(() => buildCaptionPackage({ alignment: alignmentFor([{word: "other", start: 0, end: 1}]), scriptText: "expected" }), /accuracy/);
+assert.throws(() => buildCaptionPackage({ segments: [{words: sourceWords}], scriptText: "The river turns here." }), /NarrationAlignmentV1/);
 
 const chapters = buildYouTubeChapters({ renderedChapters: [
   { id: "opening", title: "The opening", durationSec: 6 },

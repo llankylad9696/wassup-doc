@@ -5,11 +5,20 @@ import os from "node:os";
 import path from "node:path";
 import { learnRetention } from "./lib/retention_feedback.mjs";
 import { checkRetention } from "./lib/retention_check.mjs";
+import { adaptRetainedS05 } from "./lib/narration_alignment.mjs";
 
 const policy = JSON.parse(fs.readFileSync("build/config/retention_policy.json", "utf8"));
 assert.equal(policy.wordsPerMinute, undefined, "retention_policy must not duplicate the adaptive contract's speaking pace");
-const transcript = { words: [] };
-for (let index = 0; index < 180; index += 1) transcript.words.push({ text: index % 12 === 11 ? "turn." : "clear narration", startSec: index * 2, endSec: index * 2 + 0.4 });
+const rawWords = [];
+for (let index = 0; index < 180; index += 1) rawWords.push({text: index % 12 === 11 ? "turn." : "clear narration", startMs: index * 2000, endMs: index * 2000 + 400, confidence: 0.99});
+const audioSha256 = "a".repeat(64);
+const transcript = adaptRetainedS05({
+  transcript: {audioSha256, audioDurationMs: 360000, words: rawWords},
+  audio: {sha256: audioSha256, durationMs: 360000, sampleRateHz: 48000},
+  chapters: [],
+  episodeId: "EP742",
+  engineCommit: "b".repeat(40),
+});
 const storyboard = { beats: [
   { id: "setup", kind: "setup", treatmentId: "map-route", startSec: 0, endSec: 60, visualChangeRate: 2, musicSection: "setup-context", narration: "What will happen next? We will reveal the answer." },
   { id: "reveal", kind: "reveal", treatmentId: "stat-callout", startSec: 60, endSec: 90, visualChangeRate: 10, musicSection: "reveal", narration: "The result changes everything." },
@@ -62,9 +71,8 @@ assert.equal(learnedReport.score, baseReport.score, "learned guidance must not a
 assert(learnedReport.learnedAdvisories.length > 0);
 assert(learnedReport.suggestions.some(row => row.severity === "advisory"));
 assert.throws(() => checkRetention({ text: "Why does the signal matter?", learnedProfile: profile, expectedChannel: "another-channel", adaptiveContract }), /channel does not match/);
-const duplicatedTranscript = { words: transcript.words.slice(0, 5), segments: [{ words: transcript.words.slice(0, 5) }] };
-const duplicatedResult = learnRetention({ retentionExport: exportFor("deduped"), transcript: duplicatedTranscript, storyboard, policy });
-assert.equal(duplicatedResult.analysis.events.find(event => event.beatId === "setup").beatFeatures.paceWpm, 5, "duplicated transcript word arrays must not double the pace estimate");
+const duplicatedTranscript = {...transcript, words: [...transcript.words, ...transcript.words.slice(0, 5)]};
+assert.throws(() => learnRetention({ retentionExport: exportFor("deduped"), transcript: duplicatedTranscript, storyboard, policy }), /valid NarrationAlignmentV1/);
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "retention-learn-"));
 try {

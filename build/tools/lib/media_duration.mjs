@@ -65,3 +65,17 @@ export function probeDurationMs(file, { timeoutMs = 120_000 } = {}) {
   const ffmpegError = text(ffmpeg.stderr || ffmpeg.error?.message || `exit ${ffmpeg.status}`);
   throw new Error(`unable to probe media duration for ${source}; ffprobe: ${probeError}; ffmpeg: ${ffmpegError}`);
 }
+
+/** Read the retained narration sample rate from the audio stream metadata. */
+export function probeAudioSampleRateHz(file, { timeoutMs = 120_000 } = {}) {
+  if (!file || !fs.existsSync(file)) throw new Error(`audio sample-rate source is missing: ${file}`);
+  const source = path.resolve(file);
+  const result = run(resolveBinary("ffprobe"), [
+    "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate",
+    "-of", "default=noprint_wrappers=1:nokey=1", source,
+  ], timeoutMs);
+  const sampleRateHz = result.status === 0 ? Number(String(result.stdout || "").trim()) : NaN;
+  if (Number.isSafeInteger(sampleRateHz) && sampleRateHz > 0) return sampleRateHz;
+  const detail = text(result.stderr || result.error?.message || `exit ${result.status}`);
+  throw new Error(`unable to probe audio sample rate for ${source}; ffprobe: ${detail}`);
+}

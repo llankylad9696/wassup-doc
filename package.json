@@ -175,7 +175,7 @@
     "slice": "node build/tools/stage_runner.mjs episode-slice --next \"run full audit\" -- node build/tools/slice_episode.mjs",
     "lambda:render": "node build/tools/stage_runner.mjs lambda-render --next \"run rendered visual and semantic QA\" -- node build/tools/lambda_render.mjs",
     "render:spot": "node build/tools/stage_runner.mjs spot-render --next \"review spot render before full render\" -- node build/tools/ec2_render.mjs",
-    "transcribe": "node build/tools/stage_runner.mjs transcription --evidence videos/EP###/build/transcript/audio.json --next \"compile semantic beats and media plan\" -- node build/tools/transcribe_aai.mjs",
+    "transcribe": "node build/tools/stage_runner.mjs transcription --evidence videos/EP###/build/transcript/audio.json --evidence videos/EP###/build/transcript/narration_alignment.v1.json --next \"compile semantic beats and media plan\" -- node build/tools/transcribe_aai.mjs",
     "snap": "node build/tools/stage_runner.mjs timestamp-snap --next \"review snapped timings and storyboard\" -- node build/tools/snap_timestamps.mjs",
     "archive": "node build/tools/stage_runner.mjs archive-sourcing --next \"review immutable candidates, then strips and selections\" -- node build/tools/fetch_history_media.mjs",
     "nasa": "node build/tools/stage_runner.mjs nasa-sourcing --next \"review immutable candidates, including the required NASA route\" -- node build/tools/fetch_history_media.mjs",

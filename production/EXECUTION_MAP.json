@@ -192,7 +192,8 @@
         "S04"
       ],
       "evidence": [
-        "videos/EP###/build/transcript/audio.json"
+        "videos/EP###/build/transcript/audio.json",
+        "videos/EP###/build/transcript/narration_alignment.v1.json"
       ],
       "next": "S06",
       "persistentSupervisor": {
@@ -263,6 +264,7 @@
             "inputs": [
               "scripts/EP###/script.md",
               "videos/EP###/build/transcript/audio.json",
+              "videos/EP###/build/transcript/narration_alignment.v1.json",
               "build/config/domain_strategies.json",
               "build/intelligence/channel_profile.json",
               "{channelProfile.research.claimsFile}",
@@ -339,6 +341,7 @@
             "inputs": [
               "scripts/EP###/script.md",
               "videos/EP###/build/transcript/audio.json",
+              "videos/EP###/build/transcript/narration_alignment.v1.json",
                 "research/EP###/evidence_queries.json",
                 "research/EP###/evidence_research.json",
                 "research/EP###/candidate_ledger_delta.json",
@@ -352,7 +355,7 @@
               "build/fixtures/s06_package_example/sources.json",
               "build/fixtures/s06_package_example/pronunciations.json"
             ],
-              "instruction": "Author a complete S06 package from the exact supplied script and S05 transcript. Copy only spoken prose paragraphs into narration.txt and one beat narration per paragraph; exclude headings and VISUAL, VISUAL INTENT, and ON-SCREEN lines. Set sectionStart and sectionTitle on the first beat under each script heading. Use transcript word timing to estimate each beat's approxDurationSec. Use opaque beat IDs. Map each VISUAL INTENT line to its neighboring beat's visualIntent, at least two concrete visualAnchors, typed anchors using only orgs/people/places/dates/objects/actions, and at least two concrete queryFamilies. Bind only status=verified claims from channel_profile.research.claimsFile to beats by content, and resolve every claim source through channel_profile.research.sourcesFile; include per-beat claimBindings, claimIds, and sourceIds in sources.json/beats.json. For each evidence_research result whose status is disputed or unverifiable, preserve its factual sentence in unmatchedFactualSentences with the matching queryId and a beatId; do not bind its candidate claim. Keep unmatched factual sentences in unmatchedFactualSentences and point them at matching evidence-query IDs; never invent support or treat query-plan output as evidence. Read the configured channel standards. When director structure.json is supplied, bind hook contradiction/stake/promise, first mechanism payoff, every re-hook, and each open-loop opening/payoff exactly to authored beat narration; preserve those declarations verbatim and fail closed on any unbound anchor or conflict. Without a declaration, declare structure only when the supplied script supports it; do not change the standards or invent editorial structure. Include en-GB names/places/acronyms in pronunciations.json. Draft metadata/EP###/youtube.md from the script title and supported description facts. Return only the declared artifacts. Produce beats.json, sources.json and pronunciations.json exactly in the shape of build/contracts/s06_script_package.schema.json (see build/fixtures/s06_package_example).",
+              "instruction": "Author a complete S06 package from the exact supplied script and S05 transcript. Copy only spoken prose paragraphs into narration.txt and one beat narration per paragraph; exclude headings and VISUAL, VISUAL INTENT, and ON-SCREEN lines. Set sectionStart and sectionTitle on the first beat under each script heading. Use only narration_alignment.v1.json for word-level timing; do not derive pacing from audio.json segment boundaries. Use the alignment's word timings to estimate each beat's approxDurationSec. Use opaque beat IDs. Map each VISUAL INTENT line to its neighboring beat's visualIntent, at least two concrete visualAnchors, typed anchors using only orgs/people/places/dates/objects/actions, and at least two concrete queryFamilies. Bind only status=verified claims from channel_profile.research.claimsFile to beats by content, and resolve every claim source through channel_profile.research.sourcesFile; include per-beat claimBindings, claimIds, and sourceIds in sources.json/beats.json. For each evidence_research result whose status is disputed or unverifiable, preserve its factual sentence in unmatchedFactualSentences with the matching queryId and a beatId; do not bind its candidate claim. Keep unmatched factual sentences in unmatchedFactualSentences and point them at matching evidence-query IDs; never invent support or treat query-plan output as evidence. Read the configured channel standards. When director structure.json is supplied, bind hook contradiction/stake/promise, first mechanism payoff, every re-hook, and each open-loop opening/payoff exactly to authored beat narration; preserve those declarations verbatim and fail closed on any unbound anchor or conflict. Without a declaration, declare structure only when the supplied script supports it; do not change the standards or invent editorial structure. Include en-GB names/places/acronyms in pronunciations.json. Draft metadata/EP###/youtube.md from the script title and supported description facts. Return only the declared artifacts. Produce beats.json, sources.json and pronunciations.json exactly in the shape of build/contracts/s06_script_package.schema.json (see build/fixtures/s06_package_example).",
             "noFabrication": true
           },
           {
@@ -481,6 +484,7 @@
               "scripts/EP###/sources.json",
               "scripts/EP###/entities.json",
               "videos/EP###/build/transcript/audio.json",
+              "videos/EP###/build/transcript/narration_alignment.v1.json",
               "build/config/provider_registry.json",
               "build/config/domain_strategies.json",
               "build/intelligence/channel_profile.json",
@@ -1043,7 +1047,7 @@
             "inputs": [
               "scripts/EP###/script.md",
               "scripts/EP###/beats.json",
-              "videos/EP###/build/transcript/audio.json",
+              "videos/EP###/build/transcript/narration_alignment.v1.json",
               "build/storyboard/media_census.json",
               "build/intelligence/channel_profile.json",
               "production/FORMAT_DNA.json",
@@ -1132,7 +1136,7 @@
             "artifact": "build/sfx_generation_plan.json",
             "inputs": [
               "scripts/EP###/beats.json",
-              "videos/EP###/build/transcript/audio.json",
+              "videos/EP###/build/transcript/narration_alignment.v1.json",
               "build/storyboard/media_census.json",
               "assets/history/_review/review_attestation.json",
               "production/OWNED_SFX_LIBRARY.json",
@@ -1252,7 +1256,7 @@
               "assets/audio/music/music_manifest.json",
               "assets/audio/sfx/generated_sfx_manifest.json",
               "scripts/EP###/beats.json",
-              "videos/EP###/build/transcript/audio.json",
+              "videos/EP###/build/transcript/narration_alignment.v1.json",
               "build/intelligence/channel_profile.json",
               "production/CHANNEL_PROFILE.md",
               "production/AUDIENCE_STYLE.md",

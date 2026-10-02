@@ -14,6 +14,7 @@ import * as S05Mapper from "../adapters/mappers/S05.mjs";
 import * as S06Mapper from "../adapters/mappers/S06.mjs";
 import * as S07Mapper from "../adapters/mappers/S07.mjs";
 import * as S08Mapper from "../adapters/mappers/S08.mjs";
+import { adaptRetainedS05, writeNarrationAlignmentArtifact } from "../../build/tools/lib/narration_alignment.mjs";
 import { reconcileResume } from "../stages/S01/resume/resume_stage.mjs";
 import { establishProductionMode } from "../stages/S02/production-mode/production_mode_stage.mjs";
 import { runPreflight } from "../stages/S03/preflight/preflight_stage.mjs";
@@ -25,7 +26,8 @@ import { runMediaProviderPreflight } from "../stages/S08/media-provider-prefligh
 
 const EPISODE = "EP900";
 const HEAD = "a".repeat(40);
-const audioSha = "b".repeat(64);
+const audioBytes = Buffer.from("fixture narration audio");
+const audioSha = createHash("sha256").update(audioBytes).digest("hex");
 const scriptText = "A complete fixture narration with an evidenced claim.";
 const scriptSha = createHash("sha256").update(scriptText).digest("hex");
 
@@ -41,6 +43,8 @@ function writeJson(root, relative, value) {
 
 function createFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "engine-mappers-s01-s08-"));
+  fs.mkdirSync(path.join(root, "assets"), { recursive: true });
+  fs.writeFileSync(path.join(root, "assets", "TH_Converted.mp3"), audioBytes);
   write(root, "PIPELINE_STATE.md", "# PIPELINE STATE\nfixture\n");
   write(root, "build/STAGE_STATUS.md", "# STAGE STATUS\n- Active or interrupted work\n- none\n");
   writeJson(root, "build/episode_cursor.json", { schemaVersion: 2, episode: EPISODE, stage: { id: "S01" }, nextAction: "continue fixture" });
@@ -56,7 +60,10 @@ function createFixture() {
   writeJson(root, "build/preflight_pass.json", { schemaVersion: 2, episode: EPISODE, productionMode: "fixture", passedAt: "2099-01-01T00:00:00.000Z", checks: 6, preflightResultSha256: createHash("sha256").update(preflightText).digest("hex") });
   writeJson(root, "build/intake/EP###.json", { schemaVersion: 2, channel: "Fixture Channel", episode: EPISODE, inputs: { audio: { sha256: audioSha, durationMs: 1200 }, script: { sha256: scriptSha } }, rights: { script: { basis: "operator-supplied-input" }, narration: { basis: "operator-supplied-input" } } });
   writeJson(root, "build/intake/current_input_binding.json", { schemaVersion: 1, status: "bound", episode: EPISODE, jobId: "fixture-job", audio: { path: "assets/TH_Converted.mp3", sha256: audioSha, source: "fixture-audio.mp3" }, script: { path: `scripts/${EPISODE}/script.md`, sha256: scriptSha, source: "fixture-script.md" }, reservation: `production/reservations/${EPISODE}/reservation.json`, preparedAt: "2099-01-01T00:00:00.000Z", engineIdentity: "fixture-engine" });
-  writeJson(root, "videos/EP###/build/transcript/audio.json", { text: scriptText, segments: [{ id: 0, start: 0, end: 1.2, text: scriptText, words: [] }], language: "en-US", engine: "fixture-transcriber", audioDurationMs: 1200, providerTranscriptId: "fixture-transcript-1", transcribed_at: "2099-01-01T00:00:00.000Z" });
+  const transcript = { text: scriptText, audioSha256: audioSha, audioDurationMs: 1200, sampleRateHz: 48000, audioFile: "assets/TH_Converted.mp3", segments: [{ id: 0, start: 0, end: 1.2, text: scriptText, words: [{ start: 0, end: 1.2, word: scriptText, confidence: 0.99 }] }], language: "en-US", engine: "fixture-transcriber", providerTranscriptId: "fixture-transcript-1", transcribed_at: "2099-01-01T00:00:00.000Z" };
+  writeJson(root, "videos/EP###/build/transcript/audio.json", transcript);
+  const alignment = adaptRetainedS05({ transcript, audio: { sha256: audioSha, durationMs: 1200, sampleRateHz: 48000 }, chapters: [], episodeId: EPISODE, engineCommit: HEAD });
+  writeNarrationAlignmentArtifact({ root, episode: EPISODE, artifact: alignment });
   write(root, "scripts/EP###/script.md", scriptText);
   write(root, "scripts/EP###/narration.txt", scriptText);
   writeJson(root, "scripts/EP###/beats.json", { episode: EPISODE, beats: [{ id: "beat-1", narration: scriptText, approxDurationSec: 1, sourceIds: ["source-1"], visualAnchors: ["fixture"], queryFamilies: ["fixture"] }] });
@@ -170,20 +177,15 @@ test("S04 blocks legacy intake without producer duration or rights", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("S05 prefers real transcript audio duration and marks legacy segment fallback", () => {
+test("S05 uses validated word alignment as the sole timing source", () => {
   const root = createFixture();
   try {
-    const transcriptFile = path.join(root, "videos/EP900/build/transcript/audio.json");
-    const transcript = JSON.parse(fs.readFileSync(transcriptFile, "utf8"));
-    delete transcript.audioDurationMs; delete transcript.providerTranscriptId;
-    writeJson(root, "videos/EP###/build/transcript/audio.json", transcript);
-    const mapped = S05Mapper.mapInput(context(root, { S04: { status: "succeeded", stageId: "S04", audio: { sha256: audioSha, durationMs: 1500 } } }));
-    assert.equal(mapped.audio.durationMs, 1500);
-    assert.equal(mapped.audio.derivedFrom, undefined);
-    const legacy = S05Mapper.mapInput(context(root, { S04: { status: "succeeded", stageId: "S04", audio: { sha256: audioSha } } }));
-    assert.equal(legacy.audio.durationMs, 1200);
-    assert.equal(legacy.audio.derivedFrom, "transcript-last-segment");
-    assert.equal(legacy.providerResult.requestId, null);
+    const mapped = S05Mapper.mapInput(context(root, { S04: { status: "succeeded", stageId: "S04", audio: { sha256: audioSha, durationMs: 1200 } } }));
+    assert.equal(mapped.audio.durationMs, 1200);
+    assert.equal(mapped.audio.sampleRateHz, 48000);
+    assert.deepEqual(mapped.providerResult.transcript.segments, [{ startMs: 0, endMs: 1200, text: scriptText }]);
+    assert.equal(mapped.providerResult.transcript.words[0].wordId, "w-000001");
+    assert.throws(() => S05Mapper.mapInput(context(root, { S04: { status: "succeeded", stageId: "S04", audio: { sha256: audioSha, durationMs: 1500 } } })), (error) => error instanceof EvidenceError && error.reason === "evidence_inconsistent");
     assert.throws(() => S05Mapper.mapInput(context(root, { S04: { status: "succeeded", stageId: "S04", audio: { sha256: audioSha, durationMs: 0 } } })), (error) => error instanceof EvidenceError && error.reason === "contract_producer_mismatch");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

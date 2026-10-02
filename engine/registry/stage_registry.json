@@ -181,7 +181,8 @@
         "language profile"
       ],
       "outputs": [
-        "videos/EP###/build/transcript/audio.json"
+        "videos/EP###/build/transcript/audio.json",
+        "videos/EP###/build/transcript/narration_alignment.v1.json"
       ],
       "dependencies": [
         "S04"

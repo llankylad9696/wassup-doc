@@ -1,4 +1,6 @@
-// Spoken-time lookup on the S05 transcript (AssemblyAI-shaped: top-level words[] or segments[].words[]).
+import {validateNarrationAlignment} from "./narration_alignment.mjs";
+
+// Spoken-time lookup from the retained S05 alignment artifact.
 // Re-hook and anchor timing must come from where the phrase is actually spoken: beat-start timing overstated
 // Video 1's worst re-hook gap as 80.2 s when the recorded gap is 74.0 s (2026-09-26).
 // ASR writes digits where scripts spell numbers ("4 diversion tunnels" vs "four diversion tunnels") and varies spelling
@@ -7,15 +9,9 @@ const NUMBER_WORDS = {zero: "0", one: "1", two: "2", three: "3", four: "4", five
 const norm = value => { const token = String(value || "").toLowerCase().replace(/[^a-z0-9]/g, ""); return NUMBER_WORDS[token] || token; };
 
 export function transcriptWords(doc) {
-  const raw = Array.isArray(doc?.words) && doc.words.length ? doc.words
-    : (Array.isArray(doc?.segments) ? doc.segments.flatMap(segment => Array.isArray(segment?.words) ? segment.words : []) : []);
-  const rows = raw.map(word => ({token: norm(word?.text ?? word?.word), start: Number(word?.start ?? word?.start_ms ?? word?.startMs ?? word?.start_time)}))
-    .filter(row => row.token && Number.isFinite(row.start));
-  if (!rows.length) return [];
-  // Millisecond transcripts (AssemblyAI) vs second-based ones: a recording's last word start in seconds is < 20000.
-  const durationSec = Number(doc?.audioDurationMs) > 0 ? Number(doc.audioDurationMs) / 1000 : null;
-  const last = rows.at(-1).start, ms = durationSec ? last > durationSec * 2 : last > 20000;
-  return rows.map(row => ({token: row.token, sec: ms ? row.start / 1000 : row.start}));
+  const validation = validateNarrationAlignment(doc);
+  if (!validation.valid) throw new Error("NarrationAlignmentV1 is required for spoken timing: " + validation.errors.join("; "));
+  return doc.words.map(word => ({token: norm(word.text), sec: word.startMs / 1000}));
 }
 
 // Seconds at which `phrase` starts (first match of its first `span` tokens at or after `fromSec`), else null.

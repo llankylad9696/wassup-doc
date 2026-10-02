@@ -17,36 +17,26 @@
 // validate_media_plan.mjs). Duplicating this logic per-tool is exactly how the incident's root
 // cause (a formatting/assumption bug in exactly one of several near-identical implementations)
 // happens again -- there must be one implementation, gate-tracked, that every caller shares.
-import fs from "node:fs";
 import crypto from "node:crypto";
+import path from "node:path";
+import {loadNarrationTimingSource} from "./narration_alignment.mjs";
 
-// Loads word-level timestamps from an AssemblyAI-shaped transcript. Throws loudly if the
-// transcript has no word-level data -- a segment-only transcript cannot verify anything and must
-// never be silently treated as sufficient.
+// Resolve the episode from the caller's transcript path, then read only its current
+// NarrationAlignmentV1 artifact. audio.json and phoneme data are never timing fallbacks.
 export function loadWords(transcriptPath) {
-  const raw = fs.readFileSync(transcriptPath);
-  const hash = crypto.createHash("sha256").update(raw).digest("hex").slice(0, 16);
-  const transcript = JSON.parse(raw.toString("utf8"));
-  const words = [];
-  if (Array.isArray(transcript.segments)) {
-    for (const seg of transcript.segments) {
-      if (!Array.isArray(seg.words) || !seg.words.length)
-        throw new Error(`transcript segment ${seg.id ?? "?"} has no word-level timestamps -- cannot cue-verify against a segment-only transcript`);
-      for (const w of seg.words) {
-        const text = (w.word || "").trim();
-        if (text) words.push({ text, norm: norm(text), start: w.start, end: w.end });
-      }
-    }
-  } else if (Array.isArray(transcript.transcription)) {
-    for (const seg of transcript.transcription) for (const tok of (seg.tokens || [])) {
-      const text = (tok.text || "").trim();
-      if (text && !text.startsWith("[")) words.push({ text, norm: norm(text), start: tok.offsets.from / 1000, end: tok.offsets.to / 1000 });
-    }
-  } else {
-    throw new Error(`unrecognized transcript format at ${transcriptPath} (no segments[] or transcription[])`);
-  }
-  if (!words.length) throw new Error(`transcript at ${transcriptPath} produced zero words`);
-  return { words, hash, durationSec: words.at(-1).end };
+  const absolute = path.resolve(transcriptPath);
+  const match = absolute.match(/^(.*?)[\\/]videos[\\/](EP\d{3})[\\/]build[\\/]transcript[\\/][^\\/]+$/i);
+  if (!match) throw new Error(`timing source must resolve to videos/EP###/build/transcript under a project root: ${transcriptPath}`);
+  const root = match[1] || path.parse(absolute).root;
+  const episodeId = match[2].toUpperCase();
+  const alignment = loadNarrationTimingSource({root, episodeId});
+  const words = alignment.words.map(word => {
+    const text = word.text.trim();
+    return {text, norm: norm(text), start: word.startMs / 1000, end: word.endMs / 1000};
+  });
+  if (!words.length) throw new Error(`NarrationAlignmentV1 for ${episodeId} contains zero words`);
+  const hash = crypto.createHash("sha256").update(JSON.stringify(alignment)).digest("hex").slice(0, 16);
+  return {words, hash, durationSec: alignment.audio.durationMs / 1000};
 }
 
 export const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");

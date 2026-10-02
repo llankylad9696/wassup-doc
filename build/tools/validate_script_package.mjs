@@ -15,6 +15,7 @@ import {anchorTokens, narrationAnchors, promiseBindsToTitle} from "./lib/directo
 import {parseSpokenScript, spokenScriptParagraphs} from "./lib/script_spoken_content.mjs";
 import {jobStructureFile} from "./lib/job_store.mjs";
 import {renameWithRetry} from "./lib/files.mjs";
+import {loadNarrationTimingSource} from "./lib/narration_alignment.mjs";
 
 const PLACEHOLDER_RE = /\[(?:PLACEHOLDER|Host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<(?!\/?(?:a|b|br|code|div|em|hr|i|img|li|ol|p|pre|span|strong|sub|sup|u|ul)\b)(?!https?:\/\/)(?!mailto:)(?![^>\r\n]*@)[^>\r\n]{2,60}>/i;
 const REQUIRED = ["script.md", "narration.txt", "beats.json", "sources.json", "pronunciations.json"];
@@ -24,6 +25,7 @@ const nonEmptyString = value => typeof value === "string" && value.trim().length
 const BASE_AUTHORING_INPUTS = episode => [
   `scripts/${episode}/script.md`,
   `videos/${episode}/build/transcript/audio.json`,
+  `videos/${episode}/build/transcript/narration_alignment.v1.json`,
   "build/intelligence/channel_profile.json",
   `research/${episode}/evidence_queries.json`,
   `research/${episode}/evidence_research.json`,
@@ -461,8 +463,7 @@ export function validateScriptPackage({root = process.cwd(), episode, locale, ab
     if (standards) {
       const title = (scriptText.match(/^\s*(?:video\s+)?title\s*:\s*(.+)$/im) || scriptText.match(/^#\s+(.+)$/m) || [])[1]?.trim() || "";
       // The S05 transcript times re-hook anchors where they are actually spoken (beat starts overstated gaps).
-      let transcript = null;
-      try { transcript = readJson(path.join(root, "videos", normalizedEpisode, "build", "transcript", "audio.json")); } catch {}
+      const transcript = loadNarrationTimingSource({root, episodeId: normalizedEpisode});
       const checked = evaluateScriptStandards({standards, scriptText, narrationText, beatsDoc: beats, sourcesDoc: sources, title, deferMeasuredWpm: true, deferPackaging:true, transcript});
       const inputFiles=["script.md","narration.txt","beats.json","sources.json"].map(name=>[`scripts/${normalizedEpisode}/${name}`,path.join(dir,name)]);
       const inputHashes=Object.fromEntries(inputFiles.map(([relative,file])=>[relative,crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")]));

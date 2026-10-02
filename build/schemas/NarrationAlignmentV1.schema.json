@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "NarrationAlignmentV1.schema.json",
+  "title": "NarrationAlignmentV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["artifactType", "schemaVersion", "audio", "words", "chapters", "provenance"],
+  "properties": {
+    "artifactType": {"const": "NarrationAlignmentV1"},
+    "schemaVersion": {"const": "1.0.0"},
+    "audio": {"$ref": "#/$defs/audio"},
+    "words": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/word"}
+    },
+    "chapters": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/chapter"}
+    },
+    "provenance": {"$ref": "#/$defs/provenance"}
+  },
+  "$defs": {
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "durationMs", "sampleRateHz"],
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "durationMs": {"type": "integer", "minimum": 1},
+        "sampleRateHz": {"type": "integer", "minimum": 1}
+      }
+    },
+    "word": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["wordId", "text", "startMs", "endMs", "confidence"],
+      "properties": {
+        "wordId": {"type": "string", "pattern": "^w-[0-9]{6}$"},
+        "text": {"type": "string", "minLength": 1},
+        "startMs": {"type": "integer", "minimum": 0},
+        "endMs": {"type": "integer", "minimum": 1},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "chapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chapterId", "startMs", "endMs", "startWordId", "endWordId"],
+      "properties": {
+        "chapterId": {"type": "string", "minLength": 1},
+        "startMs": {"type": "integer", "minimum": 0},
+        "endMs": {"type": "integer", "minimum": 1},
+        "startWordId": {"type": "string", "pattern": "^w-[0-9]{6}$"},
+        "endWordId": {"type": "string", "pattern": "^w-[0-9]{6}$"}
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "retained", "sourceArtifactPath", "sourceArtifactHash", "adapter", "adapterVersion", "engineCommit", "inputFingerprint"],
+      "properties": {
+        "source": {"const": "S05"},
+        "retained": {"const": true},
+        "sourceArtifactPath": {"type": "string", "pattern": "^videos/EP[0-9]{3}/build/transcript/audio\\.json$"},
+        "sourceArtifactHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+        "adapter": {"const": "narration-alignment-v1"},
+        "adapterVersion": {"const": "1.0.0"},
+        "engineCommit": {"type": "string", "pattern": "^[a-fA-F0-9]{40,64}$"},
+        "inputFingerprint": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}
+      }
+    }
+  }
+}

@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { normalizeCues, deriveDefaultCues } from "./lib/sfx_cues.mjs";
 import { autoPlaceSfx, shiftFromNarration } from "./lib/sfx_autoplace.mjs";
+import { adaptRetainedS05, writeNarrationAlignmentArtifact } from "./lib/narration_alignment.mjs";
 import { validateSfxPlan } from "./validate_sfx_plan.mjs";
 import { authorSfxAutoplace } from "./author_sfx_autoplace.mjs";
 import { validateSfxAutoplace } from "./lib/audio_timeline.mjs";
@@ -14,12 +15,30 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "sfx-autoplace-"));
 const episode = "EP901";
 const transcriptFile = path.join(root, "videos", episode, "build", "transcript", "audio.json");
 fs.mkdirSync(path.dirname(transcriptFile), { recursive: true });
-fs.writeFileSync(transcriptFile, JSON.stringify({
+const audioFile = path.join(root, "assets", "fixture-voice.mp3");
+fs.mkdirSync(path.dirname(audioFile), { recursive: true });
+fs.writeFileSync(audioFile, "fixture narration audio");
+const audioBytes = fs.readFileSync(audioFile);
+const audioSha256 = crypto.createHash("sha256").update(audioBytes).digest("hex");
+const transcript = {
+  audioSha256,
+  audioDurationMs: 430000,
+  sampleRateHz: 48000,
+  audioFile: path.relative(root, audioFile).replaceAll("\\", "/"),
   segments: [{ start: 0, end: 12, words: [
-    { text: "spoken", start: 1, end: 1.4 },
-    { text: "word", start: 3, end: 3.4 },
+    { text: "spoken", start: 1, end: 1.4, confidence: 0.99 },
+    { text: "word", start: 3, end: 3.4, confidence: 0.99 },
   ] }],
-}));
+};
+fs.writeFileSync(transcriptFile, JSON.stringify(transcript));
+const alignment = adaptRetainedS05({
+  transcript,
+  audio: { sha256: audioSha256, durationMs: 430000, sampleRateHz: 48000 },
+  chapters: [],
+  episodeId: episode,
+  engineCommit: "b".repeat(40),
+});
+writeNarrationAlignmentArtifact({ root, episode, artifact: alignment });
 
 // Contract normalization clamps intensity, sorts, and de-duplicates without mutating input.
 const sourceCues = [{ atSec: 1, kind: "hit", intensity: 2, anchor: "number" }, { atSec: 0.4, kind: "whoosh", intensity: .2 }, { atSec: 1, kind: "hit", intensity: .6, anchor: "number" }];
@@ -35,7 +54,7 @@ assert(chartDefaults.every(cue => cue.kind === "tick"));
 assert.deepEqual(deriveDefaultCues({ treatmentId: "stat-callout", beat: { durationSec: 3 }, renderOutput: { cues: [{ atSec: 1, kind: "impact", intensity: .8, anchor: "stat" }] } }), [{ atSec: 1, kind: "impact", intensity: .8, anchor: "stat" }]);
 
 // A stressed word is shifted to a deterministic gap, never left in its first 150ms.
-const shifted = shiftFromNarration(1.05, { segments: [{ words: [{ start: 1, end: 1.4 }, { start: 2, end: 2.2 }] }] });
+const shifted = shiftFromNarration(1.05, alignment);
 assert.equal(shifted.dropped, undefined);
 assert(shifted.atSec >= 1.15 || shifted.atSec < 1);
 
@@ -52,31 +71,31 @@ const beats = [
   { id: "stat", startSec: 3, durationSec: 2, treatmentId: "stat-callout", cues: [{ atSec: .2, kind: "hit", intensity: .9, anchor: "number" }] },
   { id: "chart", startSec: 6, durationSec: 3, treatmentId: "chart", cues: [{ atSec: .1, kind: "tick", intensity: .4, anchor: "bar" }] },
 ];
-const first = autoPlaceSfx({ episode, beats, transcript: JSON.parse(fs.readFileSync(transcriptFile, "utf8")), library, look: { sfxPalette: ["soft-whoosh", "evidence-tick"] }, root, maxPerMinute: 10 });
+const first = autoPlaceSfx({ episode, beats, transcript: alignment, library, look: { sfxPalette: ["soft-whoosh", "evidence-tick"] }, root, maxPerMinute: 10 });
 assert.equal(first.policy.adaptiveContractSha256, null, "this isolated fixture has no adaptive contract; legacy density defaults apply");
 assert.equal(first.cues.length, 4, "stat-callout adds an aligned riser ahead of the existing hit");
 assert(first.cues.every(row => row.mode === "owned-library"));
 assert.deepEqual(first.cues.map(row => row.startSec), [.24, 2, 3.2, 6.1]);
 assert(first.cues.every(row => Number.isFinite(row.duckDb)));
-assert.equal(JSON.stringify(first), JSON.stringify(autoPlaceSfx({ episode, beats, transcript: JSON.parse(fs.readFileSync(transcriptFile, "utf8")), library, look: { sfxPalette: ["soft-whoosh", "evidence-tick"] }, root, maxPerMinute: 10 })));
+assert.equal(JSON.stringify(first), JSON.stringify(autoPlaceSfx({ episode, beats, transcript: alignment, library, look: { sfxPalette: ["soft-whoosh", "evidence-tick"] }, root, maxPerMinute: 10 })));
 
-const candidates = autoPlaceSfx({ episode, beats: [{ id: "one", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: { segments: [{ start: 0, end: 2 }] }, library: { cues: [] }, root, maxPerMinute: 10 });
+const candidates = autoPlaceSfx({ episode, beats: [{ id: "one", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: alignment, library: { cues: [] }, root, maxPerMinute: 10 });
 assert.equal(candidates.cues[0].mode, "freesound-candidate");
 assert.equal(candidates.cues[0].license, "CC0");
 assert.match(candidates.cues[0].searchQuery, /impact/);
-const pending = autoPlaceSfx({ episode, beats: [{ id: "pending", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "hit", intensity: .8 }] }], transcript: { segments: [{ start: 0, end: 2 }] }, library: { cues: [{ name: "pending-hit", file: "assets/sfx/pending.wav", roles: ["reveal-stamp"], status: "pending-review" }] }, look: { sfxPalette: ["pending-hit"] }, root, approvedOwnedOnly: true, maxPerMinute: 10 });
+const pending = autoPlaceSfx({ episode, beats: [{ id: "pending", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "hit", intensity: .8 }] }], transcript: alignment, library: { cues: [{ name: "pending-hit", file: "assets/sfx/pending.wav", roles: ["reveal-stamp"], status: "pending-review" }] }, look: { sfxPalette: ["pending-hit"] }, root, approvedOwnedOnly: true, maxPerMinute: 10 });
 assert.equal(pending.cues.length, 0, "pending kit cues must never be used");
 
 // The produced mixed plan is accepted by the existing S20 validator; generated rows retain its strict last-resort contract.
 const validation = validateSfxPlan(first, root);
 assert.equal(validation.totalCues, 4);
 assert.equal(validateSfxPlan({ episode, cues: [] }, root).cues, 0);
-const generated = autoPlaceSfx({ episode, beats: [{ id: "fallback", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: { segments: [{ start: 0, end: 2 }] }, library: { cues: [] }, root, allowProviderCandidates: false, maxPerMinute: 10 });
+const generated = autoPlaceSfx({ episode, beats: [{ id: "fallback", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: alignment, library: { cues: [] }, root, allowProviderCandidates: false, maxPerMinute: 10 });
 assert.equal(generated.cues[0].mode, "generated-sfx");
 assert.doesNotThrow(() => validateSfxPlan(generated, root));
 
 const capped = autoPlaceSfx({
-  episode, durationSec: 120, transcript: { segments: [] }, library: { cues: [] }, root,
+  episode, durationSec: 120, transcript: alignment, library: { cues: [] }, root,
   sectionSoundPolicy: JSON.parse(fs.readFileSync(path.resolve("build/config/section_sound_policy.json"), "utf8")),
   audioEventPolicy: JSON.parse(fs.readFileSync(path.resolve("build/config/audio_event_policy.json"), "utf8")),
   allowProviderCandidates: false, maxPerMinute: 10,
@@ -88,7 +107,7 @@ const capped = autoPlaceSfx({
 assert.equal(capped.cues.filter(row => row.kind === "paper-rustle").length, 3, "foley respects its per-minute cap");
 assert.equal(capped.cues.filter(row => ["hit", "impact"].includes(row.kind)).length, 1, "hits and impacts share one per-minute cap");
 
-const ownedOnly = autoPlaceSfx({ episode, beats: [{ id: "missing", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: { segments: [{ start: 0, end: 2 }] }, library: { cues: [] }, root, approvedOwnedOnly: true, allowProviderCandidates: false, maxPerMinute: 10 });
+const ownedOnly = autoPlaceSfx({ episode, beats: [{ id: "missing", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: alignment, library: { cues: [] }, root, approvedOwnedOnly: true, allowProviderCandidates: false, maxPerMinute: 10 });
 assert.deepEqual(ownedOnly.cues, []);
 assert.equal(ownedOnly.dropped[0].reason, "no-approved-owned-kit-cue");
 assert.equal(autoPlaceSfx({ episode, beats, look: { sfxPalette: [] }, library, root }).cues.length, 0, "disabled look is a valid empty no-op");
@@ -114,7 +133,7 @@ assert.doesNotThrow(()=>validateSfxAutoplace({root,episode,autoplaceFile:"build/
 const sectionSoundPolicy = JSON.parse(fs.readFileSync(path.resolve("build/config/section_sound_policy.json"), "utf8"));
 const audioEventPolicy = JSON.parse(fs.readFileSync(path.resolve("build/config/audio_event_policy.json"), "utf8"));
 const editorial = autoPlaceSfx({
-  episode, durationSec: 430, transcript: { segments: [] },
+  episode, durationSec: 430, transcript: alignment,
   look: { sfxEnabled: true, sfxDuckDb: -3, sonicIdentity: { id: "test", densityCap: 8, intensity: 1 } },
   sectionSoundPolicy, audioEventPolicy, approvedOwnedOnly: false, allowProviderCandidates: false,
   beats: [
@@ -150,7 +169,7 @@ for (const cue of editorial.cues) {
 }
 
 const sotGapEdge = autoPlaceSfx({
-  episode, durationSec: 24, transcript: { segments: [] },
+  episode, durationSec: 24, transcript: alignment,
   sectionSoundPolicy, audioEventPolicy, approvedOwnedOnly: false, allowProviderCandidates: false,
   beats: [
     { id: "lead-up-reveal", kind: "reveal", treatmentId: "stat-callout", startSec: 0, durationSec: 10, revealAtSec: 9.8, cues: [] },

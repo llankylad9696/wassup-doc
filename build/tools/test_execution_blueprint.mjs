@@ -389,6 +389,12 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_autopilot_supervisor.mjs", // pure temporary-directory supervisor fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_treatment_ladder_identity.mjs", // pure temporary-directory ladder identity fixture; uses one synthetic episode ID only
   "build/tools/test_stage_input_fingerprint.mjs", // temp-root failure-retry fixture; EP742 is synthetic and never a production default
+  "build/tools/test_asr_timing.mjs", // in-memory NarrationAlignmentV1 timing fixture; EP742 is synthetic and never a production default
+  "build/tools/test_narration_alignment.mjs", // retained-artifact fixture writes only below os.tmpdir; EP742 is synthetic
+  "build/tools/test_narration_alignment_fingerprint.mjs", // pure in-memory fingerprint fixture; EP742 is synthetic and never a production default
+  "build/tools/test_retention_feedback.mjs", // in-memory retained-alignment fixture; EP742 is synthetic and never a production default
+  "build/tools/test_transcript_cue.mjs", // word-alignment fixtures write only under os.tmpdir; EP900 is synthetic
+  "build/tools/test_youtube_packaging.mjs", // in-memory caption alignment fixture; EP742 is synthetic and never a production default
   "build/tools/test_work_orders.mjs", // pure temporary-directory durable work-order fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_review_provider_pool.mjs", // isolated provider-bound S15 fixture; EP900 appears only in a recovery-token boundary assertion
   "build/tools/test_s15_solver_continuation_identity.mjs", // isolated mkdtemp S15 recovery fixture; EP900 is a schema-valid synthetic identity, never a production default

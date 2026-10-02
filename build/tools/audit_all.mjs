@@ -22,6 +22,7 @@ import { findInvocationMatches, verifyInvocationLedger } from "./lib/invocation_
 import { transcriptCandidates, findTranscript, canonicalTranscriptPath } from "./lib/transcript_path.mjs";
 import { validate } from "./lib/schema_check.mjs";
 import { readJson, renameWithRetry } from "./lib/files.mjs";
+import { loadWords } from "./lib/transcript_cue.mjs";
 verifyGateIntegrity("audit_all.mjs");
 try{verifyInvocationLedger();}catch(error){console.error(`TOOL LEDGER FAIL: ${error.message}`);process.exit(1);}
 
@@ -220,13 +221,12 @@ if (epMatch) {
     } else {
       try {
         const rep = readJson(snapPath);
-        const hash = crypto.createHash("sha256").update(fs.readFileSync(cueTranscript)).digest("hex").slice(0, 16);
+        const aligned = loadWords(cueTranscript);
+        const hash = aligned.hash;
         if (!sameEpisode(rep.episode)) { provenanceOk = false; console.error(`\n✘ PROVENANCE FAIL [SNAP]: snap_report is for ${rep.episode}, auditing ${ep}`); }
         else if (rep.transcriptHash !== hash) { provenanceOk = false; console.error(`\n✘ PROVENANCE FAIL [SNAP]: transcript changed since snap (hash ${rep.transcriptHash} vs ${hash}) — re-run snap_timestamps.mjs ${ep}`); }
         else {
-          const tr = readJson(cueTranscript);
-          const starts = [];
-          for (const seg of tr.segments || []) for (const w of seg.words || []) starts.push(w.start);
+          const starts = aligned.words.map(word => word.start);
           for (const a of announces) {
             const nearest = starts.reduce((b, s) => Math.abs(s - a.announce) < Math.abs(b - a.announce) ? s : b, Infinity);
             if (Math.abs(nearest - a.announce) > 0.05) {

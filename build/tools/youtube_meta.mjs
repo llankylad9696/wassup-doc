@@ -17,6 +17,7 @@ import { buildSourcesCreditsSection, writeCreditsDocuments, writeDisputePacket }
 import { buildCaptionPackage, buildDeliveryRightsPacket, buildEndScreenPlan, buildYouTubeChapters, buildYouTubeMetadata, formatDeliveryRightsMarkdown } from "./lib/youtube_packaging.mjs";
 import { packagingPatternsRelativePath, validatePackagingPatterns, validatePatternBoundTitles } from "./lib/youtube_packaging.mjs";
 import {flagValue, readJson, renameWithRetry} from "./lib/files.mjs";
+import {loadNarrationTimingSource} from "./lib/narration_alignment.mjs";
 verifyGateIntegrity("youtube_meta.mjs");
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -167,7 +168,8 @@ const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest
 if(!fs.existsSync(finalFile)){console.error("HARD FAIL: final MP4 must exist before packaging can pass");process.exit(1);}
 const narrationFile=path.join(ROOT,"scripts",EP,"narration.txt");
 if(!fs.existsSync(narrationFile))throw new Error(`canonical narration is required for caption accuracy: ${path.relative(ROOT,narrationFile)}`);
-const captionPackage=buildCaptionPackage({segments:tDoc.segments,scriptText:fs.readFileSync(narrationFile,"utf8")});
+const timingSource=loadNarrationTimingSource({root:ROOT,episodeId:EP});
+const captionPackage=buildCaptionPackage({alignment:timingSource,scriptText:fs.readFileSync(narrationFile,"utf8")});
 fs.writeFileSync(srtFile,captionPackage.srt);
 fs.writeFileSync(vttFile,captionPackage.vtt);
 console.log(`${EP}.srt and ${EP}.vtt written (${captionPackage.cueCount} word-timed cues; accuracy ${captionPackage.accuracy.score})`);

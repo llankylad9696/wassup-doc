@@ -10,10 +10,11 @@ import { spawnSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {normalizeAssemblyAiLanguage} from "./lib/assemblyai_language.mjs";
-import {probeDurationMs} from "./lib/media_duration.mjs";
+import {probeAudioSampleRateHz, probeDurationMs} from "./lib/media_duration.mjs";
 import {flagValue, renameWithRetry, sha256File} from "./lib/files.mjs";
 import {assemblyAiRequest} from "./lib/assemblyai_http.mjs";
 import {loadEnv as loadResolvedEnv, credential} from "./lib/env.mjs";
+import {adaptRetainedS05, writeNarrationAlignmentArtifact} from "./lib/narration_alignment.mjs";
 verifyGateIntegrity("transcribe_aai.mjs");
 
 const ROOT = process.cwd();
@@ -28,6 +29,24 @@ function loadEnv(name, required = false) {
     process.exit(2);
   }
   return null;
+}
+
+/** Persist the word-level timing adapter beside the retained S05 transcript. */
+export function retainS05NarrationAlignment({root = ROOT, transcript, audio, chapters = [], episodeId, engineCommit} = {}) {
+  const artifact = adaptRetainedS05({transcript, audio, chapters, episodeId, engineCommit});
+  return writeNarrationAlignmentArtifact({root, episode: episodeId, artifact});
+}
+
+function currentEngineCommit(root) {
+  let engineRoot = root;
+  try {
+    const pointer = JSON.parse(fs.readFileSync(path.join(root, "build", "channel_project.json"), "utf8"));
+    if (pointer?.schemaVersion === 1 && typeof pointer.engineRoot === "string" && pointer.engineRoot.trim()) engineRoot = path.resolve(root, pointer.engineRoot);
+  } catch {}
+  const result = spawnSync("git", ["rev-parse", "HEAD"], {cwd: engineRoot, encoding: "utf8", windowsHide: true, shell: false});
+  const commit = result.status === 0 ? String(result.stdout || "").trim() : "";
+  if (!/^[a-f0-9]{40,64}$/i.test(commit)) throw new Error("cannot retain NarrationAlignmentV1 without a valid engine commit");
+  return commit.toLowerCase();
 }
 const argv = process.argv.slice(2);
 // Skip the value that belongs to a preceding --flag, so `--language de audio.mp3` (flags before
@@ -155,7 +174,7 @@ function toSegments(words, gapMs = 700) {
       if (cur) segments.push(cur);
       cur = { id: segments.length, start, end, text: "", words: [], _lastEndMs: w.end };
     }
-    cur.words.push({ start, end, word: ` ${w.text}` });
+    cur.words.push({ start, end, word: ` ${w.text}`, confidence: w.confidence });
     cur.text += (cur.text ? " " : "") + w.text;
     cur.end = end;
     cur._lastEndMs = w.end;
@@ -219,6 +238,20 @@ fs.writeFileSync(namedPath, JSON.stringify(out, null, 2), "utf8");
 if (path.resolve(namedPath) !== path.resolve(canonicalPath))
   fs.writeFileSync(canonicalPath, JSON.stringify(out, null, 2), "utf8");
 console.log(`✔ transcribe_aai: ${segments.length} segments, ${((Date.now() - t0) / 1000).toFixed(1)}s → ${canonicalPath}`);
+
+const alignmentEpisodeMatch = outputDir.match(/(?:^|[\\/])videos[\\/](EP\d{3})[\\/]/i);
+if (alignmentEpisodeMatch) {
+  const episodeId = alignmentEpisodeMatch[1].toUpperCase();
+  const alignmentPath = retainS05NarrationAlignment({
+    root: ROOT,
+    transcript: out,
+    audio: {sha256: out.audioSha256, durationMs: audioDurationMs, sampleRateHz: probeAudioSampleRateHz(audioPath)},
+    chapters: Array.isArray(out.chapters) ? out.chapters : [],
+    episodeId,
+    engineCommit: currentEngineCommit(ROOT),
+  });
+  console.log(`transcribe_aai: retained word alignment at ${alignmentPath}`);
+}
 
 // AUTO-LOG (2026-07-12): state updates are tooling, not agent discipline (§0) — this step now
 // logs itself instead of relying on an agent to remember to write PIPELINE_STATE.md by hand.

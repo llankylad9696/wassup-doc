@@ -17,6 +17,33 @@ export function sha256Text(text) {
   return sha256(text);
 }
 
+function stableNarrationValue(value) {
+  if (Array.isArray(value)) return `[${value.map(stableNarrationValue).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableNarrationValue(value[key])}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+
+/** Fingerprint the retained S05 audio, transcript, chapter boundaries, episode, engine, and schema. */
+export function buildNarrationAlignmentInputFingerprint({audio, transcript, chapters = [], episodeId, engineCommit} = {}) {
+  if (!audio || typeof audio !== "object" || Array.isArray(audio) || !/^[a-f0-9]{64}$/i.test(String(audio.sha256 || "")))
+    throw new Error("audio.sha256 must be a SHA-256 hash");
+  if (!transcript || typeof transcript !== "object" || Array.isArray(transcript)) throw new Error("transcript must be an object");
+  if (!Array.isArray(chapters)) throw new Error("chapters must be an array");
+  const episode = String(episodeId || "").trim().toUpperCase();
+  if (!/^EP\d{3}$/.test(episode)) throw new Error("episodeId must match EP###");
+  const commit = String(engineCommit || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{40,64}$/.test(commit)) throw new Error("engineCommit must be a commit hash");
+  const identity = {
+    audioSha256: audio.sha256.toLowerCase(),
+    transcriptSha256: sha256(stableNarrationValue(transcript)),
+    chaptersSha256: sha256(stableNarrationValue(chapters)),
+    episodeId: episode,
+    engineCommit: commit,
+    schemaVersion: "1.0.0",
+  };
+  return sha256(stableNarrationValue(identity));
+}
+
 export async function sha256File(filePath) {
   const hash = crypto.createHash("sha256");
   for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);

@@ -52,7 +52,10 @@ export function transcribeNarration(input = {}) {
     exactHead: input.actualHead.toLowerCase(),
     transcript,
     transcriptHash: digest(transcript),
-    outputTargets: [`videos/${input.episodeIdentity}/build/transcript/audio.json`],
+    outputTargets: [
+      `videos/${input.episodeIdentity}/build/transcript/audio.json`,
+      `videos/${input.episodeIdentity}/build/transcript/narration_alignment.v1.json`,
+    ],
     providerTelemetry: { status: provider.status, model: provider.model ?? null, requestId: provider.requestId ?? null },
     errors: []
   };

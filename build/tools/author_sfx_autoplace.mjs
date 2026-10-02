@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {flagValue, readJson, renameWithRetry} from "./lib/files.mjs";
 import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
+import { loadNarrationTimingSource, validateNarrationAlignment } from "./lib/narration_alignment.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { download } from "./lib/http.mjs";
 
@@ -91,10 +92,17 @@ function beatsFrom(input) {
   return [];
 }
 
-function transcriptFrom(root, input, explicit) {
-  if (input && typeof input === "object") return input;
-  if (explicit) return read(path.resolve(root, explicit), "transcript");
-  return null;
+function transcriptFrom(root, input, explicit, episode) {
+  if (input && typeof input === "object") {
+    const validation = validateNarrationAlignment(input, {episodeId: episode});
+    if (!validation.valid) throw new Error("NarrationAlignmentV1 is required for SFX timing: " + validation.errors.join("; "));
+    return input;
+  }
+  if (explicit) {
+    const explicitPath = path.resolve(root, explicit);
+    if (!fs.existsSync(explicitPath)) throw new Error("explicit SFX timing path is missing: " + explicit);
+  }
+  return loadNarrationTimingSource({root, episodeId: episode});
 }
 
 function optionalJson(file) { try { return read(file, path.basename(file)); } catch { return null; } }
@@ -118,7 +126,7 @@ export function authorSfxAutoplace({ root = ROOT, episode = "", renderInput, sto
   const plan = autoPlaceSfx({
     episode: resolvedEpisode,
     beats: beatsFrom(beatSource),
-    transcript: transcriptFrom(root, transcript, input.transcriptFile || input.transcript),
+    transcript: sfxDisabled ? null : transcriptFrom(root, transcript, input.transcriptFile || input.transcript, resolvedEpisode),
     renderOutputs: beatSource.renderOutputs || beatSource.treatmentRenders || input.renderOutputs || input.treatmentRenders || null,
     sectionEmotionPlan,
     sectionSoundPolicy,

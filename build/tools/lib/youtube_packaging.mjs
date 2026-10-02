@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fitSourcesCreditsToDescription } from "./clip_credits.mjs";
+import { validateNarrationAlignment } from "./narration_alignment.mjs";
 
 const CAPTION_MAX_LINE = 42;
 const CAPTION_MAX_CPS = 20;
@@ -10,22 +11,10 @@ const clean = value => String(value ?? "").replace(/\s+/g, " ").trim();
 const wordKey = value => String(value ?? "").normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 const measuredDate = value => typeof value === "string" && Number.isFinite(Date.parse(value));
 
-function timedWordsFromSegments(segments) {
-  if (!Array.isArray(segments) || !segments.length) throw new Error("caption source must contain timed transcript segments");
-  const words = [];
-  for (const segment of segments) {
-    if (!Array.isArray(segment?.words) || !segment.words.length) throw new Error("every transcript segment must include word-level timings");
-    for (const word of segment.words) {
-      const text = clean(word?.word ?? word?.text);
-      const start = Number(word?.start), end = Number(word?.end);
-      if (!text || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) throw new Error("caption word has invalid text or timing");
-      words.push({ text, start, end });
-    }
-  }
-  for (let index = 1; index < words.length; index += 1) {
-    if (words[index].start < words[index - 1].end) throw new Error(`transcript word timings overlap at word ${index + 1}`);
-  }
-  return words;
+function timedWordsFromAlignment(alignment) {
+  const validation = validateNarrationAlignment(alignment);
+  if (!validation.valid) throw new Error("caption source requires NarrationAlignmentV1: " + validation.errors.join("; "));
+  return alignment.words.map(word => ({text: clean(word.text), start: word.startMs / 1000, end: word.endMs / 1000}));
 }
 
 function normalizeCaptionText(value) {
@@ -145,8 +134,8 @@ function formatTimestamp(seconds, separator) {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}${separator}${String(ms).padStart(3, "0")}`;
 }
 
-export function buildCaptionPackage({ segments, scriptText } = {}) {
-  const words = timedWordsFromSegments(segments);
+export function buildCaptionPackage({ alignment, scriptText } = {}) {
+  const words = timedWordsFromAlignment(alignment);
   const accuracy = validateScriptAccuracy(words, scriptText);
   const cues = wrapTimedWords(words);
   if (!cues.length) throw new Error("caption compiler emitted no cues");
