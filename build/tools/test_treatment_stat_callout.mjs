@@ -23,8 +23,8 @@ const cases = [
   { variant: "number", value: 221.4, unit: " m", secondaryValue: 726.38, secondaryUnit: "ft", locale: "en-US" },
   { variant: "date", dateText: "OCT 2, 1925" },
   { variant: "quote", text: "The line opened on schedule.", attribution: "Richmond Times-Dispatch" },
-  { variant: "lower-third", name: "Ada Lovelace", title: "Mathematician" },
-  { variant: "lower-third", source: "Richmond Times-Dispatch" },
+  { variant: "lower-third", name: "Ada Lovelace", title: "Mathematician", entityId: "entity-ada", startWordId: "w-000001", endWordId: "w-000002", wordStartMs: 0, wordEndMs: 1500 },
+  { variant: "lower-third", source: "Richmond Times-Dispatch", entityId: "entity-source", startWordId: "w-000001", endWordId: "w-000002", wordStartMs: 0, wordEndMs: 1500 },
   { variant: "countdown-rank", rank: 7, title: "The hidden tunnel" },
   { variant: "verdict", label: "AVOID", tone: "danger" },
 ];
@@ -64,5 +64,9 @@ const media = render({ params: { variant: "verdict", label: "SAFE", tone: "safe"
 assert.deepEqual(media.assets, [{ role: "background", file: "assets/reviewed/example.jpg", sha256: "a".repeat(64) }]);
 assert.match(media.html, /tr-stat-callout__media/);
 assert.match(media.css, /opacity:\.58/);
+assert.equal(validateParams({ variant: "lower-third", name: "Ada Lovelace", title: "Mathematician" }).valid, false, "lower-thirds without entity/timing evidence fail closed");
+const lowerThird = render({ params: cases.find(row => row.variant === "lower-third"), look, beat, canvas });
+assert.match(lowerThird.html, /data-entity-id="entity-ada"/);
+assert.match(lowerThird.html, /data-word-start-ms="0" data-word-end-ms="1500"/);
 
 console.log("test_treatment_stat_callout: PASS");

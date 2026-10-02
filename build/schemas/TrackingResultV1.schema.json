@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TrackingResultV1.schema.json",
+  "title": "TrackingResultV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "algorithm", "trackerVersion", "cacheKey", "keyframes", "sourceMediaHash", "transformMapping", "confidence", "coverage", "lostFraction"],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "algorithm": {"type": "string", "minLength": 1},
+    "trackerVersion": {"type": "string", "minLength": 1},
+    "cacheKey": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "keyframes": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/keyframe"}},
+    "sourceMediaHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "transformMapping": {"$ref": "#/$defs/transformMapping"},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "coverage": {"type": "number", "minimum": 0, "maximum": 1},
+    "lostFraction": {"type": "number", "minimum": 0, "maximum": 1}
+  },
+  "$defs": {
+    "keyframe": {
+      "type": "object", "additionalProperties": false,
+      "required": ["t", "x", "y", "w", "h", "confidence"],
+      "properties": {
+        "t": {"type": "number", "minimum": 0}, "x": {"type": "number", "minimum": 0, "maximum": 1},
+        "y": {"type": "number", "minimum": 0, "maximum": 1}, "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "h": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "lost": {"type": "boolean"}
+      }
+    },
+    "transformMapping": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sourceToRender", "timeScale", "timeOffsetSec"],
+      "properties": {
+        "sourceToRender": {
+          "type": "object", "additionalProperties": false,
+          "required": ["cropX", "cropY", "cropW", "cropH"],
+          "properties": {
+            "cropX": {"type": "number", "minimum": 0, "maximum": 1}, "cropY": {"type": "number", "minimum": 0, "maximum": 1},
+            "cropW": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "cropH": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+          }
+        },
+        "timeScale": {"type": "number", "exclusiveMinimum": 0},
+        "timeOffsetSec": {"type": "number"}
+      }
+    }
+  }
+}

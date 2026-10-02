@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0.0",
+  "algorithm": "fixture-track-v1",
+  "trackerVersion": "fixture-track-v1/fixture",
+  "cacheKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "keyframes": [
+    {"t": 0, "x": 0.125, "y": 0.125, "w": 0.25, "h": 0.25, "confidence": 0.9},
+    {"t": 0.5, "x": 0.25, "y": 0.25, "w": 0.25, "h": 0.25, "confidence": 0.85}
+  ],
+  "sourceMediaHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "transformMapping": {
+    "sourceToRender": {"cropX": 0, "cropY": 0, "cropW": 1, "cropH": 1},
+    "timeScale": 1,
+    "timeOffsetSec": 0
+  },
+  "confidence": 0.875,
+  "coverage": 1,
+  "lostFraction": 0
+}

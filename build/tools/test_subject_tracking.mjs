@@ -53,7 +53,14 @@ const middleAgain = interpolateKeyframes(first.keyframes, 0.733333);
 assert.deepEqual(middle, middleAgain, "interpolation must be deterministic");
 assert.ok(middle.x > first.keyframes[0].x && middle.x < first.keyframes.at(-1).x);
 
-const params = { keyframes: first.keyframes, label: "Moving square", style: "ring" };
+const params = { trackingResult: {
+  schemaVersion: "1.0.0", algorithm: first.algorithm, trackerVersion: `${first.algorithm}/${first.provenance.opencv}`, cacheKey: first.cacheKey,
+  keyframes: first.keyframes.map(({ t, x, y, w, h, confidence, lost }) => ({ t, x, y, w, h, confidence, ...(lost ? { lost: true } : {}) })),
+  sourceMediaHash: first.videoSha256,
+  transformMapping: { sourceToRender: { cropX: 0, cropY: 0, cropW: 1, cropH: 1 }, timeScale: 1, timeOffsetSec: 0 },
+  confidence: first.keyframes.reduce((sum, row) => sum + row.confidence, 0) / first.keyframes.length,
+  coverage: 1 - first.lostFraction, lostFraction: first.lostFraction,
+}, transformMapping: { sourceToRender: { cropX: 0, cropY: 0, cropW: 1, cropH: 1 }, timeScale: 1, timeOffsetSec: 0 }, label: "Moving square", style: "ring" };
 assert.equal(treatment.TREATMENT_ID, "tracked-annotation");
 assert.equal(treatment.validateParams(params).valid, true);
 const look = { palette: { accent: "#31D6C4", ink: "#0E1626", paper: "#FFF" }, typography: { body: "Arial", display: "Arial" } };

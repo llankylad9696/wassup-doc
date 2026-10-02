@@ -27,11 +27,19 @@ const keyframes = [
   { t: 0, x: .1, y: .2, w: .25, h: .3, confidence: .9 },
   { t: 1, x: .3, y: .2, w: .25, h: .3, confidence: .9 },
 ];
-assert.equal(validateParams({ keyframes, label: "Tracked", style: "ring" }).valid, true);
+const trackingResult = {
+  schemaVersion: "1.0.0", algorithm: "fixture-track-v1", trackerVersion: "fixture-track-v1/fixture", cacheKey: "a".repeat(64),
+  keyframes, sourceMediaHash: "b".repeat(64), transformMapping: { sourceToRender: { cropX: 0, cropY: 0, cropW: 1, cropH: 1 }, timeScale: 1, timeOffsetSec: 0 },
+  confidence: .9, coverage: 1, lostFraction: 0,
+};
+const media = { file: "fixture.mp4", sha256: trackingResult.sourceMediaHash };
+const transformMapping = trackingResult.transformMapping;
+assert.equal(validateParams({ trackingResult, transformMapping, label: "Tracked", style: "ring" }).valid, true);
+assert.equal(validateParams({ trackingResult, transformMapping: { ...transformMapping, timeScale: 2 }, label: "Tracked", style: "ring" }).valid, false, "render transform mismatch fails closed");
 for (const style of ["ring", "bracket", "label-follow", "spotlight"]) {
   const fragment = render({
-    params: { keyframes, label: "Tracked", style },
-    media: { file: "fixture.mp4" },
+    params: { trackingResult, transformMapping, label: "Tracked", style },
+    media,
     beat: { id: `tracked-${style}`, startSec: 0, durationSec: 2 },
     canvas: { width: 1920, height: 1080, fps: 25 },
   });
@@ -47,8 +55,8 @@ for (const style of ["ring", "bracket", "label-follow", "spotlight"]) {
 }
 
 const rendered = render({
-  params: { keyframes, label: "Tracked", style: "ring" },
-  media: { file: "fixture.mp4" },
+  params: { trackingResult, transformMapping, label: "Tracked", style: "ring" },
+  media,
   beat: { id: "tracked-hoist", startSec: 6, durationSec: 2 },
   canvas: { width: 1920, height: 1080, fps: 25 },
 });

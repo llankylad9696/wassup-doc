@@ -1,14 +1,17 @@
 /** Seek-safe tracked annotation overlay for reviewed video. */
+import { validateTrackingResult } from "../tools/tracking_worker.mjs";
+
 export const TREATMENT_ID = "tracked-annotation";
 
 const VARIANTS = ["ring", "bracket", "label-follow", "spotlight"];
 const MAX_LABEL_LENGTH = 40;
 export const PARAMS_SCHEMA = {
   type: "object",
-  required: ["keyframes", "label", "style"],
+  required: ["trackingResult", "transformMapping", "label", "style"],
   additionalProperties: true,
   properties: {
-    keyframes: { type: "array", minItems: 1, items: { type: "object" } },
+    trackingResult: { type: "object" },
+    transformMapping: { type: "object" },
     label: { type: "string", maxLength: MAX_LABEL_LENGTH },
     style: { type: "string", enum: VARIANTS },
   },
@@ -57,8 +60,14 @@ function validKeyframe(row, index) {
 export function validateParams(params) {
   const errors = [];
   if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
-  if (!Array.isArray(params.keyframes) || params.keyframes.length < 1) errors.push("keyframes must be a non-empty array");
-  else params.keyframes.forEach((row, index) => errors.push(...validKeyframe(row, index)));
+  const result = params.trackingResult;
+  if (!result || typeof result !== "object" || Array.isArray(result)) errors.push("trackingResult must be a validated TrackingResultV1 object");
+  else {
+    const checked = validateTrackingResult(result);
+    errors.push(...checked.errors);
+    if (!sameTransform(params.transformMapping, result.transformMapping)) errors.push("transformMapping must match TrackingResultV1.transformMapping");
+    if (Array.isArray(result.keyframes)) result.keyframes.forEach((row, index) => errors.push(...validKeyframe(row, index)));
+  }
   if (typeof params.label !== "string" || !params.label.trim()) errors.push("label must be a non-empty string");
   else if (params.label.length > MAX_LABEL_LENGTH) errors.push(`label exceeds ${MAX_LABEL_LENGTH} characters`);
   if (!VARIANTS.includes(text(params.style).trim().toLowerCase())) errors.push(`style must be one of: ${VARIANTS.join(", ")}`);
@@ -77,6 +86,10 @@ function mediaAsset(media) {
 
 function normalizedRows(rows) {
   return rows.map(row => ({ t: Number(row.t), x: Number(row.x), y: Number(row.y), w: Number(row.w), h: Number(row.h), confidence: Number(row.confidence), lost: Boolean(row.lost) })).sort((a, b) => a.t - b.t);
+}
+
+function sameTransform(a, b) {
+  return Boolean(a && b && ["cropX", "cropY", "cropW", "cropH"].every(key => a.sourceToRender?.[key] === b.sourceToRender?.[key]) && a.timeScale === b.timeScale && a.timeOffsetSec === b.timeOffsetSec);
 }
 
 /** Map a source-video-normalized bbox through the displayed video's object-fit transform. */
@@ -141,7 +154,9 @@ function shapeMarkup(style, width, height, accent, maskId) {
 export function render({ params, look = {}, media = null, beat = {}, canvas = {} } = {}) {
   const checked = validateParams(params);
   if (!checked.valid) throw new Error(`tracked-annotation: invalid params: ${checked.errors.join("; ")}`);
-  const style = text(params.style).trim().toLowerCase(), id = beatId(beat), total = duration(beat), size = resolvedCanvas(look, canvas), palette = colors(look), rows = normalizedRows(params.keyframes), asset = mediaAsset(media);
+  const asset = mediaAsset(media);
+  if (!asset?.sha256 || asset.sha256 !== params.trackingResult.sourceMediaHash) throw new Error("tracked-annotation: selected media hash must match TrackingResultV1.sourceMediaHash");
+  const style = text(params.style).trim().toLowerCase(), id = beatId(beat), total = duration(beat), size = resolvedCanvas(look, canvas), palette = colors(look), rows = normalizedRows(params.trackingResult.keyframes);
   const beatStart = finite(Number(beat?.startSec)) ? Number(beat.startSec) : 0;
   const rowJson = JSON.stringify(rows).replaceAll("</", "<\\/");
   const maskId = `tracked-spotlight-mask-${cssToken(id, "beat")}`;
