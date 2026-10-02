@@ -32,6 +32,11 @@
     "alibaba": {"deprecated": true, "status": "provider-deprecated"}
   },
   "deprecatedProviders": {"deepseek": "provider-deprecated", "alibaba": "provider-deprecated"},
+  "poolSearchTiering": {
+    "schemaVersion": 1,
+    "bestFitProviderRankMax": 2,
+    "firstChoiceQueryStageMax": 2
+  },
   "mediaProviders": {
     "schemaVersion": 1,
     "docsReadAt": "2026-10-01",

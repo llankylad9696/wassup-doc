@@ -63,6 +63,18 @@ export function providerTierRankFor(providerId, item = {}) {
   return Number.isFinite(rank) && rank > 0 ? rank : 99;
 }
 
+export function poolSearchTierPolicy(root = process.cwd()) {
+  const file = path.join(root, "build/config/provider_capabilities.json");
+  // A project without the capability config (synthetic fixtures) uses the documented defaults; a present but malformed policy still fails.
+  if (!fs.existsSync(file)) return {bestFitProviderRankMax: 2, firstChoiceQueryStageMax: 2};
+  const config = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_capabilities.json"), "utf8"));
+  const policy = config.poolSearchTiering;
+  if (policy?.schemaVersion !== 1 || !Number.isInteger(policy.bestFitProviderRankMax) || policy.bestFitProviderRankMax < 1 ||
+      !Number.isInteger(policy.firstChoiceQueryStageMax) || policy.firstChoiceQueryStageMax < 1)
+    throw new Error("pool search tier policy is missing or malformed");
+  return {bestFitProviderRankMax: policy.bestFitProviderRankMax, firstChoiceQueryStageMax: policy.firstChoiceQueryStageMax};
+}
+
 export function hasMediaProviderProfile(providerId) {
   return Boolean(loadMediaProviderProfiles()[providerId]);
 }

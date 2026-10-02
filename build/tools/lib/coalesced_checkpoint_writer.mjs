@@ -4,12 +4,17 @@ import {readJson, writeJson} from "./files.mjs";
 
 export function readPoolSourcingPolicy(root = process.cwd()) {
   const file = path.join(root, "build", "runtime", "pool_streaming.json");
-  if (!fs.existsSync(file)) return {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 3};
+  if (!fs.existsSync(file)) return {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 3, sliceReviewWaitMs: 600_000};
   const value = readJson(file);
   if (value?.schemaVersion !== 1 || value.checkpointCoalesceMs !== undefined && (!Number.isInteger(value.checkpointCoalesceMs) || value.checkpointCoalesceMs < 1) ||
-      value.maxConcurrentSliceConsumers !== undefined && (!Number.isInteger(value.maxConcurrentSliceConsumers) || value.maxConcurrentSliceConsumers < 1 || value.maxConcurrentSliceConsumers > 8))
+      value.maxConcurrentSliceConsumers !== undefined && (!Number.isInteger(value.maxConcurrentSliceConsumers) || value.maxConcurrentSliceConsumers < 1 || value.maxConcurrentSliceConsumers > 8) ||
+      value.sliceReviewWaitMs !== undefined && (!Number.isInteger(value.sliceReviewWaitMs) || value.sliceReviewWaitMs < 1 || value.sliceReviewWaitMs > 2_147_483_647))
     throw new Error("pool sourcing config is invalid");
-  return {checkpointCoalesceMs: value.checkpointCoalesceMs ?? 2000, maxConcurrentSliceConsumers: value.maxConcurrentSliceConsumers ?? 3};
+  return {
+    checkpointCoalesceMs: value.checkpointCoalesceMs ?? 2000,
+    maxConcurrentSliceConsumers: value.maxConcurrentSliceConsumers ?? 3,
+    sliceReviewWaitMs: value.sliceReviewWaitMs ?? 600_000,
+  };
 }
 
 /** Keep the newest complete checkpoint snapshot and atomically flush it at most once per window. */

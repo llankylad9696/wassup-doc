@@ -21,6 +21,7 @@ import {writeJson} from "../../build/tools/lib/files.mjs";
 import {validateCandidatesInput} from "../stages/S12/candidates/candidates_contract.mjs";
 import {providerQueryJobs} from "../../build/tools/lib/sourcing_policy.mjs";
 import {loadDomainProviderQueryPlan} from "../../build/tools/lib/sourcing_query_planner.mjs";
+import {createPoolSliceConsumerQueue} from "../../build/tools/lib/pool_slice_stream.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const HEX = character => character.repeat(64);
@@ -376,7 +377,7 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
   assert.deepEqual(jobs.map(({requestId, queryHash, originAllocationIds}) => ({requestId, queryHash, originAllocationIds})),
     reorderedJobs.map(({requestId, queryHash, originAllocationIds}) => ({requestId, queryHash, originAllocationIds})),
     "provider order cannot change request identity or allocation aliases");
-  assert.notDeepEqual(jobs.map(job => job.plannerTier), reorderedJobs.map(job => job.plannerTier), "planner order controls review tiers without changing request identity");
+  assert.deepEqual(jobs.map(job => job.plannerTier), reorderedJobs.map(job => job.plannerTier), "provider order does not change coarse review tiers");
 
   const first = await harvestPoolFirst(harvestArgs(plan, providers));
   const reordered = await harvestPoolFirst(harvestArgs(plan, [...providers].reverse()));
@@ -419,6 +420,28 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
     fs.rmSync(publicationRoot, {recursive: true, force: true});
     if (fs.existsSync(tempParent) && fs.readdirSync(tempParent).length === 0) fs.rmdirSync(tempParent);
   }
+});
+
+test("query-stage tier changes preserve reusable request ids", () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
+  const buildAtStage = queryStage => buildPoolSearchJobs({
+    plan,
+    providersFor: providerResolver(providers),
+    queryJobsForSlot: (_provider, _slot, pass) => [{
+      query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage,
+    }],
+  });
+  const firstChoice = buildAtStage(1);
+  const widened = buildAtStage(3);
+  assert.deepEqual(firstChoice.map(job => job.requestId), widened.map(job => job.requestId));
+  assert.ok(firstChoice.some((job, index) => job.plannerTier !== widened[index].plannerTier));
+  assert.ok([...firstChoice, ...widened].every(job => [1, 2, 3].includes(job.plannerTier)));
+  const incompatibleProvider = buildPoolSearchJobs({
+    plan,
+    providersFor: providerResolver([{id: "nasa", capabilities: ["image", "video", "map"]}]),
+    queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: 1}],
+  });
+  assert.ok(incompatibleProvider.every(job => job.plannerTier === 3), "non-fitting fallback providers wait in the final coarse tier");
 });
 
 test("pool-first narrative video jobs keep generic stock queries entity-free and video-first", () => {
@@ -526,7 +549,9 @@ test("sealed pool slices overlap sourcing, resume by seal hash, and stop the rev
     return {passingCandidates};
   };
   const result = await harvestPoolFirst(harvestArgs(plan, providers, {
-    concurrency: 1, onSliceSealed, search, writeCheckpoint: value => { checkpoint = value; },
+    concurrency: 1,
+    queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}],
+    onSliceSealed, search, writeCheckpoint: value => { checkpoint = value; },
   }));
   assert.equal(result.status, "succeeded");
   assert.ok(reviewCalls > 0);
@@ -540,12 +565,119 @@ test("sealed pool slices overlap sourcing, resume by seal hash, and stop the rev
 
   let replayCalls = 0;
   const replay = await harvestPoolFirst(harvestArgs(plan, providers, {
-    concurrency: 1, priorCheckpoint: checkpoint, onSliceSealed: async seal => { replayCalls += 1; assert.equal(seal.sealSha256, checkpoint.sealedSlices[seal.sliceKey].sealSha256); return {passingCandidates: []}; },
+    concurrency: 1, priorCheckpoint: checkpoint,
+    queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}],
+    onSliceSealed: async seal => { replayCalls += 1; assert.equal(seal.sealSha256, checkpoint.sealedSlices[seal.sliceKey].sealSha256); return {passingCandidates: []}; },
   }));
   assert.equal(replay.status, "succeeded");
   assert.equal(replayCalls, 0, "delivered slices are not reviewed again when their sealed identity is current");
   assert.ok(sealSha);
   assert.ok(performance.now() - startedAt > 0);
+});
+
+test("resumed terminal tiers are promoted until work is dispatchable instead of idling", async () => {
+  const providers = [providerA, providerB, ...["w218-fixture-a", "w218-fixture-b", "w218-fixture-c", "w218-fixture-d"].map(id => ({id, capabilities: ["image"]}))];
+  const {plan} = makePlan({slotCount: 1, providers});
+  const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
+  const args = harvestArgs(plan, providers, {queryJobsForSlot, search: async job => mockSearch()(job)});
+  const complete = await harvestPoolFirst(args);
+  assert.equal(complete.status, "succeeded");
+  const jobs = buildPoolSearchJobs({plan, providersFor: providerResolver(providers), queryJobsForSlot, maxResults: 80});
+  const tiers = [...new Set(jobs.map(job => Number(job.plannerTier)))].sort((a, b) => a - b);
+  assert.ok(tiers.length >= 2, `fixture has coarse first and later tiers: ${tiers.join(",")}`);
+  const keepThrough = tiers.at(-2);
+  const resumedCheckpoint = structuredClone(complete.checkpoint);
+  resumedCheckpoint.completedJobs = Object.fromEntries(Object.entries(resumedCheckpoint.completedJobs).filter(([requestId]) => {
+    const job = jobs.find(row => row.requestId === requestId);
+    return job && Number(job.plannerTier) <= keepThrough;
+  }));
+  const {checkpointSha256: _priorHash, ...checkpointBody} = resumedCheckpoint;
+  resumedCheckpoint.checkpointSha256 = hashCanonical(checkpointBody);
+
+  let resumedSearches = 0;
+  const resumed = await harvestPoolFirst(harvestArgs(plan, providers, {
+    queryJobsForSlot,
+    priorCheckpoint: resumedCheckpoint,
+    timeBudget: {defaultMsPerPlannedJob: 250, runDeadlineMs: 1000, maxDeferAttempts: 3, perProviderMs: {}},
+    search: async job => { resumedSearches += 1; return mockSearch()(job); },
+  }));
+  assert.equal(resumed.status, "succeeded", `an idle active tier must be promoted/requeued without reaching the run deadline: ${JSON.stringify({failure: resumed.failure, providerFailures: resumed.providerFailures?.slice(0, 3)})}`);
+  assert.ok(resumedSearches > 0, "the remaining planner tier is dispatched");
+});
+
+test("detached slice consumer review gates later tiers and applies its real passing outcome", async () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
+  let releaseReview;
+  let reviewStarted;
+  const started = new Promise(resolve => { reviewStarted = resolve; });
+  const reviewGate = new Promise(resolve => { releaseReview = resolve; });
+  let higherTierStarts = 0;
+  let checkpoint = null;
+  const queue = createPoolSliceConsumerQueue({
+    consume: async ({seal}) => {
+      reviewStarted(seal);
+      await reviewGate;
+      const passingCandidates = seal.candidates.slice(0, 2).flatMap(candidate => candidate.allocationAliases.slice(0, 1).map(alias => ({
+        allocationId: alias.allocationId,
+        beatId: alias.beatId,
+        candidateId: candidate.id,
+        passing: true,
+        reviewedContentSha256: candidate.contentSha256,
+        reviewDecisionSha256: sha(`detached-review:${seal.sealSha256}:${candidate.id}`),
+      })));
+      return {ok: true, passingCandidates};
+    },
+    onResult: (_value, result) => result,
+  });
+  const search = async job => {
+    if (Number(job.plannerTier) > 1) higherTierStarts += 1;
+    const id = `${job.providerId}:${job.requestId.slice(0, 12)}`;
+    const candidates = [0, 1].map(index => ({
+      id: `${id}:${index}`, provider: job.providerId, providerId: `${job.requestId.slice(0, 12)}:${index}`,
+      title: `North Bay source ${index}`, description: "A source record for a survey route.", mediaType: job.mediaType,
+      previewUrl: `https://example.test/preview/${id}-${index}.jpg`, downloadUrl: `https://example.test/media/${id}-${index}.jpg`,
+      recordUrl: `https://example.test/records/${id}-${index}`, creator: "Fixture source", rawRights: "CC BY 4.0",
+      license: "cc-by", rightsStatus: "review-required", attribution: "Fixture source credit",
+    }));
+    return {candidates, totalAvailable: candidates.length, responseShape: "detached-review-test.v1", next: null};
+  };
+  const resultPromise = harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 1,
+    search,
+    queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}],
+    onSliceSealed: seal => queue.enqueue({seal}),
+    sliceReviewWaitMs: 1000,
+    writeCheckpoint: value => { checkpoint = value; },
+  }));
+  const seal = await started;
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(higherTierStarts, 0, "S12 holds the next planner tier while the queued reviewer has not returned");
+  releaseReview();
+  const result = await resultPromise;
+  await queue.drain();
+  assert.equal(result.status, "succeeded");
+  assert.ok(Object.keys(checkpoint.stoppedAllocations || {}).length > 0, "the consumer's actual passing rows create stop-quota proof");
+  assert.ok(result.earlyStoppedJobs > 0, "reviewed passing candidates stop later same-allocation sourcing");
+  assert.ok(seal.sealSha256);
+});
+
+test("slice review timeout widens the planner tier within its configured wait", async () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
+  let higherTierStarts = 0;
+  const started = performance.now();
+  const result = await harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 1,
+    queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}],
+    sliceReviewWaitMs: 25,
+    onSliceSealed: () => new Promise(() => {}),
+    search: async job => {
+      if (Number(job.plannerTier) > 1) higherTierStarts += 1;
+      return mockSearch()(job);
+    },
+  }));
+  assert.equal(result.status, "succeeded");
+  assert.ok(higherTierStarts > 0, "timed-out review widens and dispatches later tiers");
+  assert.ok(performance.now() - started < 500, "the per-slice review timeout bounds the scheduler wait");
 });
 
 test("provider/pass defers stay typed and cannot publish a partial batch", async () => {
@@ -568,7 +700,7 @@ test("bounded deferred retries become proven zero-hit outcomes and allow complet
   let checkpoint = null;
   const search = async () => { throw Object.assign(new Error("mock temporary transport failure"), {code: "ETIMEDOUT"}); };
   const onlyFirstChoice = (_, slot, pass) => pass.pass === 1
-    ? [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, tier: 1}]
+    ? [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: 1}]
     : [];
   const first = await harvestPoolFirst(harvestArgs(plan, providers, {
     queryJobsForSlot: onlyFirstChoice, timeBudget: {maxDeferAttempts: 2, runDeadlineMs: 100}, now: () => clock,

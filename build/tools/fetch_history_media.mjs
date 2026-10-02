@@ -1602,7 +1602,7 @@ async function buildPoolCandidates() {
       }
       return {ok: false, error: `${stage} pool-slice route exited ${result.status ?? result.error?.code ?? "unknown"}`};
     };
-    return consumePoolSlice({
+    const consumed = await consumePoolSlice({
       root: ROOT,
       episode: plan.episode,
       seal,
@@ -1613,6 +1613,38 @@ async function buildPoolCandidates() {
       planContentSha256: planContentHash(plan),
       runStage,
     });
+    if (!consumed?.ok || consumed.empty) return consumed;
+    const mini = readJson(path.join(reviewDirectory, "candidates.json"));
+    const selections = readJson(path.join(reviewDirectory, "selections.json"));
+    if (!mini || mini.batchHash !== computeBatchHash(mini) || selections?.batchHash !== mini.batchHash || !selections.candidateVerdicts || typeof selections.candidateVerdicts !== "object")
+      throw new Error("completed pool-slice review has no current S15 verdicts");
+    const sealedById = new Map(seal.candidates.map(candidate => [candidate.id, candidate]));
+    const passingCandidates = [];
+    for (const [name, miniItem] of Object.entries(mini.items || {})) {
+      const allocationId = String(miniItem.allocationId || "");
+      if (!allocationId || !Array.isArray(miniItem.candidates)) continue;
+      const byId = new Map(miniItem.candidates.map(candidate => [candidate.id, candidate]));
+      for (const verdict of Array.isArray(selections.candidateVerdicts[name]) ? selections.candidateVerdicts[name] : []) {
+        if (!verdict || verdict.shadowOnly === true || verdict.passesFloor !== true && verdict.passesTolerance !== true || typeof verdict.id !== "string") continue;
+        const candidate = byId.get(verdict.id);
+        const sealed = sealedById.get(verdict.id);
+        const artifactSha256 = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
+        if (!candidate || !sealed || !/^[a-f0-9]{64}$/.test(artifactSha256) ||
+            String(verdict.contentHash || verdict.artifactHash || "").toLowerCase() !== artifactSha256 ||
+            String(candidate.reviewEvidence?.batchHash || "") !== mini.batchHash ||
+            !sealed.allocationAliases.some(alias => alias.allocationId === allocationId)) continue;
+        const alias = sealed.allocationAliases.find(row => row.allocationId === allocationId);
+        passingCandidates.push({
+          allocationId,
+          beatId: String(alias.beatId || alias.coverageEntityId || alias.allocationId),
+          candidateId: sealed.id,
+          passing: true,
+          reviewedContentSha256: sealed.contentSha256,
+          reviewDecisionSha256: hashCanonical({schemaVersion: "pool-slice-review-decision.v1", sealSha256: seal.sealSha256, batchHash: mini.batchHash, allocationId, candidateId: sealed.id, artifactSha256, verdict}),
+        });
+      }
+    }
+    return {...consumed, passingCandidates};
   };
   poolSliceQueue = createPoolSliceConsumerQueue({
     maxConcurrent: poolSourcingPolicy.maxConcurrentSliceConsumers,
@@ -1622,7 +1654,7 @@ async function buildPoolCandidates() {
       if (consumed?.skipped) {
         poolStreamRows.set(seal.sliceKey, {...current, reviewStatus: "batch-fallback-skipped-after-failure"});
         writePoolStreamManifest("streaming-consumer-failed-batch-fallback");
-        return;
+        return undefined;
       }
       poolStreamRows.set(seal.sliceKey, {
         ...current,
@@ -1633,6 +1665,7 @@ async function buildPoolCandidates() {
       });
       if (!consumed?.ok) poolStreamConsumerStatus = "batch-fallback-consumer-failed";
       writePoolStreamManifest(consumed?.ok ? "streaming-consumers-complete-for-slice" : "streaming-consumer-failed-batch-fallback");
+      return consumed?.ok ? {ok: true, passingCandidates: consumed.passingCandidates || []} : undefined;
     },
   });
   const publishSealedPoolSlice = async (seal, {resumed}) => {
@@ -1703,8 +1736,7 @@ async function buildPoolCandidates() {
       return undefined;
     }
     const reviewDirectory = poolStreamReviewDirectory(ROOT, plan.episode, seal.inputIdentitySha256, seal.sliceKey);
-    poolSliceQueue.enqueue({seal, reviewDirectory});
-    return undefined;
+    return await poolSliceQueue.enqueue({seal, reviewDirectory});
     } catch (error) {
       poolStreamConsumerStatus = "batch-fallback-stream-artifact-error";
       try { writePoolStreamManifest("streaming-artifact-error-batch-fallback"); } catch {}
@@ -1825,6 +1857,7 @@ async function buildPoolCandidates() {
     defaultProviderConcurrency: searchConcurrency.defaultPerProvider,
     providerConcurrency: searchConcurrency.perProvider,
     timeBudget: searchConcurrency.timeBudget,
+    sliceReviewWaitMs: poolSourcingPolicy.sliceReviewWaitMs,
     producerAgent,
     producerRunId,
     planPath: path.relative(ROOT, planFile),

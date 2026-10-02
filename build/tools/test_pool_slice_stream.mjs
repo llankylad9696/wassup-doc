@@ -251,9 +251,9 @@ test("sealed-slice S13-S15 is resumable and preserves S12 batch identity and fin
 });
 
 test("pool checkpoint writes coalesce to the newest snapshot and flush the final state", () => {
-  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 3});
-  writeJson(path.join(fixtureRoot, "build", "runtime", "pool_streaming.json"), {schemaVersion: 1, s12ToS15StreamingEnabled: true, checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2});
-  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2});
+  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 3, sliceReviewWaitMs: 600_000});
+  writeJson(path.join(fixtureRoot, "build", "runtime", "pool_streaming.json"), {schemaVersion: 1, s12ToS15StreamingEnabled: true, checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2, sliceReviewWaitMs: 125});
+  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2, sliceReviewWaitMs: 125});
   const scheduled = [];
   const cleared = [];
   const writes = [];
@@ -290,9 +290,9 @@ test("slice consumers enqueue without blocking S12 and execute serially", async 
       active -= 1;
       return {ok: true};
     },
-    onResult: async value => events.push(`complete-${value}`),
+    onResult: async value => { events.push(`complete-${value}`); },
   });
-  queue.enqueue(1);
+  const firstResult = queue.enqueue(1);
   queue.enqueue(2);
   events.push("S12-continued");
   assert.equal(events[0], "S12-continued", "the sealed-slice callback returns before stage processes finish");
@@ -300,6 +300,7 @@ test("slice consumers enqueue without blocking S12 and execute serially", async 
   assert.deepEqual(events.slice(0, 2), ["S12-continued", "start-1"]);
   releaseFirst();
   await queue.drain();
+  assert.deepEqual(await firstResult, {ok: true}, "enqueue resolves with the actual consumer result after result persistence");
   assert.deepEqual(events.slice(1), ["start-1", "end-1", "complete-1", "start-2", "end-2", "complete-2"]);
   assert.equal(maximumActive, 1, "stage-journal writers remain serialized across slices");
 
@@ -394,8 +395,8 @@ test("tiered S12 seals 95 entities with exhausted failures and never widens pass
   plan.sourcePlanSha256 = hashCanonical(source);
 
   const providers = [
-    {id: "fast", capabilities: ["image", "video", "map", "model3d", "document"]},
-    {id: "slow", capabilities: ["image", "video", "map", "model3d", "document"]},
+    {id: "pexels", capabilities: ["image", "video", "map", "model3d", "document"]},
+    {id: "openverse", capabilities: ["image", "video", "map", "model3d", "document"]},
   ];
   const requests = [];
   let simulatedFailures = 0;
@@ -403,14 +404,14 @@ test("tiered S12 seals 95 entities with exhausted failures and never widens pass
   const result = await harvestPoolFirst({
     ...harvestArgs(plan),
     providersFor: () => providers,
-    queryJobsForSlot: (provider, slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role,
-      queryStage: pass.pass, tier: provider.id === "slow" ? 2 : pass.pass}],
-    concurrency: 16, providerConcurrency: {fast: 4, slow: 4},
+    queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role,
+      queryStage: pass.pass === 1 ? 1 : 3}],
+    concurrency: 16, providerConcurrency: {pexels: 4, openverse: 4},
     timeBudget: {defaultMsPerPlannedJob: 1000, runDeadlineMs: 2000, maxDeferAttempts: 1, perProviderMs: {}},
     search: async job => {
       requests.push({allocationId: job.sourceSlot.allocationId, providerId: job.providerId, tier: job.plannerTier, mediaType: job.mediaType, searchMediaType: job.searchMediaType});
-      await new Promise(resolve => setTimeout(resolve, job.providerId === "slow" ? 10 : 1));
-      if (job.searchMediaType === "image" && job.plannerTier === 1 && job.providerId === "fast" && job.passId === "1" && Number(job.entityId.slice(-3)) <= 5) {
+      await new Promise(resolve => setTimeout(resolve, job.providerId === "openverse" ? 10 : 1));
+      if (job.searchMediaType === "image" && job.plannerTier === 1 && job.providerId === "pexels" && job.passId === "1" && Number(job.entityId.slice(-3)) <= 5) {
         simulatedFailures += 1;
         throw Object.assign(new Error("simulated transport exhaustion"), {status: 503, code: "SIMULATED_TRANSPORT"});
       }
@@ -431,14 +432,77 @@ test("tiered S12 seals 95 entities with exhausted failures and never widens pass
   assert.equal(result.batch.poolBatchComplete, true);
   assert.equal(Object.keys(result.batch.items).length, 95);
   assert.equal(result.providerFailures.filter(row => row.code === "SIMULATED_TRANSPORT").length, 5, "terminal provider failures retain hash-bound evidence without blocking publication");
-  const tierOnePass = new Set(requests.filter(row => row.providerId === "fast" && row.tier === 1 && row.searchMediaType === "image").map(row => row.allocationId));
-  const tierOneJobs = requests.filter(row => row.providerId === "fast" && row.tier === 1 && row.searchMediaType === "image").length;
+  const tierOnePass = new Set(requests.filter(row => row.providerId === "pexels" && row.tier === 1 && row.searchMediaType === "image").map(row => row.allocationId));
+  const tierOneJobs = requests.filter(row => row.providerId === "pexels" && row.tier === 1 && row.searchMediaType === "image").length;
   const widened = new Set(requests.filter(row => row.tier > 1 && row.searchMediaType === "image").map(row => row.allocationId));
   assert.equal(tierOnePass.size, 95, "every allocation receives its planned first-choice request");
   assert.equal(Math.round(simulatedFailures / tierOneJobs * 100), 5, "five of the 95 first-choice allocation requests fail");
   assert.equal(widened.size, 5, "allocations passing tier-one review do not issue later-tier requests");
   assert.deepEqual([...widened].sort(), allocationItems.slice(0, 5).map(item => item.allocationId).sort());
   assert.ok(Date.now() - started < 2000, "the simulated slow provider run stays within the configured deadline");
+});
+
+test("capped providers keep scheduler events bounded with thousands of dirty-slice candidates", async () => {
+  const sliceCount = 600;
+  const plan = makePlan();
+  const template = structuredClone(plan.items[0]);
+  plan.items = Array.from({length: sliceCount}, (_, index) => ({
+    ...structuredClone(template),
+    name: `allocation-${index + 1}`,
+    beatId: `beat-${index + 1}`,
+    scriptBeatId: `beat-${index + 1}`,
+    allocationId: `allocation-${index + 1}`,
+    timelineStartSec: index * 5,
+    timelineEndSec: (index + 1) * 5,
+  }));
+  for (const [index, item] of plan.items.entries()) {
+    item.intendedUse = `Show North Bay station ${index + 1}.`;
+    item.narrativeContext = `The North Bay station ${index + 1} is visible from the ridge.`;
+    item.visualIntent = `A clear view of North Bay station ${index + 1}.`;
+    item.mustShow = [`North Bay station ${index + 1}`];
+    item.searchPasses = [{pass: 1, role: "literal-subject", rationale: "Search the named station first.", queries: [`North Bay station ${index + 1}`]}];
+  }
+  plan.coverageEntities = plan.items.map((item, index) => ({
+    entityId: `entity-station-${String(index + 1).padStart(4, "0")}`,
+    type: "place", normalizedLabel: `North Bay station ${String(index + 1).padStart(4, "0")}`,
+    priority: 1, evidenceClass: "verified-source", sourceIds: ["fixture-source"], claimIds: ["fixture-claim"],
+    allocationIds: [item.allocationId], beatIds: [item.beatId],
+  }));
+  plan.coverageEntitiesSha256 = hashCanonical(plan.coverageEntities);
+  const source = structuredClone(plan);
+  for (const field of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete source[field];
+  source.flowId = FLOW_IDS.POOL_FIRST;
+  plan.sourcePlanSha256 = hashCanonical(source);
+
+  const providers = [
+    {id: "pexels", capabilities: ["image", "video"]},
+    {id: "wikimedia", capabilities: ["image", "video"]},
+  ];
+  const events = [];
+  let searchCalls = 0;
+  const result = await harvestPoolFirst({
+    ...harvestArgs(plan),
+    providersFor: () => providers,
+    queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: 1}],
+    concurrency: 16,
+    providerConcurrency: {pexels: 1, wikimedia: 1},
+    timeBudget: {defaultMsPerPlannedJob: 1000, runDeadlineMs: 30_000, maxDeferAttempts: 1, perProviderMs: {}},
+    search: async () => { searchCalls += 1; await new Promise(resolve => setTimeout(resolve, 1)); return {candidates: [], totalAvailable: 0}; },
+    onSchedulerEvent: event => events.push(event),
+  });
+  assert.equal(result.status, "succeeded", JSON.stringify({failure: result.failure, schedulerEvents: events.length, searchCalls, providerFailures: result.providerFailures?.length,
+    schedulerCpuMicros: events.reduce((sum, event) => sum + event.cpuMicros, 0), maxEventCpuMicros: Math.max(0, ...events.map(event => event.cpuMicros)),
+    totalSlices: events[0]?.totalSlices, maxVisitedSlices: Math.max(0, ...events.map(event => event.visitedSlices))}));
+  assert.equal(result.batch.poolBatchComplete, true);
+  assert.equal(searchCalls, sliceCount * 4, "both capped providers complete the image and fallback-video request for every entity");
+  assert.ok(events.length > sliceCount, "the capped run traverses the full scheduler event stream");
+  assert.ok(events.length < searchCalls * 2 + sliceCount * 2, "provider-cap saturation does not enqueue idle pump spins while global slots remain");
+  assert.ok(events.every(event => event.totalSlices === sliceCount * 2), "each entity has an image and video review slice");
+  assert.ok(events.every(event => event.visitedSlices <= 4), "a pump visits only its dirty slices, never all slices");
+  const schedulerCpuMicros = events.reduce((sum, event) => sum + event.cpuMicros, 0);
+  const maxEventCpuMicros = Math.max(...events.map(event => event.cpuMicros));
+  assert.ok(schedulerCpuMicros < 1_000_000, `scheduler CPU ${schedulerCpuMicros}µs stays below the one-second budget`);
+  assert.ok(maxEventCpuMicros < 100_000, `largest scheduler event ${maxEventCpuMicros}µs stays below the one-hundred-millisecond budget`);
 });
 
 test("invalid slice identity refuses downstream work", async () => {
@@ -551,8 +615,8 @@ function resumableCheckpoint(checkpoint, completedJobs, deferredJobs = {}) {
 
 test("resumed terminal tier one promotes waiting tier two", async () => {
   const plan = makePlan(), args = harvestArgs(plan), tiers = new Map();
-  const providersFor = () => [{id: "fast", capabilities: ["image", "video", "map"]}, {id: "slow", capabilities: ["image", "video", "map"]}];
-  const queryJobsForSlot = (provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass, tier: provider.id === "slow" ? 2 : 1}];
+  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"]}];
+  const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
   const seed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, search: async job => { tiers.set(job.requestId, job.plannerTier); return {candidates: []}; }});
   const tierOne = Object.fromEntries(Object.entries(seed.checkpoint.completedJobs).filter(([id]) => tiers.get(id) === 1));
   assert.ok(Object.keys(tierOne).length > 0);
@@ -565,8 +629,8 @@ test("resumed terminal tier one promotes waiting tier two", async () => {
 
 test("future deferred work gets an eligibility wake-up", async () => {
   const plan = makePlan(), args = harvestArgs(plan), tiers = new Map();
-  const providersFor = () => [{id: "fast", capabilities: ["image", "video", "map"]}, {id: "slow", capabilities: ["image", "video", "map"]}];
-  const queryJobsForSlot = (provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass, tier: provider.id === "slow" ? 2 : 1}];
+  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"]}];
+  const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
   const seed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, search: async job => { tiers.set(job.requestId, job); return {candidates: []}; }});
   const target = [...tiers].find(([, job]) => job.plannerTier === 1)?.[0];
   assert.ok(target);
@@ -586,8 +650,8 @@ test("future deferred work gets an eligibility wake-up", async () => {
 
 test("never-settling slice consumer cannot block harvest past run deadline", async () => {
   const plan = makePlan(), args = harvestArgs(plan), started = Date.now();
-  const providersFor = () => [{id: "fast", capabilities: ["image", "video", "map"]}, {id: "slow", capabilities: ["image", "video", "map"]}];
-  const queryJobsForSlot = (provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass, tier: provider.id === "slow" ? 2 : 1}];
+  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"]}];
+  const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
   const result = await harvestPoolFirst({...args, providersFor, queryJobsForSlot,
     timeBudget: {defaultMsPerPlannedJob: 100, runDeadlineMs: 250, maxDeferAttempts: 2, perProviderMs: {}},
     search: async () => ({candidates: []}), onSliceSealed: () => new Promise(() => {})});
@@ -598,8 +662,8 @@ test("never-settling slice consumer cannot block harvest past run deadline", asy
 
 test("deadline returns deferred with the latest eligibility time", async () => {
   const plan = makePlan(), args = harvestArgs(plan), tiers = new Map();
-  const providersFor = () => [{id: "fast", capabilities: ["image", "video", "map"]}, {id: "slow", capabilities: ["image", "video", "map"]}];
-  const queryJobsForSlot = (provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass, tier: provider.id === "slow" ? 2 : 1}];
+  const providersFor = () => [{id: "pexels", capabilities: ["image", "video", "map"]}, {id: "w219-fixture-unranked", capabilities: ["image", "video", "map"]}];
+  const queryJobsForSlot = (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}];
   const seed = await harvestPoolFirst({...args, providersFor, queryJobsForSlot, search: async job => { tiers.set(job.requestId, job); return {candidates: []}; }});
   const target = [...tiers].find(([, job]) => job.plannerTier === 1)?.[0], job = tiers.get(target);
   const completed = Object.fromEntries(Object.entries(seed.checkpoint.completedJobs).filter(([id]) => id !== target));

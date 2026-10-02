@@ -20,10 +20,17 @@ export function createPoolSliceConsumerQueue({consume, onResult, maxConcurrent =
   let idleWaiters = [];
   const pump = () => {
     while (active.size < concurrency && queued.length) {
-      const value = queued.shift();
+      const {value, resolve} = queued.shift();
       const task = Promise.resolve().then(async () => {
-        try { await onResult(value, await consume(value)); }
-        catch (error) { try { await onResult(value, {ok: false, error: String(error?.message || error)}); } catch {} }
+        let consumed;
+        try { consumed = await consume(value); }
+        catch (error) { consumed = {ok: false, error: String(error?.message || error)}; }
+        try {
+          const result = await onResult(value, consumed);
+          resolve(result === undefined ? consumed : result);
+        } catch (error) {
+          resolve({ok: false, error: String(error?.message || error)});
+        }
       }).finally(() => {
         active.delete(task);
         pump();
@@ -36,7 +43,7 @@ export function createPoolSliceConsumerQueue({consume, onResult, maxConcurrent =
     }
   };
   return {
-    enqueue(value) { queued.push(value); pump(); return undefined; },
+    enqueue(value) { return new Promise(resolve => { queued.push({value, resolve}); pump(); }); },
     drain() { return active.size === 0 && queued.length === 0 ? Promise.resolve() : new Promise(resolve => idleWaiters.push(resolve)); },
   };
 }
