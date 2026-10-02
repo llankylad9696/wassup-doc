@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {activateBuildDelegation} from "./lib/build_delegation.mjs";
+import {runShipPreflight} from "./ship_preflight.mjs";
+
+const engineRoot = process.cwd();
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ship-preflight-"));
+const channelRoot = path.join(temp, "channel");
+const fixtureEpisode = `EP${String((Date.now() % 999) + 1).padStart(3, "0")}`;
+const git = (...args) => {
+  const result = spawnSync("git", args, {cwd: channelRoot, encoding: "utf8", windowsHide: true, shell: false});
+  if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(" ")} failed`);
+  return String(result.stdout || "").trim();
+};
+const write = (relative, value) => {
+  const file = path.join(channelRoot, relative);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, value);
+};
+
+try {
+  fs.mkdirSync(path.join(channelRoot, "build/config"), {recursive: true});
+  fs.copyFileSync(path.join(engineRoot, "build/config/engine_tree_policy.json"), path.join(channelRoot, "build/config/engine_tree_policy.json"));
+  write("build/channel_project.json", "{}\n");
+  write("build/gate_manifest.json", "{}\n");
+  write("build/intelligence/channel_profile.json", JSON.stringify({profile_mix: {documentary: 1}}));
+  git("init", "-b", "fixture"); git("config", "user.name", "Fixture"); git("config", "user.email", "fixture@example.invalid");
+  git("add", "."); git("commit", "-m", "channel fixture");
+  activateBuildDelegation({root: channelRoot, actor: "agent", userStatement: "The user authorizes this bounded ship preflight fixture.", reason: "Fixture grants the gate capability to exercise the ship preflight.", episode: fixtureEpisode, capabilities: ["protected-gate-repin"]});
+
+  const ready = runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode});
+  assert.equal(ready.status, "ready");
+  assert.ok(ready.jsonFilesChecked >= 3);
+
+  write("build/runtime/broken.json", "{");
+  assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}), /channel JSON is unreadable: build\/runtime\/broken\.json/);
+  fs.rmSync(path.join(channelRoot, "build/runtime/broken.json"));
+
+  write("build/runtime/large.json", "123456789");
+  assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode, maxJsonBytes: 8}), /channel JSON exceeds safe size limit/);
+  fs.rmSync(path.join(channelRoot, "build/runtime/large.json"));
+
+  write("channel-owned.txt", "uncommitted");
+  assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}), /channel tree has dirty channel-owned\/engine files; commit or review before syncing: channel-owned\.txt/);
+  fs.rmSync(path.join(channelRoot, "channel-owned.txt"));
+
+  fs.rmSync(path.join(channelRoot, "build/runtime/build_delegation.json"));
+  assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}), /adopt-release authority unavailable: no active user-delegated build authority/);
+
+  activateBuildDelegation({root: channelRoot, actor: "agent", userStatement: "The user authorizes this bounded ship preflight fixture.", reason: "Fixture grants the gate capability to exercise the ship preflight.", episode: fixtureEpisode, capabilities: ["protected-validation"]});
+  assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}), /adopt-release authority unavailable: active build delegation lacks capability protected-gate-repin/);
+  fs.rmSync(path.join(channelRoot, "build/runtime/build_delegation.json"));
+  activateBuildDelegation({root: channelRoot, actor: "agent", userStatement: "The user authorizes this bounded ship preflight fixture.", reason: "Fixture grants the gate capability to exercise the ship preflight.", episode: fixtureEpisode, capabilities: ["protected-gate-repin"]});
+  write("build/runtime/autopilot_watch_owner.json", JSON.stringify({pid: process.pid}));
+  write("production/jobs/fixture/.supervisor-lease/owner.json", JSON.stringify({pid: process.ppid, released: false}));
+  assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}), /multiple live autopilot supervisors own this channel/);
+} finally {
+  fs.rmSync(temp, {recursive: true, force: true});
+}
+
+console.log("ship preflight: PASS (cleanliness, channel JSON size/parse, delegated gate scope)");

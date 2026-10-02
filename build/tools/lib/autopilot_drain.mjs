@@ -85,6 +85,16 @@ function liveSupervisorPids(root) {
   return [...pids];
 }
 
+// Read-only counterpart to stopAutopilot's initial ownership checks. Ship preflight uses this
+// before it starts the release so an ambiguous supervisor or malformed owner journal fails fast.
+export function inspectAutopilotStop(root = process.cwd()) {
+  const supervisorPids = liveSupervisorPids(root);
+  if (supervisorPids.length > 1)
+    return {feasible: false, reason: `multiple live autopilot supervisors own this channel (${supervisorPids.join(", ")}); refusing to stop ambiguously`};
+  const owners = stageOwners(root);
+  return {feasible: true, supervisorPid: supervisorPids[0] || null, liveStageOwners: owners};
+}
+
 function stopDescendants(pid) {
   if (process.platform === "win32") {
     const result = spawnSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {encoding: "utf8", windowsHide: true, shell: false});

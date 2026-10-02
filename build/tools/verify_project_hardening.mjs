@@ -220,11 +220,8 @@ const results = [];
 if (mode === "stress") {
   for (let round = 1; round <= rounds; round++) {
     console.log(`STRESS_ROUND=${round}/${rounds}`);
-    for (const name of plan) {
-      const row = runOne(name, round);
-      results.push(row);
-      if (row.mutation) break;
-    }
+    const roundResults = await runAllParallel(plan);
+    results.push(...roundResults.map(row => ({...row, round})));
     if (results.at(-1)?.mutation) break;
   }
 } else if (mode === "all" && ALL_CONCURRENCY > 1) {

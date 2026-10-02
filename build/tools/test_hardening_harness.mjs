@@ -49,6 +49,10 @@ assert.match(workflow, /git status --porcelain=v1 --untracked-files=all/, "every
 
 assert.match(verifier, /process\.exit\(1\)/, "discovered failures must fail the workflow");
 assert.match(verifier, /mode === "stress" \? null : getCanonicalTestCache/, "stress rounds always execute instead of using cached single-pass results");
+assert.match(verifier, /for \(let round = 1; round <= rounds; round\+\+\)[\s\S]{0,180}await runAllParallel\(plan\)[\s\S]{0,100}round\}/,
+  "every declared stress round runs the full plan through the resource-aware parallel runner");
+assert.match(verifier, /if \(mode === "stress"\) \{[\s\S]{0,220}await runAllParallel\(plan\)/,
+  "stress rounds remain sequential while tests within each round use the bounded pool");
 // Discovery moved into lib/hardening_test_catalog.mjs (W75): the verifier must delegate to it and
 // the catalog must still discover test_*.mjs entrypoints rather than keep a stale hand list.
 const hardeningCatalog = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "lib", "hardening_test_catalog.mjs"), "utf8");
@@ -64,7 +68,8 @@ assert.match(hardeningCatalog, /test_pipeline_e2e_fixture\.mjs[\s\S]{0,60}gpu/);
 runEngineOnly(root, "test_hardening_harness.mjs preship wiring assertions", () => {
   const preship = fs.readFileSync(path.join(root, "plan/tools/preship_check.sh"), "utf8");
   assert.match(preship, /affected_tests\.mjs --preship/, "preship must use the canonical test inventory");
-  assert.match(preship, /verify_project_hardening\.mjs --all/, "preship must establish all-suite parity before release validation");
+  assert.match(preship, /verify_project_hardening\.mjs --all/, "preship must establish hash-bound all-suite results for release reuse");
+  assert.doesNotMatch(preship, /verify_project_hardening\.mjs --(?:critical|stress)/, "release-only critical and multi-round stress gates must not be duplicated in preship");
   assert.match(preship, /affected_tests\.mjs --preship[^\n]*\|\| exit/, "an affected-test failure must stop preship before the all suite");
   assert.match(preship, /preship_untracked_guard\.mjs/, "preship must reject visible untracked source-tree leftovers before selecting tests");
 });

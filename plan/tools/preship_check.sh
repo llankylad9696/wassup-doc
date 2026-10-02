@@ -14,20 +14,6 @@ node plan/tools/real_command_dryrun.mjs --smoke || exit $?
 node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
 node build/tools/check_undefined_identifiers.mjs || exit $?
 node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD || exit $?
-# Match the release's protected suites before starting engine:release. The all suite includes the critical suite,
-# so its canonical results are reused by the explicit critical pass; stress is checked only for declared paths.
+# Run the full suite once before engine:release so its hash-bound canonical results are reused there.
+# Critical is covered by all. Stress is a multi-round gate and runs once in engine:release when required.
 node build/tools/verify_project_hardening.mjs --all || exit $?
-node build/tools/verify_project_hardening.mjs --critical || exit $?
-stress_required="$(node --input-type=module -e '
-import fs from "node:fs";
-import {changedEnginePaths, engineTreeEntries, globPathMatches} from "./build/tools/lib/engine_tree.mjs";
-import {findPreviousRelease} from "./build/tools/engine_release.mjs";
-const root = process.cwd();
-const policy = JSON.parse(fs.readFileSync("build/config/engine_release_policy.json", "utf8"));
-const previous = findPreviousRelease(root, "HEAD", policy);
-const paths = previous ? changedEnginePaths(root, previous.tag, "HEAD") : engineTreeEntries(root, "HEAD").map(entry => entry.path);
-console.log(paths.some(relative => policy.stressPaths.some(pattern => globPathMatches(pattern, relative))) ? "yes" : "no");
-')" || exit $?
-if [ "$stress_required" = yes ]; then
-  node build/tools/verify_project_hardening.mjs --stress || exit $?
-fi

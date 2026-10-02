@@ -4,7 +4,7 @@
 #   tested commit and annotate-tag it there (main may advance meanwhile; main also gets the evidence file)
 #   -> channel_sync --release from the tagged commit -> adopt-release -> commit channel pin -> restart autopilot.
 # Replaces a hand-run sequence that cost full re-runs whenever an engine commit landed mid-build.
-# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--restart-only]
+# Usage: plan/tools/ship_release.sh <channel-slug> <EPxxx> [--no-restart] [--restart-only] [--then-invalidate-s12 "reason"]
 #   An existing annotated release tag for the current engine tree hash is reused (no rebuild).
 #   --restart-only: only (re)start the channel autopilot watcher (e.g. after publishing a job revision).
 set -euo pipefail
@@ -18,7 +18,19 @@ fi
 trap 'rm -f "$SHIP_SNAPSHOT"' EXIT
 slug="${1:?channel slug}"; episode="${2:?episode}"; shift 2
 restart=1; only_restart=0
-for a in "$@"; do case "$a" in --no-restart) restart=0 ;; --reuse-release) ;; --restart-only) only_restart=1 ;; esac; done
+invalidate_s12_reason=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --no-restart) restart=0; shift ;;
+    --reuse-release) shift ;;
+    --restart-only) only_restart=1; shift ;;
+    --then-invalidate-s12)
+      [ "$#" -ge 2 ] && [ -n "${2//[[:space:]]/}" ] && [[ "$2" != --* ]] || { echo "--then-invalidate-s12 requires a non-empty reason value" >&2; exit 2; }
+      invalidate_s12_reason="$2"; shift 2 ;;
+    *) echo "unknown ship option: $1" >&2; exit 2 ;;
+  esac
+done
+[ "$only_restart" = 0 ] || [ -z "$invalidate_s12_reason" ] || { echo "--then-invalidate-s12 requires a normal release ship" >&2; exit 2; }
 root="${SHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export -n SHIP_ROOT SHIP_SNAPSHOT 2>/dev/null || true
 rel="$root/.worktrees/ENG-rel"
@@ -37,7 +49,9 @@ record_release_step() {
 stop_autopilot() {
   node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-before-autopilot-stop
   (cd "$channel" && node "$root/build/tools/autopilot.mjs" --stop --wait-ms "${SHIP_DRAIN_WAIT_MS:-900000}")
-  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-stop
+  # channel_sync performs the authoritative deep sweep immediately before its dirty check.
+  # Keep this post-stop diagnostic quick to avoid walking the channel twice.
+  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-stop --quick
 }
 start_autopilot() {
   exe="$root/build/runtime/tools/codex-cli/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
@@ -47,12 +61,22 @@ start_autopilot() {
 }
 if [ "$only_restart" = 1 ]; then say "restarting autopilot for $slug"; stop_autopilot; sleep 2; start_autopilot; exit 0; fi
 
+# Run every release-independent refusal before packet sync, ENG-rel preparation, publishing, or suites.
+say "ship preflight"
+node "$root/build/tools/ship_preflight.mjs" --engine-root "$root" --channel-root "$channel" --episode "$episode"
+
 if [ -f "$root/.codex/control-packet.json" ]; then node "$root/plan/tools/packet_sync.mjs" --quiet; fi
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no -- . ':!.codex/control-packet.json')" ] || say "note: main tree has uncommitted edits (lanes); releasing committed HEAD only"
 head="$(git -C "$root" rev-parse HEAD)"
 [ -d "$rel" ] || { say "creating missing release worktree $rel"; bash "$root/plan/tools/prepare_lane_worktree.sh" ENG-rel >/dev/null || { say "cannot create $rel"; exit 2; }; }
-git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
-git -C "$rel" checkout -q --detach "$head"
+rel_head="$(git -C "$rel" rev-parse HEAD 2>/dev/null || true)"
+rel_status="$(git -C "$rel" status --porcelain=v1 --untracked-files=all 2>/dev/null || true)"
+if [ "$rel_head" = "$head" ] && [ -z "$rel_status" ]; then
+  say "reusing clean release worktree at ${head:0:7}"
+else
+  git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
+  git -C "$rel" checkout -q --detach "$head"
+fi
 if [ -f "$root/.codex/control-packet.runtime.json" ]; then
   mkdir -p "$rel/.codex"
   cp "$root/.codex/control-packet.runtime.json" "$rel/.codex/control-packet.runtime.json"
@@ -95,8 +119,8 @@ else
   # behaviour defect a green suite cannot show (2026-09-26: two releases shipped before the job was claimable).
   # The probe runs candidate code/config from ENG-rel against channel job state; a pre-sync config shape cannot mask or crash candidate behavior.
   probe="$(cd "$channel" && node "$rel/build/tools/supervisor_probe.mjs" --candidate-engine-tree-hash "$hash" 2>&1 || echo "probe-error: candidate-engine supervisor probe failed")"; say "$(echo "$probe" | tr '\n' ' ' | cut -c1-300)"
-  if echo "$probe" | grep -q "probe-error:"; then say "probe: candidate-engine supervisor simulation failed"; exit 8; fi
-  if echo "$probe" | grep -q "would stay idle" && [ "${SHIP_ALLOW_IDLE:-0}" != 1 ]; then say "probe: a live job would stay idle under this engine (set SHIP_ALLOW_IDLE=1 if intended)"; exit 8; fi
+  if echo "$probe" | grep -Fq "probe-error:"; then say "probe: candidate-engine supervisor simulation failed"; exit 8; fi
+  if echo "$probe" | grep -Fq "would stay idle" && [ "${SHIP_ALLOW_IDLE:-0}" != 1 ]; then say "probe: a live job would stay idle under this engine (set SHIP_ALLOW_IDLE=1 if intended)"; exit 8; fi
   say "engine:release at ${head:0:7}"
   # The release marker records this ship as its parent: a release orphaned by a stopped ship is stopped by the next one.
   TQP_SHIP_PARENT_PID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"; export TQP_SHIP_PARENT_PID
@@ -116,11 +140,10 @@ fi
 [ "$(th "$root" "$relcommit")" = "$hash" ] || { say "tagged commit engine tree != release $hash"; exit 3; }
 say "stopping autopilot for $slug"
 stop_autopilot
-# A safely drained package can still leave a dead-owner lock. The sweeper only clears dead-owner locks >= 30 s old,
-# so wait that out once and sweep before sync.
+# A safely drained package can still leave a dead-owner lock. The sync sweep clears dead-owner locks only after
+# they are >= 30 s old, so wait that out once when needed and let channel_sync perform its authoritative sweep.
 if ls "$channel"/build/*.lock "$channel"/build/runtime/*.lock >/dev/null 2>&1; then
   say "waiting 31 s for dead-owner locks to become sweepable"; sleep 31
-  node "$root/plan/tools/ship_sweep_report.mjs" --engine-root "$root" --root "$channel" --phase ship-after-autopilot-stop > /dev/null || true
 fi
 git -C "$rel" checkout -q -- . ; git -C "$rel" clean -fdq build/releases
 git -C "$rel" checkout -q --detach "$relcommit"
@@ -149,6 +172,16 @@ fi
 git -C "$channel" add -f build/gate_manifest.json
 git -C "$channel" diff --cached --quiet || git -C "$channel" commit -q -m "channel: adopt engine release ${hash:0:7}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 say "adopted ${hash:0:7} in $slug"
+if [ -n "$invalidate_s12_reason" ]; then
+  say "invalidate S12 sourcing state for $episode"
+  if (cd "$channel" && npm.cmd run history:invalidate -- --episode "$episode" --reason "$invalidate_s12_reason"); then
+    say "S12 invalidation completed"
+  else
+    invalidation_status=$?
+    say "S12 invalidation FAILED (exit $invalidation_status); autopilot remains stopped"
+    exit "$invalidation_status"
+  fi
+fi
 say "resume audit (advisory)"
 (cd "$channel" && npm.cmd run resume:audit -- --episode "$episode") || say "resume audit reports upcoming stops; see the stage/gate rows above"
-[ "$restart" = 1 ] && start_autopilot
+if [ "$restart" = 1 ]; then start_autopilot; fi

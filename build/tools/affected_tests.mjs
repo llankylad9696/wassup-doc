@@ -103,7 +103,7 @@ const TEST_HARNESS_INPUTS = ["build/tools/lib/hardening_test_catalog.mjs", "buil
 const identityMemo = new Map();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 // Shell/worktree selectors and release coordination do not affect the tests; omit them from both identity and child env.
-const NON_TEST_LAUNCHER_ENV = new Set(["PRESHIP_ROOT", "PWD", "OLDPWD", "SHLVL", "_", RELEASE_OWNER_ENV]);
+const NON_TEST_LAUNCHER_ENV = new Set(["PRESHIP_ROOT", "PWD", "OLDPWD", "SHLVL", "_", "TQP_SHIP_PARENT_PID", RELEASE_OWNER_ENV]);
 export function canonicalTestEnvironment() {
   return Object.fromEntries(Object.entries({...process.env, CI: process.env.CI || "1", PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent", NODE_NO_WARNINGS: "1"})
     .filter(([key]) => !key.startsWith("TEST_PLAN_") && !NON_TEST_LAUNCHER_ENV.has(key))
@@ -310,10 +310,16 @@ export function seedCanonicalTestCache(root, previousEvidence) {
   return seeded.length;
 }
 export function canonicalTestEvidence(root, tests, {candidateTreeHash = null} = {}) {
-  const cache = readTestCache(root), results = [], inputFiles = new Map();
+  const cacheByTest = new Map();
+  for (const row of readTestCache(root).records) {
+    const rows = cacheByTest.get(row.test) || [];
+    rows.push(row);
+    cacheByTest.set(row.test, rows);
+  }
+  const results = [], inputFiles = new Map();
   for (const test of tests) {
     const identity = canonicalTestInputIdentity(root, test, {candidateTreeHash});
-    const matching = cache.records.filter(value => value.test === identity.test && value.identitySha256 === identity.identitySha256 && value.status === "passed" && value.sourceIsolation === true);
+    const matching = (cacheByTest.get(identity.test) || []).filter(value => value.identitySha256 === identity.identitySha256 && value.status === "passed" && value.sourceIsolation === true);
     const row = matching.find(value => value.sourceEngineTreeHash === candidateTreeHash) || matching.find(value => value.trustedBaseline === true);
     if (!row) throw new Error(`canonical test evidence is missing a current isolated PASS for ${test}`);
     const reusedResult = row.sourceEngineTreeHash === candidateTreeHash ? null : row.baselineRelease || null;

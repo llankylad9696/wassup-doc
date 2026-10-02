@@ -7,8 +7,8 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {canonicalTestEvidence, canonicalTestInputIdentity, getCanonicalTestCache, recordCanonicalTestResult, runAffectedTests, seedCanonicalTestCache, selectPreshipTests} from "./affected_tests.mjs";
-import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource} from "./lib/hardening_test_catalog.mjs";
+import {canonicalTestEnvironment, canonicalTestEvidence, canonicalTestInputIdentity, getCanonicalTestCache, recordCanonicalTestResult, runAffectedTests, seedCanonicalTestCache, selectPreshipTests} from "./affected_tests.mjs";
+import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {isSerialOnlyTest, testTimeoutMs} from "./lib/test_timeouts.mjs";
 import {createProtectedValidationEvidence, stableStringify, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 
@@ -32,10 +32,54 @@ assert.equal(hardeningTestResource("engine/tests/test_pipeline_e2e_fixture.mjs")
 }
 assert.deepEqual(hardeningTestCommand("build/tools/tests/control_plane_writer.test.mjs", "fixture").slice(1, 3), ["--test", "fixture"], "node:test entries use their canonical runner invocation");
 assert.ok(selectPreshipTests(process.cwd(), {base: "HEAD", head: "HEAD"}).includes("engine/tests/pool_first_w103_offline.test.mjs"), "the W103 offline publication fixture is part of every preship suite");
+const allHardeningTests = new Set(planHardeningSuite(process.cwd(), "all"));
+assert.ok(planHardeningSuite(process.cwd(), "critical").every(test => allHardeningTests.has(test)),
+  "preship all-suite coverage includes every protected critical test before release reuse");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "affected-pool-"));
 const write = (relative, body) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, body); };
 try {
+  // Preship and engine:release are separate processes. Ship-parent identity is lifecycle metadata,
+  // so a same-tree cache hit must survive that environment difference; a changed candidate must not.
+  {
+    const releaseReuseRoot = path.join(root, "preship-release-reuse");
+    const reuseTest = "build/tools/test_preship_release_reuse.mjs";
+    const treeA = "a".repeat(64), treeB = "b".repeat(64);
+    write(path.relative(root, path.join(releaseReuseRoot, "build/config/affected_tests.json")), JSON.stringify({schemaVersion: 1,
+      mappings: [{path: "build/tools/producer.mjs", tests: [reuseTest]}]}));
+    write(path.relative(root, path.join(releaseReuseRoot, "build/tools/producer.mjs")), "export const value = 1;\n");
+    write(path.relative(root, path.join(releaseReuseRoot, reuseTest)), [
+      'import fs from "node:fs";',
+      'fs.mkdirSync("build/runtime", {recursive: true});',
+      'fs.appendFileSync("build/runtime/executions.log", "run\\n");',
+    ].join("\n") + "\n");
+    const previousCandidate = process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
+    const previousShipParent = process.env.TQP_SHIP_PARENT_PID;
+    try {
+      delete process.env.TQP_SHIP_PARENT_PID;
+      process.env.TEST_PLAN_CANDIDATE_TREE_HASH = treeA;
+      const preship = runAffectedTests(releaseReuseRoot, [reuseTest], {status: () => "", stdio: "pipe"});
+      assert.equal(preship[0].status, "passed", "preship computes and stores the candidate-bound result");
+      assert.equal(fs.readFileSync(path.join(releaseReuseRoot, "build/runtime/executions.log"), "utf8").trim().split(/\r?\n/).length, 1);
+      process.env.TQP_SHIP_PARENT_PID = "9123";
+      assert.equal(canonicalTestEnvironment().TQP_SHIP_PARENT_PID, undefined, "ship parent PID does not alter test identity");
+      const release = runAffectedTests(releaseReuseRoot, [reuseTest], {status: () => "", stdio: "pipe"});
+      assert.equal(release[0].reused, "same-candidate", "engine:release reuses the preship pass on the same tree");
+      assert.equal(fs.readFileSync(path.join(releaseReuseRoot, "build/runtime/executions.log"), "utf8").trim().split(/\r?\n/).length, 1,
+        "the same-tree release does not execute the test again");
+      process.env.TEST_PLAN_CANDIDATE_TREE_HASH = treeB;
+      const changed = runAffectedTests(releaseReuseRoot, [reuseTest], {status: () => "", stdio: "pipe"});
+      assert.equal(changed[0].reused, undefined, "a changed tree cannot reuse the preship result");
+      assert.equal(fs.readFileSync(path.join(releaseReuseRoot, "build/runtime/executions.log"), "utf8").trim().split(/\r?\n/).length, 2,
+        "the changed-tree test executes again");
+    } finally {
+      if (previousCandidate === undefined) delete process.env.TEST_PLAN_CANDIDATE_TREE_HASH;
+      else process.env.TEST_PLAN_CANDIDATE_TREE_HASH = previousCandidate;
+      if (previousShipParent === undefined) delete process.env.TQP_SHIP_PARENT_PID;
+      else process.env.TQP_SHIP_PARENT_PID = previousShipParent;
+    }
+  }
+
   const identityTest = "build/tools/test_identity.mjs", baselineTree = "1".repeat(64), candidateTree = "2".repeat(64), sourceCommit = "a".repeat(40);
   write("build/config/affected_tests.json", JSON.stringify({schemaVersion: 1, mappings: []}));
   write("build/tools/dependency.mjs", "export const value = 1;\n");
@@ -46,6 +90,12 @@ try {
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, "build/runtime/canonical_test_results.json"), "utf8")).records.some(row => "fileHashes" in row), false, "cache records stay compact: inputClosureSha256 binds the per-file hashes");
   assert.ok(getCanonicalTestCache(root, identityTest, {candidateTreeHash: baselineTree}), "a compact record is still reusable");
   const cacheEvidence = canonicalTestEvidence(root, [identityTest], {candidateTreeHash: baselineTree});
+  const canonicalEvidenceBeforeUnrelatedCacheEntry = structuredClone(cacheEvidence);
+  write("build/tools/test_unrelated_evidence.mjs", "console.log('unrelated');\n");
+  recordCanonicalTestResult(root, "build/tools/test_unrelated_evidence.mjs", {candidateTreeHash: baselineTree, sourceCommit,
+    status: "passed", outputSha256: "f".repeat(64), sourceIsolation: true});
+  assert.deepEqual(canonicalTestEvidence(root, [identityTest], {candidateTreeHash: baselineTree}), canonicalEvidenceBeforeUnrelatedCacheEntry,
+    "indexed canonical-plan lookup preserves the same proof when unrelated cache rows are present");
   const testPlanBody = {schemaVersion: 1, candidateEngineTreeHash: baselineTree, stressRequired: false,
     suites: {targeted: [identityTest], critical: [identityTest], all: [identityTest], stress: []},
     inputs: cacheEvidence.inputs, results: cacheEvidence.results};

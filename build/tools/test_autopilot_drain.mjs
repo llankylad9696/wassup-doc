@@ -37,8 +37,8 @@ try {
   runEngineOnly(process.cwd(), "test_autopilot_drain.mjs preship suite assertions", () => {
     const preship = fs.readFileSync(path.resolve("plan/tools/preship_check.sh"), "utf8");
     assert.match(preship, /verify_project_hardening\.mjs --all \|\| exit \$\?/, "preship fails when its all-suite validation fails");
-    assert.match(preship, /verify_project_hardening\.mjs --critical \|\| exit \$\?/, "preship runs the protected critical suite and propagates failure");
-    assert.match(preship, /if \[ "\$stress_required" = yes \]; then[\s\S]*verify_project_hardening\.mjs --stress \|\| exit \$\?[\s\S]*fi/, "preship runs stress validation only when release policy requires it");
+    assert.doesNotMatch(preship, /verify_project_hardening\.mjs --critical/, "preship relies on all-suite coverage for critical tests");
+    assert.doesNotMatch(preship, /verify_project_hardening\.mjs --stress/, "the multi-round stress gate runs once in engine:release");
   });
 
   const supervisorRoot = path.join(root, "supervisor");
