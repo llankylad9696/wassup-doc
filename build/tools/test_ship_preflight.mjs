@@ -40,7 +40,7 @@ try {
   fs.rmSync(path.join(channelRoot, "build/runtime/broken.json"));
 
   // Episode media can carry provider bytes under a .json name; only adopt-read state is parsed.
-  write("build/runtime/episode-media/EP001/review/a/source-1.json", "\xff\xd8\xff\xe0JFIF");
+  write(`build/runtime/episode-media/${fixtureEpisode}/review/a/source-1.json`, "\xff\xd8\xff\xe0JFIF");
   assert.equal(runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}).status, "ready");
   fs.rmSync(path.join(channelRoot, "build/runtime/episode-media"), {recursive: true, force: true});
 
