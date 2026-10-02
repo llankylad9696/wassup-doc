@@ -82,9 +82,11 @@ assert.equal(normalizeArchivalRights("loc", "No known restrictions").usable, tru
 assert.equal(normalizeArchivalRights("internet-archive", "NOT_IN_COPYRIGHT").normalizedClass, "public-domain");
 assert.equal(normalizeArchivalRights("internet-archive", "UNDER COPYRIGHT").usable, false);
 assert.equal(normalizeArchivalRights("internet-archive", "UNDER_COPYRIGHT").usable, false);
-assert.equal(normalizeArchivalRights("noaa-photo", "", {agencyPublicDomain: true}).normalizedClass, "public-domain");
-assert.throws(() => normalizeArchivalCandidate("loc", "earthquake", {providerId: "missing-rights", downloadUrl: "https://example.test/a.jpg", recordUrl: "https://example.test/r"}), error => error.code === "rights-not-usable");
-assert.throws(() => normalizeArchivalCandidate("loc", "earthquake", {providerId: "bad", downloadUrl: "https://example.test/a.jpg", recordUrl: "https://example.test/r", rawRights: "All rights reserved"}), error => error.code === "rights-not-usable");
+assert.equal(normalizeArchivalRights("noaa-photo", "", {agencyPublicDomain: true}).normalizedClass, "review-required", "agency identity cannot supply missing rights evidence");
+const missingRightsCandidate = normalizeArchivalCandidate("loc", "earthquake", {providerId: "missing-rights", downloadUrl: "https://example.test/a.jpg", recordUrl: "https://example.test/r"});
+assert.equal(missingRightsCandidate.license, null, "missing rights remain unknown for CandidateV2 normalization");
+const restrictedCandidate = normalizeArchivalCandidate("loc", "earthquake", {providerId: "bad", downloadUrl: "https://example.test/a.jpg", recordUrl: "https://example.test/r", rawRights: "All rights reserved"});
+assert.equal(restrictedCandidate.license, "review-required", "explicit restrictions are retained for typed invalid-rights normalization");
 
 const env = {NARA_API_KEY: "fixture-nara-key", DPLA_API_KEY: "fixture-dpla-key"};
 const calls = [];
@@ -108,7 +110,7 @@ const mockRequest = async (url) => {
 const nara = await searchNara("Hoover Dam construction", {limit: 1, env, requestJson: mockRequest});
 assert.equal(nara.candidates.length, 1, "NARA limit bounds normalized candidates");
 assert.equal(nara.candidates[0].license, "public-domain");
-assert.equal(nara.candidates[0].mime, "image/jpeg");
+assert.equal(nara.candidates[0].mime, null, "MIME is not inferred from a filename extension");
 assert.equal(nara.candidates[0].sourcePageUrl, nara.candidates[0].recordUrl);
 assert.equal(nara.candidates[0].rightsStatement, nara.candidates[0].rawRights);
 assert.equal(nara.totalAvailable, 2);

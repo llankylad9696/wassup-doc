@@ -115,23 +115,6 @@ function reject(diagnostics, reason, providerId = "") {
   if (Array.isArray(diagnostics.rejections) && diagnostics.rejections.length < 100) diagnostics.rejections.push({providerId: providerId || null, reason});
 }
 
-function mimeFor(url, mediaType, explicit = "") {
-  if (explicit) return String(explicit);
-  const value = String(url || "").toLowerCase();
-  if (/\.pdf(?:[?#]|$)/.test(value)) return "application/pdf";
-  if (/\.(?:mp4|m4v)(?:[?#]|$)/.test(value)) return "video/mp4";
-  if (/\.mov(?:[?#]|$)/.test(value)) return "video/quicktime";
-  if (/\.webm(?:[?#]|$)/.test(value)) return "video/webm";
-  if (/\.mp3(?:[?#]|$)/.test(value)) return "audio/mpeg";
-  if (/\.wav(?:[?#]|$)/.test(value)) return "audio/wav";
-  if (/\.png(?:[?#]|$)/.test(value)) return "image/png";
-  if (/\.gif(?:[?#]|$)/.test(value)) return "image/gif";
-  if (/\.webp(?:[?#]|$)/.test(value)) return "image/webp";
-  if (/\.tiff?(?:[?#]|$)/.test(value)) return "image/tiff";
-  if (/\.(?:jpe?g)(?:[?#]|$)/.test(value)) return "image/jpeg";
-  return mediaType === "video" ? "video/*" : mediaType === "audio" ? "audio/*" : mediaType === "document" ? "application/octet-stream" : "image/*";
-}
-
 export function findMediaUrl(value, mediaType = "image") {
   const typed = [];
   const visit = (node, inheritedDescriptor = "", fieldName = "") => {
@@ -301,7 +284,8 @@ export function normalizeArchivalRights(provider, rawValue, {agencyPublicDomain 
   else if (!restricted && /(?:creativecommons\.org\/licenses\/by(?:\/|\b)|cc[- /]?by\b|creative commons attribution)/i.test(value)) license = "cc-by";
   else if (!restricted && (/rightsstatements\.org\/vocab\/(?:noc|noc-|no known copyright)/i.test(value)
     || /no known copyright|not[_ -]?in[_ -]?copyright|public[ -]?domain|publicdomain|pd-usgov|\bunrestricted\b|u\.?s\.? government work|government work/i.test(value))) license = "public-domain";
-  else if (!restricted && agencyPublicDomain) license = "public-domain";
+  // The provider/agency identity alone is not rights evidence. Only a current record statement
+  // may supply a normalized license classification.
   const usable = license !== "review-required";
   return {
     rawRights,
@@ -312,10 +296,6 @@ export function normalizeArchivalRights(provider, rawValue, {agencyPublicDomain 
     reason: usable ? "explicit-rights-evidence" : rawRights ? "rights-unknown-or-restricted" : "rights-missing",
     provider,
   };
-}
-
-function throwRights(provider, recordId, rights) {
-  throw new ProviderAdapterError(provider, "rights-not-usable", `record ${recordId} has no explicit usable rights evidence`, {recordId, rightsClass: rights.normalizedClass, rawRights: rights.rawRights});
 }
 
 function providerResult(candidates, {totalAvailable = candidates.length, next = null, responseShape = "unknown", diagnostics = null, facets = null, textSearch = null} = {}) {
@@ -333,52 +313,53 @@ function relevance(query, values) {
 
 export function normalizeArchivalCandidate(provider, query, data) {
   const providerId = String(data.providerId ?? data.providerAssetId ?? "").trim();
-  const downloadUrl = absoluteUrl(data.downloadUrl || data.mediaUrl || data.sourceUrl);
-  const previewUrl = absoluteUrl(data.previewUrl) || downloadUrl;
-  const recordUrl = absoluteUrl(data.recordUrl);
-  if (!providerId || !downloadUrl || !recordUrl) throw new ProviderAdapterError(provider, "candidate-malformed", "candidate needs provider id, media URL, and source page URL", {providerId});
+  const downloadUrl = data.downloadUrl ?? data.mediaUrl ?? null;
+  const previewUrl = data.previewUrl ?? null;
+  const recordUrl = data.recordUrl ?? null;
+  if (!providerId) throw new ProviderAdapterError(provider, "candidate-malformed", "candidate needs a provider item id", {providerId});
   const rights = data.rights && typeof data.rights === "object" ? data.rights : normalizeArchivalRights(provider, data.rawRights, {agencyPublicDomain: data.agencyPublicDomain === true});
-  if (!rights.usable) throwRights(provider, providerId, rights);
   const title = text(data.title) || "Untitled";
   const rel = relevance(query, [title, data.description, recordUrl]);
+  const mimeType = data.mimeType ?? data.mime ?? null;
+  const license = rights.license === "review-required" && !rights.rawRights ? null : rights.license;
   return {
     id: `${provider}:${providerId}`,
     provider,
     providerId,
     providerAssetId: providerId,
-    sourceUrl: downloadUrl,
+    sourceUrl: recordUrl,
     query,
     title,
     description: text(data.description),
-    mediaType: data.mediaType || "image",
-    mime: mimeFor(downloadUrl, data.mediaType || "image", data.mime || data.mimeType),
-    mimeType: data.mimeType || data.mime || null,
+    mediaType: data.mediaType ?? null,
+    mime: mimeType,
+    mimeType,
     directUrl: downloadUrl,
     rightsEvidence: typeof data.rawRightsVerbatim === "string" ? data.rawRightsVerbatim : rights.rawRights,
-    format: data.format || null,
-    sizeBytes: Number(data.sizeBytes || 0) || null,
+    format: data.format ?? null,
+    sizeBytes: data.sizeBytes ?? null,
     previewUrl,
-    thumbnailUrl: absoluteUrl(data.thumbnailUrl),
-    fullResolutionUrl: data.fullResolutionUrl ? absoluteUrl(data.fullResolutionUrl) : data.fullResolutionRequired ? null : downloadUrl,
+    thumbnailUrl: data.thumbnailUrl ?? null,
+    fullResolutionUrl: data.fullResolutionUrl ?? null,
     fullResolutionRequired: data.fullResolutionRequired === true,
     mediaResolutionSource: text(data.mediaResolutionSource),
     resolutionStatus: text(data.resolutionStatus) || (data.fullResolutionRequired ? "pending" : "resolved"),
     fullResolutionResolved: data.fullResolutionResolved === true,
-    resolutionWidth: Number(data.resolutionWidth || 0) || null,
-    resolutionHeight: Number(data.resolutionHeight || 0) || null,
+    resolutionWidth: data.resolutionWidth ?? null,
+    resolutionHeight: data.resolutionHeight ?? null,
     previewOnly: data.previewOnly === true,
     reviewable: data.reviewable !== false,
     finalMediaEligible: data.finalMediaEligible !== false,
     downloadUrl,
     recordUrl,
     sourcePageUrl: recordUrl,
-    creator: text(data.creator) || "Unknown",
+    creator: text(data.creator),
     date: text(data.date),
-    width: Number(data.width || 0) || null,
-    height: Number(data.height || 0) || null,
-    duration: Number(data.duration || 0) || null,
+    width: data.width ?? null,
+    height: data.height ?? null,
+    duration: data.duration ?? null,
     technicalEvidence: {
-      mimeType: data.mimeType ?? data.mime ?? null,
+      mimeType,
       bytes: data.bytes ?? data.sizeBytes ?? null,
       width: data.width ?? null,
       height: data.height ?? null,
@@ -390,11 +371,11 @@ export function normalizeArchivalCandidate(provider, query, data) {
     },
     rawRights: typeof data.rawRightsVerbatim === "string" ? data.rawRightsVerbatim : rights.rawRights,
     rightsStatement: typeof data.rawRightsVerbatim === "string" ? data.rawRightsVerbatim : rights.rawRights,
-    license: rights.license,
+    license,
     rightsStatus: rights.rightsStatus,
     attribution: text(data.attribution),
     originatingAgency: text(data.originatingAgency),
-    commonsFilePageUrl: absoluteUrl(data.commonsFilePageUrl),
+    commonsFilePageUrl: data.commonsFilePageUrl ?? null,
     licenseTemplate: text(data.licenseTemplate),
     rights,
     ...(data.providerMetadata ? {providerMetadata: boundedProviderMetadata(data.providerMetadata)} : {}),

@@ -2,6 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tqp.invalid/schemas/CandidateV2.schema.json",
   "title": "CandidateV2",
+  "description": "Normalized provider candidate. A field value is meaningful only when its matching field state is VALUE; absent, unknown, inapplicable, and invalid values are represented with null and their exact state.",
+  "$defs": {
+    "fieldState": {
+      "type": "string",
+      "description": "ABSENT means no declared source value was present; UNKNOWN means a source field exists but does not establish a value; NOT_APPLICABLE means the candidate media type excludes the field; INVALID means a supplied value failed validation; VALUE means a validated source value.",
+      "enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]
+    }
+  },
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -63,21 +71,21 @@
       "additionalProperties": false,
       "required": ["mediaType", "sourceUrl", "directUrl", "thumbnailUrl", "rights", "mimeType", "codec", "bytes", "width", "height", "durationMs", "frameRate", "colorSpace", "audioChannels", "contentHash"],
       "properties": {
-        "mediaType": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "sourceUrl": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "directUrl": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "thumbnailUrl": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "rights": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "mimeType": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "codec": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "bytes": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "width": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "height": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "durationMs": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "frameRate": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "colorSpace": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "audioChannels": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]},
-        "contentHash": {"enum": ["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]}
+        "mediaType": {"$ref": "#/$defs/fieldState"},
+        "sourceUrl": {"$ref": "#/$defs/fieldState"},
+        "directUrl": {"$ref": "#/$defs/fieldState"},
+        "thumbnailUrl": {"$ref": "#/$defs/fieldState"},
+        "rights": {"$ref": "#/$defs/fieldState"},
+        "mimeType": {"$ref": "#/$defs/fieldState"},
+        "codec": {"$ref": "#/$defs/fieldState"},
+        "bytes": {"$ref": "#/$defs/fieldState"},
+        "width": {"$ref": "#/$defs/fieldState"},
+        "height": {"$ref": "#/$defs/fieldState"},
+        "durationMs": {"$ref": "#/$defs/fieldState"},
+        "frameRate": {"$ref": "#/$defs/fieldState"},
+        "colorSpace": {"$ref": "#/$defs/fieldState"},
+        "audioChannels": {"$ref": "#/$defs/fieldState"},
+        "contentHash": {"$ref": "#/$defs/fieldState"}
       }
     },
     "provenance": {

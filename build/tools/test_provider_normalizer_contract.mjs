@@ -68,9 +68,15 @@ assert.throws(() => normalizeProviderRecord({providerId: contract.providerId, ra
   return true;
 });
 
-assert.throws(() => normalizeProviderRecord({providerId: contract.providerId, raw: record({directUrl: "javascript:alert(1)", downloadUrl: "javascript:alert(1)"}), contract}), error => error.code === "PROVIDER_SHAPE_ERROR");
-assert.throws(() => normalizeProviderRecord({providerId: contract.providerId, raw: record({technicalEvidence: {...record().technicalEvidence, mimeType: "video"}}), contract}), error => error.code === "PROVIDER_SHAPE_ERROR");
-assert.throws(() => normalizeProviderRecord({providerId: contract.providerId, raw: record({technicalEvidence: {...record().technicalEvidence, width: "wide"}}), contract}), error => error.code === "PROVIDER_SHAPE_ERROR");
+const malformedUrl = normalizeProviderRecord({providerId: contract.providerId, raw: record({directUrl: "javascript:alert(1)", downloadUrl: "javascript:alert(1)"}), contract});
+assert.equal(malformedUrl.directUrl, null);
+assert.equal(malformedUrl.fieldStates.directUrl, "INVALID");
+const malformedMime = normalizeProviderRecord({providerId: contract.providerId, raw: record({technicalEvidence: {...record().technicalEvidence, mimeType: "video"}}), contract});
+assert.equal(malformedMime.technical.mimeType, null);
+assert.equal(malformedMime.fieldStates.mimeType, "INVALID");
+const malformedWidth = normalizeProviderRecord({providerId: contract.providerId, raw: record({technicalEvidence: {...record().technicalEvidence, width: "wide"}}), contract});
+assert.equal(malformedWidth.technical.width, null);
+assert.equal(malformedWidth.fieldStates.width, "INVALID");
 
 const unknownRights = normalizeProviderRecord({
   providerId: contract.providerId,

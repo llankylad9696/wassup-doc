@@ -19,7 +19,8 @@ import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
 import {compactProviderQuery} from "./sourcing_query_planner.mjs";
 import {channelSearchCacheIdentity, readChannelSearchCache, writeChannelSearchCache} from "./channel_search_cache.mjs";
 import {ContractError, buildQueryVariant, contractHash, loadProviderContract, validateProviderContract, validateQueryVariant} from "./provider_contracts.mjs";
-import {normalizeProviderRecord, ProviderShapeError} from "./provider_normalizer.mjs";
+import {normalizeCandidateV2, CandidateNormalizationError, quarantineCandidate} from "./candidate_normalizer.mjs";
+import {ProviderShapeError} from "./provider_normalizer.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -37,6 +38,10 @@ const PROVIDER_CACHE_VERSION = 6;
 const providerSourceFingerprint = (() => {
   try { return crypto.createHash("sha256").update(fs.readFileSync(new URL("./provider_clients.mjs", import.meta.url))).digest("hex"); }
   catch { return "adapter-source-unavailable"; }
+})();
+const candidateNormalizerFingerprint = (() => {
+  try { return crypto.createHash("sha256").update(fs.readFileSync(new URL("./candidate_normalizer.mjs", import.meta.url))).digest("hex"); }
+  catch { return "candidate-normalizer-source-unavailable"; }
 })();
 const providerConfigFingerprints = new Map();
 function canonicalize(value) {
@@ -1402,21 +1407,43 @@ function normalizeProviderResult(providerId, result, contract, queryVariant, que
   if (cursor !== null && typeof cursor !== "string" && !Number.isSafeInteger(cursor)) throw new ProviderShapeError(providerId, "provider response has an invalid pagination cursor");
   if (cursor !== null && contract.pagination.style === "none") throw new ProviderShapeError(providerId, "provider returned a cursor without a declared pagination contract");
   const accepted = [];
-  const quarantined = [];
+  const quarantined = Array.isArray(result.quarantinedCandidates)
+    ? result.quarantinedCandidates.filter(entry => entry && typeof entry === "object").map(entry => ({
+      ...(typeof entry.candidateId === "string" ? {candidateId: entry.candidateId} : {}),
+      ...(typeof entry.providerId === "string" ? {providerId: entry.providerId} : {}),
+      ...(typeof entry.code === "string" ? {code: entry.code} : {}),
+      ...(typeof entry.message === "string" ? {message: entry.message} : {}),
+      ...(entry.quarantine && typeof entry.quarantine === "object" ? {quarantine: entry.quarantine} : {}),
+    }))
+    : [];
+  const candidateIds = new Set();
   for (const source of sourceCandidates) {
     const raw = source && typeof source === "object" ? {...source} : source;
     if (raw && typeof raw === "object") delete raw.candidateV2;
     try {
-      const candidateV2 = normalizeProviderRecord({
+      const candidateV2 = normalizeCandidateV2({
         providerId,
         raw,
         contract,
         requestContext: {query, queryVariant, queryVariantId: queryVariant.variantId, mediaType: options.mediaType},
       });
+      if (candidateIds.has(candidateV2.candidateId)) {
+        const quarantine = quarantineCandidate({raw, reason: "duplicate-candidate-identity", providerId});
+        quarantined.push({candidateId: candidateV2.candidateId, providerId, code: "PROVIDER_SHAPE_ERROR", message: "provider page repeats a candidate identity", quarantine});
+        continue;
+      }
+      candidateIds.add(candidateV2.candidateId);
       accepted.push({...source, candidateV2});
     } catch (error) {
-      if (!(error instanceof ProviderShapeError)) throw error;
-      quarantined.push({candidateId: typeof source?.id === "string" ? source.id : null, code: error.code, message: error.message});
+      if (!(error instanceof CandidateNormalizationError) && !(error instanceof ProviderShapeError)) throw error;
+      const quarantine = error.details?.quarantine || quarantineCandidate({raw, reason: error.code || "provider-shape-error", providerId});
+      quarantined.push({
+        ...(typeof source?.id === "string" ? {candidateId: source.id} : {}),
+        providerId,
+        code: error.code,
+        message: error.message,
+        quarantine,
+      });
     }
   }
   if (sourceCandidates.length && !accepted.length) {
@@ -1495,5 +1522,5 @@ export function providerAdapterFingerprint(providerId) {
       : [];
   const archiveSource = archival ? archivalAdapterFingerprintSource(providerId) : "";
   const implementation = [client.toString(), ...(archival && archival !== client ? [archival.toString()] : []), archiveSource, ...shared].join("\n");
-  return crypto.createHash("sha256").update(`${providerId}\0${implementation}`).digest("hex");
+  return crypto.createHash("sha256").update(`${providerId}\0${implementation}\0${candidateNormalizerFingerprint}`).digest("hex");
 }
