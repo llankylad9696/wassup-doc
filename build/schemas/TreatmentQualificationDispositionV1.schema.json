@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TreatmentQualificationDispositionV1",
+  "title": "TreatmentQualificationDispositionV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "treatmentId", "family", "registryHash", "engineCommit", "rendererPath", "rendererHash", "fixtureId", "fixtureHash", "toolHashes", "knownLimitations", "verdict", "reason"],
+  "properties": {
+    "schemaVersion": { "const": "TreatmentQualificationDispositionV1" },
+    "treatmentId": { "type": "string", "minLength": 1 },
+    "family": { "type": "string", "minLength": 1 },
+    "registryHash": { "$ref": "#/$defs/hash" },
+    "engineCommit": { "$ref": "#/$defs/commit" },
+    "rendererPath": { "type": "string", "pattern": "^build/[^\\s]+\\.mjs$" },
+    "rendererHash": { "$ref": "#/$defs/hash" },
+    "fixtureId": { "type": "string", "minLength": 1 },
+    "fixtureHash": { "$ref": "#/$defs/hash" },
+    "toolHashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["renderFixture", "capabilityRegistry"],
+      "properties": {
+        "renderFixture": { "$ref": "#/$defs/hash" },
+        "capabilityRegistry": { "$ref": "#/$defs/hash" }
+      }
+    },
+    "knownLimitations": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "verdict": { "enum": ["PASS", "FAIL", "BLOCKED", "DEPRECATED"] },
+    "reason": { "type": "string", "minLength": 1 }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "commit": { "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$" }
+  }
+}

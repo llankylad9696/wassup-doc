@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "TreatmentQualificationDispositionV1",
+  "treatmentId": "yt-circle-pointer",
+  "family": "annotation",
+  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
+  "rendererPath": "build/treatments/catalog_adopted.mjs",
+  "rendererHash": "5d474b5551197590a70b3d8583c68e6dd1bc703f1975765bbb17440f1e14bf5b",
+  "fixtureId": "w283-yt-circle-pointer-representative-v1",
+  "fixtureHash": "2441c1a0f7891cb832057d296ae70cc1e78f189c34acf151b2695330601d664b",
+  "toolHashes": {
+    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
+    "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+  },
+  "knownLimitations": [
+    "GPU fixture render and independent post-render visual review are pending director integration."
+  ],
+  "verdict": "BLOCKED",
+  "reason": "GPU fixture render and independent post-render visual review remain pending director integration; no TreatmentQualificationV1 PASS is recorded."
+}

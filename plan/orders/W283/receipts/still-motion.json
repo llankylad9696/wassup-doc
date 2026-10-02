@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "TreatmentQualificationDispositionV1",
+  "treatmentId": "still-motion",
+  "family": "still-motion-v1",
+  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
+  "rendererPath": "build/treatments/still-motion.mjs",
+  "rendererHash": "1c5ed2d26c14466eee8f67cb58ba395b04e597f648cedabf7203a1e04041841b",
+  "fixtureId": "w283-still-motion-representative-v1",
+  "fixtureHash": "8046f196ad3571f9182ef5c7e2c6e5b50aae7a99e8597010ca3021b14ae7e808",
+  "toolHashes": {
+    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
+    "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+  },
+  "knownLimitations": [
+    "GPU fixture render and independent post-render visual review are pending director integration."
+  ],
+  "verdict": "BLOCKED",
+  "reason": "GPU fixture render and independent post-render visual review remain pending director integration; no TreatmentQualificationV1 PASS is recorded."
+}

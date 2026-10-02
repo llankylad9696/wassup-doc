@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "TreatmentQualificationDispositionV1",
+  "treatmentId": "diagram",
+  "family": "diagram-v1",
+  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
+  "rendererPath": "build/treatments/diagram.mjs",
+  "rendererHash": "19b5bac576223555ef2fa6f6467994e537bbe4fe9f840c5837a9d03a19a7ec67",
+  "fixtureId": "w283-diagram-representative-v1",
+  "fixtureHash": "fd5b56e579934a01efc1cd701e237288b429b1326ad4719d63667a3c641fdde1",
+  "toolHashes": {
+    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
+    "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+  },
+  "knownLimitations": [
+    "GPU fixture render and independent post-render visual review are pending director integration."
+  ],
+  "verdict": "BLOCKED",
+  "reason": "GPU fixture render and independent post-render visual review remain pending director integration; no TreatmentQualificationV1 PASS is recorded."
+}

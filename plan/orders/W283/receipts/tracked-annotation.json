@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "TreatmentQualificationDispositionV1",
+  "treatmentId": "tracked-annotation",
+  "family": "tracked-annotation-v1",
+  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
+  "rendererPath": "build/treatments/tracked-annotation.mjs",
+  "rendererHash": "ecfaa73a5de82dcff7308d2434dfee44736446e306e58a2191d5467eb45cbf14",
+  "fixtureId": "w283-tracked-annotation-representative-v1",
+  "fixtureHash": "70928a175d7cbae4bf3c0d2fd70ae921d58288a43013dabc78a5465655bdbdd8",
+  "toolHashes": {
+    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
+    "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+  },
+  "knownLimitations": [
+    "GPU fixture render and independent post-render visual review are pending director integration."
+  ],
+  "verdict": "BLOCKED",
+  "reason": "GPU fixture render and independent post-render visual review remain pending director integration; no TreatmentQualificationV1 PASS is recorded."
+}

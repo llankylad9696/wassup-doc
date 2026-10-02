@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "TreatmentQualificationDispositionV1",
+  "treatmentId": "chart",
+  "family": "chart-v1",
+  "registryHash": "4932a1f515ce8000fa45f931a396a4dc8be020628a9f1d1bfcb661e06128a0fc",
+  "engineCommit": "932e29704f80c3c11327815b3b199b4cbfd49353",
+  "rendererPath": "build/treatments/chart.mjs",
+  "rendererHash": "1c06e2f835923571a60aee1203846fd66ced430988739f9c7ff78870f1a46e26",
+  "fixtureId": "w283-chart-representative-v1",
+  "fixtureHash": "8c6f2932b09d9968917644dbda6a6ab57597978912c7909c5509cf9f1f0c88dd",
+  "toolHashes": {
+    "renderFixture": "b330dd6cf30fa502af4d22f6ddaf88fd813981112e61b06e93a70da79b36425b",
+    "capabilityRegistry": "bc4a3651ae232afdc53c2b7a1cec7b036f13a90d5681935b1a1d85bc4fd9ff6b"
+  },
+  "knownLimitations": [
+    "GPU fixture render and independent post-render visual review are pending director integration."
+  ],
+  "verdict": "BLOCKED",
+  "reason": "GPU fixture render and independent post-render visual review remain pending director integration; no TreatmentQualificationV1 PASS is recorded."
+}

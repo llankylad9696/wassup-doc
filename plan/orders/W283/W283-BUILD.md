@@ -40,3 +40,28 @@ Title: Qualify remaining 62-treatment inventory and publish coverage receipt
 - Suites that spawn child processes fail with spawn EPERM in the lane sandbox: list them under integration-time suites; the director runs them.
 - Lanes have no provider keys: build live-probe tools that the director runs at integration (print key labels only, never values).
 - Keep changes scoped to this order; other lanes run in parallel on the same base.
+# W283 build report
+
+## Result
+
+Created a deterministic qualification index with one receipt for each of the registry's sixty-two treatment IDs. Each receipt binds the registry definition, engine commit, renderer bytes, qualification-tool bytes, and a representative fixture manifest hash. All entries are `BLOCKED` because the required GPU fixture render and independent post-render visual review are director integration evidence. No treatment is claimed as qualified from `enabledByDefault`.
+
+Registry enablement and approved channel profiles were left unchanged. Existing renderer modules were not modified.
+
+## Changed paths
+
+- `build/schemas/TreatmentQualificationIndexV1.schema.json`
+- `build/schemas/TreatmentQualificationDispositionV1.schema.json`
+- `build/tools/test_all_treatment_qualification.mjs`
+- `plan/orders/W283/qualification_index.json`
+- `plan/orders/W283/receipts/` (sixty-two per-treatment receipts)
+- `plan/orders/W283/W283-BUILD.md`
+
+## Validation
+
+- `node build/tools/test_all_treatment_qualification.mjs` — passed; all sixty-two IDs covered, hashes current, no duplicates.
+- Parsed the two schemas and index as JSON — passed.
+- Engine commit bound by receipts: `932e29704f80c3c11327815b3b199b4cbfd49353`.
+- Full GPU qualification matrix and Gemini contact-sheet review remain for director integration. Until those complete, all receipts remain blocked.
+
+W283-READY-TO-SHIP: no
