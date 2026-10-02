@@ -1,0 +1,207 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import {fileURLToPath} from "node:url";
+import {validate as validateJsonSchema} from "./schema_check.mjs";
+import {validateCandidateV2, isCandidateV2Publishable} from "./candidate_normalizer.mjs";
+import {validateCandidateCheck} from "./candidate_checks.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SCHEMAS = path.resolve(HERE, "../../schemas");
+const SUMMARY_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "InventorySummaryV1.schema.json"), "utf8"));
+const MATRIX_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "CoverageMatrixV1.schema.json"), "utf8"));
+const GATE_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "InventoryGateV1.schema.json"), "utf8"));
+const HASH = /^[a-f0-9]{64}$/;
+const USABLE_CHECKS = new Set(["rights", "technical", "relevance", "capability", "gemini", "adjudication"]);
+
+function canonical(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (value && typeof value === "object") return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+  return JSON.stringify(value);
+}
+function hash(value) { return crypto.createHash("sha256").update(canonical(value)).digest("hex"); }
+function object(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
+function id(value) { return typeof value === "string" && value.trim() ? value.trim() : null; }
+function sorted(values) { return [...new Set(values)].sort(); }
+function schemaErrors(value, schema) { return validateJsonSchema(value, schema); }
+
+function opportunityKind(opportunity) {
+  return String(opportunity?.kind ?? opportunity?.type ?? opportunity?.layer ?? "").toLowerCase();
+}
+function isSignature(opportunity) {
+  return opportunity?.signature === true || Boolean(id(opportunity?.signatureRuleId)) ||
+    (String(opportunity?.requiredness ?? "").toUpperCase() === "MANDATORY" && Boolean(id(opportunity?.ruleId)));
+}
+function isOverlay(opportunity) {
+  const kind = opportunityKind(opportunity);
+  return opportunity?.overlay === true || kind === "overlay" || kind.startsWith("overlay-");
+}
+function isData(opportunity) {
+  return opportunityKind(opportunity) === "data" || (Array.isArray(opportunity?.dataRefs) && opportunity.dataRefs.length > 0);
+}
+function isRequired(opportunity) { return ["MANDATORY", "REQUIRED"].includes(String(opportunity?.requiredness ?? "").toUpperCase()); }
+
+function checkIndex(checks) {
+  const indexed = new Map();
+  for (const check of checks) {
+    if (!object(check) || validateCandidateCheck(check).length) throw new TypeError("checks must contain only valid CandidateCheckV1 records");
+    const key = String(check.candidateId) + "\0" + String(check.requirementId);
+    const rows = new Map(check.checks.map(row => [row.type, row.status]));
+    if (indexed.has(key)) indexed.set(key, null);
+    else indexed.set(key, check.decision === "ELIGIBLE_FOR_EDITORIAL_REVIEW" &&
+      [...USABLE_CHECKS].every(type => rows.get(type) === "PASS") ? check : null);
+  }
+  return indexed;
+}
+
+function capabilityIndex(snapshot) {
+  if (!object(snapshot) || snapshot.schemaVersion !== "CapabilitySnapshotV1" || !HASH.test(String(snapshot.registryHash)) || !Array.isArray(snapshot.treatments)) return null;
+  const index = new Map();
+  for (const row of snapshot.treatments) {
+    if (!object(row) || !id(row.id) || !["enabled", "qualified", "blocked", "deprecated"].includes(row.status) || index.has(row.id) ||
+      !Array.isArray(row.qualificationRefs) || !Array.isArray(row.fallbackTreatmentIds) ||
+      !(row.requiredDataKinds === null || (Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.every(id))) ||
+      !(row.rendererDependencies === null || Array.isArray(row.rendererDependencies))) return null;
+    index.set(row.id, row);
+  }
+  return index;
+}
+
+/** Summarize current, schema-valid candidates with current positive checks only. */
+export function buildInventorySummary({candidates, checks, opportunities, capabilitySnapshot} = {}) {
+  if (!Array.isArray(candidates) || !Array.isArray(checks) || !Array.isArray(opportunities)) throw new TypeError("candidates, checks, and opportunities must be arrays");
+  if (!opportunities.length) throw new TypeError("opportunities must contain the current plan inventory requirements");
+  const opportunityIds = new Set();
+  for (const opportunity of opportunities) {
+    if (!object(opportunity) || !id(opportunity.opportunityId) || opportunityIds.has(opportunity.opportunityId)) throw new TypeError("opportunities must have unique, non-empty opportunityId values");
+    opportunityIds.add(opportunity.opportunityId);
+    if (Object.hasOwn(opportunity, "candidateTreatmentIds") &&
+      (!Array.isArray(opportunity.candidateTreatmentIds) || !opportunity.candidateTreatmentIds.every(id))) throw new TypeError("opportunity candidateTreatmentIds must be non-empty strings");
+    if (Object.hasOwn(opportunity, "dataRefs") &&
+      (!Array.isArray(opportunity.dataRefs) || !opportunity.dataRefs.every(ref => object(ref) && id(ref.kind)))) throw new TypeError("opportunity dataRefs must contain typed data kinds");
+  }
+  const capabilities = capabilityIndex(capabilitySnapshot);
+  const checkByPair = checkIndex(checks);
+  const byCandidate = new Map();
+  for (const candidate of candidates) {
+    if (validateCandidateV2(candidate).length) throw new TypeError("candidates must contain only valid CandidateV2 records");
+    if (byCandidate.has(candidate.candidateId)) throw new TypeError("candidate IDs must be unique");
+    if (candidate.providerId === "fixture-local" || !isCandidateV2Publishable(candidate)) continue;
+    byCandidate.set(candidate.candidateId, candidate);
+  }
+
+  const usable = [];
+  const usableByOpportunity = new Map();
+  for (const opportunity of opportunities) {
+    if (!object(opportunity) || !id(opportunity.opportunityId)) continue;
+    const treatments = Array.isArray(opportunity.candidateTreatmentIds) ? opportunity.candidateTreatmentIds.filter(id) : [];
+    const refs = Array.isArray(opportunity.dataRefs) ? opportunity.dataRefs : [];
+    for (const candidateId of sorted(candidates.filter(object).map(row => row.candidateId).filter(id))) {
+      const candidate = byCandidate.get(candidateId);
+      const evidence = checkByPair.get(candidateId + "\0" + opportunity.opportunityId);
+      if (!candidate || !evidence || evidence.candidateHash !== hash(candidate) || evidence.requirementHash !== hash(opportunity)) continue;
+      const capCheck = evidence.checks.find(row => row.type === "capability");
+      const checkedTreatments = capCheck?.evidenceRef?.sha256 ? treatments : [];
+      const applicableTreatments = checkedTreatments.filter(treatmentId => {
+        const row = capabilities?.get(treatmentId);
+        return row && ["enabled", "qualified"].includes(row.status) &&
+          refs.every(ref => object(ref) && id(ref.kind) && Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.includes(ref.kind));
+      });
+      const stateRows = Object.entries(candidate.fieldStates).map(([field, state]) => ({field, state})).sort((a, b) => a.field.localeCompare(b.field));
+      const entry = {
+        candidateId,
+        opportunityId: opportunity.opportunityId,
+        kind: candidate.mediaType,
+        provenance: candidate.provenance,
+        rightsState: candidate.fieldStates.rights,
+        technicalState: candidate.fieldStates.mimeType === "VALUE" && candidate.fieldStates.directUrl === "VALUE" ? "VALUE" : "UNKNOWN",
+        relevanceState: candidate.relevance.warning === true || (candidate.relevance.score === null && candidate.relevance.coverage === null) ? "UNKNOWN" : "VALUE",
+        fieldStates: stateRows,
+        durationMs: candidate.technical.durationMs,
+        treatmentOptions: sorted(applicableTreatments),
+      };
+      usable.push(entry);
+      if (!usableByOpportunity.has(opportunity.opportunityId)) usableByOpportunity.set(opportunity.opportunityId, []);
+      usableByOpportunity.get(opportunity.opportunityId).push(entry);
+    }
+  }
+
+  const coverage = (predicate, satisfy) => {
+    const rows = opportunities.filter(object).filter(predicate).map(opportunity => {
+      const entries = usableByOpportunity.get(opportunity.opportunityId) || [];
+      const covered = satisfy(opportunity, entries);
+      return {opportunityId: opportunity.opportunityId, required: isRequired(opportunity), status: covered ? "COVERED" : "GAP", candidateIds: sorted(entries.map(entry => entry.candidateId))};
+    });
+    return {covered: rows.filter(row => row.status === "COVERED").length, total: rows.length, opportunities: rows};
+  };
+  const baseCoverage = coverage(op => !isSignature(op) && !isOverlay(op) && !isData(op), (_op, rows) => rows.length > 0);
+  const signatureCoverage = coverage(isSignature, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
+  const overlayCoverage = coverage(isOverlay, (_op, rows) => rows.some(row => row.treatmentOptions.length > 0));
+  const dataCoverage = coverage(isData, (op, rows) => {
+    const wanted = new Set((op.dataRefs || []).map(ref => ref?.candidateId).filter(id));
+    return wanted.size > 0 && rows.some(row => wanted.has(row.candidateId));
+  });
+  const qualifiedTreatmentCoverage = coverage(op => (op.candidateTreatmentIds || []).length > 0,
+    (op, rows) => rows.some(row => row.treatmentOptions.some(treatmentId => capabilities?.get(treatmentId)?.status === "qualified")));
+  const terminalGap = opportunities.filter(object).filter(isRequired).flatMap(op => {
+    const entries = usableByOpportunity.get(op.opportunityId) || [];
+    const treatmentIds = Array.isArray(op.candidateTreatmentIds) ? op.candidateTreatmentIds : [];
+    const qualified = treatmentIds.filter(treatmentId => capabilities?.get(treatmentId)?.status === "qualified" &&
+      entries.some(entry => entry.treatmentOptions.includes(treatmentId)));
+    const hasData = dataCoverage.opportunities.find(row => row.opportunityId === op.opportunityId)?.status === "COVERED";
+    if (entries.length && (!treatmentIds.length || qualified.length) &&
+      (!isSignature(op) && !isOverlay(op) || qualified.length) && (!isData(op) || hasData)) return [];
+    const code = !entries.length || (isData(op) && !hasData) ? "NO_VALIDATED_INVENTORY" : !capabilities ? "CAPABILITY_SNAPSHOT_INVALID" : "NO_QUALIFIED_TREATMENT";
+    return [{opportunityId: op.opportunityId, code, requiredness: String(op.requiredness ?? "MANDATORY").toUpperCase(), candidateIds: sorted(entries.map(entry => entry.candidateId)), treatmentIds: sorted(treatmentIds.filter(id))}];
+  });
+  const summary = {
+    schemaVersion: "InventorySummaryV1",
+    planHash: hash(opportunities),
+    candidateHash: hash({candidates, checks}),
+    capabilitySnapshotHash: capabilities ? capabilitySnapshot.registryHash : null,
+    usableByKind: Object.fromEntries(sorted(usable.map(row => row.kind)).map(kind => [kind, sorted(usable.filter(row => row.kind === kind).map(row => row.candidateId))])),
+    usable,
+    baseCoverage,
+    signatureCoverage,
+    overlayCoverage,
+    dataCoverage,
+    qualifiedTreatmentCoverage,
+    terminalGap,
+  };
+  const errors = schemaErrors(summary, SUMMARY_SCHEMA);
+  if (errors.length) throw new TypeError("invalid inventory summary: " + errors.join("; "));
+  return summary;
+}
+
+export function buildCoverageMatrix(summary) {
+  if (schemaErrors(summary, SUMMARY_SCHEMA).length) throw new TypeError("InventorySummaryV1 is missing or malformed");
+  const matrix = {schemaVersion: "CoverageMatrixV1", planHash: summary.planHash, candidateHash: summary.candidateHash,
+    baseCoverage: summary.baseCoverage, signatureCoverage: summary.signatureCoverage, overlayCoverage: summary.overlayCoverage,
+    dataCoverage: summary.dataCoverage, qualifiedTreatmentCoverage: summary.qualifiedTreatmentCoverage, terminalGap: summary.terminalGap};
+  const errors = schemaErrors(matrix, MATRIX_SCHEMA);
+  if (errors.length) throw new TypeError("invalid coverage matrix: " + errors.join("; "));
+  return matrix;
+}
+
+export function validateInventoryGate({summary, coverageMatrix} = {}) {
+  const errors = [];
+  const summaryErrors = schemaErrors(summary, SUMMARY_SCHEMA);
+  const matrixErrors = schemaErrors(coverageMatrix, MATRIX_SCHEMA);
+  if (summaryErrors.length) errors.push(...summaryErrors.map(error => "summary: " + error));
+  if (matrixErrors.length) errors.push(...matrixErrors.map(error => "coverageMatrix: " + error));
+  if (!errors.length && (coverageMatrix.planHash !== summary.planHash || coverageMatrix.candidateHash !== summary.candidateHash ||
+    ["baseCoverage", "signatureCoverage", "overlayCoverage", "dataCoverage", "qualifiedTreatmentCoverage", "terminalGap"]
+      .some(name => canonical(coverageMatrix[name]) !== canonical(summary[name])))) errors.push("coverage matrix identity does not match inventory summary");
+  if (!errors.length) {
+    const coverages = ["baseCoverage", "signatureCoverage", "overlayCoverage", "dataCoverage", "qualifiedTreatmentCoverage"];
+    for (const name of coverages) {
+      if (summary[name].opportunities.some(row => row.required && row.status !== "COVERED")) errors.push("required " + name + " opportunities remain uncovered");
+    }
+  }
+  if (!errors.length && summary.terminalGap.length) errors.push("required inventory or qualified-treatment opportunities remain unresolved");
+  const gate = {schemaVersion: "InventoryGateV1", planHash: summary?.planHash ?? null, candidateHash: summary?.candidateHash ?? null,
+    status: errors.length ? "BLOCKED" : "PASS", errors};
+  const gateErrors = schemaErrors(gate, GATE_SCHEMA);
+  if (gateErrors.length) return {schemaVersion: "InventoryGateV1", planHash: null, candidateHash: null, status: "BLOCKED", errors: errors.concat(gateErrors)};
+  return gate;
+}

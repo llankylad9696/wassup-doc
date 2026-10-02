@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InventoryGateV1",
+  "title": "InventoryGateV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "planHash", "candidateHash", "status", "errors"],
+  "properties": {
+    "schemaVersion": {"const": "InventoryGateV1"},
+    "planHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "candidateHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "status": {"enum": ["PASS", "BLOCKED"]},
+    "errors": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  }
+}
