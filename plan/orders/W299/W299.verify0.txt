@@ -1,0 +1,8 @@
+[0] build/tools/test_gemini_admission.mjs :: test_gemini_admission: PASS 
+[0] build/tools/test_gemini_qualification.mjs :: test_gemini_qualification: PASS 
+[0] build/tools/test_gemini_routing.mjs :: test_gemini_routing: PASS 
+[0] build/tools/test_gemini_workload.mjs :: test_gemini_workload: PASS 
+[1] build/tools/test_architecture_regressions.mjs ::   },   operator: 'deepStrictEqual',   diff: 'simple' }  Node.js v24.16.0 
+[0] build/tools/test_execution_blueprint.mjs :: test_expectation_provenance: resolved visual/media/domain policy, package argv, lock scope, and S08-S30 fixture coverage passed EXECUTION BLUEPRINT TEST PASS: 10 supervised phases covering 30 ordered steps, idle cursor schema and fixture episode/map hash, episode-neutral entry files, acquisition budget, and recovery policy verified. 
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (125 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
