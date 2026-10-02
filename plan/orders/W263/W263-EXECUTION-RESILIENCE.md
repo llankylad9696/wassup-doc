@@ -32,3 +32,6 @@ This order is complex work and now runs on gpt-6-astra (user hard rule: complex 
 
 ## Reasoning effort (user, 2026-10-02)
 Astra and every model call use medium or high effort only. Do not add or keep xhigh, max or ultra anywhere (lanes, production engine calls, decision records). Earlier drafts recommending max/xhigh are superseded.
+
+## Automatic repair effort (user, 2026-10-02)
+The engine automatic-repair Luna lane is pinned to xhigh in auto_repair_runner.mjs, auto_repair_dispatch.mjs (policy check), automatic_repair.mjs (prompt) and test_auto_repair_runner.mjs. Change it to high in all four together and keep the policy check strict (high only).
