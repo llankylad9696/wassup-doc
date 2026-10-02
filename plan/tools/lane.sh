@@ -31,7 +31,7 @@ fi
 codex_bin="${LANE_CODEX_BIN:-$root/build/runtime/tools/codex-cli/node_modules/.bin/codex}"
 [ -x "$codex_bin" ] || codex_bin=codex
 # Effort: "high" by default (2026-10-01: xhigh lanes spent ~75% of wall clock reasoning, 1-3 h per order); LANE_EFFORT=xhigh for hard orders.
-common=(-s workspace-write -c windows.sandbox="elevated" -c approval_policy="never" -c model_reasoning_effort="${LANE_EFFORT:-high}"
+common=(-s workspace-write -c windows.sandbox="unelevated" -c notify=[] -c approval_policy="never" -c model_reasoning_effort="${LANE_EFFORT:-high}"
   -c features.apps=false -c features.browser_use=false -c features.computer_use=false)
 
 run_agent_space() {
