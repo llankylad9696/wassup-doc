@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChannelProfileProposalV1",
+  "type": "object",
+  "required": ["schemaVersion", "proposalId", "channelId", "status", "builderVersion", "generatedAt", "registrySnapshotHash", "evidencePackageId", "evidenceRefs", "visualSignature", "fallbackPolicy", "blockedSignals"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {"const": "ChannelProfileProposalV1"},
+    "proposalId": {"type": "string", "minLength": 1},
+    "channelId": {"type": "string", "minLength": 1},
+    "status": {"const": "PROPOSED"},
+    "builderVersion": {"type": "string", "minLength": 1},
+    "generatedAt": {"type": "string", "format": "date-time"},
+    "registrySnapshotHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "evidencePackageId": {"type": "string", "minLength": 1},
+    "evidenceRefs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "visualSignature": {
+      "type": "object", "required": ["essentialRules", "optionalRules", "forbiddenRules", "globalLimits"], "additionalProperties": false,
+      "properties": {
+        "essentialRules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
+        "optionalRules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
+        "forbiddenRules": {"type": "array", "items": {"$ref": "#/$defs/forbiddenRule"}},
+        "globalLimits": {
+          "type": "object", "required": ["maxSimultaneousTreatments", "maxOverlayCountPerMinute", "defaultMinSpacingMs"], "additionalProperties": false,
+          "properties": {"maxSimultaneousTreatments": {"type": "integer", "minimum": 1}, "maxOverlayCountPerMinute": {"type": "integer", "minimum": 1}, "defaultMinSpacingMs": {"type": "integer", "minimum": 0}}
+        }
+      }
+    },
+    "fallbackPolicy": {
+      "type": "object", "required": ["maxDepth", "allowCrossFamily", "terminalAction"], "additionalProperties": false,
+      "properties": {"maxDepth": {"const": 2}, "allowCrossFamily": {"const": false}, "terminalAction": {"const": "BLOCKED"}}
+    },
+    "blockedSignals": {
+      "type": "array", "items": {
+        "type": "object", "required": ["signalKey", "evidenceRefs", "reason", "treatmentIds"], "additionalProperties": false,
+        "properties": {"signalKey": {"type": "string", "minLength": 1}, "evidenceRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "reason": {"type": "string", "enum": ["CAPABILITY_UNAVAILABLE", "NO_COVERAGE"]}, "treatmentIds": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}}
+      }
+    }
+  },
+  "$defs": {
+    "trigger": {
+      "type": "object", "required": ["event", "requiredFields"], "additionalProperties": false,
+      "properties": {"event": {"type": "string", "enum": ["place_change", "mechanism_explanation", "scale_comparison", "numeric_claim", "named_entity", "phase_change", "chapter_open", "chapter_close"]}, "requiredFields": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}}
+    },
+    "rule": {
+      "type": "object", "required": ["ruleId", "scope", "trigger", "treatmentFamily", "candidateTreatmentIds", "fallbackTreatmentIds", "minCount", "maxCount", "minSpacingMs", "maxSpacingMs", "minDurationMs", "cooldownGroup", "requiredDataKinds", "evidenceRefs", "mustBeMeaningful", "qualificationRequired"], "additionalProperties": false,
+      "properties": {
+        "ruleId": {"type": "string", "minLength": 1}, "scope": {"type": "string", "enum": ["channel", "episode", "chapter", "trigger"]}, "trigger": {"$ref": "#/$defs/trigger"}, "treatmentFamily": {"type": "string", "minLength": 1},
+        "candidateTreatmentIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "fallbackTreatmentIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "minCount": {"type": "integer", "minimum": 1}, "maxCount": {"type": ["integer", "null"], "minimum": 1}, "minSpacingMs": {"type": "integer", "minimum": 0}, "maxSpacingMs": {"type": ["integer", "null"], "minimum": 0}, "minDurationMs": {"type": "integer", "minimum": 0}, "cooldownGroup": {"type": "string", "minLength": 1},
+        "requiredDataKinds": {"type": "array", "items": {"type": "string", "enum": ["coordinates", "entity", "numeric-series", "paired-states", "media-candidate", "model3d", "source-claim", "chapter-boundary"]}, "uniqueItems": true}, "evidenceRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "mustBeMeaningful": {"type": "boolean"}, "qualificationRequired": {"type": "boolean"}
+      }
+    },
+    "forbiddenRule": {
+      "type": "object", "required": ["ruleId", "scope", "trigger", "treatmentFamily", "treatmentIds", "evidenceRefs", "reason"], "additionalProperties": false,
+      "properties": {"ruleId": {"type": "string", "minLength": 1}, "scope": {"type": "string", "enum": ["channel", "episode", "chapter", "trigger"]}, "trigger": {"$ref": "#/$defs/trigger"}, "treatmentFamily": {"type": "string", "minLength": 1}, "treatmentIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "evidenceRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}, "reason": {"type": "string", "minLength": 1}}
+    }
+  }
+}

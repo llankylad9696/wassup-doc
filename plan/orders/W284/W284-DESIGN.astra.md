@@ -31,7 +31,7 @@
   - `visualSignature` required fields: `essentialRules`, `optionalRules`, `forbiddenRules`, `globalLimits`.
   - Essential/optional rule fields: `ruleId`, `scope` (`channel|episode|chapter|trigger`), `trigger`, `treatmentFamily`, `candidateTreatmentIds[]`, `fallbackTreatmentIds[]`, `minCount`, `maxCount`, `minSpacingMs`, `maxSpacingMs` (`integer|null`), `minDurationMs`, `cooldownGroup`, `requiredDataKinds[]`, `evidenceRefs[]`, `mustBeMeaningful`, `qualificationRequired`.
   - Forbidden rule fields: `ruleId`, `scope`, `trigger`, `treatmentFamily`, `treatmentIds[]`, `evidenceRefs[]`, `reason`; counts and fallback IDs are not allowed.
-  - `globalLimits`: `maxSimultaneousTreatments`, `maxOverlayCountPerMinute`, `defaultMinSpacingMs`.
+  - `globalLimits`: `maxSimultaneousTreatments` is the fixed conservative value `1`; `maxOverlayCountPerMinute` and `defaultMinSpacingMs` come from the registry proposal policy.
   - `fallbackPolicy`: `maxDepth: 2`, `allowCrossFamily: false`, `terminalAction: "BLOCKED"`.
   - `blockedSignals[]`: `signalKey`, `evidenceRefs[]`, `reason` (`CAPABILITY_UNAVAILABLE|NO_COVERAGE`), `treatmentIds[]`.
 

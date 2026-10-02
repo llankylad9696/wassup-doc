@@ -1,0 +1,15 @@
+COMMAND: node --check build/tools/lib/channel_evidence_collector.mjs
+RESULT: PASS
+COMMAND: node --check build/tools/lib/channel_profile_builder.mjs
+RESULT: PASS
+COMMAND: node -e "JSON.parse(require('fs').readFileSync('build/schemas/ChannelEvidenceV1.schema.json','utf8')); JSON.parse(require('fs').readFileSync('build/schemas/ChannelProfileProposalV1.schema.json','utf8')); JSON.parse(require('fs').readFileSync('build/config/treatment_registry.json','utf8'));"
+RESULT: PASS
+COMMAND: node build/tools/test_channel_profile_proposal.mjs
+test_channel_profile_proposal: PASS
+RESULT: PASS
+COMMAND: node build/tools/test_competitor_evidence_collector.mjs
+test_competitor_evidence_collector: PASS
+RESULT: PASS
+COMMAND: node build/tools/test_channel_profile_review.mjs
+test_channel_profile_review: PASS
+RESULT: PASS

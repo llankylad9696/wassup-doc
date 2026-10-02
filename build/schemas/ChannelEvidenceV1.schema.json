@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChannelEvidenceV1",
+  "type": "object",
+  "required": ["schemaVersion", "evidencePackageId", "channelId", "collectorVersion", "collectedAt", "sourceRefs", "observations", "mediaPolicy"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {"const": "ChannelEvidenceV1"},
+    "evidencePackageId": {"type": "string", "minLength": 1},
+    "channelId": {"type": "string", "minLength": 1},
+    "collectorVersion": {"type": "string", "minLength": 1},
+    "collectedAt": {"type": "string", "format": "date-time"},
+    "sourceRefs": {"type": "array", "items": {"$ref": "#/$defs/sourceRef"}},
+    "observations": {"type": "array", "items": {"$ref": "#/$defs/observation"}},
+    "mediaPolicy": {"type": "object", "required": ["competitorMediaImported"], "additionalProperties": false, "properties": {"competitorMediaImported": {"const": false}}}
+  },
+  "$defs": {
+    "sourceRef": {
+      "type": "object", "required": ["sourceRefId", "kind", "uri", "title", "publisher", "accessedAt"], "additionalProperties": false,
+      "properties": {
+        "sourceRefId": {"type": "string", "minLength": 1},
+        "kind": {"type": "string", "enum": ["public-page", "transcript", "metadata", "manual-note"]},
+        "uri": {"type": "string", "pattern": "^(https://|urn:channel-note:)"},
+        "title": {"type": "string", "minLength": 1},
+        "publisher": {"type": "string", "minLength": 1},
+        "accessedAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "trigger": {
+      "type": "object", "required": ["event", "requiredFields"], "additionalProperties": false,
+      "properties": {
+        "event": {"type": "string", "enum": ["place_change", "mechanism_explanation", "scale_comparison", "numeric_claim", "named_entity", "phase_change", "chapter_open", "chapter_close"]},
+        "requiredFields": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
+      }
+    },
+    "observation": {
+      "type": "object", "required": ["observationId", "sourceType", "sourceRefIds", "observationType", "statement", "confidence", "signal"], "additionalProperties": false,
+      "properties": {
+        "observationId": {"type": "string", "minLength": 1},
+        "sourceType": {"type": "string", "enum": ["competitor", "outlier"]},
+        "sourceRefIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "observationType": {"type": "string", "enum": ["treatment", "pacing", "density", "overlay", "composition", "audio", "color", "typography"]},
+        "statement": {"type": "string", "minLength": 1},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "signal": {
+          "type": "object", "required": ["polarity", "treatmentFamily", "treatmentIds", "fallbackTreatmentIds", "trigger", "requiredDataKinds", "supportScore", "observedCount", "minDurationMs", "medianSpacingMs", "cooldownGroup"], "additionalProperties": false,
+          "properties": {
+            "polarity": {"type": "string", "enum": ["positive", "negative"]},
+            "treatmentFamily": {"type": "string", "minLength": 1},
+            "treatmentIds": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+            "fallbackTreatmentIds": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+            "trigger": {"$ref": "#/$defs/trigger"},
+            "requiredDataKinds": {"type": "array", "items": {"type": "string", "enum": ["coordinates", "entity", "numeric-series", "paired-states", "media-candidate", "model3d", "source-claim", "chapter-boundary"]}, "uniqueItems": true},
+            "supportScore": {"type": "number", "minimum": 0, "maximum": 1},
+            "observedCount": {"type": "integer", "minimum": 1},
+            "minDurationMs": {"type": "integer", "minimum": 0},
+            "medianSpacingMs": {"type": ["integer", "null"], "minimum": 0},
+            "cooldownGroup": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    }
+  }
+}

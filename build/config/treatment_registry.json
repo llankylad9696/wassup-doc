@@ -4,6 +4,23 @@
   "aliases": {
     "atmosphere-overlay": "atmosphere"
   },
+  "channelProfileProposalPolicy": {
+    "schemaVersion": 1,
+    "essentialMinDistinctSources": 2,
+    "essentialMinConfidence": 0.7,
+    "essentialMinSupport": 0.6,
+    "optionalMinConfidence": 0.5,
+    "forbiddenMinDistinctSources": 2,
+    "forbiddenMinConfidence": 0.7,
+    "defaultMinSpacingMs": 18000,
+    "defaultMaxOverlayCountPerMinute": 12,
+    "maxFallbackDepth": 2,
+    "requireQualifiedEssential": true,
+    "qualificationStatusField": "qualificationStatus",
+    "qualifiedValue": "QUALIFIED",
+    "proposalStatus": "PROPOSED",
+    "competitorMediaImported": false
+  },
   "treatments": [
     {
       "id": "still-motion",
