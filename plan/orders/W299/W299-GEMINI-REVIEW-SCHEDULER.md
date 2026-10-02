@@ -79,3 +79,39 @@ Primary risks: guessed quotas, shared-scope double counting, media-token underes
 
 ## Credentials and live calls (director note)
 Lanes have no provider keys. Build the live qualification as a CLI tool (e.g. build/tools/qualify_gemini_keys.mjs) that loads keys through the engine env loader, prints key labels only (GEMINI_API_KEY_N), never values, and writes evidence JSON. Test it with recorded fixtures in the lane. The director runs it live at integration and commits the evidence; config updates from that evidence happen in a follow-up mechanical step.
+
+## Published per-key free-tier limits (user, AI Studio dashboard, 2026-10-02) — authoritative input
+Every key has the same table. Record it in config as `publishedLimits` with source "user AI Studio dashboard 2026-10-02".
+| Model | RPM | TPM | RPD |
+|---|---|---|---|
+| gemma-4-31b-it, gemma-4-26b-a4b-it | 30 | 16K | 14.4K |
+| gemini-3.5-flash-lite, gemini-3.1-flash-lite | 15 | 250K | 500 |
+| gemini-3.8/3.7/3.6/3.5-flash, gemini-3-flash, gemini-2.5-flash | 5 | 250K | 20 |
+| gemini-2.5-flash-lite | 10 | 250K | 20 |
+| gemini-embedding-2, gemini-embedding-1 | 100 | 30K | 1K |
+| gemini-robotics-er-2-preview | 5 | 250K | 20 |
+| gemini-3.5-transcribe (Live API) | 3 | 10K | 25 |
+| Live: gemini-3.8-live, gemini-3.8-live-extended-thinking, gemini-3-flash-live | unlimited | 65K | unlimited |
+| Live: gemini-2.5-flash-native-audio-dialog | unlimited | 1M | unlimited |
+| Live: gemini-3.5-transcribe-live | unlimited | 20K | unlimited |
+| TTS models | 3 | 10K | 10 |
+| Tools: Maps grounding (3.5/3.1 flash-lite, 2.5 flash/lite, robotics-er) | - | - | 500 |
+| Tools: Search grounding (Gemini 2 / 2.5 / default) | - | - | 1.5K |
+Zero quota (never route): 2.x Pro, 3.1 Pro, all image/Veo/Lyria/Omni models, Gemini 2 Flash(-Lite), Computer Use.
+
+## Ceiling policy (user: "if you hard code it so keys rotate and don't hit limits you can increase the ceilings")
+Replace the blanket 0.8 safety factor. The scheduler enforces the published limits exactly per key x model with sliding
+windows: RPM = published, TPM = 95%, RPD = 98% (LA-midnight reset). Admission control, not hope: a request is sent only
+when its key has budget; 429 still triggers cooldown and is logged as a scheduler defect.
+
+## Capabilities to qualify and register (live probe each; integrate only if the probe proves it)
+1. Live models (unlimited RPM/RPD, 65K TPM): first-class concurrent lane for video/temporal review, not only fallback.
+2. gemini-2.5-flash-native-audio-dialog (1M TPM, unlimited): probe text-out audio review (narration/music/SFX mix checks).
+3. gemini-3.5-transcribe-live (unlimited): probe word-level timestamps; if present it is a free word-alignment route
+   for NarrationAlignmentV1 (record fields; do not replace the existing alignment unless equal or better).
+4. gemini-robotics-er-2-preview: probe object localisation (points / bounding boxes) on frames; register as the
+   object-localisation route for tracked-annotation anchors (20 RPD x keys).
+5. Maps grounding (500 RPD/key): probe place -> coordinates/verification for map-locator/map-route data provenance.
+6. Search grounding (1.5K RPD/key): probe claim verification for the script-evidence stage (observer only).
+7. Embeddings (100 RPM, 1K RPD): candidate dedupe/similarity.
+Each becomes a registered capability with its probe evidence; downstream use is wired by the owning stage lanes.
