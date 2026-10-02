@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RequirementDerivationReceiptV1.schema.json",
+  "title": "RequirementDerivationReceiptV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "episodeId", "alignmentHash", "inputFingerprint", "wordFrontier"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "episodeId": {"type": "string", "pattern": "^EP[0-9]{3}$"},
+    "alignmentHash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "inputFingerprint": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "wordFrontier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["firstWordId", "lastWordId", "wordCount"],
+      "properties": {
+        "firstWordId": {"type": "string", "pattern": "^w-[0-9]{6}$"},
+        "lastWordId": {"type": "string", "pattern": "^w-[0-9]{6}$"},
+        "wordCount": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

@@ -103,6 +103,12 @@
       "RUN_STAGE_WORKFLOW"
     ]
   },
+  "stagePrerequisites": {
+    "P03": {"stages": ["S06"], "requiresNarrationAlignment": true},
+    "P04": {"stages": ["S07", "S08", "S09"], "requiresNarrationAlignment": true},
+    "P07": {"stages": ["S19", "S20"], "requiresNarrationAlignment": true},
+    "audio": {"stages": ["S19", "S20"], "requiresNarrationAlignment": true}
+  },
   "classes": {
     "bulk-cheap": {
       "rank": 10,
