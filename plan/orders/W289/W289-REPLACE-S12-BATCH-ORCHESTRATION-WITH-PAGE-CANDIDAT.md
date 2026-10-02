@@ -30,3 +30,4 @@ Title: Replace S12 batch orchestration with page/candidate frontiers
 - Lanes have no provider keys: build live-probe tools that the director runs at integration (print key labels only, never values).
 - Keep changes scoped to this order; other lanes run in parallel on the same base.
 - Prior unreviewed drafts from W255 exist in .worktrees/W255 (if present); read them critically and reuse only what is correct.
+- W255 output is committed on branch  (.worktrees/W255): durable S12 search results; merge its reuse identity into the page/candidate frontiers.
