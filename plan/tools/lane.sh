@@ -45,8 +45,15 @@ fi
 # the global npm codex (0.147) is only a fallback. Override with LANE_CODEX_BIN.
 codex_bin="${LANE_CODEX_BIN:-$root/build/runtime/tools/codex-cli/node_modules/.bin/codex}"
 [ -x "$codex_bin" ] || codex_bin=codex
-# Effort: "high" by default (2026-10-01: xhigh lanes spent ~75% of wall clock reasoning, 1-3 h per order); LANE_EFFORT=xhigh for hard orders.
-common=(-s workspace-write -c windows.sandbox="unelevated" -c notify=[] -c approval_policy="never" -c model_reasoning_effort="${LANE_EFFORT:-high}"
+# Effort (user, 2026-10-02: "stick to medium/high ... medium should be fine for most things"; xhigh lanes spent ~75% of
+# wall clock reasoning, 1-3 h per order). Kind sets the default: design/architecture/diagnosis/review/complex run high,
+# everything else medium. LANE_EFFORT may pick low|medium|high only; xhigh is refused.
+case "${kind:-}" in design|architecture|diagnosis|review|complex) effort=high ;; *) effort=medium ;; esac
+if [ -n "${LANE_EFFORT:-}" ]; then
+  case "$LANE_EFFORT" in low|medium|high) effort="$LANE_EFFORT" ;;
+    *) echo "lane refused: LANE_EFFORT '$LANE_EFFORT' is not allowed (low|medium|high; xhigh wastes wall clock)" >&2; exit 67 ;; esac
+fi
+common=(-s workspace-write -c windows.sandbox="unelevated" -c notify=[] -c approval_policy="never" -c model_reasoning_effort="$effort"
   -c features.apps=false -c features.browser_use=false -c features.computer_use=false)
 
 run_agent_space() {

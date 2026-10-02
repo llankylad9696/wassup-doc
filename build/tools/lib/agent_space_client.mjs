@@ -44,12 +44,13 @@ function responseText(response) {
   return "";
 }
 
-function responseBody({systemText = "", userText = "", model, maxOutputTokens, responseFormat = null} = {}) {
+function responseBody({systemText = "", userText = "", model, maxOutputTokens, responseFormat = null, reasoningEffort = null} = {}) {
   const input = [];
   if (clean(systemText)) input.push({role: "system", content: [{type: "input_text", text: String(systemText)}]});
   input.push({role: "user", content: [{type: "input_text", text: String(userText || "")} ]});
   const body = {model, input, max_output_tokens: maxOutputTokens};
   if (responseFormat) body.text = {format: responseFormat};
+  if (reasoningEffort) body.reasoning = {effort: reasoningEffort};
   return body;
 }
 
@@ -77,7 +78,7 @@ export function agentSpaceTextTimeoutMs(maxOutputTokens = 4096) {
 export async function callAgentSpaceText({
   env = process.env, baseUrl = AGENT_SPACE_BASE_URL, apiKey = null, model = ASTRA_MODEL,
   systemText = "", userText = "", jsonMode = false, maxOutputTokens = 4096,
-  responseFormat = null, requestJsonImpl = requestJson, timeoutMs = null, maxAttempts = 2,
+  responseFormat = null, requestJsonImpl = requestJson, timeoutMs = null, maxAttempts = 2, reasoningEffort = null,
 } = {}) {
   const key = clean(apiKey || credential(env, "AGENT_SPACE_API_KEY"));
   timeoutMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : agentSpaceTextTimeoutMs(maxOutputTokens);
@@ -87,7 +88,7 @@ export async function callAgentSpaceText({
     response = await requestJsonImpl(`${String(baseUrl).replace(/\/$/, "")}/responses`, {
       method: "POST",
       headers: {authorization: `Bearer ${key}`, "content-type": "application/json"},
-      body: JSON.stringify(responseBody({systemText, userText, model, maxOutputTokens, responseFormat})),
+      body: JSON.stringify(responseBody({systemText, userText, model, maxOutputTokens, responseFormat, reasoningEffort})),
     }, timeoutMs, Math.max(1, Math.min(2, Number(maxAttempts) || 2)));
   } catch (error) {
     const status = Number(error?.status || 0);
