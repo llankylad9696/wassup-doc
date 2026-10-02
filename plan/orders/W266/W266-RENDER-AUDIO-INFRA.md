@@ -28,3 +28,6 @@ The previous run of this order failed on infrastructure (elevated Windows sandbo
 
 ## Astra takeover (2026-10-02 19:50)
 This order is complex work and now runs on gpt-6-astra (user hard rule: complex work goes to Astra, not Luna). Any changes already in this worktree were made by a Luna worker and are UNREVIEWED drafts: review them critically, keep only what is correct and complete, redo what is not, then finish every task and write the full report.
+
+## Reasoning effort (user, 2026-10-02)
+Astra and every model call use medium or high effort only. Do not add or keep xhigh, max or ultra anywhere (lanes, production engine calls, decision records). Earlier drafts recommending max/xhigh are superseded.
