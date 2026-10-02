@@ -58,6 +58,8 @@ for round in 0 1 2; do
     echo "[$rc] $t :: $(printf '%s' "$out" | grep -v '^ *at ' | tail -6 | tr '\n' ' ' | cut -c1-600)" >> "$res"
   done
   git -C "$wt" add -A >/dev/null 2>&1
+  # Lane reports/logs live in the main checkout (lane.sh -o); never carry them in the code commit (W272 merge conflict).
+  git -C "$wt" reset -q -- 'plan/orders/*/*.report.md' 'plan/orders/*/*.log' >/dev/null 2>&1
   if [ $fail -eq 0 ] && git -C "$wt" diff --cached --quiet; then fail=1; echo "[NOCHANGE] lane made no changes" >> "$res"; fi
   if [ $fail -eq 0 ]; then
     git -C "$wt" commit -qm "$id: Luna implementation of the W307 schematic (director-verified)
