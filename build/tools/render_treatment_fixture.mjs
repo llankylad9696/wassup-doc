@@ -12,8 +12,6 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import * as THREE from "three";
-import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { hyperframesBrowserLaunchArgs, resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
 import { trackSubject } from "./lib/subject_tracking.mjs";
 import { FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
@@ -265,14 +263,18 @@ async function makeParallaxPhotoFixture() {
   }
   const backgroundFile = path.join(SOURCE_DIR, "parallax-commons-background.png");
   const foregroundFile = path.join(SOURCE_DIR, "parallax-commons-foreground.png");
+  const depthMapFile = path.join(SOURCE_DIR, "parallax-synthetic-depth-map.png");
   const mask = Buffer.from(`<svg width="960" height="640" xmlns="http://www.w3.org/2000/svg"><defs><filter id="soft"><feGaussianBlur stdDeviation=".7"/></filter></defs><path filter="url(#soft)" fill="white" d="M298 484 C315 458 340 410 392 375 C400 350 414 330 438 315 C446 295 452 270 455 244 C454 226 451 210 452 190 C453 138 468 88 510 76 C558 67 589 101 594 145 C600 170 600 190 610 205 C615 222 606 240 589 247 C588 259 602 267 635 273 C678 283 700 311 715 366 C729 412 715 460 689 478 C657 500 611 506 574 522 C552 534 541 545 519 546 L403 546 C376 538 350 534 329 527 C311 522 302 514 300 501 C267 542 230 544 208 530 C191 519 197 489 211 480 C231 466 256 472 278 480 Z"/></svg>`);
   const photoPixels = await sharp(source).resize(CANVAS.width, CANVAS.height, { fit: "cover", position: "centre" }).png().toBuffer();
   const border = Buffer.from(`<svg width="${CANVAS.width}" height="${CANVAS.height}" xmlns="http://www.w3.org/2000/svg"><rect x='6' y='6' width='1908' height='1068' fill='none' stroke='#00FF00' stroke-width='12'/></svg>`);
   await sharp(photoPixels).composite([{ input: border }]).png().toFile(backgroundFile);
   await sharp(backgroundFile).composite([{ input: await sharp(mask).png().resize(CANVAS.width, CANVAS.height, { fit: "cover", position: "centre" }).png().toBuffer(), blend: "dest-in" }]).png().toFile(foregroundFile);
+  const depthMapSvg = Buffer.from(`<svg width="${CANVAS.width}" height="${CANVAS.height}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="depth"><stop stop-color="#151515"/><stop offset=".5" stop-color="#858585"/><stop offset="1" stop-color="#f4f4f4"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#depth)"/></svg>`);
+  await sharp(depthMapSvg).png().toFile(depthMapFile);
   return {
     background: { file: backgroundFile, relative: relativeRoot(backgroundFile), sha256: sha256(backgroundFile) },
     foreground: { file: foregroundFile, relative: relativeRoot(foregroundFile), sha256: sha256(foregroundFile) },
+    depthMap: { file: depthMapFile, relative: relativeRoot(depthMapFile), sha256: sha256(depthMapFile) },
     rightsFile: relativeRoot(rightsFile), sourceSha256: rights.materialization.sha256,
   };
 }
@@ -280,53 +282,6 @@ async function makeParallaxPhotoFixture() {
 function makeGlobeTexture() {
   const file = path.join(ROOT, "build", "fixtures", "maps", "natural-earth-land-110m.png");
   if (!fs.existsSync(file)) throw new Error(`Natural Earth globe texture is missing: ${relativeRoot(file)}`);
-  return { relative: relativeRoot(file), sha256: sha256(file) };
-}
-
-async function makeObjectModelFixture() {
-  fs.mkdirSync(SOURCE_DIR, { recursive: true });
-  const file = path.join(SOURCE_DIR, "closed-spacecraft.glb");
-  const scene = new THREE.Scene();
-  const craft = new THREE.Group();
-  craft.name = "FixtureSpacecraft";
-  const hull = new THREE.MeshStandardMaterial({ color: 0x43d6c5, roughness: .42, metalness: .18 });
-  const detail = new THREE.MeshStandardMaterial({ color: 0xffb86b, roughness: .5, metalness: .08 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x263b4a, roughness: .58, metalness: .2 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.48, 1.9, 10, 24), hull);
-  body.name = "Hull";
-  body.rotation.z = Math.PI / 2;
-  craft.add(body);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(.46, .82, 24), detail);
-  nose.name = "Nose";
-  nose.rotation.z = -Math.PI / 2;
-  nose.position.x = 1.76;
-  craft.add(nose);
-  for (const side of [-1, 1]) {
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.35, .1, .92), dark);
-    wing.name = side < 0 ? "PortWing" : "StarboardWing";
-    wing.position.set(-.1, 0, side * .74);
-    wing.rotation.y = side * .14;
-    craft.add(wing);
-    const engine = new THREE.Mesh(new THREE.CylinderGeometry(.2, .26, .58, 20), detail);
-    engine.name = side < 0 ? "PortEngine" : "StarboardEngine";
-    engine.rotation.z = Math.PI / 2;
-    engine.position.set(-1.18, 0, side * .72);
-    craft.add(engine);
-  }
-  const canopy = new THREE.Mesh(new THREE.SphereGeometry(.38, 24, 16), new THREE.MeshStandardMaterial({ color: 0xd5e0e7, roughness: .18, metalness: .35 }));
-  canopy.name = "Canopy";
-  canopy.scale.set(1.25, .55, .72);
-  canopy.position.set(.34, .37, 0);
-  craft.add(canopy);
-  scene.add(craft);
-  if (typeof globalThis.FileReader !== "function") {
-    globalThis.FileReader = class {
-      readAsArrayBuffer(blob) { blob.arrayBuffer().then(value => { this.result = value; this.onloadend?.(); }); }
-      readAsDataURL(blob) { blob.arrayBuffer().then(value => { this.result = `data:${blob.type};base64,${Buffer.from(value).toString("base64")}`; this.onloadend?.(); }); }
-    };
-  }
-  const bytes = await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: true });
-  fs.writeFileSync(file, Buffer.from(bytes));
   return { relative: relativeRoot(file), sha256: sha256(file) };
 }
 
@@ -412,7 +367,7 @@ function diagramFixtures() {
   };
 }
 
-function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto, {fast = false, hoover = false} = {}) {
+function makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast = false, hoover = false} = {}) {
   const imageMedia = index => ({ file: images[index].relative, sha256: images[index].sha256, width: 1920, height: 1080, mediaType: "image" });
   const cases = [];
   const add = (treatmentId, variant, params, media = null, options = {}) => cases.push({ treatmentId, variant, params, media, ...options });
@@ -450,10 +405,28 @@ function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto
     add("map-route", "hoover", { ...hooverMap, title: "Boulder City to Hoover Dam", coordinates: [inputs.coordinates.boulderCity, inputs.coordinates.hooverDam], startLabel: "Boulder City", endLabel: "Hoover Dam", zoom: 7.5, pitch: 0 }, null, { fixtureProvenance: { sourceFixture: relativeRoot(inputFile), sourceSha256: sha256(inputFile), productionApproved: false } });
   }
   for (const variant of ["turntable", "reveal", "callouts", "scale"]) add("object-3d", variant, {
-    variant, title: `Object ${variant}`, turntableTurns: .75, frameScale: 2,
+    variant, title: `Illustrative ${variant}`, turntableTurns: .75, frameMarginFraction: .1,
+    proceduralFallback: true, reconstruction: true, reconstructionLabel: "Illustrative reconstruction",
     ...(variant === "callouts" ? { callouts: [{ label: "Vertex", point: [0, 0, 0] }] } : {}),
     ...(variant === "scale" ? { modelDimensions: { heightMeters: 2 }, referenceHeightMeters: 1.8, referenceLabel: "Human" } : {}),
-  }, { file: objectModel.relative, fileSha256: objectModel.sha256, provider: "fixture", rights: { endorsementRestriction: false } });
+  }, null);
+  const cameraMedia = { file: parallaxPhoto.background.relative, sha256: parallaxPhoto.background.sha256, width: CANVAS.width, height: CANVAS.height, mediaType: "image" };
+  const cameraSource = { sourceId: "SYNTH-W278-CAMERA", citation: "Synthetic camera fixture derived from the reviewed public-domain test still; not factual evidence.", sha256: cameraMedia.sha256 };
+  const depthCameraIds = new Set(["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "rack-focus", "camera-dolly-zoom"]);
+  const cameraIds = ["camera-rig-depth-stack", "parallax-zoom", "parallax-unzoom", "push-in", "pull-back-reveal", "rack-focus", "camera-dolly-zoom"];
+  for (const treatmentId of cameraIds) {
+    const params = {
+      source: cameraSource, label: "Synthetic source still", cameraFovDegrees: 32, frameMarginFraction: .1,
+      ...(depthCameraIds.has(treatmentId) ? {
+        depthMap: { file: parallaxPhoto.depthMap.relative, sha256: parallaxPhoto.depthMap.sha256, maskConfidence: .96 },
+        foregroundFile: parallaxPhoto.foreground.relative, foregroundSha256: parallaxPhoto.foreground.sha256,
+        reconstruction: true, reconstructionLabel: "Illustrative reconstruction",
+      } : {}),
+      ...(treatmentId === "rack-focus" ? { focusPlanes: [{ label: "Foreground fixture plane", sourceId: cameraSource.sourceId }, { label: "Background fixture plane", sourceId: cameraSource.sourceId }] } : {}),
+      ...(treatmentId === "camera-dolly-zoom" ? { heroMoment: true } : {}),
+    };
+    add(treatmentId, "default", params, cameraMedia, { cameraFamily: true, fixtureDurationSec: 3 });
+  }
   for (const style of ["ring", "bracket", "label-follow", "spotlight"]) add("tracked-annotation", style, { keyframes: video.keyframes, label: "Moving square", style }, { file: video.relative, sha256: video.sha256, mediaType: "video" });
   for (const variant of ["push-in", "pull-out", "pan", "parallax"]) add("still-motion", variant, {
     variant, focus: { x: .29, y: .28, w: .25, h: .34 }, imageWidth: 1920, imageHeight: 1080, intensity: .7,
@@ -469,7 +442,7 @@ function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto
     "callout:highlight", "chart:line", "chart:bar", "stat-callout:countdown-rank", "stat-callout:verdict",
     "comparison:split", `diagram:${Object.keys(diagramFixtures())[0]}`,
     "map-locator:default", "map-route:default", "map-choropleth:default", "globe-corridor:default",
-    "object-3d:reveal", "object-3d:callouts", "tracked-annotation:ring", "tracked-annotation:spotlight",
+    "object-3d:reveal", "object-3d:callouts", "camera-rig-depth-stack:default", "parallax-zoom:default", "parallax-unzoom:default", "push-in:default", "pull-back-reveal:default", "rack-focus:default", "camera-dolly-zoom:default", "tracked-annotation:ring", "tracked-annotation:spotlight",
     "still-motion:parallax", "still-motion:legacy-baseline", "atmosphere:combined-effects", "brand-components:channel-tokens",
   ]);
   if (hoover) {
@@ -506,9 +479,9 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   fs.mkdirSync(FRAMES_DIR, { recursive: true });
   fs.mkdirSync(CONTACT_DIR, { recursive: true });
   fs.cpSync(path.join(ROOT, "build", "fixtures", "maps"), path.join(COMPOSITION_DIR, "build", "fixtures", "maps"), {recursive: true});
-  const [images, maps, globeTexture, objectModel, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeObjectModelFixture(), makeParallaxPhotoFixture()]);
+  const [images, maps, globeTexture, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeParallaxPhotoFixture()]);
   const video = makeSyntheticVideo();
-  const cases = makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto, {fast, hoover});
+  const cases = makeCases(images, video, maps, globeTexture, parallaxPhoto, {fast, hoover});
   const registry = loadTreatmentRegistry(ROOT);
   const loaded = new Map();
   for (const id of [...new Set(cases.filter(item => !item.legacyBaseline && !item.componentFixture).map(item => item.treatmentId))]) {
@@ -523,9 +496,12 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
   if (strictSafeGsap === gsapSource) throw new Error("fixture GSAP compatibility wrapper was not found");
   fs.writeFileSync(gsapTarget, strictSafeGsap);
   const clips = [], css = [], timelines = [], treatmentMedia = [];
+  let cursor = 0;
   for (const [index, item] of cases.entries()) {
-    const start = index * DURATION;
-    const beat = { id: `fixture-${safeName(item.treatmentId)}-${safeName(item.variant)}`, startSec: start, endSec: start + DURATION, durationSec: DURATION, narrationText: `${item.treatmentId} ${item.variant}` };
+    const itemDuration = Number(item.fixtureDurationSec) || DURATION;
+    const start = cursor;
+    cursor += itemDuration;
+    const beat = { id: `fixture-${safeName(item.treatmentId)}-${safeName(item.variant)}`, startSec: start, endSec: start + itemDuration, durationSec: itemDuration, narrationText: `${item.treatmentId} ${item.variant}` };
     const renderParams = item.treatmentId === "tracked-annotation"
       ? { ...item.params, keyframes: item.params.keyframes.map(row => ({ ...row, t: Number(row.t) + start })) }
       : item.params;
@@ -540,7 +516,7 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
     // fixture section paint its pink background over the subject.
     const lifted = item.treatmentId === "tracked-annotation"
       ? { fragment, mediaHtml: "" }
-      : hoistTreatmentTimedMedia(item.treatmentId, fragment, { startSec: start, durationSec: DURATION, trackIndex: 1 });
+      : hoistTreatmentTimedMedia(item.treatmentId, fragment, { startSec: start, durationSec: itemDuration, trackIndex: 1 });
     fragment = lifted.fragment;
     if (lifted.mediaHtml) treatmentMedia.push(lifted.mediaHtml);
     const base = item.baseImage ? `<img class="fixture-base" src="${esc(item.baseImage)}" alt="" />` : "";
@@ -548,16 +524,16 @@ export async function buildTreatmentFixtureComposition({fast = false, hoover = f
       ? stageFixtureFragmentAssets(`${item.treatmentId}-${item.variant}-base`, { html: `<div data-treatment="fixture-base">${base}</div>`, css: "", timeline: "", assets: [{ role: "background", file: item.baseImage }], qa: { expectText: [], expectElements: [] } })
       : null;
     const baseHtml = baseStaged ? baseStaged.html.replace(/^<div data-treatment="fixture-base">|<\/div>$/g, "") : "";
-    clips.push(`<section id="fixture-scene-${index}" class="clip fixture-beat" data-treatment-fixture="${esc(item.treatmentId)}" data-variant="${esc(item.variant)}" data-start="${start.toFixed(4)}" data-duration="${DURATION.toFixed(4)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});">${baseHtml}${fragment.html}<div class="fixture-label">${esc(item.treatmentId)} / ${esc(item.variant)}</div></section>`);
+    clips.push(`<section id="fixture-scene-${index}" class="clip fixture-beat" data-treatment-fixture="${esc(item.treatmentId)}" data-variant="${esc(item.variant)}" data-start="${start.toFixed(4)}" data-duration="${itemDuration.toFixed(4)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});">${baseHtml}${fragment.html}<div class="fixture-label">${esc(item.treatmentId)} / ${esc(item.variant)}</div></section>`);
     if (fragment.css.trim()) css.push(fragment.css);
     timelines.push(`{const t0=${start.toFixed(4)};${fragment.timeline}\n}`);
     item.index = index;
     item.startSec = start;
-    item.durationSec = DURATION;
+    item.durationSec = itemDuration;
     item.beatId = beat.id;
     item.qa = fragment.qa;
   }
-  const total = cases.length * DURATION;
+  const total = cursor;
   const html = `<!doctype html><html><head><meta charset="utf-8">${treatmentVendorHead(vendors)}<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});font-family:Arial,sans-serif}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.fixture-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fixture-label{position:absolute;right:36px;top:32px;z-index:42;padding:12px 18px;border-radius:10px;background:rgba(7,26,51,.92);color:#fff;font:700 24px Arial;letter-spacing:.02em}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="treatment-fixture" data-start="0" data-duration="${total.toFixed(4)}" data-fps="${PROJECT_FPS}" data-width="1920" data-height="1080">${treatmentMedia.join("\n")}${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total.toFixed(4)});window.__timelines=window.__timelines||{};window.__timelines["treatment-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
   fs.writeFileSync(path.join(COMPOSITION_DIR, "index.html"), html);
   fs.writeFileSync(path.join(FIXTURE_ROOT, "fixture-manifest.json"), `${JSON.stringify({ schemaVersion: 1, fps: PROJECT_FPS, width: 1920, height: 1080, durationSec: total, cases: cases.map(({ params: _params, media: _media, ...row }) => row) }, null, 2)}\n`);

@@ -9,22 +9,45 @@ export const PARAMS_SCHEMA = {
     variant: { type: "string", enum: ["turntable", "reveal", "callouts", "scale"] },
     modelFile: { type: "string", minLength: 1, maxLength: 2048 },
     environmentFile: { type: "string", minLength: 1, maxLength: 2048 },
+    environmentSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
     title: { type: "string", maxLength: 180 },
     subtitle: { type: "string", maxLength: 280 },
     startAngle: { type: "number", minimum: -6.283185307179586, maximum: 6.283185307179586 },
     turntableTurns: { type: "number", minimum: 0, maximum: 4 },
     elevationDegrees: { type: "number", minimum: -75, maximum: 75 },
     frameScale: { type: "number", minimum: 1, maximum: 2, description: "Deterministic camera-tightening factor for a deliberately close showcase frame." },
+    cameraFovDegrees: { type: "number", minimum: 20, maximum: 60 },
+    frameMarginFraction: { type: "number", minimum: 0.08, maximum: 0.25 },
     detailDistance: { type: "number", exclusiveMinimum: 0 },
     wholeDistance: { type: "number", exclusiveMinimum: 0 },
-    modelDimensions: { type: "object" },
+    modelDimensions: { type: "object", properties: { heightMeters: { type: "number", exclusiveMinimum: 0 } }, additionalProperties: false },
     referenceHeightMeters: { type: "number", exclusiveMinimum: 0 },
     referenceLabel: { type: "string", maxLength: 80 },
     downscaleTextures: { type: "boolean", description: "Allow deterministic pre-upload downscaling of source textures above 2048px; otherwise validation fails closed." },
-    assetStats: { type: "object" },
-    callouts: { type: "array", maxItems: 4 },
+    assetStats: {
+      type: "object", additionalProperties: false,
+      properties: {
+        triangleCount: { type: "number", minimum: 0 }, triangles: { type: "number", minimum: 0 }, polygonCount: { type: "number", minimum: 0 },
+        maxTextureDimension: { type: "number", minimum: 0 }, textureMaxDimension: { type: "number", minimum: 0 }, maxTextureSize: { type: "number", minimum: 0 },
+      },
+    },
+    callouts: {
+      type: "array", maxItems: 4,
+      items: {
+        type: "object", additionalProperties: false, required: ["label"],
+        properties: {
+          label: { type: "string", minLength: 1 }, node: { type: "string", minLength: 1 },
+          point: { anyOf: [{ type: "array", minItems: 3, maxItems: 3 }, { type: "object", additionalProperties: false, required: ["x", "y", "z"], properties: { x: { type: "number", minimum: -1, maximum: 1 }, y: { type: "number", minimum: -1, maximum: 1 }, z: { type: "number", minimum: -1, maximum: 1 } } }] },
+          side: { type: "string", enum: ["left", "right"] },
+        },
+      },
+    },
+    proceduralFallback: { type: "boolean" },
+    reconstruction: { type: "boolean" },
+    reconstructionLabel: { type: "string", const: "Illustrative reconstruction" },
+    modelSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
   },
-  additionalProperties: true,
+  additionalProperties: false,
 };
 
 export const MODEL3D_LIMITS = Object.freeze({
@@ -33,6 +56,7 @@ export const MODEL3D_LIMITS = Object.freeze({
 });
 
 const VARIANTS = new Set(PARAMS_SCHEMA.properties.variant.enum);
+const SHA256 = /^[a-f0-9]{64}$/i;
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const text = (value) => String(value ?? "").trim();
 const esc = (value) => text(value)
@@ -63,7 +87,7 @@ const chapterAssetUrl = (file) => {
 };
 
 function statsOf(params) {
-  const stats = params?.assetStats || params?.modelStats || params?.stats || {};
+  const stats = params?.assetStats || {};
   return {
     triangles: stats.triangleCount ?? stats.triangles ?? stats.polygonCount,
     textureDimension: stats.maxTextureDimension ?? stats.textureMaxDimension ?? stats.maxTextureSize,
@@ -75,32 +99,89 @@ function calloutPoint(value) {
   return point.length === 3 && point.every((item) => finite(item) && item >= -1 && item <= 1);
 }
 
-export function validateParams(params) {
+function modelSourceErrors(media, params, errors) {
+  const modelFile = text(media?.file || params.modelFile);
+  if (!modelFile) {
+    if (params.proceduralFallback !== true) errors.push("a source model file or explicit proceduralFallback is required");
+    else if (media && ["provider", "sourceUrl", "recordUrl", "rights", "sha256", "fileSha256"].some(key => media[key] !== undefined)) errors.push("procedural fallback cannot mask incomplete source-model metadata");
+    return;
+  }
+  if (media?.file && params.modelFile && String(media.file).replaceAll("\\", "/") !== String(params.modelFile).replaceAll("\\", "/")) {
+    errors.push("media.file does not match modelFile");
+  }
+  if (/^(?:https?:|data:|blob:)/i.test(modelFile) || /^(?:[A-Za-z]:[\\/]|\/)/.test(modelFile) || modelFile.replaceAll("\\", "/").split("/").includes("..")) {
+    errors.push("modelFile must be a materialized project-relative local asset");
+  }
+  if (!/\.(?:gltf|glb)$/i.test(modelFile)) errors.push("modelFile must be glTF or GLB");
+  const provider = text(media?.provider).toLowerCase();
+  if (media?.mediaType !== "model3d") errors.push("source model mediaType must be model3d");
+  const rights = media?.rights && typeof media.rights === "object" ? media.rights : {};
+  const license = text(rights.license || media?.license).toLowerCase();
+  const hash = text(media?.sha256 || media?.fileSha256 || params.modelSha256).toLowerCase();
+  if (!SHA256.test(hash)) errors.push("source model requires a SHA-256 content hash");
+  if (media?.sha256 && params.modelSha256 && String(media.sha256).toLowerCase() !== String(params.modelSha256).toLowerCase()) {
+    errors.push("model content hash does not match modelSha256");
+  }
+  if (!/^https:\/\//i.test(text(media?.sourceUrl))) errors.push("source model requires its HTTPS sourceUrl");
+  if (!/^https:\/\//i.test(text(media?.recordUrl))) errors.push("source model requires its HTTPS recordUrl");
+  const rightsEligible = provider === "polyhaven"
+    ? /^(?:cc0|creative commons zero)$/.test(license) && rights.commercialUse === true
+    : provider === "nasa-3d"
+      ? /public[ -]?domain|nasa media usage guidelines/.test(license) && rights.commercialUse === true && rights.endorsementRestriction === true
+      : false;
+  if (!rightsEligible) errors.push("source model must be an eligible Poly Haven CC0 or NASA public-domain asset with its rights restrictions bound");
+  if (!text(media?.creator || rights.attribution)) errors.push("source model attribution is required");
+}
+
+export function validateParams(params, input = {}) {
   const errors = [];
   if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
   const variant = text(params.variant);
+  for (const key of Object.keys(params)) if (!Object.hasOwn(PARAMS_SCHEMA.properties, key)) errors.push(`unknown parameter ${key}`);
   if (!VARIANTS.has(variant)) errors.push(`variant must be one of ${[...VARIANTS].join(", ")}`);
-  for (const key of ["modelFile", "environmentFile", "title", "subtitle", "referenceLabel"]) {
+  for (const key of ["modelFile", "environmentFile", "title", "subtitle", "referenceLabel", "reconstructionLabel"]) {
     if (params[key] !== undefined && typeof params[key] !== "string") errors.push(`${key} must be a string`);
   }
-  for (const key of ["startAngle", "turntableTurns", "elevationDegrees", "frameScale", "detailDistance", "wholeDistance", "referenceHeightMeters"]) {
+  for (const key of ["startAngle", "turntableTurns", "elevationDegrees", "frameScale", "cameraFovDegrees", "frameMarginFraction", "detailDistance", "wholeDistance", "referenceHeightMeters"]) {
     if (params[key] !== undefined && !finite(params[key])) errors.push(`${key} must be a finite number`);
   }
+  if (params.startAngle !== undefined && (params.startAngle < -Math.PI * 2 || params.startAngle > Math.PI * 2)) errors.push("startAngle must be between minus 2 pi and 2 pi radians");
   if (params.turntableTurns !== undefined && (params.turntableTurns < 0 || params.turntableTurns > 4)) errors.push("turntableTurns must be between 0 and 4");
   if (params.elevationDegrees !== undefined && (params.elevationDegrees < -75 || params.elevationDegrees > 75)) errors.push("elevationDegrees must be between -75 and 75");
   if (params.frameScale !== undefined && (params.frameScale < 1 || params.frameScale > 2)) errors.push("frameScale must be between 1 and 2");
+  if (params.cameraFovDegrees !== undefined && (params.cameraFovDegrees < 20 || params.cameraFovDegrees > 60)) errors.push("cameraFovDegrees must be between 20 and 60 degrees");
+  if (params.frameMarginFraction !== undefined && (params.frameMarginFraction < 0.08 || params.frameMarginFraction > 0.25)) errors.push("frameMarginFraction must be between 0.08 and 0.25");
   if (params.downscaleTextures !== undefined && typeof params.downscaleTextures !== "boolean") errors.push("downscaleTextures must be boolean");
+  if (params.proceduralFallback !== undefined && typeof params.proceduralFallback !== "boolean") errors.push("proceduralFallback must be boolean");
+  if (params.reconstruction !== undefined && typeof params.reconstruction !== "boolean") errors.push("reconstruction must be boolean");
+  if (params.proceduralFallback === true && (params.reconstruction !== true || params.reconstructionLabel !== "Illustrative reconstruction")) {
+    errors.push('proceduralFallback requires reconstruction=true and reconstructionLabel="Illustrative reconstruction"');
+  }
+  if (params.reconstructionLabel !== undefined && params.reconstructionLabel !== "Illustrative reconstruction") errors.push('reconstructionLabel must be "Illustrative reconstruction"');
+  if (params.reconstruction === true && params.reconstructionLabel !== "Illustrative reconstruction") errors.push('reconstruction=true requires reconstructionLabel="Illustrative reconstruction"');
+  if (input.media !== undefined || params.modelFile !== undefined || params.proceduralFallback === true) modelSourceErrors(input.media, params, errors);
+
+  if (params.modelDimensions && Object.keys(params.modelDimensions).some(key => key !== "heightMeters")) errors.push("modelDimensions only accepts heightMeters");
+  if (params.modelSha256 !== undefined && !SHA256.test(params.modelSha256)) errors.push("modelSha256 must be a SHA-256 digest");
+  if (params.environmentSha256 !== undefined && !SHA256.test(params.environmentSha256)) errors.push("environmentSha256 must be a SHA-256 digest");
+  if (params.assetStats && Object.keys(params.assetStats).some(key => !["triangleCount", "triangles", "polygonCount", "maxTextureDimension", "textureMaxDimension", "maxTextureSize"].includes(key))) errors.push("assetStats contains an unsupported field");
+  if (Array.isArray(params.callouts)) params.callouts.forEach((callout, index) => {
+    if (callout && typeof callout === "object" && !Array.isArray(callout)) {
+      for (const key of Object.keys(callout)) if (!["label", "node", "point", "side"].includes(key)) errors.push(`callouts[${index}] contains unsupported field ${key}`);
+      if (callout.point && typeof callout.point === "object" && !Array.isArray(callout.point) && Object.keys(callout.point).some(key => !["x", "y", "z"].includes(key))) errors.push(`callouts[${index}].point contains an unsupported field`);
+    }
+  });
 
   const stats = statsOf(params);
-  if (stats.triangles !== undefined && (!finite(Number(stats.triangles)) || Number(stats.triangles) < 0)) errors.push("assetStats.triangleCount must be a non-negative number");
-  else if (Number(stats.triangles) > MODEL3D_LIMITS.maxTriangles) errors.push(`MODEL3D_TRIANGLE_CAP_EXCEEDED: ${Number(stats.triangles)} > ${MODEL3D_LIMITS.maxTriangles}`);
-  if (stats.textureDimension !== undefined && (!finite(Number(stats.textureDimension)) || Number(stats.textureDimension) < 0)) errors.push("assetStats.maxTextureDimension must be a non-negative number");
-  else if (Number(stats.textureDimension) > MODEL3D_LIMITS.maxTextureDimension && params.downscaleTextures !== true) errors.push(`MODEL3D_TEXTURE_CAP_EXCEEDED: ${Number(stats.textureDimension)} > ${MODEL3D_LIMITS.maxTextureDimension}; set downscaleTextures=true only when the source policy permits deterministic pre-upload downscaling`);
+  if (stats.triangles !== undefined && (!finite(stats.triangles) || stats.triangles < 0)) errors.push("assetStats.triangleCount must be a non-negative number");
+  else if (stats.triangles > MODEL3D_LIMITS.maxTriangles) errors.push(`MODEL3D_TRIANGLE_CAP_EXCEEDED: ${stats.triangles} > ${MODEL3D_LIMITS.maxTriangles}`);
+  if (stats.textureDimension !== undefined && (!finite(stats.textureDimension) || stats.textureDimension < 0)) errors.push("assetStats.maxTextureDimension must be a non-negative number");
+  else if (stats.textureDimension > MODEL3D_LIMITS.maxTextureDimension && params.downscaleTextures !== true) errors.push(`MODEL3D_TEXTURE_CAP_EXCEEDED: ${stats.textureDimension} > ${MODEL3D_LIMITS.maxTextureDimension}; set downscaleTextures=true only when the source policy permits deterministic pre-upload downscaling`);
 
   if (variant === "scale") {
-    const dimensions = params.modelDimensions || params.dimensions;
-    if (!dimensions || !finite(Number(dimensions.heightMeters)) || Number(dimensions.heightMeters) <= 0) errors.push("scale variant requires modelDimensions.heightMeters");
-    if (!finite(Number(params.referenceHeightMeters)) || Number(params.referenceHeightMeters) <= 0) errors.push("scale variant requires referenceHeightMeters");
+    const dimensions = params.modelDimensions;
+    if (!dimensions || !finite(dimensions.heightMeters) || dimensions.heightMeters <= 0) errors.push("scale variant requires modelDimensions.heightMeters");
+    if (!finite(params.referenceHeightMeters) || params.referenceHeightMeters <= 0) errors.push("scale variant requires referenceHeightMeters");
   }
   if (variant === "callouts") {
     if (!Array.isArray(params.callouts) || params.callouts.length === 0) errors.push("callouts variant requires a non-empty callouts array");
@@ -119,16 +200,20 @@ function smoothstep(value) { const t = clamp(value, 0, 1); return t * t * (3 - 2
 
 /** Pure camera contract used by the browser scene and by deterministic unit tests. */
 export function cameraForProgress({ variant = "turntable", progress = 0, radius = 1, params = {} } = {}) {
-  const p = clamp(Number(progress) || 0, 0, 1);
-  const r = Math.max(0.001, Number(radius) || 1);
-  const elevation = (Number(params.elevationDegrees) || 12) * Math.PI / 180;
-  const base = Number(params.startAngle) || 0;
-  const verticalFov = (Number(params.cameraFovDegrees) || 32) * Math.PI / 180;
-  const margin = clamp(Number(params.frameMarginFraction) || .1, .08, .25);
+  if (!finite(progress) || progress < 0 || progress > 1) throw new RangeError("camera progress must be finite and between 0 and 1");
+  if (!finite(radius) || radius <= 0 || radius > 1_000_000) throw new RangeError("camera radius must be positive, finite, and at most 1000000");
+  const cameraParams = validateParams({ variant, ...params });
+  if (!cameraParams.valid) throw new RangeError(`invalid camera parameters: ${cameraParams.errors.join("; ")}`);
+  const p = progress;
+  const r = radius;
+  const elevation = (params.elevationDegrees ?? 12) * Math.PI / 180;
+  const base = params.startAngle ?? 0;
+  const verticalFov = (params.cameraFovDegrees ?? 32) * Math.PI / 180;
+  const margin = params.frameMarginFraction ?? .1;
   const projectedRadius = Math.max(.05, 1 - margin * 2);
   const safeDistance = r * Math.sqrt(1 + 1 / (projectedRadius * Math.tan(verticalFov / 2)) ** 2);
   let angle = base;
-  const frameScale = clamp(Number(params.frameScale) || 1, 1, 2);
+  const frameScale = params.frameScale ?? 1;
   const framedDistance = safeDistance / frameScale;
   let distance = framedDistance;
   if (variant === "turntable") {
@@ -220,6 +305,28 @@ if (root && canvas && stage) {
   let bounds = { center: new THREE.Vector3(), radius: 1, size: new THREE.Vector3(1, 1, 1) };
   const loader = new GLTFLoader();
   const capError = (code, message) => { const error = new Error(message); error.code = code; return error; };
+  const makeProceduralFallback = () => {
+    const group = new THREE.Group();
+    group.name = 'ProceduralIllustration';
+    const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x43d6c5, roughness: .58, metalness: .22 });
+    const accentMaterial = new THREE.MeshStandardMaterial({ color: 0xe6aa42, roughness: .42, metalness: .3 });
+    const body = new THREE.Mesh(new THREE.IcosahedronGeometry(.72, 1), bodyMaterial);
+    body.name = 'IllustrativeBody';
+    group.add(body);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.98, .045, 8, 36), accentMaterial);
+    ring.name = 'IllustrativeOrbit';
+    ring.rotation.x = Math.PI * .37;
+    group.add(ring);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, .65, 10), accentMaterial);
+    stem.name = 'IllustrativeStem';
+    stem.position.y = .88;
+    group.add(stem);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.15, 12, 8), accentMaterial);
+    cap.name = 'IllustrativeCap';
+    cap.position.y = 1.25;
+    group.add(cap);
+    return group;
+  };
   const downscaleTexture = (texture) => {
     const image = texture?.image;
     const width = Number(image?.naturalWidth || image?.videoWidth || image?.width || 0);
@@ -307,9 +414,12 @@ if (root && canvas && stage) {
   };
   sceneState.renderAt = renderAt;
   sceneState.readyPromise = new Promise((resolve, reject) => {
-    const modelPromise = new Promise((resolveModel, rejectModel) => loader.load(CONFIG.modelFile, (gltf) => resolveModel(gltf), undefined, rejectModel));
+    const modelPromise = CONFIG.modelFile
+      ? new Promise((resolveModel, rejectModel) => loader.load(CONFIG.modelFile, (gltf) => resolveModel(gltf), undefined, rejectModel))
+      : Promise.resolve(null);
     const environmentPromise = CONFIG.environmentFile ? new Promise((resolveEnvironment, rejectEnvironment) => new RGBELoader().load(CONFIG.environmentFile, (texture) => resolveEnvironment(texture), undefined, rejectEnvironment)) : Promise.resolve(null);
     Promise.all([modelPromise, environmentPromise]).then(([gltf, environment]) => {
+      if (!gltf) throw capError('MODEL3D_SOURCE_MISSING', 'MODEL3D_SOURCE_MISSING: no source model was supplied');
       model = gltf.scene;
       modelRoot.add(model);
       const stats = inspectModel(modelRoot);
@@ -328,6 +438,23 @@ if (root && canvas && stage) {
       renderAt(window.__hfThreeTime || CONFIG.beatStart);
       resolve(stats);
     }).catch((error) => {
+      if (CONFIG.params.proceduralFallback === true) {
+        while (modelRoot.children.length) modelRoot.remove(modelRoot.children[0]);
+        model = makeProceduralFallback();
+        modelRoot.add(model);
+        const stats = inspectModel(modelRoot);
+        fitModel();
+        sceneState.ready = true;
+        root.dataset.object3dReady = 'true';
+        root.dataset.object3dFallback = 'procedural';
+        root.dataset.object3dFallbackReason = String(error?.code || 'MODEL3D_LOAD_FAILED');
+        root.dataset.object3dTriangles = String(stats.triangles);
+        root.dataset.object3dTextureMax = String(stats.maxTextureDimension);
+        if (loading) loading.setAttribute('aria-hidden', 'true');
+        renderAt(window.__hfThreeTime || CONFIG.beatStart);
+        resolve({ ...stats, fallback: 'procedural' });
+        return;
+      }
       const code = String(error?.code || 'MODEL3D_LOAD_FAILED');
       root.dataset.object3dError = code;
       if (errorNode) { errorNode.textContent = code; errorNode.hidden = false; }
@@ -364,18 +491,19 @@ function colors(look = {}) {
 }
 
 export function render({ params = {}, look = {}, media = null, beat = {}, canvas = {} } = {}) {
-  const checked = validateParams(params);
+  const checked = validateParams(params, { media });
   if (!checked.valid) throw new Error(`object-3d: invalid params: ${checked.errors.join("; ")}`);
   const modelFile = text(media?.file || params.modelFile);
-  if (!modelFile) throw new Error("object-3d: model3d media.file or params.modelFile is required");
+  const proceduralFallback = params.proceduralFallback === true;
   const environmentFile = text(params.environmentFile || media?.environmentFile || media?.hdriFile || "");
-  if (/^(?:https?:|data:|blob:)/i.test(modelFile) || /^(?:https?:|data:|blob:)/i.test(environmentFile)) {
+  if ((modelFile && /^(?:https?:|data:|blob:)/i.test(modelFile)) || /^(?:https?:|data:|blob:)/i.test(environmentFile)) {
     throw new Error("object-3d: remote model/environment URLs are not allowed; materialize reviewed local assets first");
   }
   const id = slug(beat.id || "beat");
   const palette = colors(look);
   const provider = text(media?.provider).toLowerCase();
   const rightsGuard = provider === "nasa-3d" || media?.rights?.endorsementRestriction === true;
+  const attribution = text(media?.creator || media?.rights?.attribution);
   const title = text(params.title);
   const subtitle = text(params.subtitle);
   const callouts = Array.isArray(params.callouts) ? params.callouts : [];
@@ -389,6 +517,8 @@ export function render({ params = {}, look = {}, media = null, beat = {}, canvas
   ${params.variant === "scale" ? `<div class="object3d-scale-ref" data-scale-ratio="${scaleRatio.toFixed(6)}" style="height:${(38 * scaleRatio).toFixed(3)}%;"><span class="object3d-scale-head"></span><span class="object3d-scale-body"></span><span class="object3d-scale-label">${esc(params.referenceLabel || "Reference")}</span></div>` : ""}
   ${calloutSvg}${calloutLabels}
   <div class="object3d-copy">${title ? `<div class="object3d-kicker">${esc(title)}</div>` : ""}${subtitle ? `<div class="object3d-subtitle">${esc(subtitle)}</div>` : ""}</div>
+  ${attribution ? `<div class="object3d-source-disclosure" data-object3d-source>Source: ${esc(attribution)}</div>` : ""}
+  ${proceduralFallback ? `<div class="object3d-reconstruction-disclosure" data-object3d-disclosure>${esc(params.reconstructionLabel)}</div>` : ""}
   ${rightsGuard ? `<div class="object3d-rights-guard" data-rights-guard aria-label="NASA endorsement restriction" title="NASA endorsement restriction">NASA endorsement restricted</div>` : ""}
   <div class="object3d-loading" data-object3d-loading role="status">Loading model</div>
   <div class="object3d-error" data-object3d-error hidden></div>
@@ -410,16 +540,18 @@ ${cssSelector} .object3d-scale-head{position:absolute;left:50%;top:0;width:18%;a
 ${cssSelector} .object3d-scale-body{position:absolute;left:50%;bottom:0;width:58%;height:78%;background:${palette.accent2};transform:translateX(-50%);clip-path:polygon(35% 0,65% 0,82% 36%,100% 100%,0 100%,18% 36%);}
 ${cssSelector} .object3d-scale-label{position:absolute;right:calc(100% + 12px);bottom:0;white-space:nowrap;color:${palette.accent2};font-size:clamp(14px,1vw,22px);font-weight:700;}
 ${cssSelector} .object3d-rights-guard{position:absolute;z-index:5;right:4.5%;top:7%;padding:7px 10px;border:1px solid ${palette.accent2};border-radius:3px;color:${palette.accent2};background:${palette.panel};font-size:clamp(12px,.8vw,16px);font-weight:700;letter-spacing:.04em;}
+${cssSelector} .object3d-source-disclosure,${cssSelector} .object3d-reconstruction-disclosure{position:absolute;z-index:5;left:5%;bottom:6%;padding:8px 12px;background:${palette.panel};color:${palette.ink};font-size:clamp(14px,.9vw,20px);}
+${cssSelector} .object3d-reconstruction-disclosure{left:auto;right:5%;top:7%;bottom:auto;border:1px solid ${palette.accent2};color:${palette.accent2};font-weight:700;}
 ${cssSelector} [data-object3d-loading][aria-hidden="true"]{display:none;}
 ${cssSelector} [hidden]{display:none !important;}`;
   const timelineDuration = Math.max(0.001, Number(beat.durationSec) || 1);
   const enter = Math.min(0.55, timelineDuration * 0.24);
   const calloutEnter = Math.min(.36, timelineDuration * .22);
   const timeline = `tl.fromTo('${cssSelector} .object3d-copy',{opacity:0,y:24},{opacity:1,y:0,duration:${enter.toFixed(4)},ease:'power3.out'},t0);tl.fromTo('${cssSelector} .object3d-stage',{opacity:0,scale:.97},{opacity:1,scale:1,duration:${Math.min(.72, timelineDuration * .35).toFixed(4)},ease:'expo.out'},t0);${callouts.length ? `tl.fromTo('${cssSelector} .object3d-callout',{opacity:0,x:18},{opacity:1,x:0,duration:${calloutEnter.toFixed(4)},stagger:${Math.min(.04, timelineDuration * .02).toFixed(4)},ease:'power3.out'},t0 + ${Math.min(.04, timelineDuration * .02).toFixed(4)});` : ""}`;
-  const assets = [{ role: "model", file: modelFile, ...(text(media?.sha256 || media?.fileSha256) ? { sha256: text(media.sha256 || media.fileSha256) } : {}) }];
+  const assets = modelFile ? [{ role: "model", file: modelFile, sha256: text(media?.sha256 || media?.fileSha256 || params.modelSha256).toLowerCase() }] : [];
   if (environmentFile) assets.push({ role: "environment-hdri", file: environmentFile, ...(text(params.environmentSha256 || media?.environmentSha256) ? { sha256: text(params.environmentSha256 || media.environmentSha256) } : {}) });
-  const expectText = [title, subtitle, ...callouts.map((callout) => text(callout.label))].filter(Boolean);
-  const expectElements = ["[data-object3d-canvas]", "[data-object3d-ready]", ...(callouts.length ? ["[data-object3d-callout-svg]", "[data-callout-index]"] : []), ...(rightsGuard ? ["[data-rights-guard]"] : [])];
+  const expectText = [title, subtitle, ...callouts.map((callout) => text(callout.label)), ...(attribution ? [`Source: ${attribution}`] : []), ...(proceduralFallback ? [params.reconstructionLabel] : [])].filter(Boolean);
+  const expectElements = ["[data-object3d-canvas]", "[data-object3d-ready]", ...(callouts.length ? ["[data-object3d-callout-svg]", "[data-callout-index]"] : []), ...(rightsGuard ? ["[data-rights-guard]"] : []), ...(attribution ? ["[data-object3d-source]"] : []), ...(proceduralFallback ? ["[data-object3d-disclosure]"] : [])];
   const moduleScript = sceneScript({ beat, params, media, canvas, id, modelFile, environmentFile, rightsGuard, background: palette.background });
   const rootClose = html.lastIndexOf("</div>");
   return { html: `${html.slice(0, rootClose)}${moduleScript}</div>`, css, timeline, assets, qa: { expectText: rightsGuard ? [...expectText, "NASA endorsement restricted"] : expectText, expectElements } };

@@ -62,6 +62,8 @@ assert.match(validateParams({ variant: "turntable", assetStats: { maxTextureDime
 assert.equal(validateParams({ variant: "turntable", assetStats: { maxTextureDimension: 4096 }, downscaleTextures: true }).valid, true);
 assert.equal(validateParams({ variant: "callouts", callouts: [{ label: "A", point: [0, 0, 0] }] }).valid, true);
 assert.equal(validateParams({ variant: "scale", modelDimensions: { heightMeters: 2 }, referenceHeightMeters: 1 }).valid, true);
+assert.equal(validateParams({ variant: "turntable", proceduralFallback: true, reconstruction: true, reconstructionLabel: "Illustrative reconstruction" }).valid, true);
+assert.equal(validateParams({ variant: "turntable", proceduralFallback: true, reconstruction: true }).valid, false, "procedural fallbacks must disclose reconstruction");
 
 const cameraA = cameraForProgress({ variant: "turntable", progress: 0.35, radius: 2, params: { startAngle: 0.2, turntableTurns: 0.75 } });
 const cameraB = cameraForProgress({ variant: "turntable", progress: 0.35, radius: 2, params: { startAngle: 0.2, turntableTurns: 0.75 } });
@@ -80,17 +82,19 @@ const fragment = renderTreatmentFragment({
   treatment: { id: TREATMENT_ID, renderer: { kind: "subcomposition" }, qaProfile: "object-3d-v1" },
   renderer: { TREATMENT_ID, PARAMS_SCHEMA, validateParams, render },
 }, {
-  params: { variant: "turntable", title: "Triangle" },
-  media: { file: "build/fixtures/model3d/tiny-triangle.glb", provider: "nasa-3d", rights: { endorsementRestriction: true } },
+  params: { variant: "turntable", title: "Procedural fixture", proceduralFallback: true, reconstruction: true, reconstructionLabel: "Illustrative reconstruction" },
+  media: null,
   beat: { id: "fixture-beat", startSec: 0, durationSec: 4 },
   canvas: { width: 320, height: 180, fps: 30 },
 });
 assert.match(fragment.html, /^<div\b[\s\S]*<\/div>$/);
 assert.match(fragment.html, /type="module"/);
 assert.match(fragment.html, /__hf\.buildReady/);
-assert(fragment.qa.expectText.includes("NASA endorsement restricted"));
-assert(fragment.qa.expectElements.includes("[data-rights-guard]"));
-assert.equal(fragment.assets[0].file, "build/fixtures/model3d/tiny-triangle.glb");
+assert(fragment.qa.expectText.includes("Illustrative reconstruction"));
+assert(fragment.qa.expectElements.includes("[data-object3d-disclosure]"));
+assert.match(fragment.html, /data-object3d-disclosure/);
+assert.match(fragment.html, /ProceduralIllustration/);
+assert.equal(fragment.assets.length, 0);
 assert(!/Math\.random|Date\.now/.test(fragment.timeline));
 
 const browser = resolveTurntableBrowser();

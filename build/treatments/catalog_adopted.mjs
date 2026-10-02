@@ -41,8 +41,20 @@ export const PARAMS_SCHEMA = {
     value: { type: "number" }, unit: { type: "string", maxLength: 24 }, date: { type: "string", maxLength: 40 },
     target: { type: "object" }, points: { type: "array", minItems: 2, maxItems: 12 }, states: { type: "array", minItems: 2, maxItems: 2 },
     rows: { type: "array", minItems: 2, maxItems: 12 }, source: { type: "object" }, provenance: { type: "object" },
-    geometry: { type: "object" }, depthMap: { type: "object" }, heroMoment: { type: "boolean" },
+    geometry: { type: "object" },
+    depthMap: {
+      type: "object", additionalProperties: false, required: ["file", "sha256", "maskConfidence"],
+      properties: {
+        file: { type: "string", minLength: 1 },
+        sha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+        maskConfidence: { type: "number", minimum: 0.9, maximum: 1 },
+      },
+    },
+    foregroundFile: { type: "string", minLength: 1 }, foregroundSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+    focusPlanes: { type: "array", minItems: 2, maxItems: 2 }, heroMoment: { type: "boolean" },
     reconstruction: { type: "boolean" }, reconstructionLabel: { type: "string" },
+    cameraFovDegrees: { type: "number", minimum: 20, maximum: 60 },
+    frameMarginFraction: { type: "number", minimum: 0.08, maximum: 0.25 },
   },
 };
 
@@ -88,6 +100,9 @@ function validate(params, input = {}, id = "") {
     const media = input?.media || {};
     if (!text(media.file || media.sourceFile || media.path || params.imageFile)) errors.push("still-camera treatments require the currently bound image media file");
     sourceErrors(params, errors);
+    if (media.sha256 && params.source?.sha256 && String(media.sha256).toLowerCase() !== String(params.source.sha256).toLowerCase()) errors.push("still-camera source hash must match the bound image media hash");
+    if (params.cameraFovDegrees !== undefined && (!number(params.cameraFovDegrees) || params.cameraFovDegrees < 20 || params.cameraFovDegrees > 60)) errors.push("cameraFovDegrees must be finite and between 20 and 60 degrees");
+    if (params.frameMarginFraction !== undefined && (!number(params.frameMarginFraction) || params.frameMarginFraction < 0.08 || params.frameMarginFraction > 0.25)) errors.push("frameMarginFraction must be finite and between 0.08 and 0.25");
     if (DEPTH_TREATMENTS.has(id)) {
       if (!params.depthMap || !text(params.depthMap.file) || !sha256.test(params.depthMap.sha256 || "")) errors.push("depth treatment requires a hash-bound depth map asset");
       if (!params.depthMap || !number(params.depthMap.maskConfidence) || params.depthMap.maskConfidence < 0.9) errors.push("depth treatment requires maskConfidence >= 0.9");
@@ -243,6 +258,16 @@ function renderSvg(id, params, palette) {
   return `<svg viewBox="0 0 1920 1080"><rect x="210" y="170" width="1500" height="740" fill="${paper}" opacity=".05" stroke="${muted}" stroke-width="3"/><text class="title" x="250" y="470">${label}</text><text class="source" x="250" y="570">${esc(params.unit || "")}</text></svg>`;
 }
 
+function cameraScales(id, params = {}) {
+  const fov = (params.cameraFovDegrees ?? 32) * Math.PI / 180;
+  const margin = params.frameMarginFraction ?? 0.1;
+  const amplitude = clamp(Math.tan(16 * Math.PI / 180) / Math.tan(fov / 2) * (0.8 / (1 - margin * 2)), 0.5, 1.5);
+  const near = 1.02;
+  const far = near + 0.08 * amplitude;
+  const pullBack = id === "pull-back-reveal" || id === "parallax-unzoom";
+  return { from: pullBack ? far : near, to: pullBack ? near : far, amplitude };
+}
+
 function renderFor(id, input = {}) {
   const params = input.params || {};
   const look = input.look || {};
@@ -262,11 +287,12 @@ function renderFor(id, input = {}) {
   const html = `<div class="catalog-adopted catalog-${esc(familyFor(id))}" data-treatment="${id}" data-family="${familyFor(id)}" data-source-id="${esc(params.source?.sourceId || "")}" data-provenance="${esc(textSource)}">${photo}${foreground}<div class="catalog-art">${svg}</div>${stateLayers}${focusLayers}${counter}${label && labelOverlay ? `<div class="catalog-label">${esc(label)}</div>` : ""}${params.reconstruction === true ? `<div class="catalog-reconstruction">${esc(params.reconstructionLabel)}</div>` : ""}</div>`;
   const motion = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.02,x:0,y:0" : "scale:1.12,x:0,y:0" : TRANSITIONS.has(id) ? "x:0" : "opacity:1";
   const from = CAMERA_TREATMENTS.has(id) ? id === "pull-back-reveal" || id === "parallax-unzoom" ? "scale:1.12,x:0,y:0" : "scale:1.02,x:0,y:0" : TRANSITIONS.has(id) ? "x:-1200" : "opacity:0";
+  const camera = CAMERA_TREATMENTS.has(id) ? cameraScales(id, params) : null;
   const cameraTimeline = CAMERA_TREATMENTS.has(id) ? id === "rack-focus"
-    ? `tl.fromTo('#catalog-${id} .catalog-photo',{filter:'blur(0px)'},{filter:'blur(5px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{filter:'blur(5px)'},{filter:'blur(0px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-0',{opacity:1},{opacity:.25,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-1',{opacity:.25},{opacity:1,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+    ? `tl.fromTo('#catalog-${id} .catalog-photo',{filter:'blur(0px)'},{filter:'blur(${(3 * camera.amplitude).toFixed(2)}px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{filter:'blur(${(3 * camera.amplitude).toFixed(2)}px)'},{filter:'blur(0px)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-0',{opacity:1},{opacity:.25,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-focus-label-1',{opacity:.25},{opacity:1,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
     : id === "parallax-zoom" || id === "parallax-unzoom" || id === "camera-rig-depth-stack" || id === "camera-dolly-zoom"
-      ? `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${id === "parallax-unzoom" ? 1.1 : 1.02}},{scale:${id === "parallax-unzoom" ? 1.02 : 1.1},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${id === "parallax-unzoom" ? 1.18 : 1.02}},{scale:${id === "parallax-unzoom" ? 1.02 : id === "camera-dolly-zoom" ? 1.02 : 1.18},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
-      : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${id === "pull-back-reveal" ? 1.12 : 1.02}},{scale:${id === "pull-back-reveal" ? 1.02 : 1.12},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+      ? `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);tl.fromTo('#catalog-${id} .catalog-foreground',{scale:${(id === "parallax-unzoom" ? camera.from + .08 : camera.from).toFixed(4)}},{scale:${(id === "camera-dolly-zoom" ? 1.02 : id === "parallax-unzoom" ? camera.to : camera.to + .08).toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+      : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
     : "";
   const timeline = id === "fade-through"
     ? `tl.fromTo('#catalog-${id}',{opacity:0},{opacity:.96,duration:${(duration / 2).toFixed(3)},ease:'power1.in'},t0);tl.to('#catalog-${id}',{opacity:0,duration:${(duration / 2).toFixed(3)},ease:'power1.out'},t0+${(duration / 2).toFixed(3)});`
