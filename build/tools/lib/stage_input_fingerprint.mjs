@@ -10,6 +10,30 @@ import {jobDirectoryForEpisode, jobStructureFile} from "./job_store.mjs";
 import {buildReuseIdentity, reuseValueHash} from "./reuse_identity.mjs";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+
+export function sha256Text(text) {
+  if (typeof text !== "string") throw new TypeError("sha256Text expects a string");
+  return sha256(text);
+}
+
+export async function sha256File(filePath) {
+  const hash = crypto.createHash("sha256");
+  for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
+  return hash.digest("hex");
+}
+
+export function canonicalizeBaselineReport(reportText) {
+  if (typeof reportText !== "string") throw new TypeError("reportText must be a string");
+  const matches = [...reportText.matchAll(/^(baselineReportHash:[ \t]*)([0-9a-f]{64})(?=[ \t]*\r?$)/gm)];
+  if (matches.length !== 1) throw new Error("report must contain exactly one valid baselineReportHash field");
+  const match = matches[0];
+  const digestStart = match.index + match[1].length;
+  return reportText.slice(0, digestStart) + "0".repeat(64) + reportText.slice(digestStart + match[2].length);
+}
+
+export function computeCanonicalReportHash(reportText) {
+  return sha256(canonicalizeBaselineReport(reportText));
+}
 const slash = value => String(value || "").replaceAll("\\", "/");
 
 function readJson(file) {

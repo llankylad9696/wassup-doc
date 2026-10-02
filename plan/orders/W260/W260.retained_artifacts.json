@@ -1,0 +1,246 @@
+{
+  "schemaVersion": "W260-RetainedEvidenceV2",
+  "orderId": "W260",
+  "episodeId": "EP001",
+  "hashAlgorithm": "sha256",
+  "engineCommit": "eccd1356f38c9e7ffa0bda5c97b0fbd477ee0130",
+  "artifactAvailability": "incomplete",
+  "scriptHash": "54c4ae817f2d306ca10d9ccc9fa1f0c11f6e67455cc8bf941e491cc2356293cb",
+  "narrationHash": "78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43",
+  "transcriptHash": null,
+  "baselineReportHash": "742ae345475a5f32015ccec5ae3ad6feb5eee94278159478753832c7432056be",
+  "reportPath": "plan/orders/W260/W260.report.md",
+  "artifacts": [
+    {
+      "stageIds": [
+        "S01"
+      ],
+      "path": "PIPELINE_STATE.md",
+      "kind": "stage-evidence",
+      "status": "retained",
+      "bytes": 193,
+      "sha256": "68c1739888e4c11b0a5586746c5015d3b1a9bdac2535f682b0c1bcf6ec6117ed"
+    },
+    {
+      "stageIds": [
+        "S01"
+      ],
+      "path": "build/STAGE_STATUS.md",
+      "kind": "stage-evidence",
+      "status": "retained",
+      "bytes": 196,
+      "sha256": "02ba2fb01a82a49df6ecc8f5a2ebb2eaca4f28d99fac31aa0eaddc0985578ed8"
+    },
+    {
+      "stageIds": [
+        "S02",
+        "S03"
+      ],
+      "path": "build/production_mode.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S02"
+      ],
+      "path": "production/SUPERVISOR_POLICY.json",
+      "kind": "stage-evidence",
+      "status": "retained",
+      "bytes": 1960,
+      "sha256": "9741d81a22402b8215cf5bd639932ddad1bff1d55c36d057345da8fb733e240c"
+    },
+    {
+      "stageIds": [
+        "S03"
+      ],
+      "path": "build/preflight_result.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S03"
+      ],
+      "path": "build/preflight_pass.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S04"
+      ],
+      "path": "build/intake/EP001.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S04"
+      ],
+      "path": "build/intake/current_input_binding.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S05"
+      ],
+      "path": "assets/TH_Converted.mp3",
+      "kind": "narration",
+      "status": "retained",
+      "bytes": 14063095,
+      "sha256": "78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43"
+    },
+    {
+      "stageIds": [
+        "S05"
+      ],
+      "path": "videos/EP001/build/transcript/audio.json",
+      "kind": "transcript",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "scripts/EP001/script.md",
+      "kind": "script",
+      "status": "retained",
+      "bytes": 13260,
+      "sha256": "54c4ae817f2d306ca10d9ccc9fa1f0c11f6e67455cc8bf941e491cc2356293cb"
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "scripts/EP001/narration.txt",
+      "kind": "narration-text",
+      "status": "retained",
+      "bytes": 13260,
+      "sha256": "54c4ae817f2d306ca10d9ccc9fa1f0c11f6e67455cc8bf941e491cc2356293cb"
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "scripts/EP001/beats.json",
+      "kind": "stage-evidence",
+      "status": "retained",
+      "bytes": 23448,
+      "sha256": "19ff09ce06f0cb1c20ccb43ac64f0abef0cfc2e7eb86e5797b2b102360d8800e"
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "scripts/EP001/sources.json",
+      "kind": "stage-evidence",
+      "status": "retained",
+      "bytes": 4360,
+      "sha256": "38dcdd8ad8afde33b84c17e1116c842c7de971b4fc34f934ffa23f6c40ccfb62"
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "scripts/EP001/pronunciations.json",
+      "kind": "stage-evidence",
+      "status": "retained",
+      "bytes": 3099,
+      "sha256": "064e70403b720a83ca1b69e2f6a29cf64a751f3cc8222f7c8bd54443474224d3"
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "scripts/EP001/authoring_manifest.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "metadata/EP001/youtube.md",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "scripts/EP001/standards_preflight.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "research/EP001/evidence_queries.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "research/EP001/candidate_ledger_delta.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S06"
+      ],
+      "path": "research/EP001/evidence_research.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S07"
+      ],
+      "path": "build/briefing_ack.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "stageIds": [
+        "S08"
+      ],
+      "path": "build/media_preflight_pass.json",
+      "kind": "stage-evidence",
+      "status": "missing",
+      "bytes": null,
+      "sha256": null
+    }
+  ]
+}

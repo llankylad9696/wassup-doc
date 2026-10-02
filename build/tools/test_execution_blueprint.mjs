@@ -365,6 +365,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/verify_media_review.mjs", // comment citing a specific EP001-shipped defect that motivated this gate
   "build/tools/verify_transcript_sync.mjs", // incident-remediation comment header
   "build/config/generated_image_profile.json", // dated policy-change annotation (channel-wide policy, not per-episode logic)
+  "build/config/w260_baseline.json", // fixed W260 historical episode inventory; consumed only by the bounded baseline freezer
   // Surfaced 2026-08-06 when this sweep was widened from the single literal "EP001" to any EP###.
   // All prose about PAST episodes' incidents (EP018/EP020/EP021), reviewed one by one; none is
   // logic, and each cites the real run that motivated the rule it sits above.

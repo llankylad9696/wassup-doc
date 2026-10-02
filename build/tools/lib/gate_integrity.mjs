@@ -83,6 +83,8 @@ export const GATE_FILES_HARDCODED = [
   "build/config/engine_release_policy.json",
   "build/config/duration_budgets.json",
   "build/config/affected_tests.json",
+  // Frozen W260 inventory defines the exact historical artifacts admitted to its digest-only baseline.
+  "build/config/w260_baseline.json",
   "build/tools/lib/engine_tree.mjs",
   "build/tools/lib/director_tooling.mjs",
   "build/tools/lib/channel_runtime_state.mjs",

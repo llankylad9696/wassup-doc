@@ -292,6 +292,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/w260_baseline.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/worker_orchestration.json",
       "tier": "HARDCODED"
     },
@@ -2418,6 +2422,25 @@
           "kind": "test",
           "file": "build/tools/test_rule_registry.mjs",
           "symbol": "assertPolicyConfigIsRegistered"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-w260-baseline",
+      "statement": "build/config/w260_baseline.json fixes the historical W260 inventory and must remain in exactly one declared HARDCODED integrity tier.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/w260_baseline.json: \"schemaVersion\": \"W260-BaselineConfigV2\",",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
         }
       ],
       "status": "enforced",

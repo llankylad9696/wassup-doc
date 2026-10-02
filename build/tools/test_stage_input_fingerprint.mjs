@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {AutopilotSupervisor, MAX_DISTINCT_INPUT_RETRIES} from "./lib/autopilot_supervisor.mjs";
-import {computeStageInputFingerprint} from "./lib/stage_input_fingerprint.mjs";
+import {canonicalizeBaselineReport, computeCanonicalReportHash, computeStageInputFingerprint, sha256File, sha256Text} from "./lib/stage_input_fingerprint.mjs";
 import {claimWorkOrder,completeWorkOrder,failWorkOrder,loadWorkOrderStore,syncWorkflowWorkOrders,WorkOrderState} from "./lib/work_orders.mjs";
 
 const write = (root, relative, value) => {
@@ -14,6 +14,30 @@ const write = (root, relative, value) => {
   fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`);
   return file;
 };
+
+{
+  const expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  assert.equal(sha256Text("abc"), expected);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "baseline-hash-api-"));
+  try {
+    const fixturePath = write(root, "fixture.bin", "abc");
+    assert.equal(await sha256File(fixturePath), expected);
+    assert.equal(fs.statSync(fixturePath).size, Buffer.byteLength("abc"));
+    const first = `engineCommit: ${"a".repeat(40)}\nbaselineReportHash: ${"1".repeat(64)}\nbody\n`;
+    const alternateStoredHash = first.replace("1".repeat(64), "2".repeat(64));
+    assert.equal(computeCanonicalReportHash(first), computeCanonicalReportHash(alternateStoredHash));
+    const spaced = `baselineReportHash:\t${"3".repeat(64)}  \nbody\n`;
+    assert.equal(canonicalizeBaselineReport(spaced), `baselineReportHash:\t${"0".repeat(64)}  \nbody\n`, "canonicalization preserves every non-digest byte");
+    assert.notEqual(computeCanonicalReportHash(first), computeCanonicalReportHash(first.replace("body", "Body")));
+    write(root, "production/EXECUTION_MAP.json", {stages: [{id: "S05", requires: []}]});
+    write(root, "assets/TH_Converted.mp3", "first");
+    const fingerprint = gitHead => computeStageInputFingerprint({root, episode: "EP001", stage: "S05", gitHead});
+    const before = fingerprint("a".repeat(40));
+    assert.notEqual(before.sha256, fingerprint("b".repeat(40)).sha256, "engineCommit is fingerprinted");
+    write(root, "assets/TH_Converted.mp3", "second");
+    assert.notEqual(before.sha256, fingerprint("a".repeat(40)).sha256, "input artifact content is fingerprinted");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+}
 
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-phase-fingerprint-"));
