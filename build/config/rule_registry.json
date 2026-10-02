@@ -256,6 +256,10 @@
       "tier": "HARDCODED"
     },
     {
+      "file": "build/config/channel_profiles.json",
+      "tier": "HARDCODED"
+    },
+    {
       "file": "build/config/staleness_reconciliation.json",
       "tier": "HARDCODED"
     },
@@ -2255,6 +2259,30 @@
           "kind": "validator",
           "file": "build/tools/lib/supervisor_side_lane.mjs",
           "symbol": "supervisor_side_lane.json"
+        },
+        {
+          "kind": "test",
+          "file": "build/tools/test_rule_registry.mjs",
+          "symbol": "assertConfigTierCoverage"
+        }
+      ],
+      "status": "enforced",
+      "configTier": "HARDCODED"
+    },
+    {
+      "id": "config-governance-channel-profiles",
+      "statement": "build/config/channel_profiles.json must remain in exactly one declared HARDCODED integrity tier and follow that tier's authorized update route.",
+      "source": "build/config/CLAUDE.md: Every JSON file here must be registered in `lib/gate_integrity.mjs`. Static policy and validator data\nbuild/config/channel_profiles.json: \"schemaVersion\": 1,",
+      "enforcement": [
+        {
+          "kind": "gate",
+          "file": "build/tools/lib/gate_integrity.mjs",
+          "symbol": "GATE_FILES_HARDCODED"
+        },
+        {
+          "kind": "validator",
+          "file": "build/tools/lib/channel_profile_validator.mjs",
+          "symbol": "channel_profiles.json"
         },
         {
           "kind": "test",
