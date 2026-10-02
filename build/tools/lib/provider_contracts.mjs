@@ -7,6 +7,7 @@ export const PROVIDER_CONTRACT_VERSION = "ProviderContractV2";
 export const QUERY_VARIANT_VERSION = "1.0.0";
 export const FIELD_STATES = Object.freeze(["ABSENT", "UNKNOWN", "NOT_APPLICABLE", "INVALID", "VALUE"]);
 export const ROUTE_STATES = Object.freeze(["QUALIFIED", "INELIGIBLE", "DISABLED"]);
+export const QUERY_WIDENING_STEPS = Object.freeze(["add-approved-synonyms"]);
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const CONTRACT_FILE = path.join("build", "config", "provider_contracts.json");
@@ -95,6 +96,9 @@ export function validateProviderContract(contract) {
   }
   if (typeof query.parameter !== "string" && query.parameter !== null) errors.push("query.parameter must be a string or null");
   if (!Array.isArray(query.supportedFilters) || query.supportedFilters.some(item => typeof item !== "string" || !item.trim())) errors.push("query.supportedFilters must be a string array");
+  if (query.wideningSteps !== undefined && (!Array.isArray(query.wideningSteps) || query.wideningSteps.some(step => !QUERY_WIDENING_STEPS.includes(step)) || new Set(query.wideningSteps).size !== query.wideningSteps.length)) errors.push("query.wideningSteps must be a unique array of enumerated widening steps");
+  if (query.approvedSynonyms !== undefined && (!query.approvedSynonyms || typeof query.approvedSynonyms !== "object" || Array.isArray(query.approvedSynonyms) || Object.entries(query.approvedSynonyms).some(([term, values]) => !term.trim() || !Array.isArray(values) || !values.length || values.some(value => typeof value !== "string" || !value.trim()) || new Set(values).size !== values.length))) errors.push("query.approvedSynonyms must map terms to unique nonempty string arrays");
+  if (query.wideningSteps?.includes("add-approved-synonyms") && (!query.approvedSynonyms || !Object.keys(query.approvedSynonyms).length)) errors.push("approved synonym widening requires a nonempty query.approvedSynonyms map");
   if (!Array.isArray(query.acceptedMediaKinds) || query.acceptedMediaKinds.some(item => typeof item !== "string" || !item.trim())) errors.push("query.acceptedMediaKinds must be a string array");
   if (Array.isArray(query.supportedFilters) && Array.isArray(filters.supported) && JSON.stringify([...query.supportedFilters].sort()) !== JSON.stringify([...filters.supported].sort())) errors.push("query.supportedFilters must match filters.supported");
   for (const name of ["itemsPath", "recordIdPath", "sourcePageUrlPath", "directMediaUrlPaths", "thumbnailUrlPaths", "rightsPaths", "licensePaths", "mimePaths", "codecPaths", "bytesPaths", "widthPaths", "heightPaths", "durationPaths", "frameRatePaths", "colorSpacePaths", "audioChannelsPaths"]) {
