@@ -77,8 +77,6 @@ assert.equal(testTimeoutMs("build/tools/test_engine_release_train.mjs"), 480_000
 assert.match(verifier, /testTimeoutMs\(name, \{includeLive\}\)/, "the hardening runner uses the shared timeout policy");
 assert.match(fs.readFileSync(path.join(process.cwd(), "build/tools/affected_tests.mjs"), "utf8"), /testTimeoutMs\(test\)/, "release affected-tests use the same shared timeout policy");}
 assert.match(verifier, /timeout:\s*timeoutFor\(name\)/, "the declared timeout must be applied to spawned tests");
-assert.match(verifier, /quietTestEnvironment\(canonicalTestEnvironment\(\)\)/, "hardening children must receive quiet output mode");
-assert.match(verifier, /status !== 0 && output/, "hardening children print captured output only on failure");
 assert.match(fs.readFileSync(path.join(root, "build/tools/affected_tests.mjs"), "utf8"), /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
 assert.match(fs.readFileSync(path.join(root, "build/tools/affected_tests.mjs"), "utf8"), /quietTestEnvironment\(canonicalTestEnvironment\(\)\)/, "affected-test children must receive quiet output mode");
 

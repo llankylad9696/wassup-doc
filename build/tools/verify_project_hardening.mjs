@@ -5,7 +5,7 @@ import {spawn, spawnSync} from "node:child_process";
 import os from "node:os";
 import crypto from "node:crypto";
 import {performance} from "node:perf_hooks";
-import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite, quietTestEnvironment} from "./lib/hardening_test_catalog.mjs";
+import {discoverHardeningTests, hardeningTestCommand, hardeningTestResource, HOTFIX_FRESH_TESTS, planHardeningSuite} from "./lib/hardening_test_catalog.mjs";
 import {testTimeoutMs, defaultTestConcurrency} from "./lib/test_timeouts.mjs";
 import {canonicalTestEnvironment, getCanonicalTestCache, recordCanonicalTestResults} from "./affected_tests.mjs";
 import {computeEngineTreeHash} from "./lib/engine_tree.mjs";
@@ -25,7 +25,7 @@ const SOURCE_COMMIT = String(sourceCommitResult.stdout || "").trim();
 const ALLOW_BASELINE_CACHE = process.env.TEST_PLAN_ALLOW_BASELINE_CACHE === "1";
 const HOTFIX_MODE = process.env.TEST_PLAN_HOTFIX_MODE === "1";
 const pendingCanonicalResults = [];
-const TEST_CHILD_ENV = quietTestEnvironment(canonicalTestEnvironment());
+const TEST_CHILD_ENV = canonicalTestEnvironment();
 const roundsArg = args.indexOf("--rounds");
 const rounds = roundsArg >= 0 ? Number(args[roundsArg + 1]) : 5;
 if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--rounds must be an integer from 1 to 50");
@@ -84,7 +84,8 @@ function runOne(name, round = null) {
   const file = name.includes("/") ? path.join(ROOT, name) : path.join(TOOLS, name);
   const cached = mode === "stress" ? null : getCanonicalTestCache(ROOT, canonicalName, {candidateTreeHash: CANDIDATE_TREE_HASH, allowBaseline: ALLOW_BASELINE_CACHE && !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName))});
   if (cached) {
-    console.log(`${name} PASS reused outputBytes=0`);
+    console.log(`REUSED ${name} sourceTree=${cached.sourceEngineTreeHash}`);
+    console.log(`PASS ${name}`);
     return {name, round, seconds: 0, status: 0, timedOut: false, signal: null, error: null, mutation: null, reused: cached.reused, outputSha256: cached.outputSha256, cacheRecord: cached};
   }
   const beforeStatus = repositoryStatus();
@@ -105,11 +106,11 @@ function runOne(name, round = null) {
   const mutation = afterStatus !== beforeStatus ? afterStatus : null;
   const status = mutation ? 1 : Number.isInteger(result.status) ? result.status : 1;
   const output = `${Buffer.isBuffer(result.stdout) ? result.stdout.toString("utf8") : String(result.stdout || "")}${Buffer.isBuffer(result.stderr) ? result.stderr.toString("utf8") : String(result.stderr || "")}`;
-  if (status !== 0 && output) process.stderr.write(output);
+  if (output) process.stdout.write(output);
   const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
   const timedOut = result.error?.code === "ETIMEDOUT";
   if (mutation) console.error(`SOURCE_MUTATION ${label}\n${mutation}`);
-  console.log(`${label} ${status === 0 ? "PASS" : "FAIL"} ${seconds.toFixed(2)}s outputBytes=${Buffer.byteLength(output)}${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
+  console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
   if (status === 0 && !mutation) pendingCanonicalResults.push({test: canonicalName, candidateTreeHash: CANDIDATE_TREE_HASH, sourceCommit: SOURCE_COMMIT,
     status: "passed", outputSha256, durationMs: seconds * 1000, startedAt, endedAt, sourceIsolation: true});
   return {
@@ -142,7 +143,7 @@ function runOneAsync(name) {
   return new Promise(resolve => {
     const cached = mode === "stress" ? null : getCanonicalTestCache(ROOT, canonicalName, {candidateTreeHash: CANDIDATE_TREE_HASH, allowBaseline: ALLOW_BASELINE_CACHE && !(HOTFIX_MODE && HOTFIX_FRESH_TESTS.includes(canonicalName))});
     if (cached) {
-      process.stdout.write(`${name} PASS reused outputBytes=0\n`);
+      process.stdout.write(`REUSED ${name} sourceTree=${cached.sourceEngineTreeHash}\nPASS ${name}\n`);
       resolve({name, round: null, seconds: 0, status: 0, timedOut: false, signal: null, error: null, mutation: null, reused: cached.reused, outputSha256: cached.outputSha256, cacheRecord: cached});
       return;
     }
@@ -157,8 +158,8 @@ function runOneAsync(name) {
       clearTimeout(timer);
       const seconds = (performance.now() - started) / 1000, status = timedOut ? 1 : Number.isInteger(code) ? code : 1;
       const endedAt = new Date().toISOString();
-      if (status !== 0 && output) process.stderr.write(output);
-      console.log(`${name} ${status === 0 ? "PASS" : "FAIL"} ${seconds.toFixed(2)}s outputBytes=${Buffer.byteLength(output)}${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
+      process.stdout.write(output);
+      console.log(`${status === 0 ? "PASS" : "FAIL"} ${name} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${timeoutFor(name)}ms` : ""}`);
       const outputSha256 = crypto.createHash("sha256").update(output).digest("hex");
       resolve({name, round: null, seconds, status, timedOut, signal: signal || null, error: timedOut ? "timeout" : null, mutation: null, outputSha256, startedAt, endedAt});
     });
@@ -172,6 +173,7 @@ async function runAllParallel(names) {
     rows.push(name); lanes.set(resource, rows);
   }
   const general = lanes.get("general") || [];
+  console.log(`HARDENING_PARALLEL concurrency=${ALL_CONCURRENCY} general=${general.length} gitHeavy=${(lanes.get("git-heavy") || []).length} gpu=${(lanes.get("gpu") || []).length}`);
   const rows = [];
   const runLane = async (queue, workers) => {
     let next = 0;
@@ -206,6 +208,7 @@ if (mode === "all") {
   skippedLive = includeLive ? [] : discovered.filter(isLiveTest);
   plan = includeLive ? discovered : discovered.filter(name => !isLiveTest(name));
   if (!plan.length) throw new Error("no offline build/tools/test_*.mjs entrypoints were discovered");
+  if (skippedLive.length) console.log(`HARDENING_SKIPPED_LIVE count=${skippedLive.length} tests=${skippedLive.join(",")}`);
 } else if (mode === "critical") {
   plan = planHardeningSuite(ROOT, "critical");
 } else {
@@ -216,6 +219,7 @@ assertPresent(plan);
 const results = [];
 if (mode === "stress") {
   for (let round = 1; round <= rounds; round++) {
+    console.log(`STRESS_ROUND=${round}/${rounds}`);
     for (const name of plan) {
       const row = runOne(name, round);
       results.push(row);
@@ -234,9 +238,15 @@ if (mode === "stress") {
 }
 
 const failures = results.filter(row => row.status !== 0);
+const sorted = [...results].sort((a, b) => b.seconds - a.seconds);
 const totalSeconds = results.reduce((sum, row) => sum + row.seconds, 0);
+console.log("\nHARDENING_TIMINGS_SLOWEST_FIRST");
+for (const row of sorted.slice(0, Math.min(15, sorted.length))) {
+  console.log(`${row.seconds.toFixed(2)}s ${row.name}${row.round == null ? "" : `#${row.round}`}`);
+}
 console.log(`HARDENING_SUMMARY mode=${mode} executions=${results.length} passed=${results.length - failures.length} failed=${failures.length} timedOut=${results.filter(row => row.timedOut).length} skippedLive=${skippedLive.length} totalSeconds=${totalSeconds.toFixed(2)}`);
 if (repositoryStatus() === initialRepositoryStatus) recordCanonicalTestResults(ROOT, pendingCanonicalResults);
 if (failures.length) {
+  console.error(`FAILED_TESTS=${failures.map(row => `${row.name}${row.round == null ? "" : `#${row.round}`}${row.timedOut ? ":TIMEOUT" : ""}${row.mutation ? ":SOURCE_MUTATION" : ""}`).join(",")}`);
   process.exit(1);
 }
