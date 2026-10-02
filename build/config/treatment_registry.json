@@ -96,7 +96,12 @@
       "qaProfile": "still-motion-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "video",
@@ -120,7 +125,12 @@
       "qaProfile": "video-v1",
       "costClass": "medium",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "designed-scene",
@@ -146,7 +156,12 @@
       "qaProfile": "designed-scene-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "evidence-card",
@@ -178,7 +193,12 @@
       "qaProfile": "evidence-card-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "callout",
@@ -348,7 +368,12 @@
       "qaProfile": "annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "chart",
@@ -418,7 +443,12 @@
       "qaProfile": "chart-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "stat-callout",
@@ -615,7 +645,12 @@
       "qaProfile": "stat-callout-v1",
       "costClass": "zero",
       "hardwareClass": "light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "comparison",
@@ -722,7 +757,12 @@
       "qaProfile": "comparison-v1",
       "costClass": "zero",
       "hardwareClass": "light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "diagram",
@@ -817,7 +857,12 @@
       "qaProfile": "diagram-v1",
       "costClass": "zero",
       "hardwareClass": "light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "map-locator",
@@ -901,7 +946,12 @@
       "qaProfile": "map-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "map-route",
@@ -998,7 +1048,12 @@
       "qaProfile": "map-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "map-choropleth",
@@ -1104,7 +1159,12 @@
       "hold": {
         "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
         "since": "2026-09-23"
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "globe-corridor",
@@ -1230,7 +1290,12 @@
       "qaProfile": "globe-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": false
+      "enabledByDefault": false,
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "atmosphere",
@@ -1287,7 +1352,12 @@
       "qaProfile": "atmosphere-v1",
       "costClass": "zero",
       "hardwareClass": "light",
-      "enabledByDefault": true
+      "enabledByDefault": true,
+      "status": "enabled",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "tracked-annotation",
@@ -1343,7 +1413,12 @@
       "hold": {
         "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
         "since": "2026-09-23"
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "object-3d",
@@ -1459,7 +1534,12 @@
       "hold": {
         "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
         "since": "2026-09-23"
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "hw-arrow",
@@ -1585,7 +1665,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "hw-box-label",
@@ -1711,7 +1796,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "hw-callout-circle",
@@ -1837,7 +1927,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "outline-draw",
@@ -1979,7 +2074,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "vox-annotate",
@@ -2105,7 +2205,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "hw-path-text",
@@ -2247,7 +2352,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "yt-circle-pointer",
@@ -2373,7 +2483,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "freeze-frame-dressing",
@@ -2499,7 +2614,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.22,
         "maxPerEpisode": 8
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "camera-rig-depth-stack",
@@ -2626,7 +2746,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "parallax-zoom",
@@ -2753,7 +2878,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "parallax-unzoom",
@@ -2880,7 +3010,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "push-in",
@@ -2994,7 +3129,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "pull-back-reveal",
@@ -3108,7 +3248,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "rack-focus",
@@ -3259,7 +3404,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "camera-dolly-zoom",
@@ -3391,7 +3541,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 5
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "decline-chart",
@@ -3558,7 +3713,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "count-up",
@@ -3726,7 +3886,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "number-wheel",
@@ -3894,7 +4059,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "split-flap-board",
@@ -4066,7 +4236,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "mk-line-graph",
@@ -4233,7 +4408,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "animated-bar-chart",
@@ -4405,7 +4585,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "nyt-graph",
@@ -4572,7 +4757,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "bar-chart-race",
@@ -4800,7 +4990,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "comparison-split",
@@ -4972,7 +5167,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "before-after-wipe",
@@ -5192,7 +5392,12 @@
         "maxPerSection": 3,
         "maxEpisodeShare": 0.18,
         "maxPerEpisode": 6
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "us-map-flow",
@@ -5341,7 +5546,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.14,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "us-map",
@@ -5480,7 +5690,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.14,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "marker-highlight",
@@ -5606,7 +5821,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.14,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "strikethrough-replace",
@@ -5737,7 +5957,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.14,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "grain-overlay",
@@ -5826,7 +6051,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.1,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "warm-grain",
@@ -5915,7 +6145,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.1,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "vignette",
@@ -6004,7 +6239,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.1,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "grade-split-reveal",
@@ -6137,7 +6377,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.1,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "pan-stations",
@@ -6267,7 +6512,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "scroll-camera-story",
@@ -6395,7 +6645,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "titlecard-calm",
@@ -6484,7 +6739,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "vignelli",
@@ -6573,7 +6833,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "swiss-grid",
@@ -6662,7 +6927,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "lt-side-rule",
@@ -6751,7 +7021,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "lt-accent-underline",
@@ -6840,7 +7115,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.12,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "cut-the-curve",
@@ -6994,7 +7274,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "match-cut",
@@ -7146,7 +7431,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "text-match-cut",
@@ -7300,7 +7590,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "directional-wipe",
@@ -7453,7 +7748,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "fade-through",
@@ -7605,7 +7905,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     },
     {
       "id": "light-sweep-pass",
@@ -7761,7 +8066,12 @@
         "maxPerSection": 2,
         "maxEpisodeShare": 0.08,
         "maxPerEpisode": 4
-      }
+      },
+      "status": "blocked",
+      "qualificationRefs": [],
+      "requiredDataKinds": null,
+      "rendererDependencies": null,
+      "fallbackTreatmentIds": []
     }
   ]
 }

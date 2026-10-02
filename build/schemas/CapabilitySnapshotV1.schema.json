@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CapabilitySnapshotV1",
+  "title": "CapabilitySnapshotV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "registryHash", "engineCommit", "profileId", "treatments"],
+  "properties": {
+    "schemaVersion": { "const": "CapabilitySnapshotV1" },
+    "registryHash": { "$ref": "#/$defs/hash" },
+    "engineCommit": { "$ref": "#/$defs/commit" },
+    "profileId": { "type": "string", "minLength": 1 },
+    "treatments": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/treatment" }
+    }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "commit": { "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$" },
+    "status": { "type": "string", "enum": ["enabled", "qualified", "blocked", "deprecated"] },
+    "rendererDependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rendererId", "manifestHash"],
+      "properties": {
+        "rendererId": { "type": "string", "minLength": 1 },
+        "manifestHash": { "$ref": "#/$defs/hash" }
+      }
+    },
+    "treatment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "qualificationRefs", "requiredDataKinds", "rendererDependencies", "fallbackTreatmentIds"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "status": { "$ref": "#/$defs/status" },
+        "qualificationRefs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/hash" }
+        },
+        "requiredDataKinds": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "rendererDependencies": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "items": { "$ref": "#/$defs/rendererDependency" } }
+          ]
+        },
+        "fallbackTreatmentIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}
