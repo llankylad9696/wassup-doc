@@ -13,6 +13,7 @@ import {computeBatchHash, computeItemHash, candidateBatchSemanticBinding} from "
 import {computeStageInputFingerprint} from "../../build/tools/lib/stage_input_fingerprint.mjs";
 import {hashPath, indexedTerminalEvent} from "../../build/tools/lib/stage_journal.mjs";
 import {assertObservationalToolRegistered, GATE_FILES, GATE_FILES_OBSERVATIONAL} from "../../build/tools/lib/gate_integrity.mjs";
+import {S12_OUTPUT_FILES_FOR_IDENTITY} from "../../build/tools/lib/s12_reuse_identity.mjs";
 import {buildPoolShadowReport, validatePoolShadowReport} from "../../build/tools/pool_shadow_compare.mjs";
 
 const ROOT = process.cwd();
@@ -200,6 +201,11 @@ function computeLegacyFixtureSnapshot() {
     const journalFile = write("build/stage_journal.json", journalText);
     write("engine/build/gate_manifest.json", `${JSON.stringify({schemaVersion: 1, files: {}}, null, 2)}\n`);
     write("engine/production/EXECUTION_MAP.json", `${JSON.stringify({schemaVersion: 3, failureInputFingerprint: {}, stages: [{id: "S12", requires: [], inputs: ["build/media_plan.json", "assets/history/_review/candidates.json", "build/stage_journal.json"]}]}, null, 2)}\n`);
+    for (const relative of S12_OUTPUT_FILES_FOR_IDENTITY) {
+      const source = path.join(ROOT, relative);
+      if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`S12 shadow fixture engine source is missing: ${relative}`);
+      write(`engine/${relative}`, fs.readFileSync(source));
+    }
     const flowIdentity = createFlowIdentity({flowId: FLOW_IDS.LEGACY, episode: "fixture-episode", channelId: "fixture-channel", strategyId: "fixture-strategy", profileSha256: sha("fixture-profile")});
     const semanticBinding = candidateBatchSemanticBinding(sheet);
     assert.match(computeStageInputFingerprint({root: temp, episode: "fixture-episode", stage: "S12", gitHead: "fixture-engine-revision"}).sha256, /^[a-f0-9]{64}$/);

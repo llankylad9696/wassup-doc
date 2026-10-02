@@ -11,6 +11,7 @@ import { configuredGeminiKeyCount, mediaReviewConcurrency } from "./lib/llm_limi
 import { conservativeGeminiInputTokens, mediaReviewModelOrder } from "./lib/llm_client.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
+const engineImplementationPath=path.join(process.cwd(),"build/tools/lib/model_worker_pool.mjs"); if(!fs.existsSync(engineImplementationPath)||!fs.statSync(engineImplementationPath).isFile()) throw new Error("worker fixture requires the current model_worker_pool.mjs from the worktree root"); fs.mkdirSync(path.join(root,"build/tools/lib"),{recursive:true}); fs.copyFileSync(engineImplementationPath,path.join(root,"build/tools/lib/model_worker_pool.mjs"));
 // Successful offline fixtures carry an explicit model hard capacity.  The production adapter
 // rejects a missing capacity before dispatch; this wrapper keeps the existing fixture matrix
 // focused on transport/orchestration while the raw probe below pins the fail-closed boundary.

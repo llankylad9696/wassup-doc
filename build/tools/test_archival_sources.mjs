@@ -254,29 +254,43 @@ assert.equal(dpla.candidates[0].license, "public-domain");
 const dplaCall = calls.find(url => url.includes("api.dp.la/v2/items"));
 assert.ok(dplaCall, "DPLA request captured");
 const dplaParams = new URL(dplaCall).searchParams;
-assert.equal(dplaParams.get("sourceResource.rights"), "http://rightsstatements.org/vocab/NoC-US/1.0/", "DPLA filters against the nested sourceResource rights field");
+assert.equal(dplaParams.get("rights"), '"http://rightsstatements.org/vocab/NoC-US/1.0/"', "DPLA requests the top-level rights field");
 assert.equal(dplaParams.get("exact_field_match"), "true", "DPLA enables exact field matching");
 assert.equal(dplaParams.get("sourceResource.type"), "image", "DPLA preserves case-sensitive sourceResource.type");
 assert.equal(dpla.candidates[0].downloadUrl, "https://example.test/dpla/map-full.jpg", "DPLA never promotes object thumbnail to asset");
 assert.notEqual(dpla.candidates[0].downloadUrl, "https://example.test/dpla/map-thumb.jpg");
 assert.equal(dpla.candidates[0].thumbnailUrl, "https://example.test/dpla/map-thumb.jpg");
 assert.equal(dpla.candidates[0].fullResolutionRequired, true);
-assert.equal(dpla.candidates[0].mediaResolutionSource, "hasView");
+assert.equal(dpla.candidates[0].mediaResolutionSource, "dpla-mediaMaster");
 assert.equal(dpla.candidates[0].finalMediaEligible, true);
+assert.equal(dpla.candidates[0].rawRights, "http://rightsstatements.org/vocab/NoC-US/1.0/");
 assert.equal(dpla.candidates[1].previewOnly, true);
 assert.equal(dpla.candidates[1].mediaResolutionSource, "pending");
 assert.equal(dpla.candidates[1].finalMediaEligible, false);
 assert.equal(dpla.diagnostics.returnedDocs, 4);
 assert.equal(dpla.diagnostics.fullResolutionResolved, 2);
+const dplaRightsBoundary = await searchDpla("rights boundary", {limit: 1, env, requestJson: async () => ({
+  count: 3,
+  start: 0,
+  limit: 25,
+  docs: [
+    {id: "dpla-missing-rights", object: "https://example.test/dpla/missing.jpg", isShownAt: "https://example.test/dpla/missing", sourceResource: {type: "image"}},
+    {id: "dpla-unknown-rights", object: "https://example.test/dpla/unknown.jpg", isShownAt: "https://example.test/dpla/unknown", rights: "rights status unknown", sourceResource: {type: "image"}},
+    {id: "dpla-explicit-rights", object: "https://example.test/dpla/explicit.jpg", isShownAt: "https://example.test/dpla/explicit", rights: "http://rightsstatements.org/vocab/NoC-US/1.0/", mediaMaster: "https://example.test/dpla/explicit-full.jpg", sourceResource: {type: "image"}},
+  ],
+})});
+assert.deepEqual(dplaRightsBoundary.candidates.map(candidate => candidate.providerId), ["dpla-explicit-rights"], "DPLA rejects missing and unknown top-level rights while accepting explicit permitted rights");
+assert.equal(dplaRightsBoundary.diagnostics.rejectionReasons["rights-not-usable"], 2);
+assert.equal(dplaRightsBoundary.candidates[0].mediaResolutionSource, "dpla-mediaMaster", "DPLA reads the top-level mediaMaster asset");
 const dplaIiif = await searchDpla("Hoover Dam construction", {limit: 3, env, requestJson: mockRequest});
 assert.equal(dplaIiif.diagnostics.returnedDocs, 4);
 assert.equal(dplaIiif.diagnostics.fullResolutionResolved, 2);
 assert.equal(dplaIiif.candidates.find(candidate => candidate.providerId === "dpla-4").mediaResolutionSource, "iiif-manifest");
 const partnerDocs = [
-  {id: "partner-contentdm", object: "https://example.test/contentdm-thumb.jpg", isShownAt: "https://library.contentdm.example/digital/collection/photos/id/42", width: 2400, height: 1600, sourceResource: {type: "image", rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"]}},
-  {id: "partner-digital-commonwealth", object: "https://example.test/dc-thumb.jpg", isShownAt: "https://www.digitalcommonwealth.org/search/commonwealth:abc", provider: {name: "Digital Commonwealth"}, sourceResource: {type: "image", rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"]}},
-  {id: "partner-calisphere", object: "https://example.test/cali-thumb.jpg", isShownAt: "https://calisphere.org/item/abc/", provider: {name: "Calisphere"}, calisphere: {iiifManifest: {items: [{items: [{items: [{body: {id: "https://example.test/cali-service", width: 2200, height: 1400}}]}]}]}}, sourceResource: {type: "image", rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"]}},
-  {id: "partner-nara", object: "https://example.test/nara-thumb.jpg", isShownAt: "https://catalog.archives.gov/id/123", provider: {name: "National Archives"}, width: 2600, height: 1700, objectUrl: "https://catalog.archives.gov/media/nara-full.jpg", sourceResource: {type: "image", rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"]}},
+  {id: "partner-contentdm", object: "https://example.test/contentdm-thumb.jpg", isShownAt: "https://library.contentdm.example/digital/collection/photos/id/42", width: 2400, height: 1600, rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"], sourceResource: {type: "image"}},
+  {id: "partner-digital-commonwealth", object: "https://example.test/dc-thumb.jpg", isShownAt: "https://www.digitalcommonwealth.org/search/commonwealth:abc", provider: {name: "Digital Commonwealth"}, rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"], sourceResource: {type: "image"}},
+  {id: "partner-calisphere", object: "https://example.test/cali-thumb.jpg", isShownAt: "https://calisphere.org/item/abc/", provider: {name: "Calisphere"}, calisphere: {iiifManifest: {items: [{items: [{items: [{body: {id: "https://example.test/cali-service", width: 2200, height: 1400}}]}]}]}}, rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"], sourceResource: {type: "image"}},
+  {id: "partner-nara", object: "https://example.test/nara-thumb.jpg", isShownAt: "https://catalog.archives.gov/id/123", provider: {name: "National Archives"}, width: 2600, height: 1700, objectUrl: "https://catalog.archives.gov/media/nara-full.jpg", rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"], sourceResource: {type: "image"}},
 ];
 const partnerResult = await searchDpla("partner resolution", {limit: 4, env, geometryTarget: {width: 1000, height: 800}, requestJson: async url => {
   if (url.includes("/manifest")) return {items: [{items: [{items: [{body: {id: "https://example.test/dc-service", width: 2400, height: 1600}}]}]}]};

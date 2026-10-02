@@ -9,6 +9,7 @@ import {once} from "node:events";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {computeCurrentEngineTreeHash} from "../../build/tools/lib/engine_tree.mjs";
 import {hashCanonical} from "../../build/tools/lib/media_flow_identity.mjs";
+import {S12_OUTPUT_FILES_FOR_IDENTITY} from "../../build/tools/lib/s12_reuse_identity.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -66,7 +67,8 @@ function runSelectorEnabledFixture() {
       windowsHide: true,
       maxBuffer: 4 * 1024 * 1024,
     });
-    assert.equal(child.status, 0, `synthetic offline S09-S18 flow failed:\n${child.stderr}\n${child.stdout}`);
+    const childFailure = child.error?.message || `signal=${child.signal || "none"}; stderr=${child.stderr || ""}; stdout=${child.stdout || ""}`;
+    assert.equal(child.status, 0, `synthetic offline S09-S18 flow failed: ${childFailure}`);
     const proof = JSON.parse(child.stdout.trim().split(/\r?\n/).at(-1));
     assert.equal(proof.status, "passed");
     assert.deepEqual(proof.stageIds, ["S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"]);
@@ -92,6 +94,13 @@ async function runSyntheticFlow() {
   const tempRoot = path.join(ROOT, ".tmp", `w103-channel-${process.pid}`);
   fs.mkdirSync(path.join(tempRoot, "build", "config"), {recursive: true});
   fs.mkdirSync(path.join(tempRoot, "assets", "history"), {recursive: true});
+  for (const relative of S12_OUTPUT_FILES_FOR_IDENTITY) {
+    const source = path.join(ROOT, relative);
+    if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`W103 fixture engine source is missing: ${relative}`);
+    const destination = path.join(tempRoot, relative);
+    fs.mkdirSync(path.dirname(destination), {recursive: true});
+    fs.copyFileSync(source, destination);
+  }
   const copyConfig = name => fs.copyFileSync(path.join(ROOT, "build", "config", name), path.join(tempRoot, "build", "config", name));
   for (const name of ["disk_budget.json", "domain_strategies.json", "media_library_roots.json", "media_flow.json", "media_flow_selection.json", "media_review_policy.json"]) copyConfig(name);
   fs.writeFileSync(path.join(tempRoot, "build", "config", "provider_registry.json"), JSON.stringify({providers: [

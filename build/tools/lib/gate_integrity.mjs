@@ -546,6 +546,7 @@ export const GATE_FILES_HARDCODED = [
   "build/config/skill_freshness.json",
   "build/config/spatial_sources.json",
   "build/config/spatial_visual_policy.json",
+  "build/config/supervisor_side_lane.json",
   "build/config/staleness_reconciliation.json",
   "build/config/style_profile_registry.json",
   "build/config/transition_policy.json",

@@ -7,6 +7,32 @@ root="${PRESHIP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"; root="$(cd "$root"
 base="${1:-$(git log --format=%s --grep='^release: engine ' -1 | sed -n 's/.* from \([0-9a-f]\{7,40\}\)$/\1/p')}"
 [ -n "$base" ] || { echo "preship: no prior release found; using HEAD as the comparison base"; base=HEAD; }
 node build/tools/lib/preship_untracked_guard.mjs "$root" || exit $?
+# A clean preship checkout must be provisioned from the repository lockfile. The E2E pipeline
+# fixture resolves HyperFrames from this worktree, so verify the exact pinned package before tests.
+echo "preship: install locked npm dependencies"
+npm ci --no-audit --no-fund || exit $?
+node --input-type=module <<'NODE'
+import fs from "node:fs";
+import path from "node:path";
+
+const root = path.resolve(process.cwd());
+const dependency = path.join(root, "node_modules", "hyperframes", "package.json");
+if (!fs.existsSync(dependency)) throw new Error("preship bootstrap did not expose the locked HyperFrames package");
+const hyperframes = JSON.parse(fs.readFileSync(dependency, "utf8"));
+if (hyperframes.version !== "0.8.67") throw new Error(`preship requires HyperFrames 0.8.67; resolved ${hyperframes.version || "unknown"}`);
+const implementationFiles = [
+  "build/tools/lib/model_worker_pool.mjs",
+  "build/tools/lib/media_pool_adapter.mjs",
+  "build/tools/fetch_history_media.mjs",
+];
+const present = implementationFiles.filter(relative => {
+  const file = path.resolve(root, relative);
+  return file.startsWith(`${root}${path.sep}`) && fs.existsSync(file) && fs.statSync(file).isFile();
+});
+if (!present.length) throw new Error("preship worker tests require a current engine implementation file under the worktree root");
+console.log(`preship: HyperFrames ${hyperframes.version}; engine sources resolved under ${root}`);
+NODE
+status=$?; [ "$status" -eq 0 ] || exit "$status"
 # Exercise every current S08-S30 package route against the real stage-runner
 # wrapper and Node target in a disposable, input-free shadow. The preloader
 # syntax-checks targets before any producer code or provider adapter can run.

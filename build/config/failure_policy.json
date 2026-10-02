@@ -786,6 +786,12 @@
         "build/tools/creative_author_bridge.mjs"
       ]
     },
+    "creative-ceiling-check-error": {
+      "class": "engine-defect",
+      "source": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ]
+    },
     "provider-error": {
       "class": "policy-rights",
       "source": [
@@ -997,6 +1003,7 @@
     "build/tools/audit_readability.mjs",
     "build/tools/audit_visual.mjs",
     "build/tools/autopilot.mjs",
+    "build/tools/autopilot_side_stage.mjs",
     "build/tools/cloud_render_scheduler.mjs",
     "build/tools/creative_author_bridge.mjs",
     "build/tools/disk_evict.mjs",
@@ -1045,6 +1052,7 @@
     "build/tools/lib/s15_exact_review_scope.mjs",
     "build/tools/lib/s15_parent_assignment_snapshot.mjs",
     "build/tools/lib/s15_provider_dispatch_boundary.mjs",
+    "build/tools/lib/supervisor_side_lane.mjs",
     "build/tools/lib/temporal_frame_packet.mjs",
     "build/tools/lib/work_orders.mjs",
     "build/tools/llm_review_media.mjs",
