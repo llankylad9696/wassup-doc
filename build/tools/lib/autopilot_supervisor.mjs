@@ -52,6 +52,8 @@ import {isPreDispatchReviewGap} from "./llm_limits.mjs";
 import {beatVisualRole} from "./review.mjs";
 import {buildArchivalWideningRows, entityNames, loadScriptBeatIndex, reviewRequirementsForBeat} from "./media_role_policy.mjs";
 import {redactPersistedSecrets, redactSecretText} from "./secret_redaction.mjs";
+import {appendArtifactJournalEntry, readArtifactJournal} from "./artifact_journal.mjs";
+import {computeWorkUnitKey} from "./work_unit_key.mjs";
 import {assertSideLaneEvidenceDisjoint, clearSupervisorSideLaneLease, inspectSupervisorSideLane, readSupervisorSideLaneConfig, sideLaneCanRunBeside, sideLaneMainPeers, startSupervisorSideLane, stopSupervisorSideLaneChild, stopSupervisorSideLaneChildren} from "./supervisor_side_lane.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
@@ -1508,6 +1510,89 @@ const atomicJson = (file, value) => {
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
   renameWithRetry(temp, file, {removeSourceOnFailure: true});
 };
+
+const sha256Text = value => crypto.createHash("sha256").update(value).digest("hex");
+const supervisorStateManifestPath = (root, hash) => path.join(root, "build", "runtime", "stage_journal", "manifests", `${hash}.json`);
+
+function persistSupervisorStateArtifact({root, job, statePatch}) {
+  const priorState = job.state || {};
+  const inputDigest = sha256Text(JSON.stringify({jobId: job.jobId, episode: job.episode, priorState, statePatch}));
+  const inputHashes = {supervisorState: `sha256:${inputDigest}`};
+  const runDigest = sha256Text(`${job.jobId}\n${job.episode}`);
+  const runId = `run-v1-${runDigest}`;
+  const workUnitId = computeWorkUnitKey({runId, stageId: "supervisor-state", unitType: "job-state", unitId: String(job.jobId), producerVersion: "autopilot-supervisor-v1", inputHashes});
+  const existing = readArtifactJournal({root}).find(entry => entry.workUnitId === workUnitId && entry.status === "completed");
+  if (existing) {
+    const manifestFile = supervisorStateManifestPath(root, existing.outputManifestHash.slice("sha256:".length));
+    const bytes = fs.readFileSync(manifestFile, "utf8");
+    if (`sha256:${sha256Text(bytes)}` !== existing.outputManifestHash) throw new Error(`supervisor state manifest hash mismatch: ${existing.outputManifestHash}`);
+    const manifest = JSON.parse(bytes);
+    if (manifest.schemaVersion !== "SupervisorStatePatchV1" || manifest.jobId !== job.jobId || manifest.workUnitId !== workUnitId || JSON.stringify(manifest.inputHashes) !== JSON.stringify(inputHashes))
+      throw new Error(`supervisor state manifest identity mismatch: ${existing.outputManifestHash}`);
+    return {patch: manifest.patch, reference: {journalEntryId: existing.journalEntryId, workUnitId, outputManifestHash: existing.outputManifestHash}};
+  }
+  const at = new Date().toISOString();
+  const projectedPatch = redactPersistedSecrets({...statePatch, schemaVersion: JOB_STATE_SCHEMA_VERSION, updatedAt: at, heartbeatAt: at}, {root});
+  const manifest = {schemaVersion: "SupervisorStatePatchV1", jobId: job.jobId, episode: job.episode, workUnitId, inputHashes, patch: projectedPatch};
+  const bytes = `${JSON.stringify(manifest)}\n`;
+  const outputManifestHash = `sha256:${sha256Text(bytes)}`;
+  const manifestFile = supervisorStateManifestPath(root, outputManifestHash.slice("sha256:".length));
+  fs.mkdirSync(path.dirname(manifestFile), {recursive: true});
+  if (fs.existsSync(manifestFile)) {
+    if (fs.readFileSync(manifestFile, "utf8") !== bytes) throw new Error("supervisor state manifest hash conflict; refusing to overwrite immutable artifact");
+  } else {
+    const temp = `${manifestFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    const fd = fs.openSync(temp, "wx");
+    try { fs.writeFileSync(fd, bytes); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    try { renameWithRetry(temp, manifestFile, {removeSourceOnFailure: true}); }
+    catch (error) {
+      if (!fs.existsSync(manifestFile) || fs.readFileSync(manifestFile, "utf8") !== bytes) throw error;
+      fs.rmSync(temp, {force: true});
+    }
+  }
+  const entry = {
+    schemaVersion: "ArtifactJournalEntryV1",
+    journalEntryId: crypto.randomUUID(),
+    workUnitId,
+    inputHashes,
+    outputManifestHash,
+    status: "completed",
+    attempt: 1,
+    recoveryAction: null,
+    startedAt: at,
+    completedAt: at,
+  };
+  const appended = appendArtifactJournalEntry({root, entry});
+  return {patch: projectedPatch, reference: {
+    journalEntryId: appended.entry.journalEntryId,
+    workUnitId: appended.entry.workUnitId,
+    outputManifestHash: appended.entry.outputManifestHash,
+  }};
+}
+
+/** Rebuild the compact supervisor job-state projection from immutable state-patch manifests. */
+export function rebuildSupervisorStateProjection({root = process.cwd(), jobId, initialState = {}} = {}) {
+  if (typeof jobId !== "string" || !jobId.trim()) throw new TypeError("jobId is required to rebuild supervisor state");
+  const state = {...initialState};
+  const entries = readArtifactJournal({root});
+  const cursorId = initialState?.artifactJournalRef?.journalEntryId;
+  let startIndex = 0;
+  if (cursorId) {
+    const cursorIndex = entries.findIndex(entry => entry.journalEntryId === cursorId);
+    if (cursorIndex < 0) throw new Error(`supervisor state projection references a missing artifact journal entry: ${cursorId}`);
+    startIndex = cursorIndex + 1;
+  }
+  for (const entry of entries.slice(startIndex)) {
+    const file = supervisorStateManifestPath(root, entry.outputManifestHash.slice("sha256:".length));
+    const bytes = fs.readFileSync(file, "utf8");
+    if (`sha256:${sha256Text(bytes)}` !== entry.outputManifestHash) throw new Error(`supervisor state manifest hash mismatch: ${entry.outputManifestHash}`);
+    const manifest = JSON.parse(bytes);
+    if (manifest.schemaVersion !== "SupervisorStatePatchV1" || manifest.jobId !== jobId || manifest.workUnitId !== entry.workUnitId || JSON.stringify(manifest.inputHashes) !== JSON.stringify(entry.inputHashes)) continue;
+    if (!manifest.patch || typeof manifest.patch !== "object" || Array.isArray(manifest.patch)) throw new Error(`supervisor state manifest patch is malformed: ${entry.outputManifestHash}`);
+    Object.assign(state, manifest.patch, {artifactJournalRef: {journalEntryId: entry.journalEntryId, workUnitId: entry.workUnitId, outputManifestHash: entry.outputManifestHash}});
+  }
+  return state;
+}
 
 // Rebind the exact targeted-source review frontier to the current projected candidate batch.
 // S12-S14 may republish an equivalent batch after the source recovery has completed; the durable
@@ -5281,6 +5366,7 @@ export class AutopilotSupervisor {
     };
   }
   persist(dir, job, patch) {
+    job.state = rebuildSupervisorStateProjection({root: this.root, jobId: String(job.jobId), initialState: job.state || {}});
     const statePatch = {...patch};
     if (statePatch.failure?.stage && !statePatch.failure.inputFingerprint) {
       try {
@@ -5415,12 +5501,30 @@ export class AutopilotSupervisor {
         }};
       }
     }
-    job.state = {
-      ...(job.state || {}),
+    const currentRef = job.state?.artifactJournalRef;
+    if (currentRef?.outputManifestHash) {
+      const currentManifestFile = supervisorStateManifestPath(this.root, currentRef.outputManifestHash.slice("sha256:".length));
+      const currentManifestBytes = fs.readFileSync(currentManifestFile, "utf8");
+      if (`sha256:${sha256Text(currentManifestBytes)}` !== currentRef.outputManifestHash) throw new Error(`supervisor state manifest hash mismatch: ${currentRef.outputManifestHash}`);
+      const currentManifest = JSON.parse(currentManifestBytes);
+      const samePatch = currentManifest.jobId === job.jobId && Object.entries(statePatch).every(([key, value]) => isDeepStrictEqual(currentManifest.patch?.[key], value));
+      if (samePatch) {
+        atomicJson(path.join(dir, "job.json"), job);
+        return;
+      }
+    }
+    const updatedAt = this.timestamp();
+    const stateProjectionPatch = {
       ...statePatch,
       schemaVersion: JOB_STATE_SCHEMA_VERSION,
-      updatedAt: this.timestamp(),
-      heartbeatAt: this.timestamp(),
+      updatedAt,
+      heartbeatAt: updatedAt,
+    };
+    const artifact = persistSupervisorStateArtifact({root: this.root, job, statePatch: stateProjectionPatch});
+    job.state = {
+      ...(job.state || {}),
+      ...artifact.patch,
+      artifactJournalRef: artifact.reference,
     };
     atomicJson(path.join(dir, "job.json"), job);
   }

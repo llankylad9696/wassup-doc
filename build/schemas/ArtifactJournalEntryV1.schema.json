@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "build/schemas/ArtifactJournalEntryV1.schema.json",
+  "title": "ArtifactJournalEntryV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "journalEntryId",
+    "workUnitId",
+    "inputHashes",
+    "outputManifestHash",
+    "status",
+    "attempt",
+    "recoveryAction",
+    "startedAt",
+    "completedAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "ArtifactJournalEntryV1" },
+    "journalEntryId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+    "workUnitId": { "type": "string", "pattern": "^work-v1-[0-9a-f]{64}$" },
+    "inputHashes": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+    },
+    "outputManifestHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "status": { "enum": ["started", "completed", "failed", "interrupted", "deferred"] },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "recoveryAction": { "type": ["string", "null"], "minLength": 1 },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "completedAt": { "type": ["string", "null"], "format": "date-time" }
+  }
+}
