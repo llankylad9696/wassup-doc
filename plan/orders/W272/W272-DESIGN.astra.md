@@ -259,3 +259,85 @@ W272-READY-TO-SHIP: yes
 4. **Keep all manifest fields unchanged.** `scriptHash`, `narrationHash`, `transcriptHash`, and every artifact `sha256` field remain strings containing lowercase 64-character SHA-256 digests. Artifact byte counts belong only in each manifest artifact’s `bytes` field.
 
 5. **Acceptance update.** The acceptance command for `build/tools/test_stage_input_fingerprint.mjs` passes when `sha256File` returns the expected digest and the retained-artifact test verifies byte counts through `hashRetainedArtifact`. No caller may expect `sha256File` to include byte-count data.
+
+
+## Amendment 2
+
+1. **Freeze the available evidence and explicitly record absence.** This amendment supersedes every requirement in the original design and Amendment 1 that requires all configured files to exist or every artifact hash to be a string. Luna reports that `build/production_mode.json`, `build/preflight_result.json`, `build/intake/EP001.json`, `videos/EP001/build/transcript/audio.json`, and `build/media_preflight_pass.json` are absent. Their absence must be recorded without blocking implementation. Do not rerun stages, restore files from another checkout, manufacture placeholders, or reconstruct artifacts from the attached JSON excerpts. A complete manifest means every configured path is accounted for, including missing paths.
+
+2. **Keep the configured inventory unchanged; version the revised contract.** In `build/config/w260_baseline.json`:
+   - Set `schemaVersion` to `"W260-BaselineConfigV2"`.
+   - Add `"missingArtifactPolicy": "record"`.
+   - Preserve all 23 `artifactPaths` entries, their order, `stageIds`, and `kind`.
+   - Preserve every other configuration field, including the EP001 paths, `hashAlgorithm: "sha256"`, and `followSymlinks: false`.
+
+   Do not remove missing paths from the inventory or substitute EP002 paths.
+
+3. **Represent availability explicitly in `plan/orders/W260/W260.retained_artifacts.json`.** In `build/tools/lib/w260_baseline.mjs`, make `createRetainedEvidenceManifest` produce `"schemaVersion": "W260-RetainedEvidenceV2"`. Add top-level `artifactAvailability`, set to `"complete"` when all configured paths are retained and `"incomplete"` when at least one is missing. This field describes file availability only. Each configured path must appear exactly once, in configuration order, using one of these shapes:
+
+   ```json
+   {
+     "stageIds": ["S03"],
+     "path": "build/preflight_result.json",
+     "kind": "stage-evidence",
+     "status": "retained",
+     "bytes": 123,
+     "sha256": "<64 lowercase hex>"
+   }
+   ```
+
+   ```json
+   {
+     "stageIds": ["S03"],
+     "path": "build/preflight_result.json",
+     "kind": "stage-evidence",
+     "status": "missing",
+     "bytes": null,
+     "sha256": null
+   }
+   ```
+
+   The first shape is illustrative, not an assertion that this file exists. Compute actual status from the checkout. Preserve all other manifest fields and continue excluding the manifest itself from `artifacts`.
+
+4. **Preserve strict hashing; handle absence in the inventory layer.** Keep the Amendment 1 APIs unchanged:
+   - `sha256File` returns only a lowercase SHA-256 digest.
+   - `hashRetainedArtifact` returns exactly `{path, bytes, sha256}` for a valid regular file and continues rejecting missing files.
+   - `createRetainedEvidenceManifest` records `"missing"` only when a safely resolved configured path is absent, including an absent parent directory.
+
+   In `build/tools/lib/w260_baseline.mjs`, reject absolute paths, `..` path segments, paths escaping `repoRoot`, and symlinks in any existing component below the resolved repository root. A dangling symlink is an error, not a missing artifact. Permission errors, non-directory parents, directories at artifact paths, other non-regular files, and read failures remain errors. Never convert arbitrary filesystem exceptions into missing records. Calculate each retained artifact’s byte count and digest from the same bytes.
+
+5. **Use nullable identity hashes without inventing content.** In the manifest and report:
+   - `scriptHash` equals the retained entry’s `sha256` for `scripts/EP001/script.md`, or `null` when that entry is missing.
+   - `narrationHash` equals the retained entry’s `sha256` for `assets/TH_Converted.mp3`, or `null` when missing.
+   - `transcriptHash` equals the retained entry’s `sha256` for `videos/EP001/build/transcript/audio.json`, or `null` when missing.
+
+   Render null report values as the literal `null`. All three fields remain mandatory. `engineCommit` remains a lowercase 40-character commit, and `baselineReportHash` remains a lowercase 64-character digest. Do not use zero digests, empty strings, or hashes of attached excerpts to represent missing artifacts. The 64-zero substitution remains exclusively the report-hash canonicalization operation.
+
+6. **Do not treat the supplied EP002 records as EP001 qualification evidence.** The attached `production_mode.json` and `preflight_result.json` explicitly contain `"episode": "EP002"`; `media_preflight_pass.json` contains EP002 both at the top level and in `coverage.episode`. Their `"codex-only"` and `"PASS"` values do not establish EP001 readiness. Do not copy these excerpts into missing `build/` files. If any such file actually exists at its configured path, hash its exact bytes as historical evidence and state its EP002 scope in the report. Keep its configured `stageIds` unchanged: those IDs label inventory associations and do not certify stage completion. Do not change routing to match provider names embedded in historical evidence.
+
+7. **Validate the frozen availability state.** Update `validateRetainedEvidenceManifest` in `build/tools/lib/w260_baseline.mjs` and `--check` in `build/tools/freeze_w260_baseline.mjs` as follows:
+   - Require the V2 schemas, policy, mandatory fields, exact configured inventory, and matching `stageIds` and `kind`; reject duplicates, omissions, and extra entries.
+   - For `"retained"`, require a safe regular file with the recorded byte count and digest.
+   - For `"missing"`, require `bytes === null`, `sha256 === null`, and continued safe absence at that path.
+   - Fail if a retained file disappears or changes, or a missing file appears. Such changes require a separately authorized baseline update.
+   - Validate `artifactAvailability`, nullable identity hashes, report fields and table, canonical report hash, and engine identity against these rules.
+
+   Recorded absence is valid baseline data. `--check` exits `0` for a consistent incomplete inventory and `1` for validation errors. Preserve the `W260_ENGINE_COMMIT` format requirement and use the captured, runtime-matched HEAD identity; do not derive a replacement identity from working-tree changes.
+
+8. **Make the report truthful and readiness specific to this order.** In `plan/orders/W260/W260.report.md`, retain all required fields, add `artifactAvailability`, and render one table row for every configured path with columns `stageIds`, `path`, `kind`, `status`, `bytes`, and `sha256`. Use literal `null` for unavailable sizes and hashes. Include these exact statements:
+
+   ```text
+   S01–S08 were not rerun. Available configured artifacts were retained in place; missing configured artifacts are recorded explicitly.
+   Stage IDs identify configured inventory associations; they do not certify stage completion or EP001 applicability.
+   W272 readiness certifies completion of this baseline inventory and its validation only. It does not certify complete S01–S08 evidence, production readiness, or authorization to restart Hoover.
+   ```
+
+   Remove any unconditional assertion that all S01–S08 evidence was retained. Missing entries alone must not force `W272-READY-TO-SHIP: no`.
+
+9. **Finalize the report without invalidating its hash.** In `build/tools/freeze_w260_baseline.mjs`, `--write` must preserve the report’s existing readiness value and default it to `no` when creating the report. On subsequent writes, require the existing manifest’s artifact inventory, availability, hashes, and engine identity to remain valid; permit recalculating the report hash after report changes. Do not silently accept artifact changes during report finalization.
+
+   Run the lane acceptance commands except the final readiness `grep` with the marker set to `no`. After they pass, set the single final line to `W272-READY-TO-SHIP: yes`, run `--write` again to hash that final report, and rerun the full lane acceptance commands. Any failure leaves the marker at `no`; refresh the canonical hash after that change when the unchanged artifact baseline still validates. `--check` must validate either readiness value so the initial validation is possible. Director integration remains a separate required integration check.
+
+10. **Replace existence-only tests with availability tests and proceed with implementation.** In `build/tools/test_hoover_retained_hashes.mjs`, replace V1 assertions and unconditional existence/digest assertions with the V2 rules above. Require inventory coverage of S01–S08; do not require an existing file for every stage. Add temporary-fixture cases for a missing transcript yielding `transcriptHash: null`, a valid incomplete manifest, a missing file subsequently appearing, a retained file disappearing or changing, a dangling symlink, an unsafe parent path, and a non-absence filesystem error. Tests must not create missing evidence at the real configured paths.
+
+    Preserve Amendment 1’s digest-only tests in `build/tools/test_stage_input_fingerprint.mjs`. Update `build/tools/test_w260_integration.mjs` to accept a validated incomplete inventory with readiness `yes` and to reject inconsistent availability records. Keep all existing acceptance command paths and the Director-only restriction on child-process suites. Luna must now implement the configuration, helpers, CLI, manifest, report, and tests; the reported missing files are no longer a reason to stop.
