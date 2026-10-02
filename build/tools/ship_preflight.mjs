@@ -7,6 +7,7 @@ import {inspectAutopilotStop} from "./lib/autopilot_drain.mjs";
 import {fileURLToPath} from "node:url";
 
 export const SHIP_PREFLIGHT_MAX_JSON_BYTES = 400 * 1024 * 1024;
+const ADOPT_READ_JSON = /^(?:build\/[^/]+\.json|build\/runtime\/[^/]+\.json|production\/jobs\/[^/]+\/job\.json)$/;
 
 function channelJsonFiles(root) {
   const files = [];
@@ -36,6 +37,9 @@ export function runShipPreflight({engineRoot, channelRoot, episode = null, maxJs
     const relative = path.relative(channel, file).replaceAll("\\", "/");
     const size = fs.statSync(file).size;
     if (size >= maxJsonBytes) throw new Error(`channel JSON exceeds safe size limit (${size} bytes; limit ${maxJsonBytes}): ${relative}`);
+    // Parse only the state sync/adopt/the supervisor load; episode media under build/runtime/episode-media
+    // can carry provider bytes with a .json name (a JPEG blocked the 2026-10-02 ship).
+    if (!ADOPT_READ_JSON.test(relative)) continue;
     try { JSON.parse(fs.readFileSync(file, "utf8")); }
     catch (error) { throw new Error(`channel JSON is unreadable: ${relative}: ${error.message}`); }
   }

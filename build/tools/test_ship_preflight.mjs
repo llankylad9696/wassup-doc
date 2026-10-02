@@ -39,6 +39,11 @@ try {
   assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}), /channel JSON is unreadable: build\/runtime\/broken\.json/);
   fs.rmSync(path.join(channelRoot, "build/runtime/broken.json"));
 
+  // Episode media can carry provider bytes under a .json name; only adopt-read state is parsed.
+  write("build/runtime/episode-media/EP001/review/a/source-1.json", "\xff\xd8\xff\xe0JFIF");
+  assert.equal(runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}).status, "ready");
+  fs.rmSync(path.join(channelRoot, "build/runtime/episode-media"), {recursive: true, force: true});
+
   write("build/runtime/large.json", "123456789");
   assert.throws(() => runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode, maxJsonBytes: 8}), /channel JSON exceeds safe size limit/);
   fs.rmSync(path.join(channelRoot, "build/runtime/large.json"));
