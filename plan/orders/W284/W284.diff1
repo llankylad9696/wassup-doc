@@ -1,0 +1,642 @@
+diff --git a/build/config/treatment_registry.json b/build/config/treatment_registry.json
+index c30e04d..d981a2d 100644
+--- a/build/config/treatment_registry.json
++++ b/build/config/treatment_registry.json
+@@ -4,6 +4,23 @@
+   "aliases": {
+     "atmosphere-overlay": "atmosphere"
+   },
++  "channelProfileProposalPolicy": {
++    "schemaVersion": 1,
++    "essentialMinDistinctSources": 2,
++    "essentialMinConfidence": 0.7,
++    "essentialMinSupport": 0.6,
++    "optionalMinConfidence": 0.5,
++    "forbiddenMinDistinctSources": 2,
++    "forbiddenMinConfidence": 0.7,
++    "defaultMinSpacingMs": 18000,
++    "defaultMaxOverlayCountPerMinute": 12,
++    "maxFallbackDepth": 2,
++    "requireQualifiedEssential": true,
++    "qualificationStatusField": "qualificationStatus",
++    "qualifiedValue": "QUALIFIED",
++    "proposalStatus": "PROPOSED",
++    "competitorMediaImported": false
++  },
+   "treatments": [
+     {
+       "id": "still-motion",
+diff --git a/build/schemas/ChannelEvidenceV1.schema.json b/build/schemas/ChannelEvidenceV1.schema.json
+new file mode 100644
+index 0000000..c8c864d
+--- /dev/null
++++ b/build/schemas/ChannelEvidenceV1.schema.json
+@@ -0,0 +1,64 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "title": "ChannelEvidenceV1",
++  "type": "object",
++  "required": ["schemaVersion", "evidencePackageId", "channelId", "collectorVersion", "collectedAt", "sourceRefs", "observations", "mediaPolicy"],
++  "additionalProperties": false,
++  "properties": {
++    "schemaVersion": {"const": "ChannelEvidenceV1"},
++    "evidencePackageId": {"type": "string", "minLength": 1},
++    "channelId": {"type": "string", "minLength": 1},
++    "collectorVersion": {"type": "string", "minLength": 1},
++    "collectedAt": {"type": "string", "format": "date-time"},
++    "sourceRefs": {"type": "array", "items": {"$ref": "#/$defs/sourceRef"}},
++    "observations": {"type": "array", "items": {"$ref": "#/$defs/observation"}},
++    "mediaPolicy": {"type": "object", "required": ["competitorMediaImported"], "additionalProperties": false, "properties": {"competitorMediaImported": {"const": false}}}
++  },
++  "$defs": {
++    "sourceRef": {
++      "type": "object", "required": ["sourceRefId", "kind", "uri", "title", "publisher", "accessedAt"], "additionalProperties": false,
++      "properties": {
++        "sourceRefId": {"type": "string", "minLength": 1},
++        "kind": {"type": "string", "enum": ["public-page", "transcript", "metadata", "manual-note"]},
++        "uri": {"type": "string", "pattern": "^(https://|urn:channel-note:)"},
++        "title": {"type": "string", "minLength": 1},
++        "publisher": {"type": "string", "minLength": 1},
++        "accessedAt": {"type": "string", "format": "date-time"}
++      }
++    },
++    "trigger": {
++      "type": "object", "required": ["event", "requiredFields"], "additionalProperties": false,
++      "properties": {
++        "event": {"type": "string", "enum": ["place_change", "mechanism_explanation", "scale_comparison", "numeric_claim", "named_entity", "phase_change", "chapter_open", "chapter_close"]},
++        "requiredFields": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
++      }
++    },
++    "observation": {
++      "type": "object", "required": ["observationId", "sourceType", "sourceRefIds", "observationType", "statement", "confidence", "signal"], "additionalProperties": false,
++      "properties": {
++        "observationId": {"type": "string", "minLength": 1},
++        "sourceType": {"type": "string", "enum": ["competitor", "outlier"]},
++        "sourceRefIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
++        "observationType": {"type": "string", "enum": ["treatment", "pacing", "density", "overlay", "composition", "audio", "color", "typography"]},
++        "statement": {"type": "string", "minLength": 1},
++        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
++        "signal": {
++          "type": "object", "required": ["polarity", "treatmentFamily", "treatmentIds", "fallbackTreatmentIds", "trigger", "requiredDataKinds", "supportScore", "observedCount", "minDurationMs", "medianSpacingMs", "cooldownGroup"], "additionalProperties": false,
++          "properties": {
++            "polarity": {"type": "string", "enum": ["positive", "negative"]},
++            "treatmentFamily": {"type": "string", "minLength": 1},
++            "treatmentIds": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
++            "fallbackTreatmentIds": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
++            "trigger": {"$ref": "#/$defs/trigger"},
++            "requiredDataKinds": {"type": "array", "items": {"type": "string", "enum": ["coordinates", "entity", "numeric-series", "paired-states", "media-candidate", "model3d", "source-claim", "chapter-boundary"]}, "uniqueItems": true},
++            "supportScore": {"type": "number", "minimum": 0, "maximum": 1},
++            "observedCount": {"type": "integer", "minimum": 1},
++            "minDurationMs": {"type": "integer", "minimum": 0},
++            "medianSpacingMs": {"type": ["integer", "null"], "minimum": 0},
++            "cooldownGroup": {"type": "string", "minLength": 1}
++          }
++        }
++      }
++    }
++  }
++}
+diff --git a/build/schemas/ChannelProfileProposalV1.schema.json b/build/schemas/ChannelProfileProposalV1.schema.json
+new file mode 100644
+index 0000000..881bf49
+--- /dev/null
++++ b/build/schemas/ChannelProfileProposalV1.schema.json
+@@ -0,0 +1,59 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "title": "ChannelProfileProposalV1",
++  "type": "object",
++  "required": ["schemaVersion", "proposalId", "channelId", "status", "builderVersion", "generatedAt", "registrySnapshotHash", "evidencePackageId", "evidenceRefs", "visualSignature", "fallbackPolicy", "blockedSignals"],
++  "additionalProperties": false,
++  "properties": {
++    "schemaVersion": {"const": "ChannelProfileProposalV1"},
++    "proposalId": {"type": "string", "minLength": 1},
++    "channelId": {"type": "string", "minLength": 1},
++    "status": {"const": "PROPOSED"},
++    "builderVersion": {"type": "string", "minLength": 1},
++    "generatedAt": {"type": "string", "format": "date-time"},
++    "registrySnapshotHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
++    "evidencePackageId": {"type": "string", "minLength": 1},
++    "evidenceRefs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
++    "visualSignature": {
++      "type": "object", "required": ["essentialRules", "optionalRules", "forbiddenRules", "globalLimits"], "additionalProperties": false,
++      "properties": {
++        "essentialRules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
++        "optionalRules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
++        "forbiddenRules": {"type": "array", "items": {"$ref": "#/$defs/forbiddenRule"}},
++        "globalLimits": {
++          "type": "object", "required": ["maxSimultaneousTreatments", "maxOverlayCountPerMinute", "defaultMinSpacingMs"], "additionalProperties": false,
++          "properties": {"maxSimultaneousTreatments": {"type": "integer", "minimum": 1}, "maxOverlayCountPerMinute": {"type": "integer", "minimum": 1}, "defaultMinSpacingMs": {"type": "integer", "minimum": 0}}
++        }
++      }
++    },
++    "fallbackPolicy": {
++      "type": "object", "required": ["maxDepth", "allowCrossFamily", "terminalAction"], "additionalProperties": false,
++      "properties": {"maxDepth": {"const": 2}, "allowCrossFamily": {"const": false}, "terminalAction": {"const": "BLOCKED"}}
++    },
++    "blockedSignals": {
++      "type": "array", "items": {
++        "type": "object", "required": ["signalKey", "evidenceRefs", "reason", "treatmentIds"], "additionalProperties": false,
++        "properties": {"signalKey": {"type": "string", "minLength": 1}, "evidenceRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "reason": {"type": "string", "enum": ["CAPABILITY_UNAVAILABLE", "NO_COVERAGE"]}, "treatmentIds": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}}
++      }
++    }
++  },
++  "$defs": {
++    "trigger": {
++      "type": "object", "required": ["event", "requiredFields"], "additionalProperties": false,
++      "properties": {"event": {"type": "string", "enum": ["place_change", "mechanism_explanation", "scale_comparison", "numeric_claim", "named_entity", "phase_change", "chapter_open", "chapter_close"]}, "requiredFields": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}}
++    },
++    "rule": {
++      "type": "object", "required": ["ruleId", "scope", "trigger", "treatmentFamily", "candidateTreatmentIds", "fallbackTreatmentIds", "minCount", "maxCount", "minSpacingMs", "maxSpacingMs", "minDurationMs", "cooldownGroup", "requiredDataKinds", "evidenceRefs", "mustBeMeaningful", "qualificationRequired"], "additionalProperties": false,
++      "properties": {
++        "ruleId": {"type": "string", "minLength": 1}, "scope": {"type": "string", "enum": ["channel", "episode", "chapter", "trigger"]}, "trigger": {"$ref": "#/$defs/trigger"}, "treatmentFamily": {"type": "string", "minLength": 1},
++        "candidateTreatmentIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "fallbackTreatmentIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
++        "minCount": {"type": "integer", "minimum": 1}, "maxCount": {"type": ["integer", "null"], "minimum": 1}, "minSpacingMs": {"type": "integer", "minimum": 0}, "maxSpacingMs": {"type": ["integer", "null"], "minimum": 0}, "minDurationMs": {"type": "integer", "minimum": 0}, "cooldownGroup": {"type": "string", "minLength": 1},
++        "requiredDataKinds": {"type": "array", "items": {"type": "string", "enum": ["coordinates", "entity", "numeric-series", "paired-states", "media-candidate", "model3d", "source-claim", "chapter-boundary"]}, "uniqueItems": true}, "evidenceRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "mustBeMeaningful": {"type": "boolean"}, "qualificationRequired": {"type": "boolean"}
++      }
++    },
++    "forbiddenRule": {
++      "type": "object", "required": ["ruleId", "scope", "trigger", "treatmentFamily", "treatmentIds", "evidenceRefs", "reason"], "additionalProperties": false,
++      "properties": {"ruleId": {"type": "string", "minLength": 1}, "scope": {"type": "string", "enum": ["channel", "episode", "chapter", "trigger"]}, "trigger": {"$ref": "#/$defs/trigger"}, "treatmentFamily": {"type": "string", "minLength": 1}, "treatmentIds": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true}, "evidenceRefs": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}, "reason": {"type": "string", "minLength": 1}}
++    }
++  }
++}
+diff --git a/build/tools/lib/channel_evidence_collector.mjs b/build/tools/lib/channel_evidence_collector.mjs
+new file mode 100644
+index 0000000..ae24812
+--- /dev/null
++++ b/build/tools/lib/channel_evidence_collector.mjs
+@@ -0,0 +1,91 @@
++import fs from "node:fs";
++import {fileURLToPath} from "node:url";
++import {validate as validateJsonSchema} from "./schema_check.mjs";
++
++const schema = JSON.parse(fs.readFileSync(fileURLToPath(new URL("../../schemas/ChannelEvidenceV1.schema.json", import.meta.url)), "utf8"));
++const sourceKinds = new Set(["public-page", "transcript", "metadata", "manual-note"]);
++const observationTypes = new Set(["treatment", "pacing", "density", "overlay", "composition", "audio", "color", "typography"]);
++const mediaKey = /(?:^media(?:refs?|url|path|file|bytes|hash|sha256|asset|download)$|^assets?(?:refs?|path|file|hash|sha256)$|^downloads?(?:refs?|path|file|hash|sha256)$|^localpath$|^filepath$|^bytes$|^contenthash$|^sha256$|^filehash$)/iu;
++const directMediaUrl = /^https:\/\/[^\s?#]+\.(?:mp4|mov|webm|mkv|mp3|wav|m4a|aac|jpg|jpeg|png|webp|gif)(?:[?#].*)?$/iu;
++const localPath = /^(?:[a-z]:[\\/]|\\\\|\/|\.\.?[\\/])/iu;
++const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
++const lexical = (a, b) => String(a).localeCompare(String(b), "en");
++
++export class ChannelEvidenceError extends Error {
++  constructor(code, message, details = {}) { super(message); this.name = "ChannelEvidenceError"; this.code = code; this.details = details; }
++}
++
++function unsupported(value, path = "") {
++  if (Array.isArray(value)) {
++    value.forEach((item, index) => unsupported(item, `${path}/${index}`));
++    return;
++  }
++  if (!value || typeof value !== "object") {
++    if (typeof value === "string" && localPath.test(value)) throw new ChannelEvidenceError("UNSUPPORTED_EVIDENCE", `Local media paths are not accepted at ${path}`, {path});
++    return;
++  }
++  for (const [key, child] of Object.entries(value)) {
++    const childPath = `${path}/${key}`;
++    if (mediaKey.test(key) && key !== "mediaPolicy" && key !== "competitorMediaImported") throw new ChannelEvidenceError("UNSUPPORTED_EVIDENCE", `Media import field is not accepted at ${childPath}`, {path: childPath});
++    if (key === "uri" && typeof child === "string" && (!/^(?:https:\/\/|urn:channel-note:)/u.test(child) || directMediaUrl.test(child))) throw new ChannelEvidenceError("UNSUPPORTED_EVIDENCE", `Only public-page and channel-note provenance URIs are accepted at ${childPath}`, {path: childPath});
++    unsupported(child, childPath);
++  }
++}
++
++export function validateChannelEvidence(value) {
++  const errors = [];
++  try { unsupported(value); }
++  catch (error) { return {ok: false, errors: [{path: error.details?.path || "", code: error.code || "UNSUPPORTED_EVIDENCE", message: error.message}]}; }
++  if (value && Array.isArray(value.sourceRefs)) {
++    for (const [index, source] of value.sourceRefs.entries()) {
++      if (!sourceKinds.has(source?.kind)) errors.push({path: `/sourceRefs/${index}/kind`, code: "UNSUPPORTED_EVIDENCE", message: "Unsupported evidence source kind"});
++      if (typeof source?.uri === "string" && directMediaUrl.test(source.uri)) errors.push({path: `/sourceRefs/${index}/uri`, code: "UNSUPPORTED_EVIDENCE", message: "Direct media URL is not provenance"});
++    }
++  }
++  if (value && Array.isArray(value.observations)) {
++    for (const [index, observation] of value.observations.entries()) {
++      if (!(["competitor", "outlier"].includes(observation?.sourceType))) errors.push({path: `/observations/${index}/sourceType`, code: "UNSUPPORTED_EVIDENCE", message: "Unsupported evidence source type"});
++      if (!observationTypes.has(observation?.observationType)) errors.push({path: `/observations/${index}/observationType`, code: "UNSUPPORTED_EVIDENCE", message: "Unsupported observation type"});
++    }
++  }
++  errors.push(...validateJsonSchema(value, schema).map(message => ({path: message.split(":")[0], code: "INVALID_EVIDENCE", message})));
++  if (value && Array.isArray(value.sourceRefs) && Array.isArray(value.observations)) {
++    const sourceIds = new Set(value.sourceRefs.map(row => row?.sourceRefId));
++    const observationIds = new Set();
++    for (const [index, row] of value.observations.entries()) {
++      if (observationIds.has(row?.observationId)) errors.push({path: `/observations/${index}/observationId`, code: "INVALID_EVIDENCE", message: "Observation IDs must be unique"});
++      observationIds.add(row?.observationId);
++      for (const ref of row?.sourceRefIds || []) if (!sourceIds.has(ref)) errors.push({path: `/observations/${index}/sourceRefIds`, code: "INVALID_EVIDENCE", message: `Unknown source reference ${ref}`});
++    }
++    const sourceRefIds = value.sourceRefs.map(row => row?.sourceRefId);
++    if (new Set(sourceRefIds).size !== sourceRefIds.length) errors.push({path: "/sourceRefs", code: "INVALID_EVIDENCE", message: "Source reference IDs must be unique"});
++  }
++  return errors.length ? {ok: false, errors} : {ok: true, value};
++}
++
++export function collectChannelEvidence(input) {
++  if (!input || typeof input !== "object" || Array.isArray(input)) throw new ChannelEvidenceError("UNSUPPORTED_EVIDENCE", "Evidence input must be an object");
++  unsupported(input);
++  for (const source of input.sourceRefs || []) if (!sourceKinds.has(source?.kind)) throw new ChannelEvidenceError("UNSUPPORTED_EVIDENCE", `Unsupported evidence source kind: ${String(source?.kind)}`);
++  for (const observation of input.observations || []) {
++    if (!["competitor", "outlier"].includes(observation?.sourceType)) throw new ChannelEvidenceError("UNSUPPORTED_EVIDENCE", `Unsupported evidence source type: ${String(observation?.sourceType)}`);
++    if (!observationTypes.has(observation?.observationType)) throw new ChannelEvidenceError("UNSUPPORTED_EVIDENCE", `Unsupported observation type: ${String(observation?.observationType)}`);
++  }
++  const value = clone({...input, mediaPolicy: {competitorMediaImported: false}});
++  value.sourceRefs = (value.sourceRefs || []).map(row => ({...row})).sort((a, b) => lexical(a.sourceRefId, b.sourceRefId));
++  value.observations = (value.observations || []).map(row => {
++    const observation = {...row, sourceRefIds: [...(row.sourceRefIds || [])].sort(lexical)};
++    observation.signal = {...row.signal,
++      treatmentIds: [...(row.signal?.treatmentIds || [])].sort(lexical),
++      fallbackTreatmentIds: [...(row.signal?.fallbackTreatmentIds || [])].sort(lexical),
++      requiredDataKinds: [...(row.signal?.requiredDataKinds || [])].sort(lexical),
++      trigger: {...row.signal?.trigger, requiredFields: [...(row.signal?.trigger?.requiredFields || [])].sort(lexical)}};
++    return observation;
++  }).sort((a, b) => lexical(a.observationId, b.observationId));
++  const result = validateChannelEvidence(value);
++  if (!result.ok) {
++    const first = result.errors[0];
++    throw new ChannelEvidenceError(first.code === "UNSUPPORTED_EVIDENCE" ? first.code : "INVALID_EVIDENCE", first.message, {errors: result.errors});
++  }
++  return value;
++}
+diff --git a/build/tools/lib/channel_profile_builder.mjs b/build/tools/lib/channel_profile_builder.mjs
+new file mode 100644
+index 0000000..0ef253a
+--- /dev/null
++++ b/build/tools/lib/channel_profile_builder.mjs
+@@ -0,0 +1,163 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import {fileURLToPath} from "node:url";
++import {validate as validateJsonSchema} from "./schema_check.mjs";
++import {validateChannelEvidence} from "./channel_evidence_collector.mjs";
++
++const schema = JSON.parse(fs.readFileSync(fileURLToPath(new URL("../../schemas/ChannelProfileProposalV1.schema.json", import.meta.url)), "utf8"));
++const lexical = (a, b) => String(a).localeCompare(String(b), "en");
++const median = values => { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b); const middle = Math.floor(sorted.length / 2); return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2; };
++const uniqueSorted = values => [...new Set(values)].sort(lexical);
++const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort(lexical).map(key => [key, stable(value[key])])) : value;
++const digest = value => crypto.createHash("sha256").update(JSON.stringify(stable(value))).digest("hex");
++const asError = (path, code, message) => ({path, code, message});
++
++export class ChannelProfileProposalError extends Error {
++  constructor(code, message, details = {}) { super(message); this.name = "ChannelProfileProposalError"; this.code = code; this.details = details; }
++}
++
++export function hashTreatmentRegistrySnapshot(registry) { return digest(registry); }
++
++function registryRows(registry) {
++  if (!registry || !Array.isArray(registry.treatments)) throw new ChannelProfileProposalError("INVALID_REGISTRY", "Treatment registry must contain treatments[]");
++  const rows = new Map();
++  for (const row of registry.treatments) {
++    if (typeof row?.id !== "string" || !row.id || rows.has(row.id)) throw new ChannelProfileProposalError("INVALID_REGISTRY", "Treatment registry has a missing or duplicate treatment ID");
++    rows.set(row.id, row);
++  }
++  return rows;
++}
++
++function assertKnownIds(ids, rows, path = "") {
++  for (const id of ids) if (!rows.has(id)) throw new ChannelProfileProposalError("UNSUPPORTED_EVIDENCE", `Unknown treatment ID: ${id}`, {path, treatmentId: id});
++}
++
++function qualifiedEnabled(id, rows, policy) {
++  const row = rows.get(id);
++  return row?.enabledByDefault === true && Object.prototype.hasOwnProperty.call(row, policy.qualificationStatusField) && row[policy.qualificationStatusField] === policy.qualifiedValue;
++}
++
++function capabilityFailure(ids, rows, policy) {
++  return ids.some(id => !qualifiedEnabled(id, rows, policy));
++}
++
++function signalKey(group) { return [group.treatmentFamily, group.event, group.candidateIds.join(","), group.dataKinds.join(",")].join("|"); }
++
++function groupSignals(evidence) {
++  const groups = new Map();
++  for (const observation of evidence.observations) {
++    const s = observation.signal;
++    const candidateIds = uniqueSorted(s.treatmentIds);
++    const dataKinds = uniqueSorted(s.requiredDataKinds);
++    const key = signalKey({treatmentFamily: s.treatmentFamily, event: s.trigger.event, candidateIds, dataKinds});
++    if (!groups.has(key)) groups.set(key, {key, polarity: s.polarity, treatmentFamily: s.treatmentFamily, event: s.trigger.event, candidateIds, dataKinds, observations: []});
++    const group = groups.get(key);
++    if (group.polarity !== s.polarity) throw new ChannelProfileProposalError("UNSUPPORTED_EVIDENCE", `Conflicting signal polarity in group ${key}`);
++    group.observations.push(observation);
++  }
++  return [...groups.values()].sort((a, b) => lexical(a.key, b.key)).map(group => {
++    group.observations.sort((a, b) => lexical(a.observationId, b.observationId));
++    group.fallbackIds = uniqueSorted(group.observations.flatMap(row => row.signal.fallbackTreatmentIds));
++    group.evidenceRefs = uniqueSorted(group.observations.map(row => row.observationId));
++    group.sourceRefs = uniqueSorted(group.observations.flatMap(row => row.sourceRefIds));
++    group.confidence = median(group.observations.map(row => row.confidence));
++    group.support = median(group.observations.map(row => row.signal.supportScore));
++    group.trigger = {event: group.event, requiredFields: uniqueSorted(group.observations.flatMap(row => row.signal.trigger.requiredFields))};
++    group.minDurationMs = median(group.observations.map(row => row.signal.minDurationMs));
++    group.medianSpacingMs = median(group.observations.filter(row => row.signal.medianSpacingMs !== null).map(row => row.signal.medianSpacingMs));
++    group.observedCount = Math.max(...group.observations.map(row => row.signal.observedCount));
++    const cooldowns = uniqueSorted(group.observations.map(row => row.signal.cooldownGroup));
++    if (cooldowns.length !== 1) throw new ChannelProfileProposalError("UNSUPPORTED_EVIDENCE", `Conflicting cooldown groups in signal group ${group.key}`);
++    group.cooldownGroup = cooldowns[0];
++    return group;
++  });
++}
++
++function proposalErrors(proposal, {evidence, registry} = {}) {
++  const errors = validateJsonSchema(proposal, schema).map(message => asError(message.split(":")[0], "INVALID_PROPOSAL", message));
++  if (!registry || !evidence) return errors;
++  const evidenceValidation = validateChannelEvidence(evidence);
++  if (!evidenceValidation.ok) errors.push(...evidenceValidation.errors.map(row => asError(row.path, row.code, row.message)));
++  if (proposal?.channelId !== evidence?.channelId) errors.push(asError("/channelId", "INVALID_PROPOSAL", "Proposal channelId does not match evidence"));
++  if (proposal?.evidencePackageId !== evidence?.evidencePackageId) errors.push(asError("/evidencePackageId", "INVALID_PROPOSAL", "Proposal evidencePackageId does not match evidence"));
++  if (proposal?.registrySnapshotHash !== hashTreatmentRegistrySnapshot(registry)) errors.push(asError("/registrySnapshotHash", "REGISTRY_SNAPSHOT_MISMATCH", "Proposal registry snapshot does not match the supplied treatment registry"));
++  const observationIds = new Set((evidence?.observations || []).map(row => row.observationId));
++  for (const [index, ref] of (proposal?.evidenceRefs || []).entries()) if (!observationIds.has(ref)) errors.push(asError(`/evidenceRefs/${index}`, "INVALID_PROPOSAL", `Unknown evidence observation ${ref}`));
++  const rows = registryRows(registry);
++  for (const [kind, rules] of [["essential", proposal?.visualSignature?.essentialRules || []], ["optional", proposal?.visualSignature?.optionalRules || []], ["forbidden", proposal?.visualSignature?.forbiddenRules || []]]) {
++    for (const [index, rule] of rules.entries()) {
++      for (const [refIndex, ref] of (rule.evidenceRefs || []).entries()) if (!observationIds.has(ref)) errors.push(asError(`/visualSignature/${kind}Rules/${index}/evidenceRefs/${refIndex}`, "INVALID_PROPOSAL", `Unknown evidence observation ${ref}`));
++      const ids = kind === "forbidden" ? (rule.treatmentIds || []) : [...(rule.candidateTreatmentIds || []), ...(rule.fallbackTreatmentIds || [])];
++      for (const id of ids) if (!rows.has(id)) errors.push(asError(`/visualSignature/${kind}Rules/${index}`, "UNSUPPORTED_EVIDENCE", `Unknown treatment ID ${id}`));
++      if (kind === "essential") {
++        const policy = registry.channelProfileProposalPolicy || {};
++        if (!(rule.candidateTreatmentIds?.length) || !(rule.fallbackTreatmentIds?.length) || ids.some(id => !qualifiedEnabled(id, rows, policy))) {
++          errors.push(asError(`/visualSignature/essentialRules/${index}`, "CAPABILITY_UNAVAILABLE", "Every essential candidate and fallback must be registered, enabled by default, and explicitly qualified"));
++        }
++      }
++    }
++  }
++  for (const [index, block] of (proposal?.blockedSignals || []).entries()) for (const [refIndex, ref] of (block.evidenceRefs || []).entries()) if (!observationIds.has(ref)) errors.push(asError(`/blockedSignals/${index}/evidenceRefs/${refIndex}`, "INVALID_PROPOSAL", `Unknown evidence observation ${ref}`));
++  return errors;
++}
++
++export function validateChannelProfileProposal(proposal, {evidence, registry} = {}) {
++  const errors = proposalErrors(proposal, {evidence, registry});
++  return errors.length ? {ok: false, errors} : {ok: true, value: proposal};
++}
++
++export function buildChannelProfileProposal({evidence, channelId, registry, registrySnapshotHash, generatedAt, builderVersion}) {
++  const evidenceResult = validateChannelEvidence(evidence);
++  if (!evidenceResult.ok) throw new ChannelProfileProposalError("UNSUPPORTED_EVIDENCE", "Channel evidence is invalid or unsupported", {errors: evidenceResult.errors});
++  if (channelId !== evidence.channelId) throw new ChannelProfileProposalError("INVALID_EVIDENCE", "channelId must match the evidence package");
++  const rows = registryRows(registry);
++  const policy = registry.channelProfileProposalPolicy;
++  if (!policy || policy.schemaVersion !== 1) throw new ChannelProfileProposalError("INVALID_REGISTRY", "Treatment registry is missing channelProfileProposalPolicy v1");
++  const actualSnapshotHash = hashTreatmentRegistrySnapshot(registry);
++  if (registrySnapshotHash !== actualSnapshotHash) throw new ChannelProfileProposalError("REGISTRY_SNAPSHOT_MISMATCH", "registrySnapshotHash does not match the supplied registry");
++  const groups = groupSignals(evidence);
++  for (const group of groups) assertKnownIds([...group.candidateIds, ...group.fallbackIds], rows, group.key);
++  const essentialRules = [], optionalRules = [], forbiddenRules = [], blockedSignals = [];
++  for (const group of groups) {
++    const distinctSources = group.sourceRefs.length;
++    if (group.polarity === "negative") {
++      if (distinctSources >= policy.forbiddenMinDistinctSources && group.confidence >= policy.forbiddenMinConfidence) {
++        if (!group.candidateIds.length) throw new ChannelProfileProposalError("UNSUPPORTED_EVIDENCE", `Forbidden signal ${group.key} has no treatment IDs`);
++        forbiddenRules.push({ruleId: `forbidden-${digest(group.key).slice(0, 12)}`, scope: "trigger", trigger: group.trigger, treatmentFamily: group.treatmentFamily, treatmentIds: group.candidateIds, evidenceRefs: group.evidenceRefs, reason: "Repeated high-confidence negative signal"});
++      }
++      continue;
++    }
++    const essential = distinctSources >= policy.essentialMinDistinctSources && group.confidence >= policy.essentialMinConfidence && group.support >= policy.essentialMinSupport;
++    const optional = !essential && group.confidence >= policy.optionalMinConfidence;
++    if (!essential && !optional) continue;
++    if (!group.candidateIds.length || !group.fallbackIds.length) {
++      if (essential) throw new ChannelProfileProposalError("CAPABILITY_UNAVAILABLE", `Essential signal ${group.key} requires candidate and fallback treatments`);
++      blockedSignals.push({signalKey: group.key, evidenceRefs: group.evidenceRefs, reason: "NO_COVERAGE", treatmentIds: group.candidateIds});
++      continue;
++    }
++    const requestedIds = [...group.candidateIds, ...group.fallbackIds];
++    const unsupportedCapability = capabilityFailure(requestedIds, rows, policy);
++    if (essential && unsupportedCapability) throw new ChannelProfileProposalError("CAPABILITY_UNAVAILABLE", `Essential signal ${group.key} uses a disabled or unqualified candidate/fallback`, {treatmentIds: requestedIds});
++    if (optional && unsupportedCapability) {
++      blockedSignals.push({signalKey: group.key, evidenceRefs: group.evidenceRefs, reason: "CAPABILITY_UNAVAILABLE", treatmentIds: requestedIds});
++      continue;
++    }
++    const spacing = group.medianSpacingMs ?? policy.defaultMinSpacingMs;
++    const rule = {ruleId: `${essential ? "essential" : "optional"}-${digest(group.key).slice(0, 12)}`, scope: "trigger", trigger: group.trigger, treatmentFamily: group.treatmentFamily,
++      candidateTreatmentIds: group.candidateIds, fallbackTreatmentIds: group.fallbackIds, minCount: 1, maxCount: essential ? 3 : group.observedCount,
++      minSpacingMs: spacing, maxSpacingMs: null, minDurationMs: group.minDurationMs, cooldownGroup: group.cooldownGroup, requiredDataKinds: group.dataKinds,
++      evidenceRefs: group.evidenceRefs, mustBeMeaningful: true, qualificationRequired: essential};
++    (essential ? essentialRules : optionalRules).push(rule);
++  }
++  const evidenceRefs = uniqueSorted(evidence.observations.map(row => row.observationId));
++  const proposal = {schemaVersion: "ChannelProfileProposalV1", proposalId: `cpp-${digest({channelId, evidencePackageId: evidence.evidencePackageId, registrySnapshotHash, generatedAt, builderVersion, evidenceRefs}).slice(0, 24)}`,
++    channelId, status: policy.proposalStatus, builderVersion, generatedAt, registrySnapshotHash, evidencePackageId: evidence.evidencePackageId, evidenceRefs,
++    visualSignature: {essentialRules, optionalRules, forbiddenRules, globalLimits: {maxSimultaneousTreatments: 1, maxOverlayCountPerMinute: policy.defaultMaxOverlayCountPerMinute, defaultMinSpacingMs: policy.defaultMinSpacingMs}},
++    fallbackPolicy: {maxDepth: policy.maxFallbackDepth, allowCrossFamily: false, terminalAction: "BLOCKED"}, blockedSignals};
++  const validation = validateChannelProfileProposal(proposal, {evidence, registry});
++  if (!validation.ok) {
++    const failure = validation.errors.find(error => error.code === "CAPABILITY_UNAVAILABLE") || validation.errors[0];
++    throw new ChannelProfileProposalError(failure.code === "CAPABILITY_UNAVAILABLE" ? failure.code : "INVALID_PROPOSAL", failure.message, {errors: validation.errors});
++  }
++  return proposal;
++}
+diff --git a/build/tools/test_channel_profile_proposal.mjs b/build/tools/test_channel_profile_proposal.mjs
+new file mode 100644
+index 0000000..26f2327
+--- /dev/null
++++ b/build/tools/test_channel_profile_proposal.mjs
+@@ -0,0 +1,99 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import {collectChannelEvidence, ChannelEvidenceError, validateChannelEvidence} from "./lib/channel_evidence_collector.mjs";
++import {buildChannelProfileProposal, ChannelProfileProposalError, hashTreatmentRegistrySnapshot, validateChannelProfileProposal} from "./lib/channel_profile_builder.mjs";
++import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
++
++const evidenceSchema = JSON.parse(fs.readFileSync("build/schemas/ChannelEvidenceV1.schema.json", "utf8"));
++const proposalSchema = JSON.parse(fs.readFileSync("build/schemas/ChannelProfileProposalV1.schema.json", "utf8"));
++const realRegistry = JSON.parse(fs.readFileSync("build/config/treatment_registry.json", "utf8"));
++const timestamp = "2026-09-30T12:00:00.000Z";
++const sources = [
++  {sourceRefId: "src-b", kind: "public-page", uri: "https://example.test/second", title: "Second", publisher: "Fixture", accessedAt: timestamp},
++  {sourceRefId: "src-a", kind: "metadata", uri: "urn:channel-note:first", title: "First", publisher: "Fixture", accessedAt: timestamp},
++];
++function observation({id, sourceRefId, confidence = 0.8, supportScore = 0.7, polarity = "positive", treatmentIds = ["still-motion"], fallbackTreatmentIds = ["callout"], spacing = null, sourceType = "competitor", observationType = "treatment"} = {}) {
++  return {observationId: id, sourceType, sourceRefIds: [sourceRefId], observationType, statement: "Use a restrained visual treatment for a named event.", confidence,
++    signal: {polarity, treatmentFamily: "annotation", treatmentIds, fallbackTreatmentIds, trigger: {event: "named_entity", requiredFields: ["entity"]}, requiredDataKinds: ["entity"], supportScore, observedCount: 3, minDurationMs: 900, medianSpacingMs: spacing, cooldownGroup: "annotation"}};
++}
++function rawEvidence(observations) { return {schemaVersion: "ChannelEvidenceV1", evidencePackageId: "evidence-fixed", channelId: "channel-fixture", collectorVersion: "test-v1", collectedAt: timestamp, sourceRefs: sources, observations, mediaPolicy: {competitorMediaImported: false}}; }
++function qualifiedRegistry(ids = ["still-motion", "callout"]) {
++  const registry = structuredClone(realRegistry);
++  for (const id of ids) {
++    const row = registry.treatments.find(item => item.id === id);
++    row.enabledByDefault = true;
++    row.qualificationStatus = "QUALIFIED";
++  }
++  return registry;
++}
++function build(evidence, registry = qualifiedRegistry()) {
++  return buildChannelProfileProposal({evidence, channelId: evidence.channelId, registry, registrySnapshotHash: hashTreatmentRegistrySnapshot(registry), generatedAt: timestamp, builderVersion: "test-v1"});
++}
++
++const essentialEvidence = collectChannelEvidence(rawEvidence([observation({id: "obs-a", sourceRefId: "src-a"}), observation({id: "obs-b", sourceRefId: "src-b"})]));
++assert.equal(validateChannelEvidence(essentialEvidence).ok, true);
++assert.deepEqual(validateJsonSchema(essentialEvidence, evidenceSchema), []);
++const proposal = build(essentialEvidence);
++assert.deepEqual(validateJsonSchema(proposal, proposalSchema), []);
++assert.equal(proposal.status, "PROPOSED");
++assert.equal(proposal.channelId, essentialEvidence.channelId);
++assert.equal(proposal.evidencePackageId, essentialEvidence.evidencePackageId);
++assert.equal(proposal.visualSignature.essentialRules.length, 1);
++assert.equal(proposal.visualSignature.essentialRules[0].minCount, 1);
++assert.equal(proposal.visualSignature.essentialRules[0].maxCount, 3);
++assert.equal(proposal.visualSignature.essentialRules[0].qualificationRequired, true);
++assert.deepEqual(proposal.visualSignature.essentialRules[0].fallbackTreatmentIds, ["callout"]);
++assert(proposal.visualSignature.essentialRules[0].evidenceRefs.every(id => essentialEvidence.observations.some(row => row.observationId === id)));
++assert.deepEqual(build(essentialEvidence), proposal);
++assert.equal(validateChannelProfileProposal(proposal, {evidence: essentialEvidence, registry: qualifiedRegistry()}).ok, true);
++assert.equal(JSON.stringify(proposal).includes("ChannelProfileV2"), false);
++
++const optionalEvidence = collectChannelEvidence(rawEvidence([observation({id: "obs-optional", sourceRefId: "src-a", confidence: 0.6})]));
++const optionalProposal = build(optionalEvidence);
++assert.equal(optionalProposal.visualSignature.optionalRules.length, 1);
++assert.equal(optionalProposal.visualSignature.essentialRules.length, 0);
++assert.equal(optionalProposal.visualSignature.optionalRules[0].qualificationRequired, false);
++
++for (const [spacing, expected] of [[null, 18000], [24000, 24000]]) {
++  const spaced = collectChannelEvidence(rawEvidence([observation({id: "obs-spacing", sourceRefId: "src-a", confidence: 0.6, spacing})]));
++  assert.equal(build(spaced).visualSignature.optionalRules[0].minSpacingMs, expected);
++}
++
++const forbiddenEvidence = collectChannelEvidence(rawEvidence([observation({id: "obs-neg-a", sourceRefId: "src-a", polarity: "negative"}), observation({id: "obs-neg-b", sourceRefId: "src-b", polarity: "negative"})]));
++const forbiddenProposal = build(forbiddenEvidence);
++assert.equal(forbiddenProposal.visualSignature.forbiddenRules.length, 1);
++assert(forbiddenProposal.visualSignature.forbiddenRules[0].treatmentIds.length > 0);
++assert(!("fallbackTreatmentIds" in forbiddenProposal.visualSignature.forbiddenRules[0]));
++
++assert.throws(() => collectChannelEvidence({...rawEvidence([observation({id: "obs-bad", sourceRefId: "src-a"})]), observations: [{...observation({id: "obs-bad", sourceRefId: "src-a"}), sourceType: "screen-recording", mediaRefs: ["https://example.test/clip.mp4"]}]}), error => error instanceof ChannelEvidenceError && error.code === "UNSUPPORTED_EVIDENCE");
++assert.throws(() => collectChannelEvidence({...rawEvidence([observation({id: "obs-bad", sourceRefId: "src-a"})]), observations: [observation({id: "obs-bad", sourceRefId: "src-a", observationType: "thumbnail-video"})]}), error => error instanceof ChannelEvidenceError && error.code === "UNSUPPORTED_EVIDENCE");
++assert.throws(() => collectChannelEvidence({...rawEvidence([observation({id: "obs-bad", sourceRefId: "src-a"})]), sourceRefs: [{...sources[0], uri: "file:///C:/clip.mp4"}]}), error => error instanceof ChannelEvidenceError && error.code === "UNSUPPORTED_EVIDENCE");
++
++const threeDEvidence = collectChannelEvidence(rawEvidence([observation({id: "obs-3d-a", sourceRefId: "src-a", treatmentIds: ["object-3d"], fallbackTreatmentIds: ["callout"]}), observation({id: "obs-3d-b", sourceRefId: "src-b", treatmentIds: ["object-3d"], fallbackTreatmentIds: ["callout"]})]));
++const threeDRegistry = qualifiedRegistry(["object-3d", "callout"]);
++threeDRegistry.treatments.find(row => row.id === "object-3d").enabledByDefault = false;
++assert.throws(() => build(threeDEvidence, threeDRegistry), error => error instanceof ChannelProfileProposalError && error.code === "CAPABILITY_UNAVAILABLE");
++
++for (const qualification of [undefined, "NOT_QUALIFIED"]) {
++  const registry = qualifiedRegistry();
++  const candidate = registry.treatments.find(row => row.id === "still-motion");
++  if (qualification === undefined) delete candidate.qualificationStatus;
++  else candidate.qualificationStatus = qualification;
++  assert.throws(() => build(essentialEvidence, registry), error => error instanceof ChannelProfileProposalError && error.code === "CAPABILITY_UNAVAILABLE");
++}
++for (const disabledId of ["still-motion", "callout"]) {
++  const registry = qualifiedRegistry();
++  registry.treatments.find(row => row.id === disabledId).enabledByDefault = false;
++  assert.throws(() => build(essentialEvidence, registry), error => error instanceof ChannelProfileProposalError && error.code === "CAPABILITY_UNAVAILABLE");
++}
++const missingFallbackEvidence = collectChannelEvidence(rawEvidence([observation({id: "obs-no-fallback-a", sourceRefId: "src-a", fallbackTreatmentIds: []}), observation({id: "obs-no-fallback-b", sourceRefId: "src-b", fallbackTreatmentIds: []})]));
++assert.throws(() => build(missingFallbackEvidence), error => error instanceof ChannelProfileProposalError && error.code === "CAPABILITY_UNAVAILABLE");
++
++const tampered = structuredClone(proposal);
++tampered.visualSignature.essentialRules[0].candidateTreatmentIds = [];
++assert(validateChannelProfileProposal(tampered, {evidence: essentialEvidence, registry: qualifiedRegistry()}).errors.some(row => row.code === "CAPABILITY_UNAVAILABLE"));
++const mismatchedRegistry = qualifiedRegistry();
++mismatchedRegistry.treatments.find(row => row.id === "callout").qualificationStatus = "PENDING";
++assert(validateChannelProfileProposal(proposal, {evidence: essentialEvidence, registry: mismatchedRegistry}).errors.some(row => row.code === "REGISTRY_SNAPSHOT_MISMATCH"));
++
++console.log("test_channel_profile_proposal: PASS");
+diff --git a/build/tools/test_channel_profile_review.mjs b/build/tools/test_channel_profile_review.mjs
+new file mode 100644
+index 0000000..3d0f3b3
+--- /dev/null
++++ b/build/tools/test_channel_profile_review.mjs
+@@ -0,0 +1,60 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import {collectChannelEvidence} from "./lib/channel_evidence_collector.mjs";
++import {buildChannelProfileProposal, ChannelProfileProposalError, hashTreatmentRegistrySnapshot, validateChannelProfileProposal} from "./lib/channel_profile_builder.mjs";
++
++const registryFile = "build/config/treatment_registry.json";
++const registry = JSON.parse(fs.readFileSync(registryFile, "utf8"));
++const registryBefore = JSON.stringify(registry);
++const at = "2026-09-30T12:00:00.000Z";
++const sourceRefs = [
++  {sourceRefId: "review-a", kind: "public-page", uri: "https://example.test/a", title: "A", publisher: "Fixture", accessedAt: at},
++  {sourceRefId: "review-b", kind: "metadata", uri: "urn:channel-note:b", title: "B", publisher: "Fixture", accessedAt: at},
++];
++function evidenceFor(treatmentId = "still-motion") {
++  const signal = {polarity: "positive", treatmentFamily: treatmentId === "object-3d" ? "spatial" : "motion", treatmentIds: [treatmentId], fallbackTreatmentIds: ["callout"], trigger: {event: "scale_comparison", requiredFields: ["entity"]}, requiredDataKinds: [treatmentId === "object-3d" ? "model3d" : "entity"], supportScore: 0.8, observedCount: 2, minDurationMs: 1000, medianSpacingMs: 20000, cooldownGroup: "visual"};
++  return collectChannelEvidence({schemaVersion: "ChannelEvidenceV1", evidencePackageId: `review-${treatmentId}`, channelId: "review-channel", collectorVersion: "test-v1", collectedAt: at, sourceRefs,
++    observations: sourceRefs.map((source, i) => ({observationId: `obs-${i}`, sourceType: i ? "outlier" : "competitor", sourceRefIds: [source.sourceRefId], observationType: "treatment", statement: "Repeated reviewed treatment fixture.", confidence: 0.9, signal})), mediaPolicy: {competitorMediaImported: false}});
++}
++function fixture(ids = ["still-motion", "callout"]) {
++  const value = structuredClone(registry);
++  for (const id of ids) {
++    const record = value.treatments.find(row => row.id === id);
++    record.qualificationStatus = "QUALIFIED";
++    record.enabledByDefault = true;
++  }
++  return value;
++}
++function build(evidence, treatmentRegistry) {
++  return buildChannelProfileProposal({evidence, channelId: evidence.channelId, registry: treatmentRegistry, registrySnapshotHash: hashTreatmentRegistrySnapshot(treatmentRegistry), generatedAt: at, builderVersion: "review-test-v1"});
++}
++
++const essentialEvidence = evidenceFor();
++assert.throws(() => build(essentialEvidence, registry), error => error instanceof ChannelProfileProposalError && error.code === "CAPABILITY_UNAVAILABLE");
++const threeDEvidence = evidenceFor("object-3d");
++assert.equal(registry.treatments.find(row => row.id === "object-3d").enabledByDefault, false);
++assert.throws(() => build(threeDEvidence, registry), error => error instanceof ChannelProfileProposalError && error.code === "CAPABILITY_UNAVAILABLE");
++
++const qualifiedFixture = fixture();
++const proposal = build(essentialEvidence, qualifiedFixture);
++const validation = validateChannelProfileProposal(proposal, {evidence: essentialEvidence, registry: qualifiedFixture});
++assert.equal(validation.ok, true);
++for (const rule of proposal.visualSignature.essentialRules) {
++  assert(rule.candidateTreatmentIds.every(id => qualifiedFixture.treatments.some(row => row.id === id && row.enabledByDefault === true && row.qualificationStatus === "QUALIFIED")));
++  assert(rule.fallbackTreatmentIds.every(id => qualifiedFixture.treatments.some(row => row.id === id && row.enabledByDefault === true && row.qualificationStatus === "QUALIFIED")));
++  assert(rule.evidenceRefs.every(id => essentialEvidence.observations.some(row => row.observationId === id)));
++}
++assert.deepEqual(proposal.visualSignature.forbiddenRules, []);
++const staleRegistry = structuredClone(qualifiedFixture);
++staleRegistry.treatments.find(row => row.id === "callout").qualificationStatus = "PENDING";
++assert(validateChannelProfileProposal(proposal, {evidence: essentialEvidence, registry: staleRegistry}).errors.some(row => row.code === "REGISTRY_SNAPSHOT_MISMATCH"));
++
++const negativeSignal = {...essentialEvidence.observations[0].signal, polarity: "negative"};
++const forbiddenEvidence = collectChannelEvidence({...essentialEvidence, evidencePackageId: "review-negative", observations: essentialEvidence.observations.map(row => ({...row, signal: negativeSignal}))});
++const forbiddenProposal = build(forbiddenEvidence, qualifiedFixture);
++assert(forbiddenProposal.visualSignature.forbiddenRules.every(rule => !("fallbackTreatmentIds" in rule)));
++assert.equal(JSON.stringify(registry), registryBefore);
++assert.equal(JSON.stringify(qualifiedFixture).includes("ChannelProfileV2"), false);
++assert.equal(JSON.stringify(proposal).includes("ChannelProfileV2"), false);
++
++console.log("test_channel_profile_review: PASS");
+diff --git a/build/tools/test_competitor_evidence_collector.mjs b/build/tools/test_competitor_evidence_collector.mjs
+new file mode 100644
+index 0000000..3e719d5
+--- /dev/null
++++ b/build/tools/test_competitor_evidence_collector.mjs
+@@ -0,0 +1,36 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import {collectChannelEvidence, ChannelEvidenceError} from "./lib/channel_evidence_collector.mjs";
++import {validate as validateJsonSchema} from "./lib/schema_check.mjs";
++
++const schema = JSON.parse(fs.readFileSync("build/schemas/ChannelEvidenceV1.schema.json", "utf8"));
++const at = "2026-09-30T12:00:00.000Z";
++const sourceRefs = [
++  {sourceRefId: "public-1", kind: "public-page", uri: "https://example.test/competitor/channel", title: "Competitor page", publisher: "Fixture Publisher", accessedAt: at},
++  {sourceRefId: "outlier-1", kind: "transcript", uri: "urn:channel-note:outlier", title: "Outlier transcript notes", publisher: "Editorial notes", accessedAt: at},
++];
++const signal = {polarity: "positive", treatmentFamily: "chapter-opener", treatmentIds: ["still-motion"], fallbackTreatmentIds: ["callout"], trigger: {event: "chapter_open", requiredFields: ["chapter-boundary"]}, requiredDataKinds: ["chapter-boundary"], supportScore: 0.75, observedCount: 1, minDurationMs: 800, medianSpacingMs: null, cooldownGroup: "chapter"};
++const observations = [
++  {observationId: "outlier-obs", sourceType: "outlier", sourceRefIds: ["outlier-1"], observationType: "pacing", statement: "The outlier opens each chapter with a concise visual cue.", confidence: 0.8, signal},
++  {observationId: "competitor-obs", sourceType: "competitor", sourceRefIds: ["public-1"], observationType: "composition", statement: "The competitor page documents a consistent chapter opening treatment.", confidence: 0.8, signal},
++];
++const collected = collectChannelEvidence({schemaVersion: "ChannelEvidenceV1", evidencePackageId: "collector-fixture", channelId: "channel-fixture", collectorVersion: "test-v1", collectedAt: at, sourceRefs, observations, mediaPolicy: {competitorMediaImported: true}});
++assert.deepEqual(validateJsonSchema(collected, schema), []);
++assert.equal(collected.mediaPolicy.competitorMediaImported, false);
++assert.equal(collected.sourceRefs.find(row => row.sourceRefId === "public-1").uri, sourceRefs[0].uri);
++assert.equal(collected.observations.find(row => row.observationId === "competitor-obs").statement, observations[1].statement);
++assert.deepEqual(collected.observations.map(row => row.observationId), ["competitor-obs", "outlier-obs"]);
++
++for (const alter of [
++  input => { input.sourceRefs[0].kind = "screen-recording"; },
++  input => { input.observations[0].observationType = "video-download"; },
++  input => { input.sourceRefs[0].uri = "C:\\captures\\clip.mp4"; },
++  input => { input.observations[0].mediaUrl = "https://cdn.example.test/clip.mp4"; },
++  input => { input.observations[0].signal.assetSha256 = "a".repeat(64); },
++]) {
++  const invalid = structuredClone({schemaVersion: "ChannelEvidenceV1", evidencePackageId: "bad", channelId: "channel-fixture", collectorVersion: "test-v1", collectedAt: at, sourceRefs, observations, mediaPolicy: {competitorMediaImported: false}});
++  alter(invalid);
++  assert.throws(() => collectChannelEvidence(invalid), error => error instanceof ChannelEvidenceError && error.code === "UNSUPPORTED_EVIDENCE");
++}
++
++console.log("test_competitor_evidence_collector: PASS");
