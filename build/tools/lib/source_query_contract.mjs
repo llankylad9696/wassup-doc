@@ -39,7 +39,7 @@ export const SOURCE_QUERY_CONTRACTS = Object.freeze({
   nasa: contract(["keyword"], "media-search", "https://images-api.nasa.gov/search"),
   "nasa-svs": contract(["keyword"], "svs-search-and-item-detail", "https://svs.gsfc.nasa.gov/api/search/"),
   "nasa-3d": contract(["keyword"], "repository-tree-search", "https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/main"),
-  polyhaven: contract(["keyword"], "asset-search", "https://api.polyhaven.com/assets"),
+  polyhaven: contract(["keyword"], "semantic-model-search", "https://api.polyhaven.com/search"),
   "logo-dev": contract(["identifier"], "brand-prefix-search", "https://api.logo.dev/search"),
   brandfetch: contract(["domain"], "brand-domain-lookup", "https://api.brandfetch.io/v2/brands/domain/{domain}"),
   klipy: contract(["keyword"], "media-search", "https://api.klipy.com/v2/search"),

@@ -1,0 +1,27 @@
+{
+  "query": {
+    "pages": {
+      "253001": {
+        "pageid": 253001,
+        "title": "File:Ragtown camp photograph.jpg",
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/w253a-ragtown.jpg",
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/w253a-ragtown.jpg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Ragtown_camp_photograph.jpg",
+            "mime": "image/jpeg",
+            "width": 1800,
+            "height": 1200,
+            "extmetadata": {
+              "License": {"value": "PD-USGov-USBR"},
+              "LicenseShortName": {"value": "PD-USGov-USBR"},
+              "UsageTerms": {"value": "Public domain: Bureau of Reclamation"},
+              "Copyrighted": {"value": "false"},
+              "ImageDescription": {"value": "A camp near Ragtown during Hoover Dam construction."}
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -99,6 +99,7 @@ const documentedFormats = {
   pexels:{endpoint:"/v1/videos/search", params:{query:"bridge construction"}},
   pixabay:{endpoint:"/api/videos/", params:{q:"bridge construction"}},
   unsplash:{endpoint:"/search/photos", params:{query:"bridge construction"}},
+  polyhaven:{endpoint:"https://api.polyhaven.com/search", params:{q:"bridge construction newsreel",t:"models"}},
   freesound:{endpoint:"/apiv2/search/", params:{query:"bridge construction newsreel",filter:"(license:\"Creative Commons 0\" OR license:\"Attribution\" OR license:\"Attribution Share Alike\")"}},
   klipy:{endpoint:"/api/v1/{app_key}/gifs/search", params:{q:"bridge construction newsreel",page:1,per_page:10}},
   youtube:{endpoint:"/youtube/v3/search", params:{type:"video"}},
@@ -108,11 +109,27 @@ for (const [provider, expected] of Object.entries(documentedFormats)) {
   assert.equal(native.endpoint, expected.endpoint, `${provider} endpoint follows documented API shape`);
   for (const [name, value] of Object.entries(expected.params)) {
     if (name === "q" && provider === "internet-archive") assert.match(native.params.q, /mediatype:movies/);
+    else if (name === "q" && ["dpla", "nasa"].includes(provider)) assert.equal(native.params.q, "bridge construction", `${provider} compacts narrative queries to the API's concise subject terms`);
     else if (["query", "q"].includes(name) && ["pexels", "pixabay", "unsplash"].includes(provider)) assert.match(native.params[name], /^bridge construction/);
     else if (name === "q" && provider === "smithsonian") assert.match(native.params.q, /online_media_type:Images/);
     else if (name === "qf" && provider === "europeana") assert.deepEqual(native.params.qf, value);
     else assert.equal(native.params[name], value, `${provider} uses documented ${name} parameter`);
   }
+}
+const lakePlanQuery = "Lake Mead Keeps Dropping Present day Hoover Dam wall Today pale bathtub ring editorial image";
+const lakePlanItem = {mediaType:"image",queryContext:{subject:"Hoover Dam",namedEntities:["Hoover Dam","Lake Mead","NASA"]}};
+for (const provider of ["dpla","nasa"]) {
+  assert.equal(formatProviderNativeQuery(provider,lakePlanQuery,lakePlanItem).params.q,"Lake Mead",`${provider} prioritizes the first named subject anchor in the live plan query`);
+}
+const scalerPlanQuery = "Dated high High scalers suspended ropes against editorial image";
+const scalerPlanItem = {mediaType:"image",queryContext:{subject:"Hoover Dam high scalers",namedEntities:["Hoover Dam","Black Canyon","Colorado River"]}};
+for (const provider of ["dpla","nasa"]) {
+  assert.equal(formatProviderNativeQuery(provider,scalerPlanQuery,scalerPlanItem).params.q,"high scalers",`${provider} retains the visible worker subject when the plan query omits the place name`);
+}
+const campPlanQuery = "Ragtown Before Boulder City Rights cleared source identified Ragtown editorial image";
+const campPlanItem = {mediaType:"image",queryContext:{subject:"Ragtown and Boulder City",namedEntities:["Ragtown","Boulder City","Bureau of Reclamation","Hoover Dam"]}};
+for (const provider of ["dpla","nasa"]) {
+  assert.equal(formatProviderNativeQuery(provider,campPlanQuery,campPlanItem).params.q,"Ragtown",`${provider} preserves the documented camp name instead of the next word in the shot prose`);
 }
 }
 

@@ -153,6 +153,32 @@ export function compactProviderQuery(value, maxWords = 6) {
   return [...new Map(cleaned.map(word => [word.toLowerCase(), word])).values()].slice(0, Math.max(1, Number(maxWords) || 6)).join(" ");
 }
 
+function conciseSubjectAnchor(query, item = {}) {
+  const source = text(query).toLowerCase();
+  const context = item.queryContext || {};
+  const matches = [];
+  const add = (value, entity = false) => {
+    const words = text(value).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (!words.length) return;
+    const maxSize = entity ? Math.min(4, words.length) : Math.min(3, words.length);
+    for (let size = maxSize; size >= (entity ? 1 : 2); size--) {
+      for (let start = 0; start + size <= words.length; start++) {
+        const phrase = words.slice(start, start + size).join(" ");
+        const position = source.indexOf(phrase.toLowerCase());
+        if (position < 0) continue;
+        const compact = compactProviderQuery(phrase, 4);
+        if (!compact) continue;
+        matches.push({compact, position, wordCount:compact.split(/\s+/).length});
+      }
+    }
+  };
+  for (const entity of Array.isArray(context.namedEntities) ? context.namedEntities : []) add(entity, true);
+  for (const entity of [item.entityName, item.subjectName, item.namedEntity]) add(entity, true);
+  add(context.subject);
+  matches.sort((a, b) => a.position - b.position || b.wordCount - a.wordCount || a.compact.localeCompare(b.compact));
+  return matches[0]?.compact || "";
+}
+
 export function formatProviderNativeQuery(providerId, query, item = {}) {
   const q = compactProviderQuery(query, providerId === "pixabay" || providerId === "pexels" ? 3 : 6) || text(query);
   const era = normalizeSpokenNumbers(text(item.queryContext?.era || `${item.visualIntent || ""} ${item.narrativeContext || ""}`)).match(/\b(?:18|19|20)\d{2}s?\b/);
@@ -160,13 +186,15 @@ export function formatProviderNativeQuery(providerId, query, item = {}) {
   const params = {q};
   let endpoint = "";
   switch (providerId) {
-    case "wikimedia": case "commons-agency":
+    case "wikimedia":
       endpoint = "/w/api.php"; params.action = "query"; params.list = "search"; params.srnamespace = 6; params.srsearch = `${q} filetype:${item.mediaType === "video" ? "video" : item.mediaType === "audio" ? "audio" : "bitmap"}`; break;
+    case "commons-agency":
+      endpoint = "/w/api.php"; params.action = "query"; params.list = "search"; params.srnamespace = 6; params.srsearch = `${conciseSubjectAnchor(query, item) || q} filetype:${item.mediaType === "video" ? "video" : item.mediaType === "audio" ? "audio" : "bitmap"}`; break;
     case "internet-archive":
       endpoint = "/advancedsearch.php"; params.q = `(${q}) AND mediatype:${item.mediaType === "video" ? "movies" : item.mediaType === "audio" ? "audio" : item.mediaType === "document" ? "texts" : "image"}`; if (firstYear) params.q += ` AND date:[${firstYear} TO ${firstYear + (era[0].endsWith("s") ? 9 : 0)}]`; break;
     case "nara": endpoint = "/api/v2/records/search"; params.q = q; params.typeOfMaterials = ({video:"Moving Images",audio:"Sound Recordings",map:"Maps and Charts",document:"Textual Records",image:"Photographs and other Graphic Materials"})[item.mediaType] || "Photographs and other Graphic Materials"; break;
     case "europeana": endpoint = "/record/v2/search.json"; params.query = q; params.qf = [`TYPE:${item.mediaType === "video" ? "VIDEO" : item.mediaType === "audio" ? "SOUND" : "IMAGE"}`]; params.reusability = "open"; if (firstYear) params.qf.push(`YEAR:[${firstYear} TO ${firstYear + (era[0].endsWith("s") ? 9 : 0)}]`); break;
-    case "dpla": endpoint = "/v2/items"; params.q = q; if (firstYear) { params["sourceResource.date.after"] = firstYear; params["sourceResource.date.before"] = firstYear + (era[0].endsWith("s") ? 9 : 0); } params["sourceResource.type"] = item.mediaType === "video" ? "Moving Image" : item.mediaType === "document" ? "Text" : item.mediaType === "map" ? "Map" : "Image"; break;
+    case "dpla": endpoint = "/v2/items"; params.q = conciseSubjectAnchor(query, item) || compactProviderQuery(query, 2) || q; if (firstYear) { params["sourceResource.date.after"] = firstYear; params["sourceResource.date.before"] = firstYear + (era[0].endsWith("s") ? 9 : 0); } params["sourceResource.type"] = item.mediaType === "video" ? "Moving Image" : item.mediaType === "document" ? "Text" : item.mediaType === "map" ? "Map" : "Image"; break;
     case "smithsonian": endpoint = "/openaccess/api/v1.0/search"; params.q = `${q} online_media_type:${item.mediaType === "model3d" ? "3D" : "Images"}`; break;
     case "openverse": endpoint = `/v1/${item.mediaType === "audio" ? "audio" : "images"}/`; params.q = q; params.license_type = "commercial"; params.category = item.contentCategory || undefined; break;
     case "pixabay": endpoint = item.mediaType === "image" ? "/api/" : "/api/videos/"; params.q = q; params.category = item.queryContext?.category || undefined; break;
@@ -179,14 +207,14 @@ export function formatProviderNativeQuery(providerId, query, item = {}) {
     case "trove": endpoint = "/v3/result"; params.category = ({video:"all",audio:"music",map:"image",document:"diary"})[item.mediaType] || "image"; params.q = q; params.n = item.resultLimit || 10; params.sortBy = "relevance"; break;
     case "nasa-svs": endpoint = "/api/search/"; params.search = q; params.limit = Math.min(item.resultLimit || 10, 50); params.offset = 0; break;
     case "nasa-3d": endpoint = "https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/{default_branch}"; params.recursive = "1"; params.localIndexQuery = q; break;
-    case "polyhaven": endpoint = "https://api.polyhaven.com/assets"; params.type = ["models", "hdris", "textures"]; params.localIndexQuery = q; break;
+    case "polyhaven": endpoint = "https://api.polyhaven.com/search"; params.q = q.toLowerCase().slice(0, 100); params.t = "models"; break;
     case "usgs-3dep": endpoint = "https://tnmaccess.nationalmap.gov/api/v1/products"; params.queryOperation = item.terrainOperation || "profile-or-dem-tiles"; params.geometry = item.bbox || item.path || "required-by-terrain-operation"; break;
     case "logo-dev": endpoint = "https://api.logo.dev/search"; params.q = q; break;
     case "brandfetch": endpoint = "/v2/brands/domain/{domain}"; params.domain = item.domain || item.brandDomain || q; break;
     case "fixture-local": endpoint = "fixture-manifest"; params.q = q; break;
     case "loc": endpoint = `/${item.mediaType === "video" ? "film-and-videos" : item.mediaType === "map" ? "maps" : item.mediaType === "audio" ? "audio" : item.mediaType === "document" ? "newspapers" : "photos"}/`; params.q = q; params.fo = "json"; break;
     case "youtube": endpoint = "/youtube/v3/search"; params.q = q; params.type = "video"; break;
-    case "nasa": endpoint = "/search"; params.q = q; params.media_type = item.mediaType === "video" ? "video" : "image"; if (firstYear) { params.year_start = firstYear; params.year_end = firstYear + (era[0].endsWith("s") ? 9 : 0); } break;
+    case "nasa": endpoint = "/search"; params.q = conciseSubjectAnchor(query, item) || compactProviderQuery(query, 2) || q; params.media_type = item.mediaType === "video" ? "video" : "image"; if (firstYear) { params.year_start = firstYear; params.year_end = firstYear + (era[0].endsWith("s") ? 9 : 0); } break;
     default: endpoint = "provider-query";
   }
   return {providerId, query:q, endpoint, params:Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined)), era: firstYear ? {from:firstYear,to:firstYear + (era[0].endsWith("s") ? 9 : 0)} : null, mediaType:item.mediaType || null, licenceFilter:"provider-native only when documented; final rights gate remains authoritative"};

@@ -1,0 +1,23 @@
+{
+  "count": 1,
+  "start": 0,
+  "limit": 25,
+  "docs": [
+    {
+      "id": "w253a-hoover-dam-record",
+      "rights": "http://rightsstatements.org/vocab/NoC-US/1.0/",
+      "object": "https://images.example.invalid/w253a-hoover-dam.jpg",
+      "mediaMaster": ["https://media.example.invalid/w253a-hoover-dam-master.gif"],
+      "isShownAt": "https://catalog.archives.gov/id/293869",
+      "sourceResource": {
+        "title": ["Hoover Dam construction"],
+        "description": ["A recorded DPLA response shape for a public-domain image."],
+        "type": ["image"],
+        "rights": ["Unrestricted"],
+        "creator": ["United States Bureau of Reclamation"],
+        "date": [{"begin": "1932"}]
+      },
+      "provider": {"name": "Recorded DPLA partner"}
+    }
+  ]
+}

@@ -48,7 +48,8 @@
       "canary": {
         "request": {
           "method": "GET",
-          "url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&list=search&srsearch=history&srlimit=1"
+          "url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&list=search&srsearch=history&srlimit=1",
+          "headers": {"user-agent": "TQP-hyper-media-pipeline/1.0 (provider contract watch)"}
         },
         "assertions": [
           {
@@ -70,7 +71,8 @@
       "status": "healthy",
       "docs": [
         "https://www.mediawiki.org/wiki/API:Search",
-        "https://www.mediawiki.org/wiki/API:Imageinfo"
+        "https://www.mediawiki.org/wiki/API:Imageinfo",
+        "https://www.mediawiki.org/wiki/API:Etiquette"
       ],
       "rules": [
         "File namespace search constrained by PD-USGov agency template",
@@ -80,14 +82,15 @@
       ],
       "docsUrls": [
         "https://www.mediawiki.org/wiki/API:Search",
-        "https://www.mediawiki.org/wiki/API:Imageinfo"
+        "https://www.mediawiki.org/wiki/API:Imageinfo",
+        "https://www.mediawiki.org/wiki/API:Etiquette"
       ],
       "specUrl": null,
       "specSha256": "1040cf69f2e50d70c12ea9b691431923a6bb0eafd153166ecb27dff9dbfc369f",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-02T16:35:34Z",
+      "verifiedBy": "W253A",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -105,7 +108,19 @@
         {
           "url": "https://www.mediawiki.org/wiki/API:Search",
           "kind": "documentation",
-          "sha256": "56a0e834d9c94c52b472334332f56946227292824966a926105c49ec6eaab162",
+          "sha256": "67aa563b37b7ca1c83d9d127d065b4389078a8e4ba7d1804fda14877fd37a3c7",
+          "status": "fetched"
+        },
+        {
+          "url": "https://www.mediawiki.org/wiki/API:Imageinfo",
+          "kind": "documentation",
+          "sha256": "c275674406c93c57ea44b117103a063e65cce0d9e342101abc69c49d83d820f9",
+          "status": "fetched"
+        },
+        {
+          "url": "https://www.mediawiki.org/wiki/API:Etiquette",
+          "kind": "documentation",
+          "sha256": "81734d9f3e6c1f20e24dd240b5d019e2579bb96f80a551bf69395ab586cf9e9a",
           "status": "fetched"
         }
       ]
@@ -737,11 +752,11 @@
         "https://api.nasa.gov/"
       ],
       "specUrl": null,
-      "specSha256": "f48eb4ccf6a52c83f7a8e6990bca4e8fd9138403aeefb7f47bde5906baa44839",
+      "specSha256": "768f5ee932ff0a3a9195970221b4b2d64ef07971d283d2a34faf0769a2f70ac1",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-02T16:35:34Z",
+      "verifiedBy": "W253A",
       "knownBlocks": [],
       "canary": {
         "request": {
@@ -759,7 +774,7 @@
         {
           "url": "https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf",
           "kind": "documentation",
-          "sha256": "f48eb4ccf6a52c83f7a8e6990bca4e8fd9138403aeefb7f47bde5906baa44839",
+          "sha256": "768f5ee932ff0a3a9195970221b4b2d64ef07971d283d2a34faf0769a2f70ac1",
           "status": "fetched"
         }
       ]
@@ -814,43 +829,63 @@
     "polyhaven": {
       "status": "healthy",
       "docs": [
-        "https://api.polyhaven.com/",
+        "https://api.polyhaven.com/api-docs/swagger.json",
+        "https://api.polyhaven.com/llms.txt",
         "https://polyhaven.com/license"
       ],
       "rules": [
-        "query models, HDRIs and textures indexes",
-        "resolve shortlisted asset files through the per-asset info response",
+        "search uses /search?q=lowercase terms&t=models&limit=N and returns nearest model matches",
+        "resolve metadata from /info/{id} and downloadable URLs from /files/{id}",
+        "send a descriptive User-Agent or Referer; honor HTTP 429 Retry-After",
         "map only CC0 assets to usable rights with commercialUse=true",
-        "retain Poly Haven record URL and format/size/polygon hints when supplied"
+        "retain Poly Haven record URL and format/size/polygon hints when supplied; semantic search is not exact-topic proof"
       ],
       "docsUrls": [
-        "https://api.polyhaven.com/",
+        "https://api.polyhaven.com/api-docs/swagger.json",
+        "https://api.polyhaven.com/llms.txt",
         "https://polyhaven.com/license"
       ],
-      "specUrl": null,
-      "specSha256": "d1e9a2db970e14990d311ab25d762dea2748a962aa29f1c04599a598991710ad",
+      "specUrl": "https://api.polyhaven.com/api-docs/swagger.json",
+      "specSha256": "fd77a3ea2b17903398c05a02705d5488ec4b2db9bcc1bee3055aa42dc50fa603",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-02T16:35:34Z",
+      "verifiedBy": "W253A",
       "knownBlocks": [],
       "canary": {
         "request": {
           "method": "GET",
-          "url": "https://api.polyhaven.com/assets"
+          "url": "https://api.polyhaven.com/search?q=rock&t=models&limit=1",
+          "headers": {"user-agent": "TQP-hyper-media-pipeline/1.0 (provider contract watch)"}
         },
         "assertions": [
           {
-            "path": "",
-            "type": "object"
+            "path": "results",
+            "type": "array"
+          },
+          {
+            "path": "total",
+            "type": "number"
           }
         ]
       },
       "sourceHashes": [
         {
-          "url": "https://api.polyhaven.com/",
+          "url": "https://api.polyhaven.com/api-docs/swagger.json",
+          "kind": "spec",
+          "sha256": "fd77a3ea2b17903398c05a02705d5488ec4b2db9bcc1bee3055aa42dc50fa603",
+          "status": "fetched"
+        },
+        {
+          "url": "https://api.polyhaven.com/llms.txt",
           "kind": "documentation",
-          "sha256": "d1e9a2db970e14990d311ab25d762dea2748a962aa29f1c04599a598991710ad",
+          "sha256": "9b1935b4890b09ccecb350ee17615441a63ee471ecb8837de5a25213d3d46ee7",
+          "status": "fetched"
+        },
+        {
+          "url": "https://polyhaven.com/license",
+          "kind": "documentation",
+          "sha256": "0b7a23e05e933f7f28ffab64ac1302e215f44eeb69abbfac4f2c4fd331101be5",
           "status": "fetched"
         }
       ]
@@ -1569,11 +1604,11 @@
         "https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf"
       ],
       "specUrl": null,
-      "specSha256": "f48eb4ccf6a52c83f7a8e6990bca4e8fd9138403aeefb7f47bde5906baa44839",
+      "specSha256": "768f5ee932ff0a3a9195970221b4b2d64ef07971d283d2a34faf0769a2f70ac1",
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-26T04:30:01.362Z",
-      "verifiedBy": "W30-PROV",
+      "verifiedAt": "2026-10-02T16:35:34Z",
+      "verifiedBy": "W253A",
       "rules": [
         "authentication: none"
       ],
@@ -1594,7 +1629,7 @@
         {
           "url": "https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf",
           "kind": "documentation",
-          "sha256": "f48eb4ccf6a52c83f7a8e6990bca4e8fd9138403aeefb7f47bde5906baa44839",
+          "sha256": "768f5ee932ff0a3a9195970221b4b2d64ef07971d283d2a34faf0769a2f70ac1",
           "status": "fetched"
         }
       ],

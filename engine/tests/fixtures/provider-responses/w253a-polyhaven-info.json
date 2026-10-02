@@ -1,0 +1,9 @@
+{
+  "name": "Rock 09",
+  "type": 2,
+  "categories": ["nature", "rocks"],
+  "tags": ["rock", "landscape", "geology", "boulder", "terrain"],
+  "description": "Recorded Poly Haven model metadata shape.",
+  "max_resolution": [8192, 8192],
+  "polycount": 42000
+}

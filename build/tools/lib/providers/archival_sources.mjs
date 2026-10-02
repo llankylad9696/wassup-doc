@@ -165,6 +165,18 @@ function dplaAllowedRights(values) {
   return values.flatMap(value => collectUrls(value)).some(value => allowed.has(rightsUriKey(value)));
 }
 
+function dplaDateText(value) {
+  return asArray(value).map(row => {
+    if (typeof row === "string" || typeof row === "number") return text(row);
+    if (!row || typeof row !== "object") return "";
+    const display = text(row.displayDate || row.display_date || row.date);
+    if (display) return display;
+    const begin = text(row.begin || row.start || row.from);
+    const end = text(row.end || row.finish || row.to);
+    return begin && end && begin !== end ? `${begin}–${end}` : begin || end;
+  }).filter(Boolean).join("; ");
+}
+
 function iiifImageCandidates(manifest) {
   const images = [];
   const add = (service, image, width = 0, height = 0) => {
@@ -196,6 +208,13 @@ function iiifImageCandidates(manifest) {
 }
 
 function dplaPartnerResolution(item, mediaType) {
+  const mediaMaster = collectNamedValues(item, new Set(["mediaMaster", "media_master"]))
+    .flatMap(value => collectUrls(value)).map(absoluteUrl).find(url => mediaUrl([url], mediaType));
+  if (mediaMaster) {
+    const width = Number(item?.width || item?.imageWidth || item?.sourceResource?.width || 0) || 0;
+    const height = Number(item?.height || item?.imageHeight || item?.sourceResource?.height || 0) || 0;
+    return {url: mediaMaster, width, height, source: "dpla-mediaMaster"};
+  }
   const shownAt = absoluteUrl(item?.isShownAt);
   if (!shownAt || mediaType !== "image") return null;
   const width = Number(item?.width || item?.imageWidth || item?.sourceResource?.width || 0) || 0;
@@ -953,6 +972,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
   if (!key) throw new ProviderAdapterError("dpla", "missing-credential", "DPLA_API_KEY is missing", {credential: "DPLA_API_KEY"});
   const wanted = limitOf(limit, 50);
   const count = Math.max(25, wanted);
+  const providerQuery = compactProviderQuery(nativeQuery?.params?.q || query, 2) || text(query);
   const output = [];
   const seen = new Set();
   const diagnostics = {rejectionReasons: {}, rejections: [], returnedDocs: 0, fullResolutionResolved: 0, fullResolutionPending: 0, resolutionReasons: {}, resolutionByPartner: {}};
@@ -963,7 +983,7 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     if (output.length >= wanted || resolutionState.totalRequests >= maxProviderRequests) break;
     const sourceType = mediaType === "video" ? "moving image" : mediaType === "document" ? "text" : mediaType === "audio" ? "sound" : "image";
     resolutionState.totalRequests++;
-    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: nativeQuery?.params?.q || query, page_size: count, ...(nativeQuery?.era ? {"sourceResource.date.after": nativeQuery.era.from, "sourceResource.date.before": nativeQuery.era.to} : {}), "sourceResource.rights": rightsUri, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
+    const data = await json("dpla", asUrl("https://api.dp.la/v2/items", {q: providerQuery, page_size: count, ...(nativeQuery?.era ? {"sourceResource.date.after": nativeQuery.era.from, "sourceResource.date.before": nativeQuery.era.to} : {}), rights: `"${rightsUri}"`, exact_field_match: "true", "sourceResource.type": sourceType, api_key: key}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
     totalAvailable += Number(data.count || 0);
     const docs = (data.docs || []).slice(0, count);
     diagnostics.returnedDocs += docs.length;
@@ -999,13 +1019,13 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
       resolutionPartner: partnerName, resolutionPath: resolved.source || "pending",
       resolutionStatus: resolved.status, mediaResolutionSource: resolved.source || "pending",
       previewOnly: resolved.status !== "resolved", reviewable: resolved.status === "resolved", finalMediaEligible: resolved.status === "resolved",
-      creator: firstText(source.creator, source.contributor), date: firstText(source.date), rawRights: rightsRaw,
+      creator: firstText(source.creator, source.contributor), date: dplaDateText(source.date), rawRights: rightsRaw,
       attribution: "Digital Public Library of America; retain the contributing institution’s item rights statement.",
     }, diagnostics);
     }
     if (Number(data.start || 0) + count < Number(data.count || 0)) next = Number(data.start || 0) + count;
   }
-  return providerResult(output.slice(0, wanted), {totalAvailable: totalAvailable || output.length, next, diagnostics, responseShape: "docs[] + count/start/limit; exact sourceResource.rights URI + exact_field_match=true + sourceResource.type; object/isShownAt preview allowed; IIIF/partner full-resolution resolution required before final use"});
+  return providerResult(output.slice(0, wanted), {totalAvailable: totalAvailable || output.length, next, diagnostics, responseShape: "docs[] + count/start/limit; exact top-level rights URI + exact_field_match=true + sourceResource.type; object/isShownAt preview allowed; IIIF/partner full-resolution resolution required before final use"});
 }
 
 function iaAllowedRights(value) {
@@ -1086,14 +1106,15 @@ export async function searchCommonsAgency(query, {limit = 10, mediaType = "image
   const diagnostics = {rejectionReasons: {}, rejections: []};
   const nativeSearch = String(nativeQuery?.params?.srsearch || "");
   const fileFilter = nativeSearch.match(/\bfiletype:\S+/i)?.[0] || "filetype:bitmap";
+  const subjectQuery = nativeSearch.replace(/\bfiletype:\S+/ig, " ").replace(/\s+/g, " ").trim() || query;
   const makeSearchUrl = srsearch => asUrl("https://commons.wikimedia.org/w/api.php", {
     action: "query", list: "search", srnamespace: 6, srsearch: `${srsearch} ${fileFilter}`, srlimit: count, format: "json", origin: "*"
   });
-  let searchTerm = commonsAgencySearchTerm(query, origin);
+  let searchTerm = commonsAgencySearchTerm(subjectQuery, origin);
   let search = await json("commons-agency", makeSearchUrl(searchTerm), {requestJson: request, requestOptions: {headers}});
   let titles = (search.query?.search || []).map(item => item.title).filter(Boolean).slice(0, count);
   if (!titles.length) {
-    const broadTerm = commonsBroadFallbackQuery(query);
+    const broadTerm = commonsBroadFallbackQuery(subjectQuery);
     if (broadTerm && broadTerm !== searchTerm) {
       searchTerm = broadTerm;
       search = await json("commons-agency", makeSearchUrl(searchTerm), {requestJson: request, requestOptions: {headers}});

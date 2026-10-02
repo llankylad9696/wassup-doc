@@ -1,0 +1,11 @@
+{
+  "query": "hoover dam",
+  "type": "models",
+  "model": "hybrid",
+  "minScore": 0.35,
+  "hybrid": true,
+  "total": 1,
+  "considered": 2382,
+  "keywordMatches": 0,
+  "results": [{"slug": "rock_09", "score": 0.4528}]
+}

@@ -232,22 +232,86 @@ export function rankPolyHavenIndex(index, query, {limit = 30} = {}) {
     .map(({row}) => row);
 }
 
-let polyRuntimeIndex = null;
-export async function searchPolyHaven(query, {limit = 30, requestJsonImpl = requestJson} = {}) {
-  if (!polyRuntimeIndex) {
-    const documents = {};
-    for (const type of POLYHAVEN_TYPES) documents[type] = await requestJsonImpl(asUrl("https://api.polyhaven.com/assets", {type}), {headers: {accept: "application/json"}});
-    polyRuntimeIndex = buildPolyHavenIndex(documents);
+const polyRuntimeAssetCaches = new WeakMap();
+const polyHavenHeaders = Object.freeze({
+  accept: "application/json",
+  "user-agent": "TQP-hyper-media-pipeline/1.0 (Poly Haven API client)",
+});
+
+async function polyHavenAssetDetails(id, requestJsonImpl) {
+  let cache = polyRuntimeAssetCaches.get(requestJsonImpl);
+  if (!cache) {
+    cache = new Map();
+    polyRuntimeAssetCaches.set(requestJsonImpl, cache);
   }
-  const selected = rankPolyHavenIndex(polyRuntimeIndex, query, {limit});
-  const candidates = await Promise.all(selected.map(async row => {
-    if (row.sourceUrl && !row.sourceUrl.includes("polyhaven.com/a/")) {
-      return model3dCandidate({...row, sourceUrl: polySourceUrl(row, row.info || {}), format: polyFormat(row, row.info || {})});
-    }
-    const info = await requestJsonImpl(`https://api.polyhaven.com/info/${encodeURIComponent(row.providerAssetId)}`, {headers: {accept: "application/json"}});
-    return model3dCandidate({...row, sourceUrl: polySourceUrl(row, info), format: polyFormat(row, info), sizeBytes: info.size ?? row.sizeBytes, polygonCount: info.geometry?.polygons ?? row.polygonCount, hints: {...(row.hints || {}), maxResolution: info.max_resolution || row.hints?.maxResolution || null}});
+  const cached = cache.get(id);
+  if (cached) return cached;
+  const request = Promise.all([
+    requestJsonImpl(`https://api.polyhaven.com/info/${encodeURIComponent(id)}`, {headers: polyHavenHeaders}),
+    requestJsonImpl(`https://api.polyhaven.com/files/${encodeURIComponent(id)}`, {headers: polyHavenHeaders}),
+  ]).then(([info, files]) => ({info, files}));
+  cache.set(id, request);
+  try {
+    return await request;
+  } catch (error) {
+    cache.delete(id);
+    throw error;
+  }
+}
+
+export async function searchPolyHaven(query, {limit = 30, requestJsonImpl = requestJson} = {}) {
+  const normalizedQuery = text(query).toLowerCase().slice(0, 100);
+  if (!normalizedQuery) throw new TypeError("Poly Haven search requires a non-empty query");
+  const requestedLimit = Number(limit);
+  const resultLimit = Number.isFinite(requestedLimit) ? Math.min(10, Math.max(0, Math.floor(requestedLimit))) : 10;
+  if (resultLimit === 0) return {candidates: [], totalAvailable: 0, next: null, responseShape: "search.results[].slug -> info/{slug} + files/{slug}"};
+
+  const search = await requestJsonImpl(asUrl("https://api.polyhaven.com/search", {
+    q: normalizedQuery,
+    t: "models",
+    limit: resultLimit,
+  }), {headers: polyHavenHeaders});
+  if (!Array.isArray(search?.results)) throw new Error("Poly Haven search response is missing results[]");
+
+  const selected = search.results.slice(0, resultLimit);
+  const resolved = await Promise.allSettled(selected.map(async result => {
+    const id = text(typeof result === "string" ? result : result?.slug || result?.id || result?.assetId);
+    if (!id) throw new Error("Poly Haven search result is missing its asset slug");
+    const {info, files} = await polyHavenAssetDetails(id, requestJsonImpl);
+    const rights = polyRights(info);
+    if (!rights) return null;
+    const row = {
+      providerAssetId: id,
+      type: "model",
+      assetType: "model",
+      files,
+    };
+    return model3dCandidate({
+      provider: "polyhaven",
+      providerAssetId: id,
+      title: text(info?.name) || id,
+      description: text(info?.description) || "3D model from Poly Haven",
+      sourceUrl: polySourceUrl(row, info),
+      recordUrl: `https://polyhaven.com/a/${encodeURIComponent(id)}`,
+      format: polyFormat(row, info),
+      polygonCount: info?.polycount,
+      hints: {
+        categories: Array.isArray(info?.categories) ? info.categories : [],
+        tags: Array.isArray(info?.tags) ? info.tags : [],
+        maxResolution: info?.max_resolution || null,
+      },
+      rights,
+      creator: "Poly Haven",
+      assetType: "model",
+    });
   }));
-  return {candidates: candidates.filter(Boolean), totalAvailable: polyRuntimeIndex.length, next: null, responseShape: "assets?type=models|hdris|textures -> local index -> per-asset info/files"};
+  if (selected.length && resolved.every(row => row.status === "rejected")) throw new Error("Poly Haven metadata resolution failed for every search result");
+  return {
+    candidates: resolved.flatMap(row => row.status === "fulfilled" && row.value ? [row.value] : []),
+    totalAvailable: Number(search.total ?? search.results.length),
+    next: null,
+    responseShape: "search?q=terms&t=models results[].slug -> info/{slug} metadata + files/{slug} download URLs",
+  };
 }
 
 export function smithsonianModel3dMedia(row = {}) {

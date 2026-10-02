@@ -855,12 +855,65 @@ async function usgs3dep(query,{terrainOperation="profile",path=[],bbox=null,reso
   return providerResult([], {totalAvailable:result.samples?.length??result.products?.length??0,responseShape:result.responseShape,geodataArtifacts:[result]});
 }
 
-async function nasa(query,{limit,mediaType,nativeQuery}){
-  if(!["image","video"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports image/video only"});
-  const search=await requestJson(asUrl("https://images-api.nasa.gov/search",{q:nativeQuery?.params?.q||query,media_type:nativeQuery?.params?.media_type||mediaType,year_start:nativeQuery?.params?.year_start,year_end:nativeQuery?.params?.year_end,page_size:Math.min(limit,100)})),items=(search.collection?.items||[]).slice(0,Math.min(limit,30));
-  const resolved=await Promise.allSettled(items.map(async item=>({item,assets:await requestJson(item.href)})));if(items.length&&resolved.every(row=>row.status==="rejected"))throw new Error("NASA asset-manifest resolution failed for every result");
-  const candidates=resolved.flatMap(row=>{if(row.status!=="fulfilled")return[];const {item,assets}=row.value,data=item.data?.[0]||{},links=item.links||[],urls=(assets.collection?.items||[]).map(x=>x.href).filter(Boolean),downloadUrl=urls.find(url=>mediaType==="video"?/\.(?:mp4|mov|webm)(?:\?|$)/i.test(url):/\.(?:jpe?g|png|tiff?)(?:\?|$)/i.test(url));if(!downloadUrl)return[];return[candidate("nasa",query,{providerId:data.nasa_id||item.href,title:data.title,description:data.description||data.description_508,mediaType,previewUrl:links.find(x=>x.render==="image")?.href||downloadUrl,downloadUrl,recordUrl:`https://images.nasa.gov/details/${encodeURIComponent(data.nasa_id||"")}`,creator:data.photographer||data.center||"NASA",date:data.date_created,rawRights:"NASA media usage guidelines; item credits and third-party restrictions require review",rightsStatus:"review-required"})];});
-  return providerResult(candidates,{totalAvailable:search.collection?.metadata?.total_hits??candidates.length,responseShape:"collection.items[] then per-item asset collection.items[].href"});
+async function nasa(query, {limit, mediaType, nativeQuery, requestJson: request = requestJson} = {}) {
+  if (!["image", "video"].includes(mediaType)) return providerResult([], {totalAvailable: 0, responseShape: "provider route supports image/video only"});
+  const search = await request(asUrl("https://images-api.nasa.gov/search", {
+    // NASA's catalog returns relevant subject records for concise keywords, but most S12
+    // narrative-derived six-word strings overconstrain its keyword search to zero results.
+    q: compactProviderQuery(nativeQuery?.params?.q || query, 2) || query,
+    media_type: nativeQuery?.params?.media_type || mediaType,
+    year_start: nativeQuery?.params?.year_start,
+    year_end: nativeQuery?.params?.year_end,
+    page_size: Math.min(limit, 100),
+  }));
+  const items = (search.collection?.items || []).slice(0, Math.min(limit, 30));
+  const resolved = await Promise.allSettled(items.map(async item => ({item, assets: await request(item.href)})));
+  if (items.length && resolved.every(row => row.status === "rejected")) throw new Error("NASA asset-manifest resolution failed for every result");
+  const candidates = resolved.flatMap(row => {
+    if (row.status !== "fulfilled") return [];
+    const {item, assets} = row.value;
+    const data = item.data?.[0] || {};
+    const links = item.links || [];
+    // images.nasa.gov's asset endpoint currently returns a top-level URL array. Keep accepting
+    // the older wrapped form so a cached or partner response cannot silently lose its files.
+    const assetRows = Array.isArray(assets) ? assets : assets?.collection?.items || [];
+    const urls = assetRows.map(asset => typeof asset === "string" ? asset : asset?.href).filter(Boolean);
+    const extensionPattern = mediaType === "video"
+      ? /\.(?:mp4|mov|webm)(?:[?#].*)?$/i
+      : /\.(?:jpe?g|png|tiff?)(?:[?#].*)?$/i;
+    // Asset manifests commonly list thumbnail.jpg before large/original derivatives. Select a
+    // full-size derivative when present and never promote a thumbnail to the downloadable source.
+    const downloadUrl = urls
+      .filter(url => extensionPattern.test(url) && !/(?:^|[/_.~-])(?:thumb|thumbnail)(?:[/_.~-]|\.)/i.test(new URL(url).pathname))
+      .sort((left, right) => {
+        const rank = value => {
+          const file = new URL(value).pathname.split("/").pop().toLowerCase();
+          if (/(?:~|[_-])orig(?:inal)?\./.test(file) || /^orig(?:inal)?\./.test(file)) return 4;
+          if (/(?:~|[_-])large\./.test(file) || /^large\./.test(file)) return 3;
+          if (/(?:~|[_-])medium\./.test(file) || /^medium\./.test(file)) return 2;
+          return 1;
+        };
+        return rank(right) - rank(left);
+      })[0];
+    if (!downloadUrl) return [];
+    return [candidate("nasa", query, {
+      providerId: data.nasa_id || item.href,
+      title: data.title,
+      description: data.description || data.description_508,
+      mediaType,
+      previewUrl: links.find(x => x.render === "image")?.href || downloadUrl,
+      downloadUrl,
+      recordUrl: `https://images.nasa.gov/details/${encodeURIComponent(data.nasa_id || "")}`,
+      creator: data.photographer || data.center || "NASA",
+      date: data.date_created,
+      rawRights: "NASA media usage guidelines; item credits and third-party restrictions require review",
+      rightsStatus: "review-required",
+    })];
+  });
+  return providerResult(candidates, {
+    totalAvailable: search.collection?.metadata?.total_hits ?? candidates.length,
+    responseShape: "collection.items[] then per-item top-level asset URL[] or legacy collection.items[].href",
+  });
 }
 
 async function nasa3d(query,{limit,mediaType,nativeQuery}) {
@@ -870,9 +923,9 @@ async function nasa3d(query,{limit,mediaType,nativeQuery}) {
   return providerResult(candidates, {totalAvailable: result.totalAvailable, next: result.next, responseShape: result.responseShape});
 }
 
-async function polyhaven(query,{limit,mediaType,nativeQuery}) {
+async function polyhaven(query,{limit,mediaType,nativeQuery,requestJson:request=requestJson}={}) {
   if (mediaType !== "model3d") return providerResult([],{totalAvailable:0,responseShape:"Poly Haven route supports model3d only"});
-  const result = await searchPolyHaven(nativeQuery?.params?.localIndexQuery||query, {limit});
+  const result = await searchPolyHaven(nativeQuery?.params?.q||query, {limit,requestJsonImpl:request});
   const candidates = result.candidates.map(row => candidate("polyhaven", query, row));
   return providerResult(candidates, {totalAvailable: result.totalAvailable, next: result.next, responseShape: result.responseShape});
 }

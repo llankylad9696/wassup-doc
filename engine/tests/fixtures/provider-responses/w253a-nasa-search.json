@@ -1,0 +1,23 @@
+{
+  "collection": {
+    "metadata": {"total_hits": 1},
+    "items": [
+      {
+        "href": "https://images-assets.nasa.gov/image/w253a-lake-mead/collection.json",
+        "data": [
+          {
+            "center": "NASA",
+            "date_created": "2025-01-01T00:00:00Z",
+            "description": "Recorded NASA Images search result shape for Lake Mead.",
+            "media_type": "image",
+            "nasa_id": "W253A-LAKE-MEAD",
+            "title": "Lake Mead from orbit"
+          }
+        ],
+        "links": [
+          {"render": "image", "href": "https://images-assets.nasa.gov/image/w253a-lake-mead/thumbnail.jpg"}
+        ]
+      }
+    ]
+  }
+}

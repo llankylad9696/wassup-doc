@@ -12,7 +12,7 @@ const requiredNativeParams = {
   wikimedia:["action","srnamespace","srsearch"], "commons-agency":["action","srnamespace","srsearch"], "internet-archive":["q"], nara:["q","typeOfMaterials"], loc:["q","fo"],
   europeana:["query","qf","reusability"], dpla:["q","sourceResource.type"], smithsonian:["q"], "noaa-photo":["_format","search_api_fulltext"], usgs:["format","q","max"],
   trove:["category","q","n"], openverse:["q","license_type"], pexels:["query"], pixabay:["q"], unsplash:["query"], nasa:["q","media_type"], "nasa-svs":["search","limit","offset"],
-  youtube:["q","type"], polyhaven:["type","localIndexQuery"], "nasa-3d":["recursive","localIndexQuery"], "usgs-3dep":["queryOperation","geometry"], freesound:["query","filter"],
+  youtube:["q","type"], polyhaven:["q","t"], "nasa-3d":["recursive","localIndexQuery"], "usgs-3dep":["queryOperation","geometry"], freesound:["query","filter"],
   "logo-dev":["q"], brandfetch:["domain"], klipy:["q","page","per_page"], "fixture-local":["q"],
 };
 for (const provider of mediaProviders) {

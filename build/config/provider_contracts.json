@@ -262,8 +262,8 @@
       ],
       "responseShape": "docs[] + count/start/limit",
       "pagination": "page/page_size over count",
-      "directMedia": "hasView.@id/isShownBy full media, with media-bearing isShownAt fallback; object is thumbnail-only; isShownAt is source-page provenance",
-      "rightsPolicy": "aggregated rights are review-required unless an allowed license is explicit"
+      "directMedia": "mediaMaster[] provides a direct media file when present; object remains preview-only; resolve hasView/isShownBy, IIIF, or known partner media as applicable; isShownAt is source-page provenance",
+      "rightsPolicy": "query the top-level exact rights URI and recheck each item; unknown or aggregated rights remain review-required"
     },
     "noaa-photo": {
       "endpoint": "https://www.photolib.noaa.gov/search",
@@ -447,18 +447,19 @@
       "rightsPolicy": "NASA media usage guidelines / public domain; preserve NASA attribution and explicit no-endorsement/no-logo-misuse restriction, and review any item-specific third-party notice"
     },
     "polyhaven": {
-      "endpoint": "https://api.polyhaven.com/assets",
+      "endpoint": "https://api.polyhaven.com/search, /info/{id}, and /files/{id}",
       "officialDocs": [
-        "https://api.polyhaven.com/",
+        "https://api.polyhaven.com/api-docs/swagger.json",
+        "https://api.polyhaven.com/llms.txt",
         "https://polyhaven.com/license"
       ],
       "auth": "public API; no credential",
       "mediaTypes": [
         "model3d"
       ],
-      "responseShape": "assets?type=models|hdris|textures index -> per-asset info/files",
-      "pagination": "asset index is a bounded object; per-asset info is resolved only for shortlisted ids",
-      "directMedia": "per-asset files URL selected for glTF/GLB, HDR/EXR, or texture raster; Poly Haven record URL retained",
+      "responseShape": "search results[].slug + total; resolve shortlisted model slugs through info/{id} and files/{id}",
+      "pagination": "search uses bounded limit; per-asset info/files are resolved only for returned slugs",
+      "directMedia": "per-asset files URL selected for glTF/GLB model; Poly Haven record URL retained",
       "rightsPolicy": "CC0 only; candidate license is machine-mapped to cc0 and commercialUse=true"
     },
     "logo-dev": {
