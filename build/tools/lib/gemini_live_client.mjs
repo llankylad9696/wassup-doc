@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {GoogleGenAI, Modality} from "@google/genai";
@@ -17,6 +18,8 @@ import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
 import {validateS15ProviderDispatchBoundary} from "./s15_provider_dispatch_boundary.mjs";
 import {validate as validateJsonSchema} from "./schema_check.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
+import {createGeminiAdmission} from "./gemini_admission.mjs";
+import {geminiKeyFingerprint} from "./gemini_key_loader.mjs";
 
 export const GEMINI_LIVE_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_live_capabilities.json");
 export const GEMINI_LIVE_ENDPOINT = "live";
@@ -332,11 +335,34 @@ async function runGeminiLiveTemporalReviewWithKey({
   if (!apiKey && !aiFactory) return {fallback: true, retryable: true, errorClass: "provider-unavailable", error: "Gemini API key is unavailable for the qualified Live lane", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   const liveConfig = geminiLiveModelConfig(root);
   if (!liveConfig || !liveConfig.models.includes(model)) return {fallback: true, retryable: false, errorClass: "live-model-not-configured", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+  if (!qualificationProbe && (!Number.isInteger(Number(liveConfig.limits?.sessionSlots)) || Number(liveConfig.limits.sessionSlots) < 1
+    || !Number.isFinite(Number(liveConfig.limits?.sessionTokenBudget)) || Number(liveConfig.limits.sessionTokenBudget) <= 0)) {
+    return {fallback: true, retryable: true, errorClass: "live-session-capacity-unqualified", error: "Gemini Live session capacity has not been qualified", model, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+  }
   const estimatedTokens = estimateGeminiLiveTokens({frames, semanticRequirement, systemText: request.systemText});
+  const sharedAdmission = createGeminiAdmission({root});
+  let sharedReservation;
+  let sharedStartedAt = Date.now();
+  try {
+    sharedReservation = sharedAdmission.reserve({
+      requestId: crypto.randomUUID(), task: qualificationProbe ? "live-qualification" : "live-temporal-review", model,
+      candidates: [{projectId: keyRecord?.bucketId || `qualification-fixture:${model}`, keyFingerprint: geminiKeyFingerprint(keyRecord?.key || apiKey), keyLabel: keyRecord?.name || "GEMINI_API_KEY"}],
+      inputTokens: Math.max(1, estimatedTokens - 4096), maxOutputTokens: 4096, sessionTokens: estimatedTokens,
+      isLiveSession: !qualificationProbe, quotaScope: "model",
+    });
+    sharedAdmission.markDispatched({reservationId: sharedReservation.reservationId});
+  } catch (error) {
+    return {fallback: true, retryable: true, errorClass: error?.code === "GEMINI_SESSION_LIMIT" ? "live-session-capacity-unqualified" : "gemini-admission-unavailable", error: error?.message || "Gemini shared admission rejected Live review", model, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+  }
   const reservation = reserveIfAvailable(root, model, keyRecord?.index ?? 0, liveConfig.limits, estimatedTokens, keyRecord?.bucketId || null, 0, "gemini");
-  if (!reservation) return {fallback: true, retryable: true, errorClass: "rate-limit-predicted", error: `Gemini Live ${model} has no predicted per-key TPM headroom`, model, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+  if (!reservation) {
+    sharedAdmission.reconcile({reservationId: sharedReservation.reservationId, outcome: "not-dispatched"});
+    if (!qualificationProbe) sharedAdmission.closeLiveSession({reservationId: sharedReservation.reservationId});
+    return {fallback: true, retryable: true, errorClass: "rate-limit-predicted", error: `Gemini Live ${model} has no predicted per-key TPM headroom`, model, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+  }
   let providerAttempted = false;
   let recordedTokens = estimatedTokens;
+  let liveReviewCompleted = false;
   let ai;
   let session;
   let settled = false;
@@ -464,6 +490,7 @@ async function runGeminiLiveTemporalReviewWithKey({
         routeProvenance: liveProvenance,
       };
     }
+    liveReviewCompleted = true;
     return {
       ok: true,
       observation,
@@ -528,6 +555,11 @@ async function runGeminiLiveTemporalReviewWithKey({
       if (providerAttempted) await recordCall(root, model, keyRecord?.index ?? 0, recordedTokens, keyRecord?.bucketId || null);
     } finally {
       if (reservation && reservation !== true) releaseReservation(reservation);
+      const actualInputTokens = Math.min(recordedTokens, sharedReservation.reservedInputTokens);
+      const actualOutputTokens = Math.max(0, recordedTokens - actualInputTokens);
+      sharedAdmission.reconcile({reservationId: sharedReservation.reservationId, outcome: liveReviewCompleted ? "success" : "uncertain",
+        ...(liveReviewCompleted ? {actualInputTokens, actualOutputTokens, actualMediaTokens: 0, latencyMs: Math.max(0, Date.now() - sharedStartedAt)} : {})});
+      if (!qualificationProbe) sharedAdmission.closeLiveSession({reservationId: sharedReservation.reservationId, actualSessionTokens: recordedTokens});
     }
   }
 }
@@ -725,7 +757,23 @@ export async function runGeminiLiveStructuredReview(options = {}) {
     const estimate = estimateGeminiLiveTokens({frames: options.frames, semanticRequirement: options.userText, systemText: options.systemText});
     const eligible = aiFactory ? credentials : orderGeminiLiveKeys(root, model, credentials.filter(key => !liveCredentialCooling(root, key, model)), config.limits, estimate);
     for (const keyRecord of eligible) {
-      const result = await runGeminiLiveStructuredReviewWithKey({...options, root, model, episode, purpose, aiFactory, apiKey: keyRecord.key, keyRecord});
+      const admission = createGeminiAdmission({root});
+      let reservation;
+      try {
+        reservation = admission.reserve({requestId: crypto.randomUUID(), task: "live-structured-media-review", model,
+          candidates: [{projectId: keyRecord.bucketId || `qualification-fixture:${model}`, keyFingerprint: geminiKeyFingerprint(keyRecord.key), keyLabel: keyRecord.name || "GEMINI_API_KEY"}],
+          inputTokens: Math.max(1, estimate - 4096), maxOutputTokens: 4096, sessionTokens: estimate, isLiveSession: true, quotaScope: "model"});
+        admission.markDispatched({reservationId: reservation.reservationId});
+      } catch (error) {
+        last = {fallback: true, retryable: true, errorClass: error?.code === "GEMINI_SESSION_LIMIT" ? "live-session-capacity-unqualified" : "gemini-admission-unavailable", model};
+        continue;
+      }
+      let result;
+      try { result = await runGeminiLiveStructuredReviewWithKey({...options, root, model, episode, purpose, aiFactory, apiKey: keyRecord.key, keyRecord}); }
+      finally {
+        admission.reconcile({reservationId: reservation.reservationId, outcome: "uncertain"});
+        admission.closeLiveSession({reservationId: reservation.reservationId});
+      }
       last = result;
       if (!result.fallback) return result;
       if (!result.retryable || !["quota-window-exhausted", "rate-limit-predicted"].includes(result.errorClass)) return result;

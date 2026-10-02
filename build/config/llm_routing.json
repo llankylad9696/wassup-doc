@@ -2,12 +2,58 @@
   "schemaVersion": 2,
   "contractId": "W22-R-provider-routing-v1",
   "catalogEvidence": {
-    "gemini": {"endpoint": "https://generativelanguage.googleapis.com/v1beta/models", "verifiedAt": "2026-09-23", "observedModelIds": ["gemma-4-26b-a4b-it", "gemma-4-31b-it", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-embedding-2", "gemini-3.5-transcribe"], "idsMustBeObserved": true},
-    "agentSpace": {"endpoint": "https://api.agent.space/v1/models", "verifiedAt": "2026-09-23", "observedImageModelIds": ["gpt-image-2", "gpt-image-2.5-flare", "gpt-image-2.5-sunburst"], "idsMustBeObserved": true}
+    "gemini": {
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta/models",
+      "verifiedAt": "2026-09-23",
+      "observedModelIds": [
+        "gemma-4-26b-a4b-it",
+        "gemma-4-31b-it",
+        "gemini-3.1-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-3.5-flash",
+        "gemini-3.6-flash",
+        "gemini-3.7-flash",
+        "gemini-3.8-flash",
+        "gemini-embedding-2",
+        "gemini-3.5-transcribe"
+      ],
+      "idsMustBeObserved": true
+    },
+    "agentSpace": {
+      "endpoint": "https://api.agent.space/v1/models",
+      "verifiedAt": "2026-09-23",
+      "observedImageModelIds": [
+        "gpt-image-2",
+        "gpt-image-2.5-flare",
+        "gpt-image-2.5-sunburst"
+      ],
+      "idsMustBeObserved": true
+    }
   },
   "geminiKeyPool": {
     "independentProjectQuota": true,
-    "keyEnvNames": ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4", "GEMINI_API_KEY_5", "GEMINI_API_KEY_6", "GEMINI_API_KEY_8", "GEMINI_API_KEY_9", "GEMINI_API_KEY_10", "GEMINI_API_KEY_11", "GEMINI_API_KEY_12", "GEMINI_API_KEY_13", "GEMINI_API_KEY_14", "GEMINI_API_KEY_15", "GEMINI_API_KEY_17", "GEMINI_API_KEY_18", "GEMINI_API_KEY_19", "GEMINI_API_KEY_20", "GEMINI_API_KEY_23"],
+    "keyEnvNames": [
+      "GEMINI_API_KEY",
+      "GEMINI_API_KEY_2",
+      "GEMINI_API_KEY_3",
+      "GEMINI_API_KEY_4",
+      "GEMINI_API_KEY_5",
+      "GEMINI_API_KEY_6",
+      "GEMINI_API_KEY_8",
+      "GEMINI_API_KEY_9",
+      "GEMINI_API_KEY_10",
+      "GEMINI_API_KEY_11",
+      "GEMINI_API_KEY_12",
+      "GEMINI_API_KEY_13",
+      "GEMINI_API_KEY_14",
+      "GEMINI_API_KEY_15",
+      "GEMINI_API_KEY_17",
+      "GEMINI_API_KEY_18",
+      "GEMINI_API_KEY_19",
+      "GEMINI_API_KEY_20",
+      "GEMINI_API_KEY_23"
+    ],
     "keyCount": 19,
     "dailyReset": "midnight",
     "dailyResetTimezone": "America/Los_Angeles",
@@ -15,67 +61,534 @@
   },
   "geminiLive": {
     "preferredModel": "gemini-3.8-live",
-    "fallbackModels": ["gemini-3.8-live-extended-thinking", "gemini-3.1-flash-live-preview"],
+    "fallbackModels": [
+      "gemini-3.8-live-extended-thinking",
+      "gemini-3-flash-live"
+    ],
     "qualificationFreshDays": 30,
     "qualificationFixture": "assets/fixtures/corpus/a-glass-filling-with.mp4",
-    "limits": {"rpm": 0, "rpd": 0, "tpm": 65000},
-    "videoReviewFallback": {"task": "media-review", "trigger": "all-flash-lite-key-rpd-exhausted", "contract": "gemini-live-media-review-v1"}
+    "limits": {
+      "rpm": "unlimited",
+      "rpd": "unlimited",
+      "tpm": 61750,
+      "sessionSlots": null,
+      "sessionTokenBudget": null,
+      "verificationStatus": "unknown-until-live-qualified"
+    },
+    "videoReviewFallback": {
+      "task": "media-review",
+      "trigger": "all-flash-lite-key-rpd-exhausted",
+      "contract": "gemini-live-media-review-v1"
+    }
   },
-  "_geminiModelLimitsNote": "RPM, TPM, and RPD are per Gemini API key/project/model bucket and are floor(80% of the recorded AI Studio ceiling), minimum 1. maxOutputTokens is the durable declared provider/model output ceiling used for admission; maintenance mirrors it into refreshable runtime evidence and never requires a volatile capability cache.",
+  "_geminiModelLimitsNote": "RPM is the published per-key ceiling; TPM is 95% and RPD is 98% with Los Angeles midnight reset. Limits remain configured, not live verified. maxOutputTokens remains a declared per-request ceiling.",
   "geminiModelLimits": {
-    "gemma-4-31b-it": {"rpm": 24, "tpm": 12800, "rpd": 11520, "maxOutputTokens": 8192},
-    "gemma-4-26b-a4b-it": {"rpm": 24, "tpm": 12800, "rpd": 11520, "maxOutputTokens": 8192},
-    "gemini-3.5-flash-lite": {"rpm": 12, "tpm": 200000, "rpd": 400, "maxOutputTokens": 8192},
-    "gemini-3.1-flash-lite": {"rpm": 12, "tpm": 200000, "rpd": 400, "maxOutputTokens": 8192},
-    "gemini-3.8-flash": {"rpm": 4, "tpm": 200000, "rpd": 16, "maxOutputTokens": 8192},
-    "gemini-3.7-flash": {"rpm": 4, "tpm": 200000, "rpd": 16, "maxOutputTokens": 8192},
-    "gemini-3.6-flash": {"rpm": 4, "tpm": 200000, "rpd": 16, "maxOutputTokens": 8192},
-    "gemini-3.5-flash": {"rpm": 4, "tpm": 200000, "rpd": 16, "maxOutputTokens": 8192},
-    "gemini-3-flash-preview": {"rpm": 4, "tpm": 200000, "rpd": 16, "maxOutputTokens": 8192},
-    "gemini-2.5-flash-lite": {"rpm": 8, "tpm": 200000, "rpd": 16},
-    "gemini-embedding-2": {"rpm": 80, "tpm": 24000, "rpd": 800},
-    "gemini-embedding-001": {"rpm": 80, "tpm": 24000, "rpd": 800},
-    "gemini-3.5-transcribe": {"rpm": 2, "tpm": 8000, "rpd": 20},
-    "gemini-2.5-flash-preview-tts": {"rpm": 2, "tpm": 8000, "rpd": 8},
-    "gemini-2.5-pro-preview-tts": {"rpm": 2, "tpm": 8000, "rpd": 8},
-    "gemini-3.1-flash-tts-preview": {"rpm": 2, "tpm": 8000, "rpd": 8},
-    "gemini-3.8-flash-tts": {"rpm": 2, "tpm": 8000, "rpd": 8},
-    "gemini-3.8-flash-lite-tts": {"rpm": 2, "tpm": 8000, "rpd": 8}
+    "gemma-4-31b-it": {
+      "rpm": 30,
+      "tpm": 15200,
+      "rpd": 14112,
+      "maxOutputTokens": 8192,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemma-4-26b-a4b-it": {
+      "rpm": 30,
+      "tpm": 15200,
+      "rpd": 14112,
+      "maxOutputTokens": 8192,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.5-flash-lite": {
+      "rpm": 15,
+      "tpm": 237500,
+      "rpd": 490,
+      "maxOutputTokens": 8192,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.1-flash-lite": {
+      "rpm": 15,
+      "tpm": 237500,
+      "rpd": 490,
+      "maxOutputTokens": 8192,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.8-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "maxOutputTokens": 8192,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.7-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "maxOutputTokens": 8192,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.6-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "maxOutputTokens": 8192,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.5-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "maxOutputTokens": 8192,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3-flash-preview": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "maxOutputTokens": 8192,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-2.5-flash-lite": {
+      "rpm": 10,
+      "tpm": 237500,
+      "rpd": 19,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-embedding-2": {
+      "rpm": 100,
+      "tpm": 28500,
+      "rpd": 980,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-embedding-001": {
+      "rpm": 100,
+      "tpm": 28500,
+      "rpd": 980,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.5-transcribe": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 24,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-2.5-flash-preview-tts": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-2.5-pro-preview-tts": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.1-flash-tts-preview": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.8-flash-tts": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3.8-flash-lite-tts": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-3-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-2.5-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-embedding-1": {
+      "rpm": 100,
+      "tpm": 28500,
+      "rpd": 980,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    },
+    "gemini-robotics-er-2-preview": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "limitsStatus": "configured-not-live-verified",
+      "publishedSource": "user AI Studio dashboard 2026-10-02"
+    }
   },
-  "zeroQuotaModels": ["gemini-2.5-flash", "gemini-2.5-flash-image", "gemini-3.1-flash-image-preview", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-omni-flash-preview", "gemini-omni-1.1-flash"],
-  "multimodalModels": ["gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview"],
-  "gemmaModelFallback": ["gemma-4-31b-it", "gemma-4-26b-a4b-it"],
-  "geminiModelFallback": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview"],
-  "mediaPayloadCaps": {"maxImagesPerRequest": 4, "maxFramesPerRequest": 4, "maxInlineMediaBytesPerItem": 4000000, "maxInlineMediaBytesTotal": 12000000, "gemmaTokenMath": {"textTokens": 1000, "tokensPerImageOrFrame": 700, "maxOutputTokens": 1500, "worstCase": 5300, "limit": 12800, "headroomRatio": 0.5859375}},
-  "ceilings": {"perEpisodeUsd": 2.0, "perCallMaxTokens": 6000},
-  "creativeAuthorRouteAllowlist": ["claude-local/claude-opus-5-5"],
+  "zeroQuotaModels": [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-image",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-omni-flash-preview",
+    "gemini-omni-1.1-flash"
+  ],
+  "multimodalModels": [
+    "gemma-4-31b-it",
+    "gemma-4-26b-a4b-it",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3-flash-preview"
+  ],
+  "gemmaModelFallback": [
+    "gemma-4-31b-it",
+    "gemma-4-26b-a4b-it"
+  ],
+  "geminiModelFallback": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3-flash-preview"
+  ],
+  "mediaPayloadCaps": {
+    "maxImagesPerRequest": 4,
+    "maxFramesPerRequest": 4,
+    "maxInlineMediaBytesPerItem": 4000000,
+    "maxInlineMediaBytesTotal": 12000000,
+    "gemmaTokenMath": {
+      "textTokens": 1000,
+      "tokensPerImageOrFrame": 700,
+      "maxOutputTokens": 1500,
+      "worstCase": 5300,
+      "limit": 12800,
+      "headroomRatio": 0.5859375
+    }
+  },
+  "ceilings": {
+    "perEpisodeUsd": 2,
+    "perCallMaxTokens": 6000
+  },
+  "creativeAuthorRouteAllowlist": [
+    "claude-local/claude-opus-5-5"
+  ],
   "tasks": {
-    "media-triage-metadata": {"provider": "gemini", "model": "gemma-4-26b-a4b-it", "fallbackModels": ["gemma-4-31b-it"], "maxTokens": 1200, "mayAccept": false},
-    "media-triage-visual": {"provider": "gemini", "model": "gemma-4-31b-it", "fallbackModels": ["gemma-4-26b-a4b-it"], "requiresVision": true, "maxTokens": 1200, "mayAccept": false},
-    "media-review": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "fallbackModels": ["gemini-3.1-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"], "requiresVision": true, "requiresAudio": true, "maxTokens": 3000, "mayAccept": false},
-    "media-review-structured": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "fallbackModels": ["gemini-3.1-flash-lite"], "requiresVision": true, "requiresAudio": true, "maxTokens": 3000, "mayAccept": false, "allowModelFallback": true},
-    "media-review-strong": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "fallbackModels": ["gemini-3.1-flash-lite"], "requiresVision": true, "requiresAudio": true, "maxTokens": 3000, "mayAccept": false, "allowModelFallback": true},
-    "semantic-frame-review": {"provider": "gemini", "model": "gemma-4-31b-it", "fallbackModels": ["gemma-4-26b-a4b-it"], "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
-    "snapshot-smoke-review": {"provider": "gemini", "model": "gemma-4-31b-it", "fallbackModels": ["gemma-4-26b-a4b-it"], "requiresVision": true, "maxTokens": 800, "mayAccept": false},
-    "generated-image-review": {"provider": "gemini", "model": "gemma-4-31b-it", "fallbackModels": ["gemma-4-26b-a4b-it"], "requiresVision": true, "maxTokens": 1500, "mayAccept": false},
-    "temporal-frame-verdict-review": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "fallbackModels": ["gemini-3.1-flash-lite"], "requiresVision": true, "maxTokens": 1200, "mayAccept": false, "allowModelFallback": true},
-    "narration-review": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "fallbackModels": ["gemini-3.1-flash-lite"], "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
-    "music-review": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "fallbackModels": ["gemini-3.1-flash-lite"], "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
-    "sfx-review": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "fallbackModels": ["gemini-3.1-flash-lite"], "requiresAudio": true, "maxTokens": 1000, "mayAccept": false},
-    "owned-library-review": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "fallbackModels": ["gemini-3.1-flash-lite"], "requiresVision": true, "requiresAudio": true, "maxTokens": 1500, "mayAccept": false},
-    "script-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 4000, "mayAccept": false},
-    "script-revise": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 4000, "mayAccept": false},
-    "storyboard-revision-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 6000, "mayAccept": false},
-    "creative-storyboard-intent-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 6000, "mayAccept": false},
-    "creative-media-plan-intent-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 16000, "mayAccept": false},
-    "creative-music-plan-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 5000, "mayAccept": false},
-    "creative-sfx-plan-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 3500, "mayAccept": false},
-    "creative-final-qa-verdict": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 1500, "mayAccept": false},
-    "storyboard-review-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 6000, "mayAccept": false},
-    "youtube-metadata-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 2000, "mayAccept": false},
-    "doc-consolidation-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 4000, "mayAccept": false},
-    "script-critique": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 4000, "mayAccept": false},
-    "image-prompt-draft": {"provider": "claude-local", "model": "claude-opus-5-5", "maxTokens": 1200, "mayAccept": false}
+    "media-triage-metadata": {
+      "provider": "gemini",
+      "model": "gemma-4-26b-a4b-it",
+      "fallbackModels": [
+        "gemma-4-31b-it"
+      ],
+      "maxTokens": 1200,
+      "mayAccept": false
+    },
+    "media-triage-visual": {
+      "provider": "gemini",
+      "model": "gemma-4-31b-it",
+      "fallbackModels": [
+        "gemma-4-26b-a4b-it"
+      ],
+      "requiresVision": true,
+      "maxTokens": 1200,
+      "mayAccept": false
+    },
+    "media-review": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite",
+        "gemma-4-31b-it",
+        "gemma-4-26b-a4b-it"
+      ],
+      "requiresVision": true,
+      "requiresAudio": true,
+      "maxTokens": 3000,
+      "mayAccept": false
+    },
+    "media-review-structured": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "requiresVision": true,
+      "requiresAudio": true,
+      "maxTokens": 3000,
+      "mayAccept": false,
+      "allowModelFallback": true
+    },
+    "media-review-strong": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "requiresVision": true,
+      "requiresAudio": true,
+      "maxTokens": 3000,
+      "mayAccept": false,
+      "allowModelFallback": true
+    },
+    "semantic-frame-review": {
+      "provider": "gemini",
+      "model": "gemma-4-31b-it",
+      "fallbackModels": [
+        "gemma-4-26b-a4b-it"
+      ],
+      "requiresVision": true,
+      "maxTokens": 1500,
+      "mayAccept": false
+    },
+    "snapshot-smoke-review": {
+      "provider": "gemini",
+      "model": "gemma-4-31b-it",
+      "fallbackModels": [
+        "gemma-4-26b-a4b-it"
+      ],
+      "requiresVision": true,
+      "maxTokens": 800,
+      "mayAccept": false
+    },
+    "generated-image-review": {
+      "provider": "gemini",
+      "model": "gemma-4-31b-it",
+      "fallbackModels": [
+        "gemma-4-26b-a4b-it"
+      ],
+      "requiresVision": true,
+      "maxTokens": 1500,
+      "mayAccept": false
+    },
+    "temporal-frame-verdict-review": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "requiresVision": true,
+      "maxTokens": 1200,
+      "mayAccept": false,
+      "allowModelFallback": true
+    },
+    "narration-review": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "requiresAudio": true,
+      "maxTokens": 1500,
+      "mayAccept": false
+    },
+    "music-review": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "requiresAudio": true,
+      "maxTokens": 1500,
+      "mayAccept": false
+    },
+    "sfx-review": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "requiresAudio": true,
+      "maxTokens": 1000,
+      "mayAccept": false
+    },
+    "owned-library-review": {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "fallbackModels": [
+        "gemini-3.1-flash-lite"
+      ],
+      "requiresVision": true,
+      "requiresAudio": true,
+      "maxTokens": 1500,
+      "mayAccept": false
+    },
+    "script-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 4000,
+      "mayAccept": false
+    },
+    "script-revise": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 4000,
+      "mayAccept": false
+    },
+    "storyboard-revision-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 6000,
+      "mayAccept": false
+    },
+    "creative-storyboard-intent-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 6000,
+      "mayAccept": false
+    },
+    "creative-media-plan-intent-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 16000,
+      "mayAccept": false
+    },
+    "creative-music-plan-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 5000,
+      "mayAccept": false
+    },
+    "creative-sfx-plan-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 3500,
+      "mayAccept": false
+    },
+    "creative-final-qa-verdict": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 1500,
+      "mayAccept": false
+    },
+    "storyboard-review-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 6000,
+      "mayAccept": false
+    },
+    "youtube-metadata-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 2000,
+      "mayAccept": false
+    },
+    "doc-consolidation-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 4000,
+      "mayAccept": false
+    },
+    "script-critique": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 4000,
+      "mayAccept": false
+    },
+    "image-prompt-draft": {
+      "provider": "claude-local",
+      "model": "claude-opus-5-5",
+      "maxTokens": 1200,
+      "mayAccept": false
+    }
   },
-  "deprecatedProviders": {"deepseek": "provider-deprecated", "alibaba": "provider-deprecated"}
+  "deprecatedProviders": {
+    "deepseek": "provider-deprecated",
+    "alibaba": "provider-deprecated"
+  },
+  "geminiObserverRoutes": {
+    "stills": {
+      "models": [
+        "gemma-4-31b-it",
+        "gemma-4-26b-a4b-it"
+      ]
+    },
+    "temporal": {
+      "models": [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    "live": {
+      "models": [
+        "gemini-3.8-live",
+        "gemini-3.8-live-extended-thinking",
+        "gemini-3-flash-live"
+      ],
+      "requiresContract": "gemini-live-media-review-v1",
+      "requiresIndependentCapacityEvidence": true
+    },
+    "audioReview": {
+      "models": [
+        "gemini-2.5-flash-native-audio-dialog"
+      ]
+    },
+    "transcriptionAlignment": {
+      "models": [
+        "gemini-3.5-transcribe-live"
+      ],
+      "requiresWordTimestamps": true
+    },
+    "objectLocalization": {
+      "models": [
+        "gemini-robotics-er-2-preview"
+      ]
+    },
+    "mapsGrounding": {
+      "models": [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    "searchGrounding": {
+      "models": [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    "embeddings": {
+      "models": [
+        "gemini-embedding-2",
+        "gemini-embedding-1"
+      ]
+    },
+    "finalWatchThrough": {
+      "models": [
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3-flash"
+      ]
+    },
+    "mayAccept": false
+  },
+  "qualificationEvidencePath": "build/qualification/gemini_evidence_v1.json"
 }

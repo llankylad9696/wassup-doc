@@ -1,0 +1,21 @@
+﻿import assert from "node:assert/strict";
+import fs from "node:fs";
+import {createGeminiReviewScheduler,selectGeminiObserverModels,validateGeminiObservation} from "./lib/gemini_review_scheduler.mjs";
+const config={geminiObserverRoutes:{stills:{models:["gemma-4-31b-it","gemma-4-26b-a4b-it"]},temporal:{models:["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]},finalWatchThrough:{models:["gemini-3.8-flash"]},live:{models:["gemini-3.8-live"]}}};
+const keys=[{keyFingerprint:"0123456789abcdef",projectId:"p1"}];
+const evidence={cells:[...Object.values(config.geminiObserverRoutes).flatMap(r=>r.models.map(model=>({model,keyFingerprint:keys[0].keyFingerprint,status:"QUALIFIED"})))],liveIndependence:{status:"UNKNOWN",independentCapacity:false}};
+assert.deepEqual(selectGeminiObserverModels({config,evidence,job:{mediaKind:"still"},keyCandidates:keys}),["gemma-4-31b-it","gemma-4-26b-a4b-it"]);
+assert.deepEqual(selectGeminiObserverModels({config,evidence,job:{mediaKind:"temporal"},keyCandidates:keys}),["gemini-3.5-flash-lite","gemini-3.1-flash-lite"]);
+assert.deepEqual(selectGeminiObserverModels({config,evidence,job:{mediaKind:"final-review"},keyCandidates:keys}),["gemini-3.8-flash"]);
+assert.deepEqual(selectGeminiObserverModels({config,evidence,job:{mediaKind:"temporal"},keyCandidates:keys}).filter(x=>x.includes("live")),[]);
+const observation={schemaVersion:"1.0.0",observationId:"obs-1",requestId:"req-1",task:"frame-review",model:"gemma-4-31b-it",keyFingerprint:keys[0].keyFingerprint,mediaHashes:["a".repeat(64)],observedAt:new Date().toISOString(),findings:[{summary:"visible subject"}],confidence:.9,usage:{inputTokens:100,outputTokens:30,mediaTokens:0},providerRequestId:"provider-1",mayAccept:false};
+assert.equal(validateGeminiObservation(observation),true); assert.equal(validateGeminiObservation({...observation,mayAccept:true}),false); assert.equal(validateGeminiObservation({...observation,findings:[{verdict:"PASS"}]}),false);
+let checkpointReason=null;
+const scheduler=createGeminiReviewScheduler({admission:{reserve(){throw new Error("no dispatch expected")}},observer:async()=>observation,config,evidence,checkpointPause:async value=>{checkpointReason=value.reason;}});
+const paused=await scheduler.pauseAtCheckpoint("opus-unavailable"); assert.equal(paused.pausedAtCheckpoint,true); assert.equal(checkpointReason,"opus-unavailable");
+assert.equal((await scheduler.drain()).pausedAtCheckpoint,true);
+const worker=JSON.parse(fs.readFileSync("build/config/worker_orchestration.json","utf8")); const routing=JSON.parse(fs.readFileSync("build/config/llm_routing.json","utf8"));
+// The authority exclusivity declaration is governance metadata, not a production model route.
+const workerProductionRoutes=structuredClone(worker); delete workerProductionRoutes.routingContract?.authority?.exclusiveWith;
+assert.equal(routing.geminiObserverRoutes.mayAccept,false); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(workerProductionRoutes))); assert.ok(!/astra|\bsol\b/i.test(JSON.stringify(routing)));
+console.log("test_gemini_routing: PASS");

@@ -1,5 +1,5 @@
-// LLM judgment-work client: Claude Code subscription (editorial text), Agent.Space Astra
-// (architecture/adversarial text), and Gemini (vision/audio/video review). Retired task routes are
+// LLM judgment-work client: Claude Code subscription (editorial text), configured Luna worker
+// routes (bounded work), and Gemini (vision/audio/video review). Retired task routes are
 // read from the routing policy and fail closed before adapter dispatch.
 // Mirrors ai33_client.mjs's shape and reuses lib/http.mjs's retry/backoff/redaction.
 //
@@ -25,6 +25,8 @@ import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLl
 import {creativeAuthorRouteRevision} from "./creative_reuse_identity.mjs";
 import {callClaudeLocal} from "./claude_local_client.mjs";
 import {callAgentSpaceText} from "./agent_space_client.mjs";
+import {createGeminiAdmission} from "./gemini_admission.mjs";
+import {geminiKeyFingerprint} from "./gemini_key_loader.mjs";
 export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability};
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
@@ -996,6 +998,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // lock. This is idempotent and lets the first post-upgrade run retain already-spent quota.
   bindLegacyKeyBuckets(root, models, buckets);
   const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
+  const sharedAdmission = createGeminiAdmission({root});
   const parts = [{ text: userText }];
   for (const item of media || []) parts.push({ inline_data: { mime_type: item.mimeType, data: item.base64 } });
   // jsonMode was previously accepted by callLlm() but never threaded through to the actual Gemini
@@ -1111,8 +1114,23 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     // unavailable; it remains an upper bound and is never silently treated as exact.
     const tokenCount = await countGeminiInputTokens({ base, model, key: keys[keyIndex], body, userText, media });
     const requestTokenBudget = tokenCount.tokens;
+    let admissionReservation;
+    try {
+      admissionReservation = sharedAdmission.reserve({
+        requestId: crypto.randomUUID(), task: "llm-review", model,
+        candidates: [{projectId: buckets[keyIndex], keyFingerprint: geminiKeyFingerprint(keys[keyIndex]), keyLabel: pairs[keyIndex].name}],
+        inputTokens: requestTokenBudget, maxOutputTokens: Number(maxTokens), priority: "normal",
+      });
+    } catch (error) {
+      lastError = error;
+      if (error?.retryable || ["GEMINI_RPM_EXCEEDED", "GEMINI_TPM_EXCEEDED", "GEMINI_RPD_EXCEEDED"].includes(error?.code)) continue;
+      throw error;
+    }
     const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], requestTokenBudget, buckets[keyIndex], undefined, "gemini");
-    if (!reserved) continue; // aggregate project quota is full; never bypass the reservation on the last combo
+    if (!reserved) {
+      sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "not-dispatched"});
+      continue; // both the shared authority and the legacy predictor must admit the attempt
+    }
     attempts += 1;
     await waitForDispatchSlot(reserved);
     // Re-read the configured key/bucket pair immediately before network execution. A sealed
@@ -1125,6 +1143,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     if (!livePair || livePair.bucketId !== buckets[keyIndex]
       || (sealedBuckets.length && !sealedBuckets.includes(livePair.bucketId))) {
       if (reserved) releaseReservation(reserved);
+      sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "not-dispatched"});
       const error = new Error("llm_client: Gemini configured key/bucket no longer matches the sealed provider project/key bucket set");
       error.errorClass = "resolved-provider-mismatch";
       error.retryable = false;
@@ -1132,6 +1151,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       throw error;
     }
     try {
+      sharedAdmission.markDispatched({reservationId: admissionReservation.reservationId});
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "x-goog-api-key": livePair.key, "content-type": "application/json" },
@@ -1140,6 +1160,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
       // Tokens are known only on success (a failed request never returned usageMetadata).
       await recordCall(root, model, keyIndex, Number(json?.usageMetadata?.promptTokenCount || requestTokenBudget), buckets[keyIndex]);
+      sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "success", actualInputTokens: Number(json?.usageMetadata?.promptTokenCount || requestTokenBudget), actualOutputTokens: Number(json?.usageMetadata?.candidatesTokenCount ?? maxTokens), actualMediaTokens: 0, providerRequestId: json?.responseId || null});
       if (reserved) releaseReservation(reserved);
       lastError = null;
       modelUsed = model;
@@ -1149,6 +1170,13 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       break;
     } catch (error) {
       await recordCall(root, model, keyIndex, requestTokenBudget, buckets[keyIndex]);
+      if (Number(error?.status) === 429 || (Number(error?.status) === 403 && error?.responseBody)) {
+        let quotaMetric = null;
+        try { quotaMetric = JSON.parse(error.responseBody).error?.details?.find(item => item?.metadata?.quota_metric)?.metadata?.quota_metric || null; } catch { /* provider body is never persisted raw */ }
+        sharedAdmission.record429({reservationId: admissionReservation.reservationId, status: Number(error.status), quotaMetric, quotaScope: "model", retryAfterMs: error.retryAfterMs ?? null, retryAfterRaw: error.retryAfter || null, providerRequestId: error.providerRequestId || null});
+      } else {
+        sharedAdmission.reconcile({reservationId: admissionReservation.reservationId, outcome: "uncertain"});
+      }
       if (reserved) releaseReservation(reserved);
       lastError = error;
       // 401 is included alongside 429/403/503: a key whose bound service account was deleted/

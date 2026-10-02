@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "GeminiObservationV1.schema.json",
+  "title": "GeminiObservationV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "observationId", "requestId", "task", "model", "keyFingerprint", "mediaHashes", "observedAt", "findings", "confidence", "usage", "providerRequestId", "mayAccept"],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "observationId": {"type": "string", "minLength": 1},
+    "requestId": {"type": "string", "minLength": 1},
+    "task": {"type": "string", "minLength": 1},
+    "model": {"type": "string", "minLength": 1},
+    "keyFingerprint": {"type": "string", "pattern": "^[a-f0-9]{16,64}$"},
+    "mediaHashes": {"type": "array", "items": {"type": "string", "pattern": "^[a-f0-9]{32,128}$"}},
+    "observedAt": {"type": "string", "format": "date-time"},
+    "findings": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+    "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "usage": {"type": "object", "additionalProperties": false, "required": ["inputTokens", "outputTokens", "mediaTokens"], "properties": {"inputTokens": {"type": "integer", "minimum": 0}, "outputTokens": {"type": "integer", "minimum": 0}, "mediaTokens": {"type": "integer", "minimum": 0}}},
+    "providerRequestId": {"type": ["string", "null"]},
+    "mayAccept": {"const": false}
+  }
+}

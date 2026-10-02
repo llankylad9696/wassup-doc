@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "artifact": "Gemini25MinuteWorkloadV1",
+  "status": "PLANNING_CEILINGS_ONLY",
+  "generatedAt": "2026-10-02",
+  "scenario": {
+    "durationMinutes": 25,
+    "sampledFrames": 1500,
+    "gemmaRequests": 300,
+    "framesPerGemmaRequest": 5,
+    "temporalClips": 100,
+    "secondsPerClip": 15,
+    "embeddingRequests": 100,
+    "finalWatchThroughRequests": 1,
+    "extraCandidateTraffic": "excluded; itemized when measured"
+  },
+  "keyCount": 19,
+  "policy": {
+    "rpmFactor": 1,
+    "tpmFactor": 0.95,
+    "rpdFactor": 0.98,
+    "resetTimezone": "America/Los_Angeles"
+  },
+  "lanes": {
+    "gemmaSingleModel": {
+      "requests": 300,
+      "reservedTokens": 1200000,
+      "publishedPerKey": {
+        "rpm": 30,
+        "tpm": 16000,
+        "rpd": 14400
+      },
+      "effectivePerKey": {
+        "rpm": 30,
+        "tpm": 15200,
+        "rpd": 14112
+      },
+      "aggregatePlanningCeilings": {
+        "rpm": 570,
+        "tpm": 288800,
+        "rpd": 268128
+      },
+      "theoreticalTpmFloorMinutes": 4.1551246537,
+      "batchingAssumption": "4,000 total reserved tokens (measured input plus capped output) per five-frame request; confirm the sum fits before dispatch"
+    },
+    "flashLite": {
+      "requests": 100,
+      "reservedTokens": 3000000,
+      "publishedPerKey": {
+        "rpm": 15,
+        "tpm": 250000,
+        "rpd": 500
+      },
+      "effectivePerKey": {
+        "rpm": 15,
+        "tpm": 237500,
+        "rpd": 490
+      },
+      "aggregatePlanningCeilings": {
+        "rpm": 285,
+        "tpm": 4512500,
+        "rpd": 9310
+      },
+      "theoreticalTpmFloorMinutes": 0.6648199446,
+      "clipBudgetTokens": 30000,
+      "contextAndMediaFit": "unverified"
+    },
+    "embeddings": {
+      "requests": 100,
+      "publishedPerKey": {
+        "rpm": 100,
+        "tpm": 30000,
+        "rpd": 1000
+      },
+      "effectivePerKey": {
+        "rpm": 100,
+        "tpm": 28500,
+        "rpd": 980
+      },
+      "aggregatePlanningCeilings": {
+        "rpm": 1900,
+        "tpm": 541500,
+        "rpd": 18620
+      },
+      "additionalTokenRestrictions": "unverified"
+    },
+    "finalWatchThrough": {
+      "requests": 1,
+      "modelFamily": "gemini-3.x-flash",
+      "publishedRpdPerKey": 20,
+      "effectiveRpdPerKey": 19,
+      "reservedRequestsPerKey": 1,
+      "full25MinuteSupportAndTokenCost": "unqualified",
+      "segmentedFallback": "not yet qualified"
+    },
+    "live": {
+      "creditedIncrementalCapacity": 0,
+      "independence": "unverified",
+      "shiftedClipJobs": 0
+    }
+  },
+  "measured": {
+    "queueTimeMinutes": null,
+    "latencyMs": null,
+    "episodeMakespanMinutes": null,
+    "remainingQuotaAfterQualificationAndPriorWork": null,
+    "reason": "No provider credentials or live calls in the lane; director integration qualification is required."
+  },
+  "unresolved": [
+    "Live session and token capacity per model/key",
+    "Live versus flash-lite shared quota dimensions",
+    "temporal media-token/context fit",
+    "embedding token restrictions",
+    "final 25-minute watch-through qualification",
+    "actual queue time, latency, and remaining quota"
+  ]
+}

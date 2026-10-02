@@ -4,6 +4,7 @@
 // cannot be admitted as a review verdict, selection, attestation, factual evidence, or action
 // window. Network use requires an exact episode/purpose/provider transmission authorization; when
 // unavailable it returns a deterministic lexical ranking without blocking the caller.
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {requestJson} from "./http.mjs";
@@ -12,6 +13,8 @@ import {quotaBucketId} from "./llm_rate_tracker.mjs";
 import {providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {analysisIdentity, runAnalysis} from "./analysis_envelope.mjs";
+import {createGeminiAdmission} from "./gemini_admission.mjs";
+import {geminiKeyFingerprint} from "./gemini_key_loader.mjs";
 
 export const GEMINI_EMBEDDING_MODEL = "gemini-embedding-2";
 export const GEMINI_EMBEDDING_CONTRACT = "embedding-ranking-v1";
@@ -58,7 +61,7 @@ function geminiKeyRecords(root) {
     if (!key) return null;
     const suffix = name === "GEMINI_API_KEY" ? "" : name.slice("GEMINI_API_KEY".length);
     const explicitGroup = env[`${name}_QUOTA_GROUP`] || env[`GEMINI_QUOTA_GROUP${suffix}`];
-    return {index, name, key, bucketId: quotaBucketId(explicitGroup || key)};
+    return {index, name, key, bucketId: quotaBucketId(explicitGroup || key), fingerprint: geminiKeyFingerprint(key)};
   }).filter(Boolean);
 }
 
@@ -72,6 +75,7 @@ export async function embedTextViaRest({root, text, taskType = "RETRIEVAL_DOCUME
   if (!keyRecords.length) throw Object.assign(new Error("GEMINI_API_KEY is missing or PENDING"), {code: "EMBEDDING_CREDENTIAL_MISSING"});
   const env = loadEnv(root);
   const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
+  const admission = createGeminiAdmission({root});
   let lastError;
   for (const keyRecord of keyRecords) {
     // Embedding is ranking-only, but a quota response still consumes the project's window. Keep
@@ -88,7 +92,12 @@ export async function embedTextViaRest({root, text, taskType = "RETRIEVAL_DOCUME
       cooling = snapshot.modelCooling || snapshot.providerCooling;
     } catch { /* a diagnostic cooldown ledger cannot grant or deny ranking authority */ }
     if (cooling) continue;
+    let reservation;
     try {
+      reservation = admission.reserve({requestId: crypto.randomUUID(), task: "embedding", model: GEMINI_EMBEDDING_MODEL,
+        candidates: [{projectId: keyRecord.bucketId, keyFingerprint: keyRecord.fingerprint, keyLabel: keyRecord.name}],
+        inputTokens: Math.max(1, Math.ceil(Buffer.byteLength(String(text || ""), "utf8") / 3)), maxOutputTokens: 0, priority: "normal"});
+      admission.markDispatched({reservationId: reservation.reservationId});
       const response = await request(`${base}/v1beta/models/${GEMINI_EMBEDDING_MODEL}:embedContent`, {
         method: "POST",
         headers: {"x-goog-api-key": keyRecord.key, "content-type": "application/json"},
@@ -100,10 +109,15 @@ export async function embedTextViaRest({root, text, taskType = "RETRIEVAL_DOCUME
       }, timeoutMs, 1);
       const values = response?.embedding?.values || response?.embeddings?.[0]?.values;
       if (!Array.isArray(values) || !values.length) throw Object.assign(new Error("Gemini embedding response contained no numeric values"), {code: "EMBEDDING_RESPONSE_INVALID"});
+      admission.reconcile({reservationId: reservation.reservationId, outcome: "success", actualInputTokens: Number(response?.usageMetadata?.promptTokenCount || Math.max(1, Math.ceil(Buffer.byteLength(String(text || ""), "utf8") / 3))), actualOutputTokens: 0, actualMediaTokens: 0, providerRequestId: response?.responseId || null});
       return values;
     } catch (error) {
       lastError = error;
       const status = Number(error?.status || 0);
+      if (reservation?.reservationId) {
+        if (status === 429 || (status === 403 && error?.quotaMetric)) admission.record429({reservationId: reservation.reservationId, status, quotaMetric: error.quotaMetric, quotaScope: "model", retryAfterMs: error.retryAfterMs ?? null, retryAfterRaw: error.retryAfter || null, providerRequestId: error.providerRequestId || null});
+        else admission.reconcile({reservationId: reservation.reservationId, outcome: "uncertain"});
+      }
       if ([403, 429, 500, 502, 503, 504].includes(status)) {
         try {
           recordProviderBackoff(root, {

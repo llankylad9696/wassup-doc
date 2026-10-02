@@ -2,7 +2,13 @@
   "schemaVersion": 2,
   "catalogKind": "refreshable-provider-limit-policy",
   "staleAfterSeconds": 86400,
-  "automaticDailyRefresh": {"enabled": true, "schedule": "daily", "timezone": "America/Los_Angeles", "reset": "midnight", "command": "npm run llm:refresh"},
+  "automaticDailyRefresh": {
+    "enabled": true,
+    "schedule": "daily",
+    "timezone": "America/Los_Angeles",
+    "reset": "midnight",
+    "command": "npm run llm:refresh"
+  },
   "fallback": {
     "baseMs": 1000,
     "maxMs": 120000,
@@ -10,13 +16,36 @@
     "jitterRatio": 0.2
   },
   "providers": {
-    "openai": {"adapter": "openai", "scope": "account-project-model-endpoint"},
-    "assemblyai": {"adapter": "assemblyai", "scope": "account-model-service-endpoint"},
-    "gemini": {"adapter": "gemini", "scope": "project-model-endpoint", "perKey": true, "dailyResetTimezone": "America/Los_Angeles"},
-    "claude-local": {"adapter": "claude-local", "scope": "local-subscription-model"},
-    "agent-space": {"adapter": "agent-space", "scope": "account-project-model-endpoint"},
-    "opencode-go": {"adapter": "opencode-go", "scope": "account-subscription"},
-    "generic": {"adapter": "generic", "scope": "credential-or-account-endpoint"}
+    "openai": {
+      "adapter": "openai",
+      "scope": "account-project-model-endpoint"
+    },
+    "assemblyai": {
+      "adapter": "assemblyai",
+      "scope": "account-model-service-endpoint"
+    },
+    "gemini": {
+      "adapter": "gemini",
+      "scope": "project-model-endpoint",
+      "perKey": true,
+      "dailyResetTimezone": "America/Los_Angeles"
+    },
+    "claude-local": {
+      "adapter": "claude-local",
+      "scope": "local-subscription-model"
+    },
+    "agent-space": {
+      "adapter": "agent-space",
+      "scope": "account-project-model-endpoint"
+    },
+    "opencode-go": {
+      "adapter": "opencode-go",
+      "scope": "account-subscription"
+    },
+    "generic": {
+      "adapter": "generic",
+      "scope": "credential-or-account-endpoint"
+    }
   },
   "mediaAcquisition": {
     "searchConcurrency": {
@@ -69,39 +98,278 @@
       "providerAttempts": 375703,
       "timing": "unavailable: attempts have no start/end fields and candidates have no fetchedAt fields",
       "candidateCountBasis": "candidates is summed providersAttempted.returnedCount; retainedCandidates counts distinct rows persisted in the batch",
-      "stderrGrep": {"failureKeywordLines": 611, "rateLimitMentions": 58, "providerMentions": {"pixabay": {"unclassified": 6}}},
+      "stderrGrep": {
+        "failureKeywordLines": 611,
+        "rateLimitMentions": 58,
+        "providerMentions": {
+          "pixabay": {
+            "unclassified": 6
+          }
+        }
+      },
       "providers": {
-        "commons-agency": {"jobs": 51089, "hitRate": 0.00047, "candidates": 360, "candidatesPerJob": 0.00705, "retainedCandidates": 360, "failuresByCode": {}},
-        "dpla": {"jobs": 32399, "hitRate": 0, "candidates": 0, "candidatesPerJob": 0, "retainedCandidates": 0, "failuresByCode": {}},
-        "europeana": {"jobs": 50967, "hitRate": 0.00157, "candidates": 1600, "candidatesPerJob": 0.03139, "retainedCandidates": 278, "failuresByCode": {}},
-        "internet-archive": {"jobs": 37656, "hitRate": 0.00106, "candidates": 110, "candidatesPerJob": 0.00292, "retainedCandidates": 70, "failuresByCode": {}},
-        "nara": {"jobs": 50967, "hitRate": 0.07978, "candidates": 64562, "candidatesPerJob": 1.26674, "retainedCandidates": 4502, "failuresByCode": {}},
-        "openverse": {"jobs": 8623, "hitRate": 0.00626, "candidates": 1080, "candidatesPerJob": 0.12525, "retainedCandidates": 115, "failuresByCode": {}},
-        "smithsonian": {"jobs": 67721, "hitRate": 0.04173, "candidates": 15568, "candidatesPerJob": 0.22985, "retainedCandidates": 2349, "failuresByCode": {}},
-        "wikimedia": {"jobs": 51089, "hitRate": 0.00258, "candidates": 1044, "candidatesPerJob": 0.02044, "retainedCandidates": 436, "failuresByCode": {}},
-        "nasa": {"jobs": 1660, "hitRate": 0, "candidates": 0, "candidatesPerJob": 0, "retainedCandidates": 0, "failuresByCode": {}},
-        "pixabay": {"jobs": 10828, "hitRate": 0.01662, "candidates": 1440, "candidatesPerJob": 0.13299, "retainedCandidates": 557, "failuresByCode": {}},
-        "pexels": {"jobs": 8004, "hitRate": 0.06897, "candidates": 4416, "candidatesPerJob": 0.55172, "retainedCandidates": 1092, "failuresByCode": {}},
-        "unsplash": {"jobs": 4002, "hitRate": 0.01349, "candidates": 1080, "candidatesPerJob": 0.26987, "retainedCandidates": 155, "failuresByCode": {}},
-        "polyhaven": {"jobs": 467, "hitRate": 0, "candidates": 0, "candidatesPerJob": 0, "retainedCandidates": 0, "failuresByCode": {}},
-        "nasa-3d": {"jobs": 231, "hitRate": 0.46320, "candidates": 759, "candidatesPerJob": 3.28571, "retainedCandidates": 22, "failuresByCode": {}}
+        "commons-agency": {
+          "jobs": 51089,
+          "hitRate": 0.00047,
+          "candidates": 360,
+          "candidatesPerJob": 0.00705,
+          "retainedCandidates": 360,
+          "failuresByCode": {}
+        },
+        "dpla": {
+          "jobs": 32399,
+          "hitRate": 0,
+          "candidates": 0,
+          "candidatesPerJob": 0,
+          "retainedCandidates": 0,
+          "failuresByCode": {}
+        },
+        "europeana": {
+          "jobs": 50967,
+          "hitRate": 0.00157,
+          "candidates": 1600,
+          "candidatesPerJob": 0.03139,
+          "retainedCandidates": 278,
+          "failuresByCode": {}
+        },
+        "internet-archive": {
+          "jobs": 37656,
+          "hitRate": 0.00106,
+          "candidates": 110,
+          "candidatesPerJob": 0.00292,
+          "retainedCandidates": 70,
+          "failuresByCode": {}
+        },
+        "nara": {
+          "jobs": 50967,
+          "hitRate": 0.07978,
+          "candidates": 64562,
+          "candidatesPerJob": 1.26674,
+          "retainedCandidates": 4502,
+          "failuresByCode": {}
+        },
+        "openverse": {
+          "jobs": 8623,
+          "hitRate": 0.00626,
+          "candidates": 1080,
+          "candidatesPerJob": 0.12525,
+          "retainedCandidates": 115,
+          "failuresByCode": {}
+        },
+        "smithsonian": {
+          "jobs": 67721,
+          "hitRate": 0.04173,
+          "candidates": 15568,
+          "candidatesPerJob": 0.22985,
+          "retainedCandidates": 2349,
+          "failuresByCode": {}
+        },
+        "wikimedia": {
+          "jobs": 51089,
+          "hitRate": 0.00258,
+          "candidates": 1044,
+          "candidatesPerJob": 0.02044,
+          "retainedCandidates": 436,
+          "failuresByCode": {}
+        },
+        "nasa": {
+          "jobs": 1660,
+          "hitRate": 0,
+          "candidates": 0,
+          "candidatesPerJob": 0,
+          "retainedCandidates": 0,
+          "failuresByCode": {}
+        },
+        "pixabay": {
+          "jobs": 10828,
+          "hitRate": 0.01662,
+          "candidates": 1440,
+          "candidatesPerJob": 0.13299,
+          "retainedCandidates": 557,
+          "failuresByCode": {}
+        },
+        "pexels": {
+          "jobs": 8004,
+          "hitRate": 0.06897,
+          "candidates": 4416,
+          "candidatesPerJob": 0.55172,
+          "retainedCandidates": 1092,
+          "failuresByCode": {}
+        },
+        "unsplash": {
+          "jobs": 4002,
+          "hitRate": 0.01349,
+          "candidates": 1080,
+          "candidatesPerJob": 0.26987,
+          "retainedCandidates": 155,
+          "failuresByCode": {}
+        },
+        "polyhaven": {
+          "jobs": 467,
+          "hitRate": 0,
+          "candidates": 0,
+          "candidatesPerJob": 0,
+          "retainedCandidates": 0,
+          "failuresByCode": {}
+        },
+        "nasa-3d": {
+          "jobs": 231,
+          "hitRate": 0.4632,
+          "candidates": 759,
+          "candidatesPerJob": 3.28571,
+          "retainedCandidates": 22,
+          "failuresByCode": {}
+        }
       }
     }
   },
   "geminiPerKeyModels": {
-    "gemma-4-31b-it": {"rpm": 24, "tpm": 12800, "rpd": 11520},
-    "gemma-4-26b-a4b-it": {"rpm": 24, "tpm": 12800, "rpd": 11520},
-    "gemini-3.5-flash-lite": {"rpm": 12, "tpm": 200000, "rpd": 400},
-    "gemini-3.1-flash-lite": {"rpm": 12, "tpm": 200000, "rpd": 400},
-    "gemini-3.8-flash": {"rpm": 4, "tpm": 200000, "rpd": 16},
-    "gemini-3.7-flash": {"rpm": 4, "tpm": 200000, "rpd": 16},
-    "gemini-3.6-flash": {"rpm": 4, "tpm": 200000, "rpd": 16},
-    "gemini-3.5-flash": {"rpm": 4, "tpm": 200000, "rpd": 16},
-    "gemini-3-flash-preview": {"rpm": 4, "tpm": 200000, "rpd": 16},
-    "gemini-embedding-2": {"rpm": 80, "tpm": 24000, "rpd": 800},
-    "gemini-3.5-transcribe": {"rpm": 2, "tpm": 8000, "rpd": 20}
+    "gemma-4-31b-it": {
+      "rpm": 30,
+      "tpm": 16000,
+      "rpd": 14400
+    },
+    "gemma-4-26b-a4b-it": {
+      "rpm": 30,
+      "tpm": 16000,
+      "rpd": 14400
+    },
+    "gemini-3.5-flash-lite": {
+      "rpm": 15,
+      "tpm": 250000,
+      "rpd": 500
+    },
+    "gemini-3.1-flash-lite": {
+      "rpm": 15,
+      "tpm": 250000,
+      "rpd": 500
+    },
+    "gemini-3.8-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20
+    },
+    "gemini-3.7-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20
+    },
+    "gemini-3.6-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20
+    },
+    "gemini-3.5-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20
+    },
+    "gemini-3-flash-preview": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20
+    },
+    "gemini-3-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20
+    },
+    "gemini-2.5-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20
+    },
+    "gemini-2.5-flash-lite": {
+      "rpm": 10,
+      "tpm": 250000,
+      "rpd": 20
+    },
+    "gemini-embedding-2": {
+      "rpm": 100,
+      "tpm": 30000,
+      "rpd": 1000
+    },
+    "gemini-embedding-1": {
+      "rpm": 100,
+      "tpm": 30000,
+      "rpd": 1000
+    },
+    "gemini-embedding-001": {
+      "rpm": 100,
+      "tpm": 30000,
+      "rpd": 1000
+    },
+    "gemini-robotics-er-2-preview": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20
+    },
+    "gemini-3.5-transcribe": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 25
+    },
+    "gemini-3.8-live": {
+      "rpm": "unlimited",
+      "tpm": 65000,
+      "rpd": "unlimited"
+    },
+    "gemini-3.8-live-extended-thinking": {
+      "rpm": "unlimited",
+      "tpm": 65000,
+      "rpd": "unlimited"
+    },
+    "gemini-3-flash-live": {
+      "rpm": "unlimited",
+      "tpm": 65000,
+      "rpd": "unlimited"
+    },
+    "gemini-2.5-flash-native-audio-dialog": {
+      "rpm": "unlimited",
+      "tpm": 1000000,
+      "rpd": "unlimited"
+    },
+    "gemini-3.5-transcribe-live": {
+      "rpm": "unlimited",
+      "tpm": 20000,
+      "rpd": "unlimited"
+    },
+    "gemini-2.5-flash-preview-tts": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10
+    },
+    "gemini-2.5-pro-preview-tts": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10
+    },
+    "gemini-3.1-flash-tts-preview": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10
+    },
+    "gemini-3.8-flash-tts": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10
+    },
+    "gemini-3.8-flash-lite-tts": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10
+    }
   },
-  "deprecatedProviders": {"deepseek": {"status": "provider-deprecated", "enabled": false}, "alibaba": {"status": "provider-deprecated", "enabled": false}},
+  "deprecatedProviders": {
+    "deepseek": {
+      "status": "provider-deprecated",
+      "enabled": false
+    },
+    "alibaba": {
+      "status": "provider-deprecated",
+      "enabled": false
+    }
+  },
   "documented": {
     "opencode-go": {
       "source": "refreshable-provider-metadata",
@@ -109,8 +377,454 @@
       "staleAfterSeconds": 604800,
       "sharedScope": "account-subscription"
     },
-    "gemini": {"dailyResetTimezone": "America/Los_Angeles", "dailyReset": "midnight", "quotaScope": "each GEMINI_API_KEY(_N) is an independent project pool", "safetyFactor": 0.8},
-    "claude-local": {"route": "Claude Code CLI on user subscription", "model": "claude-opus-5-5"},
-    "agent-space": {"route": "https://api.agent.space/v1", "modelsEndpoint": "https://api.agent.space/v1/models"}
+    "gemini": {
+      "source": "user AI Studio dashboard 2026-10-02",
+      "dailyResetTimezone": "America/Los_Angeles",
+      "dailyReset": "midnight",
+      "quotaScope": "per API key x model, subject to shared dimensions if evidenced",
+      "ceilingPolicy": {
+        "rpm": 1,
+        "tpm": 0.95,
+        "rpd": 0.98
+      }
+    },
+    "claude-local": {
+      "route": "Claude Code CLI on user subscription",
+      "model": "claude-opus-5-5"
+    },
+    "agent-space": {
+      "route": "https://api.agent.space/v1",
+      "modelsEndpoint": "https://api.agent.space/v1/models"
+    }
+  },
+  "publishedLimits": {
+    "gemma-4-31b-it": {
+      "rpm": 30,
+      "tpm": 16000,
+      "rpd": 14400,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemma-4-26b-a4b-it": {
+      "rpm": 30,
+      "tpm": 16000,
+      "rpd": 14400,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.5-flash-lite": {
+      "rpm": 15,
+      "tpm": 250000,
+      "rpd": 500,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.1-flash-lite": {
+      "rpm": 15,
+      "tpm": 250000,
+      "rpd": 500,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.8-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.7-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.6-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.5-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3-flash-preview": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-2.5-flash": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-2.5-flash-lite": {
+      "rpm": 10,
+      "tpm": 250000,
+      "rpd": 20,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-embedding-2": {
+      "rpm": 100,
+      "tpm": 30000,
+      "rpd": 1000,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-embedding-1": {
+      "rpm": 100,
+      "tpm": 30000,
+      "rpd": 1000,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-embedding-001": {
+      "rpm": 100,
+      "tpm": 30000,
+      "rpd": 1000,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-robotics-er-2-preview": {
+      "rpm": 5,
+      "tpm": 250000,
+      "rpd": 20,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.5-transcribe": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 25,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.8-live": {
+      "rpm": "unlimited",
+      "tpm": 65000,
+      "rpd": "unlimited",
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.8-live-extended-thinking": {
+      "rpm": "unlimited",
+      "tpm": 65000,
+      "rpd": "unlimited",
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3-flash-live": {
+      "rpm": "unlimited",
+      "tpm": 65000,
+      "rpd": "unlimited",
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-2.5-flash-native-audio-dialog": {
+      "rpm": "unlimited",
+      "tpm": 1000000,
+      "rpd": "unlimited",
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.5-transcribe-live": {
+      "rpm": "unlimited",
+      "tpm": 20000,
+      "rpd": "unlimited",
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-2.5-flash-preview-tts": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-2.5-pro-preview-tts": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.1-flash-tts-preview": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.8-flash-tts": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    },
+    "gemini-3.8-flash-lite-tts": {
+      "rpm": 3,
+      "tpm": 10000,
+      "rpd": 10,
+      "source": "user AI Studio dashboard 2026-10-02",
+      "status": "published"
+    }
+  },
+  "effectiveLimits": {
+    "gemma-4-31b-it": {
+      "rpm": 30,
+      "tpm": 15200,
+      "rpd": 14112,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemma-4-26b-a4b-it": {
+      "rpm": 30,
+      "tpm": 15200,
+      "rpd": 14112,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.5-flash-lite": {
+      "rpm": 15,
+      "tpm": 237500,
+      "rpd": 490,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.1-flash-lite": {
+      "rpm": 15,
+      "tpm": 237500,
+      "rpd": 490,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.8-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.7-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.6-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.5-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3-flash-preview": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-2.5-flash": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-2.5-flash-lite": {
+      "rpm": 10,
+      "tpm": 237500,
+      "rpd": 19,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-embedding-2": {
+      "rpm": 100,
+      "tpm": 28500,
+      "rpd": 980,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-embedding-1": {
+      "rpm": 100,
+      "tpm": 28500,
+      "rpd": 980,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-embedding-001": {
+      "rpm": 100,
+      "tpm": 28500,
+      "rpd": 980,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-robotics-er-2-preview": {
+      "rpm": 5,
+      "tpm": 237500,
+      "rpd": 19,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.5-transcribe": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 24,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.8-live": {
+      "rpm": "unlimited",
+      "tpm": 61750,
+      "rpd": "unlimited",
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.8-live-extended-thinking": {
+      "rpm": "unlimited",
+      "tpm": 61750,
+      "rpd": "unlimited",
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3-flash-live": {
+      "rpm": "unlimited",
+      "tpm": 61750,
+      "rpd": "unlimited",
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-2.5-flash-native-audio-dialog": {
+      "rpm": "unlimited",
+      "tpm": 950000,
+      "rpd": "unlimited",
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.5-transcribe-live": {
+      "rpm": "unlimited",
+      "tpm": 19000,
+      "rpd": "unlimited",
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-2.5-flash-preview-tts": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-2.5-pro-preview-tts": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.1-flash-tts-preview": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.8-flash-tts": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    },
+    "gemini-3.8-flash-lite-tts": {
+      "rpm": 3,
+      "tpm": 9500,
+      "rpd": 9,
+      "source": "publishedLimits",
+      "status": "configured-not-live-verified"
+    }
+  },
+  "zeroQuotaModels": [
+    "gemini-2-pro",
+    "gemini-3.1-pro",
+    "gemini-2-flash",
+    "gemini-2-flash-lite",
+    "gemini-2.5-pro",
+    "gemini-2.5-flash-image",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+    "gemini-omni-flash-preview",
+    "gemini-omni-1.1-flash",
+    "veo",
+    "lyria",
+    "computer-use"
+  ],
+  "qualificationEvidencePath": "build/qualification/gemini_evidence_v1.json",
+  "requiredQualificationStatus": "QUALIFIED",
+  "finalReviewReservation": {
+    "enabled": true,
+    "modelPattern": "gemini-3.x-flash",
+    "requestsPerKey": 1
+  },
+  "geminiAdmission": {
+    "stateDir": "build/runtime/gemini_admission",
+    "rpmFactor": 1,
+    "tpmFactor": 0.95,
+    "rpdFactor": 0.98,
+    "maxQueueLength": 128,
+    "maxConcurrent": 16,
+    "leaseTtlMs": 300000,
+    "retryBaseMs": 1000,
+    "retryJitterMs": 500,
+    "finalFlashRpdPerKey": 1,
+    "reserveOutputTokens": true,
+    "requireKnownQuotaScope": true
+  },
+  "toolQuotas": {
+    "mapsGrounding": {
+      "rpdPerKey": 500,
+      "source": "user AI Studio dashboard 2026-10-02"
+    },
+    "searchGrounding": {
+      "rpdPerKey": 1500,
+      "source": "user AI Studio dashboard 2026-10-02"
+    },
+    "status": "configured-not-live-verified"
   }
 }
