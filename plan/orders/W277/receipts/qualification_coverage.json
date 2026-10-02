@@ -1,0 +1,379 @@
+{
+  "schemaVersion": "W277TreatmentQualificationCoverageV1",
+  "registryHash": "0b41016b2eb4916a340e5fb0288a8094846308e6127e8c8712c0f12c62f099d2",
+  "engineCommit": "cea2b5e824ff2f84ca23a72ec7f7dd5b34382208",
+  "treatments": [
+    {
+      "treatmentId": "animated-bar-chart",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "atmosphere",
+      "renderer": "build/treatments/atmosphere.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "bar-chart-race",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "before-after-wipe",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "callout",
+      "renderer": "build/treatments/callout.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "camera-dolly-zoom",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "camera-rig-depth-stack",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "chart",
+      "renderer": "build/treatments/chart.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "comparison",
+      "renderer": "build/treatments/comparison.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "comparison-split",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "count-up",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "cut-the-curve",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "decline-chart",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "designed-scene",
+      "renderer": "build/gen.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "diagram",
+      "renderer": "build/treatments/diagram.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "directional-wipe",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "evidence-card",
+      "renderer": "build/tools/lib/evidence_card.mjs#renderEvidenceCardHtml",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "fade-through",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "freeze-frame-dressing",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "globe-corridor",
+      "renderer": "build/treatments/globe-corridor.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "grade-split-reveal",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "grain-overlay",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "hw-arrow",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "hw-box-label",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "hw-callout-circle",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "hw-path-text",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "light-sweep-pass",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "lt-accent-underline",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "lt-side-rule",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "map-choropleth",
+      "renderer": "build/treatments/map-choropleth.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "map-locator",
+      "renderer": "build/treatments/map-locator.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "map-route",
+      "renderer": "build/treatments/map-route.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "marker-highlight",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "match-cut",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "mk-line-graph",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "number-wheel",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "nyt-graph",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "object-3d",
+      "renderer": "build/treatments/object-3d.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "outline-draw",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "pan-stations",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "parallax-unzoom",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "parallax-zoom",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "pull-back-reveal",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "push-in",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "rack-focus",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "scroll-camera-story",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "split-flap-board",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "stat-callout",
+      "renderer": "build/treatments/stat-callout.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "still-motion",
+      "renderer": "build/treatments/still-motion.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "strikethrough-replace",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "swiss-grid",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "text-match-cut",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "titlecard-calm",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "tracked-annotation",
+      "renderer": "build/treatments/tracked-annotation.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "us-map",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "us-map-flow",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "video",
+      "renderer": "build/gen.mjs",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "vignelli",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "vignette",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "vox-annotate",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "warm-grain",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    },
+    {
+      "treatmentId": "yt-circle-pointer",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "GPU render and contact-sheet review are integration-time suites; no qualification verdict is recorded in the lane."
+    }
+  ]
+}

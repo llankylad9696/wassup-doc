@@ -29,6 +29,7 @@ import {
   stageTreatmentVendors,
   treatmentVendorHead,
 } from "./lib/treatment_registry.mjs";
+import { validateTreatmentQualification } from "./lib/capability_registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const FIXTURE_ROOT = path.join(os.tmpdir(), "wassupdoc-treatment-fixture-render");
@@ -41,6 +42,7 @@ const { ffmpegPath: FFMPEG } = resolveHyperframesBinaries();
 const DURATION = 2;
 const PAGE_RGB = [238, 0, 151];
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const sha256Json = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const slash = value => String(value).replaceAll("\\", "/");
 const relativeRoot = file => slash(path.relative(ROOT, file));
 const relativeFixtureRoot = file => slash(path.relative(FIXTURE_ROOT, file));
@@ -184,6 +186,56 @@ const LOOK = {
   },
   typography: { ...contract.look?.typography, display: "Arial", body: "Arial", title: "Arial" },
 };
+
+/** Build a schema-valid, deterministic qualification receipt from bound fixture evidence.
+ * A non-accepting observer can inform review but cannot supply the independent visual verdict.
+ */
+export function buildQualificationReceipt({treatmentId, fixture, render, review}) {
+  const hash = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+  const requireHash = (value, name) => { if (!hash(value)) throw new Error(`qualification ${name} must be a SHA-256 hash`); return value; };
+  if (typeof treatmentId !== "string" || !treatmentId.trim()) throw new Error("qualification treatmentId is required");
+  if (!fixture || !render || !review) throw new Error("qualification fixture, render, and review evidence are required");
+  const registryHash = requireHash(fixture.registryHash, "registryHash");
+  const inputManifestHash = requireHash(fixture.inputManifestHash, "inputManifestHash");
+  const renderHash = requireHash(render.renderHash, "renderHash");
+  const deliveryProfileHash = requireHash(render.deliveryProfileHash, "deliveryProfileHash");
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(fixture.engineCommit || "")) throw new Error("qualification engineCommit must be a git hash");
+  if (typeof fixture.fixtureId !== "string" || !fixture.fixtureId.trim()) throw new Error("qualification fixtureId is required");
+  if (typeof fixture.qualifiedAt !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(fixture.qualifiedAt)) throw new Error("qualification qualifiedAt must be a UTC timestamp");
+  if (!Number.isInteger(render.width) || render.width < 1 || !Number.isInteger(render.height) || render.height < 1 ||
+    !Number.isFinite(render.durationMs) || render.durationMs <= 0 || !Number.isFinite(render.frameRate) || render.frameRate <= 0 ||
+    typeof render.videoCodec !== "string" || !render.videoCodec.trim() || typeof render.pixelFormat !== "string" || !render.pixelFormat.trim() ||
+    !Number.isFinite(render.renderWallTimeMs) || render.renderWallTimeMs < 0 || !Number.isInteger(render.peakMemoryBytes) || render.peakMemoryBytes < 0) {
+    throw new Error("qualification render probe and performance metrics are incomplete");
+  }
+  const ref = value => sha256Json(value);
+  const outputProbePassed = render.passed === true && render.gpu === true && render.width === 1920 && render.height === 1080 &&
+    Number.isFinite(render.durationMs) && render.durationMs > 0 && Number.isFinite(render.frameRate) && render.frameRate > 0 &&
+    typeof render.videoCodec === "string" && Boolean(render.videoCodec) && typeof render.pixelFormat === "string" && Boolean(render.pixelFormat);
+  const checkEvidence = check => check && check.passed === true && Array.isArray(check.evidenceRefs) && check.evidenceRefs.length > 0 && check.evidenceRefs.every(hash);
+  const timingPassed = checkEvidence(fixture.timingChecks);
+  const dataPassed = checkEvidence(fixture.dataFidelityChecks);
+  const visualPassed = checkEvidence(review) && review.mayAccept !== false;
+  const checks = {
+    outputProbe: {passed: outputProbePassed, evidenceRefs: [ref({render, gpu: render.gpu === true})]},
+    timingChecks: {passed: timingPassed, evidenceRefs: timingPassed ? [...fixture.timingChecks.evidenceRefs] : [ref(fixture.timingChecks ?? {passed: false})]},
+    dataFidelityChecks: {passed: dataPassed, evidenceRefs: dataPassed ? [...fixture.dataFidelityChecks.evidenceRefs] : [ref(fixture.dataFidelityChecks ?? {passed: false})]},
+    visualReview: {passed: visualPassed, evidenceRefs: visualPassed ? [...review.evidenceRefs] : [ref({review, observer: review.mayAccept === false})]},
+  };
+  const peakMemoryBytes = render.peakMemoryBytes;
+  const receipt = {
+    treatmentId, registryHash, engineCommit: fixture.engineCommit, fixtureId: fixture.fixtureId, inputManifestHash, renderHash,
+    outputProbe: {passed: checks.outputProbe.passed, evidenceRefs: checks.outputProbe.evidenceRefs, deliveryProfileHash, width: render.width, height: render.height,
+      durationMs: render.durationMs, frameRate: render.frameRate, videoCodec: render.videoCodec, pixelFormat: render.pixelFormat},
+    timingChecks: checks.timingChecks, dataFidelityChecks: checks.dataFidelityChecks, visualReview: checks.visualReview,
+    performanceMetrics: {renderWallTimeMs: render.renderWallTimeMs,
+      peakMemoryBytes, evidenceRefs: [hash(render.performanceEvidenceHash) ? render.performanceEvidenceHash : ref({peakMemoryBytes, renderWallTimeMs: render.renderWallTimeMs ?? null})]},
+    knownLimitations: [...new Set(Array.isArray(fixture.knownLimitations) ? fixture.knownLimitations : [])],
+    verdict: Object.values(checks).every(check => check.passed) ? "PASS" : "FAIL", qualifiedAt: fixture.qualifiedAt,
+  };
+  if (receipt.verdict === "PASS") validateTreatmentQualification(receipt, {treatmentId, registryHash, engineCommit: fixture.engineCommit});
+  return receipt;
+}
 
 async function makeSyntheticImages() {
   fs.mkdirSync(SOURCE_DIR, { recursive: true });
