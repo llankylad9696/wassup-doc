@@ -41,6 +41,11 @@ write_order() { # $1 = order path, $2 = extra text file (may be empty)
     printf 'a missing interface/behaviour decision. If this worktree already holds draft changes, apply the schematic Draft\n'
     printf 'disposition (keep/fix/redo). Run the schematic acceptance commands directly. Child-process suites fail with spawn\n'
     printf 'EPERM here; the director runs them. Do not commit. End the report with `%s-READY-TO-SHIP: yes|no`.\n' "$id"
+    printf 'Repo governance (failed W305/W285 before): every NEW build/config/*.json and every new test named by a package\n'
+    printf 'script must be registered in exactly one tier in build/tools/lib/gate_integrity.mjs, and every new config file needs\n'
+    printf 'a configCoverage entry plus a config-governance-<name> rule in build/config/rule_registry.json (copy the shape of\n'
+    printf 'config-governance-supervisor-side-lane; its validator enforcement must point at the module that reads the file).\n'
+    printf 'Tests must use the fixture-episode helpers (build/tools/lib/fixture_episode.mjs), never a literal EP### id.\n'
     [ -n "${2:-}" ] && [ -s "$2" ] && { printf '\n## Failures from the director run (fix these)\n'; cat "$2"; }
     printf '\n## Original order (context)\n'
     sed -E '/^(Kind|Worker|Design):/d' "$(ls "$d"/"$id"-*.md | grep -vE 'astra|SUPERSEDED|LUNA|FIX|BUILD|SESSION' | head -1)"
