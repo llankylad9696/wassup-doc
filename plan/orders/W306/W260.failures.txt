@@ -1,0 +1,309 @@
+130-    ^
+131-
+132:AssertionError [ERR_ASSERTION]: DPLA filters against the nested sourceResource rights field
+133-+ actual - expected
+134-
+135-+ null
+136-- 'http://rightsstatements.org/vocab/NoC-US/1.0/'
+137-
+138-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/test_archival_sources.mjs:257:8 {
+139-  generatedMessage: false,
+140-  code: 'ERR_ASSERTION',
+141-  actual: null,
+142-  expected: 'http://rightsstatements.org/vocab/NoC-US/1.0/',
+143-  operator: 'strictEqual',
+144-  diff: 'simple'
+145-}
+146-
+147-Node.js v24.16.0
+148-
+149:FAIL build/tools/test_archival_sources.mjs outputBytes=581
+150-PASS build/tools/test_auto_repair_runner.mjs outputBytes=165
+151-PASS build/tools/test_autopilot_drain.mjs outputBytes=100
+152-PASS build/tools/test_autopilot_supervisor.mjs outputBytes=91
+153-PASS build/tools/test_autopilot_workflow_resume_integration.mjs outputBytes=143
+154-PASS build/tools/test_channel_doctor.mjs outputBytes=166
+155-PASS build/tools/test_channel_init_portability.mjs outputBytes=148
+156-file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/test_channel_neutral_engine_invariants.mjs:26
+157-    throw new Error(`${property} failed in ${name}: ${result.error?.message || result.stderr || result.stdout || result.status}`);
+158-          ^
+159-
+160:Error: source rights and provenance must remain explicit and restrictive failed in test_archival_sources.mjs: node:internal/modules/run_main:107
+161-    triggerUncaughtException(
+162-    ^
+163-
+164:AssertionError [ERR_ASSERTION]: DPLA filters against the nested sourceResource rights field
+165-+ actual - expected
+166-
+167-+ null
+168-- 'http://rightsstatements.org/vocab/NoC-US/1.0/'
+169-
+170-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/test_archival_sources.mjs:257:8 {
+171-  generatedMessage: false,
+172-  code: 'ERR_ASSERTION',
+173-  actual: null,
+174-  expected: 'http://rightsstatements.org/vocab/NoC-US/1.0/',
+175-  operator: 'strictEqual',
+176-  diff: 'simple'
+177-}
+178-
+179-Node.js v24.16.0
+180-
+181-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/test_channel_neutral_engine_invariants.mjs:26:11
+182-    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+183-    at async node:internal/modules/esm/loader:633:26
+184-    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+185-
+186-Node.js v24.16.0
+187-
+188:FAIL build/tools/test_channel_neutral_engine_invariants.mjs outputBytes=1359
+189-PASS build/tools/test_channel_portability.mjs outputBytes=219
+190-PASS build/tools/test_channel_projects.mjs outputBytes=123
+191-PASS build/tools/test_clip_credit_binding.mjs outputBytes=41
+192-PASS build/tools/test_clip_credits.mjs outputBytes=75
+193-PASS build/tools/test_clip_use_decision.mjs outputBytes=39
+194-PASS build/tools/test_creative_director.mjs outputBytes=193
+195-PASS build/tools/test_creative_routing.mjs outputBytes=101
+196-PASS build/tools/test_delivery_quality.mjs outputBytes=111
+197-PASS build/tools/test_director_tooling_scope.mjs outputBytes=61
+198-PASS build/tools/test_domain_portability.mjs outputBytes=139
+199-PASS build/tools/test_engine_release_train.mjs outputBytes=606
+200-PASS build/tools/test_episode_cursor_gate_projection.mjs outputBytes=37
+201-PASS build/tools/test_execution_blueprint.mjs outputBytes=335
+202-PASS build/tools/test_expectation_provenance.mjs outputBytes=128
+203- 'build/tools/lib/autopilot_supervisor.mjs',
+204-    'build/tools/lib/candidate_batch_integrity.mjs',
+205-    'build/tools/lib/channel_standards.mjs',
+206-    'build/tools/lib/claude_local_client.mjs',
+207-    'build/tools/lib/delivery_integrity.mjs',
+208-    'build/tools/lib/disk_budget.mjs',
+209-    'build/tools/lib/gate_integrity.mjs',
+210-    'build/tools/lib/gemini_embedding.mjs',
+211-    'build/tools/lib/gemini_flash_temporal.mjs',
+212-    'build/tools/lib/gemini_live_client.mjs',
+213-    'build/tools/lib/generated_image_route_policy.mjs',
+--
+338-Node.js v24.16.0
+339-
+340:FAIL build/tools/test_failure_policy.mjs outputBytes=7993
+341-PASS build/tools/test_fetch_history_media_identity.mjs outputBytes=198
+342-PASS build/tools/test_hardening_harness.mjs outputBytes=182
+343-PASS build/tools/test_job_revision.mjs outputBytes=24
+344-PASS build/tools/test_language_portability.mjs outputBytes=128
+345-PASS build/tools/test_lexical_relevance.mjs outputBytes=1306
+346-PASS build/tools/test_local_vision_model_acquisition.mjs outputBytes=42
+347-PASS build/tools/test_local_vision.mjs outputBytes=122
+348-PASS build/tools/test_maintenance.mjs outputBytes=152
+349-PASS build/tools/test_media_preflight_freshness.mjs outputBytes=113
+350-PASS build/tools/test_media_role_policy.mjs outputBytes=139
+351-PASS build/tools/test_miss_shortlist_contract.mjs outputBytes=106
+352-PASS build/tools/test_no_local_media_retention.mjs outputBytes=175
+353-PASS build/tools/test_pool_slice_stream.mjs outputBytes=2767
+354-PASS build/tools/test_production_readiness_registry.mjs outputBytes=206
+355-PASS build/tools/test_provider_contract_watch.mjs outputBytes=175
+356-PASS build/tools/test_provider_contracts.mjs outputBytes=259
+357-PASS build/tools/test_provider_profiles.mjs outputBytes=101
+358-PASS build/tools/test_recovery_resume.mjs outputBytes=27
+359-PASS build/tools/test_render_bridge.mjs outputBytes=53
+360-PASS build/tools/test_render_input.mjs outputBytes=2336
+361-PASS build/tools/test_render_output_contract.mjs outputBytes=115
+362-PASS build/tools/test_resume_anytime.mjs outputBytes=106
+363-PASS build/tools/test_reuse_identity.mjs outputBytes=26
+364-PASS build/tools/test_review_frontier.mjs outputBytes=2704
+365-PASS build/tools/test_review_gateway_contracts.mjs outputBytes=172
+--
+371-    ^
+372-
+373:AssertionError [ERR_ASSERTION]: build/config/supervisor_side_lane.json must appear in exactly one gate-integrity tier
+374-
+375-0 !== 1
+376-
+377-    at assertConfigTierCoverage (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/test_rule_registry.mjs:70:12)
+378-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/test_rule_registry.mjs:80:1
+379-    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+380-    at async node:internal/modules/esm/loader:633:26
+381-    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+382-  generatedMessage: false,
+383-  code: 'ERR_ASSERTION',
+384-  actual: 0,
+385-  expected: 1,
+386-  operator: 'strictEqual',
+387-  diff: 'simple'
+388-}
+389-
+390-Node.js v24.16.0
+391-
+392:FAIL build/tools/test_rule_registry.mjs outputBytes=838
+393-PASS build/tools/test_runtime_record_migrations.mjs outputBytes=74
+394-PASS build/tools/test_runtime_sync_liveness.mjs outputBytes=122
+395-PASS build/tools/test_s14_batch_integrity.mjs outputBytes=85
+396-PASS build/tools/test_schema_check.mjs outputBytes=1429
+397-PASS build/tools/test_semantic_frame_cache_entrypoint.mjs outputBytes=38
+398-PASS build/tools/test_semantic_frame_cache.mjs outputBytes=27
+399-PASS build/tools/test_sfx_library.mjs outputBytes=173
+400-PASS build/tools/test_shared_rename_retry.mjs outputBytes=136
+401-node:internal/modules/run_main:107
+402-    triggerUncaughtException(
+403-    ^
+404-
+405:AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+406-
+407-null !== 0
+408-
+409-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/test_sot_phase_b.mjs:70:10
+410-    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+411-    at async node:internal/modules/esm/loader:633:26
+412-    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+413-  generatedMessage: true,
+414-  code: 'ERR_ASSERTION',
+415-  actual: null,
+416-  expected: 0,
+417-  operator: 'strictEqual',
+418-  diff: 'simple'
+419-}
+420-
+421-Node.js v24.16.0
+422-
+423:FAIL build/tools/test_sot_phase_b.mjs outputBytes=646
+424-PASS build/tools/test_source_query_contract.mjs outputBytes=160
+425-PASS build/tools/test_sourcing_policy.mjs outputBytes=99
+426-PASS build/tools/test_sourcing_query_planner.mjs outputBytes=137
+427-PASS build/tools/test_stage_input_fingerprint.mjs outputBytes=155
+428-PASS build/tools/test_stage_timing.mjs outputBytes=101
+429-PASS build/tools/test_terminal_review_recovery.mjs outputBytes=36
+430-PASS build/tools/test_treatment_ladder_identity.mjs outputBytes=149
+431-PASS build/tools/test_undefined_identifiers.mjs outputBytes=0
+432-PASS build/tools/test_visual_fill_priority.mjs outputBytes=151
+433-PASS build/tools/test_w82_leases.mjs outputBytes=293
+434-PASS build/tools/test_wassupdoc_autonomous.mjs outputBytes=223
+435-PASS build/tools/test_work_orders.mjs outputBytes=114
+436-file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/lib/reuse_identity.mjs:121
+437-  if (!engineTreeHash && !Object.values(engineFileHashes).some(Boolean)) throw new Error("reuse identity requires at least one current engine implementation file");
+438-                                                                               ^
+439-
+440:Error: reuse identity requires at least one current engine implementation file
+441-    at buildReuseIdentityFromPaths (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/lib/reuse_identity.mjs:121:80)
+442-    at taskFingerprint (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/lib/model_worker_pool.mjs:40:10)
+443-    at runModelTask (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/lib/model_worker_pool.mjs:96:63)
+444-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/test_worker_orchestration.mjs:87:9
+445-
+446-Node.js v24.16.0
+447-
+448:FAIL build/tools/test_worker_orchestration.mjs outputBytes=1022
+449-PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=179
+450-PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=29
+451-PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=32
+452-PASS build/tools/test_workspace_hygiene.mjs outputBytes=124
+453-PASS build/tools/test_zero_touch_delivery.mjs outputBytes=102
+454-PASS build/tools/tests/astra_recovery_policy.test.mjs outputBytes=1930
+455-PASS engine-tests/test_engine_foundation.mjs outputBytes=36
+456-PASS engine/tests/media_flow_selection.test.mjs outputBytes=426
+457-PASS engine/tests/pool_batch_identity.test.mjs outputBytes=404
+458-✖ synthetic pool-first S09-S18 run proves W103 checks without touching the live gate (13509.0478ms)
+459-ℹ tests 1
+460-ℹ suites 0
+461-ℹ pass 0
+462-ℹ fail 1
+463-ℹ cancelled 0
+464-ℹ skipped 0
+465-ℹ todo 0
+466-ℹ duration_ms 13792.5277
+467-
+468-✖ failing tests:
+469-
+470-test at engine\tests\pool_first_w103_offline.test.mjs:421:3
+471-✖ synthetic pool-first S09-S18 run proves W103 checks without touching the live gate (13509.0478ms)
+472:  AssertionError [ERR_ASSERTION]: synthetic offline S09-S18 flow failed:
+473-  Error: reuse identity requires at least one current engine implementation file
+474-      at buildReuseIdentityFromPaths (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/.tmp/w103-pool-first-8Fh0x4/build/tools/lib/reuse_identity.mjs:121:80)
+475-      at Module.harvestPoolFirst (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/.tmp/w103-pool-first-8Fh0x4/build/tools/lib/media_pool_adapter.mjs:1132:25)
+476-      at runSyntheticFlow (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/.tmp/w103-pool-first-8Fh0x4/engine/tests/pool_first_w103_offline.test.mjs:245:35)
+477-      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+478-  
+479-  
+480-  
+481-  1 !== 0
+482-  
+483-      at runSelectorEnabledFixture (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/engine/tests/pool_first_w103_offline.test.mjs:69:12)
+484-      at TestContext.<anonymous> (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/engine/tests/pool_first_w103_offline.test.mjs:422:19)
+485-      at Test.runInAsyncScope (node:async_hooks:227:14)
+486-      at Test.run (node:internal/test_runner/test:1306:25)
+487-      at Test.start (node:internal/test_runner/test:1177:17)
+488-      at startSubtestAfterBootstrap (node:internal/test_runner/harness:385:17) {
+489-    generatedMessage: false,
+490-    code: 'ERR_ASSERTION',
+491-    actual: 1,
+492-    expected: 0,
+493-    operator: 'strictEqual',
+494-    diff: 'simple'
+495-  }
+496-
+497:FAIL engine/tests/pool_first_w103_offline.test.mjs outputBytes=1923
+498-PASS engine/tests/pool_flow_contract.test.mjs outputBytes=517
+499-PASS engine/tests/pool_harvest.test.mjs outputBytes=2368
+500-PASS engine/tests/pool_index_shortlist.test.mjs outputBytes=1136
+501-PASS engine/tests/pool_provider_preflight.test.mjs outputBytes=394
+502-✔ measured and projected fields stay separate and share current W101 source bindings (51.8528ms)
+503-✔ measured report includes p50/p95, retries, bytes, typed defers, and cost-unavailable (13.5219ms)
+504-✔ pool projection stays deterministic when candidate input order changes (28.5659ms)
+505-✔ stale observation hashes, unknown overflow types, and tampered report hashes fail closed (54.3355ms)
+506-✔ offline reporter is registered outside production gate hashes (1.4466ms)
+507-✖ legacy flow hashes, journal binding, stage fingerprint, and fixture bytes match the pre-change snapshot (233.0602ms)
+508-ℹ tests 6
+509-ℹ suites 0
+510-ℹ pass 5
+511-ℹ fail 1
+512-ℹ cancelled 0
+513-ℹ skipped 0
+514-ℹ todo 0
+515-ℹ duration_ms 832.7724
+516-
+517-✖ failing tests:
+518-
+519-test at engine\tests\pool_shadow_telemetry.test.mjs:308:1
+520-✖ legacy flow hashes, journal binding, stage fingerprint, and fixture bytes match the pre-change snapshot (233.0602ms)
+521-  Error: S12 reuse identity source is missing: build/tools/lib/media_pool_adapter.mjs
+522-      at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/build/tools/lib/s12_reuse_identity.mjs:23:76
+--
+531-      at Test.postRun (node:internal/test_runner/test:1447:19)
+532-
+533:FAIL engine/tests/pool_shadow_telemetry.test.mjs outputBytes=2039
+534-PASS engine/tests/publish_media_flow_gate.test.mjs outputBytes=1001
+535-PASS engine/tests/stage_journal_lock.test.mjs outputBytes=917
+536-PASS engine/tests/test_history_sourcing_invalidation.mjs outputBytes=155
+537-PASS engine/tests/test_mappers_s01_s08.mjs outputBytes=1572
+538-PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1509
+539-PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1006
+540-PASS engine/tests/test_mappers_s23_s30.mjs outputBytes=953
+541-✖ offline fixtures drive S01-S30 for an itemless documentary and a ranked-list channel (165.4122ms)
+542-ℹ tests 1
+543-ℹ suites 0
+544-ℹ pass 0
+545-ℹ fail 1
+546-ℹ cancelled 0
+547-ℹ skipped 0
+548-ℹ todo 0
+549-ℹ duration_ms 194.8073
+550-
+551-✖ failing tests:
+552-
+553-test at engine\tests\test_pipeline_e2e_fixture.mjs:322:1
+554-✖ offline fixtures drive S01-S30 for an itemless documentary and a ranked-list channel (165.4122ms)
+555-  Error: [documentary S25] hyperframes-render-wrapper: catalog render requires the pinned HyperFrames 0.8.67 package
+556-      at runChannel (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/engine/tests/test_pipeline_e2e_fixture.mjs:314:11)
+557-      at TestContext.<anonymous> (file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/W260/engine/tests/test_pipeline_e2e_fixture.mjs:324:29)
+558-      ... 3 lines matching cause stack trace ...
+--
+569-  }
+570-
+571:FAIL engine/tests/test_pipeline_e2e_fixture.mjs outputBytes=1960
+572-PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+573-PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+574-PASS engine/tests/test_s15_review_resume.mjs outputBytes=24
+575-PASS engine/tests/test_s23_s24_chapter_stream.mjs outputBytes=312
+576-PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+577-PASS engine/tests/test_w07_e_s23_s26.mjs outputBytes=498
+578-PASS engine/tests/test_w247_s17_s22_scale.mjs outputBytes=1632
+579-PASS plan/tools/test_real_command_dryrun.mjs outputBytes=88
+580-AFFECTED_TESTS_SUMMARY passed=100 failed=9
+581-test:affected: one or more affected tests failed

@@ -1,0 +1,139 @@
+128-    ^
+129-
+130:AssertionError [ERR_ASSERTION]: DPLA filters against the nested sourceResource rights field
+131-+ actual - expected
+132-
+133-+ null
+134-- 'http://rightsstatements.org/vocab/NoC-US/1.0/'
+135-
+136-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/main-baseline/build/tools/test_archival_sources.mjs:257:8 {
+137-  generatedMessage: false,
+138-  code: 'ERR_ASSERTION',
+139-  actual: null,
+140-  expected: 'http://rightsstatements.org/vocab/NoC-US/1.0/',
+141-  operator: 'strictEqual',
+142-  diff: 'simple'
+143-}
+144-
+145-Node.js v24.16.0
+146-
+147:FAIL build/tools/test_archival_sources.mjs outputBytes=590
+148-PASS build/tools/test_autopilot_drain.mjs outputBytes=100
+149-PASS build/tools/test_autopilot_supervisor.mjs outputBytes=91
+150-PASS build/tools/test_autopilot_workflow_resume_integration.mjs outputBytes=143
+151-PASS build/tools/test_channel_init_portability.mjs outputBytes=148
+152-file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/main-baseline/build/tools/test_channel_neutral_engine_invariants.mjs:26
+153-    throw new Error(`${property} failed in ${name}: ${result.error?.message || result.stderr || result.stdout || result.status}`);
+154-          ^
+155-
+156:Error: source rights and provenance must remain explicit and restrictive failed in test_archival_sources.mjs: node:internal/modules/run_main:107
+157-    triggerUncaughtException(
+158-    ^
+159-
+160:AssertionError [ERR_ASSERTION]: DPLA filters against the nested sourceResource rights field
+161-+ actual - expected
+162-
+163-+ null
+164-- 'http://rightsstatements.org/vocab/NoC-US/1.0/'
+165-
+166-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/main-baseline/build/tools/test_archival_sources.mjs:257:8 {
+167-  generatedMessage: false,
+168-  code: 'ERR_ASSERTION',
+169-  actual: null,
+170-  expected: 'http://rightsstatements.org/vocab/NoC-US/1.0/',
+171-  operator: 'strictEqual',
+172-  diff: 'simple'
+173-}
+174-
+175-Node.js v24.16.0
+176-
+177-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/main-baseline/build/tools/test_channel_neutral_engine_invariants.mjs:26:11
+178-    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+179-    at async node:internal/modules/esm/loader:633:26
+180-    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+181-
+182-Node.js v24.16.0
+183-
+184:FAIL build/tools/test_channel_neutral_engine_invariants.mjs outputBytes=1386
+185-PASS build/tools/test_channel_portability.mjs outputBytes=219
+186-PASS build/tools/test_channel_projects.mjs outputBytes=123
+187-PASS build/tools/test_clip_credit_binding.mjs outputBytes=41
+188-PASS build/tools/test_clip_credits.mjs outputBytes=75
+189-PASS build/tools/test_clip_use_decision.mjs outputBytes=39
+190-PASS build/tools/test_creative_director.mjs outputBytes=193
+191-PASS build/tools/test_creative_routing.mjs outputBytes=101
+192-PASS build/tools/test_director_tooling_scope.mjs outputBytes=61
+193-PASS build/tools/test_domain_portability.mjs outputBytes=139
+194-PASS build/tools/test_engine_release_train.mjs outputBytes=606
+195-PASS build/tools/test_execution_blueprint.mjs outputBytes=335
+196-PASS build/tools/test_failure_policy.mjs outputBytes=76
+197-PASS build/tools/test_fetch_history_media_identity.mjs outputBytes=196
+198-PASS build/tools/test_hardening_harness.mjs outputBytes=182
+199-PASS build/tools/test_language_portability.mjs outputBytes=128
+200-PASS build/tools/test_lexical_relevance.mjs outputBytes=1306
+201-PASS build/tools/test_local_vision_model_acquisition.mjs outputBytes=42
+202-PASS build/tools/test_local_vision.mjs outputBytes=122
+203-PASS build/tools/test_media_preflight_freshness.mjs outputBytes=113
+204-PASS build/tools/test_no_local_media_retention.mjs outputBytes=175
+205-PASS build/tools/test_pool_slice_stream.mjs outputBytes=1937
+206-PASS build/tools/test_production_readiness_registry.mjs outputBytes=206
+207-PASS build/tools/test_provider_contract_watch.mjs outputBytes=175
+208-PASS build/tools/test_provider_contracts.mjs outputBytes=259
+209-PASS build/tools/test_provider_profiles.mjs outputBytes=101
+--
+228-    ^
+229-
+230:AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+231-
+232-null !== 0
+233-
+234-    at file:///C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.worktrees/main-baseline/build/tools/test_sot_phase_b.mjs:70:10
+235-    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+236-    at async node:internal/modules/esm/loader:633:26
+237-    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+238-  generatedMessage: true,
+239-  code: 'ERR_ASSERTION',
+240-  actual: null,
+241-  expected: 0,
+242-  operator: 'strictEqual',
+243-  diff: 'simple'
+244-}
+245-
+246-Node.js v24.16.0
+247-
+248:FAIL build/tools/test_sot_phase_b.mjs outputBytes=655
+249-PASS build/tools/test_source_query_contract.mjs outputBytes=160
+250-PASS build/tools/test_sourcing_policy.mjs outputBytes=99
+251-PASS build/tools/test_sourcing_query_planner.mjs outputBytes=137
+252-PASS build/tools/test_stage_input_fingerprint.mjs outputBytes=155
+253-PASS build/tools/test_undefined_identifiers.mjs outputBytes=0
+254-PASS build/tools/test_w82_leases.mjs outputBytes=293
+255-PASS build/tools/test_work_orders.mjs outputBytes=114
+256-PASS build/tools/test_worker_orchestration.mjs outputBytes=153
+257-PASS build/tools/test_worker_scheduler_failure.mjs outputBytes=179
+258-PASS build/tools/test_workflow_resume_cursor.mjs outputBytes=29
+259-PASS build/tools/test_workflow_resume_preflight.mjs outputBytes=32
+260-PASS build/tools/test_workspace_hygiene.mjs outputBytes=124
+261-PASS build/tools/test_zero_touch_delivery.mjs outputBytes=102
+262-PASS build/tools/tests/astra_recovery_policy.test.mjs outputBytes=1932
+263-PASS engine-tests/test_engine_foundation.mjs outputBytes=36
+264-PASS engine/tests/pool_batch_identity.test.mjs outputBytes=403
+265-PASS engine/tests/pool_first_w103_offline.test.mjs outputBytes=2307
+266-PASS engine/tests/pool_harvest.test.mjs outputBytes=2083
+267-PASS engine/tests/pool_provider_preflight.test.mjs outputBytes=393
+268-PASS engine/tests/test_history_sourcing_invalidation.mjs outputBytes=155
+269-PASS engine/tests/test_mappers_s10_s16.mjs outputBytes=1486
+270-PASS engine/tests/test_mappers_s17_s22.mjs outputBytes=1004
+271-✖ offline fixtures drive S01-S30 for an itemless documentary and a ranked-list channel (132.2746ms)
+272-ℹ tests 1
+273-ℹ suites 0
+--
+299-  }
+300-
+301:FAIL engine/tests/test_pipeline_e2e_fixture.mjs outputBytes=2014
+302-PASS engine/tests/test_real_media_plan_adapter.mjs outputBytes=73
+303-PASS engine/tests/test_s15_rate_limit_resume.mjs outputBytes=230
+304-PASS engine/tests/test_s15_review_resume.mjs outputBytes=24
+305-PASS engine/tests/test_w07_c_media_planning.mjs outputBytes=1236
+306-AFFECTED_TESTS_SUMMARY passed=73 failed=4
+307-test:affected: one or more affected tests failed
