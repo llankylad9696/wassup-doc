@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {readJsonStreamSync} from "../../build/tools/lib/streaming_json.mjs";
 
 /** Raised by a mapper when required producer evidence is absent or not bound to this episode. */
 export class EvidenceError extends Error {
@@ -25,6 +26,11 @@ export function createEvidenceContext({ root, episode, head, identity, prior = {
     reads.set(rel, createHash("sha256").update(bytes).digest("hex"));
     return rel;
   };
+  const recordDigest = (relative, digest) => {
+    const rel = relative.replaceAll("EP###", episode);
+    reads.set(rel, digest);
+    return rel;
+  };
   const ctx = {
     root,
     episode,
@@ -42,9 +48,15 @@ export function createEvidenceContext({ root, episode, head, identity, prior = {
       return bytes.toString("utf8");
     },
     readJson(relative) {
-      const text = ctx.readText(relative);
+      const file = resolve(relative);
+      if (!fs.existsSync(file)) throw new EvidenceError("evidence_missing", [`${relative.replaceAll("EP###", episode)} does not exist`]);
       try {
-        return JSON.parse(text);
+        const digest = createHash("sha256");
+        const fd = fs.openSync(file, "r"), buffer = Buffer.alloc(8 * 1024 * 1024);
+        try { let count; while ((count = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) digest.update(buffer.subarray(0, count)); }
+        finally { fs.closeSync(fd); }
+        recordDigest(relative, digest.digest("hex"));
+        return readJsonStreamSync(file);
       } catch (error) {
         throw new EvidenceError("evidence_malformed", [`${relative.replaceAll("EP###", episode)}: ${error.message}`]);
       }

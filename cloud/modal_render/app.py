@@ -46,7 +46,7 @@ def _sha256(file_path):
 @app.function(image=image, volumes={VOLUME_PATH: volume}, cpu=2, memory=4096, min_containers=0, max_containers=100, scaledown_window=0, timeout=3600)
 def render_shard(manifest):
     """Render one chapter from the input tree uploaded once for this run."""
-    required = ("videoId", "renderRunId", "shardId", "inputRoot", "chapterPath", "inputFiles", "frameRange", "rendererGitSha", "renderContractSha", "assetManifestSha")
+    required = ("videoId", "renderRunId", "shardId", "inputRoot", "chapterPath", "inputFiles", "frameRange", "frameRate", "rendererGitSha", "renderContractSha", "assetManifestSha")
     missing = [key for key in required if key not in manifest]
     if missing:
         raise ValueError("shard manifest missing required fields: " + ", ".join(missing))
@@ -82,7 +82,7 @@ def render_shard(manifest):
         if local_root not in chapter.parents or not (chapter / "index.html").is_file():
             raise ValueError("chapter path escapes copied project or lacks index.html")
         output = chapter / "render.mp4"
-        command = ["node", "build/tools/render_chapter.mjs", str(chapter)]
+        command = ["hyperframes", "render", str(chapter), "-o", str(output), "--format", "mp4", "--quality", "delivery", "--fps", str(manifest["frameRate"]), "--gpu"]
         render_started = time.monotonic()
         result = subprocess.run(command, cwd=local_root, check=False, capture_output=True, text=True, timeout=3500)
         render_ms = int((time.monotonic() - render_started) * 1000)

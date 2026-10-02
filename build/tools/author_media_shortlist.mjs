@@ -31,7 +31,7 @@ import {readJson as readSharedJson, writeJson as writeSharedJson} from "./lib/fi
 import { FLOW_IDS, resolveMediaFlow } from "./lib/media_flow_identity.mjs";
 import { prioritizedNarrativeBrollTopicPoolVideos, resolveVisualMixTargets } from "./lib/media_role_policy.mjs";
 import { sealMissShortlistContract } from "./lib/miss_shortlist_contract.mjs";
-import {resolvePoolStreamReviewDirectory} from "./lib/pool_slice_stream.mjs";
+import {poolSliceShortlistCandidateIds, resolvePoolStreamReviewDirectory} from "./lib/pool_slice_stream.mjs";
 
 const ROOT = process.cwd();
 const EPISODE = episodeFrom(ROOT, process.argv.find((a) => /^EP\d{3}$/i.test(a)) || process.env.EPISODE_ID || "");
@@ -346,7 +346,7 @@ async function main() {
     const placementAdvisory = fs.existsSync(PLACEMENT) ? readSharedJson(PLACEMENT) : null;
     const profilePath = path.join(ROOT, "build", "intelligence", "channel_profile.json");
     const profile = fs.existsSync(profilePath) ? readSharedJson(profilePath) : null;
-    const {buildPoolIndex, buildPoolOverflowArtifact, buildPoolShortlist, computePoolShortlistSha256} = await import("./lib/pool_index.mjs");
+    const {buildPoolIndex, buildPoolOverflowArtifact, buildPoolShortlist, computePoolShortlistSha256, discardAcceptedPoolCheckpoint} = await import("./lib/pool_index.mjs");
     const built = buildPoolIndex({
       batch: sheet,
       plan,
@@ -362,9 +362,14 @@ async function main() {
       // scratch shortlist scoped to allocations that actually have candidates in this slice;
       // canonical S13 still rebuilds the complete deterministic shortlist after S12 publishes.
       const nameByAllocation = new Map(Object.entries(sheet.items || {}).map(([name, record]) => [String(record.allocationId || ""), name]));
-      const scopedItems = Object.entries(shortlist.items || {}).flatMap(([allocationId, ids]) => {
+      const scopedItems = Object.entries(shortlist.items || {}).flatMap(([allocationId, rows]) => {
         const name = nameByAllocation.get(String(allocationId));
-        return name && Array.isArray(ids) && ids.length ? [[name, ids]] : [];
+        if (!name || !Array.isArray(rows) || !rows.length) return [];
+        // buildPoolShortlist retains pool provenance as rich rows, while S14's --strips
+        // consumer contract is a list of candidate IDs. The canonical S13 rebuilds this
+        // artifact after S12; the slice scratch shortlist must honor that same S14 contract.
+        const ids = poolSliceShortlistCandidateIds(rows, allocationId);
+        return [[name, ids]];
       });
       const scopedNames = new Set(scopedItems.map(([name]) => name));
       shortlist.items = Object.fromEntries(scopedItems);
@@ -377,9 +382,11 @@ async function main() {
       delete shortlist.shortlistHash;
       shortlist.shortlistHash = computePoolShortlistSha256(shortlist);
     }
+    const acceptedShortlist = sealMissShortlistContract(shortlist, candidateSource);
     writeSharedJson(POOL_INDEX, built.index);
     writeSharedJson(POOL_OVERFLOW, buildPoolOverflowArtifact(built.index));
-    writeSharedJson(SHORTLIST, sealMissShortlistContract(shortlist, candidateSource));
+    writeSharedJson(SHORTLIST, acceptedShortlist);
+    if (!STREAM_POOL_SLICE) discardAcceptedPoolCheckpoint({root: ROOT, batch: candidateSource, index: built.index, shortlist: acceptedShortlist});
     console.log(`${EPISODE}: pool index ${built.poolIndexSha256}, ${built.index.slices.length} slice(s), ${built.index.overflowGaps.length} overflow gap(s)`);
     console.log(`wrote ${rel(SHORTLIST)}: ${Object.keys(shortlist.items).length} slots, at most ${shortlist.maxCandidatesPerSlot} candidates each; descriptive tags mayAccept=false`);
     return;

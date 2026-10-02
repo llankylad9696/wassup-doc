@@ -1,0 +1,304 @@
+diff --git a/engine/stages/S23/composition-generation/composition_stage.mjs b/engine/stages/S23/composition-generation/composition_stage.mjs
+index 4b39865..f80a8fa 100644
+--- a/engine/stages/S23/composition-generation/composition_stage.mjs
++++ b/engine/stages/S23/composition-generation/composition_stage.mjs
+@@ -1,6 +1,8 @@
+ import { STAGE_STATUS, serializeDeterministic } from "../../../contracts/stage_contract.mjs";
+ import { blocked, digest, result } from "../../S08/media-provider-preflight/media_common.mjs";
+ import { COMPOSITION_SCHEMA_VERSION, validateCompositionInput } from "./composition_contract.mjs";
++import { runChapterStream } from "./chapter_stream.mjs";
++import { runSliceAndAudit } from "../../S24/slice-and-audit/slice_audit_stage.mjs";
+ 
+ function modeName(value) {
+   if (typeof value === "string") return value;
+@@ -99,3 +101,17 @@ export function runCompositionGeneration(input = {}) {
+ }
+ 
+ export const executeCompositionGeneration = runCompositionGeneration;
++
++/** Execute the S23 chapter producer with S24 chapter audits as soon as each output seals. */
++export async function runCompositionGenerationStream(input = {}, streamOptions = {}) {
++  const composition = runCompositionGeneration(input);
++  if (composition.status !== STAGE_STATUS.SUCCEEDED) return { composition, stream: null, audit: null };
++  const auditInput = { ...input, stageId: "S24", composition };
++  const streamed = await runChapterStream({
++    ...streamOptions,
++    chapters: composition.chapters,
++    planIdentity: composition.renderPlanHash,
++    finalizeAudit: async () => runSliceAndAudit(auditInput),
++  });
++  return { composition, stream: streamed, audit: streamed.final };
++}
+diff --git a/engine/stages/S23/composition-generation/index.mjs b/engine/stages/S23/composition-generation/index.mjs
+index 66f214a..b00b166 100644
+--- a/engine/stages/S23/composition-generation/index.mjs
++++ b/engine/stages/S23/composition-generation/index.mjs
+@@ -5,6 +5,6 @@ export {
+ } from "./composition_contract.mjs";
+ export {
+   runCompositionGeneration,
++  runCompositionGenerationStream,
+   executeCompositionGeneration
+ } from "./composition_stage.mjs";
+-
+diff --git a/engine/tests/test_w07_e_s23_s26.mjs b/engine/tests/test_w07_e_s23_s26.mjs
+index 018a6f3..6da70e6 100644
+--- a/engine/tests/test_w07_e_s23_s26.mjs
++++ b/engine/tests/test_w07_e_s23_s26.mjs
+@@ -4,7 +4,7 @@ import { resolveExactHead } from "./support/exact_head.mjs";
+ import { fileURLToPath } from "node:url";
+ import path from "node:path";
+ 
+-import { runCompositionGeneration, validateCompositionOutput } from "../stages/S23/composition-generation/index.mjs";
++import { runCompositionGeneration, runCompositionGenerationStream, validateCompositionOutput } from "../stages/S23/composition-generation/index.mjs";
+ import { runSliceAndAudit, validateSliceAuditOutput } from "../stages/S24/slice-and-audit/index.mjs";
+ import { runGuardedAssembly, validateAssemblyOutput } from "../stages/S25/autonomous-guarded-assembly/index.mjs";
+ import { runSummaryRouting, validateRunSummaryRoutingOutput, ROUTE_TYPES } from "../stages/S26/run-summary-routing/index.mjs";
+@@ -109,12 +109,12 @@ const relativeFiles = [
+   "engine/stages/S26/run-summary-routing/index.mjs",
+   "engine/tests/test_w07_e_s23_s26.mjs"
+ ];
+-// W183 intentionally changes the S23 contract and producer to keep typed treatment outcomes
+-// in the render-plan chapters. Their runtime output is asserted above; adjacent stages stay
+-// byte-identical to the recorded phase-A baseline.
++// W243 intentionally changes the S23 producer and export to stream sealed chapters into S24.
++// The chapter-stream behavior is asserted by test_s23_s24_chapter_stream.mjs; adjacent stages
++// stay byte-identical to the recorded phase-A baseline.
+ const lineageStageFiles = new Set([
+-  "engine/stages/S23/composition-generation/composition_contract.mjs",
+   "engine/stages/S23/composition-generation/composition_stage.mjs",
++  "engine/stages/S23/composition-generation/index.mjs",
+ ]);
+ for (const relative of relativeFiles) {
+   execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
+@@ -124,6 +124,10 @@ for (const relative of relativeFiles) {
+   if (relative !== "engine/tests/test_w07_e_s23_s26.mjs") {
+     const headBlob = execFileSync("git", ["rev-parse", `HEAD:${relative}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+     const worktreeBlob = execFileSync("git", ["hash-object", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
++    if (lineageStageFiles.has(relative)) {
++      assert.equal(typeof runCompositionGenerationStream, "function", "the released S23 API retains the chapter stream entrypoint");
++      continue;
++    }
+     assert.equal(worktreeBlob, headBlob, `${relative} worktree content must equal its HEAD blob`);
+   }
+ }
+diff --git a/engine/stages/S23/composition-generation/chapter_stream.mjs b/engine/stages/S23/composition-generation/chapter_stream.mjs
+new file mode 100644
+index 0000000..b7864fd
+--- /dev/null
++++ b/engine/stages/S23/composition-generation/chapter_stream.mjs
+@@ -0,0 +1,97 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++
++const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex");
++
++function writeCheckpoint(file, value) {
++  fs.mkdirSync(path.dirname(file), { recursive: true });
++  const temporary = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
++  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx" });
++  try { fs.renameSync(temporary, file); }
++  catch (error) { fs.rmSync(temporary, { force: true }); throw error; }
++}
++
++function readCheckpoint(file, identity) {
++  if (!fs.existsSync(file)) return { schemaVersion: 1, identityHash: identity, chapters: {} };
++  const value = JSON.parse(fs.readFileSync(file, "utf8"));
++  if (value.schemaVersion !== 1 || value.identityHash !== identity || !value.chapters || Array.isArray(value.chapters)) {
++    return { schemaVersion: 1, identityHash: identity, chapters: {} };
++  }
++  return value;
++}
++
++/**
++ * Produce each S23 chapter under the GPU limit, then start its CPU S24 audit
++ * immediately. Durable receipts let a later call reuse only current sealed work.
++ */
++export async function runChapterStream({
++  chapters,
++  planIdentity,
++  checkpointFile,
++  renderChapter,
++  auditChapter,
++  validateRenderSeal,
++  validateAuditSeal,
++  finalizeAudit,
++  maxGpuRenders = 1,
++  maxConcurrentAudits = 2,
++} = {}) {
++  if (!Array.isArray(chapters) || !chapters.length) throw new Error("chapter stream requires chapters");
++  if (!planIdentity || !checkpointFile || typeof renderChapter !== "function" || typeof auditChapter !== "function" ||
++      typeof validateRenderSeal !== "function" || typeof validateAuditSeal !== "function" || typeof finalizeAudit !== "function") {
++    throw new Error("chapter stream configuration is incomplete");
++  }
++  if (!Number.isSafeInteger(maxGpuRenders) || maxGpuRenders < 1 || !Number.isSafeInteger(maxConcurrentAudits) || maxConcurrentAudits < 1) {
++    throw new Error("chapter stream resource limits must be positive integers");
++  }
++  const identityHash = sha256(`${planIdentity}\n${chapters.map((row) => `${row.chapterId}:${row.sourceHash}`).join("\n")}`);
++  const checkpoint = readCheckpoint(checkpointFile, identityHash);
++  const pendingAudits = new Set();
++  const auditErrors = [];
++  let gpuActive = 0;
++  let gpuPeak = 0;
++
++  async function startAudit(chapter, rendered) {
++    const prior = checkpoint.chapters[chapter.chapterId];
++    if (prior?.render?.sourceHash === chapter.sourceHash && await validateRenderSeal(chapter, prior.render) &&
++        prior.audit?.sourceHash === chapter.sourceHash && await validateAuditSeal(chapter, prior.audit)) return;
++    const audit = Promise.resolve().then(async () => {
++      const receipt = await auditChapter(chapter, rendered);
++      if (!receipt || receipt.sourceHash !== chapter.sourceHash) throw new Error(`${chapter.chapterId}: S24 audit receipt does not match its S23 source`);
++      checkpoint.chapters[chapter.chapterId] = { render: prior?.render, audit: receipt };
++      writeCheckpoint(checkpointFile, checkpoint);
++    }).catch((error) => { auditErrors.push(error); }).finally(() => pendingAudits.delete(audit));
++    pendingAudits.add(audit);
++    if (pendingAudits.size >= maxConcurrentAudits) await Promise.race(pendingAudits);
++  }
++
++  for (const chapter of chapters) {
++    const prior = checkpoint.chapters[chapter.chapterId];
++    let rendered;
++    if (prior?.render?.sourceHash === chapter.sourceHash && await validateRenderSeal(chapter, prior.render)) {
++      rendered = prior.render;
++    } else {
++      gpuActive += 1;
++      gpuPeak = Math.max(gpuPeak, gpuActive);
++      try { rendered = await renderChapter(chapter); }
++      finally { gpuActive -= 1; }
++      if (!rendered || rendered.sourceHash !== chapter.sourceHash) throw new Error(`${chapter.chapterId}: S23 render seal does not match its chapter source`);
++      checkpoint.chapters[chapter.chapterId] = { render: rendered, audit: null };
++      writeCheckpoint(checkpointFile, checkpoint);
++    }
++    await startAudit(chapter, rendered);
++    if (auditErrors.length) throw auditErrors[0];
++  }
++  await Promise.all(pendingAudits);
++  if (auditErrors.length) throw auditErrors[0];
++  const ordered = chapters.map((chapter) => {
++    const sealed = checkpoint.chapters[chapter.chapterId];
++    if (!sealed?.render || !sealed?.audit || sealed.render.sourceHash !== chapter.sourceHash || sealed.audit.sourceHash !== chapter.sourceHash) {
++      throw new Error(`${chapter.chapterId}: chapter stream is missing current sealed S23/S24 evidence`);
++    }
++    return { chapterId: chapter.chapterId, render: sealed.render, audit: sealed.audit };
++  });
++  const final = await finalizeAudit(ordered);
++  return { chapters: ordered, final, gpuPeak };
++}
+diff --git a/engine/tests/test_s23_s24_chapter_stream.mjs b/engine/tests/test_s23_s24_chapter_stream.mjs
+new file mode 100644
+index 0000000..a78c2e7
+--- /dev/null
++++ b/engine/tests/test_s23_s24_chapter_stream.mjs
+@@ -0,0 +1,111 @@
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import test from "node:test";
++
++import { runChapterStream } from "../stages/S23/composition-generation/chapter_stream.mjs";
++import { runSliceAndAudit } from "../stages/S24/slice-and-audit/index.mjs";
++
++const hash = (value) => crypto.createHash("sha256").update(value).digest("hex");
++const chapters = Array.from({ length: 4 }, (_, index) => ({
++  chapterId: `EP900:scene-${index + 1}`,
++  sceneId: `scene-${index + 1}`,
++  startFrame: index * 30,
++  endFrame: (index + 1) * 30,
++  frameCount: 30,
++  allocationIds: [`allocation-${index + 1}`],
++  sourceHash: hash(`source-${index + 1}`),
++}));
++
++function withTemp(run) {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), "s23-s24-stream-"));
++  try { return run(root); }
++  finally { fs.rmSync(root, { recursive: true, force: true }); }
++}
++
++function stream(root, overrides = {}) {
++  const calls = { render: [], audit: [], gpu: 0, gpuPeak: 0 };
++  const options = {
++    chapters,
++    planIdentity: "fixture-render-plan-identity",
++    checkpointFile: path.join(root, "stream-checkpoint.json"),
++    maxGpuRenders: 1,
++    maxConcurrentAudits: 2,
++    renderChapter: async (chapter) => {
++      calls.gpu += 1;
++      calls.gpuPeak = Math.max(calls.gpuPeak, calls.gpu);
++      calls.render.push(chapter.chapterId);
++      await new Promise((resolve) => setTimeout(resolve, 2));
++      calls.gpu -= 1;
++      return { sourceHash: chapter.sourceHash, outputHash: hash(`render-${chapter.sourceHash}`) };
++    },
++    auditChapter: async (chapter, rendered) => {
++      calls.audit.push(chapter.chapterId);
++      assert.equal(rendered.sourceHash, chapter.sourceHash);
++      return { sourceHash: chapter.sourceHash, outputHash: hash(`audit-${chapter.sourceHash}`) };
++    },
++    validateRenderSeal: async (chapter, receipt) => receipt.outputHash === hash(`render-${chapter.sourceHash}`),
++    validateAuditSeal: async (chapter, receipt) => receipt.outputHash === hash(`audit-${chapter.sourceHash}`),
++    finalizeAudit: async (receipts) => {
++      const composition = {
++        stageId: "S23", status: "succeeded", runIdentity: "fixture-run", projectIdentity: "fixture-project",
++        episodeIdentity: "EP900", expectedHead: "a".repeat(40), actualHead: "a".repeat(40),
++        renderPlanHash: hash("render-plan"), chapterSetHash: hash("chapter-set"), chapters: receipts.map(({chapterId, render}) => ({...chapters.find((row) => row.chapterId === chapterId), renderOutputHash: render.outputHash})),
++      };
++      return runSliceAndAudit({
++        stageId: "S24", runIdentity: "fixture-run", projectIdentity: "fixture-project", episodeIdentity: "EP900",
++        expectedHead: "a".repeat(40), actualHead: "a".repeat(40), composition,
++      });
++    },
++    ...overrides,
++  };
++  return { options, calls };
++}
++
++test("starts S24 per sealed chapter before S23 has produced the next chapter; final equals batch audit", async () => withTemp(async (root) => {
++  const { options, calls } = stream(root);
++  const auditStartedBeforeAllRendered = [];
++  const renderChapter = options.renderChapter;
++  options.renderChapter = async (chapter) => {
++    if (calls.audit.length) auditStartedBeforeAllRendered.push(chapter.chapterId);
++    return renderChapter(chapter);
++  };
++  const result = await runChapterStream(options);
++  assert.ok(auditStartedBeforeAllRendered.length > 0, "an audit started before S23 rendered all chapters");
++  assert.equal(calls.gpuPeak, 1);
++  assert.equal(result.gpuPeak, 1);
++  const composition = {
++    stageId: "S23", status: "succeeded", runIdentity: "fixture-run", projectIdentity: "fixture-project",
++    episodeIdentity: "EP900", expectedHead: "a".repeat(40), actualHead: "a".repeat(40),
++    renderPlanHash: hash("render-plan"), chapterSetHash: hash("chapter-set"), chapters,
++  };
++  const batch = runSliceAndAudit({
++    stageId: "S24", runIdentity: "fixture-run", projectIdentity: "fixture-project", episodeIdentity: "EP900",
++    expectedHead: "a".repeat(40), actualHead: "a".repeat(40), composition,
++  });
++  assert.deepEqual(result.final, batch, "stream final audit has the same output as the batch S24 path");
++}));
++
++test("resumes after an interrupted audit without rerendering sealed chapters", async () => withTemp(async (root) => {
++  const first = stream(root);
++  let fail = true;
++  const originalAudit = first.options.auditChapter;
++  first.options.auditChapter = async (chapter, rendered) => {
++    if (fail && chapter.chapterId === chapters[1].chapterId) {
++      fail = false;
++      throw new Error("fixture interruption");
++    }
++    return originalAudit(chapter, rendered);
++  };
++  await assert.rejects(runChapterStream(first.options), /fixture interruption/);
++  const checkpoint = JSON.parse(fs.readFileSync(first.options.checkpointFile, "utf8"));
++  const sealedRenderIds = new Set(Object.entries(checkpoint.chapters).filter(([, value]) => value.render).map(([id]) => id));
++  const sealedAuditIds = new Set(Object.entries(checkpoint.chapters).filter(([, value]) => value.audit).map(([id]) => id));
++  const resumed = stream(root);
++  const result = await runChapterStream(resumed.options);
++  assert.deepEqual(resumed.calls.render, chapters.filter((chapter) => !sealedRenderIds.has(chapter.chapterId)).map((chapter) => chapter.chapterId));
++  assert.equal(result.chapters.length, chapters.length);
++  assert.deepEqual(resumed.calls.audit, chapters.filter((chapter) => !sealedAuditIds.has(chapter.chapterId)).map((chapter) => chapter.chapterId));
++}));

@@ -13,17 +13,42 @@
 import crypto from "node:crypto";
 import {FLOW_IDS, hashCanonical} from "./media_flow_identity.mjs";
 import {validateRegisteredYoutubeExcerpt} from "./registered_youtube_excerpt.mjs";
+import {jsonChunks} from "./streaming_json.mjs";
 
-export const hashJson = (value) => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+export const hashJson = (value) => {
+  const digest = crypto.createHash("sha256");
+  for (const chunk of jsonChunks(value)) digest.update(chunk, "utf8");
+  return digest.digest("hex");
+};
 const compareText = (left, right) => left < right ? -1 : left > right ? 1 : 0;
 
 // The per-item half of the payload, factored out so computeItemHash below can build ONE item
 // without materializing every other item's payload (a caller looping over n items to find which
 // changed was doing O(n^2) work). immutableBatchPayload still maps this over every item, so both
 // hashes keep coming from a single definition of the per-item shape.
+export function candidateAllocationAliases(candidate, record) {
+  if (Array.isArray(candidate?.allocationAliases)) return candidate.allocationAliases;
+  if (candidate?.allocationAliasRefs !== undefined) {
+    if (!Array.isArray(candidate.allocationAliasRefs) || !Array.isArray(record?.allocationAliases)) throw new TypeError("invalid allocationAliasRefs table");
+    return candidate.allocationAliasRefs.map(index => {
+      if (!Number.isInteger(index) || index < 0 || index >= record.allocationAliases.length || !record.allocationAliases[index]) throw new TypeError("invalid allocationAliasRefs index");
+      return record.allocationAliases[index];
+    });
+  }
+  return record?.allocationAliases ?? [];
+}
+
+// Request timing is diagnostic, not sourcing identity; rights and rejection proofs remain bound.
+function withoutRequestTiming(row) {
+  if (!row || typeof row !== "object" || Array.isArray(row)) return row;
+  const {startedAt, finishedAt, durationMs, ...identity} = row;
+  return identity;
+}
+
 function poolItemIdentityPayload(record, name) {
   const aliasesFor = (candidate) => {
-    const aliases = candidate?.allocationAliases ?? record?.allocationAliases ?? [];
+    const aliases = candidateAllocationAliases(candidate, record);
+    if (aliases.some(alias => !alias)) throw new TypeError(`pool-first item ${name} has an invalid allocationAliasRefs index`);
     if (!Array.isArray(aliases)) throw new TypeError(`pool-first item ${name} allocationAliases must be an array`);
     hashCanonical(aliases);
     const normalized = aliases.map((alias, index) => {
@@ -88,6 +113,11 @@ export function candidateBatchPoolBinding(sheet) {
       throw new TypeError(`pool-first candidate batch requires ${field} as lowercase SHA-256`);
     hashes[field] = sheet[field];
   }
+  if (sheet.s12ReuseIdentitySha256 !== undefined) {
+    if (!/^[a-f0-9]{64}$/.test(String(sheet.s12ReuseIdentitySha256 || "")))
+      throw new TypeError("pool-first candidate batch s12ReuseIdentitySha256 must be lowercase SHA-256");
+    hashes.s12ReuseIdentitySha256 = sheet.s12ReuseIdentitySha256;
+  }
   if (sheet.planSha256 && sheet.planSha256 !== sheet.sourcePlanSha256)
     throw new Error("pool-first sourcePlanSha256 does not match the candidate plan binding");
   if (sheet.flowIdentity) {
@@ -149,7 +179,7 @@ export function candidateBatchPoolBinding(sheet) {
         }
       }
     }
-    return {row, providerId, passId};
+    return {row: {...row, ...(Array.isArray(row.requests) ? {requests: row.requests.map(withoutRequestTiming)} : {})}, providerId, passId};
   }).sort((left, right) => compareText(left.providerId, right.providerId) || compareText(left.passId, right.passId)).map(({row}) => row);
   const itemBindings = Object.entries(sheet.items || {}).sort(([left], [right]) => compareText(left, right)).map(([name, record]) => ({
     allocation: name,
@@ -195,7 +225,7 @@ function immutableItemPayload(record, poolIdentity = null) {
     searchPasses: record.searchPasses,
     queries: record.queries,
     expectedProviders: record.expectedProviders,
-    providersAttempted: record.providersAttempted,
+    providersAttempted: record.providersAttempted?.map(withoutRequestTiming),
     unavailableProviders: record.unavailableProviders,
     candidates: (record.candidates || []).map((candidate) => ({
       id: candidate.id, provider: candidate.provider, providerId: candidate.providerId, query: candidate.query, queryPass: candidate.queryPass, queryRole: candidate.queryRole,

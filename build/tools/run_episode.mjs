@@ -21,6 +21,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createStepOutputCapture } from "./lib/step_output_capture.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { beginStage, REVIEW_YIELD_EXIT_CODE } from "./lib/stage_journal.mjs";
 import { requireStageContext } from "./lib/stage_context.mjs";
@@ -138,11 +139,9 @@ function runStep(label, cmd, args, opts = {}) {
     const t0 = Date.now();
     const chapterTotal = label === "RENDER" ? countChapters() : null;
     let chapterSeen = 0;
-    // fullBuf keeps EVERY chunk for the step log and failure digest (see the P0 diagnosability
-    // comment below) -- it must not be truncated or the "full per-step log" claim is false.
-    // tailBuf is a separate, capped rolling window used only for the short on-screen/summary tail.
-    let fullBuf = [];
-    let tailBuf = [];
+    const stepLogPath = path.join(buildDir, "logs", `${ep}_${label}.log`);
+    fs.mkdirSync(path.dirname(stepLogPath), {recursive:true});
+    const stepLogStream = fs.createWriteStream(stepLogPath, {flags:"w"});
 
     // quote the executable itself too, not just its args — shell:true concatenates cmd+args
     // into one command-line string for cmd.exe, so an unquoted "C:\Program Files\..." path
@@ -154,15 +153,7 @@ function runStep(label, cmd, args, opts = {}) {
     const executable = cmd === "node" ? process.execPath : cmd;
     const child = spawn(executable, args, { shell: false, cwd: ROOT, windowsHide: true, ...opts, env: childEnv });
     const heartbeat = setInterval(() => tracker.heartbeat(`${label} child still running`), 15000);
-    const onChunk = (buf) => {
-      const s = buf.toString();
-      process.stdout.write(s);
-      logStream.write(s);
-      // keep the full output for the step log/failure digest, plus a rolling tail for the
-      // short on-screen/summary excerpt (avoids re-reading the whole log for that part)
-      fullBuf.push(s);
-      tailBuf.push(s);
-      if (tailBuf.length > 200) tailBuf.shift();
+    const capture = createStepOutputCapture({writers:[process.stdout, logStream, stepLogStream], onText:s=>{
       // live chapter progress marker for --all renders
       if (chapterTotal) {
         const m = s.match(/━━━ render (\S+)/);
@@ -173,41 +164,26 @@ function runStep(label, cmd, args, opts = {}) {
           logStream.write(marker);
         }
       }
-    };
-    child.stdout?.on("data", onChunk);
-    child.stderr?.on("data", onChunk);
+    }});
+    capture.attach(child.stdout);
+    capture.attach(child.stderr);
     let settled=false;
-    child.on("close", (code) => {
+    child.on("close", async (code) => {
       if(settled)return;settled=true;
       clearInterval(heartbeat);
       const dur = ((Date.now() - t0) / 1000).toFixed(1);
-      const ok = code === 0;
-      // FULL PER-STEP LOG (2026-08-05, P0 diagnosability fix): the 40-line tail below only ever
-      // shows what happened LAST -- when a gate prints its failures early and a long passing
-      // section after (audit_all.mjs's NEAR-DUPE FAILs land around log line 267, then ~90s of
-      // passing `hyperframes check` output follows), the tail captures the passing tail and every
-      // real failure is invisible in RUN_SUMMARY.md. Persist the whole step's raw output so a
-      // failure is never lost to truncation, independent of what the digest below manages to catch.
-      const stepLogPath = path.join(buildDir, "logs", `${ep}_${label}.log`);
-      try { fs.mkdirSync(path.dirname(stepLogPath), { recursive: true }); fs.writeFileSync(stepLogPath, fullBuf.join("")); } catch {}
-      // FAILURE DIGEST: scan the full step output (not just the tail) for known failure markers so
-      // the summary leads with what actually broke, not whatever happened to print last.
-      const fullOut = fullBuf.join("");
-      const failMarkerRe = /(^|\n)([^\n]*(?:✘|FAIL|BLOCKED|Error:)[^\n]*)/g;
-      const failLines = [];
-      let m;
-      while ((m = failMarkerRe.exec(fullOut)) && failLines.length < 40) failLines.push(m[2]);
-      const failDigest = failLines.join("\n").slice(0, 8000);
-      results.push({ label, ok, dur, code, failDigest, logPath: stepLogPath, tail: tailBuf.join("").split("\n").slice(-40).join("\n") });
+      const output = await capture.finish(stepLogStream);
+      const ok = code === 0 && !output.error;
+      results.push({ label, ok, dur, code, failDigest:output.failDigest, logPath:stepLogPath, tail:output.tail, outputBytes:output.bytes, outputSha256:output.sha256, outputError:output.error });
       const verdict = `\n[${label}] ${ok ? "PASS" : "FAIL"} — ${dur}s (exit ${code})\n`;
       process.stdout.write(verdict);
       logStream.write(verdict);
       if (ok) tracker.complete({summary:`${label} exited 0`,evidence:label === "CONCAT" ? [path.join("videos",ep,`${ep}_FINAL.mp4`)] : []});
-      else tracker.fail(`${label} exited ${code}`,{next:`read RUN_SUMMARY and fix the ${label} producer; never retry unchanged`});
+      else tracker.fail(output.error ? `${label} output capture failed: ${output.error}` : `${label} exited ${code}`,{next:`read RUN_SUMMARY and fix the ${label} producer; never retry unchanged`});
       fs.rmSync(HANDOFF_GRANT,{force:true});
       resolve(ok);
     });
-    child.on("error", error => { if(settled)return;settled=true;clearInterval(heartbeat);tracker.fail(error);fs.rmSync(HANDOFF_GRANT,{force:true});results.push({label,ok:false,dur:((Date.now()-t0)/1000).toFixed(1),code:null,tail:error.message});resolve(false); });
+    child.on("error", async error => { if(settled)return;settled=true;clearInterval(heartbeat);tracker.fail(error);fs.rmSync(HANDOFF_GRANT,{force:true});const output=await capture.finish(stepLogStream);results.push({label,ok:false,dur:((Date.now()-t0)/1000).toFixed(1),code:null,tail:error.message,outputBytes:output.bytes,outputSha256:output.sha256,outputError:output.error});resolve(false); });
   });
 }
 
@@ -246,6 +222,7 @@ function writeSummary(stoppedEarly) {
   let md = `# Run Summary — ${ep}\n${new Date().toISOString()}\n\n`;
   for (const r of results) {
     md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
+    md += `step output: ${r.outputBytes ?? 0} bytes sha256=${r.outputSha256 || "unavailable"}${r.outputError ? ` captureError=${JSON.stringify(r.outputError)}` : ""}\n`;
     if (!r.ok) {
       if (r.failDigest) md += `### Detected failures\n\`\`\`\n${r.failDigest}\n\`\`\`\n`;
       md += `full step log: ${r.logPath || "(not captured)"}\n`;
@@ -283,6 +260,7 @@ function writeSemanticReviewSummary(ep2, extractOk) {
   let md = `# Run Summary — ${ep2}\n${new Date().toISOString()}\n\n`;
   for (const r of results) {
     md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
+    md += `step output: ${r.outputBytes ?? 0} bytes sha256=${r.outputSha256 || "unavailable"}${r.outputError ? ` captureError=${JSON.stringify(r.outputError)}` : ""}\n`;
     if (!r.ok) {
       if (r.failDigest) md += `### Detected failures\n\`\`\`\n${r.failDigest}\n\`\`\`\n`;
       md += `full step log: ${r.logPath || "(not captured)"}\n`;

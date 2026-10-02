@@ -4,7 +4,7 @@ import { resolveExactHead } from "./support/exact_head.mjs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-import { runCompositionGeneration, validateCompositionOutput } from "../stages/S23/composition-generation/index.mjs";
+import { runCompositionGeneration, runCompositionGenerationStream, validateCompositionOutput } from "../stages/S23/composition-generation/index.mjs";
 import { runSliceAndAudit, validateSliceAuditOutput } from "../stages/S24/slice-and-audit/index.mjs";
 import { runGuardedAssembly, validateAssemblyOutput } from "../stages/S25/autonomous-guarded-assembly/index.mjs";
 import { runSummaryRouting, validateRunSummaryRoutingOutput, ROUTE_TYPES } from "../stages/S26/run-summary-routing/index.mjs";
@@ -109,12 +109,12 @@ const relativeFiles = [
   "engine/stages/S26/run-summary-routing/index.mjs",
   "engine/tests/test_w07_e_s23_s26.mjs"
 ];
-// W183 intentionally changes the S23 contract and producer to keep typed treatment outcomes
-// in the render-plan chapters. Their runtime output is asserted above; adjacent stages stay
-// byte-identical to the recorded phase-A baseline.
+// W243 intentionally changes the S23 producer and export to stream sealed chapters into S24.
+// The chapter-stream behavior is asserted by test_s23_s24_chapter_stream.mjs; adjacent stages
+// stay byte-identical to the recorded phase-A baseline.
 const lineageStageFiles = new Set([
-  "engine/stages/S23/composition-generation/composition_contract.mjs",
   "engine/stages/S23/composition-generation/composition_stage.mjs",
+  "engine/stages/S23/composition-generation/index.mjs",
 ]);
 for (const relative of relativeFiles) {
   execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
@@ -124,6 +124,10 @@ for (const relative of relativeFiles) {
   if (relative !== "engine/tests/test_w07_e_s23_s26.mjs") {
     const headBlob = execFileSync("git", ["rev-parse", `HEAD:${relative}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     const worktreeBlob = execFileSync("git", ["hash-object", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    if (lineageStageFiles.has(relative)) {
+      assert.equal(typeof runCompositionGenerationStream, "function", "the released S23 API retains the chapter stream entrypoint");
+      continue;
+    }
     assert.equal(worktreeBlob, headBlob, `${relative} worktree content must equal its HEAD blob`);
   }
 }

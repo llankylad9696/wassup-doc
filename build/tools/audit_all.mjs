@@ -11,6 +11,7 @@
 //   unconditional in code, not flag-gated. See LESSONS.md / SUITE_LESSONS.md.)
 // Exit non-zero if ANY gate fails.
 import { spawnSync, spawn } from "node:child_process";
+import { nearDuplicateThumbPairs } from "./lib/near_duplicate_audit.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -689,16 +690,9 @@ if (fs.existsSync(chaptersDir)) {
       const thumbs = [];
       for (const f of files) { const t = await thumb(f.abs); if (t) thumbs.push({ rel: f.rel, t }); }
       const THRESH = 6; // mean abs diff on 0-255 grayscale — below this, visually the same frame
-      for (let a = 0; a < thumbs.length; a++) for (let b = a + 1; b < thumbs.length; b++) {
-        let sum = 0;
-        const n = Math.min(thumbs[a].t.length, thumbs[b].t.length);
-        for (let i = 0; i < n; i++) sum += Math.abs(thumbs[a].t[i] - thumbs[b].t[i]);
-        const mad = sum / n;
-        if (mad < THRESH) {
-          if (sameReviewedSource(thumbs[a].rel, thumbs[b].rel)) continue;
-          provenanceOk = false;
-          console.error(`✘ NEAR-DUPE FAIL [${chName}]: "${thumbs[a].rel}" and "${thumbs[b].rel}" are perceptually near-identical (MAD ${mad.toFixed(1)} < ${THRESH}) yet scheduled as distinct visuals — cosmetic variants are not visual variety`);
-        }
+      for (const {a, b, mad} of nearDuplicateThumbPairs(thumbs, {threshold: THRESH, sameReviewedSource})) {
+        provenanceOk = false;
+        console.error(`✘ NEAR-DUPE FAIL [${chName}]: "${thumbs[a].rel}" and "${thumbs[b].rel}" are perceptually near-identical (MAD ${mad.toFixed(1)} < ${THRESH}) yet scheduled as distinct visuals — cosmetic variants are not visual variety`);
       }
     }
   }

@@ -15,7 +15,7 @@ import {
 import {assertObservationalToolRegistered} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
-import {writeJson} from "./lib/files.mjs";
+import {readJson as readStreamJson, sha256File, writeJson} from "./lib/files.mjs";
 
 export const POOL_SHADOW_SCHEMA_VERSION = 1;
 export const POOL_SHADOW_PERCENTILE_METHOD = "nearest-rank-v1";
@@ -534,14 +534,11 @@ export function validatePoolShadowReport(report) {
 }
 
 function hashFile(file) {
-  const digest = crypto.createHash("sha256");
-  const data = fs.readFileSync(file);
-  digest.update(data);
-  return digest.digest("hex");
+  return sha256File(file);
 }
 
 function readJson(file, label) {
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  try { return readStreamJson(file); }
   catch (error) { fail(`${label} is missing or malformed: ${error.message}`); }
 }
 

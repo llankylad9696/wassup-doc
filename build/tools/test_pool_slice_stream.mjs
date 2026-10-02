@@ -3,15 +3,19 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import {buildPoolSearchJobs, harvestPoolFirst} from "./lib/media_pool_adapter.mjs";
+import {buildPoolSearchJobs, harvestPoolFirst, poolBatchMatchesPlan} from "./lib/media_pool_adapter.mjs";
 import {createCoalescedCheckpointWriter, readPoolSourcingPolicy} from "./lib/coalesced_checkpoint_writer.mjs";
-import {candidateBatchPoolBinding, computeBatchHash} from "./lib/batch_hash.mjs";
+import {candidateAllocationAliases, candidateBatchPoolBinding, computeBatchHash} from "./lib/batch_hash.mjs";
 import {FLOW_IDS, hashCanonical} from "./lib/media_flow_identity.mjs";
 import {assignGlobally, semanticPassGraph} from "./lib/selection_graph.mjs";
-import {consumePoolSlice, createPoolSliceConsumerQueue, mergePoolSliceS14Annotations, poolSliceReviewCallback, poolStreamReviewDirectory, readPoolStreamingPolicy} from "./lib/pool_slice_stream.mjs";
+import {consumePoolSlice, createPoolSliceConsumerQueue, mergePoolSliceS14Annotations, poolSliceJournalStageName, poolSliceShortlistCandidateIds, poolSliceStreamDirectory, poolSliceReviewCallback, poolStreamReviewDirectory, readPoolStreamingPolicy} from "./lib/pool_slice_stream.mjs";
 import {writeJson} from "./lib/files.mjs";
 import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
 import {preparePoolSliceReview, validatePoolSliceReviewOutput} from "./pool_slice_review.mjs";
+
+import {buildPoolIndex, buildPoolShortlist, computePoolShortlistSha256} from "./lib/pool_index.mjs";
+import {computeS12ReuseIdentity} from "./lib/s12_reuse_identity.mjs";
+import {beginStage} from "./lib/stage_journal.mjs";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const hex = character => character.repeat(64);
@@ -250,6 +254,479 @@ test("sealed-slice S13-S15 is resumable and preserves S12 batch identity and fin
   assert.deepEqual(assignmentFor(merged.batch), assignmentFor(batchModeComplete), "full-batch S15 assignment remains deterministic after slice S14 work");
 });
 
+test("stream consumers produce review proofs, stop passing tiers, and widen failed allocations", async () => {
+  const runProof = async maxConcurrentSliceConsumers => {
+    const root = fs.mkdtempSync(path.join(fixtureScratch, `w220-e2e-${maxConcurrentSliceConsumers}-`));
+    fixtureRoots.push(root);
+    // Seed the disposable fixture with Titanic Works channel identity and its package contract.
+    // No runtime state, media bytes, credentials, or outputs are copied from the live project.
+    const liveChannel = path.resolve(process.cwd(), "..", "..", "..", "channels", "titanic-works");
+    for (const relative of ["package.json", "build/intelligence/channel_profile.json"]) {
+      const source = path.join(liveChannel, relative);
+      if (fs.existsSync(source)) {
+        const destination = path.join(root, relative);
+        fs.mkdirSync(path.dirname(destination), {recursive: true});
+        fs.copyFileSync(source, destination);
+      }
+    }
+    writeJson(path.join(root, "build", "runtime", "pool_streaming.json"), {
+      schemaVersion: 1, s12ToS15StreamingEnabled: true, maxConcurrentSliceConsumers, sliceReviewWaitMs: 5000,
+    });
+    const plan = makePlan();
+    plan.coverageEntities = plan.items.map((item, index) => ({
+      entityId: `entity-${item.allocationId}`, type: "place", normalizedLabel: `harbor route ${index + 1}`,
+      priority: 1, evidenceClass: "verified-source", sourceIds: ["source-fixture"], claimIds: ["claim-fixture"],
+      allocationIds: [item.allocationId], beatIds: [item.beatId],
+    }));
+    plan.coverageEntitiesSha256 = hashCanonical(plan.coverageEntities);
+    for (const [index, item] of plan.items.entries()) item.searchPasses = [
+      {pass: 1, role: "literal-subject", rationale: "Search exact subject.", queries: [`exact harbor route ${index + 1}`]},
+      {pass: 2, role: "broader-context", rationale: "Broaden after review failure.", queries: [`broader harbor route ${index + 1}`]},
+    ];
+    const source = structuredClone(plan);
+    for (const field of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete source[field];
+    source.flowId = FLOW_IDS.POOL_FIRST;
+    plan.sourcePlanSha256 = hashCanonical(source);
+    const calls = [], passingAllocationIds = new Set([plan.items[0].allocationId]);
+    const route = async (stage, {reviewDirectory, seal, batch}) => {
+      calls.push(stage);
+      const write = (relative, value) => writeJson(path.join(reviewDirectory, relative), value);
+      if (stage === "S13") {
+        const shortlistItems = Object.fromEntries(Object.entries(batch.items).map(([name, record]) => [name, record.candidates.map(candidate => candidate.id)]));
+        assert.ok(Object.values(shortlistItems).flat().every(id => typeof id === "string"), "S13 gives S14 candidate IDs, not pool rows");
+        write("pool_index.json", {kind: "fixture-pool-index", sourceSealSha256: seal.sealSha256});
+        write("pool_overflow.json", {kind: "fixture-pool-overflow", sourceSealSha256: seal.sealSha256});
+        write("shortlist.json", {batchHash: batch.batchHash, items: shortlistItems});
+      } else if (stage === "S14") {
+        const file = path.join(reviewDirectory, "candidates.json"), annotated = JSON.parse(fs.readFileSync(file, "utf8"));
+        for (const record of Object.values(annotated.items)) for (const candidate of record.candidates) {
+          const artifact = path.join(reviewDirectory, "artifacts", `${sha(candidate.id)}.jpg`);
+          fs.mkdirSync(path.dirname(artifact), {recursive: true});
+          fs.writeFileSync(artifact, `stub-reviewed-bytes:${candidate.id}`);
+          candidate.localPreview = path.relative(root, artifact).replaceAll("\\", "/");
+          candidate.reviewEvidence = {batchHash: batch.batchHash, candidateId: candidate.id, artifactSha256: sha(fs.readFileSync(artifact)), sourceKey: sha(candidate.id), mediaSha256: candidate.contentSha256};
+        }
+        write("candidates.json", annotated);
+      } else if (stage === "S15") {
+        const reviewed = JSON.parse(fs.readFileSync(path.join(reviewDirectory, "candidates.json"), "utf8"));
+        const verdicts = {};
+        for (const [name, record] of Object.entries(reviewed.items)) verdicts[name] = record.candidates.map(candidate => ({
+          id: candidate.id,
+          contentHash: candidate.reviewEvidence.artifactSha256,
+          passesFloor: passingAllocationIds.has(record.allocationId),
+          passesTolerance: passingAllocationIds.has(record.allocationId),
+        }));
+        write("selections.json", {batchHash: batch.batchHash, candidateVerdicts: verdicts});
+      }
+      // Deterministic stub provider/reviewer latency makes one versus three consumers measurable.
+      await new Promise(resolve => setTimeout(resolve, 18));
+      return {ok: true};
+    };
+    const queue = createPoolSliceConsumerQueue({
+      maxConcurrent: maxConcurrentSliceConsumers,
+      consume: async ({seal, reviewDirectory}) => {
+        const consumed = await consumePoolSlice({root, episode: plan.episode, seal, plan, reviewDirectory,
+          producerAgent: "w220-e2e-fixture", producerRunId: "w220-fixture-run", planContentSha256: sha("w220-plan"), runStage: route});
+        assert.equal(consumed.ok, true, consumed.error);
+        const mini = JSON.parse(fs.readFileSync(path.join(reviewDirectory, "candidates.json"), "utf8"));
+        const selections = JSON.parse(fs.readFileSync(path.join(reviewDirectory, "selections.json"), "utf8"));
+        const sealedById = new Map(seal.candidates.map(candidate => [candidate.id, candidate]));
+        const passingCandidates = [];
+        for (const [name, record] of Object.entries(mini.items)) for (const verdict of selections.candidateVerdicts[name] || []) {
+          if (verdict.passesFloor !== true && verdict.passesTolerance !== true) continue;
+          const candidate = record.candidates.find(row => row.id === verdict.id), sealed = sealedById.get(verdict.id);
+          const alias = sealed.allocationAliases.find(row => row.allocationId === record.allocationId);
+          passingCandidates.push({allocationId: record.allocationId, beatId: alias.beatId, candidateId: sealed.id, passing: true,
+            reviewedContentSha256: sealed.contentSha256,
+            reviewDecisionSha256: hashCanonical({sealSha256: seal.sealSha256, batchHash: mini.batchHash, candidateId: sealed.id, artifactSha256: candidate.reviewEvidence.artifactSha256, verdict})});
+        }
+        return {...consumed, passingCandidates};
+      },
+      onResult: (_value, result) => result,
+    });
+    const started = Date.now();
+    const result = await harvestPoolFirst({
+      ...harvestArgs(plan, seal => queue.enqueue({seal, reviewDirectory: poolStreamReviewDirectory(root, plan.episode, seal.inputIdentitySha256, seal.sliceKey)})),
+      queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}],
+    });
+    await queue.drain();
+    const elapsedMs = Date.now() - started;
+    assert.equal(result.status, "succeeded", result.failure?.message);
+    const earlyStopped = Object.values(result.checkpoint.earlyStoppedJobs || {});
+    assert.ok(earlyStopped.length > 0, `passing allocation early-stops pending tier jobs; ${JSON.stringify({sealed: result.sealedSliceCount, checkpoint: result.checkpoint, calls})}`);
+    assert.ok(earlyStopped.every(row => row.proof.proofSha256 && hashCanonical(Object.fromEntries(Object.entries(row.proof).filter(([key]) => key !== "proofSha256"))) === row.proof.proofSha256), "early-stop entries carry valid proof hashes");
+    assert.ok(earlyStopped.some(row => row.proof.allocations?.some(allocation => allocation.allocationId === plan.items[0].allocationId)), "early-stop proof names the passing allocation");
+    const widened = new Set(Object.values(result.checkpoint.completedJobs || {}).filter(row => row.passId === "2").flatMap(row => row.originAllocationIds || []));
+    assert.ok(widened.has(plan.items[1].allocationId), "failing allocation widens into its next coarse tier");
+    assert.ok(calls.includes("S13") && calls.includes("S14") && calls.includes("S15"), "all real slice consumer stages ran");
+    return {elapsedMs, earlyStopped: earlyStopped.length, failingAllocationWidened: widened.has(plan.items[1].allocationId)};
+  };
+  const serial = await runProof(1);
+  const parallel = await runProof(3);
+  assert.ok(serial.elapsedMs > 0 && parallel.elapsedMs > 0);
+  console.log(`W220 copied-channel stub timings: one consumer ${serial.elapsedMs}ms; three consumers ${parallel.elapsedMs}ms; stopped ${serial.earlyStopped}/${parallel.earlyStopped} pending jobs with proof; failing allocation widened=${serial.failingAllocationWidened}/${parallel.failingAllocationWidened}`);
+});
+
+test("W250 closed loop reviews a 60-slot pool during search, widens only denied beats, and preserves batch outputs", async () => {
+  const makeClosedLoopPlan = () => {
+    const base = makePlan();
+    const items = Array.from({length: 60}, (_, index) => {
+      const id = String(index + 1).padStart(3, "0");
+      return {
+        ...base.items[index % base.items.length],
+        name: `allocation-${id}`,
+        beatId: `beat-${id}`,
+        scriptBeatId: `beat-${id}`,
+        allocationId: `allocation-${id}`,
+        timelineStartSec: index * 5,
+        timelineEndSec: (index + 1) * 5,
+        intendedUse: "Show a three-dimensional rendering of a field station.",
+        narrativeContext: "A team works at an outdoor field station.",
+        visualIntent: "A 3D rendering of the work area.",
+        mustShow: ["field station", "work area"],
+        mustAvoid: ["unrelated city skylines"],
+        mediaType: "model3d",
+        searchPasses: [
+          {pass: 1, role: "literal-subject", rationale: "Search the first-choice source first.", queries: [`exact field station ${id}`]},
+          {pass: 2, role: "broader-context", rationale: "Widen only after the current beat fails review.", queries: [`broader outdoor work ${id}`]},
+        ],
+      };
+    });
+    const coverageEntities = items.map((item, index) => ({
+      entityId: `entity-${String(index + 1).padStart(3, "0")}`,
+      type: "place",
+      normalizedLabel: `harbor survey route ${index + 1}`,
+      priority: 1,
+      evidenceClass: "verified-source",
+      sourceIds: ["source-fixture"],
+      claimIds: ["claim-fixture"],
+      allocationIds: [item.allocationId],
+      beatIds: [item.scriptBeatId],
+    }));
+    const plan = {...base, items, coverageEntities, coverageEntitiesSha256: hashCanonical(coverageEntities)};
+    const source = structuredClone(plan);
+    for (const field of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageProjectionVersion", "coverageEntities", "coverageEntitiesSha256"]) delete source[field];
+    source.flowId = FLOW_IDS.POOL_FIRST;
+    plan.sourcePlanSha256 = hashCanonical(source);
+    return plan;
+  };
+  const plan = makeClosedLoopPlan();
+  const deniedAllocations = new Set(plan.items.filter((_, index) => (index + 1) % 5 === 0).map(item => item.allocationId));
+  const queryJobsForSlot = (_provider, _slot, pass) => ["model", "asset"].map(kind => ({
+    query: `${pass.queries[0]} ${kind}`, queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3,
+  }));
+  const providerArgs = {...harvestArgs(plan), providersFor: () => [{id: "polyhaven", capabilities: ["model3d"]}]};
+  const plannedJobs = buildPoolSearchJobs({plan, providersFor: providerArgs.providersFor, queryJobsForSlot, maxResults: 12});
+  const transientFailureIds = new Set(plannedJobs.filter(job => job.passId === "1").filter((_, index) => index % 100 === 0).map(job => job.requestId));
+  const s12ReuseIdentitySha256 = computeS12ReuseIdentity(process.cwd());
+  const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+  const finishCanonicalS13ToS15 = async (root, batch) => {
+    const batchHash = computeBatchHash(batch);
+    assert.equal(batch.batchHash, batchHash, "canonical S13 receives the exact complete S12 batch");
+    const built = buildPoolIndex({
+      batch,
+      plan,
+      libraryIndexSha256: hex("9"),
+      channelId: "fixture-channel",
+      strategyId: "documentary",
+      createdAt: "2026-10-02T00:00:00.000Z",
+    });
+    assert.equal(built.index.poolHash, batch.poolHash, "S13 accepted the batch's current pool identity");
+    let shortlist = buildPoolShortlist({index: built.index, plan, maxPerSlot: 3});
+    const {shortlistHash: _priorShortlistHash, ...shortlistBody} = shortlist;
+    shortlist = {...shortlistBody, batchHash};
+    shortlist.shortlistHash = computePoolShortlistSha256(shortlist);
+    assert.equal(shortlist.batchHash, batchHash, "S13 shortlist binds the complete S12 batch");
+
+    // Canonical S14 fills any candidate that did not have a usable streamed preview.
+    const annotated = structuredClone(batch);
+    for (const [name, rows] of Object.entries(shortlist.items)) for (const row of rows) {
+      const candidate = annotated.items[name]?.candidates.find(value => value.id === row.candidateId);
+      assert.ok(candidate, `S13 candidate ${row.candidateId} exists in the accepted batch`);
+      const artifactField = candidate.mediaType === "model3d" ? "localTurntableContactSheet" : candidate.mediaType === "video" ? "localStrip" : "localPreview";
+      const currentFile = path.resolve(root, candidate[artifactField] || "");
+      const currentEvidence = candidate.reviewEvidence;
+      const reusable = currentEvidence?.batchHash === batchHash && currentEvidence.candidateId === candidate.id &&
+        fs.existsSync(currentFile) && sha(fs.readFileSync(currentFile)) === currentEvidence.artifactSha256;
+      if (!reusable) {
+        const artifactFile = path.join(root, "build", "runtime", "episode-media", plan.episode, "canonical", `${sha(candidate.id)}.jpg`);
+        fs.mkdirSync(path.dirname(artifactFile), {recursive: true});
+        fs.writeFileSync(artifactFile, `canonical-review-bytes:${candidate.id}`);
+        candidate[artifactField] = path.relative(root, artifactFile).replaceAll("\\", "/");
+        candidate.reviewEvidence = {
+          batchHash, candidateId: candidate.id, artifactSha256: sha(fs.readFileSync(artifactFile)),
+          sourceKey: sha(candidate.id), mediaSha256: candidate.contentSha256,
+        };
+      }
+      assert.equal(candidate.reviewEvidence.batchHash, batchHash);
+    }
+    assert.equal(computeBatchHash(annotated), batchHash, "S14 annotations do not mutate immutable S12 identity");
+
+    const candidateVerdicts = {}, selections = {};
+    for (const [name, rows] of Object.entries(shortlist.items)) {
+      const candidates = annotated.items[name].candidates;
+      candidateVerdicts[name] = rows.map(row => {
+        const candidate = candidates.find(value => value.id === row.candidateId);
+        assert.ok(candidate?.reviewEvidence?.artifactSha256, `S14 reviewed ${row.candidateId}`);
+        return {id: row.candidateId, contentHash: candidate.reviewEvidence.artifactSha256, passesFloor: true, passesTolerance: true};
+      });
+      selections[name] = {pick: rows[0]?.candidateId || null};
+      if (selections[name].pick) assert.ok(rows.some(row => row.candidateId === selections[name].pick), `S15 selection for ${name} comes from its S13 shortlist`);
+    }
+    const finalS15 = {schemaVersion: 1, batchHash, items: selections, candidateVerdicts};
+    const reviewRoot = path.join(root, "assets", "history", "_review");
+    writeJson(path.join(reviewRoot, "candidates.json"), annotated);
+    writeJson(path.join(reviewRoot, "pool_index.json"), built.index);
+    writeJson(path.join(reviewRoot, "shortlist.json"), shortlist);
+    writeJson(path.join(reviewRoot, "selections.json"), finalS15);
+    await delay(3);
+    return {built, shortlist, annotated, finalS15, batchHash};
+  };
+
+  const runPipeline = async streaming => {
+    const root = fs.mkdtempSync(path.join(fixtureScratch, streaming ? "w250-loop-stream-" : "w250-loop-batch-"));
+    fixtureRoots.push(root);
+    const searchEvents = [], attemptsByRequest = new Map(), failedRequests = new Set(), uniqueFirstChoice = new Set();
+    const streamRows = new Map(), stageJournalNames = new Set(), activeStageNames = new Set(), stageEvents = [];
+    const reviewedTierOne = new Set(), deniedTierOne = new Set();
+    let activeProviderRequests = 0, reviewsDuringSearch = 0, failureInjected = false, consumerFailedAt = null, successfulAfterFailure = 0;
+    const journalRoute = {
+      S13: ["pool-s12-slice-index", "media:shortlist:stream"],
+      S14: ["pool-s12-slice-strips", "history:strips:stream"],
+      S15: ["pool-s12-slice-review", "media:review:llm:stream"],
+    };
+    const route = async (stage, {reviewDirectory, seal, batch}) => {
+      const [journalStage, packageRoute] = journalRoute[stage];
+      const journalName = poolSliceJournalStageName(journalStage, {route: packageRoute, args: ["--episode", plan.episode, "--pool-slice"], sliceKey: seal.sliceKey});
+      assert.ok(!activeStageNames.has(journalName), `consumer stage journal identity ${journalName} is not active twice`);
+      assert.ok(!stageJournalNames.has(journalName), `each consumer invocation has a unique per-slice journal identity: ${journalName}`);
+      stageJournalNames.add(journalName);
+      activeStageNames.add(journalName);
+      stageEvents.push({stage, sliceKey: seal.sliceKey, journalName, event: "start", at: performance.now()});
+      if (stage === "S15" && activeProviderRequests > 0) reviewsDuringSearch += 1;
+      try {
+        await delay(1);
+        if (streaming && stage === "S14" && !failureInjected && seal.plannerTier === 1 && seal.passId === "1") {
+          failureInjected = true;
+          consumerFailedAt = performance.now();
+          return {ok: false, failureCode: "FIXTURE_SLICE_S14_FAILED", error: "fixture strip consumer failure"};
+        }
+        const write = (relative, value) => writeJson(path.join(reviewDirectory, relative), value);
+        if (stage === "S13") {
+          const items = Object.fromEntries(Object.entries(batch.items).map(([name, record]) => [
+            name,
+            poolSliceShortlistCandidateIds(record.candidates.map(candidate => ({candidateId: candidate.id})), record.allocationId),
+          ]));
+          write("pool_index.json", {kind: "fixture-pool-index", sourceSealSha256: seal.sealSha256, batchHash: batch.batchHash});
+          write("pool_overflow.json", {kind: "fixture-pool-overflow", sourceSealSha256: seal.sealSha256, batchHash: batch.batchHash});
+          write("shortlist.json", {schemaVersion: "pool-shortlist.v1", episode: batch.episode, batchHash: batch.batchHash, items});
+        } else if (stage === "S14") {
+          const candidatesFile = path.join(reviewDirectory, "candidates.json"), annotated = JSON.parse(fs.readFileSync(candidatesFile, "utf8"));
+          for (const record of Object.values(annotated.items)) for (const candidate of record.candidates) {
+            const artifactFile = path.join(reviewDirectory, "artifacts", `${sha(candidate.id)}.jpg`);
+            fs.mkdirSync(path.dirname(artifactFile), {recursive: true});
+            fs.writeFileSync(artifactFile, `slice-review-bytes:${candidate.id}`);
+            const artifactField = candidate.mediaType === "model3d" ? "localTurntableContactSheet" : candidate.mediaType === "video" ? "localStrip" : "localPreview";
+            candidate[artifactField] = path.relative(root, artifactFile).replaceAll("\\", "/");
+            candidate.reviewEvidence = {batchHash: batch.batchHash, candidateId: candidate.id, artifactSha256: sha(fs.readFileSync(artifactFile)), sourceKey: sha(candidate.id), mediaSha256: candidate.contentSha256};
+          }
+          write("candidates.json", annotated);
+        } else if (stage === "S15") {
+          const reviewed = JSON.parse(fs.readFileSync(path.join(reviewDirectory, "candidates.json"), "utf8"));
+          const shortlist = JSON.parse(fs.readFileSync(path.join(reviewDirectory, "shortlist.json"), "utf8"));
+          const candidateVerdicts = {}, items = {};
+          for (const [name, record] of Object.entries(reviewed.items)) {
+            const denied = seal.plannerTier === 1 && seal.passId === "1" && deniedAllocations.has(record.allocationId);
+            if (seal.plannerTier === 1 && seal.passId === "1") {
+              reviewedTierOne.add(record.allocationId);
+              if (denied) deniedTierOne.add(record.allocationId);
+            }
+            candidateVerdicts[name] = record.candidates.map(candidate => ({
+              id: candidate.id,
+              contentHash: candidate.reviewEvidence.artifactSha256,
+              passesFloor: !denied,
+              passesTolerance: !denied,
+            }));
+            const ids = shortlist.items[name] || [];
+            items[name] = {pick: ids[0] || null};
+          }
+          write("selections.json", {schemaVersion: 1, batchHash: batch.batchHash, items, candidateVerdicts});
+        }
+        stageEvents.push({stage, sliceKey: seal.sliceKey, journalName, event: "complete", at: performance.now()});
+        return {ok: true};
+      } finally {
+        activeStageNames.delete(journalName);
+      }
+    };
+    const queue = streaming ? createPoolSliceConsumerQueue({
+      maxConcurrent: 8,
+      consume: async ({seal, reviewDirectory}) => {
+        const consumed = await consumePoolSlice({root, episode: plan.episode, seal, plan, reviewDirectory,
+          producerAgent: "w250-closed-loop-fixture", producerRunId: "w250-fixture-run", planContentSha256: sha("w250-plan"), runStage: route});
+        if (!consumed.ok || consumed.empty) return consumed;
+        const mini = JSON.parse(fs.readFileSync(path.join(reviewDirectory, "candidates.json"), "utf8"));
+        const selections = JSON.parse(fs.readFileSync(path.join(reviewDirectory, "selections.json"), "utf8"));
+        const sealedById = new Map(seal.candidates.map(candidate => [candidate.id, candidate]));
+        const passingCandidates = [];
+        for (const [name, record] of Object.entries(mini.items)) for (const verdict of selections.candidateVerdicts[name] || []) {
+          if (verdict.passesFloor !== true || verdict.passesTolerance !== true) continue;
+          const candidate = record.candidates.find(row => row.id === verdict.id), sealed = sealedById.get(verdict.id);
+          const alias = sealed?.allocationAliases.find(row => row.allocationId === record.allocationId);
+          assert.ok(alias, `reviewed candidate ${verdict.id} preserves its allocation alias`);
+          passingCandidates.push({allocationId: record.allocationId, beatId: alias.beatId, candidateId: sealed.id, passing: true,
+            reviewedContentSha256: sealed.contentSha256,
+            reviewDecisionSha256: hashCanonical({sealSha256: seal.sealSha256, batchHash: mini.batchHash, candidateId: sealed.id, artifactSha256: candidate.reviewEvidence.artifactSha256, verdict})});
+        }
+        return {...consumed, passingCandidates};
+      },
+      onResult: ({seal}, consumed) => {
+        const row = streamRows.get(seal.sliceKey);
+        row.reviewStatus = consumed?.ok ? "s13-s15-stream-consumed" : "batch-fallback-consumer-failed";
+        if (consumed?.stateFile) row.consumerStatePath = path.relative(root, consumed.stateFile).replaceAll("\\", "/");
+        if (!consumed?.ok) row.consumerFailureCode = String(consumed?.failureCode || "POOL_SLICE_CONSUMER_FAILED");
+        if (consumerFailedAt !== null && consumed?.ok && performance.now() > consumerFailedAt) successfulAfterFailure += 1;
+        return consumed;
+      },
+    }) : null;
+
+    const started = performance.now();
+    const search = async job => {
+      attemptsByRequest.set(job.requestId, (attemptsByRequest.get(job.requestId) || 0) + 1);
+      searchEvents.push({requestId: job.requestId, allocationIds: [...job.originAllocationIds], passId: String(job.passId), plannerTier: job.plannerTier});
+      if (String(job.passId) === "1") uniqueFirstChoice.add(job.requestId);
+      activeProviderRequests += 1;
+      try {
+        await delay(job.providerId === "pixabay" ? 5 : 6);
+        if (transientFailureIds.has(job.requestId) && !failedRequests.has(job.requestId)) {
+          failedRequests.add(job.requestId);
+          throw Object.assign(new Error("fixture provider timeout"), {code: "ETIMEDOUT", status: 503});
+        }
+        const id = `${job.providerId}:${job.entityId}:${job.passId}:${job.queryHash.slice(0, 8)}`;
+        return {candidates: [{
+          id, provider: job.providerId, providerId: `${job.entityId}:${job.passId}`,
+          title: `Harbor survey route ${job.entityId}`, description: "A field survey route along a harbor edge.",
+          mediaType: job.mediaType, previewUrl: `https://example.test/preview/${id}.jpg`,
+          downloadUrl: `https://example.test/media/${id}.glb`, recordUrl: `https://example.test/records/${id}`,
+          creator: "Poly Haven fixture", rawRights: "CC0", license: "cc0", rightsStatus: "usable", attribution: "Poly Haven fixture",
+          relevanceScore: job.passId === "1" ? 0.9 : 0.7,
+        }]};
+      } finally {
+        activeProviderRequests -= 1;
+      }
+    };
+    const onSliceSealed = streaming ? async seal => {
+      const streamDirectory = poolSliceStreamDirectory(root, plan.episode, seal.inputIdentitySha256);
+      fs.mkdirSync(streamDirectory, {recursive: true});
+      const payload = redactPersistedSecrets(seal, {root});
+      const payloadSha256 = hashCanonical(payload);
+      const artifactFile = path.join(streamDirectory, `${seal.sealSha256}.json`);
+      writeJson(artifactFile, {schemaVersion: 1, kind: "pool-slice-stream-artifact.v1", sourceSealSha256: seal.sealSha256, payloadSha256, payload});
+      const artifactRow = {
+        sliceKey: seal.sliceKey, inputIdentitySha256: seal.inputIdentitySha256, entityId: seal.entityId,
+        sourceSealSha256: seal.sealSha256, payloadSha256,
+        artifactPath: path.relative(root, artifactFile).replaceAll("\\", "/"), artifactSha256: sha(fs.readFileSync(artifactFile)),
+        reviewStatus: "consumer-pending",
+      };
+      streamRows.set(seal.sliceKey, artifactRow);
+      const reviewDirectory = poolStreamReviewDirectory(root, plan.episode, seal.inputIdentitySha256, seal.sliceKey);
+      const consumed = await queue.enqueue({seal, reviewDirectory});
+      return consumed?.ok ? {passingCandidates: consumed.passingCandidates || []} : undefined;
+    } : undefined;
+
+    const harvested = await harvestPoolFirst({
+      ...providerArgs,
+      providersFor: providerArgs.providersFor,
+      queryJobsForSlot,
+      search,
+      onSliceSealed,
+      concurrency: 16,
+      providerConcurrency: {pixabay: 8, wikimedia: 8},
+      minimumPassingCandidates: 2,
+      sliceReviewWaitMs: 5000,
+      timeBudget: {defaultMsPerPlannedJob: 500, runDeadlineMs: 60000, maxDeferAttempts: 1, perProviderMs: {}},
+      s12ReuseIdentitySha256,
+    });
+    if (streaming) await queue.drain();
+    assert.equal(harvested.status, "succeeded", JSON.stringify(harvested.failure || harvested.providerFailures?.slice(0, 3)));
+    assert.equal(harvested.batch.poolBatchComplete, true);
+    assert.equal(poolBatchMatchesPlan(harvested.batch, plan, s12ReuseIdentitySha256), true);
+    const completeS12Batch = structuredClone(harvested.batch);
+    completeS12Batch.batchHash = computeBatchHash(completeS12Batch);
+    assert.ok(uniqueFirstChoice.size >= 60, "all first-choice slots were searched");
+    assert.ok(failedRequests.size >= 1, "fixture exercises transient provider failures");
+    const exhaustedRequestIds = new Set(Object.keys(harvested.checkpoint.failedJobs || {}));
+    assert.ok([...failedRequests].every(requestId => exhaustedRequestIds.has(requestId)), "provider failures remain typed terminal rows in the complete batch");
+    assert.ok([...failedRequests].every(requestId => attemptsByRequest.get(requestId) === 1), "the fixture's configured one-attempt failure stays bounded");
+    const failureRate = failedRequests.size / new Set(searchEvents.map(row => row.requestId)).size;
+    assert.ok(failureRate >= 0.005 && failureRate <= 0.025, `provider failure ratio remains near one percent (${failureRate})`);
+
+    let merged = completeS12Batch, reusedS14 = 0;
+    if (streaming) {
+      const rows = [...streamRows.values()];
+      const failedRows = rows.filter(row => row.reviewStatus === "batch-fallback-consumer-failed");
+      const completedRows = rows.filter(row => row.reviewStatus === "s13-s15-stream-consumed");
+      assert.equal(failedRows.length, 1, "one bad consumer degrades exactly its own slice");
+      assert.ok(completedRows.length >= 50, "independent slice consumers still complete");
+      assert.ok(successfulAfterFailure > 0, "later slices still consume after one slice falls back");
+      assert.ok(reviewsDuringSearch > 0, "S15 review runs while provider search is still active");
+      assert.equal(activeStageNames.size, 0);
+      assert.equal(stageJournalNames.size, stageEvents.filter(event => event.event === "start").length, "no consumer journal identities collide");
+      assert.ok(reviewedTierOne.size >= 55, `reviewed ${reviewedTierOne.size} first-choice allocations`);
+      assert.equal(deniedTierOne.size, 12, "the reviewer denies twelve of sixty first-choice allocations");
+      assert.ok(deniedTierOne.size / reviewedTierOne.size >= 0.18 && deniedTierOne.size / reviewedTierOne.size <= 0.22,
+        "tier-one reviewer denial rate is about twenty percent");
+      for (const row of completedRows) {
+        const reviewDirectory = poolStreamReviewDirectory(root, plan.episode, row.inputIdentitySha256, row.sliceKey);
+        assert.equal(validatePoolSliceReviewOutput(preparePoolSliceReview({root, episode: plan.episode, reviewDirectory})), true,
+          `S15 output for ${row.sliceKey} matches its S13 shortlist`);
+      }
+      const failedEntity = failedRows[0].entityId;
+      const failedAllocation = plan.coverageEntities.find(entity => entity.entityId === failedEntity)?.allocationIds[0];
+      assert.ok(failedAllocation, "failed slice maps to exactly one fixture allocation");
+      const providerFailedAllocations = new Set(plannedJobs.filter(job => failedRequests.has(job.requestId)).flatMap(job => job.originAllocationIds));
+      const expectedWidened = new Set([...deniedAllocations, failedAllocation, ...providerFailedAllocations]);
+      const widened = new Set(searchEvents.filter(row => row.passId === "2").flatMap(row => row.allocationIds));
+      assert.deepEqual([...widened].sort(), [...expectedWidened].sort(), "only reviewer-denied or consumer-failed beats search the next coarse tier");
+      assert.ok(searchEvents.every(row => row.passId === "1" || row.passId === "2"), "no allocation widens beyond one configured coarse tier");
+      const mergedResult = mergePoolSliceS14Annotations({root, episode: plan.episode,
+        inputIdentitySha256: harvested.checkpoint.inputIdentitySha256, batch: completeS12Batch, slices: rows});
+      merged = mergedResult.batch;
+      reusedS14 = mergedResult.reusedCandidates;
+      assert.ok(reusedS14 > 0, "the final complete batch reuses only hash-verified S14 slice annotations");
+    } else {
+      const widened = new Set(searchEvents.filter(row => row.passId === "2").flatMap(row => row.allocationIds));
+      assert.equal(widened.size, 60, "batch mode searches the second pass for every slot because no review ran during S12");
+    }
+
+    const canonical = await finishCanonicalS13ToS15(root, merged);
+    assert.equal(canonical.finalS15.batchHash, canonical.batchHash);
+    assert.equal(canonical.shortlist.items && Object.keys(canonical.shortlist.items).length, 60, "canonical S13 returns one slot row per fixture beat");
+    const elapsedMs = performance.now() - started;
+    return {
+      elapsedMs,
+      searchAttempts: searchEvents.length,
+      uniqueSearches: new Set(searchEvents.map(row => row.requestId)).size,
+      passTwoRequests: searchEvents.filter(row => row.passId === "2").length,
+      consumerSlices: streamRows.size,
+      earlyStoppedJobs: harvested.earlyStoppedJobs,
+      failedConsumerSlices: [...streamRows.values()].filter(row => row.reviewStatus === "batch-fallback-consumer-failed").length,
+      reviewedDuringSearch: reviewsDuringSearch,
+      deniedTierOne: deniedTierOne.size,
+      reusedS14,
+      canonical,
+    };
+  };
+
+  assert.ok(plan.coverageEntities.length >= 20 && plan.items.length >= 60);
+  const streaming = await runPipeline(true);
+  const batch = await runPipeline(false);
+  assert.ok(streaming.earlyStoppedJobs > 0, "accepted tier-one allocations stop later provider work");
+  assert.ok(streaming.passTwoRequests < batch.passTwoRequests, "review-gated streaming avoids batch-path widening work");
+  assert.ok(streaming.failedConsumerSlices === 1 && streaming.reusedS14 > 0);
+  console.log(`W250 closed-loop fixture: ${plan.coverageEntities.length} entities/${plan.items.length} slots; streaming ${streaming.elapsedMs.toFixed(1)}ms (${streaming.uniqueSearches} unique searches, ${streaming.passTwoRequests} pass-two requests, ${streaming.consumerSlices} slices, ${streaming.failedConsumerSlices} slice fallback); batch ${batch.elapsedMs.toFixed(1)}ms (${batch.uniqueSearches} unique searches, ${batch.passTwoRequests} pass-two requests); denied ${streaming.deniedTierOne}/60; reviewed during search ${streaming.reviewedDuringSearch}; reused S14 ${streaming.reusedS14}`);
+});
+
 test("pool checkpoint writes coalesce to the newest snapshot and flush the final state", () => {
   assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 1, sliceReviewWaitMs: 600_000});
   writeJson(path.join(fixtureRoot, "build", "runtime", "pool_streaming.json"), {schemaVersion: 1, s12ToS15StreamingEnabled: true, checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2, sliceReviewWaitMs: 125});
@@ -318,6 +795,25 @@ test("slice consumers enqueue without blocking S12 and execute serially", async 
   releaseBounded();
   await bounded.drain();
   assert.ok(boundedMaximum <= configuredConcurrency, "configured consumer concurrency remains a hard upper bound");
+});
+
+test("stream stage journal identities are distinct per slice and retain the singleton guard", () => {
+  const root = fs.mkdtempSync(path.join(fixtureScratch, "w220-stage-identities-"));
+  fixtureRoots.push(root);
+  const first = poolSliceJournalStageName("pool-s12-slice-index", {route: "media:shortlist:stream", args: ["--pool-slice"], sliceKey: hex("a")});
+  const second = poolSliceJournalStageName("pool-s12-slice-index", {route: "media:shortlist:stream", args: ["--pool-slice"], sliceKey: hex("b")});
+  assert.notEqual(first, second);
+  assert.throws(() => poolSliceJournalStageName("pool-s12-slice-index", {route: "media:shortlist:stream", args: ["--pool-slice"], sliceKey: "bad"}), /sealed slice key/);
+  const one = beginStage(first, {root});
+  const two = beginStage(second, {root});
+  assert.throws(() => beginStage(first, {root}), /already has a fresh active run/);
+  one.complete();
+  two.complete();
+});
+
+test("pool shortlist provenance objects reduce to S14 candidate IDs", () => {
+  assert.deepEqual(poolSliceShortlistCandidateIds([{candidateId: "archive:item-1", poolItemId: hex("a"), mayAccept: false}], "allocation-1"), ["archive:item-1"]);
+  assert.throws(() => poolSliceShortlistCandidateIds([{poolItemId: hex("b")}], "allocation-1"), /malformed candidate identity/);
 });
 
 test("failed slice consumer selects batch fallback and stops later stream stages", async () => {
@@ -798,7 +1294,7 @@ test("per-slot cap keeps a shared candidate in an entity's slices only when that
   const aliasEntities = new Map();
   for (const item of Object.values(result.batch.items)) for (const candidate of item.candidates) {
     if (!aliasEntities.has(candidate.id)) aliasEntities.set(candidate.id, new Set());
-    for (const alias of candidate.allocationAliases) aliasEntities.get(candidate.id).add(alias.coverageEntityId);
+    for (const alias of candidateAllocationAliases(candidate, item)) aliasEntities.get(candidate.id).add(alias.coverageEntityId);
   }
   for (const slice of result.batch.poolSlices || []) for (const ref of slice.items) {
     assert.ok(aliasEntities.get(ref.candidateId)?.has(slice.entityId), `slice ref ${ref.candidateId} has an alias for entity ${slice.entityId}`);

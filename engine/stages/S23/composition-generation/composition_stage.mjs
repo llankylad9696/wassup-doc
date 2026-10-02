@@ -1,6 +1,8 @@
 import { STAGE_STATUS, serializeDeterministic } from "../../../contracts/stage_contract.mjs";
 import { blocked, digest, result } from "../../S08/media-provider-preflight/media_common.mjs";
 import { COMPOSITION_SCHEMA_VERSION, validateCompositionInput } from "./composition_contract.mjs";
+import { runChapterStream } from "./chapter_stream.mjs";
+import { runSliceAndAudit } from "../../S24/slice-and-audit/slice_audit_stage.mjs";
 
 function modeName(value) {
   if (typeof value === "string") return value;
@@ -99,3 +101,17 @@ export function runCompositionGeneration(input = {}) {
 }
 
 export const executeCompositionGeneration = runCompositionGeneration;
+
+/** Execute the S23 chapter producer with S24 chapter audits as soon as each output seals. */
+export async function runCompositionGenerationStream(input = {}, streamOptions = {}) {
+  const composition = runCompositionGeneration(input);
+  if (composition.status !== STAGE_STATUS.SUCCEEDED) return { composition, stream: null, audit: null };
+  const auditInput = { ...input, stageId: "S24", composition };
+  const streamed = await runChapterStream({
+    ...streamOptions,
+    chapters: composition.chapters,
+    planIdentity: composition.renderPlanHash,
+    finalizeAudit: async () => runSliceAndAudit(auditInput),
+  });
+  return { composition, stream: streamed, audit: streamed.final };
+}

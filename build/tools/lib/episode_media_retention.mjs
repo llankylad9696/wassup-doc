@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {readJson as readStreamJson} from "./files.mjs";
 import {FINAL_WATCHTHROUGH_DIRECTORY, FINAL_WATCHTHROUGH_PASS, atomicJson, finalWatchthroughSheetPath, validateFinalWatchthroughBundle, safeProjectFile, sha256File} from "./final_watchthrough.mjs";
 
 const MEDIA_EXTENSIONS = new Set([
@@ -12,7 +13,7 @@ const MEDIA_EXTENSIONS = new Set([
 const rel = value => String(value).replaceAll("\\", "/");
 
 function readJson(root, relative) {
-  try { return JSON.parse(fs.readFileSync(path.join(root, relative), "utf8")); }
+  try { return readStreamJson(path.join(root, relative)); }
   catch { return null; }
 }
 
@@ -322,4 +323,3 @@ export function purgeTransientEpisodeMedia({root = process.cwd(), episode, compl
   atomicJson(root, receiptRelative, receipt);
   return inspectPurgeReceipt({root, episode: ep, completion, receipt, deliveryCompleteSha256});
 }
-

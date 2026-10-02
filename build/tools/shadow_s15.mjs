@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Sequential, provider-free S15 proof runner for an already copied channel state.
 import fs from "node:fs";
+import {readJson} from "./lib/files.mjs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
@@ -74,7 +75,7 @@ for (const required of ["build/production_mode.json", "build/media_plan.json", "
 }
 const candidateFile = path.join(shadowRoot, "assets/history/_review/candidates.json");
 const candidateIdentityFile = path.join(shadowRoot, "assets/history/_review/candidate_identity.json");
-const sourceCandidates = JSON.parse(fs.readFileSync(candidateFile, "utf8"));
+const sourceCandidates = readJson(candidateFile);
 const recordedCandidateIdentity = JSON.parse(fs.readFileSync(candidateIdentityFile, "utf8"));
 const expectedCandidateIdentity = candidateBatchSemanticBinding(sourceCandidates);
 if (Object.keys(expectedCandidateIdentity).length !== Object.keys(recordedCandidateIdentity || {}).length ||
@@ -137,7 +138,7 @@ function prepareReadOnlyArtifactMap() {
   const sourceRootText = String(marker.readOnlyMediaRoot || "").trim();
   if (!sourceRootText) return {mapped: 0, missing: 0};
   const sourceRoot = fs.realpathSync(sourceRootText);
-  const candidateDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
+  const candidateDoc = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
   const candidates = Object.values(candidateDoc.items || {}).flatMap(record => Array.isArray(record?.candidates) ? record.candidates : []);
   const entries = new Map();
   let missing = 0;
@@ -259,7 +260,7 @@ writeTranscript(`shadow review artifacts: exact read-only mappings=${mappedArtif
 
 const receiptFile = path.join(shadowRoot, "assets/history/_review/treatment_ladder_receipt.json");
 const startingReceipt = fs.existsSync(receiptFile) ? JSON.parse(fs.readFileSync(receiptFile, "utf8")) : null;
-const startingCandidates = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
+const startingCandidates = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
 writeTranscript(`starting copied receipt identity ${JSON.stringify({receiptSha256: startingReceipt?.receiptSha256 || null, generatedAt: startingReceipt?.generatedAt || null, batchHash: startingReceipt?.batchHash || null, resultingBatchHash: startingReceipt?.resultingBatchHash || null, currentCandidateBatchHash: startingCandidates.batchHash || null})}`);
 let initialHistoryReview = {ok: false, code: 0, stdout: "W181 runs one shadow-only S15 completion pass", stderr: ""};
 let initialRefusalCounts = {};
@@ -296,7 +297,7 @@ const runReview = marker.orderId === "W181-S16-S18-FINISH" ? {ok: true, code: 0,
 let ledgerReviewReuse = marker.orderId === "W181-S16-S18-FINISH" ? {status: "observed-hash-bound-ledger-reused-for-rate; synthetic-stubs-provider-free", providerCallsDuringAttempt: 0} : null;
 if (marker.orderId !== "W181-S16-S18-FINISH" && !runReview.ok) {
   const selectionDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/selections.json"), "utf8"));
-  const candidateDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
+  const candidateDoc = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
   const exactForeignPreflight = /refusing malformed\/foreign verifier exclusion state \(foreign S15 verifier exclusion batch hash\)/i.test(`${runReview.stdout}\n${runReview.stderr}`);
   let boundVerdictCount = 0;
   for (const [name, verdicts] of Object.entries(selectionDoc.candidateVerdicts || {})) {
@@ -323,7 +324,7 @@ if (marker.orderId === "W181-S16-S18-FINISH") writeTranscript("W181 S15 uses obs
 else writeTranscript("ordinary gap resolver skipped: copied state already contains the supervisor-owned terminal conversion whose independent history:review verification failed; the shadow run now repairs only its shortlist evidence and replays that verifier");
 
 function candidateBatchHash(root) {
-  return JSON.parse(fs.readFileSync(path.join(root, "assets/history/_review/candidates.json"), "utf8")).batchHash;
+  return readJson(path.join(root, "assets/history/_review/candidates.json")).batchHash;
 }
 
 function bootstrapShadowReceipt(candidates, plan) {
@@ -401,7 +402,7 @@ function planItemForOutcome(plan, outcome) {
 
 function prepareShadowOnlyLadder() {
   const reviewRoot = path.join(shadowRoot, "assets/history/_review");
-  const candidates = JSON.parse(fs.readFileSync(path.join(reviewRoot, "candidates.json"), "utf8"));
+  const candidates = readJson(path.join(reviewRoot, "candidates.json"));
   const selections = JSON.parse(fs.readFileSync(path.join(reviewRoot, "selections.json"), "utf8"));
   if (selections.batchHash !== candidates.batchHash) selections.candidateVerdicts = {};
   selections.items = {};
@@ -603,7 +604,7 @@ function prepareShadowOnlyLadder() {
 }
 
 function installShadowOnlyMissEvidence() {
-  const candidates = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
+  const candidates = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
   const shortlist = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/shortlist.json"), "utf8"));
   const missesFile = path.join(shadowRoot, "assets/history/_review/misses.json");
   const misses = JSON.parse(fs.readFileSync(missesFile, "utf8"));
@@ -820,7 +821,7 @@ for (const entry of fs.readdirSync(path.join(shadowRoot, "production/jobs"), {wi
 if (jobRows.length !== 1) throw new Error(`shadow S15 expected exactly one copied ${episode} job; found ${jobRows.length}`);
 const {dir: jobDir, job} = jobRows[0];
 const receiptAfterVerify = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
-const candidateAfterVerify = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
+const candidateAfterVerify = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
 const terminalAttestationFile = path.join(jobDir, "terminal-review-quality-attestation.json");
 const terminalAttestationSha256 = fs.existsSync(terminalAttestationFile)
   ? crypto.createHash("sha256").update(fs.readFileSync(terminalAttestationFile)).digest("hex") : null;
@@ -853,7 +854,7 @@ const mix = receipt.visualMixAssessment || {};
 const queuedOutcomes = (receipt.outcomes || []).filter(row => row.status === "queued-for-review");
 const topicQueuedOutcomes = queuedOutcomes.filter(row => (row.queueType || row.identity?.rungEvidence?.queueType) === "topic-pool");
 const selectionDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/selections.json"), "utf8"));
-const candidateDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
+const candidateDoc = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
 let reviewedTopicPoolPairs = 0;
 let passingTopicPoolPairs = 0;
 for (const [name, record] of Object.entries(candidateDoc.items || {})) {

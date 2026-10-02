@@ -24,6 +24,11 @@ import {changedFingerprintPaths,computeStageInputFingerprint} from "./lib/stage_
 import {sealTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
 import {resolveRecovery, RecoveryState} from "./lib/recovery_resolver.mjs";
 import {creativeCallsUsed, reserveCreativeCall} from "./lib/llm_client.mjs";
+import {acknowledgeAutopilotDrain} from "./lib/autopilot_drain.mjs";
+import {buildResumeAudit} from "./resume_audit.mjs";
+import {activeStageProjection} from "./lib/resume_cursor_projection.mjs";
+import {assertSideLaneEvidenceDisjoint, clearSupervisorSideLaneLease, finishSideLaneLease, inspectSupervisorSideLane, readSupervisorSideLaneConfig, sideLaneCanRunBeside, sideLaneMainPeers} from "./lib/supervisor_side_lane.mjs";
+import {finishSupervisorSideLaneLease, heartbeatSupervisorSideLaneLeaseFromEnv, readSupervisorSideLaneLease, reserveSupervisorSideLaneLease, updateSupervisorSideLaneLease} from "./lib/supervisor_side_lane_lease.mjs";
 
 const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
@@ -1495,6 +1500,110 @@ function writeCurrentDeliveryFixture(r,episode){
 const addAt=(r,id="proof-job",episode="EP777")=>{writeAt(r,`production/inbox/${id}/n.mp3`,`audio-${id}`);writeAt(r,`production/inbox/${id}/s.md`,"x".repeat(600));writeAt(r,`production/inbox/${id}/job.json`,{jobId:id,episode,inputs:{audio:"n.mp3",script:"s.md"}});};
 const stage=id=>({id,unattended:{safe:true},stageRunnerName:id,name:id});
 const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"production/jobs",id,"job.json"),"utf8"));
+const supervisorSideMap=()=>({stages:[
+  {id:"S09",name:"media plan",stageRunnerName:"S09",requires:[],evidence:["build/S09.json"]},
+  {id:"S10",name:"owned library",stageRunnerName:"S10",requires:["S09"],evidence:["build/S10.json"],unattended:{safe:true}},
+  {id:"S11",name:"library review",stageRunnerName:"S11",requires:["S10"],evidence:["build/S11.json"],unattended:{safe:true}},
+  {id:"S12",name:"candidates",stageRunnerName:"S12",requires:["S09"],evidence:["build/S12.json"],persistentSupervisor:{workflow:[{id:"source",kind:"remote-producer",packageScript:"history:candidates",args:[]}] }},
+  {id:"S13",name:"shortlist",stageRunnerName:"S13",requires:["S12"],evidence:["build/S13.json"],unattended:{safe:true}},
+],phases:[{id:"P5",name:"sourcing",steps:["S09","S10","S11","S12","S13"]}]});
+const prepareSupervisorSideFixture=(r,id="side-lane-job")=>{
+  const episode="EP742",inbox=path.join(r,"production/inbox",id),jobDir=path.join(r,"production/jobs",id);
+  addAt(r,id,episode);fs.mkdirSync(path.dirname(jobDir),{recursive:true});fs.renameSync(inbox,jobDir);
+  const job=JSON.parse(fs.readFileSync(path.join(jobDir,"job.json"),"utf8"));job.state={status:"claimed",startupComplete:true};fs.writeFileSync(path.join(jobDir,"job.json"),JSON.stringify(job));
+  fs.copyFileSync(path.join(process.cwd(),"build/config/duration_budgets.json"),path.join(r,"build/config/duration_budgets.json"));
+  writeAt(r,"build/config/supervisor_side_lane.json",{schemaVersion:1,enabled:true,stages:["S12"]});
+  const map=supervisorSideMap();writeAt(r,"production/EXECUTION_MAP.json",map);writeAt(r,"build/S09.json",{valid:true});
+  beginStage("S09",{root:r,episode}).complete({evidence:["build/S09.json"]});
+  return {episode,jobDir,map};
+};
+{
+  const map=supervisorSideMap();
+  assert.deepEqual(sideLaneMainPeers(map,"S12"),["S10","S11"],"S12 side slot can overlap the independent main S10/S11 chain");
+  assert.equal(assertSideLaneEvidenceDisjoint(map,["S12"]),true,"separate stage evidence paths pass startup overlap assertion");
+  const overlap=structuredClone(map);overlap.stages.find(row=>row.id==="S10").evidence=["build/S12.json"];
+  assert.throws(()=>assertSideLaneEvidenceDisjoint(overlap,["S12"]),/evidence overlap/,"a side/main evidence-path overlap fails startup closed");
+  const r=proofRoot();
+  try{
+    const {episode,jobDir}=prepareSupervisorSideFixture(r),rowRecovery={stages:[{id:"S09",state:RecoveryState.COMPLETED_VALID},{id:"S12",state:RecoveryState.NOT_STARTED}]};
+    const eligibility=sideLaneCanRunBeside({root:r,episode,map,recovery:rowRecovery,mainStageId:"S10",sideStageId:"S12"});
+    assert.equal(eligibility.eligible,true,"valid plan dependency permits S12 alongside S10");
+    assert.equal(sideLaneCanRunBeside({root:r,episode,map,recovery:{stages:[{id:"S09",state:RecoveryState.NOT_STARTED},{id:"S12",state:RecoveryState.NOT_STARTED}]},mainStageId:"S10",sideStageId:"S12"}).eligible,false,"S12 cannot start before its declared dependencies are valid");
+    assert.deepEqual(readSupervisorSideLaneConfig(r),{schemaVersion:1,enabled:true,stages:["S12"]},"fixture alone enables the side slot");
+    const alive=new Set(),events=[],sidePid=98271,mainSteps=[];
+    const resolveBoundary=({episode,map})=>{const recovery=resolveRecovery({root:r,episode,map,journal:readStageJournal(r),gateState:{ok:true}}),row=recovery.firstRequired;return row?{...map.stages.find(item=>item.id===row.id),...row}:null;};
+    const supervisor=new AutopilotSupervisor({root:r,isProcessAlive:pid=>Number(pid)===process.pid||alive.has(Number(pid)),spawnSideStage:(_exe,args,options)=>{assert.equal(options.shell,false,"side worker uses a shell-free child");assert(args.includes("S12")&&args.includes("S10"),"side worker binds its stage and main boundary");events.push("side:start");alive.add(sidePid);return {pid:sidePid,on(){},unref(){}};},executor:{resolve:resolveBoundary,refreshCursor:()=>({ok:true}),runRecoveryStep:({episode,stage:current})=>{events.push(`main:${current.id}`);mainSteps.push(current.id);writeAt(r,current.evidence[0],{stage:current.id});beginStage(current.stageRunnerName,{root:r,episode}).complete({evidence:current.evidence});return {ok:true};}},reasoningAdapter:{}});
+    const first=supervisor.run();
+    assert.equal(first.status,"waiting-side-stage","main P5 waits when its ordered boundary reaches active side S12");
+    assert.deepEqual(mainSteps,["S10","S11"],"main sequence runs S10 and S11 while S12 occupies the side slot");
+    assert.deepEqual(events,["side:start","main:S10","main:S11"],"side child starts before and remains concurrent with both main boundaries");
+    const currentLease=readSupervisorSideLaneLease(jobDir,"S12");assert.equal(currentLease.lease.ownerPid,sidePid,"side slot records its own child lease owner");
+    writeAt(r,"build/S12.json",{candidates:"current"});beginStage("S12",{root:r,episode}).complete({evidence:["build/S12.json"]});
+    finishSideLaneLease({file:currentLease.file,runId:currentLease.lease.runId,stage:"S12",ownerPid:sidePid,status:"completed"});alive.delete(sidePid);
+    const adopted=supervisor.run({stopBefore:"S13"});
+    assert.equal(adopted.status,"stopped","main adopts the completed side result and reaches S13 without rerunning S12");
+    assert.equal(adopted.stage,"S13");assert.equal(events.filter(event=>event==="side:start").length,1,"completed side evidence is not dispatched twice");
+    clearSupervisorSideLaneLease({file:currentLease.file,lease:{runId:currentLease.lease.runId,stage:"S12"}});
+  } finally {fs.rmSync(r,{recursive:true,force:true});}
+}
+{
+  const r=proofRoot();
+  try{
+    const {jobDir}=prepareSupervisorSideFixture(r,"side-heartbeat-job"),lease=reserveSupervisorSideLaneLease({jobDir,job:jobAt(r,"side-heartbeat-job"),stage:"S12",supervisorPid:process.pid});
+    updateSupervisorSideLaneLease({file:lease.file,runId:lease.lease.runId,stage:"S12",patch:{ownerPid:process.pid,status:"running"}});
+    const env={AUTOPILOT_SIDE_LANE_LEASE:path.relative(r,lease.file).replaceAll("\\","/"),AUTOPILOT_SIDE_LANE_RUN_ID:lease.lease.runId,AUTOPILOT_SIDE_LANE_STAGE:"S12",AUTOPILOT_SIDE_LANE_OWNER_PID:String(process.pid)};
+    assert.equal(heartbeatSupervisorSideLaneLeaseFromEnv(r,env,{stageRunnerPid:77704,journalStage:"history-candidates",stageRunId:"stage-run"}),true,"stage runner publishes its PID into the side lease immediately");
+    let current=readSupervisorSideLaneLease(jobDir,"S12");
+    assert.equal(current.lease.activeStageRunnerPid,77704);assert.equal(current.lease.activeJournalStage,"history-candidates");assert.equal(current.lease.activeStageRunId,"stage-run");
+    heartbeatSupervisorSideLaneLeaseFromEnv(r,env,{clearStageRunner:true});current=readSupervisorSideLaneLease(jobDir,"S12");
+    assert.equal(current.lease.activeStageRunnerPid,null,"stage runner exit clears its live PID from the side lease");
+  } finally {fs.rmSync(r,{recursive:true,force:true});}
+}
+{
+  const r=proofRoot();
+  try{
+    const {episode,jobDir,map}=prepareSupervisorSideFixture(r,"side-crash-job"),lease=reserveSupervisorSideLaneLease({jobDir,job:jobAt(r,"side-crash-job"),stage:"S12",supervisorPid:77701});
+    updateSupervisorSideLaneLease({file:lease.file,runId:lease.lease.runId,stage:"S12",patch:{ownerPid:77702,status:"running"}});
+    writeAt(r,"build/stage_journal.json",{schemaVersion:1,episode,active:{main:{runId:"main",stage:"S10",status:"running",episode,pid:process.pid},side:{runId:"side",stage:"S12",status:"running",episode,pid:77703}},history:[]});
+    const before=readAt(r,"build/stage_journal.json").active.main;
+    const recovered=inspectSupervisorSideLane({jobDir,episode,stage:"S12",map,journal:readStageJournal(r),isProcessAlive:pid=>Number(pid)===process.pid});
+    assert.equal(recovered.status,"stale","dead side owner is released to existing stage-runner recovery");
+    assert.equal(fs.existsSync(lease.file),false,"stale side lease is removed for bounded recovery");
+    assert.deepEqual(readAt(r,"build/stage_journal.json").active.main,before,"side crash recovery leaves the active main stage untouched");
+  } finally {fs.rmSync(r,{recursive:true,force:true});}
+}
+{
+  const r=proofRoot();
+  try{
+    const {episode,map}=prepareSupervisorSideFixture(r,"side-drain-job"),alive=new Set(),sidePid=98272,stopped=[];
+    const resolveBoundary=({episode,map})=>{const recovery=resolveRecovery({root:r,episode,map,journal:readStageJournal(r),gateState:{ok:true}}),row=recovery.firstRequired;return row?{...map.stages.find(item=>item.id===row.id),...row}:null;};
+    const supervisor=new AutopilotSupervisor({root:r,isProcessAlive:pid=>Number(pid)===process.pid||alive.has(Number(pid)),spawnSideStage:()=>{alive.add(sidePid);return {pid:sidePid,on(){},unref(){}};},stopSideStageTree:pid=>{stopped.push(pid);alive.delete(Number(pid));return true;},executor:{resolve:resolveBoundary,refreshCursor:()=>({ok:true}),runRecoveryStep:({episode,stage:current})=>{if(current.id==="S11")writeAt(r,"build/runtime/autopilot_drain_request.json",{schemaVersion:1,requestId:"side-drain",supervisorPid:process.pid});writeAt(r,current.evidence[0],{stage:current.id});beginStage(current.stageRunnerName,{root:r,episode}).complete({evidence:current.evidence});return {ok:true};}},reasoningAdapter:{}});
+    const drained=supervisor.run();
+    assert.equal(drained.status,"drain-requested","drain stops scheduling at the next main package boundary");
+    assert.deepEqual(stopped,[sidePid],"drain stops the concurrent side child after the main child reaches its package boundary");
+    assert.equal(readStageJournal(r).history.some(row=>row.stage==="S11"&&row.event==="completed"),true,"the main child records its boundary before drain acknowledgement");
+    assert.equal(acknowledgeAutopilotDrain(r,process.pid)?.status,"drained","drain acknowledgement waits until both child owners are gone");
+  } finally {fs.rmSync(r,{recursive:true,force:true});}
+}
+{
+  const r=proofRoot();
+  try{
+    const {episode,jobDir,map}=prepareSupervisorSideFixture(r,"dual-active-job");
+    fs.copyFileSync(path.join(process.cwd(),"build/config/staleness_reconciliation.json"),path.join(r,"build/config/staleness_reconciliation.json"));
+    const main=beginStage("S10",{root:r,episode});
+    const side=reserveSupervisorSideLaneLease({jobDir,job:jobAt(r,"dual-active-job"),stage:"S12",supervisorPid:process.pid});
+    updateSupervisorSideLaneLease({file:side.file,runId:side.lease.runId,stage:"S12",patch:{ownerPid:process.pid,status:"running"}});
+    const audit=buildResumeAudit({root:r,episode});
+    assert.equal(audit.stages.find(row=>row.stage==="S10").state,"RUNNING","resume audit keeps the ordered main owner visible");
+    assert.equal(audit.stages.find(row=>row.stage==="S12").state,"RUNNING","resume audit keeps the independent side owner visible");
+    assert.deepEqual(audit.activeStages.map(row=>row.id),["S10","S12"],"resume audit summarizes both active stages");
+    assert.equal(audit.stages.find(row=>row.stage==="S12").decision,"WAIT_OWNER","resume audit waits on the active side lease");
+    const projection=activeStageProjection(map,resolveRecovery({root:r,episode,map,journal:readStageJournal(r),gateState:{ok:true}}),{root:r,episode});
+    assert.deepEqual(projection.map(row=>row.id),["S10","S12"],"episode cursor projection reports both active stages");
+    assert.equal(projection.find(row=>row.id==="S12").slot,"side","cursor labels the concurrent side slot");
+    main.interrupt("fixture cleanup");
+  } finally {fs.rmSync(r,{recursive:true,force:true});}
+}
 {
   const r = proofRoot();
   const mediaAuthorityStatement = "The user authorizes this fixture's S15 transmission scope.";

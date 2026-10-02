@@ -2,9 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {redactPersistedSecrets} from "./secret_redaction.mjs";
+import {readJsonStreamSync, writeJsonStreamSync} from "./streaming_json.mjs";
 
 // BOM-tolerant: agent-authored JSON written through PowerShell starts with U+FEFF.
-export const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, ""));
+export const readJson = file => readJsonStreamSync(file);
 
 // CLI values are absent when the option is missing, has no following token, or is followed by
 // another option. This keeps `--input --out ...` from turning `--out` into an input filename.
@@ -45,8 +46,10 @@ export function writeJson(file, value) {
   // just-written tmp file right as the next call tries to reuse the same name); a random suffix
   // per call means no two writes ever contend for the same path, regardless of timing.
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(redactPersistedSecrets(value), null, 2)}\n`);
-  renameWithRetry(tmp, file, {removeSourceOnFailure: true});
+  try {
+    writeJsonStreamSync(tmp, redactPersistedSecrets(value), {pretty: true});
+    renameWithRetry(tmp, file, {removeSourceOnFailure: true});
+  } catch (error) { fs.rmSync(tmp, {force: true}); throw error; }
 }
 
 export function safeName(value) {

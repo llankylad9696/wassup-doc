@@ -1,0 +1,933 @@
+diff --git a/PRODUCTION_EXECUTION_BLUEPRINT.md b/PRODUCTION_EXECUTION_BLUEPRINT.md
+index 7ee12e8..aedd16e 100644
+--- a/PRODUCTION_EXECUTION_BLUEPRINT.md
++++ b/PRODUCTION_EXECUTION_BLUEPRINT.md
+@@ -36,7 +36,7 @@ Normal production runs from a channel checkout through npm.cmd run autopilot --
+ | S09 media plan | S08; transcript timing, script beats, channel profile, source policy | media:plan; configured creative-intent author followed by deterministic bind/validation | build/media_plan.json | Revise the plan through its producer; keep exact coverage and plan lineage. |
+ | S10 owned library | S09; frozen plan and configured durable library roots | media:library; deterministic inventory | assets/history/_review/library_inventory.json | Reuse current byte/hash identity; never treat episode downloads as owned library. |
+ | S11 owned-library review | S10; current inventory and frozen plan | media:library-review; independent review verifier | assets/history/_review/library_review_attestation.json | A local miss requires current review evidence for compatible files. |
+-| S12 candidates | S11 and fresh S08 preflight; plan search passes | history:candidates; configured provider batch | assets/history/_review/candidates.json | Reuse completed identical work and resumable acquisition checkpoints; incomplete batches are not usable candidates. A stale preflight race re-runs S08 once per fingerprint, then opens a fresh S12 workflow generation. |
++| S12 candidates | S09 plan, fresh S08 preflight, and plan search passes; independent of S10/S11 | history:candidates; configured provider batch | assets/history/_review/candidates.json | The optional supervisor side slot can run S12 alongside S10/S11 when `build/config/supervisor_side_lane.json` enables it; the shipped default is disabled. Reuse completed identical work and resumable acquisition checkpoints; incomplete batches are not usable candidates. A stale preflight race re-runs S08 once per fingerprint, then opens a fresh S12 workflow generation. |
+ | S13 media shortlist | S12; current candidates and allocations | media:shortlist; deterministic ranking/shortlist producer | assets/history/_review/shortlist.json | Recompute only the affected identity/frontier. |
+ | S14 review artifacts | S13; exact final candidate set | history:strips; provider preflight refresh and media materialization | assets/history/_review/strips | Materialize only changed or missing review artifacts. |
+ | S15 media review | S14; current visual/audio previews and evidence intent | history:review; independent review draft, deterministic gap resolution, role-aware treatment ladder, verification | assets/history/_review/selections.json; assets/history/_review/review_attestation.json; assets/history/_review/treatment_ladder_receipt.json | Global bounded widening, then per-beat configured role floor and treatment ladder. Evidence stays at semantic eight and weighted seventy-five; narrative B-roll may pass at semantic four and weighted fifty-two with every mustAvoid exclusion intact; designed beats route to the treatment registry without footage review. Generated stills are the final illustrative rung for narrative residuals only, never evidence or action proof. The sealed receipt binds episode, candidate batch, gap file, plan, and every allocation outcome. A completed provider-coverage repair is terminal exhaustion even when the widening-cycle counter remains below its separate limit. Pre-dispatch capacity, budget, route, or credential refusals remain deferred infrastructure work. |
+diff --git a/build/tools/autopilot.mjs b/build/tools/autopilot.mjs
+index 821c704..9d4388b 100644
+--- a/build/tools/autopilot.mjs
++++ b/build/tools/autopilot.mjs
+@@ -1,4 +1,5 @@
+ #!/usr/bin/env node
++import {assertSideLaneEvidenceDisjoint, readSupervisorSideLaneConfig} from "./lib/supervisor_side_lane.mjs";
+ import { spawn, spawnSync } from "node:child_process";
+ import fs from "node:fs";
+ import path from "node:path";
+@@ -21,6 +22,7 @@ import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
+ import {runStaleStateSweep} from "./lib/stale_state.mjs";
+ import {acknowledgeAutopilotDrain, registerAutopilotWatcher, removeAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
+ import {buildResumeAudit, formatResumeAudit} from "./resume_audit.mjs";
++import {prepareOmniRouteRequest} from "./lib/omniroute_lifecycle.mjs";
+ const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
+ const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
+ export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
+@@ -282,7 +284,7 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxPhases=Number.
+       lastProgressStage = partialPhaseSteps.at(-1) || lastProgressStage;
+       return output("failed", after || before, result.reason||result.status, result, {repairBrief:brief(result.status, before, result)});
+     }
+-    if (["deferred-rate-limit","deferred-transmission-authorization","waiting-active-lease","leased"].includes(result.status)) {
++    if (["deferred-rate-limit","deferred-transmission-authorization","waiting-active-lease","waiting-side-stage","leased"].includes(result.status)) {
+       progressed.push(...partialPhaseSteps);
+       lastProgressStage = partialPhaseSteps.at(-1) || lastProgressStage;
+       return output(result.status, after || before, result.reason||result.status, result);
+@@ -371,6 +373,53 @@ export function runWatcherPass({supervisor, run = runAutopilotWithPreflight, rep
+   }
+   return result;
+ }
++export async function ensureOmniRouteForVideoRun({root = process.cwd(), ensure = prepareOmniRouteRequest} = {}) {
++  return ensure({root, base: "http://localhost:20128/v1"});
++}
++function readJsonFile(file) {
++  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
++}
++export function nextStageUsesOmniRoute({root = process.cwd(), supervisor} = {}) {
++  const snapshot = supervisor?.inspectBoundary?.();
++  const stageId = snapshot?.boundary?.id || snapshot?.stage?.id;
++  const map = snapshot?.map || readJsonFile(path.join(root, "production", "EXECUTION_MAP.json"));
++  const stage = map?.stages?.find(row => row?.id === stageId);
++  if (!stage) return false;
++  const llmRouting = readJsonFile(path.join(root, "build", "config", "llm_routing.json"));
++  const reviewRouting = readJsonFile(path.join(root, "build", "config", "review_gateway_policy.json"));
++  const routeIsOmni = route => {
++    if (!route || typeof route !== "object") return false;
++    const directRoute = [route.provider, route.gateway, route.adapter, route.route].some(value => String(value || "").toLowerCase().includes("omniroute"));
++    if (directRoute && reviewRouting?.gateways?.omniroute) return true;
++    const taskName = route.creativeAuthorTask || route.llmTask || route.taskRoute;
++    const configuredTask = taskName && llmRouting?.tasks?.[taskName];
++    if (configuredTask && [configuredTask.provider, configuredTask.adapter, configuredTask.route].some(value => String(value || "").toLowerCase().includes("omniroute"))) return true;
++    return false;
++  };
++  const inspect = value => {
++    if (!value || typeof value !== "object") return false;
++    if (Array.isArray(value)) return value.some(inspect);
++    if (routeIsOmni(value)) return true;
++    return Object.values(value).some(inspect);
++  };
++  if (inspect(stage)) return true;
++  return false;
++}
++export async function runOmniRouteReadyWatcherPass({root = process.cwd(), supervisor, ensure = prepareOmniRouteRequest, run = runWatcherPass} = {}) {
++  let warning = null;
++  try {
++    const health = await ensureOmniRouteForVideoRun({root, ensure});
++    if (health?.ok === false) throw new Error(health.reason || "OmniRoute health check failed");
++  } catch (error) {
++    if (nextStageUsesOmniRoute({root, supervisor})) {
++      return {status: "blocked-omniroute-health", nextStage: supervisor?.inspectBoundary?.()?.boundary?.id || null,
++        reason: "next stage requires a configured OmniRoute route", error: String(error?.message || error)};
++    }
++    warning = `OmniRoute health/start check failed; proceeding because the next stage has no configured OmniRoute route: ${String(error?.message || error)}`;
++  }
++  const result = await run({supervisor});
++  return warning ? {...result, warning} : result;
++}
+ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>flagValue(args,name,null);
+   if(args.includes("--stop")){
+@@ -380,6 +429,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
+     catch(error){console.error(`autopilot stop refused: ${error.message}`);process.exitCode=1;}
+   } else {
+   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
++  const sideLaneConfig=readSupervisorSideLaneConfig(root),mapFile=path.join(root,"production","EXECUTION_MAP.json");
++  if(fs.existsSync(mapFile))assertSideLaneEvidenceDisjoint(JSON.parse(fs.readFileSync(mapFile,"utf8")),sideLaneConfig.stages);
+   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
+   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxPhases:value("--max-phases")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
+   else {
+@@ -397,15 +448,15 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
+   };
+   // An unexpected exception in one pass must never kill the unattended watcher; it is logged and retried slowly.
+   let initialResult;
+-  if(watch){drainPollTimer=setInterval(finishIfDrained,250);if(finishIfDrained())process.exit(0);try{const sweep=runStaleStateSweep({root,deep:true,phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}}
++  if(watch){drainPollTimer=setInterval(finishIfDrained,250);if(finishIfDrained())process.exit(0);try{let omniWarning=null;try{await ensureOmniRouteForVideoRun({root});}catch(error){omniWarning=`OmniRoute health/start check failed during watcher startup; per-pass route scope will decide whether to hold: ${String(error?.message||error)}`;}const sweep=runStaleStateSweep({root,deep:true,phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep,...(omniWarning?{warning:omniWarning}:{})};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}}
+   if(watch)recordWatcherResumeAudit(root);
+-  if(!initialResult) do { try{initialResult=watch&&!dryRun?runWatcherPass({supervisor}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
++  if(!initialResult) do { try{initialResult=watch&&!dryRun?await runOmniRouteReadyWatcherPass({root,supervisor}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+   if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)) {
+     const schedule=(delay=15000)=>{
+       if(scheduleTimer)clearTimeout(scheduleTimer);
+-      scheduleTimer=setTimeout(()=>{
++      scheduleTimer=setTimeout(async()=>{
+         let result;
+-        try {maybeRunDailyMaintenance(root);result=runWatcherPass({supervisor});console.log(JSON.stringify(result));}
++        try {maybeRunDailyMaintenance(root);result=await runOmniRouteReadyWatcherPass({root,supervisor});console.log(JSON.stringify(result));}
+         catch(error){console.error(error?.stack||error?.message||String(error));result={status:"watch-error",error:String(error?.message||error)};}
+         if(finishIfDrained())return;
+         if(WATCH_STOP_STATUSES.includes(result?.status)){stopAdoptionWakeup?.();return;}
+diff --git a/build/tools/channel_init.mjs b/build/tools/channel_init.mjs
+index 7196691..62a6900 100644
+--- a/build/tools/channel_init.mjs
++++ b/build/tools/channel_init.mjs
+@@ -188,7 +188,7 @@ export function clearCopiedState(root) {
+   writeJsonAtomic(path.join(root, "build", "stage_journal.json"), { schemaVersion: 1, project: path.basename(root), episode: null, updatedAt: new Date().toISOString(), lastCompleted: null, active: {}, terminalIndex: {}, history: [] });
+   writeText(path.join(root, "build", "STAGE_STATUS.md"), `# STAGE STATUS — ${path.basename(root)}\n\nUpdated: ${new Date().toISOString()}\n\n## Last completed\n- none\n\n## Active or interrupted work\n- none\n\n## Next\n- declare a new episode through the persistent supervisor\n`);
+   writeText(path.join(root, "PIPELINE_STATE.md"), `# PIPELINE_STATE — ${path.basename(root)}\n\nLast updated: ${new Date().toISOString()}\n\n## Episode in flight\n- idle — awaiting the first channel episode\n\nNo prior episode state is carried by this bootstrap.\n`);
+-  writeJsonAtomic(path.join(root, "build", "episode_cursor.json"), { schemaVersion: 2, generatedAt: new Date().toISOString(), episode: null, stage: { id: null, name: null, status: "IDLE", exactCommand: null, nextStageId: null }, recovery: { lastValidCompleted: null, firstRequired: null, episodeEvidenceValid: false, engineGateReady: null }, itemCursor: { completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: [] }, acquisitionBudget: { planIsGapFree: false, autonomousRecovery: {} }, contextFiles: { startup: [], requiredNow: [] }, nextAction: "awaiting first episode intake" });
++  writeJsonAtomic(path.join(root, "build", "episode_cursor.json"), { schemaVersion: 2, generatedAt: new Date().toISOString(), episode: null, stage: { id: null, name: null, status: "IDLE", exactCommand: null, nextStageId: null }, recovery: { lastValidCompleted: null, firstRequired: null, episodeEvidenceValid: false, engineGateReady: null }, activeStages: [], itemCursor: { completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: [] }, acquisitionBudget: { planIsGapFree: false, autonomousRecovery: {} }, contextFiles: { startup: [], requiredNow: [] }, nextAction: "awaiting first episode intake" });
+ }
+ 
+ function main() {
+diff --git a/build/tools/refresh_episode_cursor.mjs b/build/tools/refresh_episode_cursor.mjs
+index a2309cf..56af687 100644
+--- a/build/tools/refresh_episode_cursor.mjs
++++ b/build/tools/refresh_episode_cursor.mjs
+@@ -7,6 +7,7 @@ import { resolve } from "node:path";
+ import { episodeFrom, readStageJournal } from "./lib/stage_journal.mjs";
+ import { inspectGateIntegrity } from "./lib/gate_integrity.mjs";
+ import { commandFor, phasePosition, resolveRecovery } from "./lib/recovery_resolver.mjs";
++import {activeStageProjection} from "./lib/resume_cursor_projection.mjs";
+ 
+ if (process.argv.includes("--resume")) {
+   await import("./resume_episode.mjs");
+@@ -22,6 +23,7 @@ if (!episode) {
+     stage: {id: null, name: null, status: "IDLE", exactCommand: null, nextStageId: null},
+     phase: null,
+     recovery: {lastValidCompleted: null, firstRequired: null, episodeEvidenceValid: false, engineGateReady: null},
++    activeStages: [],
+     itemCursor: {completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: []},
+     acquisitionBudget: {planIsGapFree: false, autonomousRecovery: {}},
+     contextFiles: {startup: [], requiredNow: []},
+@@ -63,6 +65,7 @@ const doc = {
+   phase: recovery.phase || null,
+   phaseStep: recovery.phaseStep || null,
+   recovery: { lastValidCompleted: prior ? { id: prior.id, name: prior.name, reason: prior.reason } : null, firstRequired: current ? { id: current.id, name: current.name, state: current.state, reason: current.reason } : null, episodeEvidenceValid: recovery.episodeEvidenceValid, engineGateReady: recovery.engineGateReady, gateState: cursorGateState(gateState) },
++  activeStages: activeStageProjection(map, recovery, {root, episode}),
+   itemCursor: { completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: [] },
+   acquisitionBudget: { planIsGapFree: recovery.stages?.find(row => row.id === "S18")?.state === "COMPLETED_VALID", autonomousRecovery: map.recovery || {} },
+   contextFiles: { startup: map.resumeReadOrder || [], requiredNow: stage?.evidence || [] },
+diff --git a/build/tools/resume_audit.mjs b/build/tools/resume_audit.mjs
+index e6dc2d2..31f71ae 100644
+--- a/build/tools/resume_audit.mjs
++++ b/build/tools/resume_audit.mjs
+@@ -14,6 +14,7 @@ import {loadEnv, credential} from "./lib/env.mjs";
+ import {sanitizeSerialized} from "./lib/provider_rate_limits.mjs";
+ import {loadFailurePolicy, resolveFailureClassification} from "./lib/failure_policy.mjs";
+ import {redactSecretText, redactPersistedSecrets} from "./lib/secret_redaction.mjs";
++import {activeStageProjection} from "./lib/resume_cursor_projection.mjs";
+ 
+ const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8").replace(/^\uFEFF/, ""));
+ const safeReason = value => sanitizeSerialized(String(value || ""));
+@@ -24,7 +25,7 @@ export function buildResumeAudit({root = process.cwd(), episode, now = new Date(
+   const cursor = fs.existsSync(cursorFile) ? read(root, "build/episode_cursor.json") : null;
+   const authority = resolveEpisodeAuthority(root, {explicit: episode, cursor, source: "resume"});
+   episode = authority.episode;
+-  if (!episode) return {schemaVersion: 1, status: "idle", episode: null, checkedAt: now.toISOString(), stages: [], gates: [], humanStops: 0, exitCode: 0};
++  if (!episode) return {schemaVersion: 1, status: "idle", episode: null, checkedAt: now.toISOString(), activeStages: [], stages: [], gates: [], humanStops: 0, exitCode: 0};
+   const map = read(root, "production/EXECUTION_MAP.json"), journal = readStageJournal(root);
+   const config = loadStalenessReconciliation(root);
+   if (!config || config.invalid) throw new Error("staleness reconciliation policy is missing or malformed");
+@@ -130,9 +131,14 @@ export function buildResumeAudit({root = process.cwd(), episode, now = new Date(
+       return result(false, "build/config/generated_image_profile.json: enabled approved automatic route with Agent.Space credential or active Codex subscription", {reasonCode: error.code || "image-route-invalid", conditional: true});
+     }
+   });
++  const activeStages = activeStageProjection(map, recovery, {root, episode});
++  for (const active of activeStages) if (active.slot === "side") {
++    const row = stages.find(stage => stage.stage === active.id);
++    if (row) Object.assign(row, {state: "RUNNING", decision: "WAIT_OWNER", humanInput: false, detail: active.reason});
++  }
+   const humanStops = stages.filter(row => row.humanInput).length + gates.filter(row => row.humanInput).length;
+   const unknownGates = gates.filter(row => row.status === "UNKNOWN").length;
+-  const report = {schemaVersion: 1, status: humanStops ? "stops-visible" : unknownGates ? "verification-pending" : "auto-resumable", episode, jobId: authority.jobId, checkedAt: now.toISOString(), firstRequired: recovery.firstRequired?.id || null, stages, gates, timeBoundInputs: config.timeBoundInputs || [], humanStops, unknownGates, exitCode: humanStops ? 1 : 0};
++  const report = {schemaVersion: 1, status: humanStops ? "stops-visible" : unknownGates ? "verification-pending" : "auto-resumable", episode, jobId: authority.jobId, checkedAt: now.toISOString(), firstRequired: recovery.firstRequired?.id || null, activeStages, stages, gates, timeBoundInputs: config.timeBoundInputs || [], humanStops, unknownGates, exitCode: humanStops ? 1 : 0};
+   return redactPersistedSecrets(report, {root, env: env || process.env});
+ }
+ 
+diff --git a/build/tools/test_autopilot_supervisor.mjs b/build/tools/test_autopilot_supervisor.mjs
+index 07fcd7b..7da1f70 100644
+--- a/build/tools/test_autopilot_supervisor.mjs
++++ b/build/tools/test_autopilot_supervisor.mjs
+@@ -24,6 +24,11 @@ import {changedFingerprintPaths,computeStageInputFingerprint} from "./lib/stage_
+ import {sealTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
+ import {resolveRecovery, RecoveryState} from "./lib/recovery_resolver.mjs";
+ import {creativeCallsUsed, reserveCreativeCall} from "./lib/llm_client.mjs";
++import {acknowledgeAutopilotDrain} from "./lib/autopilot_drain.mjs";
++import {buildResumeAudit} from "./resume_audit.mjs";
++import {activeStageProjection} from "./lib/resume_cursor_projection.mjs";
++import {assertSideLaneEvidenceDisjoint, clearSupervisorSideLaneLease, finishSideLaneLease, inspectSupervisorSideLane, readSupervisorSideLaneConfig, sideLaneCanRunBeside, sideLaneMainPeers} from "./lib/supervisor_side_lane.mjs";
++import {finishSupervisorSideLaneLease, heartbeatSupervisorSideLaneLeaseFromEnv, readSupervisorSideLaneLease, reserveSupervisorSideLaneLease, updateSupervisorSideLaneLease} from "./lib/supervisor_side_lane_lease.mjs";
+ 
+ const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
+ const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
+@@ -1495,6 +1500,110 @@ function writeCurrentDeliveryFixture(r,episode){
+ const addAt=(r,id="proof-job",episode="EP777")=>{writeAt(r,`production/inbox/${id}/n.mp3`,`audio-${id}`);writeAt(r,`production/inbox/${id}/s.md`,"x".repeat(600));writeAt(r,`production/inbox/${id}/job.json`,{jobId:id,episode,inputs:{audio:"n.mp3",script:"s.md"}});};
+ const stage=id=>({id,unattended:{safe:true},stageRunnerName:id,name:id});
+ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"production/jobs",id,"job.json"),"utf8"));
++const supervisorSideMap=()=>({stages:[
++  {id:"S09",name:"media plan",stageRunnerName:"S09",requires:[],evidence:["build/S09.json"]},
++  {id:"S10",name:"owned library",stageRunnerName:"S10",requires:["S09"],evidence:["build/S10.json"],unattended:{safe:true}},
++  {id:"S11",name:"library review",stageRunnerName:"S11",requires:["S10"],evidence:["build/S11.json"],unattended:{safe:true}},
++  {id:"S12",name:"candidates",stageRunnerName:"S12",requires:["S09"],evidence:["build/S12.json"],persistentSupervisor:{workflow:[{id:"source",kind:"remote-producer",packageScript:"history:candidates",args:[]}] }},
++  {id:"S13",name:"shortlist",stageRunnerName:"S13",requires:["S12"],evidence:["build/S13.json"],unattended:{safe:true}},
++],phases:[{id:"P5",name:"sourcing",steps:["S09","S10","S11","S12","S13"]}]});
++const prepareSupervisorSideFixture=(r,id="side-lane-job")=>{
++  const episode="EP742",inbox=path.join(r,"production/inbox",id),jobDir=path.join(r,"production/jobs",id);
++  addAt(r,id,episode);fs.mkdirSync(path.dirname(jobDir),{recursive:true});fs.renameSync(inbox,jobDir);
++  const job=JSON.parse(fs.readFileSync(path.join(jobDir,"job.json"),"utf8"));job.state={status:"claimed",startupComplete:true};fs.writeFileSync(path.join(jobDir,"job.json"),JSON.stringify(job));
++  fs.copyFileSync(path.join(process.cwd(),"build/config/duration_budgets.json"),path.join(r,"build/config/duration_budgets.json"));
++  writeAt(r,"build/config/supervisor_side_lane.json",{schemaVersion:1,enabled:true,stages:["S12"]});
++  const map=supervisorSideMap();writeAt(r,"production/EXECUTION_MAP.json",map);writeAt(r,"build/S09.json",{valid:true});
++  beginStage("S09",{root:r,episode}).complete({evidence:["build/S09.json"]});
++  return {episode,jobDir,map};
++};
++{
++  const map=supervisorSideMap();
++  assert.deepEqual(sideLaneMainPeers(map,"S12"),["S10","S11"],"S12 side slot can overlap the independent main S10/S11 chain");
++  assert.equal(assertSideLaneEvidenceDisjoint(map,["S12"]),true,"separate stage evidence paths pass startup overlap assertion");
++  const overlap=structuredClone(map);overlap.stages.find(row=>row.id==="S10").evidence=["build/S12.json"];
++  assert.throws(()=>assertSideLaneEvidenceDisjoint(overlap,["S12"]),/evidence overlap/,"a side/main evidence-path overlap fails startup closed");
++  const r=proofRoot();
++  try{
++    const {episode,jobDir}=prepareSupervisorSideFixture(r),rowRecovery={stages:[{id:"S09",state:RecoveryState.COMPLETED_VALID},{id:"S12",state:RecoveryState.NOT_STARTED}]};
++    const eligibility=sideLaneCanRunBeside({root:r,episode,map,recovery:rowRecovery,mainStageId:"S10",sideStageId:"S12"});
++    assert.equal(eligibility.eligible,true,"valid plan dependency permits S12 alongside S10");
++    assert.equal(sideLaneCanRunBeside({root:r,episode,map,recovery:{stages:[{id:"S09",state:RecoveryState.NOT_STARTED},{id:"S12",state:RecoveryState.NOT_STARTED}]},mainStageId:"S10",sideStageId:"S12"}).eligible,false,"S12 cannot start before its declared dependencies are valid");
++    assert.deepEqual(readSupervisorSideLaneConfig(r),{schemaVersion:1,enabled:true,stages:["S12"]},"fixture alone enables the side slot");
++    const alive=new Set(),events=[],sidePid=98271,mainSteps=[];
++    const resolveBoundary=({episode,map})=>{const recovery=resolveRecovery({root:r,episode,map,journal:readStageJournal(r),gateState:{ok:true}}),row=recovery.firstRequired;return row?{...map.stages.find(item=>item.id===row.id),...row}:null;};
++    const supervisor=new AutopilotSupervisor({root:r,isProcessAlive:pid=>Number(pid)===process.pid||alive.has(Number(pid)),spawnSideStage:(_exe,args,options)=>{assert.equal(options.shell,false,"side worker uses a shell-free child");assert(args.includes("S12")&&args.includes("S10"),"side worker binds its stage and main boundary");events.push("side:start");alive.add(sidePid);return {pid:sidePid,on(){},unref(){}};},executor:{resolve:resolveBoundary,refreshCursor:()=>({ok:true}),runRecoveryStep:({episode,stage:current})=>{events.push(`main:${current.id}`);mainSteps.push(current.id);writeAt(r,current.evidence[0],{stage:current.id});beginStage(current.stageRunnerName,{root:r,episode}).complete({evidence:current.evidence});return {ok:true};}},reasoningAdapter:{}});
++    const first=supervisor.run();
++    assert.equal(first.status,"waiting-side-stage","main P5 waits when its ordered boundary reaches active side S12");
++    assert.deepEqual(mainSteps,["S10","S11"],"main sequence runs S10 and S11 while S12 occupies the side slot");
++    assert.deepEqual(events,["side:start","main:S10","main:S11"],"side child starts before and remains concurrent with both main boundaries");
++    const currentLease=readSupervisorSideLaneLease(jobDir,"S12");assert.equal(currentLease.lease.ownerPid,sidePid,"side slot records its own child lease owner");
++    writeAt(r,"build/S12.json",{candidates:"current"});beginStage("S12",{root:r,episode}).complete({evidence:["build/S12.json"]});
++    finishSideLaneLease({file:currentLease.file,runId:currentLease.lease.runId,stage:"S12",ownerPid:sidePid,status:"completed"});alive.delete(sidePid);
++    const adopted=supervisor.run({stopBefore:"S13"});
++    assert.equal(adopted.status,"stopped","main adopts the completed side result and reaches S13 without rerunning S12");
++    assert.equal(adopted.stage,"S13");assert.equal(events.filter(event=>event==="side:start").length,1,"completed side evidence is not dispatched twice");
++    clearSupervisorSideLaneLease({file:currentLease.file,lease:{runId:currentLease.lease.runId,stage:"S12"}});
++  } finally {fs.rmSync(r,{recursive:true,force:true});}
++}
++{
++  const r=proofRoot();
++  try{
++    const {jobDir}=prepareSupervisorSideFixture(r,"side-heartbeat-job"),lease=reserveSupervisorSideLaneLease({jobDir,job:jobAt(r,"side-heartbeat-job"),stage:"S12",supervisorPid:process.pid});
++    updateSupervisorSideLaneLease({file:lease.file,runId:lease.lease.runId,stage:"S12",patch:{ownerPid:process.pid,status:"running"}});
++    const env={AUTOPILOT_SIDE_LANE_LEASE:path.relative(r,lease.file).replaceAll("\\","/"),AUTOPILOT_SIDE_LANE_RUN_ID:lease.lease.runId,AUTOPILOT_SIDE_LANE_STAGE:"S12",AUTOPILOT_SIDE_LANE_OWNER_PID:String(process.pid)};
++    assert.equal(heartbeatSupervisorSideLaneLeaseFromEnv(r,env,{stageRunnerPid:77704,journalStage:"history-candidates",stageRunId:"stage-run"}),true,"stage runner publishes its PID into the side lease immediately");
++    let current=readSupervisorSideLaneLease(jobDir,"S12");
++    assert.equal(current.lease.activeStageRunnerPid,77704);assert.equal(current.lease.activeJournalStage,"history-candidates");assert.equal(current.lease.activeStageRunId,"stage-run");
++    heartbeatSupervisorSideLaneLeaseFromEnv(r,env,{clearStageRunner:true});current=readSupervisorSideLaneLease(jobDir,"S12");
++    assert.equal(current.lease.activeStageRunnerPid,null,"stage runner exit clears its live PID from the side lease");
++  } finally {fs.rmSync(r,{recursive:true,force:true});}
++}
++{
++  const r=proofRoot();
++  try{
++    const {episode,jobDir,map}=prepareSupervisorSideFixture(r,"side-crash-job"),lease=reserveSupervisorSideLaneLease({jobDir,job:jobAt(r,"side-crash-job"),stage:"S12",supervisorPid:77701});
++    updateSupervisorSideLaneLease({file:lease.file,runId:lease.lease.runId,stage:"S12",patch:{ownerPid:77702,status:"running"}});
++    writeAt(r,"build/stage_journal.json",{schemaVersion:1,episode,active:{main:{runId:"main",stage:"S10",status:"running",episode,pid:process.pid},side:{runId:"side",stage:"S12",status:"running",episode,pid:77703}},history:[]});
++    const before=readAt(r,"build/stage_journal.json").active.main;
++    const recovered=inspectSupervisorSideLane({jobDir,episode,stage:"S12",map,journal:readStageJournal(r),isProcessAlive:pid=>Number(pid)===process.pid});
++    assert.equal(recovered.status,"stale","dead side owner is released to existing stage-runner recovery");
++    assert.equal(fs.existsSync(lease.file),false,"stale side lease is removed for bounded recovery");
++    assert.deepEqual(readAt(r,"build/stage_journal.json").active.main,before,"side crash recovery leaves the active main stage untouched");
++  } finally {fs.rmSync(r,{recursive:true,force:true});}
++}
++{
++  const r=proofRoot();
++  try{
++    const {episode,map}=prepareSupervisorSideFixture(r,"side-drain-job"),alive=new Set(),sidePid=98272,stopped=[];
++    const resolveBoundary=({episode,map})=>{const recovery=resolveRecovery({root:r,episode,map,journal:readStageJournal(r),gateState:{ok:true}}),row=recovery.firstRequired;return row?{...map.stages.find(item=>item.id===row.id),...row}:null;};
++    const supervisor=new AutopilotSupervisor({root:r,isProcessAlive:pid=>Number(pid)===process.pid||alive.has(Number(pid)),spawnSideStage:()=>{alive.add(sidePid);return {pid:sidePid,on(){},unref(){}};},stopSideStageTree:pid=>{stopped.push(pid);alive.delete(Number(pid));return true;},executor:{resolve:resolveBoundary,refreshCursor:()=>({ok:true}),runRecoveryStep:({episode,stage:current})=>{if(current.id==="S11")writeAt(r,"build/runtime/autopilot_drain_request.json",{schemaVersion:1,requestId:"side-drain",supervisorPid:process.pid});writeAt(r,current.evidence[0],{stage:current.id});beginStage(current.stageRunnerName,{root:r,episode}).complete({evidence:current.evidence});return {ok:true};}},reasoningAdapter:{}});
++    const drained=supervisor.run();
++    assert.equal(drained.status,"drain-requested","drain stops scheduling at the next main package boundary");
++    assert.deepEqual(stopped,[sidePid],"drain stops the concurrent side child after the main child reaches its package boundary");
++    assert.equal(readStageJournal(r).history.some(row=>row.stage==="S11"&&row.event==="completed"),true,"the main child records its boundary before drain acknowledgement");
++    assert.equal(acknowledgeAutopilotDrain(r,process.pid)?.status,"drained","drain acknowledgement waits until both child owners are gone");
++  } finally {fs.rmSync(r,{recursive:true,force:true});}
++}
++{
++  const r=proofRoot();
++  try{
++    const {episode,jobDir,map}=prepareSupervisorSideFixture(r,"dual-active-job");
++    fs.copyFileSync(path.join(process.cwd(),"build/config/staleness_reconciliation.json"),path.join(r,"build/config/staleness_reconciliation.json"));
++    const main=beginStage("S10",{root:r,episode});
++    const side=reserveSupervisorSideLaneLease({jobDir,job:jobAt(r,"dual-active-job"),stage:"S12",supervisorPid:process.pid});
++    updateSupervisorSideLaneLease({file:side.file,runId:side.lease.runId,stage:"S12",patch:{ownerPid:process.pid,status:"running"}});
++    const audit=buildResumeAudit({root:r,episode});
++    assert.equal(audit.stages.find(row=>row.stage==="S10").state,"RUNNING","resume audit keeps the ordered main owner visible");
++    assert.equal(audit.stages.find(row=>row.stage==="S12").state,"RUNNING","resume audit keeps the independent side owner visible");
++    assert.deepEqual(audit.activeStages.map(row=>row.id),["S10","S12"],"resume audit summarizes both active stages");
++    assert.equal(audit.stages.find(row=>row.stage==="S12").decision,"WAIT_OWNER","resume audit waits on the active side lease");
++    const projection=activeStageProjection(map,resolveRecovery({root:r,episode,map,journal:readStageJournal(r),gateState:{ok:true}}),{root:r,episode});
++    assert.deepEqual(projection.map(row=>row.id),["S10","S12"],"episode cursor projection reports both active stages");
++    assert.equal(projection.find(row=>row.id==="S12").slot,"side","cursor labels the concurrent side slot");
++    main.interrupt("fixture cleanup");
++  } finally {fs.rmSync(r,{recursive:true,force:true});}
++}
+ {
+   const r = proofRoot();
+   const mediaAuthorityStatement = "The user authorizes this fixture's S15 transmission scope.";
+diff --git a/build/tools/test_execution_blueprint.mjs b/build/tools/test_execution_blueprint.mjs
+index 3ea328c..e995f52 100644
+--- a/build/tools/test_execution_blueprint.mjs
++++ b/build/tools/test_execution_blueprint.mjs
+@@ -5,6 +5,7 @@ import os from "node:os";
+ import { resolve } from "node:path";
+ import { spawnSync } from "node:child_process";
+ import { pathToFileURL } from "node:url";
++import { computeStageInputFingerprint } from "./lib/stage_input_fingerprint.mjs";
+ 
+ const root = resolve(import.meta.dirname, "../..");
+ const read = (rel) => readFileSync(resolve(root, rel), "utf8");
+@@ -175,6 +176,8 @@ for (const stage of map.stages || []) {
+ const s06 = map.stages.find(stage => stage.id === "S06");
+ const s09 = map.stages.find(stage => stage.id === "S09");
+ const s11 = map.stages.find(stage => stage.id === "S11");
++const s10 = map.stages.find(stage => stage.id === "S10");
++const s12 = map.stages.find(stage => stage.id === "S12");
+ const s15 = map.stages.find(stage => stage.id === "S15");
+ const s26 = map.stages.find(stage => stage.id === "S26");
+ const s27 = map.stages.find(stage => stage.id === "S27");
+@@ -221,6 +224,41 @@ for (const input of [
+   "assets/history/_review/previews",
+ ]) if (!s15ReviewInputs.includes(input)) fail.push(`S15 independent media reviewer is missing materialized S14 review evidence directory ${input}`);
+ if (!s11?.evidence?.includes("assets/history/_review/library_review_attestation.json") || !read("build/tools/verify_library_review.mjs").includes("library_review_attestation.json")) fail.push("S11 requires an owned-library review attestation that its verifier does not produce");
++if (JSON.stringify(s10?.requires) !== JSON.stringify(["S09"]) ||
++    JSON.stringify(s11?.requires) !== JSON.stringify(["S10"]) ||
++    JSON.stringify(s12?.requires) !== JSON.stringify(["S09", "S08:fresh"]) ||
++    !blueprint.includes("independent of S10/S11")) fail.push("S10/S11 retain their owned-library chain while S12 depends only on its plan and fresh provider preflight");
++{
++  const fixtureRoot = mkdtempSync(resolve(os.tmpdir(), "s12-input-fingerprint-"));
++  try {
++    const fixtureMap = {stages: [
++      {id: "S08", requires: [], evidence: ["build/media_preflight_pass.json"]},
++      {id: "S09", requires: ["S08"], inputs: ["build/media_plan.json"], evidence: ["build/media_plan.json"]},
++      {id: "S10", requires: ["S09"], inputs: ["build/config/media_library_roots.json"], evidence: ["assets/history/_review/library_inventory.json"]},
++      {id: "S11", requires: ["S10"], evidence: ["assets/history/_review/library_review_attestation.json"]},
++      {...s12},
++    ], failureInputFingerprint: map.failureInputFingerprint};
++    mkdirSync(resolve(fixtureRoot, "production"), {recursive: true});
++    writeFileSync(resolve(fixtureRoot, "production/EXECUTION_MAP.json"), JSON.stringify(fixtureMap));
++    for (const rel of ["build/media_preflight_pass.json", "build/media_plan.json", "assets/history/_review/library_inventory.json", "assets/history/_review/library_review_attestation.json"] ) {
++      mkdirSync(resolve(fixtureRoot, rel, ".."), {recursive: true});
++      writeFileSync(resolve(fixtureRoot, rel), "current");
++    }
++    for (const rel of ["build/tools/lib/media_pool_adapter.mjs", "build/tools/fetch_history_media.mjs", "build/config/provider_capabilities.json"]) {
++      mkdirSync(resolve(fixtureRoot, rel, ".."), {recursive: true});
++      writeFileSync(resolve(fixtureRoot, rel), read(rel));
++    }
++    const initial = computeStageInputFingerprint({root: fixtureRoot, episode: "EP742", stage: "S12"});
++    if (initial.declaredInputPaths.includes("assets/history/_review/library_review_attestation.json") ||
++        initial.declaredInputPaths.includes("assets/history/_review/library_inventory.json")) fail.push("S12 input fingerprint must not inherit S10/S11 outputs");
++    writeFileSync(resolve(fixtureRoot, "assets/history/_review/library_review_attestation.json"), "changed review");
++    const afterS11 = computeStageInputFingerprint({root: fixtureRoot, episode: "EP742", stage: "S12"});
++    if (afterS11.sha256 !== initial.sha256) fail.push("an S11-only evidence change must not invalidate S12");
++    writeFileSync(resolve(fixtureRoot, "build/media_plan.json"), "changed plan");
++    const afterPlan = computeStageInputFingerprint({root: fixtureRoot, episode: "EP742", stage: "S12"});
++    if (afterPlan.sha256 === initial.sha256) fail.push("an S09 plan change must invalidate S12");
++  } finally { rmSync(fixtureRoot, {recursive: true, force: true}); }
++}
+ const s06Workflow = s06?.persistentSupervisor?.workflow || [];
+ if (JSON.stringify(s06Workflow.map(step => step.id)) !== JSON.stringify(["author-evidence-queries", "research-evidence", "research-live-evidence", "merge-verify-research-evidence", "author-script-evidence", "bind-script-authoring-identity", "validate-script-evidence"])) fail.push("S06 research chain order disagrees with execution blueprint");
+ if (s06Workflow[0]?.kind !== "author" || s06Workflow[0]?.artifact !== "research/EP###/evidence_queries.json" || Object.hasOwn(s06Workflow[0] || {}, "webSearch")) fail.push("S06 query author must derive queries without live search");
+diff --git a/build/tools/test_resume_anytime.mjs b/build/tools/test_resume_anytime.mjs
+index b6e189d..445ee3e 100644
+--- a/build/tools/test_resume_anytime.mjs
++++ b/build/tools/test_resume_anytime.mjs
+@@ -37,7 +37,8 @@ try {
+   });
+   const s08 = {id: "S08", name: "preflight", stageRunnerName: "preflight-s08", evidence: ["build/media_preflight_pass.json"], requires: ["S07"], recoveryValidator: "media-provider-preflight-current-v1"};
+   const map = {stages: [...upstream, s08, ...["S09", "S10", "S11"].map((id, index) => ({id, name: id, stageRunnerName: id, requires: [index ? `S${String(8 + index).padStart(2, "0")}` : "S08"], evidence: [`build/${id}.json`]})),
+-    ...["S12", "S13", "S15", "S17", "S19", "S20", "S27", "S28"].map(id => ({id, name: id, evidence: [], unattended: {safe: true}}))]};
++    {id: "S12", name: "S12", stageRunnerName: "S12", requires: ["S09", "S08:fresh"], evidence: ["build/S12.json"], unattended: {safe: true}},
++    ...["S13", "S15", "S17", "S19", "S20", "S27", "S28"].map(id => ({id, name: id, evidence: [], unattended: {safe: true}}))]};
+   const journal = {schemaVersion: 1, history: [], active: {}};
+   for (const stage of map.stages.slice(0, 11)) {
+     if (stage.id !== "S08") write(stage.evidence[0], {stage: stage.id, immutable: true});
+@@ -133,6 +134,17 @@ try {
+   write("build/analytics/llm_spend.jsonl", "partial");
+   assert.equal(buildResumeAudit({root, env: {}}).gates.find(row => row.id === "provider-budget").status, "INVALID");
+ 
++  // S12 is allowed to finish while the independent owned-library review is still pending.
++  write("build/S12.json", {candidateBatch: "current"});
++  const outOfOrderJournal = {schemaVersion: 1, active: {}, history: journal.history.filter(event => event.stage !== "S11")};
++  outOfOrderJournal.history = outOfOrderJournal.history.filter(event => event.stage !== "S12");
++  outOfOrderJournal.history.push({event: "completed", stage: "S12", episode, updatedAt: new Date(now).toISOString(), evidence: [{path: "build/S12.json", exists: true, sha256: hash(path.join(root, "build/S12.json"))}]});
++  write("build/stage_journal.json", outOfOrderJournal);
++  const outOfOrderAudit = buildResumeAudit({root, episode, env: {}, imageAvailability: {"agent-space-api": false, "codex-in-house": false}});
++  assert.equal(outOfOrderAudit.firstRequired, "S11", "resume audit keeps the ordered recovery frontier at unfinished S11");
++  assert.equal(outOfOrderAudit.stages.find(row => row.stage === "S12").state, "COMPLETED_VALID", "S12 completion remains current without S11 evidence");
++  assert.equal(outOfOrderAudit.stages.find(row => row.stage === "S12").decision, "REUSE", "resume audit reuses the independent S12 batch");
++
+   let listener, wakes = 0, unsubscribed = false;
+   const close = createAdoptionWakeup({root, wake: () => {wakes++;}, watchFile: (_file, options, callback) => {assert(options.interval < 1000); listener = callback;}, unwatchFile: () => {unsubscribed = true;}});
+   write("build/runtime/engine_release_adoption.json", {engineTreeHash: "a".repeat(64)});
+diff --git a/production/EXECUTION_MAP.json b/production/EXECUTION_MAP.json
+index 1f9c364..cdd47e7 100644
+--- a/production/EXECUTION_MAP.json
++++ b/production/EXECUTION_MAP.json
+@@ -586,7 +586,7 @@
+       "retryIdentity": "history-candidates-with-s12-preflight-refresh",
+       "script": "history:candidates",
+       "requires": [
+-        "S11",
++        "S09",
+         "S08:fresh"
+       ],
+       "evidence": [
+diff --git a/build/config/supervisor_side_lane.json b/build/config/supervisor_side_lane.json
+new file mode 100644
+index 0000000..4720040
+--- /dev/null
++++ b/build/config/supervisor_side_lane.json
+@@ -0,0 +1,5 @@
++{
++  "schemaVersion": 1,
++  "enabled": false,
++  "stages": ["S12"]
++}
+diff --git a/build/tools/autopilot_side_stage.mjs b/build/tools/autopilot_side_stage.mjs
+new file mode 100644
+index 0000000..84c55bc
+--- /dev/null
++++ b/build/tools/autopilot_side_stage.mjs
+@@ -0,0 +1,111 @@
++#!/usr/bin/env node
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {createAutopilotExecutor, createReasoningAdapter} from "./autopilot.mjs";
++import {inspectGateIntegrity} from "./lib/gate_integrity.mjs";
++import {AutopilotSupervisor, readPolicy} from "./lib/autopilot_supervisor.mjs";
++import {readStageJournal} from "./lib/stage_journal.mjs";
++import {resolveRecovery} from "./lib/recovery_resolver.mjs";
++import {readSupervisorSideLaneConfig, sideLaneCanRunBeside, assertSideLaneEvidenceDisjoint} from "./lib/supervisor_side_lane.mjs";
++import {finishSupervisorSideLaneLease, heartbeatSupervisorSideLaneLeaseFromEnv, readSupervisorSideLaneLease, updateSupervisorSideLaneLease} from "./lib/supervisor_side_lane_lease.mjs";
++
++function options(args) {
++  const result = {};
++  for (let index = 0; index < args.length; index++) {
++    if (!args[index].startsWith("--") || typeof args[index + 1] !== "string" || args[index + 1].startsWith("--")) throw new Error("side-stage arguments are malformed");
++    result[args[index].slice(2)] = args[++index];
++  }
++  return result;
++}
++
++function readJson(file) {
++  const raw = fs.readFileSync(file, "utf8");
++  return JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
++}
++
++const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
++
++function waitForOwnedLease({jobDir, stage, leaseFile, runId, jobId}) {
++  for (let attempt = 0; attempt < 200; attempt++) {
++    const current = readSupervisorSideLaneLease(jobDir, stage);
++    if (current && path.resolve(current.file) === leaseFile && current.lease.runId === runId && current.lease.ownerPid === process.pid && current.lease.jobId === jobId) return current;
++    pause(10);
++  }
++  throw new Error("side-stage lease ownership was not published by the supervisor");
++}
++
++function findJobDir(root, jobId) {
++  const matches = [];
++  for (const base of ["production/jobs", "production/inbox"]) {
++    const dir = path.join(root, base, jobId);
++    if (!fs.existsSync(path.join(dir, "job.json"))) continue;
++    const job = readJson(path.join(dir, "job.json"));
++    if (job.jobId === jobId) matches.push({dir, job});
++  }
++  if (matches.length !== 1) throw new Error("side-stage job identity is missing or ambiguous");
++  return matches[0];
++}
++
++export function runSideStage({root = process.cwd(), args = process.argv.slice(2)} = {}) {
++  const input = options(args), stageId = String(input.stage || ""), mainStageId = String(input["main-stage"] || ""), episode = String(input.episode || "").toUpperCase(), jobId = String(input["job-id"] || ""), runId = String(input["run-id"] || ""), leaseRelative = String(input.lease || "");
++  if (!/^S\d{2}$/.test(stageId) || !/^S\d{2}$/.test(mainStageId) || !/^EP\d{3,4}$/.test(episode) || !jobId || !runId || !leaseRelative || path.isAbsolute(leaseRelative)) throw new Error("side-stage identity is incomplete");
++  const config = readSupervisorSideLaneConfig(root), map = readJson(path.join(root, "production", "EXECUTION_MAP.json"));
++  assertSideLaneEvidenceDisjoint(map, config.stages);
++  if (config.enabled !== true || !config.stages.includes(stageId)) throw new Error("side-stage is not enabled by supervisor configuration");
++  const {dir, job} = findJobDir(root, jobId);
++  if (job.episode !== episode) throw new Error("side-stage episode does not match its active job");
++  const leaseFile = path.resolve(root, leaseRelative), relative = path.relative(path.resolve(root), leaseFile);
++  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error("side-stage lease path escapes the engine root");
++  const lease = waitForOwnedLease({jobDir: dir, stage: stageId, leaseFile, runId, jobId});
++  const heartbeat = () => heartbeatSupervisorSideLaneLeaseFromEnv(root);
++  process.env.EPISODE_ID = episode;
++  process.env.AUTOPILOT_SIDE_LANE_RUN_ID = runId;
++  process.env.AUTOPILOT_SIDE_LANE_STAGE = stageId;
++  process.env.AUTOPILOT_SIDE_LANE_OWNER_PID = String(process.pid);
++  process.env.AUTOPILOT_SIDE_LANE_LEASE = leaseRelative;
++  heartbeat();
++  const timer = setInterval(heartbeat, 15000);
++  let terminalStatus = "failed";
++  try {
++    const gateState = inspectGateIntegrity(root), journal = readStageJournal(root), recovery = resolveRecovery({root, episode, map, journal, gateState});
++    if (!gateState.ok) throw new Error("side-stage engine gate is not ready");
++    const stage = map.stages.find(row => row.id === stageId);
++    const eligibility = sideLaneCanRunBeside({root, episode, map, recovery, mainStageId, sideStageId: stageId});
++    const stageRow = recovery.stages.find(row => row.id === stageId);
++    if (!eligibility.eligible && stageRow?.state !== "COMPLETED_VALID") throw new Error(`side-stage is no longer eligible: ${eligibility.reason}`);
++    if (stageRow?.state === "COMPLETED_VALID") { terminalStatus = "completed"; return {status: "adopted", stage: stageId}; }
++    const baseExecutor = createAutopilotExecutor({root}), executor = {
++      ...baseExecutor,
++      runPackage(call) {
++        heartbeat();
++        const result = baseExecutor.runPackage(call);
++        heartbeatSupervisorSideLaneLeaseFromEnv(root, process.env, {clearStageRunner: true});
++        heartbeat();
++        return result;
++      },
++    };
++    const supervisor = new AutopilotSupervisor({root, executor, reasoningAdapter: createReasoningAdapter({root})});
++    const result = supervisor.executeWorkflow(stage, job, dir, readPolicy(root));
++    if (!result?.ok) throw new Error(`side-stage workflow failed (${result?.classification || "unknown"})`);
++    terminalStatus = "completed";
++    return {status: "completed", stage: stageId};
++  } finally {
++    clearInterval(timer);
++    finishSupervisorSideLaneLease({file: leaseFile, runId, stage: stageId, ownerPid: process.pid, status: terminalStatus});
++  }
++}
++
++if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  try { runSideStage(); }
++  catch (error) {
++    const input = (() => { try { return options(process.argv.slice(2)); } catch { return {}; } })();
++    const stage = String(input.stage || ""), leaseRelative = String(input.lease || ""), runId = String(input["run-id"] || "");
++    if (leaseRelative && runId && /^S\d{2}$/.test(stage)) {
++      const file = path.resolve(process.cwd(), leaseRelative);
++      updateSupervisorSideLaneLease({file, runId, stage, patch: {status: "failed", ownerPid: null, activeStageRunnerPid: null, activeJournalStage: null, activeStageRunId: null, finishedAt: new Date().toISOString()}});
++    }
++    console.error(`side-stage failed: ${error?.message || String(error)}`);
++    process.exitCode = 1;
++  }
++}
+diff --git a/build/tools/lib/resume_cursor_projection.mjs b/build/tools/lib/resume_cursor_projection.mjs
+new file mode 100644
+index 0000000..f55b462
+--- /dev/null
++++ b/build/tools/lib/resume_cursor_projection.mjs
+@@ -0,0 +1,48 @@
++import fs from "node:fs";
++import path from "node:path";
++import {readSupervisorSideLaneConfig} from "./supervisor_side_lane.mjs";
++import {readSupervisorSideLaneLease} from "./supervisor_side_lane_lease.mjs";
++
++function isAlive(pid) {
++  if (!Number.isInteger(Number(pid)) || Number(pid) <= 0) return false;
++  try { process.kill(Number(pid), 0); return true; }
++  catch (error) { return error?.code !== "ESRCH"; }
++}
++
++function sideLaneLeases(root, episode, map) {
++  const active = new Map();
++  if (!root || !episode) return active;
++  const config = readSupervisorSideLaneConfig(root);
++  for (const stage of config.stages) {
++    const candidates = [];
++    for (const base of ["production/jobs", "production/inbox"]) {
++      const directory = path.join(root, base);
++      let entries = [];
++      try { entries = fs.readdirSync(directory, {withFileTypes: true}); } catch { continue; }
++      for (const entry of entries) {
++        if (!entry.isDirectory()) continue;
++        const jobFile = path.join(directory, entry.name, "job.json");
++        try {
++          const job = JSON.parse(fs.readFileSync(jobFile, "utf8").replace(/^\uFEFF/, ""));
++          if (String(job.episode || "").toUpperCase() === String(episode).toUpperCase()) candidates.push(path.dirname(jobFile));
++        } catch {}
++      }
++    }
++    if (candidates.length !== 1) continue;
++    const current = readSupervisorSideLaneLease(candidates[0], stage);
++    if (!current || !["running", "starting"].includes(current.lease.status)) continue;
++    const ownerAlive = isAlive(Number(current.lease.ownerPid)), runnerAlive = isAlive(Number(current.lease.activeStageRunnerPid));
++    if (!ownerAlive && !runnerAlive) continue;
++    const declared = (map?.stages || []).find(row => row.id === stage);
++    active.set(stage, {id: stage, name: declared?.name || stage, status: "RUNNING", reason: "side-lane lease active", slot: "side"});
++  }
++  return active;
++}
++
++export function activeStageProjection(map, recovery, {root = null, episode = null} = {}) {
++  const names = new Map((map?.stages || []).map(stage => [stage.id, stage.name || stage.id]));
++  const side = sideLaneLeases(root, episode, map), active = new Map();
++  for (const row of recovery?.stages || []) if (row.state === "RUNNING") active.set(row.id, {id: row.id, name: names.get(row.id) || row.id, status: row.state, reason: row.reason || "active journal run", slot: "main"});
++  for (const [id, row] of side) active.set(id, row);
++  return (map?.stages || []).filter(stage => active.has(stage.id)).map(stage => active.get(stage.id));
++}
+diff --git a/build/tools/lib/supervisor_side_lane.mjs b/build/tools/lib/supervisor_side_lane.mjs
+new file mode 100644
+index 0000000..e63b0ab
+--- /dev/null
++++ b/build/tools/lib/supervisor_side_lane.mjs
+@@ -0,0 +1,198 @@
++import fs from "node:fs";
++import path from "node:path";
++import {spawn, spawnSync} from "node:child_process";
++import {inspectMediaPreflightFreshness} from "./media_preflight_freshness.mjs";
++import {finishSupervisorSideLaneLease, readSupervisorSideLaneLease, releaseSupervisorSideLaneLease, reserveSupervisorSideLaneLease, updateSupervisorSideLaneLease} from "./supervisor_side_lane_lease.mjs";
++
++const CONFIG = "build/config/supervisor_side_lane.json";
++const STAGE_ID = /^S\d{2}$/;
++const SIDE_LANE_STALE_MS = 120000;
++const readJson = file => {
++  const raw = fs.readFileSync(file, "utf8");
++  return JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
++};
++
++export function readSupervisorSideLaneConfig(root = process.cwd()) {
++  const file = path.join(root, ...CONFIG.split("/"));
++  let config;
++  try { config = readJson(file); }
++  catch (error) {
++    if (error?.code === "ENOENT") return {schemaVersion: 1, enabled: false, stages: []};
++    throw new Error(`supervisor side-lane config is unreadable: ${error.message}`);
++  }
++  if (config?.schemaVersion !== 1 || typeof config.enabled !== "boolean" || !Array.isArray(config.stages) ||
++      Object.keys(config).some(key => !["schemaVersion", "enabled", "stages"].includes(key)) ||
++      config.stages.some(stage => !STAGE_ID.test(String(stage))) || new Set(config.stages).size !== config.stages.length)
++    throw new Error("supervisor side-lane config is malformed");
++  return config;
++}
++
++function stageAncestors(map, stageId) {
++  const ancestors = new Set(), byId = new Map((map.stages || []).map(stage => [stage.id, stage]));
++  const visit = id => {
++    const stage = byId.get(id);
++    for (const requirement of stage?.requires || []) {
++      const dependency = String(requirement).split(":")[0];
++      if (!STAGE_ID.test(dependency) || ancestors.has(dependency)) continue;
++      ancestors.add(dependency);
++      visit(dependency);
++    }
++  };
++  visit(stageId);
++  return ancestors;
++}
++
++export function sideLaneMainPeers(map, sideStageId) {
++  const stages = map?.stages || [], sideIndex = stages.findIndex(stage => stage.id === sideStageId);
++  if (sideIndex < 0) throw new Error(`side-lane stage ${sideStageId} is missing from the execution map`);
++  const ancestors = stageAncestors(map, sideStageId);
++  return stages.slice(0, sideIndex).filter(stage => !ancestors.has(stage.id)).map(stage => stage.id);
++}
++
++function normalizedEvidencePath(value) {
++  return String(value || "").replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "").toLowerCase();
++}
++
++function evidencePathsOverlap(left, right) {
++  const a = normalizedEvidencePath(left), b = normalizedEvidencePath(right);
++  return Boolean(a && b && (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)));
++}
++
++export function assertSideLaneEvidenceDisjoint(map, stageIds = ["S12"]) {
++  for (const sideId of stageIds) {
++    const side = (map.stages || []).find(stage => stage.id === sideId);
++    if (!side) throw new Error(`configured side-lane stage ${sideId} is missing from the execution map`);
++    for (const mainId of sideLaneMainPeers(map, sideId)) {
++      const main = (map.stages || []).find(stage => stage.id === mainId);
++      for (const sidePath of side.evidence || []) for (const mainPath of main.evidence || [])
++        if (evidencePathsOverlap(sidePath, mainPath))
++          throw new Error(`side-lane evidence overlap: ${sideId}:${sidePath} and main ${mainId}:${mainPath}`);
++    }
++  }
++  return true;
++}
++
++export function sideLaneCanRunBeside({root = process.cwd(), episode, map, recovery, mainStageId, sideStageId, nowMs = Date.now()} = {}) {
++  if (!sideLaneMainPeers(map, sideStageId).includes(mainStageId)) return {eligible: false, reason: "main boundary is not an independent predecessor"};
++  const rows = recovery?.stages || [], sideRow = rows.find(row => row.id === sideStageId), side = (map.stages || []).find(row => row.id === sideStageId);
++  if (!sideRow || !side || sideRow.state === "COMPLETED_VALID") return {eligible: false, reason: "side stage is already complete or unavailable"};
++  for (const requirement of side.requires || []) {
++    const [dependency, condition] = String(requirement).split(":");
++    if (STAGE_ID.test(dependency)) {
++      if (rows.find(row => row.id === dependency)?.state !== "COMPLETED_VALID") return {eligible: false, reason: `side stage dependency ${dependency} is not valid`};
++      if (condition === "fresh" && dependency === "S08") {
++        const freshness = inspectMediaPreflightFreshness({root, episode, nowMs});
++        if (!freshness.ok) return {eligible: false, reason: "S08 provider preflight is not fresh"};
++      }
++    } else if (!fs.existsSync(path.join(root, dependency))) return {eligible: false, reason: `side stage dependency ${dependency} is missing`};
++  }
++  return {eligible: true, reason: null};
++}
++
++function processAlive(pid) {
++  if (!Number.isInteger(Number(pid)) || Number(pid) <= 0) return false;
++  try { process.kill(Number(pid), 0); return true; }
++  catch (error) { return error?.code !== "ESRCH"; }
++}
++
++function liveJournalOwner({root, episode, stage, map, journal, isProcessAlive = processAlive}) {
++  const declared = (map.stages || []).find(row => row.id === stage), names = new Set([stage, declared?.stageRunnerName, ...(declared?.journalNames || [])].filter(Boolean));
++  return Object.values(journal?.active || {}).find(row => String(row.episode || "").toUpperCase() === String(episode || "").toUpperCase() && names.has(row.stage) && isProcessAlive(Number(row.pid))) || null;
++}
++
++export function inspectSupervisorSideLane({jobDir, episode, stage, map, journal, isProcessAlive = processAlive, nowMs = Date.now()} = {}) {
++  const current = readSupervisorSideLaneLease(jobDir, stage);
++  if (current) {
++    const {file, lease} = current;
++    if (String(lease.episode).toUpperCase() !== String(episode).toUpperCase()) throw new Error("side-lane lease episode does not match active job");
++    if (["completed", "failed"].includes(lease.status)) return {status: lease.status, ...current};
++    const ownerPid = Number(lease.ownerPid), runnerPid = Number(lease.activeStageRunnerPid), ownerAlive = Number.isInteger(ownerPid) && ownerPid > 0 && isProcessAlive(ownerPid), runnerAlive = Number.isInteger(runnerPid) && runnerPid > 0 && isProcessAlive(runnerPid);
++    if (nowMs - Date.parse(lease.heartbeatAt) > SIDE_LANE_STALE_MS && (ownerAlive || runnerAlive))
++      return {status: "stale-heartbeat", ...current, stopPid: ownerAlive ? ownerPid : runnerPid};
++    if (ownerAlive || runnerAlive) return {status: "active", ...current};
++    const owner = liveJournalOwner({root: path.dirname(path.dirname(path.dirname(jobDir))), episode, stage, map, journal, isProcessAlive});
++    if (owner) return {status: "active", ...current, journalOwner: owner};
++    releaseSupervisorSideLaneLease({file, runId: lease.runId, stage});
++    return {status: "stale", lease};
++  }
++  const owner = liveJournalOwner({root: path.dirname(path.dirname(path.dirname(jobDir))), episode, stage, map, journal, isProcessAlive});
++  return owner ? {status: "active", journalOwner: owner} : {status: "free"};
++}
++
++export function finishSideLaneLease({file, runId, stage, ownerPid, status, now = new Date()} = {}) {
++  return finishSupervisorSideLaneLease({file, runId, stage, ownerPid, status, now});
++}
++
++export function clearSupervisorSideLaneLease(current) {
++  if (!current?.file || !current?.lease?.runId || !current?.lease?.stage) return false;
++  return releaseSupervisorSideLaneLease({file: current.file, runId: current.lease.runId, stage: current.lease.stage});
++}
++
++export function stopSupervisorSideLaneChild({pid, root = process.cwd(), stopTree = null} = {}) {
++  if (!Number.isInteger(Number(pid)) || Number(pid) <= 0) return false;
++  if (stopTree) return stopTree(Number(pid));
++  if (process.platform === "win32") {
++    const result = spawnSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
++    return result.status === 0;
++  }
++  try { process.kill(-Number(pid), "SIGTERM"); return true; }
++  catch { try { process.kill(Number(pid), "SIGTERM"); return true; } catch (error) { return error?.code === "ESRCH"; } }
++}
++
++export function startSupervisorSideLane({root = process.cwd(), jobDir, job, stage, mainStageId, supervisorPid = process.pid, spawnChild = spawn, now = new Date()} = {}) {
++  const reserved = reserveSupervisorSideLaneLease({jobDir, job, stage, supervisorPid, now});
++  if (!reserved) return {status: "occupied"};
++  const {file, lease} = reserved, relativeLease = path.relative(root, file).replaceAll("\\", "/"), worker = path.join(root, "build", "tools", "autopilot_side_stage.mjs");
++  const args = [worker, "--stage", stage, "--main-stage", mainStageId, "--episode", String(job.episode).toUpperCase(), "--job-id", job.jobId, "--lease", relativeLease, "--run-id", lease.runId];
++  try {
++    const child = spawnChild(process.execPath, args, {cwd: root, detached: process.platform !== "win32", stdio: "ignore", windowsHide: true, shell: false});
++    if (!Number.isInteger(Number(child?.pid))) throw new Error("side-stage child did not receive a process id");
++    updateSupervisorSideLaneLease({file, runId: lease.runId, stage, patch: {ownerPid: Number(child.pid), status: "running"}, now});
++    child.on?.("error", () => releaseSupervisorSideLaneLease({file, runId: lease.runId, stage}));
++    child.unref?.();
++    return {status: "started", stage, pid: Number(child.pid), runId: lease.runId, leaseFile: file};
++  } catch (error) {
++    releaseSupervisorSideLaneLease({file, runId: lease.runId, stage});
++    return {status: "launch-failed", stage, reason: error.message};
++  }
++}
++
++function leaseFiles(root) {
++  const found = [];
++  for (const base of ["production/jobs", "production/inbox"]) {
++    const directory = path.join(root, base);
++    let entries = [];
++    try { entries = fs.readdirSync(directory, {withFileTypes: true}); } catch { continue; }
++    for (const entry of entries) {
++      if (!entry.isDirectory()) continue;
++      const sideDir = path.join(directory, entry.name, ".supervisor-side-lane");
++      let files = [];
++      try { files = fs.readdirSync(sideDir, {withFileTypes: true}); } catch { continue; }
++      for (const file of files) if (file.isFile() && /^S\d{2}\.json$/.test(file.name)) found.push(path.join(sideDir, file.name));
++    }
++  }
++  return found;
++}
++
++export function stopSupervisorSideLaneChildren({root = process.cwd(), isProcessAlive = processAlive, stopTree = null} = {}) {
++  const stop = stopTree || (pid => {
++    if (process.platform === "win32") {
++      const result = spawnSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
++      return result.status === 0 || !isProcessAlive(pid);
++    }
++    try { process.kill(-Number(pid), "SIGTERM"); return true; }
++    catch { try { process.kill(Number(pid), "SIGTERM"); return true; } catch (error) { return error?.code === "ESRCH"; } }
++  });
++  const stopped = [];
++  for (const file of leaseFiles(root)) {
++    let lease;
++    try { lease = readJson(file); } catch { continue; }
++    for (const pid of [...new Set([Number(lease.ownerPid), Number(lease.activeStageRunnerPid)].filter(Number.isInteger))]) {
++      if (!isProcessAlive(pid)) continue;
++      stop(pid);
++      stopped.push({stage: lease.stage || null, pid});
++      break;
++    }
++  }
++  return stopped;
++}
+diff --git a/build/tools/lib/supervisor_side_lane_lease.mjs b/build/tools/lib/supervisor_side_lane_lease.mjs
+new file mode 100644
+index 0000000..c5ebc37
+--- /dev/null
++++ b/build/tools/lib/supervisor_side_lane_lease.mjs
+@@ -0,0 +1,105 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++
++const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
++const atomicJson = (file, value) => {
++  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
++  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
++  fs.renameSync(temp, file);
++};
++
++export function supervisorSideLaneLeaseFile(jobDir, stage) {
++  if (!/^S\d{2}$/.test(String(stage || ""))) throw new Error("side-lane stage id is invalid");
++  return path.join(jobDir, ".supervisor-side-lane", `${stage}.json`);
++}
++
++export function reserveSupervisorSideLaneLease({jobDir, job, stage, supervisorPid = process.pid, now = new Date()} = {}) {
++  const file = supervisorSideLaneLeaseFile(jobDir, stage);
++  fs.mkdirSync(path.dirname(file), {recursive: true});
++  const lease = {
++    schemaVersion: 1,
++    runId: crypto.randomUUID(),
++    jobId: job.jobId,
++    episode: String(job.episode || "").toUpperCase(),
++    stage,
++    supervisorPid: Number(supervisorPid),
++    ownerPid: null,
++    activeStageRunnerPid: null,
++    heartbeatAt: now.toISOString(),
++    status: "starting",
++  };
++  let fd;
++  try { fd = fs.openSync(file, "wx"); }
++  catch (error) { if (error?.code === "EEXIST") return null; throw error; }
++  try { fs.writeSync(fd, `${JSON.stringify(lease, null, 2)}\n`); fs.fsyncSync(fd); }
++  finally { fs.closeSync(fd); }
++  return {file, lease};
++}
++
++export function readSupervisorSideLaneLease(jobDir, stage) {
++  const file = supervisorSideLaneLeaseFile(jobDir, stage);
++  try {
++    const lease = readJson(file);
++    if (lease?.schemaVersion !== 1 || lease.stage !== stage || typeof lease.runId !== "string" || !lease.runId ||
++        typeof lease.jobId !== "string" || !/^EP\d{3,4}$/.test(String(lease.episode || "")) ||
++        !Number.isFinite(Date.parse(lease.heartbeatAt || "")) || !Number.isInteger(lease.supervisorPid))
++      throw new Error("side-lane lease is malformed");
++    return {file, lease};
++  } catch (error) {
++    if (error?.code === "ENOENT") return null;
++    throw error;
++  }
++}
++
++export function updateSupervisorSideLaneLease({file, runId, stage, ownerPid, patch = {}, now = new Date()} = {}) {
++  let current;
++  try { current = readJson(file); }
++  catch (error) { if (error?.code === "ENOENT") return false; throw error; }
++  if (current?.schemaVersion !== 1 || current.runId !== runId || current.stage !== stage ||
++      (ownerPid != null && current.ownerPid !== Number(ownerPid))) return false;
++  atomicJson(file, {...current, ...patch, heartbeatAt: now.toISOString()});
++  return true;
++}
++
++export function heartbeatSupervisorSideLaneLeaseFromEnv(root = process.cwd(), env = process.env, {
++  stageRunnerPid = null,
++  journalStage = null,
++  stageRunId = null,
++  clearStageRunner = false,
++} = {}) {
++  const relative = String(env.AUTOPILOT_SIDE_LANE_LEASE || "");
++  const runId = String(env.AUTOPILOT_SIDE_LANE_RUN_ID || "");
++  const stage = String(env.AUTOPILOT_SIDE_LANE_STAGE || "");
++  const ownerPid = Number(env.AUTOPILOT_SIDE_LANE_OWNER_PID);
++  if (!relative || path.isAbsolute(relative) || !runId || !/^S\d{2}$/.test(stage) || !Number.isInteger(ownerPid)) return false;
++  const file = path.resolve(root, relative), rel = path.relative(path.resolve(root), file);
++  if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return false;
++  const patch = clearStageRunner
++    ? {activeStageRunnerPid: null, activeJournalStage: null, activeStageRunId: null}
++    : stageRunnerPid == null
++      ? {}
++      : {activeStageRunnerPid: Number(stageRunnerPid), activeJournalStage: journalStage || null, activeStageRunId: stageRunId || null};
++  return updateSupervisorSideLaneLease({file, runId, stage, ownerPid, patch});
++}
++
++export function releaseSupervisorSideLaneLease({file, runId, stage, ownerPid = null} = {}) {
++  let current;
++  try { current = readJson(file); }
++  catch (error) { if (error?.code === "ENOENT") return false; throw error; }
++  if (current?.runId !== runId || current?.stage !== stage || (ownerPid != null && current.ownerPid !== Number(ownerPid))) return false;
++  fs.rmSync(file, {force: true});
++  return true;
++}
++
++export function finishSupervisorSideLaneLease({file, runId, stage, ownerPid, status, now = new Date()} = {}) {
++  if (!["completed", "failed"].includes(status)) throw new Error("side-lane terminal status is invalid");
++  return updateSupervisorSideLaneLease({file, runId, stage, ownerPid, patch: {
++    ownerPid: null,
++    activeStageRunnerPid: null,
++    activeJournalStage: null,
++    activeStageRunId: null,
++    status,
++    finishedAt: now.toISOString(),
++  }, now});
++}

@@ -1,0 +1,546 @@
+diff --git a/build/config/rule_registry.json b/build/config/rule_registry.json
+index 1c9abb4..191cd6f 100644
+--- a/build/config/rule_registry.json
++++ b/build/config/rule_registry.json
+@@ -3014,6 +3014,31 @@
+       ],
+       "status": "enforced",
+       "configTier": "HARDCODED"
++    },
++    {
++      "id": "reuse-identity-bound-to-execution",
++      "statement": "Every reusable result is bound through the shared helper to engine implementation, execution route, relevant configuration, and inputs.",
++      "source": "W226-REUSE-IDENTITY-HELPER work order: every reuse path must be bound to engine, route, config and inputs through one helper.",
++      "enforcement": [
++        {
++          "symbol": "buildReuseIdentityFromPaths",
++          "file": "build/tools/lib/reuse_identity.mjs",
++          "kind": "guard"
++        },
++        {
++          "symbol": "reuseIdentityGuard",
++          "file": "build/tools/test_reuse_identity.mjs",
++          "kind": "test"
++        }
++      ],
++      "status": "enforced",
++      "reuseSurfaces": [
++        "build/tools/lib/stage_input_fingerprint.mjs",
++        "build/tools/lib/analysis_envelope.mjs",
++        "build/tools/lib/model_worker_pool.mjs",
++        "build/tools/lib/media_pool_adapter.mjs",
++        "build/tools/fetch_history_media.mjs"
++      ]
+     }
+   ]
+ }
+diff --git a/build/tools/lib/analysis_envelope.mjs b/build/tools/lib/analysis_envelope.mjs
+index c176649..6209793 100644
+--- a/build/tools/lib/analysis_envelope.mjs
++++ b/build/tools/lib/analysis_envelope.mjs
+@@ -7,7 +7,9 @@
+ import crypto from "node:crypto";
+ import fs from "node:fs";
+ import path from "node:path";
++import {fileURLToPath} from "node:url";
+ import {renameWithRetry} from "./files.mjs";
++import {buildReuseIdentityFromPaths} from "./reuse_identity.mjs";
+ 
+ export const ANALYSIS_ENVELOPE_SCHEMA_VERSION = 1;
+ export const ANALYSIS_REDUCER_VERSION = "analysis-envelope-reducer-v1";
+@@ -70,7 +72,17 @@ export function analysisIdentity({input, inputHash, root = process.cwd(), capabi
+     contract: stable(contract || {}),
+     reducerVersion: text(reducerVersion) || ANALYSIS_REDUCER_VERSION,
+   };
+-  return {...identity, hash: sha256(Buffer.from(stableAnalysisJson(identity)))};
++  const reuseIdentity = buildReuseIdentityFromPaths({
++    scope: "task-cache:analysis",
++    engineRoot: fs.existsSync(path.join(root, "build/tools/lib/analysis_envelope.mjs"))
++      ? root
++      : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."),
++    projectRoot: root,
++    engineFiles: ["build/tools/lib/analysis_envelope.mjs"],
++    routeRevision: {capability: identity.capability, operation: identity.operation, provider: identity.provider, model: identity.model, backend: identity.backend},
++    inputs: {input: identity.input, contract: identity.contract, reducerVersion: identity.reducerVersion},
++  });
++  return {...identity, reuseIdentity, hash: reuseIdentity.identitySha256};
+ }
+ 
+ export function analysisCacheFile(root, namespace, identity) {
+diff --git a/build/tools/lib/model_worker_pool.mjs b/build/tools/lib/model_worker_pool.mjs
+index 154b449..928b8d1 100644
+--- a/build/tools/lib/model_worker_pool.mjs
++++ b/build/tools/lib/model_worker_pool.mjs
+@@ -3,6 +3,7 @@ import fs from "node:fs";
+ import os from "node:os";
+ import path from "node:path";
+ import {renameWithRetry} from "./files.mjs";
++import {buildReuseIdentityFromPaths} from "./reuse_identity.mjs";
+ import { loadEnv, credential } from "./env.mjs";
+ import { requestJson } from "./http.mjs";
+ import { fallbackEligibility, loadLimitState, observeProviderResponse, recordLimitObservation, matchingObservations, canonicalScopeKey, reapExpiredReservations, reserveQuota, releaseQuota, saveLimitState, sanitizeSerialized } from "./provider_rate_limits.mjs";
+@@ -35,7 +36,17 @@ export async function refreshModelCatalog({root=process.cwd(),discover=discoverO
+ export function loadModelCatalog(root=process.cwd()){const p=loadWorkerPolicy(root);return readJson(path.join(root,p.discovery.cacheFile),{schemaVersion:1,provider:"opencode-go",authoritative:false,models:[]});}
+ export function combinedUsdPerMillion(metadata){if(!metadata)return null;const input=Number(metadata.inputCost),output=Number(metadata.outputCost);if(!Number.isFinite(input)||!Number.isFinite(output))return null;if(metadata.costUnit==="usd-per-million-tokens")return input+output;if(metadata.costUnit==="usd-per-token")return(input+output)*1_000_000;return null;}
+ export function modelClass(modelId,policy=loadWorkerPolicy(),metadata=null){const id=typeof modelId==="string"?modelId:modelId?.id,f=modelFamily(id),hasProtocol=metadata?.apiStyle||inferOpenCodeGoApiStyle(id,metadata||{});if(!hasProtocol||isDeprecatedCatalogModel(id,policy))return"unclassified";if(isLocalOnlyModel(id,policy))return"unclassified";const cost=combinedUsdPerMillion(metadata);if(cost!=null&&cost<=Number(policy.routing.bulkCheapMaxCombinedUsdPerMillion??1))return"bulk-cheap";if(cost==null&&(policy.routing.legacyCheapModelPatterns||[]).some(p=>id.toLowerCase().includes(p))&&/mimo-v2/i.test(id))return"bulk-cheap";if(cost!=null&&cost<=Number(policy.routing.strongerCheapMaxCombinedUsdPerMillion??5)&&policy.routing.strongerFamilies.includes(f))return"stronger-cheap";return"unclassified";}
+-export function taskFingerprint(task,modelIdentity=null){return sha({role:task.role,inputHashes:task.inputHashes||{},promptVersion:task.promptVersion,outputSchema:task.outputSchema,model:modelIdentity||undefined});}
++export function taskFingerprint(task,modelIdentity=null,root=process.cwd()){
++  return buildReuseIdentityFromPaths({
++    scope:"task-cache:model-worker",
++    engineRoot:root,
++    projectRoot:root,
++    engineFiles:["build/tools/lib/model_worker_pool.mjs"],
++    configFiles:["build/config/worker_orchestration.json","build/config/llm_routing.json"],
++    routeRevision:{provider:"opencode-go",model:modelIdentity||null,route:task.route||null,endpoint:task.endpoint||null},
++    inputs:{role:task.role,inputHashes:task.inputHashes||{},promptVersion:task.promptVersion,outputSchema:task.outputSchema,taskConfig:task.config||{},scope:task.scope||null},
++  }).identitySha256;
++}
+ function validate(t){for(const f of ["taskId","role","risk","modality","dependencies","requiredCapabilities","outputSchema","promptVersion"])if(t[f]===undefined)throw new Error(`worker task missing ${f}`);return t;}
+ function policyState(root,p){return readJson(path.join(root,p.stateFile),{schemaVersion:1,models:{},taskFailures:{}});}
+ function qualificationState(root,p){return readJson(path.join(root,p.qualificationFile||"build/runtime/opencode_go_qualification.json"),{schemaVersion:1,models:{}});}
+@@ -82,14 +93,14 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
+     const value = await deterministic(task);
+     if (value !== undefined) return {ok:true,deterministic:true,value,modelCalls:0};
+   }
+-  const p=loadWorkerPolicy(root), s=policyState(root,p), base=taskFingerprint(task), dynamicPoolTask=task.dynamicPool===true||task.engineering===true;
++  const p=loadWorkerPolicy(root), s=policyState(root,p), base=taskFingerprint(task,null,root), dynamicPoolTask=task.dynamicPool===true||task.engineering===true;
+   if (!force && !dynamicPoolTask && s.taskFailures?.[base]) return {ok:false,degraded:true,error:"unchanged failed request is not retried"};
+   const sel=selectWorkers({root,task});
+-  const selected=sel.selected.filter(pick=>force||!dynamicPoolTask||!s.taskFailures?.[taskFingerprint(task,pick.model)]);
++  const selected=sel.selected.filter(pick=>force||!dynamicPoolTask||!s.taskFailures?.[taskFingerprint(task,pick.model,root)]);
+   if (!selected.length) return {ok:false,degraded:true,error:"OpenCode Go unavailable or no capable model is available",reason:sel.reason};
+   const results=[],failures=[];
+   for (const pick of selected) {
+-    const file=cacheFile(root,p,taskFingerprint(task,pick.model));
++    const file=cacheFile(root,p,taskFingerprint(task,pick.model,root));
+     if (!force && usable(file,task)) { results.push({...readJson(file,null),cacheHit:true,model:pick.model}); continue; }
+     const row=s.models[pick.model] ||= {calls:0,failures:0,rateLimits:0,successRate:0,transportSuccesses:0,transportFailures:0,admissibleResponses:0,admissibilityFailures:0,admissibilityStatus:"unknown",contractHealthy:true};
+     let reservations=[];
+@@ -139,7 +150,7 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
+         row.rateLimits++;
+         const e=observation.eligibleAt?{eligibleAt:observation.eligibleAt,source:observation.source,providerResetAt:null}:{...fallbackEligibility(row.rateLimits,now(),p.routing)};
+         if (e.terminal) {
+-          const key=dynamicPoolTask?taskFingerprint(task,pick.model):base;
++          const key=dynamicPoolTask?taskFingerprint(task,pick.model,root):base;
+           s.taskFailures[key]={error:"retry-budget-exhausted",attemptCount:row.rateLimits,diagnostic:{provider,model:pick.model,attempt:row.rateLimits}};
+           failures.push({...envelope,status:"retry-budget-exhausted",terminal:true,nextEligibleAt:null,reason:"fallback retry budget exhausted"});
+           saveState(root,p,s);
+@@ -150,7 +161,7 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
+         saveState(root,p,s);
+         continue;
+       }
+-      const key=dynamicPoolTask?taskFingerprint(task,pick.model):base;
++      const key=dynamicPoolTask?taskFingerprint(task,pick.model,root):base;
+       const envelope=workerFailureEnvelope(error,{provider,model:pick.model});
+       s.taskFailures[key]={error:envelope.error,code:envelope.code,errorClass:envelope.errorClass,authoritative:envelope.authoritative,quarantined:envelope.quarantined,completionStatus:envelope.completionStatus,outputBudget:envelope.outputBudget,completionTelemetry:envelope.completionTelemetry};
+       failures.push(envelope);
+diff --git a/build/tools/test_fetch_history_media_identity.mjs b/build/tools/test_fetch_history_media_identity.mjs
+index a92bd07..51f28e7 100644
+--- a/build/tools/test_fetch_history_media_identity.mjs
++++ b/build/tools/test_fetch_history_media_identity.mjs
+@@ -50,6 +50,9 @@ test("fetch history identity helpers are import-safe and episode-scoped", async
+   assert.notEqual(narrativeKey, ep2, "new narrative video query policy invalidates prior item-level candidate reuse");
+   assert.equal(JSON.parse(narrativeKey).candidateRankingVersion, 7, "unrelated sourcing identities retain their established version");
+   assert.equal(JSON.parse(narrativeKey).narrativeStockVideoPolicyVersion, 1);
++  assert.match(JSON.parse(ep2).reuseIdentitySha256, /^[a-f0-9]{64}$/i, "S12 item reuse includes the shared engine/route/config/input identity");
++  const outcomeOnly = helpers.sourcingKeyOf({...item, outcome: "documented-miss"}, {episode: episodeA, corpusFingerprint: "f".repeat(64)});
++  assert.equal(JSON.parse(outcomeOnly).reuseIdentitySha256, JSON.parse(ep2).reuseIdentitySha256, "outcome-only correction preserves the shared sourcing identity");
+ 
+   assert.equal(helpers.priorRecordMatchesEpisode({episode: episodeA}, episodeA), true);
+   assert.equal(helpers.priorRecordMatchesEpisode({episode: episodeB}, episodeA), false);
+diff --git a/build/tools/test_undefined_identifiers.mjs b/build/tools/test_undefined_identifiers.mjs
+index a9f3612..1cfeddf 100644
+--- a/build/tools/test_undefined_identifiers.mjs
++++ b/build/tools/test_undefined_identifiers.mjs
+@@ -15,9 +15,11 @@ const legacySourcingIdentity = sourcingKeyOf({
+   mediaType: "video", timelineStartSec: 3, timelineEndSec: 12, mustShow: ["ship"], mustAvoid: ["modern footage"],
+   youtubePurpose: "transformative-broll",
+ });
+-assert.equal(createHash("sha256").update(legacySourcingIdentity).digest("hex"),
++const {reuseIdentitySha256, ...legacyFields} = JSON.parse(legacySourcingIdentity);
++assert.match(reuseIdentitySha256, /^[a-f0-9]{64}$/, "S12 adds a current shared reuse identity");
++assert.equal(createHash("sha256").update(JSON.stringify(legacyFields)).digest("hex"),
+   "309992632d6c023184e0d1da17df62ded7224cffff706b1ab9651249d0e942c7",
+-  "the legacy S14 sourcing identity contract must remain stable");
++  "the existing sourcing fields remain stable while the implementation binding changes");
+ 
+ const planted = analyzeJavaScript("const value = plantedUndefined;", {filename: "fixture.mjs"});
+ assert.deepEqual(planted.map(({filename, line, name, kind}) => ({filename, line, name, kind})), [
+diff --git a/build/tools/lib/reuse_identity.mjs b/build/tools/lib/reuse_identity.mjs
+new file mode 100644
+index 0000000..2046a98
+--- /dev/null
++++ b/build/tools/lib/reuse_identity.mjs
+@@ -0,0 +1,276 @@
++import crypto from "node:crypto";
++import fs from "node:fs";
++import path from "node:path";
++import {fileURLToPath} from "node:url";
++import {resolveEngineRoot} from "./env.mjs";
++
++const SHA256 = /^[a-f0-9]{64}$/i;
++const MODULE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
++const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
++const fileHashCache = new Map();
++
++export function canonicalReuseJson(value) {
++  if (Array.isArray(value)) return `[${value.map(canonicalReuseJson).join(",")}]`;
++  if (value && typeof value === "object") {
++    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonicalReuseJson(value[key])}`).join(",")}}`;
++  }
++  return JSON.stringify(value);
++}
++
++export function reuseValueHash(value) {
++  return sha256(canonicalReuseJson(value));
++}
++
++function safeFile(root, relative) {
++  const base = path.resolve(root), target = path.resolve(base, String(relative || ""));
++  if (!relative || target === base || !target.startsWith(`${base}${path.sep}`)) throw new Error(`reuse identity path escapes its root: ${relative || "<empty>"}`);
++  let cursor = base;
++  const parts = path.relative(base, target).split(path.sep);
++  for (let index = 0; index < parts.length; index += 1) {
++    cursor = path.join(cursor, parts[index]);
++    if (!fs.existsSync(cursor)) return null;
++    const stat = fs.lstatSync(cursor);
++    if (stat.isSymbolicLink()) throw new Error(`reuse identity refuses a symbolic link: ${relative}`);
++    if (index < parts.length - 1 && !stat.isDirectory()) throw new Error(`reuse identity path contains a non-directory: ${relative}`);
++  }
++  return target;
++}
++
++function hashPath(root, relative) {
++  const target = safeFile(root, relative);
++  if (!target) return null;
++  const stat = fs.lstatSync(target);
++  if (stat.isFile()) {
++    const cached = fileHashCache.get(target);
++    if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs && cached.ctimeMs === stat.ctimeMs) return cached.sha256;
++    const sha = sha256(fs.readFileSync(target));
++    fileHashCache.set(target, {size: stat.size, mtimeMs: stat.mtimeMs, ctimeMs: stat.ctimeMs, sha256: sha});
++    return sha;
++  }
++  if (!stat.isDirectory()) throw new Error(`reuse identity path is not a file or directory: ${relative}`);
++  const rows = [];
++  const visit = directory => {
++    for (const entry of fs.readdirSync(directory, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
++      const child = path.join(directory, entry.name), childRelative = path.relative(root, child).replaceAll("\\", "/"), childStat = fs.lstatSync(child);
++      if (childStat.isSymbolicLink()) throw new Error(`reuse identity refuses a symbolic link: ${childRelative}`);
++      if (childStat.isDirectory()) visit(child);
++      else if (childStat.isFile()) rows.push({path: childRelative, sha256: sha256(fs.readFileSync(child))});
++      else throw new Error(`reuse identity refuses an unsupported filesystem entry: ${childRelative}`);
++    }
++  };
++  visit(target);
++  return reuseValueHash(rows);
++}
++
++function hashMap(value, name) {
++  if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError(`${name} must be an object`);
++  const result = {};
++  for (const [key, hash] of Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) {
++    if (hash !== null && !SHA256.test(String(hash || ""))) throw new TypeError(`${name}.${key} must be a SHA-256 or null for a missing file`);
++    result[String(key).replaceAll("\\", "/")] = hash === null ? null : String(hash).toLowerCase();
++  }
++  return result;
++}
++
++/** Build a strict identity for one reusable result. Only supplied, meaning-relevant fields bind it. */
++export function buildReuseIdentity({
++  scope,
++  engineTreeHash = null,
++  engineFileHashes = {},
++  routeRevision,
++  configHashes = {},
++  inputHashes = {},
++  outputHashes = {},
++} = {}) {
++  const normalizedScope = String(scope || "").trim();
++  if (!normalizedScope) throw new TypeError("reuse identity requires a scope");
++  const engine = engineTreeHash
++    ? {kind: "tree", sha256: String(engineTreeHash).toLowerCase()}
++    : {kind: "files", hashes: hashMap(engineFileHashes, "engineFileHashes")};
++  if (engine.kind === "tree" && !SHA256.test(engine.sha256)) throw new TypeError("reuse identity engineTreeHash must be a SHA-256");
++  if (engine.kind === "files" && !Object.keys(engine.hashes).length) throw new TypeError("reuse identity requires an engine tree hash or a non-empty engine file fingerprint");
++  if (routeRevision === undefined) throw new TypeError("reuse identity requires a route revision (use an explicit empty route object when none applies)");
++  const body = {
++    schemaVersion: 1,
++    scope: normalizedScope,
++    engine,
++    routeRevisionSha256: SHA256.test(String(routeRevision || "")) ? String(routeRevision).toLowerCase() : reuseValueHash(routeRevision),
++    configHashes: hashMap(configHashes, "configHashes"),
++    inputHashes: hashMap(inputHashes, "inputHashes"),
++    outputHashes: hashMap(outputHashes, "outputHashes"),
++  };
++  return {...body, identitySha256: reuseValueHash(body)};
++}
++
++/** Read the exact path sets for one current identity; missing files stay explicit and invalidate on appearance. */
++export function buildReuseIdentityFromPaths({
++  scope,
++  engineRoot = process.cwd(),
++  projectRoot = engineRoot,
++  engineTreeHash = null,
++  engineFiles = [],
++  routeRevision,
++  configFiles = [],
++  inputFiles = [],
++  outputFiles = [],
++  inputs = {},
++  outputs = {},
++} = {}) {
++  const fileHashes = (root, files) => Object.fromEntries([...new Set(files.map(String))].sort().map(relative => [relative.replaceAll("\\", "/"), hashPath(root, relative)]));
++  const engineFileHashes = fileHashes(engineRoot, engineFiles);
++  if (!engineTreeHash && !Object.values(engineFileHashes).some(Boolean)) throw new Error("reuse identity requires at least one current engine implementation file");
++  const combinedInputs = {...fileHashes(projectRoot, inputFiles), ...Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, reuseValueHash(value)]))};
++  const combinedOutputs = {...fileHashes(projectRoot, outputFiles), ...Object.fromEntries(Object.entries(outputs).map(([key, value]) => [key, reuseValueHash(value)]))};
++  return buildReuseIdentity({
++    scope,
++    engineTreeHash,
++    engineFileHashes: engineTreeHash ? {} : engineFileHashes,
++    routeRevision,
++    configHashes: fileHashes(projectRoot, configFiles),
++    inputHashes: combinedInputs,
++    outputHashes: combinedOutputs,
++  });
++}
++
++function readJson(file) {
++  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
++}
++
++function stageConfigFiles(map, stageId) {
++  const groups = map?.failureInputFingerprint?.channelConfigGroups || {};
++  const names = map?.failureInputFingerprint?.channelConfigGroupsByStage?.[stageId] || map?.failureInputFingerprint?.defaultChannelConfigGroups || [];
++  const files = names.flatMap(name => Array.isArray(groups[name]) ? groups[name] : []);
++  const scoped = {
++    S08: ["build/config/provider_registry.json", "build/config/provider_contracts.json", "build/config/provider_docs_audit.json"],
++    S09: ["build/config/media_flow_selection.json"],
++    S10: ["build/config/media_flow_selection.json"],
++    S11: ["build/config/media_flow_selection.json", "build/config/media_review_policy.json"],
++    S12: ["build/config/media_flow_selection.json", "build/config/documentary_sourcing_policy.json", "build/config/provider_registry.json", "build/config/provider_contracts.json", "build/config/free_first_routing.json"],
++    S13: ["build/config/media_flow_selection.json", "build/config/documentary_sourcing_policy.json", "build/config/media_review_policy.json"],
++    S14: ["build/config/media_flow_selection.json", "build/config/media_review_policy.json"],
++    S15: ["build/config/media_flow_selection.json", "build/config/documentary_sourcing_policy.json", "build/config/media_review_policy.json", "build/config/provider_registry.json", "build/config/provider_contracts.json"],
++    S16: ["build/config/media_review_policy.json"],
++    S17: ["build/config/codex_image_routing.json"],
++    S19: ["build/config/music_scoring_policy.json"],
++    S20: ["build/config/ambience_policy.json", "build/config/audio_event_policy.json"],
++    S21: ["build/config/storyboard_intelligence.json"],
++  };
++  return [...new Set([...files, ...(scoped[stageId] || [])])].sort();
++}
++
++function packageCommand(root, engineRoot, name) {
++  for (const base of [root, engineRoot]) {
++    const pkg = readJson(path.join(base, "package.json"));
++    if (typeof pkg?.scripts?.[name] === "string") return pkg.scripts[name];
++  }
++  return null;
++}
++
++function packageEntryFiles(command = "") {
++  return [...new Set(String(command).match(/(?:build|engine|scripts)\/[A-Za-z0-9_./-]+\.(?:mjs|cjs|js)/g) || [])];
++}
++
++function moduleClosure(engineRoot, entries) {
++  const pending = [...entries], found = new Set();
++  while (pending.length) {
++    const relative = pending.pop().replaceAll("\\", "/").replace(/^\.\//, "");
++    if (found.has(relative)) continue;
++    const file = safeFile(engineRoot, relative);
++    if (!file || !fs.statSync(file).isFile()) continue;
++    found.add(relative);
++    const source = fs.readFileSync(file, "utf8");
++    const references = /(?:\bimport\s*(?:[^'";]*?\sfrom\s*)?|\bexport\s+[^'";]*?\sfrom\s*|\bimport\s*\(\s*)["']([^"']+)["']/g;
++    for (const match of source.matchAll(references)) {
++      if (!match[1]?.startsWith(".")) continue;
++      const base = path.posix.normalize(path.posix.join(path.posix.dirname(relative), match[1]));
++      const candidates = path.posix.extname(base) ? [base] : [`${base}.mjs`, `${base}.js`, `${base}.cjs`, `${base}/index.mjs`];
++      const resolved = candidates.find(candidate => fs.existsSync(path.join(engineRoot, candidate)));
++      if (resolved) pending.push(resolved);
++    }
++  }
++  return [...found].sort();
++}
++
++function declaredInputPaths(stageRow, step, episode) {
++  const paths = [];
++  for (const input of step?.inputs || []) paths.push(String(input));
++  for (const required of stageRow?.requires || []) {
++    const id = String(required).split(":", 1)[0];
++    const dependency = /^S\d{2}$/.test(id) ? stageRow._mapStages?.find(row => row.id === id) : null;
++    for (const evidence of dependency?.evidence || []) paths.push(String(evidence));
++  }
++  return [...new Set(paths.map(value => value.replaceAll("EP###", episode || "EP###")))]
++    .filter(value => !value.includes("{") && !value.includes("}"))
++    .filter(value => !path.isAbsolute(value) && !value.includes(":") && !value.split(/[\\/]/).includes(".."));
++}
++
++/** Derive the current stage-scoped identity used by work-order and stage-journal reuse. */
++export function currentStageReuseIdentity({
++  root = process.cwd(),
++  episode = "",
++  stage,
++  stepId = null,
++  outputFiles = [],
++  inputFiles = [],
++  inputs = {},
++  extraConfigFiles = [],
++} = {}) {
++  const projectRoot = path.resolve(root);
++  let engineRoot = resolveEngineRoot(projectRoot);
++  if (!fs.existsSync(path.join(engineRoot, "build/tools/lib/reuse_identity.mjs"))) engineRoot = MODULE_ROOT;
++  const map = readJson(path.join(projectRoot, "production/EXECUTION_MAP.json")) || readJson(path.join(engineRoot, "production/EXECUTION_MAP.json")) || {};
++  const stageRow = (map.stages || []).find(row => [row.id, row.name, row.stageRunnerName].some(value => value && String(value) === String(stage))) || null;
++  const stageId = stageRow?.id || String(stage || "unknown-stage");
++  const workflow = [...(stageRow?.persistentSupervisor?.workflow || []), ...(stageRow?.outerSupervisor?.workflow || [])];
++  const selectedStep = stepId ? workflow.find(row => String(row.id) === String(stepId)) || null : null;
++  const steps = selectedStep ? [selectedStep] : workflow;
++  const commands = Object.fromEntries([...new Set(steps.map(row => row.packageScript).filter(Boolean))].sort().map(name => [name, packageCommand(projectRoot, engineRoot, name)]));
++  const routeFiles = [];
++  if (steps.some(row => /author|review|worker/i.test(`${row.kind || ""} ${row.owner || ""}`))) routeFiles.push("build/config/worker_orchestration.json", "build/config/llm_routing.json");
++  if (steps.some(row => /provider|remote/i.test(String(row.kind || ""))) || ["S08", "S12", "S14", "S15"].includes(stageId)) routeFiles.push("build/config/provider_registry.json", "build/config/provider_contracts.json");
++  const entries = [
++    "build/tools/lib/reuse_identity.mjs",
++    "build/tools/lib/work_orders.mjs",
++    "build/tools/lib/autopilot_supervisor.mjs",
++    "build/tools/lib/stage_journal.mjs",
++    "build/tools/stage_runner.mjs",
++    ...Object.values(commands).flatMap(packageEntryFiles),
++  ];
++  const engineFiles = moduleClosure(engineRoot, entries);
++  const selectedContract = stageRow
++    ? selectedStep ? {id: stageRow.id, requires: stageRow.requires || [], step: selectedStep, scriptCommand: selectedStep.packageScript ? commands[selectedStep.packageScript] : null}
++      : {stage: stageRow, scriptCommand: stageRow.script ? packageCommand(projectRoot, engineRoot, stageRow.script) : null}
++    : {stage: stageId, stepId, route: inputs.route || null};
++  const configFiles = [...new Set([...stageConfigFiles(map, stageId), ...routeFiles, ...extraConfigFiles])];
++  const currentInputs = [...new Set([...declaredInputPaths({...stageRow, _mapStages: map.stages || []}, selectedStep, episode), ...inputFiles])];
++  return buildReuseIdentityFromPaths({
++    scope: stepId ? `workflow:${stageId}:${stepId}` : `stage:${stageId}`,
++    engineRoot,
++    projectRoot,
++    engineFiles,
++    routeRevision: selectedContract,
++    configFiles,
++    inputFiles: currentInputs,
++    outputFiles,
++    inputs: {episode: String(episode || "").toUpperCase(), ...inputs},
++  });
++}
++
++export function reuseIdentityStatus(stored, current, {scope = null} = {}) {
++  const invalid = reason => ({ok: false, reason, mismatches: [reason]});
++  if (!stored || !current || typeof stored !== "object" || typeof current !== "object" || Array.isArray(stored) || Array.isArray(current)) return invalid("reuse-identity-missing");
++  if (stored.schemaVersion !== 1 || current.schemaVersion !== 1) return invalid("reuse-identity-schema");
++  if (scope && (stored.scope !== scope || current.scope !== scope)) return invalid("reuse-identity-scope");
++  const storedBody = {...stored}, currentBody = {...current};
++  delete storedBody.identitySha256;
++  delete currentBody.identitySha256;
++  if (!SHA256.test(String(stored.identitySha256 || "")) || reuseValueHash(storedBody) !== stored.identitySha256) return invalid("reuse-identity-stored-hash");
++  if (!SHA256.test(String(current.identitySha256 || "")) || reuseValueHash(currentBody) !== current.identitySha256) return invalid("reuse-identity-current-hash");
++  if (stored.identitySha256 === current.identitySha256 && canonicalReuseJson(storedBody) === canonicalReuseJson(currentBody)) return {ok: true, reason: "reuse-identity-current", mismatches: []};
++  const mismatches = Object.keys({...storedBody, ...currentBody}).filter(key => canonicalReuseJson(storedBody[key]) !== canonicalReuseJson(currentBody[key])).sort();
++  return {ok: false, reason: "reuse-identity-changed", mismatches};
++}
++
++export function isReuseIdentityCurrent(stored, current, options = {}) {
++  return reuseIdentityStatus(stored, current, options).ok;
++}
+diff --git a/build/tools/test_reuse_identity.mjs b/build/tools/test_reuse_identity.mjs
+new file mode 100644
+index 0000000..ad36135
+--- /dev/null
++++ b/build/tools/test_reuse_identity.mjs
+@@ -0,0 +1,90 @@
++#!/usr/bin/env node
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import {buildReuseIdentity, reuseIdentityStatus} from "./lib/reuse_identity.mjs";
++import {taskFingerprint} from "./lib/model_worker_pool.mjs";
++
++const root = process.cwd();
++const base = {
++  scope: "fixture:reuse",
++  engineFileHashes: {"build/tools/worker.mjs": "a".repeat(64)},
++  routeRevision: {provider: "fixture", model: "one"},
++  configHashes: {"build/config/route.json": "b".repeat(64)},
++  inputHashes: {"episode/input.json": "c".repeat(64)},
++};
++const identity = buildReuseIdentity(base);
++assert.equal(reuseIdentityStatus(identity, buildReuseIdentity(base)).ok, true);
++for (const changed of [
++  {...base, engineFileHashes: {"build/tools/worker.mjs": "d".repeat(64)}},
++  {...base, routeRevision: {provider: "fixture", model: "two"}},
++  {...base, configHashes: {"build/config/route.json": "e".repeat(64)}},
++  {...base, inputHashes: {"episode/input.json": "f".repeat(64)}},
++]) assert.equal(reuseIdentityStatus(identity, buildReuseIdentity(changed)).ok, false, "engine, route, config, and input changes each invalidate reuse");
++assert.throws(() => buildReuseIdentity({scope: "missing-engine", routeRevision: {}, engineFileHashes: {}}), /engine tree hash or a non-empty engine file fingerprint/);
++
++const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "reuse-identity-"));
++try {
++  for (const [relative, body] of Object.entries({
++    "build/tools/lib/model_worker_pool.mjs": "fixture worker implementation",
++    "build/config/worker_orchestration.json": "fixture worker route",
++    "build/config/llm_routing.json": "fixture task routing",
++  })) {
++    const file = path.join(fixtureRoot, relative);
++    fs.mkdirSync(path.dirname(file), {recursive: true});
++    fs.writeFileSync(file, body);
++  }
++  const task = {role: "author", route: "configured-route", inputHashes: {source: "a".repeat(64)}, promptVersion: 1, outputSchema: {type: "object"}};
++  const current = taskFingerprint(task, "fixture-model", fixtureRoot);
++  assert.equal(taskFingerprint(task, "fixture-model", fixtureRoot), current, "same task execution identity is reusable");
++  assert.notEqual(taskFingerprint({...task, route: "replacement-route"}, "fixture-model", fixtureRoot), current, "model-task route changes invalidate the cache");
++  assert.notEqual(taskFingerprint({...task, inputHashes: {source: "b".repeat(64)}}, "fixture-model", fixtureRoot), current, "model-task inputs invalidate the cache");
++  fs.writeFileSync(path.join(fixtureRoot, "build/config/llm_routing.json"), "changed task routing");
++  assert.notEqual(taskFingerprint(task, "fixture-model", fixtureRoot), current, "model-task config changes invalidate the cache");
++} finally {
++  const resolved = path.resolve(fixtureRoot), base = path.resolve(os.tmpdir()) + path.sep;
++  if (!resolved.startsWith(base)) throw new Error("refusing to remove reuse test directory outside temp root");
++  fs.rmSync(resolved, {recursive: true, force: true});
++}
++
++function reuseIdentityGuard() {
++  const registry = JSON.parse(fs.readFileSync(path.join(root, "build/config/rule_registry.json"), "utf8"));
++  const rule = registry.rules.find(row => row.id === "reuse-identity-bound-to-execution");
++  assert(rule, "reuse identity rule is registered");
++  assert(Array.isArray(rule.reuseSurfaces) && rule.reuseSurfaces.length >= 5, "the rule lists audited reuse entrypoints");
++  for (const relative of rule.reuseSurfaces) {
++    const source = fs.readFileSync(path.join(root, relative), "utf8");
++    assert(source.includes("reuse_identity.mjs"), `${relative} imports the shared identity helper`);
++    assert(/buildReuseIdentity|currentStageReuseIdentity/.test(source), `${relative} uses the shared identity helper`);
++  }
++  const declaredReuseConstructors = [
++    ["export function taskFingerprint(", "build/tools/lib/model_worker_pool.mjs"],
++    ["export function analysisIdentity(", "build/tools/lib/analysis_envelope.mjs"],
++    ["export function computeStageInputFingerprint(", "build/tools/lib/stage_input_fingerprint.mjs"],
++    ["export function sourcingKeyOf(", "build/tools/fetch_history_media.mjs"],
++    ["function checkpointPayload(", "build/tools/lib/media_pool_adapter.mjs"],
++    ["function readCheckpoint(", "build/tools/lib/media_pool_adapter.mjs"],
++  ];
++  const walk = directory => fs.readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
++    const absolute = path.join(directory, entry.name);
++    return entry.isDirectory() ? walk(absolute) : entry.isFile() && absolute.endsWith(".mjs") ? [absolute] : [];
++  });
++  const productionFiles = walk(path.join(root, "build/tools")).filter(file => !/(?:^|[\\/])test_[^\\/]+\.mjs$/.test(file));
++  for (const file of productionFiles) {
++    const source = fs.readFileSync(file, "utf8");
++    for (const [signature, owner] of declaredReuseConstructors) {
++      if (!source.includes(signature)) continue;
++      const relative = path.relative(root, file).replaceAll("\\", "/");
++      assert.equal(relative, owner, `${relative} adds a reusable-result constructor; register and bind it through the shared helper`);
++      assert(rule.reuseSurfaces.includes(relative), `${relative} is listed as a shared-identity surface`);
++    }
++  }
++  const workerCache = fs.readFileSync(path.join(root, "build/tools/lib/model_worker_pool.mjs"), "utf8");
++  assert(workerCache.includes("taskFingerprint(task,modelIdentity=null,root=process.cwd())"), "task cache fingerprints require the current root for engine and route binding");
++  const stages = fs.readFileSync(path.join(root, "build/tools/lib/stage_input_fingerprint.mjs"), "utf8");
++  assert(stages.includes("sha256: reuseIdentity.identitySha256"), "stage reuse consumes the shared identity digest");
++}
++reuseIdentityGuard();
++
++console.log("test_reuse_identity: PASS");

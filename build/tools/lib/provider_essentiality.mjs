@@ -120,7 +120,11 @@ function poolCandidatesFor(requirement, priorCandidates, priorMatchesPlan) {
   for (const record of Object.values(priorCandidates?.items || {})) {
     for (const candidate of record?.candidates || []) {
       if (candidate?.mediaType !== requirement.mediaType || !SHA256.test(String(candidate?.contentSha256 || ""))) continue;
-      const aliases = Array.isArray(candidate.allocationAliases) ? candidate.allocationAliases : record?.allocationAliases;
+      const aliases = Array.isArray(candidate.allocationAliases)
+        ? candidate.allocationAliases
+        : Array.isArray(candidate.allocationAliasRefs)
+          ? candidate.allocationAliasRefs.map(index => record?.allocationAliases?.[index])
+          : record?.allocationAliases;
       if (!Array.isArray(aliases) || !aliases.some(alias => alias?.coverageEntityId === requirement.entityId && allocationIds.has(alias.allocationId))) continue;
       found.set(candidate.contentSha256, candidate);
     }
@@ -161,10 +165,10 @@ function addPoolEssentiality({plan, registry, requiredIds, priorCandidates, prio
 }
 
 /** Bind a pool-first preflight to the currently selectable W101 flow and validated W102 hashes. */
-export function createProviderPreflightFlowBinding({plan, planSha256 = null, registry} = {}) {
+export function createProviderPreflightFlowBinding({plan, planSha256 = null, registry, offlineDryRun = false} = {}) {
   if (!plan || plan.flowId === undefined || plan.flowId === FLOW_IDS.LEGACY) return null;
   if (plan.flowId !== FLOW_IDS.POOL_FIRST) throw new Error(`provider preflight refuses unsupported media flow ${String(plan.flowId)}`);
-  const selection = resolveMediaFlow({requestedFlowId: plan.flowId});
+  const selection = resolveMediaFlow({requestedFlowId: plan.flowId, offlineDryRun});
   if (!selection.ok) throw Object.assign(new Error(selection.reason.message), {code: selection.code});
 
   for (const field of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageEntitiesSha256"]) {
@@ -395,9 +399,9 @@ export function coverageStampBinding({ episode, planSha256 = null, priorCandidat
 }
 
 /** Build the coverage result and its complete stamp binding through one S08/S12 path. */
-export function buildProviderCoverageBinding({ episode, plan, planSha256 = null, priorCandidates = null, priorCandidatesSha256 = null, registry, liveProviderIds = new Set(), flowBinding } = {}) {
+export function buildProviderCoverageBinding({ episode, plan, planSha256 = null, priorCandidates = null, priorCandidatesSha256 = null, registry, liveProviderIds = new Set(), flowBinding, offlineDryRun = false } = {}) {
   const identity = flowBinding === undefined
-    ? createProviderPreflightFlowBinding({plan, planSha256, registry})
+    ? createProviderPreflightFlowBinding({plan, planSha256, registry, offlineDryRun})
     : flowBinding;
   const coverage = assessProviderCoverage({registry, plan, priorCandidates, planSha256, liveProviderIds});
   const binding = coverageStampBinding({episode, planSha256, priorCandidatesSha256, coverage, liveProviderIds, flowBinding: identity});

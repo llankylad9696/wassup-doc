@@ -1,0 +1,874 @@
+diff --git a/build/config/provider_capabilities.json b/build/config/provider_capabilities.json
+index e5f57cb..061ecd4 100644
+--- a/build/config/provider_capabilities.json
++++ b/build/config/provider_capabilities.json
+@@ -36,7 +36,7 @@
+     "schemaVersion": 1,
+     "bestFitProviderRankMax": 2,
+     "firstChoiceQueryStageMax": 2,
+-    "maxCandidatesPerSlot": 80
++    "maxCandidatesPerSlot": 200
+   },
+   "mediaProviders": {
+     "schemaVersion": 1,
+diff --git a/build/tools/lib/candidate_batch_integrity.mjs b/build/tools/lib/candidate_batch_integrity.mjs
+index f288f9f..85bc350 100644
+--- a/build/tools/lib/candidate_batch_integrity.mjs
++++ b/build/tools/lib/candidate_batch_integrity.mjs
+@@ -4,6 +4,7 @@ import path from "node:path";
+ import {computeBatchHash} from "./batch_hash.mjs";
+ import {redactPersistedSecrets} from "./secret_redaction.mjs";
+ import {renameWithRetry} from "./files.mjs";
++import {writeJsonStreamSync} from "./streaming_json.mjs";
+ import {candidateIdentityFields, candidateIdentitySha256} from "./candidate_identity.mjs";
+ 
+ export const PROVIDER_MATERIALIZATION_ERROR = "provider-materialization-error";
+@@ -93,23 +94,20 @@ export function assertBatchHash(sheet, expectedHash, context = "candidate batch"
+   return actual;
+ }
+ 
+-/** Validate redaction and JSON round-trip before atomically replacing a sealed candidate file. */
++/** Validate redaction and the sealed identity before atomically streaming a candidate file. */
+ export function writeCandidateBatchAtomic(file, sheet, {root = path.dirname(path.dirname(path.dirname(file))), expectedBatchHash} = {}) {
+   const persisted = redactPersistedSecrets(sheet, {root});
+   assertBatchHash(persisted, expectedBatchHash, "redacted S14 candidate batch");
+-  const bytes = `${JSON.stringify(persisted, null, 2)}\n`;
+-  const roundTrip = JSON.parse(bytes);
+-  assertBatchHash(roundTrip, expectedBatchHash, "serialized S14 candidate batch");
+   fs.mkdirSync(path.dirname(file), {recursive: true});
+   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+   try {
+-    fs.writeFileSync(temp, bytes);
++    writeJsonStreamSync(temp, persisted, {pretty: true});
+     renameWithRetry(temp, file, {removeSourceOnFailure: true});
+   } catch (error) {
+     fs.rmSync(temp, {force: true});
+     throw error;
+   }
+-  return {batchHash: expectedBatchHash, bytes: Buffer.byteLength(bytes)};
++  return {batchHash: expectedBatchHash, bytes: fs.statSync(file).size};
+ }
+ 
+ /** Deterministic S14 cleanup for the known W147 defect; reviewSkipped is outside the S12 hash. */
+@@ -176,11 +174,10 @@ export function restoreS14CandidateFieldsFromPreimage(preimage, annotatedSheet)
+ 
+ export function writeJsonAtomic(file, value, {root = path.dirname(path.dirname(path.dirname(file)))} = {}) {
+   const persisted = redactPersistedSecrets(value, {root});
+-  const bytes = `${JSON.stringify(persisted, null, 2)}\n`;
+   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+   fs.mkdirSync(path.dirname(file), {recursive: true});
+   try {
+-    fs.writeFileSync(temp, bytes);
++    writeJsonStreamSync(temp, persisted, {pretty: true});
+     renameWithRetry(temp, file, {removeSourceOnFailure: true});
+   } catch (error) {
+     fs.rmSync(temp, {force: true});
+diff --git a/build/tools/lib/episode_media_retention.mjs b/build/tools/lib/episode_media_retention.mjs
+index 5e93189..dfb03e4 100644
+--- a/build/tools/lib/episode_media_retention.mjs
++++ b/build/tools/lib/episode_media_retention.mjs
+@@ -1,6 +1,7 @@
+ import crypto from "node:crypto";
+ import fs from "node:fs";
+ import path from "node:path";
++import {readJson as readStreamJson} from "./files.mjs";
+ import {FINAL_WATCHTHROUGH_DIRECTORY, FINAL_WATCHTHROUGH_PASS, atomicJson, finalWatchthroughSheetPath, validateFinalWatchthroughBundle, safeProjectFile, sha256File} from "./final_watchthrough.mjs";
+ 
+ const MEDIA_EXTENSIONS = new Set([
+@@ -12,7 +13,7 @@ const MEDIA_EXTENSIONS = new Set([
+ const rel = value => String(value).replaceAll("\\", "/");
+ 
+ function readJson(root, relative) {
+-  try { return JSON.parse(fs.readFileSync(path.join(root, relative), "utf8")); }
++  try { return readStreamJson(path.join(root, relative)); }
+   catch { return null; }
+ }
+ 
+@@ -322,4 +323,3 @@ export function purgeTransientEpisodeMedia({root = process.cwd(), episode, compl
+   atomicJson(root, receiptRelative, receipt);
+   return inspectPurgeReceipt({root, episode: ep, completion, receipt, deliveryCompleteSha256});
+ }
+-
+diff --git a/build/tools/lib/files.mjs b/build/tools/lib/files.mjs
+index 8cbe891..43d3d29 100644
+--- a/build/tools/lib/files.mjs
++++ b/build/tools/lib/files.mjs
+@@ -2,9 +2,10 @@ import fs from "node:fs";
+ import path from "node:path";
+ import crypto from "node:crypto";
+ import {redactPersistedSecrets} from "./secret_redaction.mjs";
++import {readJsonStreamSync, writeJsonStreamSync} from "./streaming_json.mjs";
+ 
+ // BOM-tolerant: agent-authored JSON written through PowerShell starts with U+FEFF.
+-export const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^﻿/, ""));
++export const readJson = file => readJsonStreamSync(file);
+ 
+ // CLI values are absent when the option is missing, has no following token, or is followed by
+ // another option. This keeps `--input --out ...` from turning `--out` into an input filename.
+@@ -45,8 +46,10 @@ export function writeJson(file, value) {
+   // just-written tmp file right as the next call tries to reuse the same name); a random suffix
+   // per call means no two writes ever contend for the same path, regardless of timing.
+   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+-  fs.writeFileSync(tmp, `${JSON.stringify(redactPersistedSecrets(value), null, 2)}\n`);
+-  renameWithRetry(tmp, file, {removeSourceOnFailure: true});
++  try {
++    writeJsonStreamSync(tmp, redactPersistedSecrets(value), {pretty: true});
++    renameWithRetry(tmp, file, {removeSourceOnFailure: true});
++  } catch (error) { fs.rmSync(tmp, {force: true}); throw error; }
+ }
+ 
+ export function safeName(value) {
+diff --git a/build/tools/lib/maintenance.mjs b/build/tools/lib/maintenance.mjs
+index 003303c..5441f16 100644
+--- a/build/tools/lib/maintenance.mjs
++++ b/build/tools/lib/maintenance.mjs
+@@ -12,10 +12,10 @@ import { sweepExpiredProviderSearchCache } from "./provider_clients.mjs";
+ import { resolveEngineRoot } from "./env.mjs";
+ import { checkHyperFramesRegistry, inspectHyperFramesRegistryWatch } from "./hyperframes_registry_watch.mjs";
+ import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./capability_lease.mjs";
+-import {renameWithRetry} from "./files.mjs";
++import {readJson as readStreamJson, renameWithRetry} from "./files.mjs";
+ import {jobWorkOrderFile} from "./job_store.mjs";
+ 
+-const readJson=(file,fallback=null)=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return fallback;}};
++const readJson=(file,fallback=null)=>{try{return readStreamJson(file);}catch{return fallback;}};
+ const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`);renameWithRetry(temp,file,{removeSourceOnFailure:true});};
+ const shaFile=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
+ const ageSeconds=(value,now)=>{const parsed=Date.parse(value||0);return Number.isFinite(parsed)?Math.max(0,(now.getTime()-parsed)/1000):Number.POSITIVE_INFINITY;};
+diff --git a/build/tools/lib/media_flow_identity.mjs b/build/tools/lib/media_flow_identity.mjs
+index f476eb4..f88d7b0 100644
+--- a/build/tools/lib/media_flow_identity.mjs
++++ b/build/tools/lib/media_flow_identity.mjs
+@@ -178,7 +178,30 @@ export function canonicalJson(value) {
+ 
+ /** Hash canonical JSON using lowercase SHA-256 hex. */
+ export function hashCanonical(value) {
+-  return crypto.createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
++  const digest = crypto.createHash("sha256");
++  const update = current => {
++    if (current === null || typeof current !== "object") { digest.update(JSON.stringify(current), "utf8"); return; }
++    if (Array.isArray(current)) {
++      digest.update("[");
++      for (let index = 0; index < current.length; index += 1) {
++        if (index) digest.update(",");
++        update(current[index]);
++      }
++      digest.update("]");
++      return;
++    }
++    digest.update("{");
++    const keys = Object.keys(current);
++    for (let index = 0; index < keys.length; index += 1) {
++      if (index) digest.update(",");
++      digest.update(JSON.stringify(keys[index]), "utf8");
++      digest.update(":");
++      update(current[keys[index]]);
++    }
++    digest.update("}");
++  };
++  update(canonicalValue(value));
++  return digest.digest("hex");
+ }
+ 
+ export const EMPTY_PLACEMENT_HASH = hashCanonical(EMPTY_PLACEMENT_ADVISORY);
+@@ -217,8 +240,8 @@ function currentMediaFlowConfig(root) {
+   return JSON.parse(fs.readFileSync(path.join(root, "build", "config", "media_flow.json"), "utf8"));
+ }
+ 
+-/** Resolve a requested flow against the current gate record and its source-tree evidence. */
+-export function resolveMediaFlow({requestedFlowId, root = process.cwd()} = {}) {
++/** Resolve a flow; offlineDryRun skips only comparing the current tree to the validated tree. */
++export function resolveMediaFlow({requestedFlowId, root = process.cwd(), offlineDryRun = false} = {}) {
+   const explicit = Object.hasOwn(arguments[0] || {}, "requestedFlowId");
+   let config;
+   try { config = currentMediaFlowConfig(root); } catch {
+@@ -273,16 +296,18 @@ export function resolveMediaFlow({requestedFlowId, root = process.cwd()} = {}) {
+       selectable: config.poolFirst?.selectable === true,
+     });
+   }
+-  let freshTreeHash;
+-  try { freshTreeHash = computeCurrentEngineTreeHash(currentEngineRootForFlowGate()).hash; } catch {
+-    return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree cannot be verified against W103 evidence.", {requiredGate: "W103", selectable: false});
+-  }
+-  if (freshTreeHash !== gate.evidenceBundle.engineTreeSha256) {
+-    return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree differs from the tree validated by W103; republish the gate.", {
+-      requiredGate: "W103", selectable: false,
+-      evidenceEngineTreeSha256: gate.evidenceBundle.engineTreeSha256,
+-      currentEngineTreeSha256: freshTreeHash,
+-    });
++  let freshTreeHash = gate.evidenceBundle.engineTreeSha256;
++  if (offlineDryRun !== true) {
++    try { freshTreeHash = computeCurrentEngineTreeHash(currentEngineRootForFlowGate()).hash; } catch {
++      return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree cannot be verified against W103 evidence.", {requiredGate: "W103", selectable: false});
++    }
++    if (freshTreeHash !== gate.evidenceBundle.engineTreeSha256) {
++      return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree differs from the tree validated by W103; republish the gate.", {
++        requiredGate: "W103", selectable: false,
++        evidenceEngineTreeSha256: gate.evidenceBundle.engineTreeSha256,
++        currentEngineTreeSha256: freshTreeHash,
++      });
++    }
+   }
+   return Object.freeze({ok: true, flowId: selectedFlowId, explicitlySelected: true, flowContractSha256: hashCanonical(FLOW_CONTRACTS[selectedFlowId]), cutoverGateSha256: gate.evidenceSha256, engineTreeSha256: freshTreeHash});
+ }
+@@ -311,7 +336,7 @@ function validateEpisodeFlowSelection(selection, {allowChannelOverrides = true}
+ }
+ 
+ /** Resolve the per-episode flow from channel data, falling back to the registered engine default. */
+-export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelProfile = null, requestedFlowId} = {}) {
++export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelProfile = null, requestedFlowId, offlineDryRun = false} = {}) {
+   const normalizedEpisode = String(episode || "").toUpperCase();
+   const match = /^EP(\d{3})$/.exec(normalizedEpisode);
+   if (!match) throw new TypeError("episode flow selection requires the active EP### identity");
+@@ -345,7 +370,7 @@ export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelP
+   if (Object.hasOwn(arguments[0] || {}, "requestedFlowId") && requestedFlowId !== dataFlowId) {
+     return selectorFailure("MEDIA_FLOW_SELECTION_MISMATCH", requestedFlowId, "EPISODE_FLOW_OVERRIDE_MISMATCH", "Requested flow conflicts with the active episode's configured flow.", {episode: normalizedEpisode, configuredFlowId: dataFlowId});
+   }
+-  const selection = resolveMediaFlow({requestedFlowId: dataFlowId, root});
++  const selection = resolveMediaFlow({requestedFlowId: dataFlowId, root, offlineDryRun});
+   return Object.freeze({...selection, episode: normalizedEpisode, selectionSource});
+ }
+ 
+diff --git a/build/tools/lib/provider_essentiality.mjs b/build/tools/lib/provider_essentiality.mjs
+index dec21d1..9c49423 100644
+--- a/build/tools/lib/provider_essentiality.mjs
++++ b/build/tools/lib/provider_essentiality.mjs
+@@ -120,7 +120,11 @@ function poolCandidatesFor(requirement, priorCandidates, priorMatchesPlan) {
+   for (const record of Object.values(priorCandidates?.items || {})) {
+     for (const candidate of record?.candidates || []) {
+       if (candidate?.mediaType !== requirement.mediaType || !SHA256.test(String(candidate?.contentSha256 || ""))) continue;
+-      const aliases = Array.isArray(candidate.allocationAliases) ? candidate.allocationAliases : record?.allocationAliases;
++      const aliases = Array.isArray(candidate.allocationAliases)
++        ? candidate.allocationAliases
++        : Array.isArray(candidate.allocationAliasRefs)
++          ? candidate.allocationAliasRefs.map(index => record?.allocationAliases?.[index])
++          : record?.allocationAliases;
+       if (!Array.isArray(aliases) || !aliases.some(alias => alias?.coverageEntityId === requirement.entityId && allocationIds.has(alias.allocationId))) continue;
+       found.set(candidate.contentSha256, candidate);
+     }
+@@ -161,10 +165,10 @@ function addPoolEssentiality({plan, registry, requiredIds, priorCandidates, prio
+ }
+ 
+ /** Bind a pool-first preflight to the currently selectable W101 flow and validated W102 hashes. */
+-export function createProviderPreflightFlowBinding({plan, planSha256 = null, registry} = {}) {
++export function createProviderPreflightFlowBinding({plan, planSha256 = null, registry, offlineDryRun = false} = {}) {
+   if (!plan || plan.flowId === undefined || plan.flowId === FLOW_IDS.LEGACY) return null;
+   if (plan.flowId !== FLOW_IDS.POOL_FIRST) throw new Error(`provider preflight refuses unsupported media flow ${String(plan.flowId)}`);
+-  const selection = resolveMediaFlow({requestedFlowId: plan.flowId});
++  const selection = resolveMediaFlow({requestedFlowId: plan.flowId, offlineDryRun});
+   if (!selection.ok) throw Object.assign(new Error(selection.reason.message), {code: selection.code});
+ 
+   for (const field of ["flowIdentitySha256", "sourcePlanSha256", "sourceLedgerSha256", "coverageEntitiesSha256"]) {
+@@ -395,9 +399,9 @@ export function coverageStampBinding({ episode, planSha256 = null, priorCandidat
+ }
+ 
+ /** Build the coverage result and its complete stamp binding through one S08/S12 path. */
+-export function buildProviderCoverageBinding({ episode, plan, planSha256 = null, priorCandidates = null, priorCandidatesSha256 = null, registry, liveProviderIds = new Set(), flowBinding } = {}) {
++export function buildProviderCoverageBinding({ episode, plan, planSha256 = null, priorCandidates = null, priorCandidatesSha256 = null, registry, liveProviderIds = new Set(), flowBinding, offlineDryRun = false } = {}) {
+   const identity = flowBinding === undefined
+-    ? createProviderPreflightFlowBinding({plan, planSha256, registry})
++    ? createProviderPreflightFlowBinding({plan, planSha256, registry, offlineDryRun})
+     : flowBinding;
+   const coverage = assessProviderCoverage({registry, plan, priorCandidates, planSha256, liveProviderIds});
+   const binding = coverageStampBinding({episode, planSha256, priorCandidatesSha256, coverage, liveProviderIds, flowBinding: identity});
+diff --git a/build/tools/lib/s15_current_batch_continuation.mjs b/build/tools/lib/s15_current_batch_continuation.mjs
+index 1c7f089..44ffeb3 100644
+--- a/build/tools/lib/s15_current_batch_continuation.mjs
++++ b/build/tools/lib/s15_current_batch_continuation.mjs
+@@ -6,7 +6,7 @@ import {computeBatchHash} from "./batch_hash.mjs";
+ import {s15ExactCanonicalSha256, s15ExactParentAssignmentSha256} from "./s15_exact_assignment_merge.mjs";
+ import {ensureWorkOrders, makeWorkOrder} from "./work_orders.mjs";
+ import {jobWorkOrderFile} from "./job_store.mjs";
+-import {writeJson} from "./files.mjs";
++import {readJson as readStreamJson, sha256File, writeJson} from "./files.mjs";
+ 
+ /**
+  * Provider-free continuation identity for a completed source successor whose parent
+@@ -28,7 +28,7 @@ const canonical = value => {
+   return value;
+ };
+ const digest = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
+-const fileSha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
++const fileSha = sha256File;
+ 
+ function fail(message) {
+   throw new Error(`s15 current-batch continuation: ${message}`);
+@@ -49,8 +49,7 @@ function readJson(root, relativePath, label) {
+   const file = inside(root, relativePath);
+   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) fail(`${label} is missing`);
+   try {
+-    const raw = fs.readFileSync(file, "utf8");
+-    return {file, path: relative(root, file), sha256: fileSha(file), value: JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw)};
++    return {file, path: relative(root, file), sha256: fileSha(file), value: readStreamJson(file)};
+   } catch (error) {
+     fail(`${label} is unreadable: ${error.message}`);
+   }
+diff --git a/build/tools/lib/s15_provider_dispatch_boundary.mjs b/build/tools/lib/s15_provider_dispatch_boundary.mjs
+index 9fe90f5..1edec20 100644
+--- a/build/tools/lib/s15_provider_dispatch_boundary.mjs
++++ b/build/tools/lib/s15_provider_dispatch_boundary.mjs
+@@ -1,6 +1,7 @@
+ import crypto from "node:crypto";
+ import fs from "node:fs";
+ import path from "node:path";
++import {readJson, sha256File} from "./files.mjs";
+ import {isS15VerifierEdgeExcluded} from "./s15_verifier_exclusions.mjs";
+ 
+ const SHA256 = /^[a-f0-9]{64}$/i;
+@@ -42,10 +43,6 @@ function safeResolve(root, value) {
+   return resolved;
+ }
+ 
+-function sha256File(file) {
+-  return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+-}
+-
+ function selectedAdapter(summary, capability) {
+   const row = summary?.routing?.[String(capability || "")];
+   if (!row || row.routeUnavailableReason) return {row, adapter: null, selected: ""};
+@@ -106,7 +103,7 @@ export function validateS15ProviderDispatchBoundary({root = process.cwd(), route
+   let candidates;
+   try {
+     if (lower(sha256File(candidatePath)) !== candidateSha) return fail("s15-review-scope-invalid", "exact provider dispatch candidate bytes drifted");
+-    candidates = JSON.parse(fs.readFileSync(candidatePath, "utf8"));
++    candidates = readJson(candidatePath);
+   } catch {
+     return fail("s15-review-scope-invalid", "exact provider dispatch candidate batch is unreadable");
+   }
+diff --git a/build/tools/lib/terminal_review_recovery.mjs b/build/tools/lib/terminal_review_recovery.mjs
+index ec2c63f..2522874 100644
+--- a/build/tools/lib/terminal_review_recovery.mjs
++++ b/build/tools/lib/terminal_review_recovery.mjs
+@@ -6,8 +6,9 @@ import fs from "node:fs";
+ import path from "node:path";
+ import crypto from "node:crypto";
+ import {TREATMENT_LADDER_STATUS, TREATMENT_LADDER_VISUAL_CLASS} from "./treatment_ladder_vocabulary.mjs";
++import {readJson as readStreamJson} from "./files.mjs";
+ 
+-const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
++const readJson = readStreamJson;
+ 
+ const sortedUnique = (values) => [...new Set((Array.isArray(values) ? values : []).map(value => String(value || "")).filter(Boolean))].sort();
+ const objectSha256 = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+diff --git a/build/tools/llm_triage_candidates.mjs b/build/tools/llm_triage_candidates.mjs
+index cedd481..75c9d6a 100644
+--- a/build/tools/llm_triage_candidates.mjs
++++ b/build/tools/llm_triage_candidates.mjs
+@@ -15,7 +15,7 @@
+ // Usage: node build/tools/llm_triage_candidates.mjs [--name <allocationName>] [--episode EPxxx]
+ import fs from "node:fs";
+ import path from "node:path";
+-import {flagValue} from "./lib/files.mjs";
++import {flagValue, readJson} from "./lib/files.mjs";
+ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+ verifyGateIntegrity("llm_triage_candidates.mjs");
+ import { runLlmTask } from "./lib/llm_client.mjs";
+@@ -32,7 +32,7 @@ const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
+ const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
+ const OUT = path.join(REVIEW_DIR, "llm_triage.json");
+ if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
+-const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
++const sheet = readJson(CANDIDATES);
+ const isPoolFirst = sheet.flowId === FLOW_IDS.POOL_FIRST;
+ 
+ const metadataPrompt = (name, record, rows) => `You are triaging b-roll/image candidates for a documentary beat by METADATA ONLY -- you have not
+diff --git a/build/tools/media_census.mjs b/build/tools/media_census.mjs
+index 8b11c0e..e0504fe 100644
+--- a/build/tools/media_census.mjs
++++ b/build/tools/media_census.mjs
+@@ -8,6 +8,7 @@ import {attemptCoverageErrors, flattenedQueries, validateExhaustionAttestation,
+ import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
+ import {assessProviderCoverage, coverageStampBinding} from "./lib/provider_essentiality.mjs";
+ import {computeBatchHash} from "./lib/batch_hash.mjs";
++import {sha256File} from "./lib/files.mjs";
+ import {EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, evidenceCardEligibility, evidenceCardManifestEntry, validateEvidenceCardSpec} from "./lib/evidence_card.mjs";
+ import {isModel3dFormat} from "./lib/model3d_asset_class.mjs";
+ import {prepareImageTreatmentEvidence} from "./lib/image_treatment.mjs";
+@@ -23,7 +24,7 @@ const REVIEW=path.join(ROOT,"assets","history","_review"),CANDIDATES=path.join(R
+ const PREFLIGHT=path.join(ROOT,"build","media_preflight_pass.json"),REGISTRY=path.join(ROOT,"build","config","provider_registry.json"),CONTRACTS=path.join(ROOT,"build","config","provider_contracts.json"),DOCS_AUDIT=path.join(ROOT,"build","config","provider_docs_audit.json");
+ const GENERATED_POLICY=path.join(ROOT,"build","config","generated_image_profile.json"),EVIDENCE_CARDS=path.join(ROOT,EVIDENCE_CARD_MANIFEST);
+ const GENERATED_ATTESTATION=path.join(ROOT,"assets","generated","_review","generated_review_attestation.json");
+-const read=readSharedJson,sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),hash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
++const read=readSharedJson,sha=sha256File,hash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+ const substantive=(value,min)=>typeof value==="string"&&value.trim().length>=min,inside=file=>{const p=path.resolve(ROOT,file);if(p===ROOT||!p.startsWith(`${ROOT}${path.sep}`))throw new Error(`unsafe path outside project: ${file}`);return p;};
+ if(process.env.W181_SHADOW_ONLY==="1"){
+   const markerFile=path.join(ROOT,".shadow-channel.json"),rootText=path.resolve(ROOT).replaceAll("\\","/");
+diff --git a/build/tools/pool_shadow_compare.mjs b/build/tools/pool_shadow_compare.mjs
+index 8969cc8..0a2740d 100644
+--- a/build/tools/pool_shadow_compare.mjs
++++ b/build/tools/pool_shadow_compare.mjs
+@@ -15,7 +15,7 @@ import {
+ import {assertObservationalToolRegistered} from "./lib/gate_integrity.mjs";
+ import {episodeFrom} from "./lib/stage_journal.mjs";
+ import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
+-import {writeJson} from "./lib/files.mjs";
++import {readJson as readStreamJson, sha256File, writeJson} from "./lib/files.mjs";
+ 
+ export const POOL_SHADOW_SCHEMA_VERSION = 1;
+ export const POOL_SHADOW_PERCENTILE_METHOD = "nearest-rank-v1";
+@@ -534,14 +534,11 @@ export function validatePoolShadowReport(report) {
+ }
+ 
+ function hashFile(file) {
+-  const digest = crypto.createHash("sha256");
+-  const data = fs.readFileSync(file);
+-  digest.update(data);
+-  return digest.digest("hex");
++  return sha256File(file);
+ }
+ 
+ function readJson(file, label) {
+-  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
++  try { return readStreamJson(file); }
+   catch (error) { fail(`${label} is missing or malformed: ${error.message}`); }
+ }
+ 
+diff --git a/build/tools/resolve_review_gaps.mjs b/build/tools/resolve_review_gaps.mjs
+index 6756799..a629f18 100644
+--- a/build/tools/resolve_review_gaps.mjs
++++ b/build/tools/resolve_review_gaps.mjs
+@@ -547,7 +547,7 @@ if (resolved.length) {
+     }
+   }
+   sealMissShortlistContract(shortlistDoc, candidatesDoc);
+-  fs.writeFileSync(CANDIDATES_FILE, `${JSON.stringify(candidatesDoc, null, 2)}\n`);
++  writeJson(CANDIDATES_FILE, candidatesDoc);
+   fs.writeFileSync(SHORTLIST_FILE, `${JSON.stringify(shortlistDoc, null, 2)}\n`);
+   fs.writeFileSync(MISSES_FILE, `${JSON.stringify(missesDoc, null, 2)}\n`);
+   const remainingGaps = (gapsDoc.gaps || []).filter((g) => !resolved.includes(g.name));
+diff --git a/build/tools/selection_golden.mjs b/build/tools/selection_golden.mjs
+index 0653c4b..4e9fb65 100644
+--- a/build/tools/selection_golden.mjs
++++ b/build/tools/selection_golden.mjs
+@@ -17,6 +17,7 @@
+ // one -- and, far worse, would let a rubric change hide behind an unchanged assignment.
+ import fs from "node:fs";
+ import path from "node:path";
++import {readJson} from "./lib/files.mjs";
+ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+ import { episodeFrom } from "./lib/stage_journal.mjs";
+ import { resolveCurrentAdaptiveContract } from "./lib/creative_director.mjs";
+@@ -40,7 +41,6 @@ function currentInitialReviewBudgetBySection() {
+   return Object.fromEntries(Object.entries(contract.values.sections).map(([section, values]) => [section, values.review.initialCandidatesPerBeat]));
+ }
+ 
+-const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+ const rel = (file) => path.relative(ROOT, file).replaceAll("\\", "/");
+ 
+ function die(message) {
+diff --git a/build/tools/shadow_s15.mjs b/build/tools/shadow_s15.mjs
+index 67340cd..03a58c7 100644
+--- a/build/tools/shadow_s15.mjs
++++ b/build/tools/shadow_s15.mjs
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env node
+ // Sequential, provider-free S15 proof runner for an already copied channel state.
+ import fs from "node:fs";
++import {readJson} from "./lib/files.mjs";
+ import path from "node:path";
+ import crypto from "node:crypto";
+ import {spawnSync} from "node:child_process";
+@@ -74,7 +75,7 @@ for (const required of ["build/production_mode.json", "build/media_plan.json", "
+ }
+ const candidateFile = path.join(shadowRoot, "assets/history/_review/candidates.json");
+ const candidateIdentityFile = path.join(shadowRoot, "assets/history/_review/candidate_identity.json");
+-const sourceCandidates = JSON.parse(fs.readFileSync(candidateFile, "utf8"));
++const sourceCandidates = readJson(candidateFile);
+ const recordedCandidateIdentity = JSON.parse(fs.readFileSync(candidateIdentityFile, "utf8"));
+ const expectedCandidateIdentity = candidateBatchSemanticBinding(sourceCandidates);
+ if (Object.keys(expectedCandidateIdentity).length !== Object.keys(recordedCandidateIdentity || {}).length ||
+@@ -137,7 +138,7 @@ function prepareReadOnlyArtifactMap() {
+   const sourceRootText = String(marker.readOnlyMediaRoot || "").trim();
+   if (!sourceRootText) return {mapped: 0, missing: 0};
+   const sourceRoot = fs.realpathSync(sourceRootText);
+-  const candidateDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
++  const candidateDoc = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
+   const candidates = Object.values(candidateDoc.items || {}).flatMap(record => Array.isArray(record?.candidates) ? record.candidates : []);
+   const entries = new Map();
+   let missing = 0;
+@@ -259,7 +260,7 @@ writeTranscript(`shadow review artifacts: exact read-only mappings=${mappedArtif
+ 
+ const receiptFile = path.join(shadowRoot, "assets/history/_review/treatment_ladder_receipt.json");
+ const startingReceipt = fs.existsSync(receiptFile) ? JSON.parse(fs.readFileSync(receiptFile, "utf8")) : null;
+-const startingCandidates = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
++const startingCandidates = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
+ writeTranscript(`starting copied receipt identity ${JSON.stringify({receiptSha256: startingReceipt?.receiptSha256 || null, generatedAt: startingReceipt?.generatedAt || null, batchHash: startingReceipt?.batchHash || null, resultingBatchHash: startingReceipt?.resultingBatchHash || null, currentCandidateBatchHash: startingCandidates.batchHash || null})}`);
+ let initialHistoryReview = {ok: false, code: 0, stdout: "W181 runs one shadow-only S15 completion pass", stderr: ""};
+ let initialRefusalCounts = {};
+@@ -296,7 +297,7 @@ const runReview = marker.orderId === "W181-S16-S18-FINISH" ? {ok: true, code: 0,
+ let ledgerReviewReuse = marker.orderId === "W181-S16-S18-FINISH" ? {status: "observed-hash-bound-ledger-reused-for-rate; synthetic-stubs-provider-free", providerCallsDuringAttempt: 0} : null;
+ if (marker.orderId !== "W181-S16-S18-FINISH" && !runReview.ok) {
+   const selectionDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/selections.json"), "utf8"));
+-  const candidateDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
++  const candidateDoc = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
+   const exactForeignPreflight = /refusing malformed\/foreign verifier exclusion state \(foreign S15 verifier exclusion batch hash\)/i.test(`${runReview.stdout}\n${runReview.stderr}`);
+   let boundVerdictCount = 0;
+   for (const [name, verdicts] of Object.entries(selectionDoc.candidateVerdicts || {})) {
+@@ -323,7 +324,7 @@ if (marker.orderId === "W181-S16-S18-FINISH") writeTranscript("W181 S15 uses obs
+ else writeTranscript("ordinary gap resolver skipped: copied state already contains the supervisor-owned terminal conversion whose independent history:review verification failed; the shadow run now repairs only its shortlist evidence and replays that verifier");
+ 
+ function candidateBatchHash(root) {
+-  return JSON.parse(fs.readFileSync(path.join(root, "assets/history/_review/candidates.json"), "utf8")).batchHash;
++  return readJson(path.join(root, "assets/history/_review/candidates.json")).batchHash;
+ }
+ 
+ function bootstrapShadowReceipt(candidates, plan) {
+@@ -401,7 +402,7 @@ function planItemForOutcome(plan, outcome) {
+ 
+ function prepareShadowOnlyLadder() {
+   const reviewRoot = path.join(shadowRoot, "assets/history/_review");
+-  const candidates = JSON.parse(fs.readFileSync(path.join(reviewRoot, "candidates.json"), "utf8"));
++  const candidates = readJson(path.join(reviewRoot, "candidates.json"));
+   const selections = JSON.parse(fs.readFileSync(path.join(reviewRoot, "selections.json"), "utf8"));
+   if (selections.batchHash !== candidates.batchHash) selections.candidateVerdicts = {};
+   selections.items = {};
+@@ -603,7 +604,7 @@ function prepareShadowOnlyLadder() {
+ }
+ 
+ function installShadowOnlyMissEvidence() {
+-  const candidates = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
++  const candidates = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
+   const shortlist = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/shortlist.json"), "utf8"));
+   const missesFile = path.join(shadowRoot, "assets/history/_review/misses.json");
+   const misses = JSON.parse(fs.readFileSync(missesFile, "utf8"));
+@@ -820,7 +821,7 @@ for (const entry of fs.readdirSync(path.join(shadowRoot, "production/jobs"), {wi
+ if (jobRows.length !== 1) throw new Error(`shadow S15 expected exactly one copied ${episode} job; found ${jobRows.length}`);
+ const {dir: jobDir, job} = jobRows[0];
+ const receiptAfterVerify = JSON.parse(fs.readFileSync(receiptFile, "utf8"));
+-const candidateAfterVerify = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
++const candidateAfterVerify = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
+ const terminalAttestationFile = path.join(jobDir, "terminal-review-quality-attestation.json");
+ const terminalAttestationSha256 = fs.existsSync(terminalAttestationFile)
+   ? crypto.createHash("sha256").update(fs.readFileSync(terminalAttestationFile)).digest("hex") : null;
+@@ -853,7 +854,7 @@ const mix = receipt.visualMixAssessment || {};
+ const queuedOutcomes = (receipt.outcomes || []).filter(row => row.status === "queued-for-review");
+ const topicQueuedOutcomes = queuedOutcomes.filter(row => (row.queueType || row.identity?.rungEvidence?.queueType) === "topic-pool");
+ const selectionDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/selections.json"), "utf8"));
+-const candidateDoc = JSON.parse(fs.readFileSync(path.join(shadowRoot, "assets/history/_review/candidates.json"), "utf8"));
++const candidateDoc = readJson(path.join(shadowRoot, "assets/history/_review/candidates.json"));
+ let reviewedTopicPoolPairs = 0;
+ let passingTopicPoolPairs = 0;
+ for (const [name, record] of Object.entries(candidateDoc.items || {})) {
+diff --git a/build/tools/verify_media_review.mjs b/build/tools/verify_media_review.mjs
+index 5cb1977..09ad85d 100644
+--- a/build/tools/verify_media_review.mjs
++++ b/build/tools/verify_media_review.mjs
+@@ -3,7 +3,7 @@ import fs from "node:fs";
+ import path from "node:path";
+ import crypto from "node:crypto";
+ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+-import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
++import {readJson as readSharedJson, renameWithRetry, sha256File} from "./lib/files.mjs";
+ import {validateSelection, scoreCandidate, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
+ import {loadScriptBeatIndex, reviewRequirementsForBeat, assessVisualMix, resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
+ import {validateTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
+@@ -25,7 +25,7 @@ const TREATMENT_LADDER = path.join(REVIEW, "treatment_ladder_receipt.json");
+ const OUT = path.join(REVIEW, "review_attestation.json");
+ const read = readSharedJson;
+ const readOptional = (file, fallback = {}) => { try { return read(file); } catch { return fallback; } };
+-const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
++const sha = sha256File;
+ const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
+ 
+ verifyGateIntegrity("verify_media_review.mjs");
+diff --git a/engine/adapters/evidence_context.mjs b/engine/adapters/evidence_context.mjs
+index 0b00011..d1051b7 100644
+--- a/engine/adapters/evidence_context.mjs
++++ b/engine/adapters/evidence_context.mjs
+@@ -1,6 +1,7 @@
+ import { createHash } from "node:crypto";
+ import fs from "node:fs";
+ import path from "node:path";
++import {readJsonStreamSync} from "../../build/tools/lib/streaming_json.mjs";
+ 
+ /** Raised by a mapper when required producer evidence is absent or not bound to this episode. */
+ export class EvidenceError extends Error {
+@@ -25,6 +26,11 @@ export function createEvidenceContext({ root, episode, head, identity, prior = {
+     reads.set(rel, createHash("sha256").update(bytes).digest("hex"));
+     return rel;
+   };
++  const recordDigest = (relative, digest) => {
++    const rel = relative.replaceAll("EP###", episode);
++    reads.set(rel, digest);
++    return rel;
++  };
+   const ctx = {
+     root,
+     episode,
+@@ -42,9 +48,15 @@ export function createEvidenceContext({ root, episode, head, identity, prior = {
+       return bytes.toString("utf8");
+     },
+     readJson(relative) {
+-      const text = ctx.readText(relative);
++      const file = resolve(relative);
++      if (!fs.existsSync(file)) throw new EvidenceError("evidence_missing", [`${relative.replaceAll("EP###", episode)} does not exist`]);
+       try {
+-        return JSON.parse(text);
++        const digest = createHash("sha256");
++        const fd = fs.openSync(file, "r"), buffer = Buffer.alloc(8 * 1024 * 1024);
++        try { let count; while ((count = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) digest.update(buffer.subarray(0, count)); }
++        finally { fs.closeSync(fd); }
++        recordDigest(relative, digest.digest("hex"));
++        return readJsonStreamSync(file);
+       } catch (error) {
+         throw new EvidenceError("evidence_malformed", [`${relative.replaceAll("EP###", episode)}: ${error.message}`]);
+       }
+diff --git a/engine/tests/pool_batch_identity.test.mjs b/engine/tests/pool_batch_identity.test.mjs
+index 7f0b884..ada633c 100644
+--- a/engine/tests/pool_batch_identity.test.mjs
++++ b/engine/tests/pool_batch_identity.test.mjs
+@@ -124,6 +124,22 @@ test("pool-first batch identity binds common hashes, content, aliases, and compl
+   assert.equal(binding.rightsSnapshotSha256, sheet.rightsSnapshotSha256);
+   assert.equal(binding.placementHash, sheet.placementHash);
+ 
++  const compact = structuredClone(sheet);
++  for (const record of Object.values(compact.items)) {
++    const aliases = new Map();
++    for (const candidate of record.candidates) for (const alias of candidate.allocationAliases) aliases.set(JSON.stringify(alias), alias);
++    record.allocationAliases = [...aliases.values()];
++    const indexes = new Map(record.allocationAliases.map((alias, index) => [JSON.stringify(alias), index]));
++    for (const candidate of record.candidates) {
++      candidate.allocationAliasRefs = candidate.allocationAliases.map(alias => indexes.get(JSON.stringify(alias)));
++      delete candidate.allocationAliases;
++    }
++  }
++  assert.equal(computeBatchHash(compact), batchHash, "slot-level alias tables preserve the expanded allocation alias identity");
++  const badAliasReference = structuredClone(compact);
++  badAliasReference.items.beat_alpha.candidates[0].allocationAliasRefs = [999];
++  assert.throws(() => computeBatchHash(badAliasReference), /allocationAliasRefs/);
++
+   const commonFields = ["flowIdentitySha256", "sourcePlanSha256", "coverageEntitiesSha256", "poolHash", "rightsSnapshotSha256", "placementHash"];
+   for (const [index, field] of commonFields.entries()) {
+     const changed = structuredClone(sheet);
+diff --git a/build/tools/lib/streaming_json.mjs b/build/tools/lib/streaming_json.mjs
+new file mode 100644
+index 0000000..baee066
+--- /dev/null
++++ b/build/tools/lib/streaming_json.mjs
+@@ -0,0 +1,181 @@
++import fs from "node:fs";
++
++const CHUNK_BYTES = 64 * 1024;
++
++/** Parse JSON from disk without ever making a string as large as the file. */
++export function readJsonStreamSync(file) {
++  const fd = fs.openSync(file, "r");
++  const buffer = Buffer.allocUnsafe(CHUNK_BYTES);
++  let length = 0, offset = 0, eof = false, firstChunk = true;
++  const nextByte = () => {
++    if (offset >= length) {
++      if (eof) return -1;
++      length = fs.readSync(fd, buffer, 0, buffer.length, null);
++      offset = 0;
++      if (!length) { eof = true; return -1; }
++      if (firstChunk) {
++        firstChunk = false;
++        if (length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) offset = 3;
++      }
++    }
++    return buffer[offset++];
++  };
++  const whitespace = byte => byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d;
++  const readToken = () => {
++    let byte;
++    do { byte = nextByte(); } while (whitespace(byte));
++    if (byte < 0) return null;
++    if (byte === 0x22) {
++      const parts = [];
++      let start = offset, escaped = false;
++      for (;;) {
++        byte = nextByte();
++        if (byte < 0) throw new SyntaxError("unterminated JSON string");
++        if (byte === 0x22 && !escaped) {
++          if (offset - 1 > start) parts.push(Buffer.from(buffer.subarray(start, offset - 1)));
++          break;
++        }
++        if (byte === 0x5c && !escaped) escaped = true;
++        else escaped = false;
++        if (offset >= length) {
++          if (offset > start) parts.push(Buffer.from(buffer.subarray(start, offset)));
++          start = 0;
++        }
++      }
++      const raw = Buffer.concat(parts).toString("utf8");
++      return {type: "string", value: JSON.parse(`"${raw}"`)};
++    }
++    if (byte === 0x7b) return {type: "{"};
++    if (byte === 0x5b) return {type: "["};
++    if (byte === 0x7d) return {type: "}"};
++    if (byte === 0x5d) return {type: "]"};
++    if (byte === 0x3a) return {type: ":"};
++    if (byte === 0x2c) return {type: ","};
++    const parts = [Buffer.from([byte])];
++    for (;;) {
++      byte = nextByte();
++      if (byte < 0 || whitespace(byte) || byte === 0x2c || byte === 0x5d || byte === 0x7d || byte === 0x3a) {
++        if (byte >= 0) offset -= 1;
++        break;
++      }
++      parts.push(Buffer.from([byte]));
++    }
++    const raw = Buffer.concat(parts).toString("ascii");
++    if (raw === "true") return {type: "primitive", value: true};
++    if (raw === "false") return {type: "primitive", value: false};
++    if (raw === "null") return {type: "primitive", value: null};
++    if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(raw)) return {type: "primitive", value: Number(raw)};
++    throw new SyntaxError(`invalid JSON token ${raw.slice(0, 32)}`);
++  };
++  let lookahead;
++  const take = () => { const token = lookahead ?? readToken(); lookahead = undefined; return token; };
++  const peek = () => (lookahead ??= readToken());
++  const parseValue = () => {
++    const token = take();
++    if (!token) throw new SyntaxError("unexpected end of JSON input");
++    if (token.type === "string" || token.type === "primitive") return token.value;
++    if (token.type === "[") {
++      const values = [];
++      if (peek()?.type === "]") { take(); return values; }
++      for (;;) {
++        values.push(parseValue());
++        const separator = take()?.type;
++        if (separator === "]") return values;
++        if (separator !== ",") throw new SyntaxError("expected comma or closing bracket");
++      }
++    }
++    if (token.type === "{") {
++      const value = {};
++      if (peek()?.type === "}") { take(); return value; }
++      for (;;) {
++        const key = take();
++        if (key?.type !== "string" || take()?.type !== ":") throw new SyntaxError("expected JSON object key and colon");
++        Object.defineProperty(value, key.value, {value: parseValue(), enumerable: true, configurable: true, writable: true});
++        const separator = take()?.type;
++        if (separator === "}") return value;
++        if (separator !== ",") throw new SyntaxError("expected comma or closing brace");
++      }
++    }
++    throw new SyntaxError("unexpected JSON token");
++  };
++  try {
++    const value = parseValue();
++    if (readToken() !== null) throw new SyntaxError("trailing data after JSON value");
++    return value;
++  } finally { fs.closeSync(fd); }
++}
++
++/** Yield JSON bytes in bounded strings while preserving JSON.stringify's compact encoding. */
++export function* jsonChunks(value, pretty = false) {
++  const indent = pretty ? "  " : "";
++  function* encode(current, depth, inArray = false, ancestors = new Set()) {
++    if (current && typeof current === "object" && typeof current.toJSON === "function") current = current.toJSON();
++    if (current === undefined || typeof current === "function" || typeof current === "symbol") {
++      if (inArray) { yield "null"; return; }
++      throw new TypeError("JSON value is not serializable");
++    }
++    if (current === null || typeof current !== "object") {
++      const encoded = JSON.stringify(current);
++      if (encoded === undefined) throw new TypeError("JSON value is not serializable");
++      yield encoded;
++      return;
++    }
++    if (Array.isArray(current)) {
++      if (!current.length) { yield "[]"; return; }
++      if (ancestors.has(current)) throw new TypeError("Converting circular structure to JSON");
++      ancestors.add(current);
++      yield "[";
++      for (let index = 0; index < current.length; index += 1) {
++        if (index) yield ",";
++        if (pretty) yield `\n${indent.repeat(depth + 1)}`;
++        yield* encode(current[index], depth + 1, true, ancestors);
++      }
++      if (pretty) yield `\n${indent.repeat(depth)}`;
++      yield "]";
++      ancestors.delete(current);
++      return;
++    }
++    if (ancestors.has(current)) throw new TypeError("Converting circular structure to JSON");
++    ancestors.add(current);
++    yield "{";
++    let first = true;
++    for (const key of Object.keys(current)) {
++      const child = current[key];
++      if (child === undefined || typeof child === "function" || typeof child === "symbol") continue;
++      if (!first) yield ",";
++      if (pretty) yield `\n${indent.repeat(depth + 1)}`;
++      yield JSON.stringify(key);
++      yield pretty ? ": " : ":";
++      yield* encode(child, depth + 1, false, ancestors);
++      first = false;
++    }
++    if (!first && pretty) yield `\n${indent.repeat(depth)}`;
++    yield "}";
++    ancestors.delete(current);
++  }
++  yield* encode(value, 0);
++}
++
++export function writeJsonStreamSync(fdOrFile, value, {pretty = false, suffix = "\n"} = {}) {
++  const fd = typeof fdOrFile === "number" ? fdOrFile : fs.openSync(fdOrFile, "w");
++  const ownsFd = typeof fdOrFile !== "number";
++  const pending = [];
++  let pendingLength = 0;
++  const flush = () => {
++    if (!pending.length) return;
++    const bytes = Buffer.from(pending.join(""), "utf8");
++    let offset = 0;
++    while (offset < bytes.length) offset += fs.writeSync(fd, bytes, offset, bytes.length - offset, null);
++    pending.length = 0;
++    pendingLength = 0;
++  };
++  try {
++    for (const chunk of jsonChunks(value, pretty)) {
++      pending.push(chunk);
++      pendingLength += chunk.length;
++      if (pendingLength >= CHUNK_BYTES) flush();
++    }
++    if (suffix) pending.push(suffix);
++    flush();
++  } finally { if (ownsFd) fs.closeSync(fd); }
++}
+diff --git a/build/tools/test_streaming_json.mjs b/build/tools/test_streaming_json.mjs
+new file mode 100644
+index 0000000..73e6e7f
+--- /dev/null
++++ b/build/tools/test_streaming_json.mjs
+@@ -0,0 +1,39 @@
++import assert from "node:assert/strict";
++import fs from "node:fs";
++import path from "node:path";
++import {computeBatchHash} from "./lib/batch_hash.mjs";
++import {readJson} from "./lib/files.mjs";
++import {jsonChunks, writeJsonStreamSync} from "./lib/streaming_json.mjs";
++
++const tempRoot = path.join(process.cwd(), ".tmp");
++fs.mkdirSync(tempRoot, {recursive: true});
++const directory = fs.mkdtempSync(path.join(tempRoot, "w228-streaming-json-"));
++try {
++  const file = path.join(directory, "roundtrip.json");
++  const value = {unicode: String.fromCharCode(233).repeat(40_000), escaped: "plain", nested: [null, true, 2, {key: "value"}]};
++  writeJsonStreamSync(file, value, {pretty: true});
++  assert.equal(fs.readFileSync(file, "utf8"), `${JSON.stringify(value, null, 2)}\n`, "stream writer matches JSON.stringify byte-for-byte");
++  assert.deepEqual(readJson(file), value, "stream reader round trips pretty JSON and UTF-8");
++  fs.writeFileSync(file, `\uFEFF${JSON.stringify(value)}`);
++  assert.deepEqual(readJson(file), value, "stream reader accepts a UTF-8 BOM");
++
++  // The virtual batch models more than one GiB of JSON text without allocating that text as one
++  // V8 string. Repeated source strings deliberately share one backing allocation in the fixture.
++  const itemCount = 105_000;
++  const title = "x".repeat(10_240);
++  const candidate = {id: "candidate", title, provider: "fixture", providerId: "fixture", mediaType: "image"};
++  const items = Object.create(null);
++  for (let index = 0; index < itemCount; index += 1) {
++    items[`item_${String(index).padStart(6, "0")}`] = {allocationId: `allocation_${index}`, candidates: [candidate]};
++  }
++  const sheet = {schemaVersion: 2, episode: "fixture", producerAgent: "fixture", producerRunId: "fixture", plan: "fixture", planSha256: "0".repeat(64), items};
++  const serializedBytesLowerBound = itemCount * Buffer.byteLength(title);
++  assert(serializedBytesLowerBound > 1024 ** 3, "fixture exceeds one GiB-equivalent serialized size");
++  assert.match(computeBatchHash(sheet), /^[a-f0-9]{64}$/, "large candidate batch hashes without a batch-sized JSON string");
++  let streamedBytes = 0;
++  for (const chunk of jsonChunks(sheet)) streamedBytes += Buffer.byteLength(chunk);
++  assert(streamedBytes > 1024 ** 3, "streamed JSON output exceeds one GiB");
++  console.log(JSON.stringify({status: "passed", itemCount, serializedBytesLowerBound, streamedBytes}));
++} finally {
++  fs.rmSync(directory, {recursive: true, force: true});
++}

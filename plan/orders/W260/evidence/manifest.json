@@ -1,0 +1,739 @@
+{
+  "baseHead": "eccd5869e7a34d4627406ca8a0da5452a572e453",
+  "at": "2026-10-02T18:12:23.056Z",
+  "patches": [
+    {
+      "id": "W220",
+      "purpose": "Closed-loop consumers; superseded by W250",
+      "files": [
+        "build/tools/author_media_shortlist.mjs",
+        "build/tools/lib/pool_slice_stream.mjs",
+        "build/tools/stage_runner.mjs",
+        "build/tools/test_pool_slice_stream.mjs"
+      ],
+      "dependency": "Excluded",
+      "status": "superseded",
+      "sha256": "9adff2a669790534536ba0f61af05610badd95d73872c4193c099228d48e2f4a",
+      "reports": [
+        "plan/orders/W220/W220.report.md"
+      ]
+    },
+    {
+      "id": "W221",
+      "purpose": "Gate evidence compaction; already shipped",
+      "files": [
+        "build/config/affected_tests.json",
+        "build/config/engine_tree_policy.json",
+        "build/tools/lib/build_delegation.mjs",
+        "build/tools/lib/gate_evidence.mjs",
+        "build/tools/lib/gate_integrity.mjs",
+        "build/tools/migrate_gate_evidence.mjs",
+        "build/tools/test_architecture_regressions.mjs",
+        "build/tools/test_engine_release_train.mjs",
+        "build/tools/test_episode_cursor_gate_projection.mjs",
+        "build/tools/test_gate_evidence.mjs",
+        "package.json"
+      ],
+      "dependency": "Excluded",
+      "status": "already in HEAD",
+      "sha256": "6a7a9ae4d4f7c0ea0029faa7c44c838e800651c731eb4fae17a91989a5b37974",
+      "reports": [
+        "plan/orders/W221/W221.report.md"
+      ]
+    },
+    {
+      "id": "W222",
+      "purpose": "Shared S12 routing and bounded plan dry-run",
+      "files": [
+        "build/tools/fetch_history_media.mjs",
+        "build/tools/lib/media_flow_identity.mjs",
+        "build/tools/lib/media_pool_adapter.mjs",
+        "build/tools/lib/provider_essentiality.mjs",
+        "build/tools/lib/s12_pool_routing.mjs",
+        "plan/tools/preship_check.sh",
+        "plan/tools/s12_job_plan_dryrun.mjs",
+        "plan/tools/test_s12_job_plan_dryrun.mjs"
+      ],
+      "dependency": "Base routing; retains HEAD request deduplication",
+      "status": "integrated",
+      "sha256": "7a6e837290e5919da5741caedd5af375e22e7e19fa680ea179913c30996bcecd",
+      "reports": [
+        "plan/orders/W222/W222.report.md"
+      ]
+    },
+    {
+      "id": "W226",
+      "purpose": "Shared code/config/input reuse identities",
+      "files": [
+        "build/config/affected_tests.json",
+        "build/config/rule_registry.json",
+        "build/tools/fetch_history_media.mjs",
+        "build/tools/lib/analysis_envelope.mjs",
+        "build/tools/lib/media_pool_adapter.mjs",
+        "build/tools/lib/model_worker_pool.mjs",
+        "build/tools/lib/reuse_identity.mjs",
+        "build/tools/lib/stage_input_fingerprint.mjs",
+        "build/tools/test_fetch_history_media_identity.mjs",
+        "build/tools/test_reuse_identity.mjs",
+        "build/tools/test_undefined_identifiers.mjs"
+      ],
+      "dependency": "W222 routing; combined with W250 output identity",
+      "status": "integrated",
+      "sha256": "a8e2256224cf6c1b3026d53179c4a2de41ced60c0773aa6dd3df3d0ecc12fb7b",
+      "reports": [
+        "plan/orders/W226/W226.report.md"
+      ]
+    },
+    {
+      "id": "W228",
+      "purpose": "Streaming JSON and compact allocation alias storage",
+      "files": [
+        "build/config/provider_capabilities.json",
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/lib/batch_hash.mjs",
+        "build/tools/lib/candidate_batch_integrity.mjs",
+        "build/tools/lib/episode_media_retention.mjs",
+        "build/tools/lib/files.mjs",
+        "build/tools/lib/maintenance.mjs",
+        "build/tools/lib/media_flow_identity.mjs",
+        "build/tools/lib/media_pool_adapter.mjs",
+        "build/tools/lib/pool_slice_stream.mjs",
+        "build/tools/lib/provider_essentiality.mjs",
+        "build/tools/lib/s15_current_batch_continuation.mjs",
+        "build/tools/lib/s15_provider_dispatch_boundary.mjs",
+        "build/tools/lib/stage_journal.mjs",
+        "build/tools/lib/streaming_json.mjs",
+        "build/tools/lib/terminal_review_recovery.mjs",
+        "build/tools/llm_triage_candidates.mjs",
+        "build/tools/media_census.mjs",
+        "build/tools/pool_shadow_compare.mjs",
+        "build/tools/resolve_review_gaps.mjs",
+        "build/tools/selection_golden.mjs",
+        "build/tools/shadow_s15.mjs",
+        "build/tools/test_streaming_json.mjs",
+        "build/tools/verify_media_review.mjs",
+        "engine/adapters/evidence_context.mjs",
+        "engine/tests/pool_batch_identity.test.mjs",
+        "engine/tests/pool_harvest.test.mjs"
+      ],
+      "dependency": "W226; provides JSON streaming for W246 and compact aliases for W250",
+      "status": "integrated",
+      "sha256": "6d82d1d7a67a8b08fcb9f984c9bceb23c6346f5a645348946480a2636280ac22",
+      "reports": [
+        "plan/orders/W228/W228.report.md"
+      ]
+    },
+    {
+      "id": "W229",
+      "purpose": "Measured stage budgets and non-fatal timing telemetry",
+      "files": [
+        "build/config/affected_tests.json",
+        "build/config/duration_budgets.json",
+        "build/tools/lib/stage_journal.mjs",
+        "build/tools/test_stage_timing.mjs"
+      ],
+      "dependency": "W228 stage journal changes",
+      "status": "integrated",
+      "sha256": "fda438a165543fdcabcbe430687bbe5182451ddb147084b0246394f64b791268",
+      "reports": [
+        "plan/orders/W229/W229.report.md"
+      ]
+    },
+    {
+      "id": "W231",
+      "purpose": "Metadata-only per-channel provider search cache",
+      "files": [
+        "build/config/maintenance_policy.json",
+        "build/tools/lib/channel_search_cache.mjs",
+        "build/tools/lib/provider_clients.mjs",
+        "build/tools/test_channel_search_cache.mjs"
+      ],
+      "dependency": "Independent; provider adapter shared with HEAD provider fixes",
+      "status": "integrated",
+      "sha256": "1de6b5ae563706552adf5850427e1db50c061dfad1e31a1fa78e14172b124f5d",
+      "reports": [
+        "plan/orders/W231/W231.report.md"
+      ]
+    },
+    {
+      "id": "W232",
+      "purpose": "OmniRoute holds scoped to the next configured stage",
+      "files": [
+        "build/tools/autopilot.mjs",
+        "build/tools/test_autopilot_omniroute_start.mjs"
+      ],
+      "dependency": "Before W240C; merge supervisor imports",
+      "status": "integrated",
+      "sha256": "fce43e83eee6289e5f34c4cd9dfdc86afe5532b2c6e6deae0687fdabfe359f37",
+      "reports": [
+        "plan/orders/W232/W232.report.md"
+      ]
+    },
+    {
+      "id": "W233",
+      "purpose": "Provider request timing and concurrency budgets",
+      "files": [
+        "build/config/provider_rate_limits.json",
+        "build/tools/fetch_history_media.mjs",
+        "build/tools/lib/media_pool_adapter.mjs",
+        "build/tools/lib/s12_provider_timing.mjs",
+        "build/tools/test_provider_rate_limits.mjs",
+        "build/tools/test_s12_provider_timing.mjs"
+      ],
+      "dependency": "HEAD W249B request fan-out; retain W254 deadline",
+      "status": "integrated",
+      "sha256": "c640d28f478e3ded06804ed7b92c89bcc7283ee40afbc564fa140480d078b595",
+      "reports": [
+        "plan/orders/W233/W233.report.md"
+      ]
+    },
+    {
+      "id": "W240C",
+      "purpose": "Disabled-by-default S12 supervisor side lane",
+      "files": [
+        "PRODUCTION_EXECUTION_BLUEPRINT.md",
+        "build/config/supervisor_side_lane.json",
+        "build/tools/autopilot.mjs",
+        "build/tools/autopilot_side_stage.mjs",
+        "build/tools/channel_init.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/lib/resume_cursor_projection.mjs",
+        "build/tools/lib/supervisor_side_lane.mjs",
+        "build/tools/lib/supervisor_side_lane_lease.mjs",
+        "build/tools/refresh_episode_cursor.mjs",
+        "build/tools/resume_audit.mjs",
+        "build/tools/stage_runner.mjs",
+        "build/tools/test_autopilot_supervisor.mjs",
+        "build/tools/test_execution_blueprint.mjs",
+        "build/tools/test_resume_anytime.mjs",
+        "production/EXECUTION_MAP.json"
+      ],
+      "dependency": "W232 startup + W228 supervisor; W250 fingerprint fixture inputs",
+      "status": "integrated",
+      "sha256": "9c3dc8bec93c43e1e753fb50489a73430bc1cc761fec9676114c11e2f3fb3735",
+      "reports": [
+        "plan/orders/W240/W240.report.md",
+        "plan/orders/W240/W240B.report.md",
+        "plan/orders/W240/W240C.report.md"
+      ]
+    },
+    {
+      "id": "W241",
+      "purpose": "S12 reseal ordering and alias CPU optimization",
+      "files": [
+        "build/tools/lib/media_pool_adapter.mjs",
+        "engine/tests/pool_reseal_fixture.mjs",
+        "engine/tests/pool_reseal_performance.test.mjs",
+        "engine/tests/pool_reseal_profile.mjs",
+        "engine/tests/read_cpu_profile.mjs"
+      ],
+      "dependency": "W228 compact aliases; retain HEAD cap-before-slices behavior",
+      "status": "integrated",
+      "sha256": "9b7b43bbfd4546db47b7de251d5fb985b37f97408aa629aaec22b3d5c13660e3",
+      "reports": [
+        "plan/orders/W241/W241.report.md"
+      ]
+    },
+    {
+      "id": "W243",
+      "purpose": "S23 chapter streaming into S24 audit",
+      "files": [
+        "engine/stages/S23/composition-generation/chapter_stream.mjs",
+        "engine/stages/S23/composition-generation/composition_stage.mjs",
+        "engine/stages/S23/composition-generation/index.mjs",
+        "engine/tests/test_s23_s24_chapter_stream.mjs",
+        "engine/tests/test_w07_e_s23_s26.mjs"
+      ],
+      "dependency": "Independent chapter coordinator; release-safe lineage test",
+      "status": "integrated",
+      "sha256": "6606d51f4ae7676091cbe4dcb568aa212c00dd4f1652a502abb4c1d7c8f2c115",
+      "reports": [
+        "plan/orders/W243/W243.report.md",
+        "plan/orders/W243/W243B.report.md"
+      ]
+    },
+    {
+      "id": "W245",
+      "purpose": "Modal chapter probe harness",
+      "files": [
+        "cloud/modal_render/app.py",
+        "plan/config/modal_probe.json",
+        "plan/tools/modal_probe.mjs",
+        "plan/tools/test_modal_probe.mjs"
+      ],
+      "dependency": "Independent probe harness",
+      "status": "integrated",
+      "sha256": "8789810b0b49485449d75e7572eff0af4c60ae106df714c566f3ad6917c74ecc",
+      "reports": [
+        "plan/orders/W245/W245.report.md"
+      ]
+    },
+    {
+      "id": "W246",
+      "purpose": "Incremental JSON hash parity",
+      "files": [
+        "build/tools/lib/batch_hash.mjs",
+        "build/tools/test_streaming_batch_hash.mjs"
+      ],
+      "dependency": "W228 supplies equivalent shared hash implementation; retain W246 regression",
+      "status": "integrated",
+      "sha256": "92b9a0c720516e20cfb9976f5fc8eaee1f55f5027bd5044a144fe588f5f38ca7",
+      "reports": [
+        "plan/orders/W246/W246.report.md",
+        "plan/orders/W246/W246B.report.md"
+      ]
+    },
+    {
+      "id": "W247",
+      "purpose": "Indexed S18 lookup and S17?S22 scale regression",
+      "files": [
+        "build/config/affected_tests.json",
+        "engine/stages/S18/media-census/media_census_stage.mjs",
+        "engine/tests/test_w247_s17_s22_scale.mjs"
+      ],
+      "dependency": "Independent S18 optimization; affected-tests mapping merge",
+      "status": "integrated",
+      "sha256": "3232cf301dc834990315f4e14cfdad973eb5a8cb77e4867e5bcccefed38ddfb7",
+      "reports": [
+        "plan/orders/W247/W247.report.md"
+      ]
+    },
+    {
+      "id": "W248B",
+      "purpose": "Near-duplicate audit helper and bounded render output capture",
+      "files": [
+        "build/tools/audit_all.mjs",
+        "build/tools/lib/near_duplicate_audit.mjs",
+        "build/tools/lib/step_output_capture.mjs",
+        "build/tools/run_episode.mjs",
+        "build/tools/test_w248b_scale_risks.mjs"
+      ],
+      "dependency": "Independent audit/capture changes",
+      "status": "integrated",
+      "sha256": "6cee26a77a0b32e945c63c1728780d6fc34c10a96f6418909bd09a14071bcaec",
+      "reports": [
+        "plan/orders/W248/W248.report.md",
+        "plan/orders/W248/W248B.report.md"
+      ]
+    },
+    {
+      "id": "W250",
+      "purpose": "Closed-loop consumers, safe URLs and implementation-bound checkpoint reuse",
+      "files": [
+        "build/tools/author_media_shortlist.mjs",
+        "build/tools/fetch_history_media.mjs",
+        "build/tools/lib/batch_hash.mjs",
+        "build/tools/lib/media_pool_adapter.mjs",
+        "build/tools/lib/pool_index.mjs",
+        "build/tools/lib/pool_slice_stream.mjs",
+        "build/tools/lib/s12_reuse_identity.mjs",
+        "build/tools/lib/stage_input_fingerprint.mjs",
+        "build/tools/stage_runner.mjs",
+        "build/tools/test_pool_slice_stream.mjs",
+        "build/tools/test_stage_input_fingerprint.mjs",
+        "engine/tests/pool_harvest.test.mjs",
+        "engine/tests/pool_index_shortlist.test.mjs"
+      ],
+      "dependency": "W226/W228/W233/W241; absorbs W220/W236; preserves W249B/W254",
+      "status": "integrated",
+      "sha256": "ddeea5b1a1bbab7f95e1d6d842665a3766325a11f6d67d07b538e0a1447c7eb3",
+      "reports": [
+        "plan/orders/W250/W250.report.md"
+      ]
+    },
+    {
+      "id": "W251",
+      "purpose": "Creative-ceiling no-reservation fast path and fail-closed errors",
+      "files": [
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/test_creative_routing.mjs"
+      ],
+      "dependency": "W240C/W228 supervisor edits",
+      "status": "integrated",
+      "sha256": "818a2eca602c5765081d8bced8ab61176755f48e7c77ee9c7ffffa752071b63b",
+      "reports": [
+        "plan/orders/W251/W251.report.md"
+      ]
+    }
+  ],
+  "changedFileHashes": {
+    "PRODUCTION_EXECUTION_BLUEPRINT.md": "3264ab5c0df822fbe9573c4c4004fec70fa598515f039d0e30880c2814fb8edd",
+    "build/config/affected_tests.json": "1eda35d87c8dd0e6c35003d1d409650a50da7b5e99500b79985c710320d0e280",
+    "build/config/duration_budgets.json": "2d975eb86f3b28c87afb42d5df1f3e12a12a3551b7f7ffee09848d5d82d3cd8b",
+    "build/config/maintenance_policy.json": "4187658fdcce45e442bfff70afb94b7b3be97d14c7d1cb4fed774044a717a32c",
+    "build/config/provider_capabilities.json": "165ce4f2685f3106515ae34e2ed6450637810b55e53b18a6b8808313b6879071",
+    "build/config/provider_rate_limits.json": "783880538f0426792474003df0c0c6d3d5b71b15c10df8de6b32cb726bbe1762",
+    "build/config/rule_registry.json": "eae98c8add485df6848cb295b7ff8ea3850cbad634e11de5e6e6ff7c483ddee8",
+    "build/config/supervisor_side_lane.json": "e4f58adff1253d44af5dd418599c9b22294a7a65ba331c9079db92f82a70b2ec",
+    "build/tools/audit_all.mjs": "c8506884128e9863fa5b9200505f04085ffa0170493b3a799050d5e56d794ba9",
+    "build/tools/author_media_shortlist.mjs": "603bd72311ab233e32fdde8ba74987b5d924d5bf5be651d2297037a254b90f66",
+    "build/tools/autopilot.mjs": "c10c8e31913a1b695fd077717866044f0f8bb47ad7d7c9610b39278f6fa31eec",
+    "build/tools/autopilot_side_stage.mjs": "7b565c3a94c7080c49ea856485633b9f53c4279ce7371222c2d75c59335fb9b3",
+    "build/tools/channel_init.mjs": "22ef8d1966f19f98420f7e20de7786a009672f99054ae652a1415c55a5a00438",
+    "build/tools/fetch_history_media.mjs": "9c42ef5cfe06d7b0580806b1f7ab0793092e7bb1cf8552d0bc009b15120590d8",
+    "build/tools/lib/analysis_envelope.mjs": "9f330c8689ef598c2d593859aa4193266da85fa0cf1aebc3ae597d183121ae2b",
+    "build/tools/lib/autopilot_supervisor.mjs": "5231968e1cc2e38e77cb7c6c968c44b17462b237505817393c07638f99b3f3a4",
+    "build/tools/lib/batch_hash.mjs": "f6b01a2dcb6e3dbc61afc191023ae28e7ea7d00d2db8490fd0640ecffa9aa337",
+    "build/tools/lib/candidate_batch_integrity.mjs": "02c272c99653983a157bae01b09dcfc1e6508b564875a2fb17e78c00b0abdc61",
+    "build/tools/lib/channel_search_cache.mjs": "915a149e1d926c5c5f740e6e584d7859097ff660e32b11a48bd319e0da206cd8",
+    "build/tools/lib/episode_media_retention.mjs": "276fbb980eef821cbd91d3b5c30b4fa29744344fa276126aeb24afaad2284679",
+    "build/tools/lib/files.mjs": "b9b35d231412e927111a5b94fc2a15735fcd555dc2a0edf5b981cecb9f29e78b",
+    "build/tools/lib/maintenance.mjs": "45b97e08bc81fe187af29844dc56d4a2a9e027e610332a8a6a408f791bed3dbc",
+    "build/tools/lib/media_flow_identity.mjs": "3ed04d99aa7a374b9cb65972b9c60669530b20af94105c9101acf4d63f7c7b38",
+    "build/tools/lib/media_pool_adapter.mjs": "c9051e352443626051d869ffe88e8612c8b195e02e6bae96147559e88b6374fe",
+    "build/tools/lib/model_worker_pool.mjs": "513fcaa5bd565848ceee994aa8a11bebdc0c258d7d12e66d2fc638f5d3a3b322",
+    "build/tools/lib/near_duplicate_audit.mjs": "6f163dc457d591a2c362fb1d5c1576a3a9f89a0f41d5bdea49c7811f5d81caeb",
+    "build/tools/lib/pool_index.mjs": "b5fb6370e420d7ac1fa42e177e8e102b6b5680d4f1756eb1f8e121172aafd2f6",
+    "build/tools/lib/pool_slice_stream.mjs": "e95bbd56437cfc20afddf8c6c6457bf5867075c6c068bfa69c04959992b477e2",
+    "build/tools/lib/provider_clients.mjs": "c76370716f5d8efe811a93f2d2f98376ac6774ea279d02ee81a3266cf02232e1",
+    "build/tools/lib/provider_essentiality.mjs": "89169bb43e0983369245e2cc742e4cccc45636db3ca76b9e5550e3243aa7758a",
+    "build/tools/lib/resume_cursor_projection.mjs": "c594a91a8c5770f8b46359b5289f911ad8e918b6578359550f1552b07853fa4e",
+    "build/tools/lib/reuse_identity.mjs": "2d2709ad5f007a420b68d167045875a628aff0e61c357c3e884ebed3f068220d",
+    "build/tools/lib/s12_pool_routing.mjs": "5945537ebdd9fc59cc595a726397431e5b2806c82e48598aa5c22bd035144e53",
+    "build/tools/lib/s12_provider_timing.mjs": "ef3f7454280f5598632589dd5effc83e603881cd454b07aae0e405d78dbbd24a",
+    "build/tools/lib/s12_reuse_identity.mjs": "f3a610fc69e26cfdc464578712ecdba003345eb6559d3d9dd82bb9e61c14c7b6",
+    "build/tools/lib/s15_current_batch_continuation.mjs": "7e8d60766655bd8b4a5dc63a30a9db0e7aaf7e81510650817e56fee9bec5c291",
+    "build/tools/lib/s15_provider_dispatch_boundary.mjs": "226a8ab58aa4c3e6f9ae5225f9ee097367842f1a7ac49ffd9c86e25c6a66f8cf",
+    "build/tools/lib/stage_input_fingerprint.mjs": "e8c33ab3c9217912057e943c5315e247e5d0cd5b253b9328353222fc8d274df3",
+    "build/tools/lib/stage_journal.mjs": "3bef02a17af0b676b56fe53c3fb4de37ecaf29285935d2eed4ff970f8c22f7d2",
+    "build/tools/lib/step_output_capture.mjs": "2bd9fe6c38f8a70ad1c318937ff189654dcf8330e82348de32f90b9ef31f3c4f",
+    "build/tools/lib/streaming_json.mjs": "eeee506ff7858a134ef19fc795b4e7a2c0d77ee66703bcbd01be970c1a6f79e1",
+    "build/tools/lib/supervisor_side_lane.mjs": "039db4adfd10bec8d4702c53442296c5f443aa1549c184d782d24e0891146729",
+    "build/tools/lib/supervisor_side_lane_lease.mjs": "4eeb29982c09b2c2a74d501516c5206b421ed7094bfa4fa24ce9a0131fa1a052",
+    "build/tools/lib/terminal_review_recovery.mjs": "9f4900032e6b5cab9849a5c61d9583d1aced5bcb8f7e20e645fe8d2d8369a057",
+    "build/tools/llm_triage_candidates.mjs": "378cf7ead10cd27b26ecf924f585a64bff80d36632befadcfca3177f67595b14",
+    "build/tools/media_census.mjs": "961b23c481f5ab2b5ca224b9f69b91dfb0d57b633071613680fb8cecef6fd954",
+    "build/tools/pool_shadow_compare.mjs": "8faa8cbd9a49e423535ff06a50c73e0023dfa5197c9195cf68614cc79de8c77e",
+    "build/tools/refresh_episode_cursor.mjs": "9dca1fdb1fdf26dd062824cb1362d024374ac36b892eeb70e4508e298904caed",
+    "build/tools/resolve_review_gaps.mjs": "e33e9351e6a1d09ef7553b9747bb3f1818589b5d1ac353ab65fa4de9bbe0cb78",
+    "build/tools/resume_audit.mjs": "c98eabbec0121835c9c67dbe50784718818678e8212679239af081f43928f200",
+    "build/tools/run_episode.mjs": "cf25c86b7532de9450098308e097a33d2b03ac0d743ef71ddba878261ebcab2f",
+    "build/tools/selection_golden.mjs": "4735ab5f7a6799bf6391936afd56b0162359ddeaf43373bc19afc96197da7605",
+    "build/tools/shadow_s15.mjs": "1ecfb16b05ab4e4fefedc4c817d5580ce7cfcc8cc854ebf3ea9328f6ad3639e6",
+    "build/tools/stage_runner.mjs": "5605bd896b75df2195e72854c5d9bdf18fc18cad8e7404744c19ee711d5eb3dc",
+    "build/tools/test_autopilot_omniroute_start.mjs": "bf443552dd33e2b5c8646437c61ffff4b2e5fe553e308a6b0effb6a5d33cadff",
+    "build/tools/test_autopilot_supervisor.mjs": "4b7ca2899eac4e8641c351de4c53a00bad512319366b5cf7136da78217831514",
+    "build/tools/test_channel_search_cache.mjs": "cde1fc1166314877651e20bfde0bae847d96da18860da6f9c377641be8c17c44",
+    "build/tools/test_creative_routing.mjs": "6085d20168e5743e6c9ff7bf443aac9d632b24b4871a7b7a898ea1b7539a69c0",
+    "build/tools/test_execution_blueprint.mjs": "0c7aeb2ddc8e363396b72a0fdaf422f3c71187f6913a3451ecf2d93c689e6ffa",
+    "build/tools/test_fetch_history_media_identity.mjs": "54118231d0dc44d61db7929ec781c96590edb7324c71f94c90d4b442be09e372",
+    "build/tools/test_pool_slice_stream.mjs": "f5347ebd4163f699bc2bf50b84ba1aa5af68daa224fd904250672b981d758ccf",
+    "build/tools/test_provider_rate_limits.mjs": "39d9bc0e376d99790ca7a4630531fb27ae71301bc0440477a718c4e40d4d68bf",
+    "build/tools/test_resume_anytime.mjs": "7831d7d7654cd208994d93579dc500ee355c7fe44ead09017b8c669aa4e36567",
+    "build/tools/test_reuse_identity.mjs": "495ceb8bd8343732ab742d9e9f227de9b00db33dd997c6ce24ebbfa55e63ef7c",
+    "build/tools/test_s12_provider_timing.mjs": "cf8d490ee2e1d24cf3d3534b23691fd817cd01607f0fd5c77d0d3d67a7df0d7b",
+    "build/tools/test_ship_preflight.mjs": "612eacc675836a23bc18c7509717c596fc7bb2b4308790a8a3eff896badbded7",
+    "build/tools/test_stage_input_fingerprint.mjs": "c18976fdd0874d32187b66fd66882c6f272be9e6d80ab77b0611709cd7eb2eba",
+    "build/tools/test_stage_timing.mjs": "ef0ae71115216a077e8c600049aeabdc2aa2305ca9dcef68cda4be460eb6db97",
+    "build/tools/test_streaming_batch_hash.mjs": "e33255b4493c73f14efeb290ce1bfeb2f7133fc8d6ed49890d045cd4924d0514",
+    "build/tools/test_streaming_json.mjs": "41fdec01ff0c585792847e848b128093fa68603b158d855a2effc061baa6a0e3",
+    "build/tools/test_undefined_identifiers.mjs": "27e18df2cca2717cf7dc28e0865bc3ecec7b982074c2c44531c5d19d798a6fc6",
+    "build/tools/test_w248b_scale_risks.mjs": "37588b271bb6369eb736890832b5f891eebfeaac44c5c297ad5b6a3bb5247375",
+    "build/tools/verify_media_review.mjs": "a3f7b1b332ccc51abcadb642a944e053454925eaa79e02d7920a708f774d3d2a",
+    "cloud/modal_render/app.py": "e758b0b929a65105750c9e1760a143ed23bd60ee7405c8b2a747ebc011ec231b",
+    "engine/adapters/evidence_context.mjs": "902e30ff48764c07dd80ab73cac5bc5b1d7a5697f98b06e2b181ff9593160445",
+    "engine/stages/S18/media-census/media_census_stage.mjs": "0d9553119adc53e19dc172497e60b7a52f3b565a088e0218e714ba8eacb1741c",
+    "engine/stages/S23/composition-generation/chapter_stream.mjs": "1d7a281894715cfb6edd24ccb474adf7f7727a64b84fe62f6c72b60b6a6176fe",
+    "engine/stages/S23/composition-generation/composition_stage.mjs": "fe5ddc41782dead63cfd8067e2a27efc9f25f17def5a94b08ad970809b505f7b",
+    "engine/stages/S23/composition-generation/index.mjs": "41ee11d2282f7f404470ea8756cf287abd59c4634a19b335f687e0c25e1f5b7a",
+    "engine/tests/pool_batch_identity.test.mjs": "ca814ea68b7c5bd8711f2bb196438512a847184c68cd39a18c4df86818247bab",
+    "engine/tests/pool_harvest.test.mjs": "5667287f9aad1ffd79b627fa79816a5095c3a3291695129b69141ba11980a22b",
+    "engine/tests/pool_index_shortlist.test.mjs": "13bcb98cb916715bd5b515e7693c97ee0721e9d87009ca02e13a4bc3f61b3a6e",
+    "engine/tests/pool_reseal_fixture.mjs": "de1908b9f6d91f56a4075a634cf927a718a12aa78059cc9231876541639db513",
+    "engine/tests/pool_reseal_performance.test.mjs": "7cf3c9b8c6857ea6f4d6410f34fc71d993933ad26fb64b57290a4f674d20a9f6",
+    "engine/tests/pool_reseal_profile.mjs": "0576d62fcb932c4d826be687105d79dfe7c6aaeb874f92c15ae64d43f28ace6b",
+    "engine/tests/read_cpu_profile.mjs": "86cfa1e0c4a3290d4076e17bab2908ab778968a8a670e1b6874b3dc21a7a3dbc",
+    "engine/tests/test_s23_s24_chapter_stream.mjs": "3a602c20ff94acdb846e934671bc49290dd88b0c4312de79f0b5d5a4d055044e",
+    "engine/tests/test_w07_e_s23_s26.mjs": "daea0263beba739b25abd7acf2163f04019b3fe00f7ada827701c3c0f554228e",
+    "engine/tests/test_w247_s17_s22_scale.mjs": "dc1b6ad12df1b8ce920134edf98269e0348ef3c0bf12c77b3217f77c7ad05006",
+    "plan/config/modal_probe.json": "ace2696527eb386313cfe0449f776ae95e27d40b33fbee217f39f5060592d113",
+    "plan/tools/modal_probe.mjs": "449aa7c6ec7d4ae35cf672334c757c23bfa14328c1d3f6fbe23ab91618376286",
+    "plan/tools/preship_check.sh": "61c9cc60b1f6576a2ec815cf00b3c75a220bf4c0c96a2291eaf422bdaf5f22e6",
+    "plan/tools/s12_job_plan_dryrun.mjs": "541183b881d44846037bb031cc7448757050b24d1456f3c020df0ac0e82d5993",
+    "plan/tools/test_modal_probe.mjs": "78616bc4c56bf05e22a4055716646aa9eca97e77583a3b5bb529d886d9438797",
+    "plan/tools/test_s12_job_plan_dryrun.mjs": "8e506e08af0717efa03b72e69d8b5308431669ff89bcf6dd373fe35d15132b03",
+    "production/EXECUTION_MAP.json": "cfd68a630b938d9456d5f77c6e72bc2d2c189b4bd5ae787cd682a6365918f733"
+  },
+  "protectedFiles": [
+    "build/config/affected_tests.json",
+    "build/config/duration_budgets.json",
+    "build/config/maintenance_policy.json",
+    "build/config/provider_capabilities.json",
+    "build/config/provider_rate_limits.json",
+    "build/config/rule_registry.json",
+    "build/tools/audit_all.mjs",
+    "build/tools/author_media_shortlist.mjs",
+    "build/tools/autopilot.mjs",
+    "build/tools/lib/autopilot_supervisor.mjs",
+    "build/tools/lib/episode_media_retention.mjs",
+    "build/tools/lib/maintenance.mjs",
+    "build/tools/lib/model_worker_pool.mjs",
+    "build/tools/lib/provider_essentiality.mjs",
+    "build/tools/lib/stage_input_fingerprint.mjs",
+    "build/tools/lib/stage_journal.mjs",
+    "build/tools/lib/terminal_review_recovery.mjs",
+    "build/tools/media_census.mjs",
+    "build/tools/refresh_episode_cursor.mjs",
+    "build/tools/resume_audit.mjs",
+    "build/tools/run_episode.mjs",
+    "build/tools/selection_golden.mjs",
+    "build/tools/stage_runner.mjs",
+    "build/tools/test_autopilot_supervisor.mjs",
+    "build/tools/test_creative_routing.mjs",
+    "build/tools/test_execution_blueprint.mjs",
+    "build/tools/test_provider_rate_limits.mjs",
+    "build/tools/test_resume_anytime.mjs",
+    "build/tools/test_stage_input_fingerprint.mjs",
+    "build/tools/test_stage_timing.mjs",
+    "build/tools/verify_media_review.mjs",
+    "plan/tools/preship_check.sh",
+    "production/EXECUTION_MAP.json"
+  ],
+  "rollback": [
+    {
+      "patch": "W245",
+      "reverseCheck": 0,
+      "files": [
+        "cloud/modal_render/app.py",
+        "plan/config/modal_probe.json",
+        "plan/tools/modal_probe.mjs",
+        "plan/tools/test_modal_probe.mjs"
+      ]
+    },
+    {
+      "patch": "W250",
+      "reverseCheck": 0,
+      "files": [
+        "build/tools/author_media_shortlist.mjs",
+        "build/tools/fetch_history_media.mjs",
+        "build/tools/lib/batch_hash.mjs",
+        "build/tools/lib/media_pool_adapter.mjs",
+        "build/tools/lib/pool_index.mjs",
+        "build/tools/lib/pool_slice_stream.mjs",
+        "build/tools/lib/stage_input_fingerprint.mjs",
+        "build/tools/stage_runner.mjs",
+        "build/tools/test_pool_slice_stream.mjs",
+        "build/tools/test_stage_input_fingerprint.mjs",
+        "engine/tests/pool_harvest.test.mjs",
+        "engine/tests/pool_index_shortlist.test.mjs",
+        "build/tools/lib/s12_reuse_identity.mjs"
+      ]
+    },
+    {
+      "patch": "W226",
+      "reverseCheck": 0,
+      "files": [
+        "build/config/rule_registry.json",
+        "build/tools/lib/analysis_envelope.mjs",
+        "build/tools/lib/model_worker_pool.mjs",
+        "build/tools/test_fetch_history_media_identity.mjs",
+        "build/tools/test_undefined_identifiers.mjs",
+        "build/tools/lib/reuse_identity.mjs",
+        "build/tools/test_reuse_identity.mjs"
+      ]
+    },
+    {
+      "patch": "W232",
+      "reverseCheck": 0,
+      "files": [
+        "build/tools/test_autopilot_omniroute_start.mjs"
+      ]
+    },
+    {
+      "patch": "W246",
+      "reverseCheck": 0,
+      "files": [
+        "build/tools/test_streaming_batch_hash.mjs"
+      ]
+    },
+    {
+      "patch": "W251",
+      "reverseCheck": 0,
+      "files": [
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "build/tools/test_creative_routing.mjs"
+      ]
+    },
+    {
+      "patch": "W229",
+      "reverseCheck": 0,
+      "files": [
+        "build/config/duration_budgets.json",
+        "build/tools/lib/stage_journal.mjs",
+        "build/tools/test_stage_timing.mjs"
+      ]
+    },
+    {
+      "patch": "W248B",
+      "reverseCheck": 0,
+      "files": [
+        "build/tools/audit_all.mjs",
+        "build/tools/run_episode.mjs",
+        "build/tools/lib/near_duplicate_audit.mjs",
+        "build/tools/lib/step_output_capture.mjs",
+        "build/tools/test_w248b_scale_risks.mjs"
+      ]
+    },
+    {
+      "patch": "W260",
+      "reverseCheck": 0,
+      "files": [
+        "build/tools/test_ship_preflight.mjs"
+      ]
+    },
+    {
+      "patch": "W222",
+      "reverseCheck": 0,
+      "files": [
+        "plan/tools/preship_check.sh",
+        "build/tools/lib/s12_pool_routing.mjs",
+        "plan/tools/s12_job_plan_dryrun.mjs",
+        "plan/tools/test_s12_job_plan_dryrun.mjs"
+      ]
+    },
+    {
+      "patch": "W228",
+      "reverseCheck": 0,
+      "files": [
+        "build/config/provider_capabilities.json",
+        "build/tools/lib/candidate_batch_integrity.mjs",
+        "build/tools/lib/episode_media_retention.mjs",
+        "build/tools/lib/files.mjs",
+        "build/tools/lib/maintenance.mjs",
+        "build/tools/lib/media_flow_identity.mjs",
+        "build/tools/lib/provider_essentiality.mjs",
+        "build/tools/lib/s15_current_batch_continuation.mjs",
+        "build/tools/lib/s15_provider_dispatch_boundary.mjs",
+        "build/tools/lib/terminal_review_recovery.mjs",
+        "build/tools/llm_triage_candidates.mjs",
+        "build/tools/media_census.mjs",
+        "build/tools/pool_shadow_compare.mjs",
+        "build/tools/resolve_review_gaps.mjs",
+        "build/tools/selection_golden.mjs",
+        "build/tools/shadow_s15.mjs",
+        "build/tools/verify_media_review.mjs",
+        "engine/adapters/evidence_context.mjs",
+        "engine/tests/pool_batch_identity.test.mjs",
+        "build/tools/lib/streaming_json.mjs",
+        "build/tools/test_streaming_json.mjs"
+      ]
+    },
+    {
+      "patch": "W247",
+      "reverseCheck": 0,
+      "files": [
+        "build/config/affected_tests.json",
+        "engine/stages/S18/media-census/media_census_stage.mjs",
+        "engine/tests/test_w247_s17_s22_scale.mjs"
+      ]
+    },
+    {
+      "patch": "W241",
+      "reverseCheck": 0,
+      "files": [
+        "engine/tests/pool_reseal_fixture.mjs",
+        "engine/tests/pool_reseal_performance.test.mjs",
+        "engine/tests/pool_reseal_profile.mjs",
+        "engine/tests/read_cpu_profile.mjs"
+      ]
+    },
+    {
+      "patch": "W240C",
+      "reverseCheck": 0,
+      "files": [
+        "PRODUCTION_EXECUTION_BLUEPRINT.md",
+        "build/tools/autopilot.mjs",
+        "build/tools/channel_init.mjs",
+        "build/tools/refresh_episode_cursor.mjs",
+        "build/tools/resume_audit.mjs",
+        "build/tools/test_autopilot_supervisor.mjs",
+        "build/tools/test_execution_blueprint.mjs",
+        "build/tools/test_resume_anytime.mjs",
+        "production/EXECUTION_MAP.json",
+        "build/config/supervisor_side_lane.json",
+        "build/tools/autopilot_side_stage.mjs",
+        "build/tools/lib/resume_cursor_projection.mjs",
+        "build/tools/lib/supervisor_side_lane.mjs",
+        "build/tools/lib/supervisor_side_lane_lease.mjs"
+      ]
+    },
+    {
+      "patch": "W243",
+      "reverseCheck": 0,
+      "files": [
+        "engine/stages/S23/composition-generation/composition_stage.mjs",
+        "engine/stages/S23/composition-generation/index.mjs",
+        "engine/tests/test_w07_e_s23_s26.mjs",
+        "engine/stages/S23/composition-generation/chapter_stream.mjs",
+        "engine/tests/test_s23_s24_chapter_stream.mjs"
+      ]
+    },
+    {
+      "patch": "W231",
+      "reverseCheck": 0,
+      "files": [
+        "build/config/maintenance_policy.json",
+        "build/tools/lib/provider_clients.mjs",
+        "build/tools/lib/channel_search_cache.mjs",
+        "build/tools/test_channel_search_cache.mjs"
+      ]
+    },
+    {
+      "patch": "W233",
+      "reverseCheck": 0,
+      "files": [
+        "build/config/provider_rate_limits.json",
+        "build/tools/test_provider_rate_limits.mjs",
+        "build/tools/lib/s12_provider_timing.mjs",
+        "build/tools/test_s12_provider_timing.mjs"
+      ]
+    }
+  ],
+  "live": {
+    "at": "2026-10-02T18:02:10.404Z",
+    "proofs": [
+      {
+        "provider": "polyhaven",
+        "status": "passed",
+        "candidates": 1,
+        "elapsedMs": 1079,
+        "requests": 3
+      },
+      {
+        "provider": "nasa-3d",
+        "status": "passed",
+        "candidates": 1,
+        "elapsedMs": 873,
+        "requests": 2
+      }
+    ],
+    "requests": [
+      {
+        "host": "api.polyhaven.com",
+        "status": 200,
+        "elapsedMs": 665
+      },
+      {
+        "host": "api.polyhaven.com",
+        "status": 200,
+        "elapsedMs": 279
+      },
+      {
+        "host": "api.polyhaven.com",
+        "status": 200,
+        "elapsedMs": 408
+      },
+      {
+        "host": "api.github.com",
+        "status": 200,
+        "elapsedMs": 431
+      },
+      {
+        "host": "api.github.com",
+        "status": 200,
+        "elapsedMs": 382
+      }
+    ]
+  },
+  "canonicalEngineTreeHash": "unavailable: Node child process spawn EPERM; no release evidence created"
+}

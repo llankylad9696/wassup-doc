@@ -178,7 +178,30 @@ export function canonicalJson(value) {
 
 /** Hash canonical JSON using lowercase SHA-256 hex. */
 export function hashCanonical(value) {
-  return crypto.createHash("sha256").update(canonicalJson(value), "utf8").digest("hex");
+  const digest = crypto.createHash("sha256");
+  const update = current => {
+    if (current === null || typeof current !== "object") { digest.update(JSON.stringify(current), "utf8"); return; }
+    if (Array.isArray(current)) {
+      digest.update("[");
+      for (let index = 0; index < current.length; index += 1) {
+        if (index) digest.update(",");
+        update(current[index]);
+      }
+      digest.update("]");
+      return;
+    }
+    digest.update("{");
+    const keys = Object.keys(current);
+    for (let index = 0; index < keys.length; index += 1) {
+      if (index) digest.update(",");
+      digest.update(JSON.stringify(keys[index]), "utf8");
+      digest.update(":");
+      update(current[keys[index]]);
+    }
+    digest.update("}");
+  };
+  update(canonicalValue(value));
+  return digest.digest("hex");
 }
 
 export const EMPTY_PLACEMENT_HASH = hashCanonical(EMPTY_PLACEMENT_ADVISORY);
@@ -217,8 +240,8 @@ function currentMediaFlowConfig(root) {
   return JSON.parse(fs.readFileSync(path.join(root, "build", "config", "media_flow.json"), "utf8"));
 }
 
-/** Resolve a requested flow against the current gate record and its source-tree evidence. */
-export function resolveMediaFlow({requestedFlowId, root = process.cwd()} = {}) {
+/** Resolve a flow; offlineDryRun skips only comparing the current tree to the validated tree. */
+export function resolveMediaFlow({requestedFlowId, root = process.cwd(), offlineDryRun = false} = {}) {
   const explicit = Object.hasOwn(arguments[0] || {}, "requestedFlowId");
   let config;
   try { config = currentMediaFlowConfig(root); } catch {
@@ -273,16 +296,18 @@ export function resolveMediaFlow({requestedFlowId, root = process.cwd()} = {}) {
       selectable: config.poolFirst?.selectable === true,
     });
   }
-  let freshTreeHash;
-  try { freshTreeHash = computeCurrentEngineTreeHash(currentEngineRootForFlowGate()).hash; } catch {
-    return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree cannot be verified against W103 evidence.", {requiredGate: "W103", selectable: false});
-  }
-  if (freshTreeHash !== gate.evidenceBundle.engineTreeSha256) {
-    return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree differs from the tree validated by W103; republish the gate.", {
-      requiredGate: "W103", selectable: false,
-      evidenceEngineTreeSha256: gate.evidenceBundle.engineTreeSha256,
-      currentEngineTreeSha256: freshTreeHash,
-    });
+  let freshTreeHash = gate.evidenceBundle.engineTreeSha256;
+  if (offlineDryRun !== true) {
+    try { freshTreeHash = computeCurrentEngineTreeHash(currentEngineRootForFlowGate()).hash; } catch {
+      return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree cannot be verified against W103 evidence.", {requiredGate: "W103", selectable: false});
+    }
+    if (freshTreeHash !== gate.evidenceBundle.engineTreeSha256) {
+      return selectorFailure("POOL_FIRST_NOT_SELECTABLE", selectedFlowId, "W103_EVIDENCE_STALE", "The current engine tree differs from the tree validated by W103; republish the gate.", {
+        requiredGate: "W103", selectable: false,
+        evidenceEngineTreeSha256: gate.evidenceBundle.engineTreeSha256,
+        currentEngineTreeSha256: freshTreeHash,
+      });
+    }
   }
   return Object.freeze({ok: true, flowId: selectedFlowId, explicitlySelected: true, flowContractSha256: hashCanonical(FLOW_CONTRACTS[selectedFlowId]), cutoverGateSha256: gate.evidenceSha256, engineTreeSha256: freshTreeHash});
 }
@@ -311,7 +336,7 @@ function validateEpisodeFlowSelection(selection, {allowChannelOverrides = true} 
 }
 
 /** Resolve the per-episode flow from channel data, falling back to the registered engine default. */
-export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelProfile = null, requestedFlowId} = {}) {
+export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelProfile = null, requestedFlowId, offlineDryRun = false} = {}) {
   const normalizedEpisode = String(episode || "").toUpperCase();
   const match = /^EP(\d{3})$/.exec(normalizedEpisode);
   if (!match) throw new TypeError("episode flow selection requires the active EP### identity");
@@ -345,7 +370,7 @@ export function resolveEpisodeMediaFlow({episode, root = process.cwd(), channelP
   if (Object.hasOwn(arguments[0] || {}, "requestedFlowId") && requestedFlowId !== dataFlowId) {
     return selectorFailure("MEDIA_FLOW_SELECTION_MISMATCH", requestedFlowId, "EPISODE_FLOW_OVERRIDE_MISMATCH", "Requested flow conflicts with the active episode's configured flow.", {episode: normalizedEpisode, configuredFlowId: dataFlowId});
   }
-  const selection = resolveMediaFlow({requestedFlowId: dataFlowId, root});
+  const selection = resolveMediaFlow({requestedFlowId: dataFlowId, root, offlineDryRun});
   return Object.freeze({...selection, episode: normalizedEpisode, selectionSource});
 }
 

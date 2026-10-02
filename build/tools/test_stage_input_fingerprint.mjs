@@ -48,6 +48,21 @@ const write = (root, relative, value) => {
   } finally { fs.rmSync(root, {recursive: true, force: true}); }
 }
 
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "s12-engine-output-fingerprint-"));
+  try {
+    write(root, "production/EXECUTION_MAP.json", {stages: [{id: "S12"}]});
+    write(root, "build/tools/lib/media_pool_adapter.mjs", "adapter-v1");
+    write(root, "build/tools/fetch_history_media.mjs", "consumer-v1");
+    write(root, "build/config/provider_capabilities.json", "capabilities-v1");
+    const before = computeStageInputFingerprint({root, episode: "EP001", stage: "S12", gitHead: "same-release-head"});
+    assert.match(before.files["@engine/s12-output-identity"], /^[a-f0-9]{64}$/);
+    write(root, "build/tools/lib/media_pool_adapter.mjs", "adapter-v2");
+    const after = computeStageInputFingerprint({root, episode: "EP001", stage: "S12", gitHead: "same-release-head"});
+    assert.notEqual(after.sha256, before.sha256, "S12 reuse identity changes when pool output code changes under the same HEAD");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+}
+
 function fixture({retryLimit = 3, failure = null, failureAt = "2026-08-01T00:00:00.000Z", retries = 0, inputRetries = 0} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-input-retry-"));
   const jobId = "input-retry-fixture";

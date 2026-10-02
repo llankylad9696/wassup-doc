@@ -1,4 +1,6 @@
+import {candidateAllocationAliases} from "./batch_hash.mjs";
 import fs from "node:fs";
+import path from "node:path";
 import {
   EMPTY_PLACEMENT_HASH,
   FLOW_IDS,
@@ -157,7 +159,8 @@ function mergeCandidates(batch) {
   const byId = new Map();
   for (const [allocation, record] of Object.entries(batch.items || {}).sort(([a], [b]) => cmp(a, b))) {
     if (!Array.isArray(record?.candidates)) throw new TypeError(`pool batch item ${allocation} requires candidates[]`);
-    for (const candidate of record.candidates) {
+    for (const compact of record.candidates) {
+      const candidate = {...compact, allocationAliases: candidateAllocationAliases(compact, record)};
       const candidateId = text(candidate?.id, `pool batch ${allocation} candidate.id`);
       const contentSha256 = sha(candidate.contentSha256, `candidate ${candidateId}.contentSha256`);
       const rightsEvidenceSha256 = sha(candidate.rightsEvidenceSha256, `candidate ${candidateId}.rightsEvidenceSha256`);
@@ -359,6 +362,17 @@ export function buildPoolIndex({batch, plan, libraryIndexSha256, channelId, stra
   };
   index.poolIndexSha256 = computePoolIndexSha256(index);
   return {index, placementAdvisory: advisory, poolIndexSha256: index.poolIndexSha256};
+}
+
+/** Remove the resumable S12 checkpoint only after S13 has accepted its complete batch. */
+export function discardAcceptedPoolCheckpoint({root, batch, index, shortlist} = {}) {
+  if (!root || !batch || batch.batchHash !== computeBatchHash(batch)) throw new Error("S13 cannot discard the pool checkpoint without a valid complete S12 batch");
+  const binding = candidateBatchPoolBinding(batch);
+  if (index?.flowIdentitySha256 !== binding.flowIdentitySha256 || index?.sourcePlanSha256 !== binding.sourcePlanSha256 ||
+      index?.coverageEntitiesSha256 !== binding.coverageEntitiesSha256 || index?.poolHash !== binding.poolHash ||
+      index?.rightsSnapshotSha256 !== binding.rightsSnapshotSha256 || shortlist?.batchHash !== batch.batchHash)
+    throw new Error("S13 cannot discard the pool checkpoint before accepting current pool index and shortlist outputs");
+  fs.rmSync(path.join(root, "assets", "history", "_review", "pool_candidate_checkpoint.json"), {force: true});
 }
 
 function tokens(value) {

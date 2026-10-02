@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {assertSideLaneEvidenceDisjoint, readSupervisorSideLaneConfig} from "./lib/supervisor_side_lane.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -21,6 +22,7 @@ import {runAutomaticRepairPass} from "./auto_repair_runner.mjs";
 import {runStaleStateSweep} from "./lib/stale_state.mjs";
 import {acknowledgeAutopilotDrain, registerAutopilotWatcher, removeAutopilotWatcher, stopAutopilot} from "./lib/autopilot_drain.mjs";
 import {buildResumeAudit, formatResumeAudit} from "./resume_audit.mjs";
+import {prepareOmniRouteRequest} from "./lib/omniroute_lifecycle.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate,doctorIdentity=channelDoctorIdentity}) {
@@ -282,7 +284,7 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxPhases=Number.
       lastProgressStage = partialPhaseSteps.at(-1) || lastProgressStage;
       return output("failed", after || before, result.reason||result.status, result, {repairBrief:brief(result.status, before, result)});
     }
-    if (["deferred-rate-limit","deferred-transmission-authorization","waiting-active-lease","leased"].includes(result.status)) {
+    if (["deferred-rate-limit","deferred-transmission-authorization","waiting-active-lease","waiting-side-stage","leased"].includes(result.status)) {
       progressed.push(...partialPhaseSteps);
       lastProgressStage = partialPhaseSteps.at(-1) || lastProgressStage;
       return output(result.status, after || before, result.reason||result.status, result);
@@ -371,6 +373,53 @@ export function runWatcherPass({supervisor, run = runAutopilotWithPreflight, rep
   }
   return result;
 }
+export async function ensureOmniRouteForVideoRun({root = process.cwd(), ensure = prepareOmniRouteRequest} = {}) {
+  return ensure({root, base: "http://localhost:20128/v1"});
+}
+function readJsonFile(file) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
+}
+export function nextStageUsesOmniRoute({root = process.cwd(), supervisor} = {}) {
+  const snapshot = supervisor?.inspectBoundary?.();
+  const stageId = snapshot?.boundary?.id || snapshot?.stage?.id;
+  const map = snapshot?.map || readJsonFile(path.join(root, "production", "EXECUTION_MAP.json"));
+  const stage = map?.stages?.find(row => row?.id === stageId);
+  if (!stage) return false;
+  const llmRouting = readJsonFile(path.join(root, "build", "config", "llm_routing.json"));
+  const reviewRouting = readJsonFile(path.join(root, "build", "config", "review_gateway_policy.json"));
+  const routeIsOmni = route => {
+    if (!route || typeof route !== "object") return false;
+    const directRoute = [route.provider, route.gateway, route.adapter, route.route].some(value => String(value || "").toLowerCase().includes("omniroute"));
+    if (directRoute && reviewRouting?.gateways?.omniroute) return true;
+    const taskName = route.creativeAuthorTask || route.llmTask || route.taskRoute;
+    const configuredTask = taskName && llmRouting?.tasks?.[taskName];
+    if (configuredTask && [configuredTask.provider, configuredTask.adapter, configuredTask.route].some(value => String(value || "").toLowerCase().includes("omniroute"))) return true;
+    return false;
+  };
+  const inspect = value => {
+    if (!value || typeof value !== "object") return false;
+    if (Array.isArray(value)) return value.some(inspect);
+    if (routeIsOmni(value)) return true;
+    return Object.values(value).some(inspect);
+  };
+  if (inspect(stage)) return true;
+  return false;
+}
+export async function runOmniRouteReadyWatcherPass({root = process.cwd(), supervisor, ensure = prepareOmniRouteRequest, run = runWatcherPass} = {}) {
+  let warning = null;
+  try {
+    const health = await ensureOmniRouteForVideoRun({root, ensure});
+    if (health?.ok === false) throw new Error(health.reason || "OmniRoute health check failed");
+  } catch (error) {
+    if (nextStageUsesOmniRoute({root, supervisor})) {
+      return {status: "blocked-omniroute-health", nextStage: supervisor?.inspectBoundary?.()?.boundary?.id || null,
+        reason: "next stage requires a configured OmniRoute route", error: String(error?.message || error)};
+    }
+    warning = `OmniRoute health/start check failed; proceeding because the next stage has no configured OmniRoute route: ${String(error?.message || error)}`;
+  }
+  const result = await run({supervisor});
+  return warning ? {...result, warning} : result;
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>flagValue(args,name,null);
   if(args.includes("--stop")){
@@ -380,6 +429,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     catch(error){console.error(`autopilot stop refused: ${error.message}`);process.exitCode=1;}
   } else {
   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
+  const sideLaneConfig=readSupervisorSideLaneConfig(root),mapFile=path.join(root,"production","EXECUTION_MAP.json");
+  if(fs.existsSync(mapFile))assertSideLaneEvidenceDisjoint(JSON.parse(fs.readFileSync(mapFile,"utf8")),sideLaneConfig.stages);
   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxPhases:value("--max-phases")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
@@ -397,15 +448,15 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   };
   // An unexpected exception in one pass must never kill the unattended watcher; it is logged and retried slowly.
   let initialResult;
-  if(watch){drainPollTimer=setInterval(finishIfDrained,250);if(finishIfDrained())process.exit(0);try{const sweep=runStaleStateSweep({root,deep:true,phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}}
+  if(watch){drainPollTimer=setInterval(finishIfDrained,250);if(finishIfDrained())process.exit(0);try{let omniWarning=null;try{await ensureOmniRouteForVideoRun({root});}catch(error){omniWarning=`OmniRoute health/start check failed during watcher startup; per-pass route scope will decide whether to hold: ${String(error?.message||error)}`;}const sweep=runStaleStateSweep({root,deep:true,phase:"autopilot-watcher-start"});if(!sweep.ok)throw new Error("stale-state sweep could not complete safely");initialResult={staleStateSweep:sweep,...(omniWarning?{warning:omniWarning}:{})};console.log(JSON.stringify(initialResult));initialResult=null;}catch(error){console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:`startup stale-state sweep failed: ${String(error?.message||error)}`};}}
   if(watch)recordWatcherResumeAudit(root);
-  if(!initialResult) do { try{initialResult=watch&&!dryRun?runWatcherPass({supervisor}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+  if(!initialResult) do { try{initialResult=watch&&!dryRun?await runOmniRouteReadyWatcherPass({root,supervisor}):runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});}catch(error){if(!watch)throw error;console.error(error?.stack||error?.message||String(error));initialResult={status:"watch-error",error:String(error?.message||error)};} console.log(JSON.stringify(initialResult)); if(watch&&finishIfDrained())process.exit(0); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
   if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)) {
     const schedule=(delay=15000)=>{
       if(scheduleTimer)clearTimeout(scheduleTimer);
-      scheduleTimer=setTimeout(()=>{
+      scheduleTimer=setTimeout(async()=>{
         let result;
-        try {maybeRunDailyMaintenance(root);result=runWatcherPass({supervisor});console.log(JSON.stringify(result));}
+        try {maybeRunDailyMaintenance(root);result=await runOmniRouteReadyWatcherPass({root,supervisor});console.log(JSON.stringify(result));}
         catch(error){console.error(error?.stack||error?.message||String(error));result={status:"watch-error",error:String(error?.message||error)};}
         if(finishIfDrained())return;
         if(WATCH_STOP_STATUSES.includes(result?.status)){stopAdoptionWakeup?.();return;}

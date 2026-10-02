@@ -547,7 +547,7 @@ if (resolved.length) {
     }
   }
   sealMissShortlistContract(shortlistDoc, candidatesDoc);
-  fs.writeFileSync(CANDIDATES_FILE, `${JSON.stringify(candidatesDoc, null, 2)}\n`);
+  writeJson(CANDIDATES_FILE, candidatesDoc);
   fs.writeFileSync(SHORTLIST_FILE, `${JSON.stringify(shortlistDoc, null, 2)}\n`);
   fs.writeFileSync(MISSES_FILE, `${JSON.stringify(missesDoc, null, 2)}\n`);
   const remainingGaps = (gapsDoc.gaps || []).filter((g) => !resolved.includes(g.name));

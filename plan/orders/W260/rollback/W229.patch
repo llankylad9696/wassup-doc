@@ -1,0 +1,182 @@
+diff --git a/build/config/duration_budgets.json b/build/config/duration_budgets.json
+index 9874fe1..efaffd9 100644
+--- a/build/config/duration_budgets.json
++++ b/build/config/duration_budgets.json
+@@ -13,28 +13,28 @@
+     "S06": { "budgetMs": 5400000, "basis": "initial generous limit; refine from measured timing ledger" },
+     "S07": { "budgetMs": 1200000, "basis": "initial generous limit; refine from measured timing ledger" },
+     "S08": { "budgetMs": 900000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S09": { "budgetMs": 9000000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S10": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S11": { "budgetMs": 2700000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S12": { "budgetMs": 14400000, "basis": "initial four-hour limit for the historically longest sourcing stage" },
+-    "S13": { "budgetMs": 3600000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S14": { "budgetMs": 5400000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S15": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S16": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S17": { "budgetMs": 5400000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S18": { "budgetMs": 1200000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S19": { "budgetMs": 3600000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S20": { "budgetMs": 3600000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S21": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S22": { "budgetMs": 2700000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S23": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S24": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S25": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S26": { "budgetMs": 900000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S27": { "budgetMs": 7200000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S28": { "budgetMs": 3600000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S29": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" },
+-    "S30": { "budgetMs": 1800000, "basis": "initial generous limit; refine from measured timing ledger" }
++    "S09": { "budgetMs": 300000, "basis": "Video 1 completed-run p90 was under one minute; five-minute floor" },
++    "S10": { "budgetMs": 300000, "basis": "Video 1 had one completed run under one minute; seven failed runs; provisional five-minute floor" },
++    "S11": { "budgetMs": 300000, "basis": "Video 1 completed in under one minute; five-minute floor" },
++    "S12": { "budgetMs": 10800000, "basis": "Video 1 completed-run p90 was 112 minutes; 180-minute budget; one interrupted run exceeded this" },
++    "S13": { "budgetMs": 2700000, "basis": "Video 1 completed-run p90 was 27 minutes; 45-minute budget" },
++    "S14": { "budgetMs": 900000, "basis": "Video 1 completed-run p90 was 8 minutes; 15-minute budget" },
++    "S15": { "budgetMs": 2700000, "basis": "Video 1 had no completed runs; longest observed attempt was 31 minutes; provisional 45-minute budget" },
++    "S16": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S17": { "budgetMs": 120000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S18": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S19": { "budgetMs": 180000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S20": { "budgetMs": 120000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S21": { "budgetMs": 180000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S22": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S23": { "budgetMs": 360000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S24": { "budgetMs": 120000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S25": { "budgetMs": 240000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S26": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S27": { "budgetMs": 180000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S28": { "budgetMs": 120000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S29": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" },
++    "S30": { "budgetMs": 60000, "basis": "Provisional W198 allocation; no Video 1 stage timing available" }
+   },
+   "releaseSteps": {
+     "preship": { "budgetMs": 5400000 },
+diff --git a/build/tools/lib/stage_journal.mjs b/build/tools/lib/stage_journal.mjs
+index 1705c8c..53943f3 100644
+--- a/build/tools/lib/stage_journal.mjs
++++ b/build/tools/lib/stage_journal.mjs
+@@ -3,7 +3,7 @@ import path from "node:path";
+ import crypto from "node:crypto";
+ import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
+ import {jobDirectoryForEpisode} from "./job_store.mjs";
+-import {renameWithRetry} from "./files.mjs";
++import {readJson as readStreamJson, renameWithRetry} from "./files.mjs";
+ import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
+ import {candidateBatchPoolBinding,candidateBatchSemanticBinding,computeBatchHash} from "./batch_hash.mjs";
+ import {recordActiveStageBudgetExceeded,recordStageRunStart,recordStageRunTerminal} from "./stage_timing.mjs";
+@@ -19,6 +19,10 @@ const LOCK_WARN_MS = 2000;
+ const JOURNAL_RUNTIME_DIR = ["build", "runtime", "stage_journal"];
+ const heldJournalLocks = new Set();
+ 
++function recordTimingSignal(record) {
++  try { record(); } catch { /* Timing and budget alerts are observational and cannot fail a stage. */ }
++}
++
+ function runtimePath(root, ...parts) {
+   return path.join(root, ...JOURNAL_RUNTIME_DIR, ...parts);
+ }
+@@ -32,13 +36,19 @@ function revisionSidecarPath(root, episode, sha256) {
+   return runtimePath(root, "job-input-revisions", episodeKey(episode), `${sha256}.json`);
+ }
+ 
++function updateHashFromFile(hash, file) {
++  const fd = fs.openSync(file, "r"), buffer = Buffer.alloc(8 * 1024 * 1024);
++  try { let count; while ((count = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) hash.update(buffer.subarray(0, count)); }
++  finally { fs.closeSync(fd); }
++}
++
+ function receiptDir(root) {
+   return runtimePath(root, "completion-receipts");
+ }
+ 
+ function readJsonFile(file) {
+   try {
+-    return JSON.parse(fs.readFileSync(file, "utf8"));
++    return readStreamJson(file);
+   } catch (error) {
+     if (error?.code === "ENOENT") return null;
+     throw error;
+@@ -141,13 +151,13 @@ export function hashPath(target) {
+   if (!fs.existsSync(target)) return null;
+   const stat = fs.statSync(target);
+   const hash = crypto.createHash("sha256");
+-  if (stat.isFile()) hash.update(fs.readFileSync(target));
++  if (stat.isFile()) updateHashFromFile(hash, target);
+   else {
+     const walk = dir => {
+       for (const entry of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))) {
+         const file = path.join(dir,entry.name);
+         if (entry.isDirectory()) walk(file);
+-        else if (entry.isFile()) { hash.update(path.relative(target,file).replaceAll("\\","/")); hash.update(fs.readFileSync(file)); }
++        else if (entry.isFile()) { hash.update(path.relative(target,file).replaceAll("\\","/")); updateHashFromFile(hash, file); }
+       }
+     };
+     walk(target);
+@@ -471,8 +481,8 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
+     journal.history.push({...base,event:"started"});
+     return journal;
+   });
+-  for (const closed of closedTimingRuns) recordStageRunTerminal(root,{episode:closed.active.episode,stage:closed.active.details?.timingStageId || closed.active.stage,tool:closed.active.details?.timingTool || closed.active.stage,runId:closed.active.runId,startedAt:closed.active.startedAt,endedAt:closed.endedAt,status:closed.status,cause:closed.cause});
+-  recordStageRunStart(root,{episode:base.episode,stage:timingStage,tool:timingTool,runId,startedAt:base.startedAt});
++  for (const closed of closedTimingRuns) recordTimingSignal(()=>recordStageRunTerminal(root,{episode:closed.active.episode,stage:closed.active.details?.timingStageId || closed.active.stage,tool:closed.active.details?.timingTool || closed.active.stage,runId:closed.active.runId,startedAt:closed.active.startedAt,endedAt:closed.endedAt,status:closed.status,cause:closed.cause}));
++  recordTimingSignal(()=>recordStageRunStart(root,{episode:base.episode,stage:timingStage,tool:timingTool,runId,startedAt:base.startedAt}));
+   let finished=false;
+   const update=(status,payload={}, {recordHistory=true,lockTimeoutMs=["completed","failed","interrupted","parked","superseded"].includes(status) ? terminalLockTimeoutMs : 60000}={})=>{
+     let timingTerminal=null;
+@@ -505,7 +515,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
+       timingTerminal={episode:event.episode,stage:event.details?.timingStageId || event.stage,tool:event.details?.timingTool || event.stage,runId:event.runId,startedAt:event.startedAt,endedAt:event.updatedAt,status,cause:payload.cause || (status === "failed" ? "stage-failed" : status === "interrupted" ? "stage-interrupted" : status === "parked" ? "human-review-required" : "stage-superseded")};
+       console.warn(`stage journal lock contention persisted ${status} receipt for ${runId}`);
+     }
+-    if (timingTerminal) recordStageRunTerminal(root,timingTerminal);
++    if (timingTerminal) recordTimingSignal(()=>recordStageRunTerminal(root,timingTerminal));
+     return journal;
+   };
+   return {
+@@ -519,7 +529,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
+       try { journal=update("running",note ? {note:String(note)} : {},{recordHistory:false,lockTimeoutMs:250}); }
+       catch (error) { if (/lock timeout/.test(String(error?.message))) return; throw error; }
+       const current=journal.active?.[runId];
+-      if (current) recordActiveStageBudgetExceeded(root,{episode:current.episode,stage:current.details?.timingStageId || current.stage,tool:current.details?.timingTool || current.stage,runId,startedAt:current.startedAt,at:current.updatedAt});
++      if (current) recordTimingSignal(()=>recordActiveStageBudgetExceeded(root,{episode:current.episode,stage:current.details?.timingStageId || current.stage,tool:current.details?.timingTool || current.stage,runId,startedAt:current.startedAt,at:current.updatedAt}));
+     },
+     complete({evidence=[],next:nextOverride="",summary="",details:more={}}={}) {
+       if (finished) return; finished=true;
+@@ -528,7 +538,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
+       if (["S12","history-candidates"].includes(String(stage))) {
+         const candidatesFile=path.join(root,"assets","history","_review","candidates.json");
+         if (fs.existsSync(candidatesFile)) {
+-          const sheet=JSON.parse(fs.readFileSync(candidatesFile,"utf8"));
++          const sheet=readJsonFile(candidatesFile);
+           const poolBinding=candidateBatchPoolBinding(sheet);
+           if (poolBinding) {
+             if (sheet.batchHash!==computeBatchHash(sheet)) throw new Error("pool-first S12 journal binding refused a stale candidate batch");
+diff --git a/build/tools/test_stage_timing.mjs b/build/tools/test_stage_timing.mjs
+index d35965e..ff9bbe8 100644
+--- a/build/tools/test_stage_timing.mjs
++++ b/build/tools/test_stage_timing.mjs
+@@ -14,6 +14,9 @@ const write = (relative, value) => { const file = path.join(root, relative); fs.
+ try {
+   fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
+   fs.copyFileSync(path.join(sourceRoot, "build/config/duration_budgets.json"), path.join(root, "build/config/duration_budgets.json"));
++  const durationBudgetsFile = path.join(root, "build/config/duration_budgets.json");
++  const durationBudgets = JSON.parse(fs.readFileSync(durationBudgetsFile, "utf8"));
++  assert.ok(durationBudgets.stages.S12.budgetMs >= 112.45 * 60 * 1000, "S12 budget covers Video 1's completed-run p90");
+   write("production/jobs/fixture/job.json", {jobId: "fixture-job", episode: FIXTURE_EPISODE_900, state: {status: "running"}});
+   write("build/episode_cursor.json", {schemaVersion: 2, episode: FIXTURE_EPISODE_900});
+ 
+@@ -25,6 +28,13 @@ try {
+   const stageRows = fs.readFileSync(path.join(root, `build/runtime/stage_timing/${FIXTURE_EPISODE_900}.jsonl`), "utf8").trim().split(/\r?\n/).map(JSON.parse);
+   assert.deepEqual(stageRows.filter(row => row.runId === tracker.runId).map(row => row.event), ["started", "completed"], "the timing ledger keeps one start and one terminal row for the run");
+ 
++  fs.writeFileSync(durationBudgetsFile, "{}\n");
++  const bestEffortTracker = beginStage("S02", {root, episode: FIXTURE_EPISODE_900, details: {timingStageId: "S02", timingTool: "fixture:stage"}});
++  bestEffortTracker.heartbeat("timing config unavailable");
++  bestEffortTracker.complete();
++  assert(readStageJournal(root).history.some(row => row.runId === bestEffortTracker.runId && row.event === "completed"), "timing configuration and alert failures never fail a stage");
++  fs.copyFileSync(path.join(sourceRoot, "build/config/duration_budgets.json"), durationBudgetsFile);
++
+   const at = "2026-09-28T10:00:00.000Z";
+   appendStageTimingEvents(root, [
+     {event: "started", eventId: "run-a:start", episode: FIXTURE_EPISODE_900, stage: "S12", runId: "run-a", tool: "fixture:s12", startedAt: at, recordedAt: at, status: "running"},

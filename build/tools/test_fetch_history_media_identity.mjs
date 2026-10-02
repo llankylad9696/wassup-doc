@@ -50,6 +50,9 @@ test("fetch history identity helpers are import-safe and episode-scoped", async 
   assert.notEqual(narrativeKey, ep2, "new narrative video query policy invalidates prior item-level candidate reuse");
   assert.equal(JSON.parse(narrativeKey).candidateRankingVersion, 7, "unrelated sourcing identities retain their established version");
   assert.equal(JSON.parse(narrativeKey).narrativeStockVideoPolicyVersion, 1);
+  assert.match(JSON.parse(ep2).reuseIdentitySha256, /^[a-f0-9]{64}$/i, "S12 item reuse includes the shared engine/route/config/input identity");
+  const outcomeOnly = helpers.sourcingKeyOf({...item, outcome: "documented-miss"}, {episode: episodeA, corpusFingerprint: "f".repeat(64)});
+  assert.equal(JSON.parse(outcomeOnly).reuseIdentitySha256, JSON.parse(ep2).reuseIdentitySha256, "outcome-only correction preserves the shared sourcing identity");
 
   assert.equal(helpers.priorRecordMatchesEpisode({episode: episodeA}, episodeA), true);
   assert.equal(helpers.priorRecordMatchesEpisode({episode: episodeB}, episodeA), false);

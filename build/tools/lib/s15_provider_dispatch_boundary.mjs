@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {readJson, sha256File} from "./files.mjs";
 import {isS15VerifierEdgeExcluded} from "./s15_verifier_exclusions.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
@@ -40,10 +41,6 @@ function safeResolve(root, value) {
   const resolved = path.resolve(base, String(value || "").replaceAll("\\", "/"));
   if (resolved === base || !resolved.startsWith(`${base}${path.sep}`)) return null;
   return resolved;
-}
-
-function sha256File(file) {
-  return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
 
 function selectedAdapter(summary, capability) {
@@ -106,7 +103,7 @@ export function validateS15ProviderDispatchBoundary({root = process.cwd(), route
   let candidates;
   try {
     if (lower(sha256File(candidatePath)) !== candidateSha) return fail("s15-review-scope-invalid", "exact provider dispatch candidate bytes drifted");
-    candidates = JSON.parse(fs.readFileSync(candidatePath, "utf8"));
+    candidates = readJson(candidatePath);
   } catch {
     return fail("s15-review-scope-invalid", "exact provider dispatch candidate batch is unreadable");
   }

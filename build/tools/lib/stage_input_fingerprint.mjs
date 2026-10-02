@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {computeS12ReuseIdentity} from "./s12_reuse_identity.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
@@ -6,6 +7,7 @@ import {GATE_FILES} from "./gate_integrity.mjs";
 import {engineTreeEntries} from "./engine_tree.mjs";
 import {RESEARCH_PLACEHOLDERS, resolveResearchPlaceholder} from "./channel_research.mjs";
 import {jobDirectoryForEpisode, jobStructureFile} from "./job_store.mjs";
+import {buildReuseIdentity, reuseValueHash} from "./reuse_identity.mjs";
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const slash = value => String(value || "").replaceAll("\\", "/");
@@ -180,6 +182,9 @@ export function computeStageInputFingerprint({root, episode, stage, gitHead: fal
   files["@engine/commit"] = commit;
   files["@engine/production/EXECUTION_MAP.json"] = pathDigest(engineRoot, "production/EXECUTION_MAP.json");
   files["@engine/build/gate_manifest.json"] = pathDigest(engineRoot, "build/gate_manifest.json");
+  if (stageId === "S12") {
+    files["@engine/s12-output-identity"] = computeS12ReuseIdentity(engineRoot);
+  }
   for (const relative of GATE_FILES) {
     // The flow selector only changes the S09 sourcing route. Earlier episode evidence
     // remains valid across route adoption and is deliberately retained on Video 1.
@@ -199,13 +204,26 @@ export function computeStageInputFingerprint({root, episode, stage, gitHead: fal
       normalizedFiles["@engine/tree"] = "unavailable";
     }
   }
+  const engineFileHashes = Object.fromEntries(Object.entries(normalizedFiles).filter(([relative]) => relative.startsWith("@engine/") && !relative.startsWith("@engine/build/config/")));
+  for (const [relative, value] of Object.entries(engineFileHashes))
+    if (value !== null && !/^[a-f0-9]{64}$/i.test(String(value || ""))) engineFileHashes[relative] = reuseValueHash(value);
+  const configHashes = Object.fromEntries(Object.entries(normalizedFiles).filter(([relative]) => relative.startsWith("@engine/build/config/")).map(([relative, hash]) => [relative.slice("@engine/".length), hash]));
+  const inputHashes = Object.fromEntries(Object.entries(normalizedFiles).filter(([relative]) => !relative.startsWith("@engine/")));
+  const reuseIdentity = buildReuseIdentity({
+    scope: `stage:${stageId || "unknown"}`,
+    engineFileHashes,
+    routeRevision: {stage: stageId || null, executionMapSha256: normalizedFiles["@engine/production/EXECUTION_MAP.json"] || null},
+    configHashes,
+    inputHashes,
+  });
   return {
     schemaVersion: 1,
     stage: stageId || null,
     episode: episode || null,
-    sha256: sha256(JSON.stringify({stage: stageId || null, episode: episode || null, files: normalizedFiles})),
+    sha256: reuseIdentity.identitySha256,
     files: normalizedFiles,
     declaredInputPaths,
+    reuseIdentity,
   };
 }
 

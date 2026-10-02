@@ -36,7 +36,7 @@
     "schemaVersion": 1,
     "bestFitProviderRankMax": 2,
     "firstChoiceQueryStageMax": 2,
-    "maxCandidatesPerSlot": 80
+    "maxCandidatesPerSlot": 200
   },
   "mediaProviders": {
     "schemaVersion": 1,

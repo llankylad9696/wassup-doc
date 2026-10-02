@@ -3014,6 +3014,31 @@
       ],
       "status": "enforced",
       "configTier": "HARDCODED"
+    },
+    {
+      "id": "reuse-identity-bound-to-execution",
+      "statement": "Every reusable result is bound through the shared helper to engine implementation, execution route, relevant configuration, and inputs.",
+      "source": "W226-REUSE-IDENTITY-HELPER work order: every reuse path must be bound to engine, route, config and inputs through one helper.",
+      "enforcement": [
+        {
+          "symbol": "buildReuseIdentityFromPaths",
+          "file": "build/tools/lib/reuse_identity.mjs",
+          "kind": "guard"
+        },
+        {
+          "symbol": "reuseIdentityGuard",
+          "file": "build/tools/test_reuse_identity.mjs",
+          "kind": "test"
+        }
+      ],
+      "status": "enforced",
+      "reuseSurfaces": [
+        "build/tools/lib/stage_input_fingerprint.mjs",
+        "build/tools/lib/analysis_envelope.mjs",
+        "build/tools/lib/model_worker_pool.mjs",
+        "build/tools/lib/media_pool_adapter.mjs",
+        "build/tools/fetch_history_media.mjs"
+      ]
     }
   ]
 }

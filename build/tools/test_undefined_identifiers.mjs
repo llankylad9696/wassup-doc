@@ -15,9 +15,11 @@ const legacySourcingIdentity = sourcingKeyOf({
   mediaType: "video", timelineStartSec: 3, timelineEndSec: 12, mustShow: ["ship"], mustAvoid: ["modern footage"],
   youtubePurpose: "transformative-broll",
 });
-assert.equal(createHash("sha256").update(legacySourcingIdentity).digest("hex"),
+const {reuseIdentitySha256, ...legacyFields} = JSON.parse(legacySourcingIdentity);
+assert.match(reuseIdentitySha256, /^[a-f0-9]{64}$/, "S12 adds a current shared reuse identity");
+assert.equal(createHash("sha256").update(JSON.stringify(legacyFields)).digest("hex"),
   "309992632d6c023184e0d1da17df62ded7224cffff706b1ab9651249d0e942c7",
-  "the legacy S14 sourcing identity contract must remain stable");
+  "the existing sourcing fields remain stable while the implementation binding changes");
 
 const planted = analyzeJavaScript("const value = plantedUndefined;", {filename: "fixture.mjs"});
 assert.deepEqual(planted.map(({filename, line, name, kind}) => ({filename, line, name, kind})), [

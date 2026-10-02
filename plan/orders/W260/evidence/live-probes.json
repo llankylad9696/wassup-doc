@@ -1,0 +1,46 @@
+{
+  "at": "2026-10-02T18:02:10.404Z",
+  "proofs": [
+    {
+      "provider": "polyhaven",
+      "status": "passed",
+      "candidates": 1,
+      "elapsedMs": 1079,
+      "requests": 3
+    },
+    {
+      "provider": "nasa-3d",
+      "status": "passed",
+      "candidates": 1,
+      "elapsedMs": 873,
+      "requests": 2
+    }
+  ],
+  "requests": [
+    {
+      "host": "api.polyhaven.com",
+      "status": 200,
+      "elapsedMs": 665
+    },
+    {
+      "host": "api.polyhaven.com",
+      "status": 200,
+      "elapsedMs": 279
+    },
+    {
+      "host": "api.polyhaven.com",
+      "status": 200,
+      "elapsedMs": 408
+    },
+    {
+      "host": "api.github.com",
+      "status": 200,
+      "elapsedMs": 431
+    },
+    {
+      "host": "api.github.com",
+      "status": 200,
+      "elapsedMs": 382
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {resolveEpisodeAuthority} from "./episode_arbitration.mjs";
 import {jobDirectoryForEpisode} from "./job_store.mjs";
-import {renameWithRetry} from "./files.mjs";
+import {readJson as readStreamJson, renameWithRetry} from "./files.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
 import {candidateBatchPoolBinding,candidateBatchSemanticBinding,computeBatchHash} from "./batch_hash.mjs";
 import {recordActiveStageBudgetExceeded,recordStageRunStart,recordStageRunTerminal} from "./stage_timing.mjs";
@@ -19,6 +19,10 @@ const LOCK_WARN_MS = 2000;
 const JOURNAL_RUNTIME_DIR = ["build", "runtime", "stage_journal"];
 const heldJournalLocks = new Set();
 
+function recordTimingSignal(record) {
+  try { record(); } catch { /* Timing and budget alerts are observational and cannot fail a stage. */ }
+}
+
 function runtimePath(root, ...parts) {
   return path.join(root, ...JOURNAL_RUNTIME_DIR, ...parts);
 }
@@ -32,13 +36,19 @@ function revisionSidecarPath(root, episode, sha256) {
   return runtimePath(root, "job-input-revisions", episodeKey(episode), `${sha256}.json`);
 }
 
+function updateHashFromFile(hash, file) {
+  const fd = fs.openSync(file, "r"), buffer = Buffer.alloc(8 * 1024 * 1024);
+  try { let count; while ((count = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) hash.update(buffer.subarray(0, count)); }
+  finally { fs.closeSync(fd); }
+}
+
 function receiptDir(root) {
   return runtimePath(root, "completion-receipts");
 }
 
 function readJsonFile(file) {
   try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
+    return readStreamJson(file);
   } catch (error) {
     if (error?.code === "ENOENT") return null;
     throw error;
@@ -141,13 +151,13 @@ export function hashPath(target) {
   if (!fs.existsSync(target)) return null;
   const stat = fs.statSync(target);
   const hash = crypto.createHash("sha256");
-  if (stat.isFile()) hash.update(fs.readFileSync(target));
+  if (stat.isFile()) updateHashFromFile(hash, target);
   else {
     const walk = dir => {
       for (const entry of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))) {
         const file = path.join(dir,entry.name);
         if (entry.isDirectory()) walk(file);
-        else if (entry.isFile()) { hash.update(path.relative(target,file).replaceAll("\\","/")); hash.update(fs.readFileSync(file)); }
+        else if (entry.isFile()) { hash.update(path.relative(target,file).replaceAll("\\","/")); updateHashFromFile(hash, file); }
       }
     };
     walk(target);
@@ -471,8 +481,8 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
     journal.history.push({...base,event:"started"});
     return journal;
   });
-  for (const closed of closedTimingRuns) recordStageRunTerminal(root,{episode:closed.active.episode,stage:closed.active.details?.timingStageId || closed.active.stage,tool:closed.active.details?.timingTool || closed.active.stage,runId:closed.active.runId,startedAt:closed.active.startedAt,endedAt:closed.endedAt,status:closed.status,cause:closed.cause});
-  recordStageRunStart(root,{episode:base.episode,stage:timingStage,tool:timingTool,runId,startedAt:base.startedAt});
+  for (const closed of closedTimingRuns) recordTimingSignal(()=>recordStageRunTerminal(root,{episode:closed.active.episode,stage:closed.active.details?.timingStageId || closed.active.stage,tool:closed.active.details?.timingTool || closed.active.stage,runId:closed.active.runId,startedAt:closed.active.startedAt,endedAt:closed.endedAt,status:closed.status,cause:closed.cause}));
+  recordTimingSignal(()=>recordStageRunStart(root,{episode:base.episode,stage:timingStage,tool:timingTool,runId,startedAt:base.startedAt}));
   let finished=false;
   const update=(status,payload={}, {recordHistory=true,lockTimeoutMs=["completed","failed","interrupted","parked","superseded"].includes(status) ? terminalLockTimeoutMs : 60000}={})=>{
     let timingTerminal=null;
@@ -505,7 +515,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       timingTerminal={episode:event.episode,stage:event.details?.timingStageId || event.stage,tool:event.details?.timingTool || event.stage,runId:event.runId,startedAt:event.startedAt,endedAt:event.updatedAt,status,cause:payload.cause || (status === "failed" ? "stage-failed" : status === "interrupted" ? "stage-interrupted" : status === "parked" ? "human-review-required" : "stage-superseded")};
       console.warn(`stage journal lock contention persisted ${status} receipt for ${runId}`);
     }
-    if (timingTerminal) recordStageRunTerminal(root,timingTerminal);
+    if (timingTerminal) recordTimingSignal(()=>recordStageRunTerminal(root,timingTerminal));
     return journal;
   };
   return {
@@ -519,7 +529,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       try { journal=update("running",note ? {note:String(note)} : {},{recordHistory:false,lockTimeoutMs:250}); }
       catch (error) { if (/lock timeout/.test(String(error?.message))) return; throw error; }
       const current=journal.active?.[runId];
-      if (current) recordActiveStageBudgetExceeded(root,{episode:current.episode,stage:current.details?.timingStageId || current.stage,tool:current.details?.timingTool || current.stage,runId,startedAt:current.startedAt,at:current.updatedAt});
+      if (current) recordTimingSignal(()=>recordActiveStageBudgetExceeded(root,{episode:current.episode,stage:current.details?.timingStageId || current.stage,tool:current.details?.timingTool || current.stage,runId,startedAt:current.startedAt,at:current.updatedAt}));
     },
     complete({evidence=[],next:nextOverride="",summary="",details:more={}}={}) {
       if (finished) return; finished=true;
@@ -528,7 +538,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
       if (["S12","history-candidates"].includes(String(stage))) {
         const candidatesFile=path.join(root,"assets","history","_review","candidates.json");
         if (fs.existsSync(candidatesFile)) {
-          const sheet=JSON.parse(fs.readFileSync(candidatesFile,"utf8"));
+          const sheet=readJsonFile(candidatesFile);
           const poolBinding=candidateBatchPoolBinding(sheet);
           if (poolBinding) {
             if (sheet.batchHash!==computeBatchHash(sheet)) throw new Error("pool-first S12 journal binding refused a stale candidate batch");

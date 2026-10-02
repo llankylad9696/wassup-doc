@@ -7,11 +7,11 @@ import {resolveResearchPlaceholder} from "./channel_research.mjs";
 import {hashPath, indexedTerminalEvent, readStageJournal, recordAutoReconciled, recordJobInputRevision, renderStageStatus, stageTrustworthy} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import {safeName, renameWithRetry} from "./files.mjs";
+import {readJson as readStreamJson, safeName, renameWithRetry, sha256File} from "./files.mjs";
 import { commandFor, resolveRecovery, RecoveryState } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
 import { consumeThenEvict, ensureDiskBudget, loadDiskBudgetConfig, recipeAwareHashStatus, recordDiskBudgetLedger } from "./disk_budget.mjs";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { inspectGateIntegrity, GATE_FILES, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import {changedFingerprintPaths, committedInputChangesAfterFailure, computeStageInputFingerprint, lastCommittedChangeAt} from "./stage_input_fingerprint.mjs";
 import {validateJobRevisionInputs, validateStructureDeclarationFile, validateTranscriptAudioBinding, revisionSpeechConfig} from "./job_revision.mjs";
@@ -52,6 +52,7 @@ import {isPreDispatchReviewGap} from "./llm_limits.mjs";
 import {beatVisualRole} from "./review.mjs";
 import {buildArchivalWideningRows, entityNames, loadScriptBeatIndex, reviewRequirementsForBeat} from "./media_role_policy.mjs";
 import {redactPersistedSecrets, redactSecretText} from "./secret_redaction.mjs";
+import {assertSideLaneEvidenceDisjoint, clearSupervisorSideLaneLease, inspectSupervisorSideLane, readSupervisorSideLaneConfig, sideLaneCanRunBeside, sideLaneMainPeers, startSupervisorSideLane, stopSupervisorSideLaneChild, stopSupervisorSideLaneChildren} from "./supervisor_side_lane.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -136,15 +137,14 @@ const iso = () => new Date().toISOString();
 // UTF-8 BOM. Accept exactly one leading BOM; leave all other JSON semantics to
 // JSON.parse so malformed input still fails closed.
 export const readJson = (file) => {
-  const raw = fs.readFileSync(file, "utf8");
-  return JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
+  return readStreamJson(file);
 };
 const json = file => {
   const value = readJson(file);
   return path.basename(file).toLowerCase() === "job.json" ? migrateJobStateRecord(value) : value;
 };
 const sha = (file) =>
-  crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  sha256File(file);
 const fileDigest = sha;
 
 function standingEngineReleaseRetryAuthority(root) {
@@ -1317,7 +1317,8 @@ export function resolveWorkflowInputs(root,inputs,episode) {
 export function inputEvidenceEnvelope(root,inputs,episode,{maxBytes=INPUT_ENVELOPE_MAX_BYTES}={}) {
   const seen=new Map(), evidence=[]; let used=0,requiresFileAccess=false;
   for(const relative of inputs || []) {
-    const file=path.join(root,String(relative).replaceAll("EP###",episode)), rel=norm(path.relative(root,file)), exists=fs.existsSync(file), bytes=exists&&fs.statSync(file).isFile()?fs.readFileSync(file):null,
+    const file=path.join(root,String(relative).replaceAll("EP###",episode)), rel=norm(path.relative(root,file)), exists=fs.existsSync(file), stat=exists?fs.statSync(file):null,
+      bytes=stat?.isFile()&&stat.size<=maxBytes-used?fs.readFileSync(file):null,
       digest=bytes?crypto.createHash("sha256").update(bytes).digest("hex"):exists?sha(file):null,
       row={path:rel,sha256:digest,exists};
     if(bytes&&textInput.test(file)) {
@@ -2805,17 +2806,29 @@ function sha256Object(value) {
 }
 
 // Retries already used for an input-change reopen: a new engine tree (adopted release) restores the budget.
-export function creativeCeilingLifted(root, failure) {
+export function creativeCeilingLifted(root, failure, {resolveRouteRevision = creativeAuthorRouteRevision} = {}) {
   // W99 renamed "Opus calls" to "creative calls" (any allowlisted route); accept both or the block never lifts.
   const match = String(failure?.message || failure?.reason || "").match(/(\S+) used \d+\/(\d+) authorized (?:Opus|creative) calls for (EP\d{3})/);
   if (!match) return false;
-  try {
-    const routing = json(path.join(root, "build/config/llm_routing.json"));
-    const route = routing.tasks?.[match[1]];
-    if (!route) return false;
-    const routeRevisionId = creativeAuthorRouteRevision({root, episode: match[3], taskName: match[1], provider: route.provider, model: route.model, maxOutputTokens: route.maxTokens}).routeRevisionId;
-    return creativeCallsUsed(root, {episode: match[3], taskName: match[1], routeRevisionId}) < Number(match[2]);
-  } catch { return false; }
+  const episode = match[3], taskName = match[1], ceiling = Number(match[2]);
+  // If no reservation exists for this episode/task, every route revision has headroom. Avoid
+  // hashing the full engine tree on this common path; concurrent CPU load made the redundant
+  // git-backed fingerprint the fragile part of a simple ledger check.
+  if (creativeCallsUsed(root, {episode, taskName}) === 0) return true;
+  const routing = json(path.join(root, "build/config/llm_routing.json"));
+  const route = routing.tasks?.[taskName];
+  if (!route) return false;
+  const routeRevisionId = resolveRouteRevision({root, episode, taskName, provider: route.provider, model: route.model, maxOutputTokens: route.maxTokens}).routeRevisionId;
+  return creativeCallsUsed(root, {episode, taskName, routeRevisionId}) < ceiling;
+}
+
+function safeCreativeCeilingLifted(root, failure) {
+  try { return creativeCeilingLifted(root, failure); }
+  catch (error) {
+    const reason = String(error?.message || error || "unknown creative ceiling check error");
+    console.error(`[autopilot] creative-ceiling-check-error: ${reason}`);
+    return false;
+  }
 }
 export function inputChangeRetriesUsed({engineTreeHash = null, lastRetryEngine = null, stageRetries = 0, priorInputRetries = 0} = {}) {
   return engineTreeHash && lastRetryEngine !== engineTreeHash ? 0 : Math.max(Number(stageRetries) || 0, Number(priorInputRetries) || 0);
@@ -5205,6 +5218,8 @@ export class AutopilotSupervisor {
     getSourceRevision,
     candidateEngineRoot = null,
     candidateEngineTreeHash = null,
+    spawnSideStage = spawn,
+    stopSideStageTree = null,
   }) {
     this.root = root;
     this.executor = executor;
@@ -5221,6 +5236,8 @@ export class AutopilotSupervisor {
     this.candidateEngineTreeHash = /^[a-f0-9]{64}$/i.test(String(candidateEngineTreeHash || "")) ? String(candidateEngineTreeHash).toLowerCase() : null;
     this.getLastCommittedChangeAt = getLastCommittedChangeAt;
     this.processId = processId;
+    this.spawnSideStage = spawnSideStage;
+    this.stopSideStageTree = stopSideStageTree;
     this.isProcessAlive =
       isProcessAlive ||
       ((pid) => {
@@ -5786,7 +5803,16 @@ export class AutopilotSupervisor {
       // This class has an explicit refresh route; it must not enter generic provider cooldown.
       return null;
     }
-    if (resolved.class === "policy-rights" && failure.classification === "creative-call-ceiling" && creativeCeilingLifted(this.root, failure)) {
+    let creativeCeilingRetry = false;
+    if (resolved.class === "policy-rights" && failure.classification === "creative-call-ceiling") {
+      try { creativeCeilingRetry = creativeCeilingLifted(this.root, failure); }
+      catch (error) {
+        const reason = String(error?.message || error || "unknown creative ceiling check error");
+        console.error(`[autopilot] creative-ceiling-check-error: ${reason}`);
+        this.persist(dir, job, {creativeCeilingCheckFailure: {classification: "creative-ceiling-check-error", reason, at: this.timestamp()}});
+      }
+    }
+    if (creativeCeilingRetry) {
       // Calls that never reached the model are released (e.g. CLI not logged in); with budget back the stage retries
       // instead of waiting for a human (Video 1 S09, 2026-09-27). A genuinely spent budget still needs review.
       this.persist(dir, job, {status: "claimed", failure: null, failureDisposition: null, lastProgressStage: failure.stage || state.lastProgressStage, creativeBudgetRetry: {stage: failure.stage || state.lastProgressStage, at: this.timestamp()}});
@@ -6456,7 +6482,7 @@ export class AutopilotSupervisor {
         const blockedEngineTreeHash = state.failureDisposition?.blockedEngineTreeHash;
         if (!currentEngineTreeHash || (blockedEngineTreeHash && currentEngineTreeHash === blockedEngineTreeHash)) return false;
       }
-      if (state.status === "blocked-human-review") return this.hasPublishedRevision({job,policy}) || (failure.classification === "creative-call-ceiling" && creativeCeilingLifted(this.root, failure));
+      if (state.status === "blocked-human-review") return this.hasPublishedRevision({job,policy}) || (failure.classification === "creative-call-ceiling" && safeCreativeCeilingLifted(this.root, failure));
       if (state.status === "blocked-creative-author-decision") {
         const decision = state.failureDisposition?.creativeAuthorDecision;
         if (!decision?.queuePath) return false;
@@ -7283,6 +7309,61 @@ export class AutopilotSupervisor {
     if (!fs.existsSync(target)) renameWithRetry(dir, target);
     return { ok: true, completion };
   }
+  inspectSideLaneBoundary({dir, job, map, before}) {
+    const config = readSupervisorSideLaneConfig(this.root);
+    assertSideLaneEvidenceDisjoint(map, config.stages);
+    const journal = readStageJournal(this.root), recovery = resolveRecovery({root: this.root, episode: job.episode, map, journal, gateState: {ok: true}});
+    const slots = [];
+    let occupied = false;
+    const adoptCompletedSideStage = stageId => {
+      const latest = this.executor.resolve({root: this.root, episode: job.episode, map});
+      if (latest?.id === stageId) return null;
+      const refreshed = this.executor.refreshCursor({root: this.root, episode: job.episode, boundary: latest || null});
+      if (!refreshed?.ok) return {status: "repair-required", stage: stageId, reason: "side-stage-cursor-refresh-failed"};
+      return {status: "progressed", stage: stageId, nextStage: latest?.id || null,
+        ...(before.phaseId ? {phaseId: before.phaseId, phaseContinues: map.phases?.find(phase => phase.id === before.phaseId)?.steps?.includes(latest?.id)} : {})};
+    };
+    for (const stageId of config.stages) {
+      const row = recovery.stages.find(item => item.id === stageId);
+      let slot = inspectSupervisorSideLane({jobDir: dir, episode: job.episode, stage: stageId, map, journal, isProcessAlive: this.isProcessAlive, nowMs: this.now()});
+      if (slot.status === "stale-heartbeat") {
+        stopSupervisorSideLaneChild({pid: slot.stopPid, root: this.root, stopTree: this.stopSideStageTree});
+        if (!this.isProcessAlive(slot.stopPid)) {
+          clearSupervisorSideLaneLease(slot);
+          slot = {status: "stale"};
+        } else slot = {...slot, status: "active"};
+      }
+      if (slot.status === "active") {
+        occupied = true;
+        if (stageId === before?.id) return {status: "waiting-side-stage", stage: stageId, sideLane: {status: slot.status, pid: slot.lease?.ownerPid || slot.lease?.activeStageRunnerPid || slot.journalOwner?.pid || null}};
+      }
+      if (slot.status === "completed") {
+        if (row?.state === RecoveryState.COMPLETED_VALID) {
+          clearSupervisorSideLaneLease(slot);
+          if (stageId === before?.id) {
+            const adopted = adoptCompletedSideStage(stageId);
+            if (adopted) return adopted;
+          }
+        }
+        else if (stageId === before?.id) {
+          clearSupervisorSideLaneLease(slot);
+          const adopted = adoptCompletedSideStage(stageId);
+          if (adopted) return adopted;
+        } else if (!sideLaneMainPeers(map, stageId).includes(before?.id)) clearSupervisorSideLaneLease(slot);
+      }
+      if (slot.status === "failed" && stageId === before?.id) clearSupervisorSideLaneLease(slot);
+      slots.push({stageId, row, slot});
+    }
+    if (config.enabled !== true || occupied || !before?.id) return null;
+    for (const {stageId, row, slot} of slots) {
+      if (slot.status !== "free" || stageId === before.id) continue;
+      const eligibility = sideLaneCanRunBeside({root: this.root, episode: job.episode, map, recovery, mainStageId: before.id, sideStageId: stageId, nowMs: this.now()});
+      if (!eligibility.eligible || [RecoveryState.FAILED_NONRETRYABLE, RecoveryState.AWAITING_REVIEW].includes(row?.state)) continue;
+      const started = startSupervisorSideLane({root: this.root, jobDir: dir, job, stage: stageId, mainStageId: before.id, supervisorPid: this.processId, spawnChild: this.spawnSideStage, now: new Date(this.now())});
+      if (["started", "occupied"].includes(started.status)) break;
+    }
+    return null;
+  }
   inspectBoundary() {
     const policy = readPolicy(this.root), paths = this.paths(policy), candidates = [];
     for (const base of [paths.active, paths.inbox]) {
@@ -7300,7 +7381,8 @@ export class AutopilotSupervisor {
     return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
   }
   run({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false } = {}) {
-    const drainResult = last => ({status: "drain-requested", drainedAfterBoundary: Boolean(last), stage: last?.stage || last?.boundary?.id || null, lastResult: last || null});
+    const drainResult = last => ({status: "drain-requested", drainedAfterBoundary: Boolean(last), stage: last?.stage || last?.boundary?.id || null, lastResult: last || null,
+      sideChildrenStopped: stopSupervisorSideLaneChildren({root: this.root, isProcessAlive: this.isProcessAlive, stopTree: this.stopSideStageTree}).length});
     if (autopilotDrainRequested(this.root, this.processId)) return drainResult(null);
     if (!fs.existsSync(path.join(this.root, "production", "EXECUTION_MAP.json"))) {
       const result = this.runStageBoundary({dryRun, stopBefore, relinquishOnEngineNotReady});
@@ -9300,6 +9382,8 @@ export class AutopilotSupervisor {
           return {status: "deferred-transmission-authorization", stage: "S15", reason: "transmission-authorization-required", workerCalls: 0, authorizedProviders: transmission.authorizedProviders};
         }
       }
+      const sideLaneResult = this.inspectSideLaneBoundary({dir, job, map, before});
+      if (sideLaneResult) return sideLaneResult;
       const staleReconciliation = this.reconcileStaleBoundary({dir, job, before, policy});
       if (staleReconciliation?.stop) return staleReconciliation.stop;
       const staleRecovery = before.state === "COMPLETED_STALE" ? before.staleRecovery : null,

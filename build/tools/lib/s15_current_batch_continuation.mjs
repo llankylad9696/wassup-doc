@@ -6,7 +6,7 @@ import {computeBatchHash} from "./batch_hash.mjs";
 import {s15ExactCanonicalSha256, s15ExactParentAssignmentSha256} from "./s15_exact_assignment_merge.mjs";
 import {ensureWorkOrders, makeWorkOrder} from "./work_orders.mjs";
 import {jobWorkOrderFile} from "./job_store.mjs";
-import {writeJson} from "./files.mjs";
+import {readJson as readStreamJson, sha256File, writeJson} from "./files.mjs";
 
 /**
  * Provider-free continuation identity for a completed source successor whose parent
@@ -28,7 +28,7 @@ const canonical = value => {
   return value;
 };
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
-const fileSha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const fileSha = sha256File;
 
 function fail(message) {
   throw new Error(`s15 current-batch continuation: ${message}`);
@@ -49,8 +49,7 @@ function readJson(root, relativePath, label) {
   const file = inside(root, relativePath);
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) fail(`${label} is missing`);
   try {
-    const raw = fs.readFileSync(file, "utf8");
-    return {file, path: relative(root, file), sha256: fileSha(file), value: JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw)};
+    return {file, path: relative(root, file), sha256: fileSha(file), value: readStreamJson(file)};
   } catch (error) {
     fail(`${label} is unreadable: ${error.message}`);
   }

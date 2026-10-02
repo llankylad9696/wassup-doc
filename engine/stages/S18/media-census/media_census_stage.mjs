@@ -15,8 +15,20 @@ export function runMediaCensus(input = {}) {
   if (planErrors.length > 0) return blocked("S18", input, "invalid_media_plan", planErrors);
   const selections = selectionsOf(input.manifest);
   const generated = generatedOf(input.generated);
-  const selectedIds = new Set(selections.map((selection) => selection.allocationId));
-  const generatedIds = new Set(generated.map((item) => item.allocationId).filter(Boolean));
+  const selectedByAllocation = new Map();
+  for (const selection of selections) {
+    if (!selectedByAllocation.has(selection.allocationId)) selectedByAllocation.set(selection.allocationId, selection);
+  }
+  const generatedByAllocation = new Map();
+  for (const item of generated) {
+    if (item.allocationId && !generatedByAllocation.has(item.allocationId)) generatedByAllocation.set(item.allocationId, item);
+  }
+  const plannedByAllocation = new Map();
+  for (const item of input.plan.plan?.items ?? input.plan.items ?? []) {
+    if (!plannedByAllocation.has(item.allocationId)) plannedByAllocation.set(item.allocationId, item);
+  }
+  const selectedIds = new Set(selectedByAllocation.keys());
+  const generatedIds = new Set(generatedByAllocation.keys());
   const missing = allocations.filter((allocation) => !selectedIds.has(allocation.id) && !generatedIds.has(allocation.id));
   if (missing.length > 0) return blocked("S18", input, "coverage_gap", missing.map((allocation) => `${allocation.id}: no final-attested media assignment`), { missingAllocationIds: missing.map((allocation) => allocation.id) });
   const intervals = allocations.map((allocation) => ({ allocationId: allocation.id, startMs: allocation.startMs, endMs: allocation.endMs, source: selectedIds.has(allocation.id) ? "history-manifest" : "generated-residual" })).sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs || a.allocationId.localeCompare(b.allocationId));
@@ -32,11 +44,10 @@ export function runMediaCensus(input = {}) {
   if (Number.isFinite(durationMs) && cursor < durationMs) gaps.push({ startMs: cursor, endMs: durationMs });
   if (gaps.length > 0) return blocked("S18", input, "coverage_gap", gaps.map((gap) => `uncovered interval ${gap.startMs}-${gap.endMs}ms`), { gaps, intervals });
   const planBody = input.plan.plan ?? input.plan;
-  const planItems = Array.isArray(planBody.items) ? planBody.items : [];
   const fillRows = allocations.map(allocation => {
-    const selected = selections.find(row => row.allocationId === allocation.id);
-    const residual = generated.find(row => row.allocationId === allocation.id);
-    const planned = planItems.find(row => row.allocationId === allocation.id) || {};
+    const selected = selectedByAllocation.get(allocation.id);
+    const residual = generatedByAllocation.get(allocation.id);
+    const planned = plannedByAllocation.get(allocation.id) || {};
     const source = selected || residual || {};
     const selectedMediaType = source.mediaType || source.mediaClass || source.assetClass || planned.mediaType || planned.assetClass;
     return {allocationId: allocation.id, beatId: planned.beatId || allocation.id, lane: planned.lane || "visual-primary",

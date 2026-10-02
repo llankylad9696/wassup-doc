@@ -586,7 +586,7 @@
       "retryIdentity": "history-candidates-with-s12-preflight-refresh",
       "script": "history:candidates",
       "requires": [
-        "S11",
+        "S09",
         "S08:fresh"
       ],
       "evidence": [

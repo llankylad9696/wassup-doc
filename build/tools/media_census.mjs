@@ -8,6 +8,7 @@ import {attemptCoverageErrors, flattenedQueries, validateExhaustionAttestation, 
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {assessProviderCoverage, coverageStampBinding} from "./lib/provider_essentiality.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {sha256File} from "./lib/files.mjs";
 import {EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, evidenceCardEligibility, evidenceCardManifestEntry, validateEvidenceCardSpec} from "./lib/evidence_card.mjs";
 import {isModel3dFormat} from "./lib/model3d_asset_class.mjs";
 import {prepareImageTreatmentEvidence} from "./lib/image_treatment.mjs";
@@ -23,7 +24,7 @@ const REVIEW=path.join(ROOT,"assets","history","_review"),CANDIDATES=path.join(R
 const PREFLIGHT=path.join(ROOT,"build","media_preflight_pass.json"),REGISTRY=path.join(ROOT,"build","config","provider_registry.json"),CONTRACTS=path.join(ROOT,"build","config","provider_contracts.json"),DOCS_AUDIT=path.join(ROOT,"build","config","provider_docs_audit.json");
 const GENERATED_POLICY=path.join(ROOT,"build","config","generated_image_profile.json"),EVIDENCE_CARDS=path.join(ROOT,EVIDENCE_CARD_MANIFEST);
 const GENERATED_ATTESTATION=path.join(ROOT,"assets","generated","_review","generated_review_attestation.json");
-const read=readSharedJson,sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),hash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const read=readSharedJson,sha=sha256File,hash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const substantive=(value,min)=>typeof value==="string"&&value.trim().length>=min,inside=file=>{const p=path.resolve(ROOT,file);if(p===ROOT||!p.startsWith(`${ROOT}${path.sep}`))throw new Error(`unsafe path outside project: ${file}`);return p;};
 if(process.env.W181_SHADOW_ONLY==="1"){
   const markerFile=path.join(ROOT,".shadow-channel.json"),rootText=path.resolve(ROOT).replaceAll("\\","/");

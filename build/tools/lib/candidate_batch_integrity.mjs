@@ -4,6 +4,7 @@ import path from "node:path";
 import {computeBatchHash} from "./batch_hash.mjs";
 import {redactPersistedSecrets} from "./secret_redaction.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {writeJsonStreamSync} from "./streaming_json.mjs";
 import {candidateIdentityFields, candidateIdentitySha256} from "./candidate_identity.mjs";
 
 export const PROVIDER_MATERIALIZATION_ERROR = "provider-materialization-error";
@@ -93,23 +94,20 @@ export function assertBatchHash(sheet, expectedHash, context = "candidate batch"
   return actual;
 }
 
-/** Validate redaction and JSON round-trip before atomically replacing a sealed candidate file. */
+/** Validate redaction and the sealed identity before atomically streaming a candidate file. */
 export function writeCandidateBatchAtomic(file, sheet, {root = path.dirname(path.dirname(path.dirname(file))), expectedBatchHash} = {}) {
   const persisted = redactPersistedSecrets(sheet, {root});
   assertBatchHash(persisted, expectedBatchHash, "redacted S14 candidate batch");
-  const bytes = `${JSON.stringify(persisted, null, 2)}\n`;
-  const roundTrip = JSON.parse(bytes);
-  assertBatchHash(roundTrip, expectedBatchHash, "serialized S14 candidate batch");
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   try {
-    fs.writeFileSync(temp, bytes);
+    writeJsonStreamSync(temp, persisted, {pretty: true});
     renameWithRetry(temp, file, {removeSourceOnFailure: true});
   } catch (error) {
     fs.rmSync(temp, {force: true});
     throw error;
   }
-  return {batchHash: expectedBatchHash, bytes: Buffer.byteLength(bytes)};
+  return {batchHash: expectedBatchHash, bytes: fs.statSync(file).size};
 }
 
 /** Deterministic S14 cleanup for the known W147 defect; reviewSkipped is outside the S12 hash. */
@@ -176,11 +174,10 @@ export function restoreS14CandidateFieldsFromPreimage(preimage, annotatedSheet) 
 
 export function writeJsonAtomic(file, value, {root = path.dirname(path.dirname(path.dirname(file)))} = {}) {
   const persisted = redactPersistedSecrets(value, {root});
-  const bytes = `${JSON.stringify(persisted, null, 2)}\n`;
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.mkdirSync(path.dirname(file), {recursive: true});
   try {
-    fs.writeFileSync(temp, bytes);
+    writeJsonStreamSync(temp, persisted, {pretty: true});
     renameWithRetry(temp, file, {removeSourceOnFailure: true});
   } catch (error) {
     fs.rmSync(temp, {force: true});

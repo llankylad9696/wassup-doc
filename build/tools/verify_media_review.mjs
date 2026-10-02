@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {readJson as readSharedJson, renameWithRetry} from "./lib/files.mjs";
+import {readJson as readSharedJson, renameWithRetry, sha256File} from "./lib/files.mjs";
 import {validateSelection, scoreCandidate, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
 import {loadScriptBeatIndex, reviewRequirementsForBeat, assessVisualMix, resolveVisualMixTargets} from "./lib/media_role_policy.mjs";
 import {validateTreatmentLadderReceipt} from "./lib/terminal_review_recovery.mjs";
@@ -25,7 +25,7 @@ const TREATMENT_LADDER = path.join(REVIEW, "treatment_ladder_receipt.json");
 const OUT = path.join(REVIEW, "review_attestation.json");
 const read = readSharedJson;
 const readOptional = (file, fallback = {}) => { try { return read(file); } catch { return fallback; } };
-const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const sha = sha256File;
 const substantive = (input, length) => typeof input === "string" && input.trim().length >= length;
 
 verifyGateIntegrity("verify_media_review.mjs");

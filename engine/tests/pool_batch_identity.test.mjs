@@ -124,6 +124,22 @@ test("pool-first batch identity binds common hashes, content, aliases, and compl
   assert.equal(binding.rightsSnapshotSha256, sheet.rightsSnapshotSha256);
   assert.equal(binding.placementHash, sheet.placementHash);
 
+  const compact = structuredClone(sheet);
+  for (const record of Object.values(compact.items)) {
+    const aliases = new Map();
+    for (const candidate of record.candidates) for (const alias of candidate.allocationAliases) aliases.set(JSON.stringify(alias), alias);
+    record.allocationAliases = [...aliases.values()];
+    const indexes = new Map(record.allocationAliases.map((alias, index) => [JSON.stringify(alias), index]));
+    for (const candidate of record.candidates) {
+      candidate.allocationAliasRefs = candidate.allocationAliases.map(alias => indexes.get(JSON.stringify(alias)));
+      delete candidate.allocationAliases;
+    }
+  }
+  assert.equal(computeBatchHash(compact), batchHash, "slot-level alias tables preserve the expanded allocation alias identity");
+  const badAliasReference = structuredClone(compact);
+  badAliasReference.items.beat_alpha.candidates[0].allocationAliasRefs = [999];
+  assert.throws(() => computeBatchHash(badAliasReference), /allocationAliasRefs/);
+
   const commonFields = ["flowIdentitySha256", "sourcePlanSha256", "coverageEntitiesSha256", "poolHash", "rightsSnapshotSha256", "placementHash"];
   for (const [index, field] of commonFields.entries()) {
     const changed = structuredClone(sheet);

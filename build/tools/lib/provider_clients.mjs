@@ -17,6 +17,7 @@ import {archivalAdapterFingerprintSource, archivalProviderAdapters, fetchUsgs3de
 import {buildSotSearchQuery} from "./transcript_match.mjs";
 import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
 import {compactProviderQuery} from "./sourcing_query_planner.mjs";
+import {channelSearchCacheIdentity, readChannelSearchCache, writeChannelSearchCache} from "./channel_search_cache.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -157,6 +158,31 @@ function writeProviderCache(file, result) {
 
 export function providerSearchIsCacheable(providerId, options = {}) {
   return providerId !== "nara" && typeof options.requestJson !== "function";
+}
+
+function channelSearchCachePolicy(providerId) {
+  try {
+    const policy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "maintenance_policy.json"), "utf8")).providerSearchCache || {};
+    if ((policy.rightsVolatileProviders || []).includes(providerId)) return null;
+    const registry = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
+    const providers = registry.providers;
+    const row = Array.isArray(providers) ? providers.find(item => item.id === providerId) : providers?.[providerId];
+    const providerClass = archivalProviderAdapters[providerId] || row?.tier === "historical-api" || row?.tier === "archive-api" ? "archive" : row?.tier === "stock-api" ? "stock" : "default";
+    return {providerClass, maxBytes: Number(policy.maxBytesPerChannel || 32 * 1024 * 1024), ttlByClass: Object.fromEntries(Object.entries(policy.classTtlSeconds || {}).map(([key, seconds]) => [key, Number(seconds) * 1000]))};
+  } catch {
+    // Unknown rights/cache policy is a fail-closed cache bypass.
+    return null;
+  }
+}
+
+// This is the single binding point between search-cache identity and S12's provider reuse identity:
+// the exact executable provider fingerprint (plus provider policy) is part of every cache key.
+function channelSearchIdentity(providerId, descriptor, options) {
+  const adapterFingerprint = crypto.createHash("sha256").update(`${providerAdapterFingerprint(providerId)}\0${providerConfigFingerprint(providerId)}`).digest("hex");
+  return channelSearchCacheIdentity({providerId, adapterFingerprint, normalizedQuery: descriptor.normalizedQuery, mediaType: options.mediaType || "", filters: {
+    queryKind: descriptor.queryKind, operation: descriptor.operation, endpoint: descriptor.endpoint,
+    ...options,
+  }});
 }
 
 // BOUNDED CACHE MAINTENANCE (2026-08-17): provider discovery entries are disposable and expire
@@ -1346,8 +1372,12 @@ export async function searchProvider(providerId, query, options) {
   };
   // NARA terms explicitly prohibit caching returned catalog content. Injected request functions
   // are fixture seams and must never read or write a live-provider cache entry.
-  const cacheFile = providerSearchIsCacheable(providerId, normalizedOptions) ? providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions) : null;
-  const cached = cacheFile ? readProviderCache(cacheFile) : null;
+  const channelPolicy = providerSearchIsCacheable(providerId, normalizedOptions) ? channelSearchCachePolicy(providerId) : null;
+  const channelRoot = fs.existsSync(path.join(process.cwd(), "build", "channel_project.json"));
+  const cacheIdentity = channelPolicy && channelRoot ? channelSearchIdentity(providerId, descriptor, normalizedOptions) : null;
+  const channelCached = cacheIdentity ? readChannelSearchCache({root: process.cwd(), identity: cacheIdentity, ...channelPolicy}) : {hit: false, result: null};
+  const cacheFile = !channelRoot && providerSearchIsCacheable(providerId, normalizedOptions) ? providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions) : null;
+  const cached = channelCached.hit ? channelCached.result : cacheFile ? readProviderCache(cacheFile) : null;
   if (cached) {
     if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object") normalizedOptions.telemetry.cacheHits = Number(normalizedOptions.telemetry.cacheHits || 0) + 1;
     if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object" && Array.isArray(normalizedOptions.telemetry.dispatchTrace) && normalizedOptions.sourceQueryTrace) {
@@ -1365,7 +1395,8 @@ export async function searchProvider(providerId, query, options) {
     options: normalizedOptions,
     adapter: (normalizedQuery, adapterOptions) => client(normalizedQuery, adapterOptions),
   }));
-  if (cacheFile) writeProviderCache(cacheFile, result);
+  if (cacheIdentity) writeChannelSearchCache({root: process.cwd(), identity: cacheIdentity, result, ...channelPolicy});
+  else if (cacheFile) writeProviderCache(cacheFile, result);
   return result;
 }
 

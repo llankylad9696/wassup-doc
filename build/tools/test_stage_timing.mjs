@@ -14,6 +14,9 @@ const write = (relative, value) => { const file = path.join(root, relative); fs.
 try {
   fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
   fs.copyFileSync(path.join(sourceRoot, "build/config/duration_budgets.json"), path.join(root, "build/config/duration_budgets.json"));
+  const durationBudgetsFile = path.join(root, "build/config/duration_budgets.json");
+  const durationBudgets = JSON.parse(fs.readFileSync(durationBudgetsFile, "utf8"));
+  assert.ok(durationBudgets.stages.S12.budgetMs >= 112.45 * 60 * 1000, "S12 budget covers Video 1's completed-run p90");
   write("production/jobs/fixture/job.json", {jobId: "fixture-job", episode: FIXTURE_EPISODE_900, state: {status: "running"}});
   write("build/episode_cursor.json", {schemaVersion: 2, episode: FIXTURE_EPISODE_900});
 
@@ -24,6 +27,13 @@ try {
   assert.deepEqual(stageEvents.map(row => row.event), ["started", "completed"], "heartbeat storm must not append stage journal history rows");
   const stageRows = fs.readFileSync(path.join(root, `build/runtime/stage_timing/${FIXTURE_EPISODE_900}.jsonl`), "utf8").trim().split(/\r?\n/).map(JSON.parse);
   assert.deepEqual(stageRows.filter(row => row.runId === tracker.runId).map(row => row.event), ["started", "completed"], "the timing ledger keeps one start and one terminal row for the run");
+
+  fs.writeFileSync(durationBudgetsFile, "{}\n");
+  const bestEffortTracker = beginStage("S02", {root, episode: FIXTURE_EPISODE_900, details: {timingStageId: "S02", timingTool: "fixture:stage"}});
+  bestEffortTracker.heartbeat("timing config unavailable");
+  bestEffortTracker.complete();
+  assert(readStageJournal(root).history.some(row => row.runId === bestEffortTracker.runId && row.event === "completed"), "timing configuration and alert failures never fail a stage");
+  fs.copyFileSync(path.join(sourceRoot, "build/config/duration_budgets.json"), durationBudgetsFile);
 
   const at = "2026-09-28T10:00:00.000Z";
   appendStageTimingEvents(root, [

@@ -15,7 +15,7 @@
 // Usage: node build/tools/llm_triage_candidates.mjs [--name <allocationName>] [--episode EPxxx]
 import fs from "node:fs";
 import path from "node:path";
-import {flagValue} from "./lib/files.mjs";
+import {flagValue, readJson} from "./lib/files.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_triage_candidates.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
@@ -32,7 +32,7 @@ const REVIEW_DIR = path.join(ROOT, "assets", "history", "_review");
 const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 const OUT = path.join(REVIEW_DIR, "llm_triage.json");
 if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
-const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
+const sheet = readJson(CANDIDATES);
 const isPoolFirst = sheet.flowId === FLOW_IDS.POOL_FIRST;
 
 const metadataPrompt = (name, record, rows) => `You are triaging b-roll/image candidates for a documentary beat by METADATA ONLY -- you have not

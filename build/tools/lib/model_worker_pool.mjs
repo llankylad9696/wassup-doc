@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {renameWithRetry} from "./files.mjs";
+import {buildReuseIdentityFromPaths} from "./reuse_identity.mjs";
 import { loadEnv, credential } from "./env.mjs";
 import { requestJson } from "./http.mjs";
 import { fallbackEligibility, loadLimitState, observeProviderResponse, recordLimitObservation, matchingObservations, canonicalScopeKey, reapExpiredReservations, reserveQuota, releaseQuota, saveLimitState, sanitizeSerialized } from "./provider_rate_limits.mjs";
@@ -35,7 +36,17 @@ export async function refreshModelCatalog({root=process.cwd(),discover=discoverO
 export function loadModelCatalog(root=process.cwd()){const p=loadWorkerPolicy(root);return readJson(path.join(root,p.discovery.cacheFile),{schemaVersion:1,provider:"opencode-go",authoritative:false,models:[]});}
 export function combinedUsdPerMillion(metadata){if(!metadata)return null;const input=Number(metadata.inputCost),output=Number(metadata.outputCost);if(!Number.isFinite(input)||!Number.isFinite(output))return null;if(metadata.costUnit==="usd-per-million-tokens")return input+output;if(metadata.costUnit==="usd-per-token")return(input+output)*1_000_000;return null;}
 export function modelClass(modelId,policy=loadWorkerPolicy(),metadata=null){const id=typeof modelId==="string"?modelId:modelId?.id,f=modelFamily(id),hasProtocol=metadata?.apiStyle||inferOpenCodeGoApiStyle(id,metadata||{});if(!hasProtocol||isDeprecatedCatalogModel(id,policy))return"unclassified";if(isLocalOnlyModel(id,policy))return"unclassified";const cost=combinedUsdPerMillion(metadata);if(cost!=null&&cost<=Number(policy.routing.bulkCheapMaxCombinedUsdPerMillion??1))return"bulk-cheap";if(cost==null&&(policy.routing.legacyCheapModelPatterns||[]).some(p=>id.toLowerCase().includes(p))&&/mimo-v2/i.test(id))return"bulk-cheap";if(cost!=null&&cost<=Number(policy.routing.strongerCheapMaxCombinedUsdPerMillion??5)&&policy.routing.strongerFamilies.includes(f))return"stronger-cheap";return"unclassified";}
-export function taskFingerprint(task,modelIdentity=null){return sha({role:task.role,inputHashes:task.inputHashes||{},promptVersion:task.promptVersion,outputSchema:task.outputSchema,model:modelIdentity||undefined});}
+export function taskFingerprint(task,modelIdentity=null,root=process.cwd()){
+  return buildReuseIdentityFromPaths({
+    scope:"task-cache:model-worker",
+    engineRoot:root,
+    projectRoot:root,
+    engineFiles:["build/tools/lib/model_worker_pool.mjs"],
+    configFiles:["build/config/worker_orchestration.json","build/config/llm_routing.json"],
+    routeRevision:{provider:"opencode-go",model:modelIdentity||null,route:task.route||null,endpoint:task.endpoint||null},
+    inputs:{role:task.role,inputHashes:task.inputHashes||{},promptVersion:task.promptVersion,outputSchema:task.outputSchema,taskConfig:task.config||{},scope:task.scope||null},
+  }).identitySha256;
+}
 function validate(t){for(const f of ["taskId","role","risk","modality","dependencies","requiredCapabilities","outputSchema","promptVersion"])if(t[f]===undefined)throw new Error(`worker task missing ${f}`);return t;}
 function policyState(root,p){return readJson(path.join(root,p.stateFile),{schemaVersion:1,models:{},taskFailures:{}});}
 function qualificationState(root,p){return readJson(path.join(root,p.qualificationFile||"build/runtime/opencode_go_qualification.json"),{schemaVersion:1,models:{}});}
@@ -82,14 +93,14 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
     const value = await deterministic(task);
     if (value !== undefined) return {ok:true,deterministic:true,value,modelCalls:0};
   }
-  const p=loadWorkerPolicy(root), s=policyState(root,p), base=taskFingerprint(task), dynamicPoolTask=task.dynamicPool===true||task.engineering===true;
+  const p=loadWorkerPolicy(root), s=policyState(root,p), base=taskFingerprint(task,null,root), dynamicPoolTask=task.dynamicPool===true||task.engineering===true;
   if (!force && !dynamicPoolTask && s.taskFailures?.[base]) return {ok:false,degraded:true,error:"unchanged failed request is not retried"};
   const sel=selectWorkers({root,task});
-  const selected=sel.selected.filter(pick=>force||!dynamicPoolTask||!s.taskFailures?.[taskFingerprint(task,pick.model)]);
+  const selected=sel.selected.filter(pick=>force||!dynamicPoolTask||!s.taskFailures?.[taskFingerprint(task,pick.model,root)]);
   if (!selected.length) return {ok:false,degraded:true,error:"OpenCode Go unavailable or no capable model is available",reason:sel.reason};
   const results=[],failures=[];
   for (const pick of selected) {
-    const file=cacheFile(root,p,taskFingerprint(task,pick.model));
+    const file=cacheFile(root,p,taskFingerprint(task,pick.model,root));
     if (!force && usable(file,task)) { results.push({...readJson(file,null),cacheHit:true,model:pick.model}); continue; }
     const row=s.models[pick.model] ||= {calls:0,failures:0,rateLimits:0,successRate:0,transportSuccesses:0,transportFailures:0,admissibleResponses:0,admissibilityFailures:0,admissibilityStatus:"unknown",contractHealthy:true};
     let reservations=[];
@@ -139,7 +150,7 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
         row.rateLimits++;
         const e=observation.eligibleAt?{eligibleAt:observation.eligibleAt,source:observation.source,providerResetAt:null}:{...fallbackEligibility(row.rateLimits,now(),p.routing)};
         if (e.terminal) {
-          const key=dynamicPoolTask?taskFingerprint(task,pick.model):base;
+          const key=dynamicPoolTask?taskFingerprint(task,pick.model,root):base;
           s.taskFailures[key]={error:"retry-budget-exhausted",attemptCount:row.rateLimits,diagnostic:{provider,model:pick.model,attempt:row.rateLimits}};
           failures.push({...envelope,status:"retry-budget-exhausted",terminal:true,nextEligibleAt:null,reason:"fallback retry budget exhausted"});
           saveState(root,p,s);
@@ -150,7 +161,7 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
         saveState(root,p,s);
         continue;
       }
-      const key=dynamicPoolTask?taskFingerprint(task,pick.model):base;
+      const key=dynamicPoolTask?taskFingerprint(task,pick.model,root):base;
       const envelope=workerFailureEnvelope(error,{provider,model:pick.model});
       s.taskFailures[key]={error:envelope.error,code:envelope.code,errorClass:envelope.errorClass,authoritative:envelope.authoritative,quarantined:envelope.quarantined,completionStatus:envelope.completionStatus,outputBudget:envelope.outputBudget,completionTelemetry:envelope.completionTelemetry};
       failures.push(envelope);

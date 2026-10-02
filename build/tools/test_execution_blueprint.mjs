@@ -5,6 +5,7 @@ import os from "node:os";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { computeStageInputFingerprint } from "./lib/stage_input_fingerprint.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = (rel) => readFileSync(resolve(root, rel), "utf8");
@@ -175,6 +176,8 @@ for (const stage of map.stages || []) {
 const s06 = map.stages.find(stage => stage.id === "S06");
 const s09 = map.stages.find(stage => stage.id === "S09");
 const s11 = map.stages.find(stage => stage.id === "S11");
+const s10 = map.stages.find(stage => stage.id === "S10");
+const s12 = map.stages.find(stage => stage.id === "S12");
 const s15 = map.stages.find(stage => stage.id === "S15");
 const s26 = map.stages.find(stage => stage.id === "S26");
 const s27 = map.stages.find(stage => stage.id === "S27");
@@ -221,6 +224,41 @@ for (const input of [
   "assets/history/_review/previews",
 ]) if (!s15ReviewInputs.includes(input)) fail.push(`S15 independent media reviewer is missing materialized S14 review evidence directory ${input}`);
 if (!s11?.evidence?.includes("assets/history/_review/library_review_attestation.json") || !read("build/tools/verify_library_review.mjs").includes("library_review_attestation.json")) fail.push("S11 requires an owned-library review attestation that its verifier does not produce");
+if (JSON.stringify(s10?.requires) !== JSON.stringify(["S09"]) ||
+    JSON.stringify(s11?.requires) !== JSON.stringify(["S10"]) ||
+    JSON.stringify(s12?.requires) !== JSON.stringify(["S09", "S08:fresh"]) ||
+    !blueprint.includes("independent of S10/S11")) fail.push("S10/S11 retain their owned-library chain while S12 depends only on its plan and fresh provider preflight");
+{
+  const fixtureRoot = mkdtempSync(resolve(os.tmpdir(), "s12-input-fingerprint-"));
+  try {
+    const fixtureMap = {stages: [
+      {id: "S08", requires: [], evidence: ["build/media_preflight_pass.json"]},
+      {id: "S09", requires: ["S08"], inputs: ["build/media_plan.json"], evidence: ["build/media_plan.json"]},
+      {id: "S10", requires: ["S09"], inputs: ["build/config/media_library_roots.json"], evidence: ["assets/history/_review/library_inventory.json"]},
+      {id: "S11", requires: ["S10"], evidence: ["assets/history/_review/library_review_attestation.json"]},
+      {...s12},
+    ], failureInputFingerprint: map.failureInputFingerprint};
+    mkdirSync(resolve(fixtureRoot, "production"), {recursive: true});
+    writeFileSync(resolve(fixtureRoot, "production/EXECUTION_MAP.json"), JSON.stringify(fixtureMap));
+    for (const rel of ["build/media_preflight_pass.json", "build/media_plan.json", "assets/history/_review/library_inventory.json", "assets/history/_review/library_review_attestation.json"] ) {
+      mkdirSync(resolve(fixtureRoot, rel, ".."), {recursive: true});
+      writeFileSync(resolve(fixtureRoot, rel), "current");
+    }
+    for (const rel of ["build/tools/lib/media_pool_adapter.mjs", "build/tools/fetch_history_media.mjs", "build/config/provider_capabilities.json"]) {
+      mkdirSync(resolve(fixtureRoot, rel, ".."), {recursive: true});
+      writeFileSync(resolve(fixtureRoot, rel), read(rel));
+    }
+    const initial = computeStageInputFingerprint({root: fixtureRoot, episode: "EP742", stage: "S12"});
+    if (initial.declaredInputPaths.includes("assets/history/_review/library_review_attestation.json") ||
+        initial.declaredInputPaths.includes("assets/history/_review/library_inventory.json")) fail.push("S12 input fingerprint must not inherit S10/S11 outputs");
+    writeFileSync(resolve(fixtureRoot, "assets/history/_review/library_review_attestation.json"), "changed review");
+    const afterS11 = computeStageInputFingerprint({root: fixtureRoot, episode: "EP742", stage: "S12"});
+    if (afterS11.sha256 !== initial.sha256) fail.push("an S11-only evidence change must not invalidate S12");
+    writeFileSync(resolve(fixtureRoot, "build/media_plan.json"), "changed plan");
+    const afterPlan = computeStageInputFingerprint({root: fixtureRoot, episode: "EP742", stage: "S12"});
+    if (afterPlan.sha256 === initial.sha256) fail.push("an S09 plan change must invalidate S12");
+  } finally { rmSync(fixtureRoot, {recursive: true, force: true}); }
+}
 const s06Workflow = s06?.persistentSupervisor?.workflow || [];
 if (JSON.stringify(s06Workflow.map(step => step.id)) !== JSON.stringify(["author-evidence-queries", "research-evidence", "research-live-evidence", "merge-verify-research-evidence", "author-script-evidence", "bind-script-authoring-identity", "validate-script-evidence"])) fail.push("S06 research chain order disagrees with execution blueprint");
 if (s06Workflow[0]?.kind !== "author" || s06Workflow[0]?.artifact !== "research/EP###/evidence_queries.json" || Object.hasOwn(s06Workflow[0] || {}, "webSearch")) fail.push("S06 query author must derive queries without live search");

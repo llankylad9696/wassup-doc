@@ -44,6 +44,16 @@
     },
     "providerSearchCache": {
       "ttlSeconds": 86400,
+      "classTtlSeconds": {
+        "archive": 2592000,
+        "stock": 21600,
+        "default": 86400
+      },
+      "rightsVolatileProviders": [
+        "nara"
+      ],
+      "maxBytesPerChannel": 33554432,
+      "maxEntryBytes": 1000000,
       "maxDeletesPerStartup": 100,
       "maxScansPerStartup": 1000
     },

@@ -2,14 +2,30 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {candidateBatchPoolBinding, candidateBatchSemanticBinding, computeBatchHash} from "./batch_hash.mjs";
-import {writeJson} from "./files.mjs";
+import {readJson as readStreamJson, sha256File, writeJson} from "./files.mjs";
 import {EMPTY_PLACEMENT_HASH, FLOW_IDS, hashCanonical} from "./media_flow_identity.mjs";
 import {restoreS14ProgressAnnotations} from "./candidate_batch_integrity.mjs";
 import {redactPersistedSecrets, redactSecretText} from "./secret_redaction.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/;
 const CONSUMER_ORDER = Object.freeze(["S13", "S14", "S15"]);
+const POOL_SLICE_STAGE_ROUTES = new Set(["media:shortlist:stream", "history:strips:stream", "media:review:llm:stream"]);
 const cmp = (left, right) => left < right ? -1 : left > right ? 1 : 0;
+
+/** Keep stage-journal singleton guards per sealed slice while preserving each route's base identity. */
+export function poolSliceJournalStageName(stage, {route, args = [], sliceKey = ""} = {}) {
+  if (!POOL_SLICE_STAGE_ROUTES.has(String(route || "")) || !args.includes("--pool-slice")) return String(stage || "");
+  if (!SHA256.test(String(sliceKey || ""))) throw new Error("pool slice stage identity requires its sealed slice key");
+  return `${String(stage || "")}:${String(sliceKey).toLowerCase()}`;
+}
+
+/** Convert S13 pool provenance rows into the candidate-ID list required by S14 --strips. */
+export function poolSliceShortlistCandidateIds(rows, allocationId = "") {
+  if (!Array.isArray(rows)) throw new TypeError(`pool slice shortlist for ${allocationId} must be an array`);
+  const ids = rows.map(row => typeof row === "string" ? row : row?.candidateId);
+  if (ids.some(id => typeof id !== "string" || !id)) throw new Error(`pool slice shortlist for ${allocationId} contains a malformed candidate identity`);
+  return ids;
+}
 
 /** Schedule S13-S15 without blocking S12; stage-journal writes stay serialized. */
 export function createPoolSliceConsumerQueue({consume, onResult, maxConcurrent = 1} = {}) {
@@ -49,12 +65,12 @@ export function createPoolSliceConsumerQueue({consume, onResult, maxConcurrent =
 }
 
 function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  try { return readStreamJson(file); }
   catch { return null; }
 }
 
 function fileSha256(file) {
-  return fs.existsSync(file) ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null;
+  return fs.existsSync(file) ? sha256File(file) : null;
 }
 
 export function readPoolStreamingPolicy(root = process.cwd()) {

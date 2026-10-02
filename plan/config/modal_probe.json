@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "profile": "munyad123",
+  "ssimMinimum": 0.995,
+  "maximumCostUsd": 0.5,
+  "minimumSpeedup": 1,
+  "resources": { "cpu": 2, "memoryGiB": 4 },
+  "maxContainers": 1
+}

@@ -470,7 +470,17 @@ let s09PromptBytes = 0;
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "creative-ceiling-lift-"));
   roots.push(root);
   writeCreativeRouteFixture(root);
-  for (const word of ["Opus", "creative"]) assert.equal(creativeCeilingLifted(root, {message: `creative-media-plan-intent-draft used 3/3 authorized ${word} calls for ${episodeId(744)}`}), true, `${word} ceiling wording lifts with no calls used`);
+  let routeRevisionCalls = 0;
+  for (const word of ["Opus", "creative"]) assert.equal(creativeCeilingLifted(root, {message: `creative-media-plan-intent-draft used 3/3 authorized ${word} calls for ${episodeId(744)}`}, {
+    resolveRouteRevision() { routeRevisionCalls += 1; throw new Error("git spawn failed under load"); },
+  }), true, `${word} ceiling wording lifts with no calls used`);
+  assert.equal(routeRevisionCalls, 0, "empty creative ledger avoids a git-backed engine-tree fingerprint under load");
+  assert.equal(creativeCeilingLifted(root, {message: "not a creative-call ceiling"}), false, "unmatched messages remain ordinary non-matches");
+
+  reserveCreativeCall(root, {episode: episodeId(744), taskName: "creative-media-plan-intent-draft", maxCalls: 3});
+  assert.throws(() => creativeCeilingLifted(root, {message: `creative-media-plan-intent-draft used 3/3 authorized creative calls for ${episodeId(744)}`}, {
+    resolveRouteRevision() { throw new Error("git spawn failed under load"); },
+  }), /git spawn failed under load/, "unexpected route-revision failures surface to tests");
 }
 
 for (const root of roots) fs.rmSync(root, {recursive: true, force: true});

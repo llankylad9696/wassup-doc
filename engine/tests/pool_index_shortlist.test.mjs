@@ -27,6 +27,7 @@ import {
   assertPoolTagRequestLimit,
   computePoolIndexSha256,
   computePoolShortlistSha256,
+  discardAcceptedPoolCheckpoint,
   validatePoolOverflow,
 } from "../../build/tools/lib/pool_index.mjs";
 import {runMediaShortlist} from "../stages/S13/media-shortlist/shortlist_stage.mjs";
@@ -237,6 +238,20 @@ test("pool index pages every candidate, binds overflow, and stays stable under p
   const emptyShortlist = buildPoolShortlist({index: empty.index, plan: empty.plan});
   assert.deepEqual(emptyShortlist.items["allocation-a"], []);
   assert.equal(emptyShortlist.gaps[0].reason, "true-empty");
+});
+
+test("S12 checkpoint remains until S13 accepts the current complete batch, index, and shortlist", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pool-checkpoint-acceptance-"));
+  try {
+    const fixture = indexFixture();
+    const checkpoint = path.join(root, "assets", "history", "_review", "pool_candidate_checkpoint.json");
+    fs.mkdirSync(path.dirname(checkpoint), {recursive: true});
+    fs.writeFileSync(checkpoint, JSON.stringify({status: "interrupted-not-usable"}));
+    assert.throws(() => discardAcceptedPoolCheckpoint({root, batch: fixture.batch, index: fixture.index, shortlist: {batchHash: H("0")}}), /before accepting/);
+    assert.equal(fs.existsSync(checkpoint), true, "a stale S13 acceptance cannot delete the resumable checkpoint");
+    discardAcceptedPoolCheckpoint({root, batch: fixture.batch, index: fixture.index, shortlist: {batchHash: fixture.batch.batchHash}});
+    assert.equal(fs.existsSync(checkpoint), false, "a current S13 acceptance retires the checkpoint");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
 });
 
 test("pool index merges allocation-scoped candidate aliases across compact batch rows", () => {

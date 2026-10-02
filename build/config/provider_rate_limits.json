@@ -21,20 +21,70 @@
   "mediaAcquisition": {
     "searchConcurrency": {
       "maxGlobal": 16,
-      "defaultPerProvider": 2,
+      "defaultPerProvider": 1,
       "perProvider": {
-        "youtube": 2,
+        "youtube": 1,
         "unsplash": 1,
-        "nara": 4,
-        "pexels": 4,
-        "pixabay": 4,
-        "openverse": 4
+        "nara": 2,
+        "pexels": 1,
+        "pixabay": 2,
+        "openverse": 1,
+        "wikimedia": 1,
+        "commons-agency": 1,
+        "dpla": 1,
+        "europeana": 1,
+        "internet-archive": 1,
+        "smithsonian": 1,
+        "nasa": 1,
+        "nasa-3d": 1,
+        "polyhaven": 1
       },
       "timeBudget": {
         "defaultMsPerPlannedJob": 30000,
         "runDeadlineMs": 9000000,
         "maxDeferAttempts": 5,
-        "perProviderMs": {}
+        "perProviderMs": {
+          "wikimedia": 60000,
+          "commons-agency": 60000,
+          "loc": 30000,
+          "europeana": 60000,
+          "smithsonian": 60000,
+          "internet-archive": 90000,
+          "dpla": 60000,
+          "nara": 90000,
+          "openverse": 60000,
+          "nasa": 60000,
+          "nasa-3d": 60000,
+          "pixabay": 30000,
+          "pexels": 30000,
+          "unsplash": 30000,
+          "polyhaven": 30000
+        }
+      }
+    },
+    "observedBatchEvidence": {
+      "source": "read-only Titanic Works candidates.json",
+      "generatedAt": "2026-10-02T08:11:55.404Z",
+      "items": 134,
+      "providerAttempts": 375703,
+      "timing": "unavailable: attempts have no start/end fields and candidates have no fetchedAt fields",
+      "candidateCountBasis": "candidates is summed providersAttempted.returnedCount; retainedCandidates counts distinct rows persisted in the batch",
+      "stderrGrep": {"failureKeywordLines": 611, "rateLimitMentions": 58, "providerMentions": {"pixabay": {"unclassified": 6}}},
+      "providers": {
+        "commons-agency": {"jobs": 51089, "hitRate": 0.00047, "candidates": 360, "candidatesPerJob": 0.00705, "retainedCandidates": 360, "failuresByCode": {}},
+        "dpla": {"jobs": 32399, "hitRate": 0, "candidates": 0, "candidatesPerJob": 0, "retainedCandidates": 0, "failuresByCode": {}},
+        "europeana": {"jobs": 50967, "hitRate": 0.00157, "candidates": 1600, "candidatesPerJob": 0.03139, "retainedCandidates": 278, "failuresByCode": {}},
+        "internet-archive": {"jobs": 37656, "hitRate": 0.00106, "candidates": 110, "candidatesPerJob": 0.00292, "retainedCandidates": 70, "failuresByCode": {}},
+        "nara": {"jobs": 50967, "hitRate": 0.07978, "candidates": 64562, "candidatesPerJob": 1.26674, "retainedCandidates": 4502, "failuresByCode": {}},
+        "openverse": {"jobs": 8623, "hitRate": 0.00626, "candidates": 1080, "candidatesPerJob": 0.12525, "retainedCandidates": 115, "failuresByCode": {}},
+        "smithsonian": {"jobs": 67721, "hitRate": 0.04173, "candidates": 15568, "candidatesPerJob": 0.22985, "retainedCandidates": 2349, "failuresByCode": {}},
+        "wikimedia": {"jobs": 51089, "hitRate": 0.00258, "candidates": 1044, "candidatesPerJob": 0.02044, "retainedCandidates": 436, "failuresByCode": {}},
+        "nasa": {"jobs": 1660, "hitRate": 0, "candidates": 0, "candidatesPerJob": 0, "retainedCandidates": 0, "failuresByCode": {}},
+        "pixabay": {"jobs": 10828, "hitRate": 0.01662, "candidates": 1440, "candidatesPerJob": 0.13299, "retainedCandidates": 557, "failuresByCode": {}},
+        "pexels": {"jobs": 8004, "hitRate": 0.06897, "candidates": 4416, "candidatesPerJob": 0.55172, "retainedCandidates": 1092, "failuresByCode": {}},
+        "unsplash": {"jobs": 4002, "hitRate": 0.01349, "candidates": 1080, "candidatesPerJob": 0.26987, "retainedCandidates": 155, "failuresByCode": {}},
+        "polyhaven": {"jobs": 467, "hitRate": 0, "candidates": 0, "candidatesPerJob": 0, "retainedCandidates": 0, "failuresByCode": {}},
+        "nasa-3d": {"jobs": 231, "hitRate": 0.46320, "candidates": 759, "candidatesPerJob": 3.28571, "retainedCandidates": 22, "failuresByCode": {}}
       }
     }
   },

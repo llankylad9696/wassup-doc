@@ -7,7 +7,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 import {renameWithRetry} from "./files.mjs";
+import {buildReuseIdentityFromPaths} from "./reuse_identity.mjs";
 
 export const ANALYSIS_ENVELOPE_SCHEMA_VERSION = 1;
 export const ANALYSIS_REDUCER_VERSION = "analysis-envelope-reducer-v1";
@@ -70,7 +72,17 @@ export function analysisIdentity({input, inputHash, root = process.cwd(), capabi
     contract: stable(contract || {}),
     reducerVersion: text(reducerVersion) || ANALYSIS_REDUCER_VERSION,
   };
-  return {...identity, hash: sha256(Buffer.from(stableAnalysisJson(identity)))};
+  const reuseIdentity = buildReuseIdentityFromPaths({
+    scope: "task-cache:analysis",
+    engineRoot: fs.existsSync(path.join(root, "build/tools/lib/analysis_envelope.mjs"))
+      ? root
+      : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.."),
+    projectRoot: root,
+    engineFiles: ["build/tools/lib/analysis_envelope.mjs"],
+    routeRevision: {capability: identity.capability, operation: identity.operation, provider: identity.provider, model: identity.model, backend: identity.backend},
+    inputs: {input: identity.input, contract: identity.contract, reducerVersion: identity.reducerVersion},
+  });
+  return {...identity, reuseIdentity, hash: reuseIdentity.identitySha256};
 }
 
 export function analysisCacheFile(root, namespace, identity) {

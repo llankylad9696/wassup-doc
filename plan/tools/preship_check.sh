@@ -11,6 +11,7 @@ node build/tools/lib/preship_untracked_guard.mjs "$root" || exit $?
 # wrapper and Node target in a disposable, input-free shadow. The preloader
 # syntax-checks targets before any producer code or provider adapter can run.
 node plan/tools/real_command_dryrun.mjs --smoke || exit $?
+node plan/tools/s12_job_plan_dryrun.mjs --all-current-channels || exit $?
 node build/tools/lib/preship_test_requirement.mjs "$base" HEAD || exit $?
 node build/tools/check_undefined_identifiers.mjs || exit $?
 node build/tools/affected_tests.mjs --preship --base "$base" --head HEAD || exit $?

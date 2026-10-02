@@ -14,6 +14,7 @@ import {loadEnv, credential} from "./lib/env.mjs";
 import {sanitizeSerialized} from "./lib/provider_rate_limits.mjs";
 import {loadFailurePolicy, resolveFailureClassification} from "./lib/failure_policy.mjs";
 import {redactSecretText, redactPersistedSecrets} from "./lib/secret_redaction.mjs";
+import {activeStageProjection} from "./lib/resume_cursor_projection.mjs";
 
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8").replace(/^\uFEFF/, ""));
 const safeReason = value => sanitizeSerialized(String(value || ""));
@@ -24,7 +25,7 @@ export function buildResumeAudit({root = process.cwd(), episode, now = new Date(
   const cursor = fs.existsSync(cursorFile) ? read(root, "build/episode_cursor.json") : null;
   const authority = resolveEpisodeAuthority(root, {explicit: episode, cursor, source: "resume"});
   episode = authority.episode;
-  if (!episode) return {schemaVersion: 1, status: "idle", episode: null, checkedAt: now.toISOString(), stages: [], gates: [], humanStops: 0, exitCode: 0};
+  if (!episode) return {schemaVersion: 1, status: "idle", episode: null, checkedAt: now.toISOString(), activeStages: [], stages: [], gates: [], humanStops: 0, exitCode: 0};
   const map = read(root, "production/EXECUTION_MAP.json"), journal = readStageJournal(root);
   const config = loadStalenessReconciliation(root);
   if (!config || config.invalid) throw new Error("staleness reconciliation policy is missing or malformed");
@@ -130,9 +131,14 @@ export function buildResumeAudit({root = process.cwd(), episode, now = new Date(
       return result(false, "build/config/generated_image_profile.json: enabled approved automatic route with Agent.Space credential or active Codex subscription", {reasonCode: error.code || "image-route-invalid", conditional: true});
     }
   });
+  const activeStages = activeStageProjection(map, recovery, {root, episode});
+  for (const active of activeStages) if (active.slot === "side") {
+    const row = stages.find(stage => stage.stage === active.id);
+    if (row) Object.assign(row, {state: "RUNNING", decision: "WAIT_OWNER", humanInput: false, detail: active.reason});
+  }
   const humanStops = stages.filter(row => row.humanInput).length + gates.filter(row => row.humanInput).length;
   const unknownGates = gates.filter(row => row.status === "UNKNOWN").length;
-  const report = {schemaVersion: 1, status: humanStops ? "stops-visible" : unknownGates ? "verification-pending" : "auto-resumable", episode, jobId: authority.jobId, checkedAt: now.toISOString(), firstRequired: recovery.firstRequired?.id || null, stages, gates, timeBoundInputs: config.timeBoundInputs || [], humanStops, unknownGates, exitCode: humanStops ? 1 : 0};
+  const report = {schemaVersion: 1, status: humanStops ? "stops-visible" : unknownGates ? "verification-pending" : "auto-resumable", episode, jobId: authority.jobId, checkedAt: now.toISOString(), firstRequired: recovery.firstRequired?.id || null, activeStages, stages, gates, timeBoundInputs: config.timeBoundInputs || [], humanStops, unknownGates, exitCode: humanStops ? 1 : 0};
   return redactPersistedSecrets(report, {root, env: env || process.env});
 }
 

@@ -37,7 +37,8 @@ try {
   });
   const s08 = {id: "S08", name: "preflight", stageRunnerName: "preflight-s08", evidence: ["build/media_preflight_pass.json"], requires: ["S07"], recoveryValidator: "media-provider-preflight-current-v1"};
   const map = {stages: [...upstream, s08, ...["S09", "S10", "S11"].map((id, index) => ({id, name: id, stageRunnerName: id, requires: [index ? `S${String(8 + index).padStart(2, "0")}` : "S08"], evidence: [`build/${id}.json`]})),
-    ...["S12", "S13", "S15", "S17", "S19", "S20", "S27", "S28"].map(id => ({id, name: id, evidence: [], unattended: {safe: true}}))]};
+    {id: "S12", name: "S12", stageRunnerName: "S12", requires: ["S09", "S08:fresh"], evidence: ["build/S12.json"], unattended: {safe: true}},
+    ...["S13", "S15", "S17", "S19", "S20", "S27", "S28"].map(id => ({id, name: id, evidence: [], unattended: {safe: true}}))]};
   const journal = {schemaVersion: 1, history: [], active: {}};
   for (const stage of map.stages.slice(0, 11)) {
     if (stage.id !== "S08") write(stage.evidence[0], {stage: stage.id, immutable: true});
@@ -132,6 +133,17 @@ try {
   write("production/jobs/fixture/job.json", job);
   write("build/analytics/llm_spend.jsonl", "partial");
   assert.equal(buildResumeAudit({root, env: {}}).gates.find(row => row.id === "provider-budget").status, "INVALID");
+
+  // S12 is allowed to finish while the independent owned-library review is still pending.
+  write("build/S12.json", {candidateBatch: "current"});
+  const outOfOrderJournal = {schemaVersion: 1, active: {}, history: journal.history.filter(event => event.stage !== "S11")};
+  outOfOrderJournal.history = outOfOrderJournal.history.filter(event => event.stage !== "S12");
+  outOfOrderJournal.history.push({event: "completed", stage: "S12", episode, updatedAt: new Date(now).toISOString(), evidence: [{path: "build/S12.json", exists: true, sha256: hash(path.join(root, "build/S12.json"))}]});
+  write("build/stage_journal.json", outOfOrderJournal);
+  const outOfOrderAudit = buildResumeAudit({root, episode, env: {}, imageAvailability: {"agent-space-api": false, "codex-in-house": false}});
+  assert.equal(outOfOrderAudit.firstRequired, "S11", "resume audit keeps the ordered recovery frontier at unfinished S11");
+  assert.equal(outOfOrderAudit.stages.find(row => row.stage === "S12").state, "COMPLETED_VALID", "S12 completion remains current without S11 evidence");
+  assert.equal(outOfOrderAudit.stages.find(row => row.stage === "S12").decision, "REUSE", "resume audit reuses the independent S12 batch");
 
   let listener, wakes = 0, unsubscribed = false;
   const close = createAdoptionWakeup({root, wake: () => {wakes++;}, watchFile: (_file, options, callback) => {assert(options.interval < 1000); listener = callback;}, unwatchFile: () => {unsubscribed = true;}});

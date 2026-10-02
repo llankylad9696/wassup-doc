@@ -12,10 +12,10 @@ import { sweepExpiredProviderSearchCache } from "./provider_clients.mjs";
 import { resolveEngineRoot } from "./env.mjs";
 import { checkHyperFramesRegistry, inspectHyperFramesRegistryWatch } from "./hyperframes_registry_watch.mjs";
 import {capabilityFingerprint, capabilityLeasePolicy, readCapabilityLease, writeCapabilityLease} from "./capability_lease.mjs";
-import {renameWithRetry} from "./files.mjs";
+import {readJson as readStreamJson, renameWithRetry} from "./files.mjs";
 import {jobWorkOrderFile} from "./job_store.mjs";
 
-const readJson=(file,fallback=null)=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return fallback;}};
+const readJson=(file,fallback=null)=>{try{return readStreamJson(file);}catch{return fallback;}};
 const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`);renameWithRetry(temp,file,{removeSourceOnFailure:true});};
 const shaFile=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const ageSeconds=(value,now)=>{const parsed=Date.parse(value||0);return Number.isFinite(parsed)?Math.max(0,(now.getTime()-parsed)/1000):Number.POSITIVE_INFINITY;};

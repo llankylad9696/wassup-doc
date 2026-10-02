@@ -10,6 +10,7 @@ import {
   createPoolCoverageInventory,
   dispatchS12CandidateFlow,
   harvestPoolFirst,
+  poolBatchMatchesPlan,
   publishCompletePoolBatch,
   selectS12Flow,
 } from "../../build/tools/lib/media_pool_adapter.mjs";
@@ -411,8 +412,13 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
     assert.equal(record.candidates.length, 24);
     for (const candidate of record.candidates) {
       assert.match(candidate.contentSha256, /^[a-f0-9]{64}$/);
-      assert.ok(candidate.allocationAliases.length > 0);
-      assert.ok(candidate.allocationAliases.every(alias => record.allocationId === alias.allocationId && alias.coverageEntityId === "entity-north-bay" && alias.queryLineage.length > 0));
+      assert.ok(candidate.allocationAliasRefs.length > 0);
+      assert.ok(candidate.allocationAliasRefs.every(index => {
+        const alias = record.allocationAliases[index];
+        return alias && record.allocationId === alias.allocationId && alias.coverageEntityId === "entity-north-bay" && alias.queryLineage.length > 0;
+      }));
+      assert.equal(candidate.queryLineage, undefined, "request lineage is stored once in the provider matrix and not copied onto each candidate");
+      assert.equal(candidate.coverageEntityIds, undefined, "coverage entities are derivable from the slot alias table");
     }
   }
   const bound = {...first.batch, batchHash: computeBatchHash(first.batch)};
@@ -656,6 +662,64 @@ test("pool-first search uses global parallelism with per-provider caps", async (
   assert.equal(result.status, "succeeded");
   assert.equal(maxActive, 2, "the scheduler fills the global slots while preserving both provider caps");
   assert([...maxPerProvider.values()].every(value => value <= 1));
+});
+
+test("a failed slice consumer degrades to batch fallback without failing S12", async () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
+  let consumerCalls = 0;
+  const result = await harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 1,
+    onSliceSealed: async () => {
+      consumerCalls += 1;
+      throw Object.assign(new Error("S14 strips route failed"), {code: "POOL_SLICE_STRIPS_FAILED"});
+    },
+  }));
+  assert.equal(result.status, "succeeded", "slice consumer errors select the complete-batch S13-S15 path");
+  assert.ok(result.batch?.poolBatchComplete);
+  assert.ok(consumerCalls > 0);
+  assert.ok(Object.values(result.sliceConsumerFailures).every(row => row.code === "POOL_SLICE_STRIPS_FAILED"));
+  assert.ok(Object.values(result.checkpoint.deliveredSlices).some(row => row.consumerFailure?.code === "POOL_SLICE_STRIPS_FAILED"));
+});
+
+test("pool harvest normalizes record URL queries and rejects one credentialed candidate", async () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
+  const result = await harvestPoolFirst(harvestArgs(plan, providers, {
+    concurrency: 1,
+    queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: 1}],
+    search: async job => {
+      const {candidates} = await mockSearch()(job);
+      return {candidates: [
+        {...candidates[0], id: `${job.providerId}:${job.requestId}:accepted`, recordUrl: "https://example.test/records/accepted?source=feed#item"},
+        {...candidates[0], id: `${job.providerId}:${job.requestId}:rejected`, recordUrl: "https://user:secret@example.test/records/rejected"},
+      ], totalAvailable: 2};
+    },
+  }));
+  assert.equal(result.status, "succeeded");
+  const candidates = Object.values(result.batch.items).flatMap(item => item.candidates);
+  assert.ok(candidates.length > 0);
+  assert.ok(candidates.every(candidate => candidate.recordUrl === "https://example.test/records/accepted"));
+  const rejected = result.batch.providerPassMatrix.flatMap(row => row.requests).flatMap(row => row.candidateRejections || []);
+  assert.ok(rejected.length > 0);
+  assert.ok(rejected.every(row => row.code === "POOL_CANDIDATE_RECORD_URL_REJECTED" && /^[a-f0-9]{64}$/.test(row.candidateIdSha256)));
+});
+
+test("S12 output identity invalidates published batch and resumable checkpoint reuse", async () => {
+  const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
+  const currentIdentity = HEX("a");
+  const priorIdentity = HEX("b");
+  const result = await harvestPoolFirst(harvestArgs(plan, providers, {s12ReuseIdentitySha256: currentIdentity}));
+  assert.equal(result.status, "succeeded");
+  assert.equal(result.batch.s12ReuseIdentitySha256, currentIdentity);
+  assert.equal(poolBatchMatchesPlan(result.batch, plan, currentIdentity), true);
+  assert.equal(poolBatchMatchesPlan(result.batch, plan, priorIdentity), false, "the unchanged plan cannot reuse an output produced by different S12 code");
+  let redispatched = 0;
+  const resumed = await harvestPoolFirst(harvestArgs(plan, providers, {
+    s12ReuseIdentitySha256: priorIdentity,
+    priorCheckpoint: result.checkpoint,
+    search: async job => { redispatched += 1; return mockSearch()(job); },
+  }));
+  assert.notEqual(resumed.checkpoint.inputIdentitySha256, result.checkpoint.inputIdentitySha256, "the changed engine identity invalidates checkpoint reuse too");
+  assert.ok(redispatched > 0, "changed S12 code cannot reuse completed request rows from the old checkpoint");
 });
 
 test("sealed pool slices overlap sourcing, resume by seal hash, and stop the reviewed beat media rung", async () => {

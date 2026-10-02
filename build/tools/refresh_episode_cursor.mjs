@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { episodeFrom, readStageJournal } from "./lib/stage_journal.mjs";
 import { inspectGateIntegrity } from "./lib/gate_integrity.mjs";
 import { commandFor, phasePosition, resolveRecovery } from "./lib/recovery_resolver.mjs";
+import {activeStageProjection} from "./lib/resume_cursor_projection.mjs";
 
 if (process.argv.includes("--resume")) {
   await import("./resume_episode.mjs");
@@ -22,6 +23,7 @@ if (!episode) {
     stage: {id: null, name: null, status: "IDLE", exactCommand: null, nextStageId: null},
     phase: null,
     recovery: {lastValidCompleted: null, firstRequired: null, episodeEvidenceValid: false, engineGateReady: null},
+    activeStages: [],
     itemCursor: {completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: []},
     acquisitionBudget: {planIsGapFree: false, autonomousRecovery: {}},
     contextFiles: {startup: [], requiredNow: []},
@@ -63,6 +65,7 @@ const doc = {
   phase: recovery.phase || null,
   phaseStep: recovery.phaseStep || null,
   recovery: { lastValidCompleted: prior ? { id: prior.id, name: prior.name, reason: prior.reason } : null, firstRequired: current ? { id: current.id, name: current.name, state: current.state, reason: current.reason } : null, episodeEvidenceValid: recovery.episodeEvidenceValid, engineGateReady: recovery.engineGateReady, gateState: cursorGateState(gateState) },
+  activeStages: activeStageProjection(map, recovery, {root, episode}),
   itemCursor: { completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: [] },
   acquisitionBudget: { planIsGapFree: recovery.stages?.find(row => row.id === "S18")?.state === "COMPLETED_VALID", autonomousRecovery: map.recovery || {} },
   contextFiles: { startup: map.resumeReadOrder || [], requiredNow: stage?.evidence || [] },

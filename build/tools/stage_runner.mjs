@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {poolSliceJournalStageName} from "./lib/pool_slice_stream.mjs";
 import {spawn, spawnSync} from "node:child_process";
 import {assertNoExternalPublication} from "./lib/external_action_guard.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./lib/secret_redaction.mjs";
@@ -11,6 +12,7 @@ import {stageIdForRunner} from "./lib/stage_timing.mjs";
 import {consumeThenEvict,ensureStageDiskBudget,loadDiskBudgetConfig,recordDiskBudgetLedger} from "./lib/disk_budget.mjs";
 import {readJson} from "./lib/files.mjs";
 import {readW194DryrunContext} from "./lib/w194_dryrun_guard.mjs";
+import {heartbeatSupervisorSideLaneLeaseFromEnv} from "./lib/supervisor_side_lane_lease.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -132,7 +134,7 @@ if (diskStage) {
 // an episode stage merely because it shares the same package entry point.
 const journalStage=approvedScript==="mode"&&childArgv.includes("--reapprove-gates")
   ? "production-gate-reapproval"
-  : stage;
+  : poolSliceJournalStageName(stage,{route:approvedScript,args:childArgv,sliceKey:process.env.POOL_STREAM_SLICE_KEY});
 const timingStageId=journalStage===stage ? stageIdForRunner(process.cwd(),stage,approvedScript) : null;
 function bundledBinary(name){
   const arch=process.arch==="ia32"?"ia32":"x64";
@@ -183,6 +185,8 @@ const tracker=beginStage(journalStage,{next:redactSecretText(next,{env:childEnv}
 childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
 const childCommand=/^(?:node|node\.exe)$/i.test(childArgv[0])?process.execPath:childArgv[0];
 const child=spawn(childCommand,childArgv.slice(1),{cwd:process.cwd(),stdio:["inherit","pipe","pipe"],shell:false,env:childEnv});
+const heartbeatSideLaneRunner=()=>heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{stageRunnerPid:process.pid,journalStage,stageRunId:tracker.runId});
+heartbeatSideLaneRunner();
 const forwardSafeOutput=(source,destination)=>{
   let pending="";
   source.setEncoding("utf8");
@@ -195,7 +199,7 @@ const forwardSafeOutput=(source,destination)=>{
 };
 forwardSafeOutput(child.stdout,process.stdout);
 forwardSafeOutput(child.stderr,process.stderr);
-const heartbeat=setInterval(()=>tracker.heartbeat("child process still running"),15000);
+const heartbeat=setInterval(()=>{tracker.heartbeat("child process still running");heartbeatSideLaneRunner();},15000);
 // On Windows, killing the stage wrapper's immediate Node child does not reliably terminate the
 // nested stage_runner/reviewer descendants that child spawned.  That left a supposedly stopped
 // production stage continuing to spend provider quota and mutate checkpoints after Ctrl+C.  The
@@ -210,8 +214,8 @@ const stop=signal=>{
 };
 process.once("SIGINT",()=>stop("SIGINT")); process.once("SIGTERM",()=>stop("SIGTERM"));
 let settled=false;
-child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); tracker.fail(error); process.exitCode=1; });
-child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(heartbeat); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage===TERMINAL_RESET_STAGE&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
+child.once("error",error=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); tracker.fail(error); process.exitCode=1; });
+child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(heartbeat); heartbeatSupervisorSideLaneLeaseFromEnv(process.cwd(),childEnv,{clearStageRunner:true}); const journal=readStageJournal(),terminalReset=code===0&&journal.lastCompleted?.stage===TERMINAL_RESET_STAGE&&!journal.active?.[tracker.runId];if(terminalReset){process.exitCode=0;return;}
   // H1 (2026-07-27): a deliberate review-yield exit is not a failure -- park the journal entry
   // instead of marking it failed, so STAGE_STATUS.md and a rerun both treat it correctly.
   if (code===REVIEW_YIELD_EXIT_CODE) { tracker.park(`command yielded for mandatory human review (exit ${code})`); }

@@ -17,6 +17,7 @@
 // one -- and, far worse, would let a rubric change hide behind an unchanged assignment.
 import fs from "node:fs";
 import path from "node:path";
+import {readJson} from "./lib/files.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { resolveCurrentAdaptiveContract } from "./lib/creative_director.mjs";
@@ -40,7 +41,6 @@ function currentInitialReviewBudgetBySection() {
   return Object.fromEntries(Object.entries(contract.values.sections).map(([section, values]) => [section, values.review.initialCandidatesPerBeat]));
 }
 
-const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const rel = (file) => path.relative(ROOT, file).replaceAll("\\", "/");
 
 function die(message) {

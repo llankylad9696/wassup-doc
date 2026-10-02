@@ -1,0 +1,13 @@
+diff --git a/build/tools/test_ship_preflight.mjs b/build/tools/test_ship_preflight.mjs
+index db06cc0..d842f19 100644
+--- a/build/tools/test_ship_preflight.mjs
++++ b/build/tools/test_ship_preflight.mjs
+@@ -40,7 +40,7 @@ try {
+   fs.rmSync(path.join(channelRoot, "build/runtime/broken.json"));
+ 
+   // Episode media can carry provider bytes under a .json name; only adopt-read state is parsed.
+-  write("build/runtime/episode-media/EP001/review/a/source-1.json", "\xff\xd8\xff\xe0JFIF");
++  write(`build/runtime/episode-media/EP${String(100 + process.pid % 900)}/review/a/source-1.json`, "\xff\xd8\xff\xe0JFIF");
+   assert.equal(runShipPreflight({engineRoot, channelRoot, episode: fixtureEpisode}).status, "ready");
+   fs.rmSync(path.join(channelRoot, "build/runtime/episode-media"), {recursive: true, force: true});
+ 

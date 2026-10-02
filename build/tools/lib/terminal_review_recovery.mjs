@@ -6,8 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import {TREATMENT_LADDER_STATUS, TREATMENT_LADDER_VISUAL_CLASS} from "./treatment_ladder_vocabulary.mjs";
+import {readJson as readStreamJson} from "./files.mjs";
 
-const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+const readJson = readStreamJson;
 
 const sortedUnique = (values) => [...new Set((Array.isArray(values) ? values : []).map(value => String(value || "")).filter(Boolean))].sort();
 const objectSha256 = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
