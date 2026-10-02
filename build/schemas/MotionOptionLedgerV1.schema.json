@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "MotionOptionLedgerV1.schema.json",
+  "title": "MotionOptionLedgerV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["runId", "requirementId", "options"],
+  "properties": {
+    "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
+    "requirementId": {"type": "string", "minLength": 1},
+    "options": {"type": "array", "items": {"$ref": "#/$defs/option"}}
+  },
+  "$defs": {
+    "hashOrNull": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["optionId", "providerId", "queryVariantId", "pageKey", "candidateId", "treatmentId", "dataSourceHash", "audioOption", "generationEligibility", "capabilitySnapshotHash"],
+      "properties": {
+        "optionId": {"type": "string", "pattern": "^motion-v1-[a-f0-9]{32}$"},
+        "providerId": {"type": "string", "minLength": 1},
+        "queryVariantId": {"type": "string", "minLength": 1},
+        "pageKey": {"type": "string", "pattern": "^page-v1-[a-f0-9]{64}$"},
+        "candidateId": {"type": "string", "minLength": 1},
+        "treatmentId": {"type": "string", "minLength": 1},
+        "dataSourceHash": {"$ref": "#/$defs/hashOrNull"},
+        "audioOption": {"type": "object", "additionalProperties": false, "required": ["kind", "candidateId", "sourceHash"], "properties": {"kind": {"enum": ["none", "music", "sfx"]}, "candidateId": {"type": ["string", "null"], "minLength": 1}, "sourceHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"}}},
+        "generationEligibility": {"type": "object", "additionalProperties": false, "required": ["eligible", "reason"], "properties": {"eligible": {"type": "boolean"}, "reason": {"enum": ["POLICY_ELIGIBLE_ILLUSTRATIVE_RESIDUAL", "EVIDENCE_REQUIRED", "ACTION_REQUIRED", "POLICY_NOT_ELIGIBLE"]}}},
+        "capabilitySnapshotHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    }
+  }
+}

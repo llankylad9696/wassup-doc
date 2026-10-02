@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "DataSourceLedgerV1.schema.json",
+  "title": "DataSourceLedgerV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["runId", "sources"],
+  "properties": {
+    "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
+    "sources": {"type": "array", "items": {"$ref": "#/$defs/source"}}
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "requirementId", "providerId", "queryVariantId", "pageKey", "candidateId", "dataSourceHash", "dataKinds", "status", "frontierEvidence"],
+      "properties": {
+        "runId": {"type": "string", "pattern": "^run-v1-[a-f0-9]{64}$"},
+        "requirementId": {"type": "string", "minLength": 1},
+        "providerId": {"type": "string", "minLength": 1},
+        "queryVariantId": {"type": "string", "minLength": 1},
+        "pageKey": {"type": "string", "pattern": "^page-v1-[a-f0-9]{64}$"},
+        "candidateId": {"type": ["string", "null"], "minLength": 1},
+        "dataSourceHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "dataKinds": {"type": "array", "uniqueItems": true, "items": {"enum": ["coordinates", "entity", "numeric-series", "paired-states", "media-candidate", "model3d", "source-claim", "chapter-boundary"]}},
+        "status": {"enum": ["completed", "terminal", "deferred"]},
+        "frontierEvidence": {"type": "object", "additionalProperties": false, "required": ["status", "attempt", "nextEligibleAt", "errors"], "properties": {"status": {"enum": ["running", "completed", "terminal", "deferred"]}, "attempt": {"type": "integer", "minimum": 1}, "nextEligibleAt": {"type": ["string", "null"], "format": "date-time"}, "errors": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["code", "action", "message", "retryAfterMs", "nextEligibleAt"], "properties": {"code": {"enum": ["SCHEMA_MISMATCH", "MISSING_FIELD", "AUTH_UNAVAILABLE", "RATE_LIMIT", "TRANSPORT_FAILURE", "PROVIDER_SHAPE_ERROR", "NO_COVERAGE", "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "STALE_CHECKPOINT"]}, "action": {"enum": ["REPAIR_INPUT", "DEFER", "BACKOFF", "RETRY", "QUARANTINE_UNIT", "BLOCK_RUN", "REOPEN_CHECKPOINT"]}, "message": {"type": "string", "minLength": 1}, "retryAfterMs": {"type": ["integer", "null"], "minimum": 0}, "nextEligibleAt": {"type": ["string", "null"], "format": "date-time"}}}}}}
+      }
+    }
+  }
+}
