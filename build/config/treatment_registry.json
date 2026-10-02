@@ -712,11 +712,26 @@
             "type": "string",
             "maxLength": 160
           },
-          "entityId": {"type": "string", "maxLength": 160},
-          "startWordId": {"type": "string", "maxLength": 32},
-          "endWordId": {"type": "string", "maxLength": 32},
-          "wordStartMs": {"type": "number", "minimum": 0},
-          "wordEndMs": {"type": "number", "minimum": 1},
+          "entityId": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "startWordId": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "endWordId": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "wordStartMs": {
+            "type": "number",
+            "minimum": 0
+          },
+          "wordEndMs": {
+            "type": "number",
+            "minimum": 1
+          },
           "title": {
             "type": "string",
             "maxLength": 240
@@ -830,11 +845,57 @@
                   "maxLength": 56
                 },
                 "media": {
-                  "description": "Reviewed media reference; either a file string or {file, sha256?}.",
+                  "description": "Reviewed, rights-bound media reference with immutable source identity and sRGB display policy.",
                   "type": [
                     "string",
                     "object"
-                  ]
+                  ],
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "rightsReceipt": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "colorSpace": {
+                      "type": "string",
+                      "const": "srgb"
+                    },
+                    "pairId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "subjectId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "placeId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "viewpointId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "era": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
                 },
                 "facts": {
                   "type": "array",
@@ -875,6 +936,15 @@
               "wipe",
               "arrow"
             ]
+          },
+          "transitionDurationSec": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 0.8
+          },
+          "transitionEasing": {
+            "type": "string",
+            "const": "power3.inOut"
           }
         }
       },
@@ -886,8 +956,8 @@
       "qaProfile": "comparison-v1",
       "costClass": "zero",
       "hardwareClass": "light",
-      "enabledByDefault": true,
-      "status": "enabled",
+      "enabledByDefault": false,
+      "status": "blocked",
       "qualificationRefs": [],
       "requiredDataKinds": null,
       "rendererDependencies": null,
@@ -1773,8 +1843,12 @@
         ],
         "additionalProperties": true,
         "properties": {
-          "trackingResult": {"type": "object"},
-          "transformMapping": {"type": "object"},
+          "trackingResult": {
+            "type": "object"
+          },
+          "transformMapping": {
+            "type": "object"
+          },
           "label": {
             "type": "string",
             "maxLength": 40
@@ -5797,7 +5871,8 @@
             "required": [
               "sourceId",
               "citation",
-              "sha256"
+              "sha256",
+              "rightsReceipt"
             ],
             "additionalProperties": false,
             "properties": {
@@ -5818,6 +5893,10 @@
               },
               "dateSourceId": {
                 "type": "string"
+              },
+              "rightsReceipt": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
               }
             }
           },
@@ -5834,7 +5913,29 @@
             "minimum": 42
           },
           "safeArea": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "left": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "right": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "top": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "bottom": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              }
+            }
           },
           "reconstruction": {
             "type": "boolean"
@@ -5888,14 +5989,17 @@
           "rows": {
             "type": "array",
             "minItems": 2,
-            "maxItems": 8,
+            "maxItems": 2,
             "items": {
               "type": "object",
               "required": [
                 "label",
                 "value",
                 "unit",
-                "sourceId"
+                "sourceId",
+                "sourceSha256",
+                "rightsReceipt",
+                "pairId"
               ],
               "additionalProperties": false,
               "properties": {
@@ -5919,17 +6023,43 @@
                 },
                 "dateSourceId": {
                   "type": "string"
+                },
+                "sourceSha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "rightsReceipt": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "pairId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "claimId": {
+                  "type": "string",
+                  "minLength": 2
                 }
               }
             }
           },
           "value": {
             "type": "number"
+          },
+          "colorSpace": {
+            "type": "string",
+            "const": "srgb"
+          },
+          "pairId": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
           "source",
-          "rows"
+          "rows",
+          "colorSpace",
+          "pairId"
         ]
       },
       "rightsPolicy": "bound-source-reviewed-or-project-designed",
@@ -6011,7 +6141,29 @@
             "minimum": 42
           },
           "safeArea": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "left": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "right": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "top": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "bottom": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              }
+            }
           },
           "reconstruction": {
             "type": "boolean"
@@ -6111,7 +6263,15 @@
                 "date",
                 "dateSourceId",
                 "sourceId",
-                "citation"
+                "citation",
+                "rightsReceipt",
+                "colorSpace",
+                "pairId",
+                "subjectId",
+                "placeId",
+                "viewpointId",
+                "width",
+                "height"
               ],
               "additionalProperties": false,
               "properties": {
@@ -6142,6 +6302,38 @@
                 "citation": {
                   "type": "string",
                   "minLength": 8
+                },
+                "rightsReceipt": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "colorSpace": {
+                  "type": "string",
+                  "const": "srgb"
+                },
+                "pairId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "subjectId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "placeId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "viewpointId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }
@@ -6149,12 +6341,33 @@
           "samePlaceAndAngle": {
             "type": "boolean",
             "const": true
+          },
+          "pairId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "colorSpace": {
+            "type": "string",
+            "const": "srgb"
+          },
+          "transitionDurationSec": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 0.8
+          },
+          "transitionEasing": {
+            "type": "string",
+            "const": "power1.inOut"
           }
         },
         "required": [
           "source",
           "states",
-          "samePlaceAndAngle"
+          "samePlaceAndAngle",
+          "pairId",
+          "colorSpace",
+          "transitionDurationSec",
+          "transitionEasing"
         ]
       },
       "rightsPolicy": "bound-source-reviewed-or-project-designed",
@@ -7104,7 +7317,9 @@
                 "sha256",
                 "label",
                 "sourceId",
-                "citation"
+                "citation",
+                "colorSpace",
+                "rightsReceipt"
               ],
               "additionalProperties": false,
               "properties": {
@@ -7127,6 +7342,14 @@
                 "citation": {
                   "type": "string",
                   "minLength": 8
+                },
+                "colorSpace": {
+                  "type": "string",
+                  "const": "srgb"
+                },
+                "rightsReceipt": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
                 }
               }
             }
@@ -7134,12 +7357,17 @@
           "sameSourceId": {
             "type": "string",
             "minLength": 2
+          },
+          "colorSpace": {
+            "type": "string",
+            "const": "srgb"
           }
         },
         "required": [
           "source",
           "states",
-          "sameSourceId"
+          "sameSourceId",
+          "colorSpace"
         ]
       },
       "rightsPolicy": "bound-source-reviewed-or-project-designed",
@@ -7490,7 +7718,29 @@
             "minimum": 42
           },
           "safeArea": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "left": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "right": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "top": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "bottom": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              }
+            }
           },
           "reconstruction": {
             "type": "boolean"
@@ -7584,7 +7834,29 @@
             "minimum": 42
           },
           "safeArea": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "left": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "right": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "top": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "bottom": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              }
+            }
           },
           "reconstruction": {
             "type": "boolean"
@@ -7678,7 +7950,29 @@
             "minimum": 42
           },
           "safeArea": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "left": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "right": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "top": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "bottom": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              }
+            }
           },
           "reconstruction": {
             "type": "boolean"
@@ -7772,7 +8066,29 @@
             "minimum": 42
           },
           "safeArea": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "left": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "right": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "top": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "bottom": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              }
+            }
           },
           "reconstruction": {
             "type": "boolean"
@@ -7866,7 +8182,29 @@
             "minimum": 42
           },
           "safeArea": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "left": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "right": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "top": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              },
+              "bottom": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.18
+              }
+            }
           },
           "reconstruction": {
             "type": "boolean"
@@ -7977,7 +8315,8 @@
               "transitionWindowSec",
               "motionAligned",
               "speedRatio",
-              "cutAtMotionFraction"
+              "cutAtMotionFraction",
+              "easing"
             ],
             "additionalProperties": false,
             "properties": {
@@ -8031,6 +8370,10 @@
               "resetReason": {
                 "type": "string",
                 "minLength": 4
+              },
+              "easing": {
+                "type": "string",
+                "const": "power1.inOut"
               }
             }
           }
@@ -8134,7 +8477,8 @@
               "outgoingBeatId",
               "matchAxis",
               "transitionWindowSec",
-              "matchEvidence"
+              "matchEvidence",
+              "easing"
             ],
             "additionalProperties": false,
             "properties": {
@@ -8188,6 +8532,10 @@
               "resetReason": {
                 "type": "string",
                 "minLength": 4
+              },
+              "easing": {
+                "type": "string",
+                "const": "power1.inOut"
               }
             }
           }
@@ -8293,7 +8641,8 @@
               "transitionWindowSec",
               "matchEvidence",
               "textMatch",
-              "exactText"
+              "exactText",
+              "easing"
             ],
             "additionalProperties": false,
             "properties": {
@@ -8347,6 +8696,10 @@
               "resetReason": {
                 "type": "string",
                 "minLength": 4
+              },
+              "easing": {
+                "type": "string",
+                "const": "power1.inOut"
               }
             }
           }
@@ -8451,7 +8804,8 @@
               "matchAxis",
               "transitionWindowSec",
               "motionAligned",
-              "speedRatio"
+              "speedRatio",
+              "easing"
             ],
             "additionalProperties": false,
             "properties": {
@@ -8505,6 +8859,10 @@
               "resetReason": {
                 "type": "string",
                 "minLength": 4
+              },
+              "easing": {
+                "type": "string",
+                "const": "power1.inOut"
               }
             }
           }
@@ -8608,7 +8966,8 @@
               "outgoingBeatId",
               "matchAxis",
               "transitionWindowSec",
-              "resetReason"
+              "resetReason",
+              "easing"
             ],
             "additionalProperties": false,
             "properties": {
@@ -8662,6 +9021,10 @@
               "resetReason": {
                 "type": "string",
                 "minLength": 4
+              },
+              "easing": {
+                "type": "string",
+                "const": "power1.inOut"
               }
             }
           }
@@ -8764,7 +9127,8 @@
               "incomingBeatId",
               "outgoingBeatId",
               "matchAxis",
-              "transitionWindowSec"
+              "transitionWindowSec",
+              "easing"
             ],
             "additionalProperties": false,
             "properties": {
@@ -8818,6 +9182,10 @@
               "resetReason": {
                 "type": "string",
                 "minLength": 4
+              },
+              "easing": {
+                "type": "string",
+                "const": "power1.inOut"
               }
             }
           },

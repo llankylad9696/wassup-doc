@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "W282ComparisonFixtureV1",
+  "fixtureId": "w282-comparable-before-after-pair-v1",
+  "media": [
+    {
+      "file": "fixtures/synthetic-before.png",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rightsReceipt": "1111111111111111111111111111111111111111111111111111111111111111",
+      "colorSpace": "srgb",
+      "pairId": "w282-pair-one",
+      "subjectId": "synthetic-warehouse-one",
+      "placeId": "synthetic-north-site",
+      "viewpointId": "synthetic-east-elevation",
+      "era": "1925",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "file": "fixtures/synthetic-after.png",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "rightsReceipt": "2222222222222222222222222222222222222222222222222222222222222222",
+      "colorSpace": "srgb",
+      "pairId": "w282-pair-one",
+      "subjectId": "synthetic-warehouse-one",
+      "placeId": "synthetic-north-site",
+      "viewpointId": "synthetic-east-elevation",
+      "era": "2025",
+      "width": 1920,
+      "height": 1080
+    }
+  ],
+  "transition": {
+    "transitionDurationSec": 0.6,
+    "transitionEasing": "power3.inOut"
+  },
+  "renderPolicy": {
+    "gpuRequired": true,
+    "reviewRequired": true,
+    "status": "fixture-input-only"
+  }
+}

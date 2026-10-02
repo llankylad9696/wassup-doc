@@ -56,11 +56,10 @@ for (const [id, module] of Object.entries(expectedModules)) {
 }
 for (const id of ["still-motion", "callout", "chart", "stat-callout", "comparison", "diagram", "map-locator", "map-route", "map-choropleth", "atmosphere", "tracked-annotation", "object-3d"]) {
   const row = registry.treatments.find(candidate => candidate.id === id);
-  // A director visual-review hold overrides the automated fixture proof: a held treatment must be
-  // off by default and must say why; everything else that passed stays enabled.
-  if (row?.hold) {
-    assert.equal(row.enabledByDefault, false, `${id} is under a director hold and must be opt-in`);
-    assert.ok(String(row.hold.reason || "").length > 10, `${id} hold must record its reason`);
+  // A director hold or pending GPU qualification overrides an offline fixture proof.
+  if (row?.hold || row?.status === "blocked") {
+    assert.equal(row.enabledByDefault, false, `${id} on hold or pending qualification must be off by default`);
+    if (row?.hold) assert.ok(String(row.hold.reason || "").length > 10, `${id} hold must record its reason`);
   } else assert.equal(row?.enabledByDefault, true, `${id} passed the fixture proof and must be enabled by default`);
 }
 assert.equal(registry.treatments.find(row => row.id === "globe-corridor")?.enabledByDefault, false, "placeholder-texture globe must remain opt-in");

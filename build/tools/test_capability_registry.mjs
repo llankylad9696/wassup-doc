@@ -91,11 +91,11 @@ function qualifiedContext() {
 
 const configured = JSON.parse(await readFile(path.join(root, "build/config/treatment_registry.json"), "utf8"));
 assert.equal(configured.treatments.length, 62);
-assert.equal(configured.treatments.filter(row => row.enabledByDefault).length, 12);
+assert.equal(configured.treatments.filter(row => row.enabledByDefault).length, 11);
 assert.deepEqual(validateLegacyTreatmentRegistry(configured), [], "the existing treatment registry core still accepts the config");
 assert.doesNotThrow(() => computeRegistryHash(configured));
 assert.deepEqual(configured.treatments.filter(row => row.enabledByDefault).map(row => row.id), [
-  "still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram",
+  "still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "diagram",
   "map-locator", "map-route", "atmosphere",
 ]);
 for (const row of configured.treatments) {

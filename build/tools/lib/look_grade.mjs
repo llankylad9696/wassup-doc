@@ -15,6 +15,19 @@ const LOOKS = Object.freeze({
 });
 function normalize(value) { return text(value).toLowerCase().replace(/[\s_]+/g, "-"); }
 export function canonicalLookName(value) { const needle = normalize(value); return Object.entries(LOOKS).find(([id, spec]) => id === needle || spec.aliases.map(normalize).includes(needle))?.[0] || null; }
+export function validateGradeColorSpacePolicy({ mediaKind, inputColorSpace, outputColorSpace } = {}) {
+  const kindText = String(mediaKind || "").trim().toLowerCase();
+  const kind = /video|clip|footage|movie/.test(kindText) ? "video" : /image|still|photo|photograph/.test(kindText) ? "image" : "";
+  const input = String(inputColorSpace || "").trim().toLowerCase();
+  const output = String(outputColorSpace || "").trim().toLowerCase();
+  const required = kind === "video" ? "bt709" : kind === "image" || kind === "still" ? "srgb" : null;
+  const errors = [];
+  if (!required) errors.push("mediaKind must be image/still or video");
+  if (!input) errors.push("source color space must be measured and explicit");
+  else if (input !== required) errors.push(`source color space must be ${required}`);
+  if (output !== required) errors.push(`graded output color space must be ${required}`);
+  return { valid: errors.length === 0, errors, inputColorSpace: input || null, outputColorSpace: output || null, requiredColorSpace: required };
+}
 function hex(value, fallback) { const match = text(value).match(/^#?([0-9a-f]{6})$/i); if (!match) return fallback; return [0, 1, 2].map((i) => parseInt(match[1].slice(i * 2, i * 2 + 2), 16) / 255); }
 function paletteTint(palette = {}, fallback) { return hex(palette.signal || palette.accent || palette.ink, fallback); }
 function transform(rgb, look, palette) { const spec = LOOKS[look], p = paletteTint(palette, spec.tint.map((v, i) => clamp(0.5 + v * 2 + spec.lift[i]))), luma = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722; let out = rgb.map((v, i) => clamp((luma + (v - luma) * spec.saturation - 0.5) * spec.contrast + 0.5 + spec.lift[i])); return out.map((v, i) => clamp(v * 0.92 + p[i] * 0.08 + spec.tint[i])); }
@@ -29,8 +42,13 @@ function evidenceKind(kind, metadata = {}) {
 }
 function escapeFilterPath(file) { return path.resolve(file).replaceAll("\\", "/").replaceAll(":", "\\:").replaceAll("'", "\\'"); }
 function ffmpegDefault(root) { const bundled = process.platform === "win32" ? path.join(rootPath(root), "node_modules/ffmpeg-static/ffmpeg.exe") : path.join(rootPath(root), "node_modules/ffmpeg-static/ffmpeg"); return process.env.FFMPEG_PATH || (fs.existsSync(bundled) ? bundled : "ffmpeg"); }
-export function applyLookGrade({ inputFile, outputFile, look, palette = {}, strength = 0.7, normalizationStrength = 0.18, normalizationSmoothing = 20, mediaKind = "image", metadata = {}, root = process.cwd(), lutDirectory, ffmpegPath, runner = spawnSync } = {}) {
+export function applyLookGrade({ inputFile, outputFile, look, palette = {}, strength = 0.7, normalizationStrength = 0.18, normalizationSmoothing = 20, mediaKind = "image", inputColorSpace, outputColorSpace, metadata = {}, root = process.cwd(), lutDirectory, ffmpegPath, runner = spawnSync } = {}) {
   if (evidenceKind(mediaKind, metadata)) return { status: "skipped", reason: "evidence or reconstruction asset must remain truthful", inputFile: rel(root, inputFile) };
+  const expectedColorSpace = /video|clip|footage|movie/i.test(String(mediaKind)) ? "bt709" : "srgb";
+  const resolvedOutputColorSpace = outputColorSpace || expectedColorSpace;
+  const colorPolicy = validateGradeColorSpacePolicy({ mediaKind, inputColorSpace, outputColorSpace: resolvedOutputColorSpace });
+  if (!inputColorSpace) return { status: "skipped", reason: "source color space is not measured; grade would be ambiguous", inputFile: rel(root, inputFile), colorSpace: colorPolicy };
+  if (!colorPolicy.valid) throw new Error(`look grade color-space policy failed: ${colorPolicy.errors.join("; ")}`);
   const canonical = canonicalLookName(look);
   if (!canonical) throw new Error(`unknown look grade: ${look}`);
   const paletteHash = crypto.createHash("sha256").update(JSON.stringify(palette || {})).digest("hex").slice(0, 12);
@@ -44,7 +62,7 @@ export function applyLookGrade({ inputFile, outputFile, look, palette = {}, stre
   const filter = `[0:v]split=2[base][source];[source]normalize=strength=${normalize.toFixed(3)}:independence=0:smoothing=${smoothing},lut3d='${escapeFilterPath(lut)}'[graded];[base][graded]blend=all_mode=normal:all_opacity=${mix.toFixed(3)}[out]`;
   const still = /\.(?:jpe?g|png|webp|tiff?)$/i.test(String(outputFile || inputFile));
   const args = ["-v", "error", "-i", inputFile, "-filter_complex", filter, "-map", "[out]"];
-  if (!still) args.push("-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-c:a", "copy");
+  if (!still) args.push("-map", "0:a?", "-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-c:a", "copy", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709");
   else args.push("-frames:v", "1");
   args.push("-y", outputFile);
   const result = runner(ffmpegPath || ffmpegDefault(root), args, { encoding: "utf8", windowsHide: true, shell: false, maxBuffer: 8 * 1024 * 1024 });
@@ -56,7 +74,7 @@ export function applyLookGrade({ inputFile, outputFile, look, palette = {}, stre
   const provenance = {
     schemaVersion: 1, kind: "media-derivative", sourceFile: rel(root, inputFile), derivativeFile: rel(root, outputFile),
     originalSha256: sourceSha256, derivativeSha256, tool: "FFmpeg source normalization + deterministic LUT grade",
-    grade: {look: canonical, strength: mix, normalizationStrength: normalize, normalizationSmoothing: smoothing, lutFile: rel(root, lut), lutSha256},
+    grade: {look: canonical, strength: mix, normalizationStrength: normalize, normalizationSmoothing: smoothing, inputColorSpace: colorPolicy.inputColorSpace, outputColorSpace: colorPolicy.outputColorSpace, lutFile: rel(root, lut), lutSha256},
     retention: {lifetimeClass: "cache", evictAfter: "render"},
   };
   fs.writeFileSync(`${outputFile}.provenance.json`, `${JSON.stringify(provenance, null, 2)}\n`, "utf8");

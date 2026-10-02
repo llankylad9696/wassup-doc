@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "W282TreatmentQualificationCoverageV1",
+  "registryHash": "75b682872b967cf7c610ba8a642de1e856e76a46339df2d36afe07859a8b34f1",
+  "engineCommit": "1da27aa3a0395a2b7f660aac33583a38fac284f2",
+  "treatments": [
+    {
+      "treatmentId": "comparison",
+      "renderer": "build/treatments/comparison.mjs",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover paired identities, source/right hashes, dimensions, sRGB policy, and wipe bounds. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "comparison-split",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover exact paired values, source/right hashes, and shared units. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "before-after-wipe",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover pair identity, source hashes and rights receipts, subject/place/viewpoint, dimensions, era, sRGB, duration, and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "grade-split-reveal",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover same-source binding and sRGB grade plates. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "titlecard-calm",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover title-safe bounds and overflow. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "vignelli",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct title parameter validation is available; GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "swiss-grid",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct title parameter validation is available; GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "lt-side-rule",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct title parameter validation is available; GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "lt-accent-underline",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct title parameter validation is available; GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "cut-the-curve",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "match-cut",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "text-match-cut",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "directional-wipe",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "fade-through",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    },
+    {
+      "treatmentId": "light-sweep-pass",
+      "renderer": "build/treatments/catalog_adopted.mjs#createCatalogAdoptedRenderer",
+      "outcome": "BLOCKED",
+      "reason": "Direct parameter tests cover transition duration and easing. GPU render and independent post-render visual review remain integration-time evidence; no TreatmentQualificationV1 PASS is recorded."
+    }
+  ]
+}

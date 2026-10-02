@@ -78,7 +78,7 @@ assert.equal(bound.ok, true, JSON.stringify(bound.conflicts));
 assert.equal(bound.revision.storyboard.beats[0].media.treatmentId, "push-in");
 assert.deepEqual(bound.revision.storyboard.beats[0].media.treatmentParams, goodPush, "Opus selects the treatment id while deterministic source-bound params are copied by the binder");
 
-const transitionParams = { seam: { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "direction", transitionWindowSec: .4, motionAligned: true, speedRatio: 1, matchEvidence: "The source motion vectors continue along the same direction.", cutAtMotionFraction: .5 } };
+const transitionParams = { seam: { incomingBeatId: "beat-a", outgoingBeatId: "beat-b", matchAxis: "direction", transitionWindowSec: .4, easing: "power1.inOut", motionAligned: true, speedRatio: 1, matchEvidence: "The source motion vectors continue along the same direction.", cutAtMotionFraction: .5 } };
 const transitionScaffold = { episode: "EP999", domainStrategy: "engineering-megaprojects", styleProfile: "documentary", beats: [
   { ...imageBeat, media: { ...imageBeat.media, mediaType: "video", catalogTransitionParamsById: { "cut-the-curve": transitionParams } } },
   { ...nextBeat, timelineStartSec: 4 },

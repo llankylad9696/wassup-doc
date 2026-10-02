@@ -43,7 +43,7 @@ export function probeGeometry(file) {
   if (!fs.existsSync(file)) return { error: `file does not exist: ${file}` };
   const probe = spawnSync(
     process.env.FFPROBE_PATH || "ffprobe",
-    ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height", "-of", "json", file],
+    ["-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height,color_space,color_transfer,color_primaries", "-of", "json", file],
     { encoding: "utf8" },
   );
   if (probe.status !== 0) return { error: `ffprobe failed: ${String(probe.stderr || "").slice(-300)}` };
@@ -61,6 +61,9 @@ export function probeGeometry(file) {
     height: Number(visual.height),
     durationSec: Number(info.format?.duration) || 0,
     hasVideoStream: streams.filter((s) => s.codec_type === "video").length > 0,
+    colorSpace: ["", "unknown", "unspecified"].includes(String(visual.color_space || "").toLowerCase()) ? null : String(visual.color_space).toLowerCase(),
+    colorTransfer: ["", "unknown", "unspecified"].includes(String(visual.color_transfer || "").toLowerCase()) ? null : String(visual.color_transfer).toLowerCase(),
+    colorPrimaries: ["", "unknown", "unspecified"].includes(String(visual.color_primaries || "").toLowerCase()) ? null : String(visual.color_primaries).toLowerCase(),
   };
 }
 

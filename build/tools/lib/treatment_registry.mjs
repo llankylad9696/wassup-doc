@@ -296,7 +296,7 @@ export function pickTreatmentCandidates(root = process.cwd(), beat = {}, options
   const intent = beat.intent ?? beat.visualIntent ?? beat.beatIntent ?? "";
   const productionClass = normalized(beat.productionClass);
   const assetClass = normalized(beat.assetClass || beat.mediaType);
-  return resolved.treatments.map((treatment, index) => ({
+  return resolved.treatments.filter(treatment => !["blocked", "deprecated"].includes(treatment.status)).map((treatment, index) => ({
     treatment,
     score: matchIntent(intent, treatment) + matchIntent(productionClass, treatment) + matchIntent(assetClass, treatment),
     index,
@@ -311,6 +311,9 @@ export function resolveTreatment(root = process.cwd(), id, beat = {}) {
   // An explicit id is an authored decision. It must resolve against the channel's enabled set,
   // not against the intent scorer: a valid chart/card may intentionally serve a less literal beat.
   const exact = enabled.treatments.find(item => item.id === normalizedId);
+  if (exact && ["blocked", "deprecated"].includes(exact.status)) {
+    throw new Error(`treatment_registry: treatment ${JSON.stringify(id)} is ${exact.status} and cannot be dispatched`);
+  }
   if (exact) return exact;
   if (!normalizedId) return pickTreatmentCandidates(root, beat, { channel: beat.channel })[0] || enabled.treatments.find(item => item.id === "still-motion");
   throw new Error(`treatment_registry: treatment ${JSON.stringify(id)} is not enabled for the active channel`);

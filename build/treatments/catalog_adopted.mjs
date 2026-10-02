@@ -112,7 +112,7 @@ function validate(params, input = {}, id = "") {
     if (id === "camera-dolly-zoom" && !(params.heroMoment === true || input?.beat?.heroMoment === true)) errors.push("camera-dolly-zoom is restricted to an explicitly approved hero moment");
   }
   if (DATA_TREATMENTS.has(id)) {
-    errors.push(...validateDataTreatmentParams(id, params).errors);
+    if (id !== "before-after-wipe") errors.push(...validateDataTreatmentParams(id, params).errors);
     sourceErrors(params, errors);
     const values = id === "bar-chart-race" ? params.frames?.at(-1)?.rows || [] : Array.isArray(params.points) ? params.points : Array.isArray(params.rows) ? params.rows : [];
     if (id === "bar-chart-race") {
@@ -126,9 +126,36 @@ function validate(params, input = {}, id = "") {
     }
     if (id === "before-after-wipe") {
       if (!Array.isArray(params.states) || params.states.length !== 2) errors.push("before-after-wipe requires exactly two dated source image states");
-      for (const [index, state] of (params.states || []).entries()) if (!text(state?.file) || !sha256.test(state?.sha256 || "") || !text(state?.label) || !text(state?.date) || !text(state?.dateSourceId) || !text(state?.sourceId) || !text(state?.citation) || state.citation.length < 8) errors.push(`before-after state ${index + 1} requires a local hash-bound image, label, date, dateSourceId, sourceId and citation`);
+      for (const [index, state] of (params.states || []).entries()) if (!text(state?.file) || !sha256.test(state?.sha256 || "") || !text(state?.label) || !text(state?.date) || !text(state?.dateSourceId) || !text(state?.sourceId) || !text(state?.citation) || state.citation.length < 8 || !sha256.test(state?.rightsReceipt || "")) errors.push(`before-after state ${index + 1} requires a local hash-bound, rights-bound image, label, date, dateSourceId, sourceId and citation`);
       if (params.samePlaceAndAngle !== true) errors.push("before-after-wipe must prove the same place and camera angle");
-    } else if (!["count-up", "number-wheel"].includes(id) && (!values.length || values.length < 2)) errors.push("data treatment requires at least two source-bound rows");
+      if (!text(params.pairId) || params.states?.some(state => state?.pairId !== params.pairId)) errors.push("before-after-wipe states must bind the declared comparison pair");
+      if (!text(params.colorSpace) || params.colorSpace.toLowerCase() !== "srgb" || params.states?.some(state => String(state?.colorSpace || "").toLowerCase() !== "srgb")) errors.push("before-after-wipe sources must use the declared sRGB comparison space");
+      if (!number(params.transitionDurationSec) || params.transitionDurationSec < 0.25 || params.transitionDurationSec > 0.8) errors.push("before-after-wipe transitionDurationSec must stay between 0.25 and 0.8 seconds");
+      if (params.transitionEasing !== "power1.inOut") errors.push("before-after-wipe requires the qualified power1.inOut transition easing");
+      const beatDuration = Number(input?.beat?.durationSec);
+      if (Number.isFinite(beatDuration) && params.transitionDurationSec > beatDuration) errors.push("before-after-wipe transition cannot exceed its beat duration");
+      if (params.states?.length === 2) {
+        const [before, after] = params.states;
+        for (const key of ["placeId", "viewpointId", "subjectId"]) if (!text(before?.[key]) || before[key] !== after?.[key]) errors.push(`before-after-wipe sources must share the same ${key}`);
+        for (const state of params.states) if (!Number.isInteger(state?.width) || state.width <= 0 || !Number.isInteger(state?.height) || state.height <= 0) errors.push("before-after-wipe sources require measured positive dimensions");
+        if (Number.isInteger(before?.width) && Number.isInteger(before?.height) && Number.isInteger(after?.width) && Number.isInteger(after?.height)) {
+          const beforeAspect = before.width / before.height, afterAspect = after.width / after.height;
+          if (!(beforeAspect > 0) || !(afterAspect > 0) || Math.abs(beforeAspect - afterAspect) > 0.01) errors.push("before-after-wipe sources must have comparable aspect dimensions");
+        }
+        if (!text(before?.date) || !text(after?.date) || before.date === after.date) errors.push("before-after-wipe requires distinct source-bound eras");
+      }
+    }
+    if (id === "comparison-split") {
+      if (!Array.isArray(params.rows) || params.rows.length !== 2) errors.push("comparison-split requires exactly two paired values");
+      if (!text(params.pairId) || params.rows?.some(row => row?.pairId !== params.pairId)) errors.push("comparison-split values must bind the same declared pair");
+      if (String(params.colorSpace || "").toLowerCase() !== "srgb") errors.push("comparison-split requires sRGB compositing");
+      for (const [index, row] of (params.rows || []).entries()) {
+        if (!sha256.test(row?.sourceSha256 || "")) errors.push(`comparison-split value ${index + 1} requires a source SHA-256`);
+        if (!sha256.test(row?.rightsReceipt || "")) errors.push(`comparison-split value ${index + 1} requires a hash-bound rights receipt`);
+      }
+      if (params.rows?.length === 2 && (params.rows[0].unit || params.unit) !== (params.rows[1].unit || params.unit)) errors.push("comparison-split values require one comparable unit");
+      if (params.rows?.length === 2 && (params.rows[0].sourceId === params.rows[1].sourceId || params.rows.some(row => !text(row?.claimId || params.claimId)))) errors.push("comparison-split values require distinct source rows bound to the comparison claim");
+    } else if (!["count-up", "number-wheel", "before-after-wipe"].includes(id) && (!values.length || values.length < 2)) errors.push("data treatment requires at least two source-bound rows");
     if (["mk-line-graph", "nyt-graph", "decline-chart"].includes(id) && values.length > 6) errors.push(`${id} supports at most six readable data points per treatment`);
     if (["animated-bar-chart", "split-flap-board"].includes(id) && values.length > 8) errors.push(`${id} supports at most eight readable rows per treatment`);
     if (["count-up", "number-wheel"].includes(id) && (!number(params.value) || !text(params.unit))) errors.push("numeric treatment requires a value and visible unit");
@@ -157,6 +184,8 @@ function validate(params, input = {}, id = "") {
     if (id === "grade-split-reveal") {
       if (!Array.isArray(params.states) || params.states.length !== 2 || params.states.some(row => !text(row?.file) || !sha256.test(row?.sha256 || "") || !text(row?.label) || !text(row?.sourceId) || !text(row?.citation))) errors.push("grade-split-reveal requires two hash-bound, labelled source-derived grade plates");
       if (params.sameSourceId !== params.source?.sourceId) errors.push("grade-split-reveal states must bind to the same reviewed source id");
+      if (!text(params.colorSpace) || params.colorSpace.toLowerCase() !== "srgb" || params.states?.some(row => String(row?.colorSpace || "").toLowerCase() !== params.colorSpace.toLowerCase())) errors.push("grade-split-reveal plates must preserve the declared sRGB color space");
+      if (params.states?.some(row => row?.sourceId !== params.sameSourceId || !sha256.test(row?.rightsReceipt || ""))) errors.push("grade-split-reveal plates must bind the same source and hash-bound rights evidence");
     }
   }
   if (family === "structure") {
@@ -181,6 +210,8 @@ function validate(params, input = {}, id = "") {
     if (!text(seam.incomingBeatId) || !text(seam.outgoingBeatId)) errors.push("transition treatment requires exact incoming/outgoing beat ids");
     if (!text(seam.matchAxis) || !["x", "y", "scale", "text", "direction"].includes(seam.matchAxis)) errors.push("transition requires an approved matchAxis");
     if (!number(seam.transitionWindowSec) || seam.transitionWindowSec < 0.25 || seam.transitionWindowSec > 0.8) errors.push("transitionWindowSec must stay between 0.25 and 0.8 seconds");
+    const beatDuration = Number(input?.beat?.durationSec);
+    if (Number.isFinite(beatDuration) && number(seam.transitionWindowSec) && seam.transitionWindowSec > beatDuration) errors.push("transition window cannot exceed its beat duration");
     if (["cut-the-curve", "directional-wipe"].includes(id) && (seam.motionAligned !== true || !number(seam.speedRatio) || seam.speedRatio < 0.8 || seam.speedRatio > 1.25)) errors.push("motion seam requires explicit alignment and a matched 0.8–1.25 speed ratio");
     if (["match-cut", "text-match-cut"].includes(id) && !text(seam.matchEvidence)) errors.push("match cut requires evidence describing the exact shared visual axis");
     if (id === "text-match-cut" && (seam.textMatch !== true || !text(seam.exactText))) errors.push("text-match-cut requires the exact repeated source-bound text");
@@ -274,6 +305,8 @@ function renderFor(id, input = {}) {
   const palette = look.palette || {};
   const colors = { ink: palette.ink || "#071A2B", paper: palette.paper || "#E7F2F5", muted: palette.muted || "#6B8794", signal: palette.signal || "#F2A900" };
   const duration = Number(params.durationSec || input.beat?.durationSec || 4);
+  const transitionDuration = TRANSITIONS.has(id) ? Number(params.seam?.transitionWindowSec) : duration;
+  const beforeAfterDuration = id === "before-after-wipe" ? Number(params.transitionDurationSec) : duration;
   const imageTreatment = FAMILY.annotation.has(id) || CAMERA_TREATMENTS.has(id) || FAMILY.document.has(id) || ARCHIVAL_TREATMENTS.has(id) || id === "lt-side-rule" || id === "lt-accent-underline";
   const photo = imageTreatment ? sourceMedia(input, params) : "";
   const foreground = text(params.foregroundFile) ? `<img class="catalog-foreground" src="${esc(params.foregroundFile)}" alt=""/>` : "";
@@ -295,24 +328,28 @@ function renderFor(id, input = {}) {
       : `tl.fromTo('#catalog-${id} .catalog-photo',{scale:${camera.from.toFixed(4)}},{scale:${camera.to.toFixed(4)},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
     : "";
   const timeline = id === "fade-through"
-    ? `tl.fromTo('#catalog-${id}',{opacity:0},{opacity:.96,duration:${(duration / 2).toFixed(3)},ease:'power1.in'},t0);tl.to('#catalog-${id}',{opacity:0,duration:${(duration / 2).toFixed(3)},ease:'power1.out'},t0+${(duration / 2).toFixed(3)});`
+    ? `tl.fromTo('#catalog-${id}',{opacity:0},{opacity:.96,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.in'},t0);tl.to('#catalog-${id}',{opacity:0,duration:${(transitionDuration / 2).toFixed(3)},ease:'power1.out'},t0+${(transitionDuration / 2).toFixed(3)});`
     : id === "scroll-camera-story" ? `tl.fromTo('#catalog-${id} .catalog-story-track',{y:0},{y:${-720 * ((params.chapters?.length || 1) - 1)},duration:${duration.toFixed(3)},ease:'none'},t0);`
     : id === "pan-stations" ? `tl.fromTo('#catalog-${id} .catalog-art svg',{x:120},{x:-120,duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
-    : id === "before-after-wipe" || id === "grade-split-reveal" ? `tl.fromTo('#catalog-${id} .catalog-state-1',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`
+    : id === "before-after-wipe" || id === "grade-split-reveal" ? `tl.fromTo('#catalog-${id} .catalog-state-1',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:${(id === "before-after-wipe" ? beforeAfterDuration : duration).toFixed(3)},ease:'power1.inOut'},t0);`
     : id === "count-up" ? `{const w69count_${id.replaceAll("-", "_")}={v:0};const w69fmt_${id.replaceAll("-", "_")}=${JSON.stringify({ locale: params.locale, numberFormat: params.numberFormat })};tl.to(w69count_${id.replaceAll("-", "_")},{v:${Number(params.value)},duration:${duration.toFixed(3)},ease:${JSON.stringify(params.easing)},onUpdate:function(){const e=document.querySelector('#catalog-${id} .catalog-value');if(e)e.textContent=new Intl.NumberFormat(w69fmt_${id.replaceAll("-", "_")}.locale,w69fmt_${id.replaceAll("-", "_")}.numberFormat).format(w69count_${id.replaceAll("-", "_")}.v);}},t0);}`
     : id === "number-wheel" ? `{const w69wheel_${id.replaceAll("-", "_")}={v:0};const w69fmt_${id.replaceAll("-", "_")}=${JSON.stringify({ locale: params.locale, numberFormat: params.numberFormat })};tl.to(w69wheel_${id.replaceAll("-", "_")},{v:${Number(params.value)},duration:${duration.toFixed(3)},ease:${JSON.stringify(params.easing)},onUpdate:function(){const e=document.querySelector('#catalog-${id} .catalog-value');if(e)e.textContent=new Intl.NumberFormat(w69fmt_${id.replaceAll("-", "_")}.locale,w69fmt_${id.replaceAll("-", "_")}.numberFormat).format(w69wheel_${id.replaceAll("-", "_")}.v);}},t0);}`
     : id === "bar-chart-race" ? `${params.frames.slice(1).map((frame, index) => { const previous = index, current = index + 1, at = (duration * current / params.frames.length).toFixed(3); return `tl.to('#catalog-${id} .catalog-race-frame-${previous}',{autoAlpha:0,duration:.18},t0+${at});tl.to('#catalog-${id} .catalog-race-frame-${current}',{autoAlpha:1,duration:.18},t0+${at});`; }).join("")}`
     : ["animated-bar-chart", "bar-chart-race"].includes(id) ? `tl.fromTo('#catalog-${id} .catalog-chart-bar',{scaleX:0,transformOrigin:'left center'},{scaleX:1,duration:${Math.max(.1, duration - .7).toFixed(3)},stagger:.18,ease:${JSON.stringify(params.easing || "power1.out")}},t0);`
     : ["mk-line-graph", "nyt-graph", "decline-chart"].includes(id) ? `tl.fromTo('#catalog-${id} .catalog-line-path',{strokeDasharray:5000,strokeDashoffset:5000},{strokeDashoffset:0,duration:${duration.toFixed(3)},ease:${JSON.stringify(params.easing || "power1.inOut")}},t0);`
     : CAMERA_TREATMENTS.has(id) ? cameraTimeline
-    : `tl.fromTo('#catalog-${id}',{${from}},{${motion},duration:${duration.toFixed(3)},ease:'power1.inOut'},t0);`;
+    : `tl.fromTo('#catalog-${id}',{${from}},{${motion},duration:${transitionDuration.toFixed(3)},ease:'power1.inOut'},t0);`;
   const css = `@font-face{font-family:'Inter WD';src:url(fonts/Inter-Variable-400-600-v20-latin.woff2) format('woff2');font-weight:400 600;font-display:swap}@font-face{font-family:'Barlow Condensed WD';src:url(fonts/BarlowCondensed-SemiBold-v13-latin.woff2) format('woff2');font-weight:600;font-display:swap}@font-face{font-family:'IBM Plex Sans WD';src:url(fonts/IBMPlexSans-Variable-400-600-v23-latin.woff2) format('woff2');font-weight:400 600;font-display:swap}@font-face{font-family:'IBM Plex Mono WD';src:url(fonts/IBMPlexMono-Regular-v20-latin.woff2) format('woff2');font-weight:400;font-display:swap}.catalog-adopted{position:absolute;inset:0;overflow:hidden;background:${colors.ink};color:${colors.paper};font-family:'Inter WD',Inter,'IBM Plex Sans WD',sans-serif}.catalog-photo,.catalog-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.catalog-foreground{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.025)}.catalog-art svg{width:100%;height:100%}.catalog-art text{font-family:'Inter WD',Inter,'IBM Plex Sans WD',sans-serif;fill:${colors.paper};font-size:42px;font-weight:600}.catalog-art text.title{font-family:'Barlow Condensed WD','Barlow Condensed',sans-serif;font-size:80px;letter-spacing:.015em}.catalog-art text.source,.catalog-art text.row-label,.catalog-art text.row-value{font-family:'IBM Plex Mono WD','IBM Plex Mono',monospace;font-size:42px}.catalog-art text.comparison-value{font-family:'IBM Plex Mono WD','IBM Plex Mono',monospace;font-size:92px;fill:${colors.paper}}.catalog-art .row-label{fill:${colors.paper}}.catalog-label{position:absolute;left:8%;right:8%;bottom:10%;font-size:42px;line-height:1.15;font-weight:600;color:${colors.paper};text-shadow:0 2px 12px ${colors.ink}}.catalog-reconstruction{position:absolute;right:8%;top:8%;padding:12px 18px;border:2px solid ${colors.signal};font:26px 'IBM Plex Mono WD',monospace;background:${colors.ink};color:${colors.paper}}.catalog-counter{position:absolute;inset:18% 8%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}.catalog-value{font:600 180px 'Barlow Condensed WD','Barlow Condensed',sans-serif;color:${colors.signal}}.catalog-unit,.catalog-counter-label{font:600 48px 'Inter WD',Inter,sans-serif;color:${colors.paper}}.catalog-state-compare{position:absolute;inset:0;overflow:hidden}.catalog-state{position:absolute;inset:0}.catalog-state img{width:100%;height:100%;object-fit:cover}.catalog-state-1{clip-path:inset(0 50% 0 0)}.catalog-state span{position:absolute;left:8%;bottom:10%;font:600 42px 'IBM Plex Mono WD',monospace;background:${colors.ink};padding:10px 16px}.catalog-state-1 span{left:auto;right:8%}.catalog-wipe-line{position:absolute;left:50%;top:0;bottom:0;width:5px;background:${colors.signal}}.catalog-seam-transition{background:transparent}.catalog-seam-transition .catalog-art{pointer-events:none}`;
   const assets = [...FONT_ASSETS];
   const sourceFile = input?.media?.file || input?.media?.sourceFile || input?.media?.path || params.imageFile;
   if (text(sourceFile) && !/^(https?:|data:)/i.test(sourceFile)) assets.push({ role: "reviewed-source", file: sourceFile, ...(input?.media?.sha256 ? { sha256: input.media.sha256 } : {}) });
   if (text(params.depthMap?.file)) assets.push({ role: "depth-map", file: params.depthMap.file, sha256: params.depthMap.sha256 });
   if (text(params.foregroundFile)) assets.push({ role: "foreground-cutout", file: params.foregroundFile, sha256: params.foregroundSha256 });
-  for (const [index, state] of (params.states || []).entries()) if (text(state?.file)) assets.push({ role: `source-state-${index + 1}`, file: state.file, sha256: state.sha256 });
+  for (const [index, state] of (params.states || []).entries()) if (text(state?.file)) assets.push({
+    role: `source-state-${index + 1}`, file: state.file, sha256: state.sha256,
+    ...(text(state.rightsReceipt) ? { rightsReceipt: state.rightsReceipt } : {}),
+    ...(text(state.pairId) ? { pairId: state.pairId } : {}),
+  });
   for (const [index, chapter] of (params.chapters || []).entries()) if (text(chapter?.file)) assets.push({ role: `story-chapter-${index + 1}`, file: chapter.file, sha256: chapter.sha256 });
   const treatmentCss = `.catalog-reconstruction{font-size:42px;line-height:1.1}.catalog-grade-split-reveal .catalog-state-0 img{filter:sepia(.22) saturate(.72) contrast(.94)}.catalog-grade-split-reveal .catalog-state-1 img{filter:saturate(1.08) contrast(1.06)}#catalog-number-wheel .catalog-value{font-family:'IBM Plex Mono WD',monospace;padding:.04em .14em;border:3px solid ${colors.muted};background:linear-gradient(180deg,${colors.ink} 0%,${colors.muted} 48%,${colors.ink} 52%,${colors.ink} 100%);letter-spacing:.1em}.catalog-focus-label{position:absolute;top:9%;max-width:40%;padding:10px 16px;background:${colors.ink};border:2px solid ${colors.muted};font:600 42px 'IBM Plex Mono WD',monospace;z-index:4}.catalog-focus-label-0{left:8%}.catalog-focus-label-1{right:8%;text-align:right}.catalog-story-track{will-change:transform}`;
   return { html: html.replace(`data-treatment="${id}"`, `id="catalog-${id}" data-treatment="${id}"`), css: `${css}\n${treatmentCss}`, timeline, assets, qa: { expectText: [label, ...(params.reconstruction === true ? [NO_RECONSTRUCTION] : [])].filter(Boolean), expectElements: ["svg", `data-family=${familyFor(id)}`] } };

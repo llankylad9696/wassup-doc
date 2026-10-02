@@ -32,8 +32,21 @@ export const PARAMS_SCHEMA = {
         properties: {
           label: { type: "string", minLength: 1, maxLength: MAX_LABEL_LENGTH },
           media: {
-            description: "Reviewed media reference; either a file string or {file, sha256?}.",
+            description: "Reviewed, rights-bound media reference with immutable source identity and sRGB display policy.",
             type: ["string", "object"],
+            properties: {
+              file: { type: "string", minLength: 1 },
+              sha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+              rightsReceipt: { type: "string", pattern: "^[a-f0-9]{64}$" },
+              colorSpace: { type: "string", const: "srgb" },
+              pairId: { type: "string", minLength: 1 },
+              subjectId: { type: "string", minLength: 1 },
+              placeId: { type: "string", minLength: 1 },
+              viewpointId: { type: "string", minLength: 1 },
+              era: { type: "string", minLength: 1 },
+              width: { type: "integer", minimum: 1 },
+              height: { type: "integer", minimum: 1 },
+            },
           },
           facts: {
             type: "array",
@@ -48,11 +61,14 @@ export const PARAMS_SCHEMA = {
     highlightIndex: { type: "integer", minimum: 0, maximum: MAX_ITEMS - 1 },
     currentIndex: { type: "integer", minimum: 0, maximum: MAX_ITEMS - 1 },
     transition: { type: "string", enum: ["wipe", "arrow"] },
+    transitionDurationSec: { type: "number", minimum: 0.25, maximum: 0.8 },
+    transitionEasing: { type: "string", const: "power3.inOut" },
   },
 };
 
 const isObject = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 const text = (value) => String(value ?? "").trim();
+const sha256 = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 
 function mediaRef(value) {
   if (typeof value === "string") {
@@ -77,7 +93,7 @@ function variantItemCountError(variant, count) {
 }
 
 /** Validate the immutable treatmentParams envelope before rendering. */
-export function validateParams(params) {
+export function validateParams(params, input = {}) {
   const errors = [];
   if (!isObject(params)) return { valid: false, errors: ["params must be an object"] };
 
@@ -101,7 +117,10 @@ export function validateParams(params) {
       else if (label.length > MAX_LABEL_LENGTH) errors.push(`${prefix}.label exceeds ${MAX_LABEL_LENGTH} characters`);
       if (/\r|\n/.test(label)) errors.push(`${prefix}.label must be a single paragraph`);
 
-      if (!mediaRef(item.media)) errors.push(`${prefix}.media must contain a reviewed media file`);
+      const ref = mediaRef(item.media);
+      if (!ref) errors.push(`${prefix}.media must contain a reviewed media file`);
+      if (!sha256(ref?.sha256)) errors.push(`${prefix}.media.sha256 must bind the source bytes`);
+      if (!sha256(item.media?.rightsReceipt)) errors.push(`${prefix}.media.rightsReceipt must bind the source rights evidence`);
 
       if (item.facts !== undefined && !Array.isArray(item.facts)) {
         errors.push(`${prefix}.facts must be an array`);
@@ -137,6 +156,36 @@ export function validateParams(params) {
   }
   if (params.transition !== undefined && !["wipe", "arrow"].includes(text(params.transition))) {
     errors.push("transition must be wipe or arrow");
+  }
+  if (["split", "before-after"].includes(variant) && Array.isArray(params.items) && params.items.length === 2) {
+    const [left, right] = params.items.map(item => item?.media);
+    const mediaRows = [left, right];
+    for (const [index, media] of mediaRows.entries()) {
+      const prefix = `items[${index}].media`;
+      if (!isObject(media)) {
+        errors.push(`${prefix} must carry pair comparison metadata`);
+        continue;
+      }
+      for (const key of ["pairId", "subjectId", "era"]) if (!text(media[key])) errors.push(`${prefix}.${key} is required for a comparable pair`);
+      if (media.colorSpace !== "srgb") errors.push(`${prefix}.colorSpace must be srgb for browser comparison rendering`);
+      if (!Number.isInteger(media.width) || media.width <= 0 || !Number.isInteger(media.height) || media.height <= 0) errors.push(`${prefix}.width and height must be measured positive integers`);
+    }
+    if (isObject(left) && isObject(right)) {
+      if (left.pairId !== right.pairId) errors.push("paired comparison media must share one pairId");
+      const leftAspect = Number(left.width) / Number(left.height), rightAspect = Number(right.width) / Number(right.height);
+      if (!(leftAspect > 0) || !(rightAspect > 0) || Math.abs(leftAspect - rightAspect) > 0.01) errors.push("paired comparison media must have comparable aspect dimensions");
+      if (variant === "before-after") {
+        for (const key of ["subjectId", "placeId", "viewpointId"]) {
+          if (!text(left[key]) || !text(right[key]) || left[key] !== right[key]) errors.push(`before-after media must share the same ${key}`);
+        }
+        if (!text(left.placeId) || !text(left.viewpointId)) errors.push("before-after media requires verified place and camera viewpoint identity");
+        if (!text(left.era) || !text(right.era) || left.era === right.era) errors.push("before-after media must bind two distinct eras");
+        if (!Number.isFinite(params.transitionDurationSec) || params.transitionDurationSec < 0.25 || params.transitionDurationSec > 0.8) errors.push("transitionDurationSec must stay between 0.25 and 0.8 seconds");
+        if (params.transitionEasing !== "power3.inOut") errors.push("transitionEasing must use the qualified power3.inOut easing");
+        const beatDuration = Number(input?.beat?.durationSec);
+        if (Number.isFinite(beatDuration) && params.transitionDurationSec > beatDuration) errors.push("transition duration cannot exceed its beat duration");
+      }
+    }
   }
   return { valid: errors.length === 0, errors };
 }
@@ -287,7 +336,7 @@ ${selector} .comparison-tone-danger{border-color:var(--cmp-danger);}
 @media (max-width:700px){${selector} .comparison-label{font-size:clamp(15px,3.4vw,25px)}${selector} .comparison-facts{font-size:clamp(11px,2.2vw,17px)}}`;
 }
 
-function buildTimeline({ beatKey, variant, itemCount, orientation, duration, transition }) {
+function buildTimeline({ beatKey, variant, itemCount, orientation, duration, transition, transitionDurationSec, transitionEasing }) {
   const root = `.tr-comparison[data-beat="${beatKey}"]`;
   // Every duration is a fraction of the beat, so even a short diagnostic beat
   // cannot receive a tween that extends past its own render window.
@@ -309,15 +358,15 @@ function buildTimeline({ beatKey, variant, itemCount, orientation, duration, tra
     lines.push(`tl.fromTo('${root} .comparison-divider', {scaleY:0}, {scaleY:1, duration:${dividerDuration.toFixed(4)}, ease:'expo.out'}, t0 + ${dividerStart.toFixed(4)});`);
   }
   if (variant === "before-after") {
-    const wipeDuration = Math.min(0.82, Math.max(0.001, duration * 0.32));
+    const wipeDuration = transitionDurationSec;
     const wipeStart = Math.min(duration * 0.14, Math.max(0, duration - wipeDuration));
     const mode = transition === "arrow" ? "arrow" : "wipe";
     if (mode === "arrow") {
-      lines.push(`tl.fromTo('${root} .comparison-after-image', {clipPath:'inset(0 100% 0 0)'}, {clipPath:'inset(0 0% 0 0)', duration:${wipeDuration.toFixed(4)}, ease:'power3.inOut'}, t0 + ${wipeStart.toFixed(4)});`);
-      lines.push(`tl.fromTo('${root} .comparison-wipe-arrow', {x:0, opacity:0}, {x:${orientation === "portrait" ? 0 : 760}, opacity:1, duration:${wipeDuration.toFixed(4)}, ease:'power3.inOut'}, t0 + ${wipeStart.toFixed(4)});`);
+      lines.push(`tl.fromTo('${root} .comparison-after-image', {clipPath:'inset(0 100% 0 0)'}, {clipPath:'inset(0 0% 0 0)', duration:${wipeDuration.toFixed(4)}, ease:'${transitionEasing}'}, t0 + ${wipeStart.toFixed(4)});`);
+      lines.push(`tl.fromTo('${root} .comparison-wipe-arrow', {x:0, opacity:0}, {x:${orientation === "portrait" ? 0 : 760}, opacity:1, duration:${wipeDuration.toFixed(4)}, ease:'${transitionEasing}'}, t0 + ${wipeStart.toFixed(4)});`);
     } else {
-      lines.push(`tl.fromTo('${root} .comparison-after-image', {clipPath:'inset(0 100% 0 0)'}, {clipPath:'inset(0 0% 0 0)', duration:${wipeDuration.toFixed(4)}, ease:'power3.inOut'}, t0 + ${wipeStart.toFixed(4)});`);
-      lines.push(`tl.fromTo('${root} .comparison-wipe', {x:0}, {x:${orientation === "portrait" ? 0 : 760}, duration:${wipeDuration.toFixed(4)}, ease:'power3.inOut'}, t0 + ${wipeStart.toFixed(4)});`);
+      lines.push(`tl.fromTo('${root} .comparison-after-image', {clipPath:'inset(0 100% 0 0)'}, {clipPath:'inset(0 0% 0 0)', duration:${wipeDuration.toFixed(4)}, ease:'${transitionEasing}'}, t0 + ${wipeStart.toFixed(4)});`);
+      lines.push(`tl.fromTo('${root} .comparison-wipe', {x:0}, {x:${orientation === "portrait" ? 0 : 760}, duration:${wipeDuration.toFixed(4)}, ease:'${transitionEasing}'}, t0 + ${wipeStart.toFixed(4)});`);
     }
   }
   lines.push(`tl.to('${root}', {opacity:0, duration:${fade.toFixed(4)}, ease:'power2.in'}, t0 + ${(duration - fade).toFixed(4)});`);
@@ -340,13 +389,13 @@ function makeAssets(params, variant) {
     const role = variant === "split" ? (index === 0 ? "A" : "B")
       : variant === "before-after" ? (index === 0 ? "before" : "after")
         : `item-${index}`;
-    return ref.sha256 ? { role, file: ref.file, sha256: ref.sha256 } : { role, file: ref.file };
+    return { role, file: ref.file, sha256: ref.sha256, rightsReceipt: item.media?.rightsReceipt };
   });
 }
 
 /** Render one self-contained HyperFrames-compatible comparison fragment. */
 export function render({ params, look = {}, media: _media = null, beat = {}, canvas = {} } = {}) {
-  const validation = validateParams(params);
+  const validation = validateParams(params, { beat });
   if (!validation.valid) throw new Error(`comparison params invalid: ${validation.errors.join("; ")}`);
   const duration = fitDuration(beat);
   const width = Number(canvas.width) > 0 ? Number(canvas.width) : Number(look?.canvas?.width) || 1920;
@@ -382,6 +431,8 @@ export function render({ params, look = {}, media: _media = null, beat = {}, can
     orientation,
     duration,
     transition: text(params.transition || "wipe"),
+    transitionDurationSec: params.transitionDurationSec,
+    transitionEasing: params.transitionEasing,
   });
   return {
     html,

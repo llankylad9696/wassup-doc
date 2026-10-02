@@ -10,12 +10,30 @@ const look = {
 const baseItems = [
   { label: "North Star", media: { file: "assets/north.jpg", sha256: "a".repeat(64) }, facts: ["First observed in 1925", "Visible in the survey record"] },
   { label: "South Star", media: { file: "assets/south.jpg", sha256: "b".repeat(64) }, facts: ["Measured in the same study", "A separate reference sample"] },
-  { label: "Control Sample", media: { file: "assets/control.jpg" }, facts: ["Held constant for comparison"] },
-  { label: "Archive Scan", media: { file: "assets/archive.jpg" }, facts: ["Primary document image"] },
+  { label: "Control Sample", media: { file: "assets/control.jpg", sha256: "c".repeat(64) }, facts: ["Held constant for comparison"] },
+  { label: "Archive Scan", media: { file: "assets/archive.jpg", sha256: "d".repeat(64) }, facts: ["Primary document image"] },
 ];
 
 function params(variant, items = baseItems) {
-  return { variant, items, highlightIndex: 1, currentIndex: 1 };
+  const paired = items.map((item, index) => ({
+    ...item,
+    media: {
+      ...item.media,
+      rightsReceipt: String(index + 1).repeat(64),
+      colorSpace: "srgb",
+      pairId: "pair-stellar-survey",
+      subjectId: variant === "before-after" ? "north-star" : `subject-${index}`,
+      placeId: "observatory",
+      viewpointId: "north-dome",
+      era: index === 0 ? "1925" : "2025",
+      width: 1920,
+      height: 1080,
+    },
+  }));
+  return {
+    variant, items: paired, highlightIndex: 1, currentIndex: 1,
+    ...(variant === "before-after" ? { transitionDurationSec: 0.6, transitionEasing: "power3.inOut" } : {}),
+  };
 }
 
 function maxTimelineEnd(source) {
@@ -35,6 +53,18 @@ assert.equal(validateParams(params("split", baseItems.slice(0, 3))).valid, false
 assert.equal(validateParams(params("before-after", baseItems.slice(0, 1))).valid, false);
 assert.equal(validateParams(params("grid", baseItems.slice(0, 1))).valid, false);
 assert.equal(validateParams(params("grid", [...baseItems, ...baseItems, ...baseItems, baseItems[0]])).valid, false);
+const unmatched = params("before-after", baseItems.slice(0, 2));
+unmatched.items[1].media.pairId = "other-pair";
+assert.equal(validateParams(unmatched, { beat: { durationSec: 4.2 } }).valid, false, "before/after needs one exact pair identity");
+const rightsMissing = params("split", baseItems.slice(0, 2));
+delete rightsMissing.items[0].media.rightsReceipt;
+assert.equal(validateParams(rightsMissing).valid, false, "every comparison source must bind its rights receipt");
+const colorInvalid = params("split", baseItems.slice(0, 2));
+colorInvalid.items[0].media.colorSpace = "bt2020";
+assert.equal(validateParams(colorInvalid).valid, false, "comparison sources must share the browser sRGB policy");
+const tooLongWipe = params("before-after", baseItems.slice(0, 2));
+tooLongWipe.transitionDurationSec = 0.81;
+assert.equal(validateParams(tooLongWipe, { beat: { durationSec: 4.2 } }).valid, false, "wipe duration must stay within the qualified window");
 assert.equal(validateParams({ variant: "grid", items: [{ label: "x", media: "a.jpg", facts: ["x".repeat(73)] }, { label: "y", media: "b.jpg" }] }).valid, false);
 assert.equal(validateParams({ variant: "nope", items: baseItems }).valid, false);
 

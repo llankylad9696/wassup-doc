@@ -333,7 +333,8 @@ for (const rel of paths) {
       grade = {status: "skipped", reason: "evidence/reconstruction source is exempt from creative grading", sourceFile: rel};
     } else {
       const sourceSha256 = sha(measuredFile), extension = VIDEO_EXT.test(rel) ? ".mp4" : ".png";
-      const gradeKey = createHash("sha256").update(JSON.stringify({sourceSha256, look: lookProfile.grade, palette: lookProfile.palette, strength: enhancementPolicy.grade?.strength ?? 0.7, normalizationStrength: enhancementPolicy.grade?.normalizationStrength ?? 0.18})).digest("hex");
+      const gradeOutputColorSpace = /video|clip|footage|movie/i.test(mediaKind) ? "bt709" : "srgb";
+      const gradeKey = createHash("sha256").update(JSON.stringify({sourceSha256, inputColorSpace: probe.colorSpace, outputColorSpace: gradeOutputColorSpace, look: lookProfile.grade, palette: lookProfile.palette, strength: enhancementPolicy.grade?.strength ?? 0.7, normalizationStrength: enhancementPolicy.grade?.normalizationStrength ?? 0.18})).digest("hex");
       const gradeRoot = path.join(ROOT, "build", "runtime", "media-cache", "media-enhancement");
       const gradeOutput = path.join(gradeRoot, `grade-${gradeKey}${extension}`);
       const gradeResult = applyLookGrade({
@@ -345,6 +346,8 @@ for (const rel of paths) {
         normalizationStrength: enhancementPolicy.grade?.normalizationStrength ?? 0.18,
         normalizationSmoothing: enhancementPolicy.grade?.normalizationSmoothing ?? 20,
         mediaKind,
+        inputColorSpace: probe.colorSpace,
+        outputColorSpace: gradeOutputColorSpace,
         metadata,
         root: ROOT,
         lutDirectory: gradeRoot,
