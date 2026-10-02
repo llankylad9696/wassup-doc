@@ -1,0 +1,6 @@
+[0] build/tools/test_hoover_retained_hashes.mjs :: dangling symlink fixture skipped (symlink creation unavailable) retained evidence hash tests passed
+[0] build/tools/test_stage_input_fingerprint.mjs :: test_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and distinct retry limits)
+[1] build/tools/test_w260_integration.mjs :: }  Node.js v24.16.0
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: 565 gate files, 29 provider contracts, 26 adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the sonnet-low production model ceiling verified.
+[1] build/tools/test_execution_blueprint.mjs :: - build/tools/lib/w260_baseline.mjs hardcodes EP001 (not on the documented prose allow-list -- fix the logic or add a justified allow-list entry) - build/tools/test_hoover_retained_hashes.mjs hardcodes EP001 (not on the documented prose allow-list -- fix the logic or add a justified allow-list entry
+[1] build/tools/test_rule_registry.mjs :: }  Node.js v24.16.0
