@@ -18,6 +18,21 @@ trap 'rm -f "$LANE_SNAPSHOT"' EXIT
 order="$1"; report="$2"; log="$3"; model="${4:-gpt-6-luna}"; net="${5:-0}"
 root="${LANE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
 export -n LANE_ROOT LANE_SNAPSHOT 2>/dev/null || true
+# HARD RULE (user, 2026-10-02): "everything that is complex should go to astra not luna". Every order declares
+# `Kind:`; Luna may take only `facts` (inventories/audits with citations) or `mechanical` (a small, fully
+# specified change from an already-decided design). Every other kind requires gpt-6-astra. No override.
+if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
+  kind="$(grep -m1 -iE '^Kind:[[:space:]]*' "$order" 2>/dev/null | sed -E 's/^[Kk]ind:[[:space:]]*//; s/[[:space:]]+$//' | tr 'A-Z' 'a-z')"
+  case "$kind" in
+    facts|mechanical) ;;
+    design|architecture|diagnosis|review|integration|implementation|complex) ;;
+    *) echo "lane refused: order $order has no valid 'Kind:' line (facts|mechanical|design|architecture|diagnosis|review|integration|implementation|complex)" >&2; exit 65 ;;
+  esac
+  case "$kind" in
+    facts|mechanical) ;;
+    *) case "$model" in gpt-6-astra) ;; *) echo "lane refused: Kind '$kind' is complex work and must run on gpt-6-astra (requested $model)" >&2; exit 66 ;; esac ;;
+  esac
+fi
 if [ "${LANE_REPAIR_WORKER:-0}" = "1" ]; then
   if [ "$net" = "1" ]; then echo "repair workers are always network-isolated" >&2; exit 64; fi
   extra=(-c sandbox_workspace_write.network_access=false)
