@@ -3,7 +3,10 @@
 # Agent.Space, max 6 at once. A wave starts only when the previous wave fully merged; on any BLOCKED order the runner
 # stops so the director can act. Usage: plan/tools/wave_run.sh [first_wave_index=0]
 set -u
-root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
+# Run from a private snapshot so editing this file while it runs cannot corrupt it (bash reads incrementally).
+if [ -z "${SCRIPT_SNAPSHOT:-}" ]; then snap="$(mktemp "${TMPDIR:-/tmp}/$(basename "$0").XXXXXX")"; cp "$0" "$snap"; SCRIPT_SNAPSHOT="$snap" SCRIPT_ORIGIN="$0" exec bash "$snap" "$@"; fi
+trap 'rm -f "$SCRIPT_SNAPSHOT"' EXIT
+root="$(cd "$(dirname "${SCRIPT_ORIGIN:-$0}")/../.." && pwd)"; cd "$root" || exit 2
 waves=("W272" "W273 W276 W293 W294" "W274 W277 W284 W286 W295" "W299" "W275 W278 W279 W280 W281 W282" \
        "W283 W287 W288 W290" "W285 W289 W291" "W292 W296" "W297" "W298" "W301 W304" "W300" "W302" "W303")
 start="${1:-0}"; log="plan/orders/W270/WAVES.progress.log"

@@ -5,7 +5,10 @@
 #   fail: Luna fix order with the failing output (up to 2 fix rounds) -> else <ID>.BLOCKED.
 # Usage: plan/tools/lane_build.sh <WNNN> <codex|agent-space>
 set -u
-id="$1"; route="$2"; root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
+# Run from a private snapshot so editing this file while it runs cannot corrupt it (bash reads incrementally).
+if [ -z "${SCRIPT_SNAPSHOT:-}" ]; then snap="$(mktemp "${TMPDIR:-/tmp}/$(basename "$0").XXXXXX")"; cp "$0" "$snap"; SCRIPT_SNAPSHOT="$snap" SCRIPT_ORIGIN="$0" exec bash "$snap" "$@"; fi
+trap 'rm -f "$SCRIPT_SNAPSHOT"' EXIT
+id="$1"; route="$2"; root="$(cd "$(dirname "${SCRIPT_ORIGIN:-$0}")/../.." && pwd)"; cd "$root" || exit 2
 d="plan/orders/$id"; wt=".worktrees/$id"; report="$d/$id.report.md"
 schem="plan/orders/W270/SCHEMATICS/$id.astra.md"; index="plan/orders/W270/SCHEMATICS/INDEX.md"
 [ -s "$schem" ] || { echo "no schematic $schem" > "$d/$id.BLOCKED"; exit 2; }
@@ -72,8 +75,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" >/dev/null 2>&1
       rmdir "$root/.tmp/merge.lock"; git rev-parse HEAD > "$d/$id.MERGED"; echo "$id MERGED $(cat "$d/$id.MERGED")"; exit 0
     fi
     git cherry-pick --abort >/dev/null 2>&1; rmdir "$root/.tmp/merge.lock"
-    echo "[CONFLICT] cherry-pick of $sha onto main conflicted; rebase needed" >> "$res"
-    echo "merge conflict on $sha" > "$d/$id.BLOCKED"; echo "$id BLOCKED (merge conflict)"; exit 1
+    # Parallel lanes in one family edit the same files. Rebase this lane onto current main with a 3-way apply (conflict
+    # markers stay in the files) and let the next Luna round resolve them by keeping both sides' intent.
+    git -C "$wt" diff --binary "$sha~1" "$sha" > "$d/$id.rebase.patch"
+    git -C "$wt" reset -q --hard "$(git rev-parse HEAD)" >/dev/null 2>&1; git -C "$wt" clean -fdq >/dev/null 2>&1
+    git -C "$wt" apply --3way --binary "$root/$d/$id.rebase.patch" >/dev/null 2>&1
+    git -C "$wt" reset -q >/dev/null 2>&1
+    echo "[CONFLICT] merging onto main conflicted with lanes merged meanwhile. This worktree now holds your change rebased onto current main; files with <<<<<<< / >>>>>>> markers must be resolved by keeping BOTH sides' behaviour (main's merged work and yours). Then rerun the acceptance tests." >> "$res"
+    fail=1
   fi
   [ $round -eq 2 ] && break
   order="$d/$id-FIX$((round+1)).md"; write_order "$order" "$res"
