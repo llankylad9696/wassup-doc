@@ -1,6 +1,8 @@
 {
   "schemaVersion": 1,
   "mappings": [
+    {"path":"build/tools/migrate_gate_evidence.mjs","tests":["build/tools/test_gate_evidence.mjs"]},
+    {"path":"build/tools/test_gate_evidence.mjs","tests":["build/tools/test_gate_evidence.mjs"]},
     {"path":"build/tools/lib/coalesced_checkpoint_writer.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
     {"path":"build/tools/lib/media_pool_adapter.mjs","tests":["build/tools/test_pool_slice_stream.mjs"]},
     {"path":"build/tools/test_expectation_provenance.mjs","tests":["build/tools/test_expectation_provenance.mjs"]},

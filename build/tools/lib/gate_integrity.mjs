@@ -37,6 +37,7 @@ import {logInvocation} from "./invocation_log.mjs";
 import {appendDelegatedApproval,GATE_REPIN_CAPABILITY,PRODUCTION_RECOVERY_CAPABILITY,requireActiveBuildDelegation,validateDelegatedValidationEvidence} from "./build_delegation.mjs";
 import {computeEngineTreeHash,isChannelProject} from "./engine_tree.mjs";
 import {renameWithRetry} from "./files.mjs";
+import {storeGateEvidence,verifyManifestGateEvidence} from "./gate_evidence.mjs";
 
 // HARDCODED: the mechanisms that make it possible to ever find out something went wrong. Edits
 // require the existing approval flow. Direct user approval remains interactive; the only agent
@@ -73,7 +74,10 @@ export const GATE_FILES_HARDCODED = [
   "build/approved_designed_assets.json",
   "build/tools/lib/gate_integrity.mjs",
   "build/tools/lib/build_delegation.mjs",
+  "build/tools/lib/gate_evidence.mjs",
+  "build/tools/migrate_gate_evidence.mjs",
   "build/tools/test_build_delegation.mjs",
+  "build/tools/test_gate_evidence.mjs",
   "build/config/engine_tree_policy.json",
   "build/config/standing_user_authorizations.json",
   "build/config/engine_release_policy.json",
@@ -896,7 +900,10 @@ export function inspectGateIntegrity(root = process.cwd()) {
   const result = { ok: false, modeDeclared: fs.existsSync(modeFile), manifestPresent: fs.existsSync(manifestFile), manifest: null, driftedHardcoded: [], driftedAuto: [], reason: null };
   if (!result.modeDeclared) { result.reason = "production mode is not declared"; return result; }
   if (!result.manifestPresent) { result.reason = "gate manifest is missing"; return result; }
-  try { result.manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8")); }
+  try {
+    result.manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+    verifyManifestGateEvidence(root, result.manifest);
+  }
   catch (error) { result.reason = `gate manifest unreadable: ${error.message}`; return result; }
   const live = hashGateFiles(root), hardcoded = new Set(hardcodedGateFilesForRoot(root));
   for (const relative of new Set([...manifestGateFilesForRoot(result.manifest.files, root), ...Object.keys(live)])) {
@@ -1003,6 +1010,7 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   const protectedFiles=hardcodedGateFilesForRoot();
   const commit=assertCommittedFiles(protectedFiles,reapprove?"gate reapproval":"initial gate baseline");
   const prior=fs.existsSync(MANIFEST())?JSON.parse(fs.readFileSync(MANIFEST(),"utf8")):null;
+  if(prior)verifyManifestGateEvidence(process.cwd(),prior);
   const live=hashGateFiles(),affected=Object.keys(live).filter(file=>(prior?.files||{})[file]!==live[file]);
   const hardcodedSet=new Set(protectedFiles);
   const affectedProtected=affected.filter(file=>hardcodedSet.has(file));
@@ -1013,6 +1021,7 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   if(authority.kind==="delegated") {
     validateDelegatedValidationEvidence(validationEvidence,commit,{engineTreeHash:computeEngineTreeHash(process.cwd(),"HEAD").hash,protectedFiles:Object.fromEntries(affectedProtected.map(file=>[file,live[file]]))});
   }
+  const validationEvidenceHash=authority.kind==="delegated"?storeGateEvidence(process.cwd(),validationEvidence):null;
   const delegatedRecord=authority.kind==="delegated"?{
     actor:"agent",
     authority:"delegated-by-user",
@@ -1022,7 +1031,7 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
     reason:String(reason||"").trim(),
     timestamp:new Date().toISOString(),
     affectedProtectedState:affectedProtected.map(file=>({file,before:prior?.files?.[file]??null,after:live[file]})),
-    validationEvidence,
+    validationEvidenceHash,
     grantedCapabilities:[...(authority.delegation.capabilities || [])],
     recoveryCapabilities:(authority.delegation.capabilities || []).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY),
   }:null;
@@ -1050,7 +1059,7 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   };
   writeManifestAtomic(doc);
   if(delegatedRecord){
-    appendDelegatedApproval(process.cwd(),delegatedRecord);
+    appendDelegatedApproval(process.cwd(),{...delegatedRecord,validationEvidence});
     logInvocation({
       tool:"gate_integrity(delegated-repin)",
       args:["--reapprove-gates",...(reason?["--reason",reason]:[])],
@@ -1074,7 +1083,10 @@ function autoRepin(man, driftedAutoFiles, live, toolName) {
     // `man` snapshot the caller read before acquiring it -- a concurrent repin may have already
     // written its own auto-approval since then, and this merge must not clobber it.
     let fresh;
-    try { fresh = JSON.parse(fs.readFileSync(MANIFEST(), "utf8")); }
+    try {
+      fresh = JSON.parse(fs.readFileSync(MANIFEST(), "utf8"));
+      verifyManifestGateEvidence(process.cwd(), fresh);
+    }
     catch (error) { console.error(`GATE INTEGRITY FAIL (${toolName}): build/gate_manifest.json unreadable during auto-repin: ${error.message}`); process.exit(1); }
     const before = {};
     fresh.files = fresh.files || {};
@@ -1124,7 +1136,7 @@ export function verifyGateIntegrity(toolName = "gate") {
     process.exit(1);
   }
   let man;
-  try { man = JSON.parse(fs.readFileSync(MANIFEST(), "utf8")); }
+  try { man = JSON.parse(fs.readFileSync(MANIFEST(), "utf8")); verifyManifestGateEvidence(process.cwd(), man); }
   catch { console.error(`\n■ GATE INTEGRITY FAIL (${toolName}): build/gate_manifest.json unreadable.`); process.exit(1); }
   const live = hashGateFiles();
   const hardcodedSet = new Set(hardcodedGateFilesForRoot());
@@ -1155,7 +1167,7 @@ export function verifyGateIntegrityForMode(toolName = "production_mode.mjs") {
   requireStageContext(toolName);
   if (!fs.existsSync(MANIFEST())) return false;
   let man;
-  try { man = JSON.parse(fs.readFileSync(MANIFEST(), "utf8")); }
+  try { man = JSON.parse(fs.readFileSync(MANIFEST(), "utf8")); verifyManifestGateEvidence(process.cwd(), man); }
   catch { console.error(`GATE INTEGRITY FAIL (${toolName}): build/gate_manifest.json unreadable.`); process.exit(1); }
   const live=hashGateFiles(),hardcodedSet=new Set(hardcodedGateFilesForRoot()),driftedHardcoded=[],driftedAuto=[];
   for(const rel of new Set([...manifestGateFilesForRoot(man.files),...Object.keys(live)])){

@@ -8,6 +8,7 @@ import {computeEngineTreeHash} from "./engine_tree.mjs";
 import {validateProtectedValidationEvidence} from "../protected_validation_evidence.mjs";
 import {renameWithRetry} from "./files.mjs";
 import {redactPersistedSecrets,redactSecretText} from "./secret_redaction.mjs";
+import {resolveGateEvidence,storeGateEvidence} from "./gate_evidence.mjs";
 
 const STATE_RELATIVE = "build/runtime/build_delegation.json";
 export const BUILD_DELEGATION_SCHEMA_VERSION = 2;
@@ -127,7 +128,7 @@ export function migrateBuildDelegationRecord(raw) {
 
 export const BUILD_DELEGATION_SCHEMA_MIGRATIONS = Object.freeze({1: migrateBuildDelegationRecord});
 
-function validateState(raw) {
+function validateState(raw, root = process.cwd()) {
   if (!raw || typeof raw !== "object") throw new Error("build delegation state is malformed");
   if (raw.schemaVersion !== BUILD_DELEGATION_SCHEMA_VERSION) throw new Error(`unsupported build delegation schema ${raw.schemaVersion}`);
   if (!raw.delegationId || raw.authorizedBy !== "user" || raw.authority !== "delegated-by-user")
@@ -140,6 +141,12 @@ function validateState(raw) {
   }
   if (!["active", "revoked", "expired"].includes(raw.status)) throw new Error("build delegation state has an invalid status");
   if (!Array.isArray(raw.approvals)) throw new Error("build delegation approvals must be an array");
+  for (const [index, approval] of raw.approvals.entries()) {
+    if (!approval || typeof approval !== "object" || Array.isArray(approval) || Object.hasOwn(approval, "validationEvidence"))
+      throw new Error(`build delegation approval ${index} embeds or lacks a content-addressed validation evidence reference`);
+    const evidence = resolveGateEvidence(root, approval.validationEvidenceHash);
+    validateDelegatedValidationEvidence(evidence, approval.commit, {engineTreeHash: approval.engineTreeHash});
+  }
   if (raw.capabilities !== undefined && !Array.isArray(raw.capabilities)) throw new Error("build delegation capabilities must be an array");
   if (raw.capabilities?.some(value => !BUILD_DELEGATION_CAPABILITIES.includes(String(value).toLowerCase())))
     throw new Error("build delegation contains an unknown capability");
@@ -149,7 +156,7 @@ function validateState(raw) {
 function readRaw(root) {
   const file = stateFile(root);
   if (!fs.existsSync(file)) return null;
-  return validateState(migrateBuildDelegationRecord(JSON.parse(fs.readFileSync(file, "utf8"))));
+  return validateState(migrateBuildDelegationRecord(JSON.parse(fs.readFileSync(file, "utf8"))), root);
 }
 
 function activeState(root) {
@@ -400,6 +407,7 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
       throw new Error("delegated approval must name changed protected state");
     const engineTreeHash = computeEngineTreeHash(root, "HEAD").hash;
     validateDelegatedValidationEvidence(approval.validationEvidence, approval.commit, {engineTreeHash});
+    const validationEvidenceHash = storeGateEvidence(root, approval.validationEvidence);
     if (state.approvals.some(item => item.commit === approval.commit)) throw new Error(`delegated approval already recorded for commit ${approval.commit}`);
     const record = {
       approvalId: `approval-${crypto.randomUUID()}`,
@@ -412,11 +420,11 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
       reason: String(approval.reason || state.reason).trim(),
       timestamp: approval.timestamp || isoNow(),
       affectedProtectedState: approval.affectedProtectedState,
-      validationEvidence: approval.validationEvidence,
+      validationEvidenceHash,
       grantedCapabilities: normalizeCapabilities(state.capabilities),
       recoveryCapabilities: normalizeCapabilities(state.capabilities)
         .filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY),
-      sourceHash: sha({ commit: approval.commit, engineTreeHash, affectedProtectedState: approval.affectedProtectedState, validationEvidence: approval.validationEvidence, grantedCapabilities: normalizeCapabilities(state.capabilities), recoveryCapabilities: normalizeCapabilities(state.capabilities).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY) }),
+      sourceHash: sha({ commit: approval.commit, engineTreeHash, affectedProtectedState: approval.affectedProtectedState, validationEvidenceHash, grantedCapabilities: normalizeCapabilities(state.capabilities), recoveryCapabilities: normalizeCapabilities(state.capabilities).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY) }),
     };
     state.approvals.push(record);
     atomicWrite(stateFile(root), state);

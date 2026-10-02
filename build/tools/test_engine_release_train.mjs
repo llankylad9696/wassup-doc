@@ -15,6 +15,7 @@ import {ensureRuntimeIgnored, quiesceRuntimeState, statusEntries} from "./lib/ch
 import {GATE_FILES, GATE_FILES_HARDCODED, hashGateFiles} from "./lib/gate_integrity.mjs";
 import {activateBuildDelegation, readBuildDelegation} from "./lib/build_delegation.mjs";
 import {adoptedEngineRelease} from "./lib/automatic_repair.mjs";
+import {resolveGateEvidence} from "./lib/gate_evidence.mjs";
 import {sha256, validateProtectedValidationEvidence} from "./protected_validation_evidence.mjs";
 import {resolveExactHead} from "../../engine/tests/support/exact_head.mjs";
 import {releaseMarkerStatus} from "./lib/release_marker.mjs";
@@ -114,7 +115,7 @@ function seedEngineRepo(root = engineRoot, {testPath = "build/tools/test_fixture
     if (!fs.existsSync(path.join(root, testPath))) write(root, testPath, "// canonical suite fixture test stub\n");
   }
   const hashes = hashGateFiles(root);
-  write(root, "build/gate_manifest.json", JSON.stringify({pinnedBy: "user", files: Object.fromEntries(GATE_FILES.map(relative => [relative, hashes[relative]]))}, null, 2));
+  write(root, "build/gate_manifest.json", JSON.stringify({pinnedBy: "user", delegatedApprovals: [], files: Object.fromEntries(GATE_FILES.map(relative => [relative, hashes[relative]]))}, null, 2));
   git(root, "add", "-f", "build/stage_journal.json");
   commit(root, "fixture engine baseline");
   git(root, "checkout", "-b", "engine");
@@ -414,7 +415,7 @@ try {
   fs.mkdirSync(path.dirname(channelRoot), {recursive: true});
   git(engineRoot, "worktree", "add", "-b", channelBranch, channelRoot, first.tagName);
   const channelGateHashes = hashGateFiles(channelRoot);
-  const channelGateManifest = {pinnedBy: "user", files: Object.fromEntries(GATE_FILES.map(relative => [relative, channelGateHashes[relative]]))};
+  const channelGateManifest = {pinnedBy: "user", delegatedApprovals: [], files: Object.fromEntries(GATE_FILES.map(relative => [relative, channelGateHashes[relative]]))};
   write(channelRoot, "build/gate_manifest.json", JSON.stringify(channelGateManifest, null, 2));
   write(channelRoot, "production/CHANNEL_PROFILE.md", "# channel-specific identity\n");
   write(channelRoot, "research/_archive/legacy-plan.md", "channel-owned archive fixture\n");
@@ -425,6 +426,9 @@ try {
   assert(channelPolicy.channelOwnedPaths.includes("research/_archive/**"), "the archive path is declared explicitly in engine ownership policy");
   assert.equal(isChannelOwnedPath("research/_archive/legacy-plan.md", channelRoot), true, "research archive paths are explicitly channel-owned");
   assert.equal(isEngineOwnedPath("research/_archive/legacy-plan.md", channelRoot), false, "channel-owned archive paths are excluded from guards and protected-file comparisons");
+  assert(channelPolicy.channelOwnedPaths.includes("build/gate_evidence/**"), "gate evidence sidecars are channel-owned with the manifest");
+  assert.equal(isChannelOwnedPath("build/gate_evidence/example.json", channelRoot), true, "channel gate evidence is excluded from the engine tree");
+  assert.equal(isEngineOwnedPath("build/gate_evidence/example.json", channelRoot), false, "channel gate evidence is not an engine release input");
   assert.equal(computeEngineTreeHash(channelRoot, "HEAD").hash, first.engineTreeHash, "channel archive files do not change the engine tree identity");
   write(tempRoot, "channels/registry.json", JSON.stringify({schemaVersion: 1, engine: {root: engineRoot, branch: "engine"}, channels: {fixture: {slug: "fixture", root: channelRoot, branch: channelBranch, engineBranch: "engine"}}}, null, 2));
   write(channelRoot, "build/stage_journal.json", "{\"history\":[{\"channel\":true}]}\n");
@@ -492,7 +496,7 @@ try {
   assert.equal(adoptedManifest.pinnedBy, "agent");
   assert.equal(adoptedManifest.authority, "delegated-by-user");
   assert.equal(adoptedManifest.delegationId, readBuildDelegation(channelRoot).delegationId);
-  assert.equal(adoptedManifest.delegatedApprovals.at(-1).validationEvidence.engineTreeHash, fourth.engineTreeHash);
+  assert.equal(resolveGateEvidence(channelRoot, adoptedManifest.delegatedApprovals.at(-1).validationEvidenceHash).engineTreeHash, fourth.engineTreeHash);
   assert.deepEqual(adoptedManifest.delegatedApprovals.at(-1).affectedProtectedState.map(row => row.file).sort(), ["build/tools/lib/autopilot_supervisor.mjs", "build/tools/lib/gate_integrity.mjs"]);
   // The channel's own protected files (CHANNEL_PROFILE.md above) differ from the engine's copies; adoption is still
   // recognized, otherwise no engine-defect repair retry can ever fire in a real channel (2026-09-26).
