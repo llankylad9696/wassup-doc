@@ -7,15 +7,19 @@ const flag = name => args.includes(name);
 const options = new Map();
 for (let index = 0; index < args.length; index++) {
   const arg = args[index];
-  if (arg === "--apply" || arg === "--dry-run") continue;
+  if (arg === "--apply" || arg === "--dry-run" || arg === "--delegation") continue;
   if (!["--root", "--manifest"].includes(arg) || !args[index + 1] || args[index + 1].startsWith("--")) {
-    console.error("Usage: node build/tools/migrate_gate_evidence.mjs [--root <project-root>] [--manifest <path-relative-to-root>] [--dry-run|--apply]");
+    console.error("Usage: node build/tools/migrate_gate_evidence.mjs [--root <project-root>] [--manifest <path-relative-to-root>] [--delegation] [--dry-run|--apply]");
     process.exit(2);
   }
   options.set(arg, args[++index]);
 }
 const root = path.resolve(options.get("--root") || process.cwd());
-const manifestPath = path.resolve(root, options.get("--manifest") || "build/gate_manifest.json");
+// --delegation migrates the build delegation record (approvals[]) the same way as the gate manifest
+// (delegatedApprovals[]); both embedded validationEvidence before W221.
+const delegation = flag("--delegation");
+const approvalsKey = delegation ? "approvals" : "delegatedApprovals";
+const manifestPath = path.resolve(root, options.get("--manifest") || (delegation ? "build/runtime/build_delegation.json" : "build/gate_manifest.json"));
 const apply = flag("--apply");
 if (flag("--dry-run") && apply) {
   console.error("Choose either --dry-run or --apply");
@@ -25,14 +29,14 @@ if (flag("--dry-run") && apply) {
 let manifest;
 try { manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")); }
 catch (error) { console.error(`Cannot read gate manifest: ${error.message}`); process.exit(1); }
-if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) || !Array.isArray(manifest.delegatedApprovals)) {
-  console.error("Gate manifest delegatedApprovals must be an array; refusing migration");
+if (!manifest || typeof manifest !== "object" || Array.isArray(manifest) || !Array.isArray(manifest[approvalsKey])) {
+  console.error(`${delegation ? "Build delegation approvals" : "Gate manifest delegatedApprovals"} must be an array; refusing migration`);
   process.exit(1);
 }
 
 const planned = [];
 try {
-  for (const [index, approval] of manifest.delegatedApprovals.entries()) {
+  for (const [index, approval] of manifest[approvalsKey].entries()) {
     if (!approval || typeof approval !== "object" || Array.isArray(approval)) throw new Error(`approval ${index} is malformed`);
     const hasInline = Object.hasOwn(approval, "validationEvidence");
     const hasReference = Object.hasOwn(approval, "validationEvidenceHash");
@@ -47,7 +51,7 @@ try {
   }
 } catch (error) { console.error(`Migration validation failed: ${error.message}`); process.exit(1); }
 
-console.log(JSON.stringify({mode: apply ? "apply" : "dry-run", manifest: path.relative(root, manifestPath).replaceAll("\\", "/"), approvalCount: manifest.delegatedApprovals.length, migrateCount: planned.length, estimatedInlineBytes: planned.reduce((sum, item) => sum + Buffer.byteLength(JSON.stringify(item.evidence)), 0)}));
+console.log(JSON.stringify({mode: apply ? "apply" : "dry-run", manifest: path.relative(root, manifestPath).replaceAll("\\", "/"), approvalCount: manifest[approvalsKey].length, migrateCount: planned.length, estimatedInlineBytes: planned.reduce((sum, item) => sum + Buffer.byteLength(JSON.stringify(item.evidence)), 0)}));
 if (!apply || planned.length === 0) process.exit(0);
 
 try {
@@ -58,7 +62,7 @@ try {
   writeGateManifestAtomic(manifestPath, manifest);
   // Re-read the persisted result and verify every reference before reporting success.
   const written = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  if (written.delegatedApprovals.length !== manifest.delegatedApprovals.length) throw new Error("approval count changed during migration");
-  for (const approval of written.delegatedApprovals) resolveGateEvidence(root, approval.validationEvidenceHash);
+  if (written[approvalsKey].length !== manifest[approvalsKey].length) throw new Error("approval count changed during migration");
+  for (const approval of written[approvalsKey]) resolveGateEvidence(root, approval.validationEvidenceHash);
 } catch (error) { console.error(`Migration failed: ${error.message}`); process.exit(1); }
 console.log("Migration complete; rerunning is safe and will not duplicate evidence.");

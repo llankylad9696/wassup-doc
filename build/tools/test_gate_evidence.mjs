@@ -52,5 +52,17 @@ try {
   const repeated = run("--apply");
   assert.equal(repeated.status, 0, repeated.stderr);
   assert.equal(fs.readFileSync(manifestPath, "utf8"), manifestAfterFirstRun, "repeating migration is idempotent");
+
+  // --delegation migrates build_delegation.json approvals[] (missed by the first W221 migration; adopt
+  // then refused "build delegation approval 0 embeds ... evidence reference").
+  const delegationPath = path.join(migrationRoot, "build/runtime/build_delegation.json");
+  fs.mkdirSync(path.dirname(delegationPath), {recursive: true});
+  const legacyEvidence = {schemaVersion: 1, status: "passed"};
+  fs.writeFileSync(delegationPath, JSON.stringify({schemaVersion: 2, approvals: [{commit: "b".repeat(40), validationEvidence: legacyEvidence}]}));
+  const delegationApplied = run("--delegation", "--apply");
+  assert.equal(delegationApplied.status, 0, delegationApplied.stderr);
+  const migratedDelegation = JSON.parse(fs.readFileSync(delegationPath, "utf8"));
+  assert.equal(migratedDelegation.approvals[0].validationEvidence, undefined);
+  assert.deepEqual(resolveGateEvidence(migrationRoot, migratedDelegation.approvals[0].validationEvidenceHash), legacyEvidence, "historical schema-1 evidence is preserved, not re-validated");
 } finally { fs.rmSync(root, {recursive: true, force: true}); }
 console.log("gate evidence content-addressing and migration passed");
