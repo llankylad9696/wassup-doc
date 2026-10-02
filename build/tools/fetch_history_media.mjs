@@ -44,7 +44,7 @@ import {isPreDispatchReviewGap} from "./lib/llm_limits.mjs";
 import {disqualify} from "./lib/candidate_eligibility.mjs";
 import {buildNarrativeVideoTopicPools, loadScriptBeatIndex} from "./lib/media_role_policy.mjs";
 import {makeRegisteredYoutubeExcerpt} from "./lib/registered_youtube_excerpt.mjs";
-import {consumePoolSlice, createPoolSliceConsumerQueue, mergePoolSliceS14Annotations, poolSliceStreamDirectory, poolStreamReviewDirectory, readPoolStreamingPolicy, resolvePoolStreamReviewDirectory} from "./lib/pool_slice_stream.mjs";
+import {consumePoolSlice, createPoolSliceConsumerQueue, mergePoolSliceS14Annotations, poolSliceReviewCallback, poolSliceStreamDirectory, poolStreamReviewDirectory, readPoolStreamingPolicy, resolvePoolStreamReviewDirectory} from "./lib/pool_slice_stream.mjs";
 import {createCoalescedCheckpointWriter, readPoolSourcingPolicy} from "./lib/coalesced_checkpoint_writer.mjs";
 import {preparePoolSliceReview, validatePoolSliceReviewOutput} from "./pool_slice_review.mjs";
 import {requireStageContext} from "./lib/stage_context.mjs";
@@ -1849,7 +1849,7 @@ async function buildPoolCandidates() {
       return {...result, candidates: result.candidates.map(candidate => normalizeFallbackCandidate(candidate, searchMediaType))};
     },
     hashCandidateContent,
-    onSliceSealed: publishSealedPoolSlice,
+    onSliceSealed: poolSliceReviewCallback(streamPolicy, publishSealedPoolSlice),
     priorCheckpoint,
     writeCheckpointLazy: factory => checkpointWriter.writeFactory(factory),
     maxResults: limit,

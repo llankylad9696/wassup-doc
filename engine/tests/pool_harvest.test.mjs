@@ -132,6 +132,25 @@ function harvestArgs(plan, providers, overrides = {}) {
   };
 }
 
+function crossEntityDuplicateFixture() {
+  const {plan, providers} = makePlan({slotCount: 2, providers: [providerA]});
+  const template = plan.coverageEntities[0];
+  plan.coverageEntities = plan.items.map((item, index) => ({
+    ...template,
+    entityId: `entity-${index + 1}`,
+    normalizedLabel: `North Bay route ${index + 1}`,
+    allocationIds: [item.allocationId],
+    beatIds: [item.scriptBeatId],
+  }));
+  plan.coverageEntitiesSha256 = hashCanonical(plan.coverageEntities);
+  const queryJobsForSlot = (_provider, slot, pass) => [{
+    query: slot.allocationId === "allocation-1" ? "NORTH BAY Survey Route" : "North   Bay survey route",
+    queryPass: pass.pass,
+    queryRole: pass.role,
+  }];
+  return {plan, providers, queryJobsForSlot};
+}
+
 function largeStartupPlan() {
   const slotCount = 369;
   const entityCount = 95;
@@ -422,6 +441,132 @@ test("entity-first S12 builds a complete, ordered provider/pass matrix with reus
   }
 });
 
+test("cross-entity provider request fan-out publishes byte-identically to per-job searches", async () => {
+  const {plan, providers, queryJobsForSlot} = crossEntityDuplicateFixture();
+  const jobs = buildPoolSearchJobs({plan, providersFor: providerResolver(providers), queryJobsForSlot});
+  assert.equal(jobs.length, 12);
+  assert.equal(new Set(jobs.map(job => job.requestId)).size, jobs.length, "per-job request identities remain distinct");
+  assert.equal(new Set(jobs.map(job => job.providerRequestKey)).size, 3, "pass, role, entity, and case differences share the same provider request");
+
+  const fixedNow = Date.UTC(2026, 8, 28, 12, 0, 0);
+  const makeSearch = calls => async job => {
+    calls.push(job.requestId);
+    const normalizedQuery = job.query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+    const id = `${job.providerId}:${job.searchMediaType}:${sha(normalizedQuery).slice(0, 16)}`;
+    return {candidates: [{
+      id,
+      provider: job.providerId,
+      providerId: `fixture-${job.searchMediaType}`,
+      title: "North Bay survey source",
+      description: "A shared provider result for the survey route.",
+      mediaType: job.mediaType,
+      previewUrl: `https://example.test/preview/${id}.jpg`,
+      downloadUrl: `https://example.test/media/${id}.jpg`,
+      recordUrl: `https://example.test/records/${id}`,
+      rawRights: "CC BY 4.0",
+      license: "cc-by",
+      rightsStatus: "review-required",
+      attribution: "Fixture source credit",
+    }], totalAvailable: 1, responseShape: "shared-request-fixture", next: null};
+  };
+  const dedupCalls = [];
+  const deduped = await harvestPoolFirst(harvestArgs(plan, providers, {
+    queryJobsForSlot,
+    search: makeSearch(dedupCalls),
+    hashCandidateContent: async candidate => sha(`fixture-bytes:${candidate.id}`),
+    now: () => fixedNow,
+  }));
+  const perJobCalls = [];
+  const perJobReference = await harvestPoolFirst(harvestArgs(plan, providers, {
+    queryJobsForSlot,
+    schedulerRequestKeyFor: job => job.requestId,
+    search: makeSearch(perJobCalls),
+    hashCandidateContent: async candidate => sha(`fixture-bytes:${candidate.id}`),
+    now: () => fixedNow,
+  }));
+
+  assert.equal(deduped.status, "succeeded");
+  assert.equal(perJobReference.status, "succeeded");
+  assert.equal(dedupCalls.length, 3);
+  assert.equal(perJobCalls.length, jobs.length);
+  assert.deepEqual(deduped.batch, perJobReference.batch, "candidates, allocation aliases, query lineage, provider matrix, and slices are byte-identical");
+  assert.equal(Object.keys(deduped.checkpoint.completedRequests).length, 3);
+  assert.equal(Object.keys(deduped.checkpoint.completedJobs).length, jobs.length);
+});
+
+test("cross-entity request checkpoints resume a deferred shared request without repeating completed calls", async () => {
+  const {plan, providers, queryJobsForSlot} = crossEntityDuplicateFixture();
+  const jobs = buildPoolSearchJobs({plan, providersFor: providerResolver(providers), queryJobsForSlot});
+  const deferredKey = jobs[0].providerRequestKey;
+  let clock = Date.UTC(2026, 8, 28, 12, 0, 0);
+  let failedOnce = false;
+  const firstCalls = [];
+  const first = await harvestPoolFirst(harvestArgs(plan, providers, {
+    queryJobsForSlot,
+    concurrency: 1,
+    now: () => clock,
+    search: async job => {
+      firstCalls.push(job.providerRequestKey);
+      if (job.providerRequestKey === deferredKey && !failedOnce) {
+        failedOnce = true;
+        throw Object.assign(new Error("fixture transport interruption"), {code: "ETIMEDOUT"});
+      }
+      return {candidates: [], totalAvailable: 0, responseShape: "resume-fixture", next: null};
+    },
+  }));
+  assert.equal(first.status, "deferred");
+  assert.equal(firstCalls.length, 3, "each of the three provider request keys is attempted once");
+  assert.equal(Object.keys(first.checkpoint.completedRequests).length, 2);
+  const completedJobIds = jobs.filter(job => job.providerRequestKey !== deferredKey).map(job => job.requestId);
+  assert.ok(completedJobIds.every(requestId => Object.hasOwn(first.checkpoint.completedJobs, requestId)));
+  assert.ok(jobs.filter(job => job.providerRequestKey === deferredKey).every(job => Object.hasOwn(first.checkpoint.deferredJobs, job.requestId)));
+
+  const nextEligibleAt = Math.max(...Object.values(first.checkpoint.deferredJobs).map(row => Date.parse(row.defer.eligibleAt)));
+  clock = nextEligibleAt + 1;
+  const resumedCalls = [];
+  const resumed = await harvestPoolFirst(harvestArgs(plan, providers, {
+    queryJobsForSlot,
+    concurrency: 1,
+    now: () => clock,
+    priorCheckpoint: first.checkpoint,
+    search: async job => {
+      resumedCalls.push(job.providerRequestKey);
+      return {candidates: [], totalAvailable: 0, responseShape: "resume-fixture", next: null};
+    },
+  }));
+  assert.equal(resumed.status, "succeeded");
+  assert.deepEqual(resumedCalls, [deferredKey], "resume dispatches only the deferred provider request");
+  assert.equal(Object.keys(resumed.checkpoint.completedRequests).length, 3);
+  assert.equal(Object.keys(resumed.checkpoint.completedJobs).length, jobs.length);
+});
+
+test("a failed shared provider request writes a distinct proof for every dependent job", async () => {
+  const {plan, providers, queryJobsForSlot} = crossEntityDuplicateFixture();
+  const jobs = buildPoolSearchJobs({plan, providersFor: providerResolver(providers), queryJobsForSlot});
+  const calls = [];
+  const result = await harvestPoolFirst(harvestArgs(plan, providers, {
+    queryJobsForSlot,
+    concurrency: 1,
+    timeBudget: {defaultMsPerPlannedJob: 250, runDeadlineMs: 2000, maxDeferAttempts: 1, perProviderMs: {}},
+    search: async job => {
+      calls.push(job.providerRequestKey);
+      throw Object.assign(new Error("fixture provider rejection"), {code: "FIXTURE_SHARED_REQUEST_FAILED"});
+    },
+  }));
+  assert.equal(result.status, "succeeded", "typed terminal provider failures still permit a complete matrix");
+  assert.equal(calls.length, 3);
+  assert.equal(Object.keys(result.checkpoint.failedJobs).length, jobs.length);
+  assert.equal(result.providerFailures.length, jobs.length);
+  const proofs = Object.entries(result.checkpoint.failedJobs).map(([requestId, row]) => {
+    const proof = row.failure.proof;
+    const {proofSha256, ...body} = proof;
+    assert.equal(body.requestId, requestId);
+    assert.equal(hashCanonical(body), proofSha256);
+    return proof;
+  });
+  assert.equal(new Set(proofs.map(proof => proof.requestId)).size, jobs.length);
+});
+
 test("query-stage tier changes preserve reusable request ids", () => {
   const {plan, providers} = makePlan({slotCount: 1, providers: [providerA]});
   const buildAtStage = queryStage => buildPoolSearchJobs({
@@ -590,6 +735,11 @@ test("resumed terminal tiers are promoted until work is dispatchable instead of 
   resumedCheckpoint.completedJobs = Object.fromEntries(Object.entries(resumedCheckpoint.completedJobs).filter(([requestId]) => {
     const job = jobs.find(row => row.requestId === requestId);
     return job && Number(job.plannerTier) <= keepThrough;
+  }));
+  const retainedRequestIds = new Set(Object.keys(resumedCheckpoint.completedJobs));
+  resumedCheckpoint.completedRequests = Object.fromEntries(Object.entries(resumedCheckpoint.completedRequests).filter(([requestKey]) => {
+    const dependents = jobs.filter(job => job.providerRequestKey === requestKey);
+    return dependents.length > 0 && dependents.every(job => retainedRequestIds.has(job.requestId));
   }));
   const {checkpointSha256: _priorHash, ...checkpointBody} = resumedCheckpoint;
   resumedCheckpoint.checkpointSha256 = hashCanonical(checkpointBody);

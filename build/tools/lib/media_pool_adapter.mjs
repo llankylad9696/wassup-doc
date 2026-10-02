@@ -34,6 +34,30 @@ const adapterIdentity = providerId => {
   catch { return sha(`unregistered-provider:${providerId}`); }
 };
 
+function providerRequestIdentity(job) {
+  const sourceSlot = job.sourceSlot || {};
+  const providerOptions = job.providerId === "youtube"
+    ? {youtubeMaxDurationSec: Number(sourceSlot.youtubeMaxDurationSec || 0)}
+    : ["pexels", "unsplash"].includes(job.providerId)
+      ? {orientation: String(sourceSlot.orientation || "landscape")}
+      : job.providerId === "brandfetch"
+        ? {domain: String(sourceSlot.domain || sourceSlot.brandDomain || job.query || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "")}
+        : {};
+  return hashCanonical({
+    providerId: job.providerId,
+    adapterFingerprint: job.adapterFingerprint,
+    query: normalizedSearchText(job.query).toLowerCase(),
+    mediaType: job.mediaType,
+    searchMediaType: job.searchMediaType || job.mediaType,
+    page: Number(job.page || 1),
+    limit: Number(job.maxResults),
+    queryKind: job.queryKind || null,
+    operation: job.operation || null,
+    endpoint: job.endpoint || null,
+    providerOptions,
+  });
+}
+
 function requireText(value, label) {
   if (typeof value !== "string" || !value.trim()) throw new TypeError(`${label} must be non-empty text`);
   return value.trim();
@@ -273,6 +297,7 @@ export function buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApi
                 requestId: key,
                 maxResults: resultLimit,
               };
+              job.providerRequestKey = providerRequestIdentity(job);
               const prior = matrix.get(key);
               if (prior) {
                 prior.originAllocationIds = uniqueSorted([...prior.originAllocationIds, slot.allocationId]);
@@ -339,13 +364,14 @@ function deferFor(error, job, now) {
   };
 }
 
-function checkpointPayload(base, completedJobs, deferredJobs, failedJobs, updatedAt, {sealedSlices = new Map(), deliveredSlices = new Map(), stoppedAllocations = new Map(), earlyStoppedJobs = new Map(), providerCircuitBreakers = new Map()} = {}) {
+function checkpointPayload(base, completedJobs, deferredJobs, failedJobs, updatedAt, {completedRequests = new Map(), sealedSlices = new Map(), deliveredSlices = new Map(), stoppedAllocations = new Map(), earlyStoppedJobs = new Map(), providerCircuitBreakers = new Map()} = {}) {
   const value = {
     schemaVersion: 1,
     kind: "pool-harvest-checkpoint.v1",
     status: "interrupted-not-usable",
     ...base,
     completedJobs: Object.fromEntries([...completedJobs].sort(([a], [b]) => cmp(a, b))),
+    completedRequests: Object.fromEntries([...completedRequests].sort(([a], [b]) => cmp(a, b))),
     deferredJobs: Object.fromEntries([...deferredJobs].sort(([a], [b]) => cmp(a, b))),
     failedJobs: Object.fromEntries([...failedJobs].sort(([a], [b]) => cmp(a, b))),
     sealedSlices: Object.fromEntries([...sealedSlices].sort(([a], [b]) => cmp(a, b))),
@@ -360,7 +386,7 @@ function checkpointPayload(base, completedJobs, deferredJobs, failedJobs, update
 }
 
 function readCheckpoint(priorCheckpoint, identitySha256, jobs) {
-  if (priorCheckpoint == null) return {completed: new Map(), deferred: new Map(), failed: new Map(), sealedSlices: new Map(), deliveredSlices: new Map(), stoppedAllocations: new Map(), earlyStopped: new Map(), providerCircuitBreakers: new Map()};
+  if (priorCheckpoint == null) return {completed: new Map(), completedRequests: new Map(), deferred: new Map(), failed: new Map(), sealedSlices: new Map(), deliveredSlices: new Map(), stoppedAllocations: new Map(), earlyStopped: new Map(), providerCircuitBreakers: new Map()};
   if (!priorCheckpoint || priorCheckpoint.schemaVersion !== 1 || priorCheckpoint.kind !== "pool-harvest-checkpoint.v1" ||
       priorCheckpoint.status !== "interrupted-not-usable" || !SHA256.test(String(priorCheckpoint.checkpointSha256 || ""))) {
     throw new Error("pool-first S12 checkpoint is malformed; refusing reuse");
@@ -368,6 +394,11 @@ function readCheckpoint(priorCheckpoint, identitySha256, jobs) {
   const {checkpointSha256, ...body} = priorCheckpoint;
   if (hashCanonical(body) !== checkpointSha256) throw new Error("pool-first S12 checkpoint checksum is stale; refusing reuse");
   const currentJobs = new Map(jobs.map(job => [job.requestId, job]));
+  const jobsByProviderRequestKey = new Map();
+  for (const job of jobs) {
+    if (!jobsByProviderRequestKey.has(job.schedulerRequestKey)) jobsByProviderRequestKey.set(job.schedulerRequestKey, []);
+    jobsByProviderRequestKey.get(job.schedulerRequestKey).push(job);
+  }
   const sameInput = priorCheckpoint.inputIdentitySha256 === identitySha256;
   const readRows = (rows, status, verifyAdapterIdentity = false) => {
     const values = Object.entries(rows || {});
@@ -376,11 +407,32 @@ function readCheckpoint(priorCheckpoint, identitySha256, jobs) {
       if (!row || row.status !== status) throw new Error("pool-first S12 checkpoint contains a malformed request");
       const current = currentJobs.get(requestId);
       const legacyCompatible = current && !row.adapterFingerprint && !LEGACY_ADAPTER_CHANGED_PROVIDERS.has(current.providerId);
-      return Boolean(current && (!verifyAdapterIdentity || row.adapterFingerprint === current.adapterFingerprint || legacyCompatible));
+      const requestKeyCompatible = current && (!row.providerRequestKey || row.providerRequestKey === current.providerRequestKey);
+      const schedulerKeyCompatible = current && (!row.schedulerRequestKey || row.schedulerRequestKey === current.schedulerRequestKey);
+      return Boolean(current && requestKeyCompatible && schedulerKeyCompatible && (!verifyAdapterIdentity || row.adapterFingerprint === current.adapterFingerprint || legacyCompatible));
     });
     return new Map(compatible.map(([requestId, row]) => [requestId, row.adapterFingerprint ? row : {...row, adapterFingerprint: currentJobs.get(requestId).adapterFingerprint}]));
   };
   const completed = readRows(priorCheckpoint.completedJobs, "complete", true);
+  const completedRequests = new Map();
+  const requestRows = priorCheckpoint.completedRequests ?? {};
+  if (!requestRows || typeof requestRows !== "object" || Array.isArray(requestRows)) throw new Error("pool-first S12 checkpoint provider request map is malformed");
+  for (const [providerRequestKey, row] of Object.entries(requestRows)) {
+    const requestJobs = jobsByProviderRequestKey.get(providerRequestKey);
+    const representative = requestJobs?.[0];
+    if (!representative || row?.adapterFingerprint !== representative.adapterFingerprint ||
+        row?.providerRequestKey !== representative.providerRequestKey || (row.schedulerRequestKey && row.schedulerRequestKey !== representative.schedulerRequestKey)) continue;
+    if (!row || row.status !== "complete" || !row.result || !Array.isArray(row.result.candidates) || row.result.candidates.length > MAX_ITEMS_PER_REQUEST ||
+        Number(row.result.candidateCount) !== row.result.candidates.length || !Number.isFinite(Number(row.result.totalAvailable)) ||
+        !SHA256.test(String(row.resultSha256 || "")) || hashCanonical(row.result) !== row.resultSha256) {
+      throw new Error(`pool-first S12 checkpoint provider request ${providerRequestKey} is malformed`);
+    }
+    for (const candidate of row.result.candidates) {
+      safeCandidate(candidate, representative);
+      if (!SHA256.test(String(candidate.contentSha256 || ""))) throw new Error(`pool-first S12 checkpoint provider request ${providerRequestKey} has an unbound candidate`);
+    }
+    completedRequests.set(providerRequestKey, row);
+  }
   const deferred = readRows(priorCheckpoint.deferredJobs, "deferred", true);
   const failed = readRows(priorCheckpoint.failedJobs, "failed", true);
   for (const [requestId, row] of failed) {
@@ -428,7 +480,7 @@ function readCheckpoint(priorCheckpoint, identitySha256, jobs) {
   const providerCircuitBreakers = new Map(Object.entries(priorCheckpoint.providerCircuitBreakers || {}).filter(([providerId, row]) =>
     jobs.some(job => job.providerId === providerId && job.adapterFingerprint === row?.adapterFingerprint)));
   return {
-    completed, deferred, failed, sealedSlices, deliveredSlices, stoppedAllocations,
+    completed, completedRequests, deferred, failed, sealedSlices, deliveredSlices, stoppedAllocations,
     earlyStopped,
     providerCircuitBreakers,
   };
@@ -439,7 +491,7 @@ function ensureHash(value, label) {
   return value;
 }
 
-async function runSearchJob(job, {search, hashCandidateContent, priorHashes, hashPromises, now}) {
+async function runSearchRequest(job, {search, hashCandidateContent, priorHashes, hashPromises, now}) {
   const response = await search(job);
   if (!response || !Array.isArray(response.candidates) || !Number.isFinite(Number(response.totalAvailable ?? response.candidates.length))) {
     throw Object.assign(new Error("provider returned an invalid normalized result envelope"), {code: "INVALID_PROVIDER_RESPONSE"});
@@ -467,9 +519,21 @@ async function runSearchJob(job, {search, hashCandidateContent, priorHashes, has
       contentSha256 = hashResult.contentSha256;
       if (hashResult.youtubeExcerptEvidence) candidate.youtubeExcerptEvidence = hashResult.youtubeExcerptEvidence;
     }
-    candidates.push({...candidate, contentSha256});
+    const {query: _query, queryPass: _queryPass, queryRole: _queryRole, ...sharedCandidate} = candidate;
+    candidates.push({...sharedCandidate, contentSha256});
   }
   candidates.sort((a, b) => cmp(a.id, b.id));
+  return {
+    candidateCount: candidates.length,
+    candidates,
+    totalAvailable: Number(response.totalAvailable ?? candidates.length),
+    responseShape: String(response.responseShape || "normalized"),
+    next: response.next || null,
+    completedAt: new Date(now()).toISOString(),
+  };
+}
+
+function projectProviderRequestResult(job, result) {
   return {
     status: "complete",
     requestId: job.requestId,
@@ -481,18 +545,35 @@ async function runSearchJob(job, {search, hashCandidateContent, priorHashes, has
     queryRole: job.queryRole,
     query: job.query,
     adapterFingerprint: job.adapterFingerprint,
+    providerRequestKey: job.providerRequestKey,
+    schedulerRequestKey: job.schedulerRequestKey,
     originAllocationIds: [...job.originAllocationIds],
-    totalAvailable: Number(response.totalAvailable ?? candidates.length),
-    responseShape: String(response.responseShape || "normalized"),
-    next: response.next || null,
+    totalAvailable: result.totalAvailable,
+    responseShape: result.responseShape,
+    next: result.next,
+    candidateCount: result.candidateCount,
+    candidates: result.candidates.map(candidate => ({...candidate, query: job.query, queryPass: Number(job.passId), queryRole: job.queryRole})),
+    completedAt: result.completedAt,
+  };
+}
+
+function sharedResultFromCompletedJob(row) {
+  const candidates = row.candidates.map(candidate => {
+    const {query: _query, queryPass: _queryPass, queryRole: _queryRole, ...sharedCandidate} = candidate;
+    return sharedCandidate;
+  });
+  return {
     candidateCount: candidates.length,
     candidates,
-    completedAt: new Date(now()).toISOString(),
+    totalAvailable: row.totalAvailable,
+    responseShape: row.responseShape,
+    next: row.next,
+    completedAt: row.completedAt,
   };
 }
 
 function requestIdentity(jobs) {
-  return hashCanonical(jobs.map(({requestId, queryHash}) => ({requestId, queryHash})));
+  return hashCanonical(jobs.map(({requestId, queryHash, providerRequestKey}) => ({requestId, queryHash, providerRequestKey})));
 }
 
 function collectProviderPassMatrix(jobs, completed) {
@@ -776,7 +857,7 @@ function capPoolCandidates({entityMedia, allCandidates}, plan, isApiSlot, maxCan
   return {entityMedia: capped, allCandidates: allCandidates.filter(candidate => keep.has(candidate.id))};
 }
 
-function assembleBatch({plan, jobs, completed, producerAgent, producerRunId, planPath, planContentSha256, isApiSlot, maxCandidatesPerSlot = poolSlotCandidateCap()}) {
+function assembleBatch({plan, jobs, completed, producerAgent, producerRunId, planPath, planContentSha256, isApiSlot, maxCandidatesPerSlot = poolSlotCandidateCap(), generatedAt = new Date().toISOString()}) {
   const trace = process.env.W190_SHADOW_TRACE === "1";
   const traceAt = trace ? Date.now() : 0;
   const traceStep = name => { if (trace) process.stdout.write(`[w190-shadow] S12 assemble ${name} elapsedMs=${Date.now() - traceAt}\n`); };
@@ -920,7 +1001,7 @@ function assembleBatch({plan, jobs, completed, producerAgent, producerRunId, pla
     poolBatchComplete: true,
     poolSlices: slices,
     overflowGaps,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     items,
     providerFailures: [],
   };
@@ -953,13 +1034,21 @@ export async function harvestPoolFirst({
   sliceReviewWaitMs = 600_000,
   providerZeroHitCircuitAfter = 6,
   adapterFingerprintFor = adapterIdentity,
+  schedulerRequestKeyFor = job => job.providerRequestKey,
   onSchedulerEvent = null,
 }) {
   const {slotByAllocation} = validatePoolPlan(plan);
   if (typeof search !== "function") throw new TypeError("pool-first S12 requires a provider search adapter");
   if (typeof hashCandidateContent !== "function") throw new TypeError("pool-first S12 requires a candidate byte-hash adapter");
   const isApi = typeof isApiSlot === "function" ? isApiSlot : () => true;
+  if (typeof schedulerRequestKeyFor !== "function") throw new TypeError("pool-first S12 requires a scheduler request-group key resolver");
   const jobs = buildPoolSearchJobs({plan, providersFor, queryJobsForSlot, isApiSlot: isApi, maxResults, adapterFingerprintFor});
+  for (const job of jobs) job.schedulerRequestKey = requireHash(schedulerRequestKeyFor(job), "scheduler request-group key");
+  const jobsByProviderRequestKey = new Map();
+  for (const job of jobs) {
+    if (!jobsByProviderRequestKey.has(job.schedulerRequestKey)) jobsByProviderRequestKey.set(job.schedulerRequestKey, []);
+    jobsByProviderRequestKey.get(job.schedulerRequestKey).push(job);
+  }
   const defaultMsPerPlannedJob = Math.max(1, Number(timeBudget.defaultMsPerPlannedJob) || 30_000);
   const wallRunStartedAt = Date.now();
   const runDeadlineMs = Math.min(2_147_483_647, Math.max(1, Number(timeBudget.runDeadlineMs) || defaultMsPerPlannedJob * Math.max(1, jobs.length)));
@@ -987,6 +1076,7 @@ export async function harvestPoolFirst({
   const reviewWaitMs = Math.max(1, Math.min(2_147_483_647, Number.isInteger(sliceReviewWaitMs) ? sliceReviewWaitMs : 600_000));
   const prior = readCheckpoint(priorCheckpoint, inputIdentitySha256, jobs);
   const completed = prior.completed;
+  const completedRequests = prior.completedRequests;
   const deferred = prior.deferred;
   const failed = prior.failed;
   const deferAttempts = new Map([...deferred].map(([requestId, row]) => [requestId, Math.max(0, Number(row.defer?.attempt) || 0)]));
@@ -1006,8 +1096,13 @@ export async function harvestPoolFirst({
     if (priorHash && priorHash !== candidate.contentSha256) throw new Error(`pool-first checkpoint has conflicting hashes for candidate ${candidate.id}`);
     priorHashes.set(candidate.id, candidate.contentSha256);
   }
+  for (const row of completedRequests.values()) for (const candidate of row.result.candidates || []) {
+    const priorHash = priorHashes.get(candidate.id);
+    if (priorHash && priorHash !== candidate.contentSha256) throw new Error(`pool-first checkpoint has conflicting hashes for candidate ${candidate.id}`);
+    priorHashes.set(candidate.id, candidate.contentSha256);
+  }
 
-  const checkpointState = () => ({sealedSlices, deliveredSlices, stoppedAllocations, earlyStoppedJobs: earlyStopped, providerCircuitBreakers});
+  const checkpointState = () => ({completedRequests, sealedSlices, deliveredSlices, stoppedAllocations, earlyStoppedJobs: earlyStopped, providerCircuitBreakers});
   const persist = () => {
     if (writeCheckpointLazy !== null) {
       if (typeof writeCheckpointLazy !== "function") throw new TypeError("pool checkpoint lazy writer must be a function");
@@ -1017,12 +1112,37 @@ export async function harvestPoolFirst({
     if (writeCheckpoint === NOOP_CHECKPOINT) return;
     writeCheckpoint(checkpointPayload(base, completed, deferred, failed, new Date(now()).toISOString(), checkpointState()));
   };
+  for (const [schedulerRequestKey, requestJobs] of jobsByProviderRequestKey) {
+    let result = completedRequests.get(schedulerRequestKey)?.result || null;
+    if (!result) {
+      const completedJob = requestJobs.map(job => completed.get(job.requestId)).find(Boolean);
+      if (completedJob) {
+        result = sharedResultFromCompletedJob(completedJob);
+        completedRequests.set(schedulerRequestKey, {
+          status: "complete",
+          adapterFingerprint: requestJobs[0].adapterFingerprint,
+          providerRequestKey: requestJobs[0].providerRequestKey,
+          schedulerRequestKey,
+          result,
+          resultSha256: hashCanonical(result),
+        });
+      }
+    }
+    if (!result) continue;
+    for (const job of requestJobs) {
+      if (completed.has(job.requestId) || earlyStopped.has(job.requestId) || failed.get(job.requestId)?.failure?.proof) continue;
+      deferred.delete(job.requestId);
+      failed.delete(job.requestId);
+      completed.set(job.requestId, projectProviderRequestResult(job, result));
+    }
+  }
   const pendingByProvider = new Map();
   const pendingByAllocationMedia = new Map();
   const pendingState = new Map();
   const jobsBySlice = new Map();
   const jobsByTierGroup = new Map();
   const jobsByRequestId = new Map(jobs.map(job => [job.requestId, job]));
+  const activeProviderRequestKeys = new Set();
   const tiersBySlice = new Map();
   const sliceByTier = new Map();
   const allocationIdsByTierGroup = new Map();
@@ -1112,6 +1232,10 @@ export async function harvestPoolFirst({
   };
   const addPending = job => {
     if (pendingState.get(job.requestId) === "waiting-tier") removeWaitingTier(job);
+    if (activeProviderRequestKeys.has(job.schedulerRequestKey)) {
+      pendingState.set(job.requestId, "shared-active");
+      return;
+    }
     if (!pendingByProvider.has(job.providerId)) pendingByProvider.set(job.providerId, []);
     pendingByProvider.get(job.providerId).push(job);
     pendingState.set(job.requestId, "pending");
@@ -1188,6 +1312,21 @@ export async function harvestPoolFirst({
     const groupRemaining = [...(remainingByTierGroup.get(tierGroup)?.values() || [])].reduce((sum, count) => sum + count, 0);
     if (groupRemaining === 0 && unfinishedTierGroups.delete(tierGroup)) unfinishedGroupCount -= 1;
     return true;
+  };
+  const claimProviderRequest = job => {
+    const schedulerRequestKey = job.schedulerRequestKey;
+    if (activeProviderRequestKeys.has(schedulerRequestKey)) throw new Error(`pool-first S12 provider request ${schedulerRequestKey} was dispatched twice`);
+    activeProviderRequestKeys.add(schedulerRequestKey);
+    for (const dependent of jobsByProviderRequestKey.get(schedulerRequestKey) || [job]) {
+      if (dependent === job || isTerminalState(pendingState.get(dependent.requestId))) continue;
+      const state = pendingState.get(dependent.requestId);
+      if (state === "pending" || state === "waiting-tier") removeFromPending(dependent, "shared-active");
+      else if (state === "deferred") {
+        if (deferred.delete(dependent.requestId)) removeDeferredIndex(dependent);
+        removeAllocationIndex(dependent);
+        pendingState.set(dependent.requestId, "shared-active");
+      }
+    }
   };
   const advanceSliceTier = sliceKey => {
     const sliceJobs = jobsBySlice.get(sliceKey) || [];
@@ -1546,44 +1685,61 @@ export async function harvestPoolFirst({
         dispatched += 1;
         active += 1;
         activeByProvider.set(job.providerId, (activeByProvider.get(job.providerId) || 0) + 1);
-        Promise.resolve().then(() => runSearchJob(job, {search, hashCandidateContent, priorHashes, hashPromises, now})).then(row => {
+        claimProviderRequest(job);
+        Promise.resolve().then(() => runSearchRequest(job, {search, hashCandidateContent, priorHashes, hashPromises, now})).then(result => {
           if (settled) return;
           const circuit = providerCircuitBreakers.get(job.providerId) || {consecutiveZeroHitJobs: 0, deprioritized: false, threshold: circuitThreshold};
-          circuit.consecutiveZeroHitJobs = row.candidateCount > 0 ? 0 : Number(circuit.consecutiveZeroHitJobs || 0) + 1;
+          circuit.consecutiveZeroHitJobs = result.candidateCount > 0 ? 0 : Number(circuit.consecutiveZeroHitJobs || 0) + 1;
           circuit.threshold = circuitThreshold;
           circuit.adapterFingerprint = job.adapterFingerprint;
           circuit.deprioritized = circuit.consecutiveZeroHitJobs >= circuitThreshold;
           if (circuit.deprioritized && !circuit.deprioritizedAt) circuit.deprioritizedAt = new Date(now()).toISOString();
           if (circuit.deprioritized) circuit.reason = "consecutive-zero-hit-jobs";
           providerCircuitBreakers.set(job.providerId, circuit);
-          completed.set(job.requestId, row);
-          markJobTerminal(job, "complete");
+          completedRequests.set(job.schedulerRequestKey, {
+            status: "complete",
+            adapterFingerprint: job.adapterFingerprint,
+            providerRequestKey: job.providerRequestKey,
+            schedulerRequestKey: job.schedulerRequestKey,
+            result,
+            resultSha256: hashCanonical(result),
+          });
+          for (const dependent of jobsByProviderRequestKey.get(job.schedulerRequestKey) || [job]) {
+            if (isTerminalState(pendingState.get(dependent.requestId))) continue;
+            completed.set(dependent.requestId, projectProviderRequestResult(dependent, result));
+            markJobTerminal(dependent, "complete");
+          }
           persist();
         }).catch(error => {
           if (settled) return;
-          const defer = deferFor(error, job, now);
-          const attempt = (deferAttempts.get(job.requestId) || 0) + 1;
-          if (defer && attempt < maxDeferAttempts) {
-            deferAttempts.set(job.requestId, attempt);
-            const deferredRow = {...defer, attempt};
-            deferred.set(job.requestId, {status: "deferred", adapterFingerprint: job.adapterFingerprint, defer: deferredRow});
-            pendingState.set(job.requestId, "deferred");
-            addDeferredIndex(job);
-            addAllocationIndex(job);
-            pushDeferredWake({requestId: job.requestId, at: Date.parse(deferredRow.eligibleAt)});
-            persist();
-            scheduleDeferredWake();
-          } else {
-            deferred.delete(job.requestId);
-            const body = {schemaVersion: "pool-provider-exhausted.v1", requestId: job.requestId, providerId: job.providerId,
-              code: String(error?.code || (defer ? `PROVIDER_${defer.deferClass.toUpperCase()}_RETRY_BUDGET_EXHAUSTED` : "POOL_HARVEST_FAILED")),
-              deferClass: defer?.deferClass || null, retryEligibility: defer?.eligibleAt || null, attempts: defer ? attempt : 1, exhaustedAt: new Date(now()).toISOString()};
-            const proof = {...body, proofSha256: hashCanonical(body)};
-            failed.set(job.requestId, {status: "failed", adapterFingerprint: job.adapterFingerprint, failure: {kind: "provider-or-content-error", providerId: job.providerId, requestId: job.requestId, code: body.code, proof}});
-            markJobTerminal(job, "provider-exhausted");
-            persist();
+          let hasDeferred = false;
+          for (const dependent of jobsByProviderRequestKey.get(job.schedulerRequestKey) || [job]) {
+            if (isTerminalState(pendingState.get(dependent.requestId))) continue;
+            const defer = deferFor(error, dependent, now);
+            const attempt = (deferAttempts.get(dependent.requestId) || 0) + 1;
+            if (defer && attempt < maxDeferAttempts) {
+              deferAttempts.set(dependent.requestId, attempt);
+              const deferredRow = {...defer, attempt};
+              deferred.set(dependent.requestId, {status: "deferred", adapterFingerprint: dependent.adapterFingerprint, defer: deferredRow});
+              pendingState.set(dependent.requestId, "deferred");
+              addDeferredIndex(dependent);
+              addAllocationIndex(dependent);
+              pushDeferredWake({requestId: dependent.requestId, at: Date.parse(deferredRow.eligibleAt)});
+              hasDeferred = true;
+            } else {
+              deferred.delete(dependent.requestId);
+              const body = {schemaVersion: "pool-provider-exhausted.v1", requestId: dependent.requestId, providerId: dependent.providerId,
+                code: String(error?.code || (defer ? `PROVIDER_${defer.deferClass.toUpperCase()}_RETRY_BUDGET_EXHAUSTED` : "POOL_HARVEST_FAILED")),
+                deferClass: defer?.deferClass || null, retryEligibility: defer?.eligibleAt || null, attempts: defer ? attempt : 1, exhaustedAt: new Date(now()).toISOString()};
+              const proof = {...body, proofSha256: hashCanonical(body)};
+              failed.set(dependent.requestId, {status: "failed", adapterFingerprint: dependent.adapterFingerprint, failure: {kind: "provider-or-content-error", providerId: dependent.providerId, requestId: dependent.requestId, code: body.code, proof}});
+              markJobTerminal(dependent, "provider-exhausted");
+            }
           }
+          persist();
+          if (hasDeferred) scheduleDeferredWake();
         }).finally(() => {
+          activeProviderRequestKeys.delete(job.schedulerRequestKey);
           active = Math.max(0, active - 1);
           activeByProvider.set(job.providerId, Math.max(0, (activeByProvider.get(job.providerId) || 1) - 1));
           if (!settled) wakeScheduler();
@@ -1635,7 +1791,7 @@ export async function harvestPoolFirst({
   if (!providerPassMatrix.length || providerPassMatrix.some(row => row.status !== "complete" || row.requests.some(request => !terminalResults.has(request.requestId) || !["complete", "early-stopped", "provider-exhausted"].includes(request.status)))) {
     throw new Error("pool-first S12 provider/pass matrix is incomplete; refusing batch publication");
   }
-  const batch = assembleBatch({plan, jobs, completed: terminalResults, producerAgent, producerRunId, planPath, planContentSha256, isApiSlot: isApi});
+  const batch = assembleBatch({plan, jobs, completed: terminalResults, producerAgent, producerRunId, planPath, planContentSha256, isApiSlot: isApi, generatedAt: new Date(now()).toISOString()});
   // The source plan's active allocations must remain discoverable even when their provider class
   // returned no candidates; the typed true-empty overflow rows record that exact case.
   for (const item of plan.items) if (isApi(item) && !Object.hasOwn(batch.items, item.name)) throw new Error(`pool-first S12 omitted API slot ${item.name}`);
@@ -1672,4 +1828,4 @@ export function poolBatchMatchesPlan(batch, plan) {
   }
 }
 
-export const poolAdapterInternals = Object.freeze({sha, safeCandidate, requestIdentity});
+export const poolAdapterInternals = Object.freeze({sha, safeCandidate, requestIdentity, providerRequestIdentity});

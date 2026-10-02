@@ -67,6 +67,12 @@ export function readPoolStreamingPolicy(root = process.cwd()) {
   return {enabled: value.s12ToS15StreamingEnabled, fallback: "batch", reason: null};
 }
 
+export function poolSliceReviewCallback(policy, callback) {
+  if (policy?.enabled !== true) return null;
+  if (typeof callback !== "function") throw new TypeError("enabled pool streaming requires a slice review callback");
+  return callback;
+}
+
 export function poolSliceStreamDirectory(root, episode, inputIdentitySha256) {
   const normalizedEpisode = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(normalizedEpisode) || !SHA256.test(String(inputIdentitySha256 || "")))

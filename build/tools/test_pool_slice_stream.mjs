@@ -8,7 +8,7 @@ import {createCoalescedCheckpointWriter, readPoolSourcingPolicy} from "./lib/coa
 import {candidateBatchPoolBinding, computeBatchHash} from "./lib/batch_hash.mjs";
 import {FLOW_IDS, hashCanonical} from "./lib/media_flow_identity.mjs";
 import {assignGlobally, semanticPassGraph} from "./lib/selection_graph.mjs";
-import {consumePoolSlice, createPoolSliceConsumerQueue, mergePoolSliceS14Annotations, poolStreamReviewDirectory, readPoolStreamingPolicy} from "./lib/pool_slice_stream.mjs";
+import {consumePoolSlice, createPoolSliceConsumerQueue, mergePoolSliceS14Annotations, poolSliceReviewCallback, poolStreamReviewDirectory, readPoolStreamingPolicy} from "./lib/pool_slice_stream.mjs";
 import {writeJson} from "./lib/files.mjs";
 import {redactPersistedSecrets} from "./lib/secret_redaction.mjs";
 import {preparePoolSliceReview, validatePoolSliceReviewOutput} from "./pool_slice_review.mjs";
@@ -350,7 +350,11 @@ test("default stream switch is on and an empty slice writes a typed review summa
   const policyRoot = path.join(fixtureRoot, "policy-root");
   assert.equal(readPoolStreamingPolicy(policyRoot).enabled, true, "streaming defaults on when no runtime override is present");
   writeJson(path.join(policyRoot, "build", "runtime", "pool_streaming.json"), {schemaVersion: 1, s12ToS15StreamingEnabled: false});
-  assert.equal(readPoolStreamingPolicy(policyRoot).enabled, false, "the runtime switch can disable streaming and retain batch fallback");
+  const policy = readPoolStreamingPolicy(policyRoot);
+  assert.equal(policy.enabled, false, "the runtime switch can disable streaming and retain batch fallback");
+  assert.equal(poolSliceReviewCallback(policy, async () => {}), null, "disabled streaming must not register a slice review gate");
+  const activeCallback = async () => {};
+  assert.equal(poolSliceReviewCallback({enabled: true}, activeCallback), activeCallback, "enabled streaming retains its slice review callback");
   const reviewDirectory = path.join(fixtureRoot, "empty-slice", "review");
   const sheet = {schemaVersion: 2, episode: FIXTURE_EPISODE, items: {}};
   sheet.batchHash = computeBatchHash(sheet);
@@ -359,6 +363,39 @@ test("default stream switch is on and an empty slice writes a typed review summa
   const review = preparePoolSliceReview({root: fixtureRoot, episode: FIXTURE_EPISODE, reviewDirectory});
   assert.equal(validatePoolSliceReviewOutput(review), true);
   assert.equal(JSON.parse(fs.readFileSync(review.selectionsFile, "utf8")).status, "no-reviewable-candidates");
+});
+
+test("disabled streaming widens S12 tiers within the scheduler budget", async () => {
+  const fetchSource = fs.readFileSync(new URL("./fetch_history_media.mjs", import.meta.url), "utf8");
+  assert.match(fetchSource, /onSliceSealed:\s*poolSliceReviewCallback\(streamPolicy,\s*publishSealedPoolSlice\)/,
+    "the S12 producer must only register slice publication when streaming is enabled");
+  const policyRoot = path.join(fixtureRoot, "disabled-review-budget");
+  writeJson(path.join(policyRoot, "build", "runtime", "pool_streaming.json"), {
+    schemaVersion: 1, s12ToS15StreamingEnabled: false, sliceReviewWaitMs: 1000,
+  });
+  const policy = readPoolStreamingPolicy(policyRoot);
+  let reviewerCalls = 0, higherTierStarts = 0;
+  const reviewer = () => { reviewerCalls += 1; return new Promise(() => {}); };
+  const providers = [{id: "pixabay", capabilities: ["image", "video", "map"]}, {id: "wikimedia", capabilities: ["image", "video", "map"]},
+    ...["disabled-stream-a", "disabled-stream-b", "disabled-stream-c"].map(id => ({id, capabilities: ["image"]}))];
+  const plan = makePlan(), started = performance.now();
+  const promise = harvestPoolFirst({...harvestArgs(plan, poolSliceReviewCallback(policy, reviewer)),
+    providersFor: () => providers,
+    sliceReviewWaitMs: 1000,
+    queryJobsForSlot: (_provider, _slot, pass) => [{query: pass.queries[0], queryPass: pass.pass, queryRole: pass.role, queryStage: pass.pass === 1 ? 1 : 3}],
+    search: async job => {
+      if (Number(job.plannerTier) > 1) higherTierStarts += 1;
+      return {candidates: [], totalAvailable: 0};
+    },
+  });
+  let budgetTimer;
+  const result = await Promise.race([promise, new Promise((_, reject) => {
+    budgetTimer = setTimeout(() => reject(new Error("disabled S12 streaming waited on slice review")), 500);
+  })]).finally(() => clearTimeout(budgetTimer));
+  assert.equal(result.status, "succeeded");
+  assert.equal(reviewerCalls, 0, "disabled streaming never starts its reviewer");
+  assert.ok(higherTierStarts > 0, "later planner tiers dispatch without review gating");
+  assert.ok(performance.now() - started < 500, "the idle window stays inside the scheduler budget");
 });
 
 test("tiered S12 seals 95 entities with exhausted failures and never widens passing tier-one reviews", async () => {
@@ -578,6 +615,7 @@ test("pool jobs apply content-class routing and only changed adapters lose compl
   const legacyFirst = await harvestPoolFirst({...harvestArgs(legacyPlan), plan:legacyPlan, providersFor: () => legacyProviders, search: legacySearch});
   const legacyCheckpoint = structuredClone(legacyFirst.checkpoint);
   for (const row of Object.values(legacyCheckpoint.completedJobs)) delete row.adapterFingerprint;
+  legacyCheckpoint.completedRequests = {};
   delete legacyCheckpoint.checkpointSha256;
   legacyCheckpoint.checkpointSha256 = hashCanonical(legacyCheckpoint);
   legacyCalls.wikimedia = 0; legacyCalls.nara = 0;
@@ -605,6 +643,14 @@ function resumableCheckpoint(checkpoint, completedJobs, deferredJobs = {}) {
   const copy = structuredClone(checkpoint);
   copy.completedJobs = completedJobs;
   copy.deferredJobs = deferredJobs;
+  const currentRequestJobs = new Map();
+  for (const [requestId, row] of Object.entries(checkpoint.completedJobs || {})) {
+    const requestKey = row.schedulerRequestKey || row.providerRequestKey || requestId;
+    if (!currentRequestJobs.has(requestKey)) currentRequestJobs.set(requestKey, []);
+    currentRequestJobs.get(requestKey).push(requestId);
+  }
+  copy.completedRequests = Object.fromEntries(Object.entries(checkpoint.completedRequests || {}).filter(([requestKey]) =>
+    (currentRequestJobs.get(requestKey) || []).every(requestId => Object.hasOwn(completedJobs, requestId))));
   copy.failedJobs = {};
   copy.sealedSlices = {};
   copy.deliveredSlices = {};

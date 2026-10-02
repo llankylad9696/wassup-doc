@@ -32,7 +32,7 @@
       },
       "timeBudget": {
         "defaultMsPerPlannedJob": 30000,
-        "runDeadlineMs": 3600000,
+        "runDeadlineMs": 9000000,
         "maxDeferAttempts": 5,
         "perProviderMs": {}
       }
