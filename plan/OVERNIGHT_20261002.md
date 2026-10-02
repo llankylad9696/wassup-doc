@@ -1,0 +1,19 @@
+# Overnight 2026-10-02 -> 03 (user away; Agent.Space at 57% at 21:50)
+
+Goal: build the approved W270 engine (P00-P13) unattended, toward the Hoover restart by Mon 2026-10-05 night.
+
+Loop:
+1. W307 (single Astra session) writes plan/orders/W270/SCHEMATICS/{INDEX,WAVES,WNNN}.astra.md. Copy into main and commit.
+2. For each order in WAVES.md: copy its schematic to plan/orders/WNNN/WNNN-DESIGN.astra.md (replacing the older spec),
+   reset the old draft worktree only if the schematic says redo, then run Luna via plan/tools/luna_from_spec.sh.
+   Split routes between Codex B and Agent.Space, at most 6 lanes at once.
+3. When a lane finishes, run its schematic acceptance tests and the global guards outside the sandbox
+   (architecture, blueprint, rule registry, production routes), and check its review checklist.
+   If everything passes, commit in the worktree and cherry-pick to main.
+   If it fails, write a Luna fix order with the failing output. Use Astra only if the schematic is wrong (one ask_astra call, medium effort).
+4. Merge in WAVES order; start each wave when its dependencies are merged.
+Budgets:
+- Opus: check get_usage at each wave and stay lean.
+- Agent.Space: no parallel Astra sessions; at most one Astra call at a time.
+- Never touch the channel repo or EP001 tonight.
+Report: append progress to this file; give a morning summary.
