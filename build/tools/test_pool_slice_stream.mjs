@@ -697,3 +697,25 @@ test("published pool batch caps candidates per slot at the configured limit (ove
   const source = fs.readFileSync("build/tools/lib/media_pool_adapter.mjs", "utf8");
   assert.match(source, /maxCandidatesPerSlot = poolSlotCandidateCap\(\)/, "batch assembly applies the configured cap");
 });
+
+test("per-slot cap keeps pool slices and slot items on one candidate set (S13 'absent from the complete batch' regression)", async () => {
+  const plan = makePlan();
+  const base = harvestArgs(plan);
+  const result = await harvestPoolFirst({
+    ...base,
+    maxResults: 120,
+    search: async job => ({candidates: Array.from({length: 100}, (_, index) => ({
+      id: `${job.providerId}:${job.sourceSlot.allocationId}:${job.searchMediaType}:${index}`,
+      provider: job.providerId, providerId: `${job.sourceSlot.allocationId}:${job.searchMediaType}:${index}`,
+      title: "Harbor survey route", description: "A survey route along a harbor edge.", mediaType: job.mediaType,
+      previewUrl: `https://example.test/p/${job.sourceSlot.allocationId}-${index}.jpg`, downloadUrl: `https://example.test/m/${job.sourceSlot.allocationId}-${index}.jpg`,
+      recordUrl: `https://example.test/r/${job.sourceSlot.allocationId}-${index}`, creator: "Fixture archive", rawRights: "CC BY 4.0",
+      license: "cc-by", rightsStatus: "usable", attribution: "Fixture archive", relevanceScore: index / 100,
+    }))}),
+  });
+  assert.equal(result.status, "succeeded");
+  const cap = JSON.parse(fs.readFileSync("build/config/provider_capabilities.json", "utf8")).poolSearchTiering.maxCandidatesPerSlot;
+  const batchIds = new Set(Object.values(result.batch.items).flatMap(item => item.candidates.map(candidate => candidate.id)));
+  for (const item of Object.values(result.batch.items)) assert.ok(item.candidates.length <= cap, "each slot respects the configured cap");
+  for (const slice of result.batch.poolSlices || []) for (const ref of slice.items) assert.ok(batchIds.has(ref.candidateId), `slice ref ${ref.candidateId} exists in the batch`);
+});

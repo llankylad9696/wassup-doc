@@ -751,13 +751,37 @@ function poolSlotCandidateCap(root = process.cwd()) {
   } catch (error) { if (error?.code === "ENOENT") return 120; throw error; }
 }
 
+function capPoolCandidates({entityMedia, allCandidates}, plan, isApiSlot, maxCandidatesPerSlot) {
+  const byAllocation = new Map();
+  for (const candidate of allCandidates) for (const alias of candidate.allocationAliases || []) {
+    if (!byAllocation.has(alias.allocationId)) byAllocation.set(alias.allocationId, []);
+    byAllocation.get(alias.allocationId).push(candidate);
+  }
+  const keep = new Set();
+  for (const item of plan.items) {
+    if (!item?.allocationId || !isApiSlot(item)) continue;
+    const fallbackTypes = mediaTypeFallbackLadder(item.mediaType, item);
+    const eligible = (byAllocation.get(item.allocationId) || []).filter(candidate => candidate.mediaType === item.mediaType || fallbackTypes.includes(candidate.mediaType));
+    eligible.sort((a, b) => (Number(b.relevanceScore) || 0) - (Number(a.relevanceScore) || 0) || cmp(a.id, b.id));
+    for (const candidate of eligible.slice(0, maxCandidatesPerSlot)) keep.add(candidate.id);
+  }
+  if (keep.size === allCandidates.length) return {entityMedia, allCandidates};
+  const capped = new Map();
+  for (const [key, group] of entityMedia) capped.set(key, {...group, candidateIds: new Set([...group.candidateIds].filter(id => keep.has(id)))});
+  return {entityMedia: capped, allCandidates: allCandidates.filter(candidate => keep.has(candidate.id))};
+}
+
 function assembleBatch({plan, jobs, completed, producerAgent, producerRunId, planPath, planContentSha256, isApiSlot, maxCandidatesPerSlot = poolSlotCandidateCap()}) {
   const trace = process.env.W190_SHADOW_TRACE === "1";
   const traceAt = trace ? Date.now() : 0;
   const traceStep = name => { if (trace) process.stdout.write(`[w190-shadow] S12 assemble ${name} elapsedMs=${Date.now() - traceAt}\n`); };
   traceStep(`begin jobs=${jobs.length} completed=${completed.size}`);
   const {slotByAllocation} = validatePoolPlan(plan);
-  const {entityMedia, allCandidates} = mergeCandidateRecords(jobs, completed, plan, slotByAllocation);
+  const merged = mergeCandidateRecords(jobs, completed, plan, slotByAllocation);
+  // Cap once, before slices exist: keep the union of every slot's best candidates so pool slices,
+  // rights rows and slot items all reference the same candidate set (S13 rejects slice refs that
+  // are absent from the batch).
+  const {entityMedia, allCandidates} = capPoolCandidates(merged, plan, isApiSlot, maxCandidatesPerSlot);
   traceStep(`merged candidates=${allCandidates.length}`);
   const rightsRows = allCandidates.map(candidate => ({
     candidateId: candidate.id,
