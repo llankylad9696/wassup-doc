@@ -404,3 +404,63 @@ only when all lane commands and both director integration suites pass. Write `no
 - Changes to `build/config/llm_routing.json`, `build/config/provider_contracts.json`, `build/config/worker_orchestration.json`, or any production execution map.
 - Adding a production route for Astra, Sol, or any provider other than the already approved production model policy.
 - Running child-process integration suites inside the Luna lane.
+
+
+## Amendment 1
+
+- **Decision: do not add `propertyNames` support to `schema_check.mjs`.** The existing validator already supports and enforces `patternProperties` and `additionalProperties: false` in `build/tools/lib/schema_check.mjs`; changing the validator is unnecessary scope and would require new validator tests.
+
+- **Decision: replace every unsupported `propertyNames` keyword with `patternProperties` in the three new schemas.** This preserves the intended key restrictions while remaining supported by the repository validator. `build/tools/test_schema_check.mjs` must remain unchanged and must pass while walking every schema in `build/schemas/`.
+
+- **`build/schemas/RunConfigV1.schema.json`:** define `providerContractHashes` exactly as:
+  ```json
+  {
+    "type": "object",
+    "patternProperties": {
+      "^[a-z0-9][a-z0-9._-]*$": {
+        "type": "string",
+        "pattern": "^sha256:[0-9a-f]{64}$"
+      }
+    },
+    "additionalProperties": false
+  }
+  ```
+  Define `inputHashes` exactly as:
+  ```json
+  {
+    "type": "object",
+    "patternProperties": {
+      "^[A-Za-z0-9][A-Za-z0-9._/-]*$": {
+        "type": "string",
+        "pattern": "^sha256:[0-9a-f]{64}$"
+      }
+    },
+    "additionalProperties": false
+  }
+  ```
+  Do not include `propertyNames`.
+
+- **`build/schemas/CommonErrorV1.schema.json`:** define `inputHashes` exactly as:
+  ```json
+  {
+    "type": "object",
+    "patternProperties": {
+      "^[A-Za-z0-9][A-Za-z0-9._/-]*$": {
+        "type": "string",
+        "pattern": "^sha256:[0-9a-f]{64}$"
+      }
+    },
+    "additionalProperties": false
+  }
+  ```
+  Do not include `propertyNames`.
+
+- **Decision: `build/schemas/ArtifactManifestV1.schema.json` requires no keyword substitution.** It contains no `propertyNames`; implement its fields exactly as specified, including `additionalProperties: false`.
+
+- **Decision: do not modify `build/tools/lib/schema_check.mjs` or `build/tools/test_schema_check.mjs`.** The amendment is resolved entirely in the new schema files using already-supported keywords. Luna must run:
+  ```sh
+  node build/tools/test_schema_check.mjs
+  ```
+  and treat any failure as a blocking implementation failure.
+
+- **Decision: preserve all other W273 requirements unchanged.** The three schemas remain Draft 2020-12 schemas with their specified `$id`, required fields, patterns, enums, and strict unknown-property rejection.
