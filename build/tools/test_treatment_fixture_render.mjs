@@ -11,14 +11,16 @@ assert.throws(() => renderHyperFramesGpu({ root: process.cwd(), projectDir: PROT
 assert.throws(() => renderHyperFramesGpu({ root: process.cwd(), projectDir: PROTO_ROOT, outputFile: path.join(process.cwd(), "build", "outside.mp4"), fixtureTempRoot: PROTO_ROOT }), /must remain under the repository root or the explicitly bounded os\.tmpdir fixture root/);
 const pixelOnly = process.argv.includes("--pixel-only");
 const fast = process.argv.includes("--fast");
+const hoover = process.argv.includes("--hoover");
+assert.equal(hoover && pixelOnly, false, "Hoover integration requires GPU rendering and independent review");
 const cachedSummary = fs.existsSync(summaryFile) ? JSON.parse(fs.readFileSync(summaryFile, "utf8")) : null;
 const expectedRenderFps = pixelOnly ? Math.min(PROJECT_FPS, 5) : PROJECT_FPS;
 const summary = (process.argv.includes("--existing") || pixelOnly) && cachedSummary?.schemaVersion === 5 && (!pixelOnly || (
   cachedSummary.pixelOnly === true && cachedSummary.status === "pixel-passed-review-pending" &&
   cachedSummary.renderFps === expectedRenderFps && (!fast || (cachedSummary.fast === true && cachedSummary.beatCount >= 18))
-))
+)) && (!hoover || cachedSummary.hooverFixtures === true)
   ? cachedSummary
-  : await buildAndRenderTreatmentFixture({ pixelOnly, fast });
+  : await buildAndRenderTreatmentFixture({ pixelOnly, fast, hoover });
 
 assert.equal(summary.schemaVersion, 5);
 assert.equal(summary.pixelChecksPassed, true, `fixture pixel/DOM failures: ${JSON.stringify(summary.failures)}`);
@@ -27,6 +29,7 @@ assert.deepEqual([...(summary.brandComponentFixture?.components || [])].sort(), 
 assert.equal(summary.status, pixelOnly ? "pixel-passed-review-pending" : "passed", `fixture failures: ${JSON.stringify(summary.failures)}`);
 assert.equal(summary.pixelOnly, pixelOnly);
 assert.equal(summary.fast, fast);
+assert.equal(summary.hooverFixtures, hoover);
 assert.equal(summary.renderFps, pixelOnly ? Math.min(summary.fps, 5) : summary.fps, "pixel-only verification uses bounded output frame rates");
 assert.equal(summary.renders.length, 2);
 assert.ok(summary.renders.every(row => row.elapsedSeconds > 0 && row.secondsPerBeat > 0));
@@ -54,6 +57,18 @@ assert.equal(route?.dom?.checks.routeLabelsClear, true, "map-route labels must c
 assert.equal(route?.dom?.checks.routeGeometryValid, true, "map-route must render a nonempty ordered route geometry at every sample");
 assert.equal(route?.dom?.checks.mapAttributionVisible, true, "map-route must show its source attribution at every sample");
 for (const id of ["map-locator", "map-route"]) assert.equal(summary.domEvidence.find(row => row.treatmentId === id)?.checks.mobileMapTextLegible, true, `${id} title/place/endpoint labels and attribution must pass mobile downscale legibility QA`);
+if (hoover) {
+  assert.ok(summary.renders.every(render => render.gpu === true), "Hoover fixture qualification requires both GPU renders");
+  for (const id of ["map-locator", "map-route"]) {
+    const row = summary.results.find(item => item.treatmentId === id && item.variant === "hoover");
+    assert.ok(row, `${id} Hoover coordinate fixture must be rendered`);
+    assert.equal(row.passed, true, `${id} Hoover pixel and DOM checks must pass: ${JSON.stringify(row.checks)}`);
+    const review = summary.s27.rows.find(item => item.treatmentId === id);
+    assert.ok(review, `${id} Hoover contact sheet must receive independent visual review`);
+    assert.equal(review.verdict, "PASS", `${id} Hoover visual review must pass: ${JSON.stringify(review)}`);
+    assert.equal(review.passed, true, `${id} Hoover visual review is required before qualification`);
+  }
+}
 for (const id of ["map-locator", "map-route"]) {
   const components = summary.domEvidence.find(row => row.treatmentId === id)?.samples.flatMap(sample => sample.brandComponents.map(component => component.id)) || [];
   assert(components.includes("title-card") && components.includes("source-card"), `${id} fixture must render versioned title and source brand components`);

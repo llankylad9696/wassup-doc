@@ -10,6 +10,8 @@ const FALLBACK = Object.freeze({
 const text = (value) => String(value ?? "").trim();
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+export const MAP_COORDINATE_CRS = "OGC:CRS84";
+const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
 export const escapeHtml = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 export const cssAttr = (value) => String(value ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"');
 export const slug = (value) => text(value).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "beat";
@@ -49,11 +51,11 @@ export function resolvedCanvas(look = {}, canvas = {}) {
 }
 
 export function validCoordinate(value, label, errors) {
-  if (!Array.isArray(value) || value.length !== 2 || value.some((part) => !finite(Number(part)))) {
+  if (!Array.isArray(value) || value.length !== 2 || value.some((part) => !finite(part))) {
     errors.push(`${label} must be [longitude,latitude]`);
     return false;
   }
-  const [longitude, latitude] = value.map(Number);
+  const [longitude, latitude] = value;
   if (longitude < -180 || longitude > 180 || latitude < -85.05112878 || latitude > 85.05112878) {
     errors.push(`${label} is outside Web Mercator bounds`);
     return false;
@@ -61,12 +63,69 @@ export function validCoordinate(value, label, errors) {
   return true;
 }
 
+export function validGeographicCoordinate(value, label, errors) {
+  if (!Array.isArray(value) || value.length !== 2 || value.some((part) => !finite(part))) {
+    errors.push(`${label} must be [longitude,latitude]`);
+    return false;
+  }
+  const [longitude, latitude] = value;
+  if (longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) {
+    errors.push(`${label} is outside CRS84 coordinate bounds`);
+    return false;
+  }
+  return true;
+}
+
+export function validateCoordinateCrs(value, errors, label = "coordinateCrs") {
+  if (value !== MAP_COORDINATE_CRS) errors.push(`${label} must be ${MAP_COORDINATE_CRS} (longitude,latitude)`);
+}
+
+export function validateSha256(value, label, errors) {
+  if (typeof value !== "string" || !SHA256_PATTERN.test(value)) errors.push(`${label} must be a SHA-256 hex digest`);
+}
+
+export function validateGeodataBinding(value, errors) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    errors.push("geodataBinding is required and must be an object");
+    return;
+  }
+  const file = text(value.bundleFile || value.file || value.manifestFile);
+  if (!file) errors.push("geodataBinding.bundleFile is required");
+  else if (/^(?:[a-z]+:|\/|\\)/i.test(file) || file.split(/[\\/]/).includes("..")) errors.push("geodataBinding.bundleFile must be a safe project-relative file");
+  validateSha256(value.sha256 || value.manifestSha256 || value.bundleSha256, "geodataBinding.sha256", errors);
+}
+
+export function validateZoomBounds(value, errors, label = "zoomBounds") {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    errors.push(`${label} must be an object with minZoom and maxZoom`);
+    return false;
+  }
+  const { minZoom, maxZoom } = value;
+  if (!finite(minZoom) || !finite(maxZoom) || minZoom < 0 || maxZoom > 16 || minZoom > maxZoom) {
+    errors.push(`${label} must be ordered numeric bounds within [0,16]`);
+    return false;
+  }
+  return true;
+}
+
+export function validateZoomInBounds(value, bounds, errors, label) {
+  if (!finite(value)) {
+    errors.push(`${label} must be a finite number`);
+    return;
+  }
+  if (value < bounds.minZoom || value > bounds.maxZoom) errors.push(`${label} must be within zoomBounds [${bounds.minZoom},${bounds.maxZoom}]`);
+}
+
+export function validateFallbackBehavior(value, errors) {
+  if (value !== "BLOCK") errors.push("fallbackBehavior must be BLOCK so unknown geographic data is not rendered");
+}
+
 export function validBounds(value, label, errors) {
-  if (!Array.isArray(value) || value.length !== 4 || value.some((part) => !finite(Number(part)))) {
+  if (!Array.isArray(value) || value.length !== 4 || value.some((part) => !finite(part))) {
     errors.push(`${label} must be [west,south,east,north]`);
     return false;
   }
-  const [west, south, east, north] = value.map(Number);
+  const [west, south, east, north] = value;
   if (west < -180 || west > 180 || east < -180 || east > 180 || south < -85.05112878 || north > 85.05112878 || south >= north) {
     errors.push(`${label} is outside Web Mercator bounds or unordered`);
     return false;
@@ -75,17 +134,30 @@ export function validBounds(value, label, errors) {
 }
 
 export function validateMapAssets(params, errors) {
-  for (const key of ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile"]) {
+  const assetHashes = {
+    pmtilesFile: "pmtilesSha256", styleFile: "styleSha256", spriteJsonFile: "spriteJsonSha256",
+    spritePngFile: "spritePngSha256", glyphFontFile: "glyphFontSha256",
+  };
+  for (const key of Object.keys(assetHashes)) {
     const value = text(params?.[key]);
     if (!value) errors.push(`${key} is required`);
     else if (/^(?:[a-z]+:|\/|\\)/i.test(value) || value.split(/[\\/]/).includes("..")) errors.push(`${key} must be a safe project-relative file`);
+    validateSha256(params?.[assetHashes[key]], assetHashes[key], errors);
   }
   if (params?.worldGeoJsonFile !== undefined) {
     const value = text(params.worldGeoJsonFile);
     if (!value) errors.push("worldGeoJsonFile must be a non-empty project-relative file");
     else if (/^(?:[a-z]+:|\/|\\)/i.test(value) || value.split(/[\\/]/).includes("..")) errors.push("worldGeoJsonFile must be a safe project-relative file");
+    validateSha256(params.worldGeoJsonSha256, "worldGeoJsonSha256", errors);
   }
   if (!text(params?.attribution)) errors.push("attribution is required");
+}
+
+export function validateMapDataContract(params, errors) {
+  validateCoordinateCrs(params?.coordinateCrs, errors);
+  validateGeodataBinding(params?.geodataBinding, errors);
+  validateFallbackBehavior(params?.fallbackBehavior, errors);
+  return validateZoomBounds(params?.zoomBounds, errors);
 }
 
 export function mapAssets(params, extra = []) {
@@ -96,6 +168,7 @@ export function mapAssets(params, extra = []) {
     ["sprite-image", params.spritePngFile, params.spritePngSha256],
     ["glyph-font", params.glyphFontFile, params.glyphFontSha256],
     ["world-geojson", params.worldGeoJsonFile, params.worldGeoJsonSha256],
+    ["geodata-binding", params.geodataBinding?.bundleFile || params.geodataBinding?.file || params.geodataBinding?.manifestFile, params.geodataBinding?.sha256 || params.geodataBinding?.manifestSha256 || params.geodataBinding?.bundleSha256],
     ...extra,
   ];
   return rows.filter(([, file]) => text(file)).map(([role, file, hash]) => ({ role, file: text(file), ...(text(hash) ? { sha256: text(hash).toLowerCase() } : {}) }));
@@ -154,7 +227,7 @@ export function mapRuntimeTimeline({ selector, rootId, mode, duration, params, t
     const __wdClamp=(v,a,b)=>Math.max(a,Math.min(b,v));const __wdLon=(a,b,p)=>{const d=((b-a+540)%360)-180;return ((a+d*p+540)%360)-180;};
     const __wdCamera=(a,b,p)=>{const q=1-Math.pow(1-__wdClamp(p,0,1),3),ac=a.center||[0,0],bc=b.center||ac,bd=((Number(b.bearing||0)-Number(a.bearing||0)+540)%360)-180;return{center:[__wdLon(Number(ac[0]),Number(bc[0]),q),Number(ac[1])+(Number(bc[1])-Number(ac[1]))*q],zoom:Number(a.zoom??2)+(Number(b.zoom??a.zoom??2)-Number(a.zoom??2))*q,bearing:Number(a.bearing||0)+bd*q,pitch:Number(a.pitch||0)+(Number(b.pitch||a.pitch||0)-Number(a.pitch||0))*q};};
     const __wdDist=(a,b)=>{const r=Math.PI/180,p1=a[1]*r,p2=b[1]*r,dp=(b[1]-a[1])*r,dl=(((b[0]-a[0]+540)%360)-180)*r,h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*Math.atan2(Math.sqrt(h),Math.sqrt(Math.max(0,1-h)));};
-    const __wdPoint=(points,p)=>{if(points.length===1)return{coordinate:points[0],segment:0,prefix:[points[0]]};const lengths=[],total=points.slice(1).reduce((sum,point,i)=>{const value=__wdDist(points[i],point);lengths.push(value);return sum+value;},0),target=__wdClamp(p,0,1)*(total||1);let walked=0;for(let i=0;i<lengths.length;i+=1){const next=walked+lengths[i];if(target<=next||i===lengths.length-1){const q=lengths[i]>0?(target-walked)/lengths[i]:0,coord=[__wdLon(points[i][0],points[i+1][0],q),points[i][1]+(points[i+1][1]-points[i][1])*q];return{coordinate:coord,segment:i,prefix:[...points.slice(0,i+1),coord]};}walked=next;}return{coordinate:points.at(-1),segment:points.length-2,prefix:points};};
+      const __wdPoint=(points,p)=>{if(points.length===1)return{coordinate:points[0],segment:0,prefix:[points[0]]};const lengths=[],total=points.slice(1).reduce((sum,point,i)=>{const value=__wdDist(points[i],point);lengths.push(value);return sum+value;},0),target=__wdClamp(p,0,1)*(total||1);let walked=0;for(let i=0;i<lengths.length;i+=1){const next=walked+lengths[i];if(target<=next||i===lengths.length-1){const q=lengths[i]>0?(target-walked)/lengths[i]:0,coord=[__wdLon(points[i][0],points[i+1][0],q),points[i][1]+(points[i+1][1]-points[i][1])*q];return{coordinate:coord,segment:i,prefix:[...points.slice(0,i+1),coord]};}walked=next;}return{coordinate:points.at(-1),segment:points.length-2,prefix:points};};
     const __wdAcquireRealRaf=()=>{const clock=window.__HF_VIRTUAL_TIME__,__wdRaf="request"+"AnimationFrame",__wdCancel="cancel"+"AnimationFrame";if(typeof clock?.["original"+__wdRaf]!=="function")return()=>{};const lease=window.__wdRealRafLease||(window.__wdRealRafLease={count:0,raf:null,cancel:null});if(lease.count++===0){lease.raf=window[__wdRaf];lease.cancel=window[__wdCancel];window[__wdRaf]=clock["original"+__wdRaf];window[__wdCancel]=clock["originalCancelAnimationFrame"]||lease.cancel;}let released=false;return()=>{if(released)return;released=true;lease.count=Math.max(0,lease.count-1);if(lease.count===0){window[__wdRaf]=lease.raf;window[__wdCancel]=lease.cancel;}};};
     const __wdIdle=(map,action)=>new Promise((resolve,reject)=>{let done=false,timer=0,quietTimer=0;const release=__wdAcquireRealRaf(),clock=window.__HF_VIRTUAL_TIME__,setRealTimeout=clock?.["originalSetTimeout"]||window.setTimeout.bind(window),clearRealTimeout=clock?.["originalClearTimeout"]||window.clearTimeout.bind(window);const cleanup=()=>{map.off("idle",onIdle);map.off("render",onRender);map.off("error",onError);if(timer)clearRealTimeout(timer);if(quietTimer)clearRealTimeout(quietTimer);release();};const finish=()=>{if(done)return;done=true;cleanup();resolve();};const fail=error=>{if(done)return;done=true;cleanup();reject(error);};const scheduleFinish=()=>{if(quietTimer)clearRealTimeout(quietTimer);quietTimer=setRealTimeout(finish,300);},onIdle=scheduleFinish,onRender=scheduleFinish,onError=event=>fail(event.error||new Error("map treatment render failed"));map.on("idle",onIdle);map.on("render",onRender);map.on("error",onError);timer=setRealTimeout(()=>fail(new Error("map treatment render did not settle within 15s")),15000);try{action();map.triggerRepaint();scheduleFinish();}catch(error){fail(error);}});
     const __wdInitRelease=__wdAcquireRealRaf();const __wdReady=(async()=>{try{const vendor=window.__WD_TREATMENT_VENDOR_URLS||{};const maplibregl=window.maplibregl||(vendor.maplibre?await import(vendor.maplibre):await import("./assets/vendor/maplibre-gl.mjs"));if(vendor.maplibreWorker&&maplibregl.setWorkerUrl)maplibregl.setWorkerUrl(vendor.maplibreWorker);const pmtiles=window.pmtiles;if(!pmtiles?.Protocol)throw new Error("pmtiles 4.5.0 browser bundle was not preloaded");window.__wdPmtilesProtocol ||= new pmtiles.Protocol();if(!window.__wdPmtilesProtocolInstalled){maplibregl.addProtocol("pmtiles",window.__wdPmtilesProtocol.tile);window.__wdPmtilesProtocolInstalled=true;}
@@ -167,7 +240,7 @@ export function mapRuntimeTimeline({ selector, rootId, mode, duration, params, t
       let regionData=null;if(__wdData.mode==="locator"&&Array.isArray(__wdData.params.regionRing)){regionData={type:"Feature",properties:{},geometry:{type:"Polygon",coordinates:[__wdData.params.regionRing]}};addGeo("wd-region-ring",regionData,"line",{"line-color":__wdData.theme.accent,"line-width":6,"line-opacity":.9});}
       if(__wdData.mode==="route"){const full={type:"Feature",properties:{},geometry:{type:"LineString",coordinates:__wdData.params.coordinates}};addGeo("wd-route-ghost",full,"line",{"line-color":__wdData.theme.road,"line-width":9,"line-opacity":.42});addGeo("wd-route-live",full,"line",{"line-color":__wdData.theme.accent,"line-width":26,"line-opacity":1});}
       if(__wdData.mode==="choropleth"){const geo=await __wdJson(__wdData.params.regionsGeoJsonFile),values=new Map(__wdData.params.regions.map(row=>[String(row.id),Number(row.value)]));for(const feature of geo.features||[]){const key=String(feature.properties?.[__wdData.params.regionIdProperty]);feature.properties={...(feature.properties||{}),__wdValue:values.get(key)??null};}map.addSource("wd-choropleth",{type:"geojson",data:geo});const nums=__wdData.params.regions.map(row=>Number(row.value)),low=Math.min(...nums),high=Math.max(...nums),mid=(low+high)/2,fill=low===high?__wdData.theme.accent:["interpolate",["linear"],["coalesce",["get","__wdValue"],low],low,__wdData.theme.land,mid,__wdData.theme.accent,high,__wdData.theme.accent2];map.addLayer({id:"wd-choropleth-fill",type:"fill",source:"wd-choropleth",paint:{"fill-color":fill,"fill-opacity":.78,"fill-outline-color":__wdData.theme.text}});}
-      const place=(node,coordinate,dx=18,dy=-18)=>{const p=map.project(coordinate);node.style.left=p.x.toFixed(3)+"px";node.style.top=p.y.toFixed(3)+"px";node.style.marginLeft=dx+"px";node.style.marginTop=dy+"px";};const __wdMarkSeam=()=>{const b=__wdData.params.extractBounds;if(!Array.isArray(b))return;const lons=[Number(b[0]),Number(b[2])],lats=[-33.76,-33.78,-34.035];__wdRoot.dataset.extractBoundarySamples=JSON.stringify(lons.flatMap((longitude,side)=>lats.map(lat=>{const p=map.project([longitude,lat]);return{x:p.x,y:p.y,lat,side:side===0?"west":"east"};})));};map.on("render",__wdMarkSeam);const renderAt=(time)=>{const progress=__wdClamp((Number(time)-Number(t0))/__wdData.duration,0,1);return __wdIdle(map,()=>{if(__wdData.mode==="locator"){const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();const pin=__wdRoot.querySelector('[data-role="map-pin"]'),label=__wdRoot.querySelector('[data-role="map-label"]');if(pin)place(pin,__wdData.params.targetCamera.center,0,0);if(label)place(label,__wdData.params.targetCamera.center,24,-54);}else if(__wdData.mode==="route"){const route=__wdPoint(__wdData.params.coordinates,progress);map.getSource("wd-route-live")?.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:route.prefix}});const first=__wdData.params.coordinates[0],last=__wdData.params.coordinates.at(-1),center=[__wdLon(Number(first[0]),Number(last[0]),.5),(Number(first[1])+Number(last[1]))/2],prior=route.prefix[Math.max(0,route.prefix.length-2)]||route.coordinate,dl=((route.coordinate[0]-prior[0]+540)%360)-180,followBearing=Math.atan2(dl,route.coordinate[1]-prior[1])*180/Math.PI,bearing=Number.isFinite(Number(__wdData.params.bearing))?Number(__wdData.params.bearing):(Number.isFinite(followBearing)?followBearing:0);map.jumpTo({center,zoom:Math.max(0,Number(__wdData.params.zoom||2)-.65),bearing,pitch:__wdData.params.pitch||0});__wdMarkSeam();const routeScreen=route.prefix.map(coordinate=>{const p=map.project(coordinate);return[p.x,p.y];});__wdRoot.dataset.routeScreenLine=JSON.stringify(routeScreen);for(const node of __wdRoot.querySelectorAll('[data-role="map-waypoint"]')){const kind=node.dataset.kind,offset=kind==="start"?[-370,-88]:kind==="end"?[28,-88]:[24,28];place(node,JSON.parse(node.dataset.coordinate),offset[0],offset[1]);}}else{const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();}}).then(__wdCopy);};
+      const place=(node,coordinate,dx=18,dy=-18)=>{const p=map.project(coordinate);node.style.left=p.x.toFixed(3)+"px";node.style.top=p.y.toFixed(3)+"px";node.style.marginLeft=dx+"px";node.style.marginTop=dy+"px";};const __wdMarkSeam=()=>{const b=__wdData.params.extractBounds;if(!Array.isArray(b))return;const lons=[Number(b[0]),Number(b[2])],lats=[-33.76,-33.78,-34.035];__wdRoot.dataset.extractBoundarySamples=JSON.stringify(lons.flatMap((longitude,side)=>lats.map(lat=>{const p=map.project([longitude,lat]);return{x:p.x,y:p.y,lat,side:side===0?"west":"east"};})));};map.on("render",__wdMarkSeam);const renderAt=(time)=>{const progress=__wdClamp((Number(time)-Number(t0))/__wdData.duration,0,1);return __wdIdle(map,()=>{if(__wdData.mode==="locator"){const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();const pin=__wdRoot.querySelector('[data-role="map-pin"]'),label=__wdRoot.querySelector('[data-role="map-label"]');if(pin)place(pin,__wdData.params.targetCamera.center,0,0);if(label)place(label,__wdData.params.targetCamera.center,24,-54);}else if(__wdData.mode==="route"){const route=__wdPoint(__wdData.params.coordinates,progress);map.getSource("wd-route-live")?.setData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:route.prefix}});const first=__wdData.params.coordinates[0],last=__wdData.params.coordinates.at(-1),center=[__wdLon(Number(first[0]),Number(last[0]),.5),(Number(first[1])+Number(last[1]))/2],prior=route.prefix[Math.max(0,route.prefix.length-2)]||route.coordinate,dl=((route.coordinate[0]-prior[0]+540)%360)-180,followBearing=Math.atan2(dl,route.coordinate[1]-prior[1])*180/Math.PI,bearing=Number.isFinite(Number(__wdData.params.bearing))?Number(__wdData.params.bearing):(Number.isFinite(followBearing)?followBearing:0);map.jumpTo({center,zoom:__wdClamp(Number(__wdData.params.zoom)-.65,Number(__wdData.params.zoomBounds.minZoom),Number(__wdData.params.zoomBounds.maxZoom)),bearing,pitch:__wdData.params.pitch||0});__wdMarkSeam();const routeScreen=route.prefix.map(coordinate=>{const p=map.project(coordinate);return[p.x,p.y];});__wdRoot.dataset.routeScreenLine=JSON.stringify(routeScreen);for(const node of __wdRoot.querySelectorAll('[data-role="map-waypoint"]')){const kind=node.dataset.kind,offset=kind==="start"?[-370,-88]:kind==="end"?[28,-88]:[24,28];place(node,JSON.parse(node.dataset.coordinate),offset[0],offset[1]);}}else{const camera=__wdCamera(__wdData.params.wideCamera,__wdData.params.targetCamera,progress);map.jumpTo(camera);__wdMarkSeam();}}).then(__wdCopy);};
       return{map,renderAt,worldReady:__wdWorldReady};}finally{__wdInitRelease();}})();
     window.__hf=window.__hf||{};window.__hf.buildReady=window.__hf.buildReady||{};window.__hf.buildReady["map-"+__wdData.rootId]=Promise.resolve();window.__hf.mapBuildReady=window.__hf.mapBuildReady||{};window.__hf.mapBuildReady["map-"+__wdData.rootId]=__wdReady;
     window.addEventListener("hf-seek",event=>{const time=Number(event.detail.time);if(time<t0-0.0001||time>t0+__wdData.duration+0.0001)return;const pending=__wdReady.then(context=>context.renderAt(time));event.detail.waitUntil(pending);});

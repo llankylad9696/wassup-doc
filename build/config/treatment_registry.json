@@ -1009,11 +1009,20 @@
         "type": "object",
         "required": [
           "pmtilesFile",
+          "pmtilesSha256",
           "styleFile",
+          "styleSha256",
           "spriteJsonFile",
+          "spriteJsonSha256",
           "spritePngFile",
+          "spritePngSha256",
           "glyphFontFile",
+          "glyphFontSha256",
           "attribution",
+          "coordinateCrs",
+          "geodataBinding",
+          "fallbackBehavior",
+          "zoomBounds",
           "label",
           "wideCamera",
           "targetCamera"
@@ -1023,21 +1032,41 @@
             "type": "string",
             "minLength": 1
           },
+          "pmtilesSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
           "styleFile": {
             "type": "string",
             "minLength": 1
+          },
+          "styleSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
           },
           "spriteJsonFile": {
             "type": "string",
             "minLength": 1
           },
+          "spriteJsonSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
           "spritePngFile": {
             "type": "string",
             "minLength": 1
           },
+          "spritePngSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
           "glyphFontFile": {
             "type": "string",
             "minLength": 1
+          },
+          "glyphFontSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
           },
           "attribution": {
             "type": "string",
@@ -1052,6 +1081,52 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "coordinateCrs": {
+            "type": "string",
+            "const": "OGC:CRS84"
+          },
+          "geodataBinding": {
+            "type": "object",
+            "required": [
+              "bundleFile",
+              "sha256"
+            ],
+            "properties": {
+              "bundleFile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{64}$"
+              }
+            },
+            "additionalProperties": true
+          },
+          "fallbackBehavior": {
+            "type": "string",
+            "const": "BLOCK"
+          },
+          "zoomBounds": {
+            "type": "object",
+            "required": [
+              "minZoom",
+              "maxZoom"
+            ],
+            "properties": {
+              "minZoom": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 16
+              },
+              "maxZoom": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 16
+              }
+            },
+            "additionalProperties": false
           },
           "wideCamera": {
             "type": "object"
@@ -1097,11 +1172,20 @@
         "type": "object",
         "required": [
           "pmtilesFile",
+          "pmtilesSha256",
           "styleFile",
+          "styleSha256",
           "spriteJsonFile",
+          "spriteJsonSha256",
           "spritePngFile",
+          "spritePngSha256",
           "glyphFontFile",
+          "glyphFontSha256",
           "attribution",
+          "coordinateCrs",
+          "geodataBinding",
+          "fallbackBehavior",
+          "zoomBounds",
           "coordinates",
           "startLabel",
           "endLabel",
@@ -1112,21 +1196,41 @@
             "type": "string",
             "minLength": 1
           },
+          "pmtilesSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
           "styleFile": {
             "type": "string",
             "minLength": 1
+          },
+          "styleSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
           },
           "spriteJsonFile": {
             "type": "string",
             "minLength": 1
           },
+          "spriteJsonSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
           "spritePngFile": {
             "type": "string",
             "minLength": 1
           },
+          "spritePngSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
           "glyphFontFile": {
             "type": "string",
             "minLength": 1
+          },
+          "glyphFontSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
           },
           "attribution": {
             "type": "string",
@@ -1151,6 +1255,52 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
+          },
+          "coordinateCrs": {
+            "type": "string",
+            "const": "OGC:CRS84"
+          },
+          "geodataBinding": {
+            "type": "object",
+            "required": [
+              "bundleFile",
+              "sha256"
+            ],
+            "properties": {
+              "bundleFile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{64}$"
+              }
+            },
+            "additionalProperties": true
+          },
+          "fallbackBehavior": {
+            "type": "string",
+            "const": "BLOCK"
+          },
+          "zoomBounds": {
+            "type": "object",
+            "required": [
+              "minZoom",
+              "maxZoom"
+            ],
+            "properties": {
+              "minZoom": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 16
+              },
+              "maxZoom": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 16
+              }
+            },
+            "additionalProperties": false
           },
           "waypoints": {
             "type": "array",
@@ -1200,12 +1350,22 @@
         "type": "object",
         "required": [
           "pmtilesFile",
+          "pmtilesSha256",
           "styleFile",
+          "styleSha256",
           "spriteJsonFile",
+          "spriteJsonSha256",
           "spritePngFile",
+          "spritePngSha256",
           "glyphFontFile",
+          "glyphFontSha256",
           "attribution",
+          "coordinateCrs",
+          "geodataBinding",
+          "fallbackBehavior",
+          "zoomBounds",
           "regionsGeoJsonFile",
+          "regionsGeoJsonSha256",
           "regionIdProperty",
           "regions",
           "legendTitle",
@@ -1218,21 +1378,41 @@
             "type": "string",
             "minLength": 1
           },
+          "pmtilesSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
           "styleFile": {
             "type": "string",
             "minLength": 1
+          },
+          "styleSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
           },
           "spriteJsonFile": {
             "type": "string",
             "minLength": 1
           },
+          "spriteJsonSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
           "spritePngFile": {
             "type": "string",
             "minLength": 1
           },
+          "spritePngSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
           "glyphFontFile": {
             "type": "string",
             "minLength": 1
+          },
+          "glyphFontSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
           },
           "attribution": {
             "type": "string",
@@ -1243,9 +1423,59 @@
             "type": "string",
             "maxLength": 120
           },
+          "coordinateCrs": {
+            "type": "string",
+            "const": "OGC:CRS84"
+          },
+          "geodataBinding": {
+            "type": "object",
+            "required": [
+              "bundleFile",
+              "sha256"
+            ],
+            "properties": {
+              "bundleFile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{64}$"
+              }
+            },
+            "additionalProperties": true
+          },
+          "fallbackBehavior": {
+            "type": "string",
+            "const": "BLOCK"
+          },
+          "zoomBounds": {
+            "type": "object",
+            "required": [
+              "minZoom",
+              "maxZoom"
+            ],
+            "properties": {
+              "minZoom": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 16
+              },
+              "maxZoom": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 16
+              }
+            },
+            "additionalProperties": false
+          },
           "regionsGeoJsonFile": {
             "type": "string",
             "minLength": 1
+          },
+          "regionsGeoJsonSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
           },
           "regionIdProperty": {
             "type": "string",
@@ -1310,14 +1540,22 @@
         "type": "object",
         "required": [
           "textureFile",
+          "textureSha256",
           "textureAttribution",
           "title",
+          "coordinateCrs",
+          "geodataBinding",
+          "fallbackBehavior",
           "arcs"
         ],
         "properties": {
           "textureFile": {
             "type": "string",
             "minLength": 1
+          },
+          "textureSha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
           },
           "textureAttribution": {
             "type": "string",
@@ -1328,6 +1566,32 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120
+          },
+          "coordinateCrs": {
+            "type": "string",
+            "const": "OGC:CRS84"
+          },
+          "geodataBinding": {
+            "type": "object",
+            "required": [
+              "bundleFile",
+              "sha256"
+            ],
+            "properties": {
+              "bundleFile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{64}$"
+              }
+            },
+            "additionalProperties": true
+          },
+          "fallbackBehavior": {
+            "type": "string",
+            "const": "BLOCK"
           },
           "arcs": {
             "type": "array",

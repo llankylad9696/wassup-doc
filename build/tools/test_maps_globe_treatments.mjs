@@ -23,11 +23,20 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const ATTRIBUTION = "© OpenStreetMap contributors, Protomaps";
 const MAP_ASSETS = {
   pmtilesFile: "assets/EP999/maps/fixture/basemap.pmtiles",
+  pmtilesSha256: "a".repeat(64),
   styleFile: "assets/EP999/maps/fixture/style.json",
+  styleSha256: "b".repeat(64),
   spriteJsonFile: "assets/EP999/maps/fixture/sprites/sprite.json",
+  spriteJsonSha256: "c".repeat(64),
   spritePngFile: "assets/EP999/maps/fixture/sprites/sprite.png",
+  spritePngSha256: "d".repeat(64),
   glyphFontFile: "assets/EP999/maps/fixture/glyphs/LabelFont.woff2",
+  glyphFontSha256: "e".repeat(64),
   attribution: ATTRIBUTION,
+  coordinateCrs: "OGC:CRS84",
+  geodataBinding: { bundleFile: "assets/EP999/maps/fixture/manifest.json", sha256: "f".repeat(64) },
+  fallbackBehavior: "BLOCK",
+  zoomBounds: { minZoom: 0, maxZoom: 16 },
 };
 const WIDE_CAMERA = { center: [-17, 7], zoom: 2, bearing: 0, pitch: 0 };
 const TARGET_CAMERA = { center: [31.05, -17.82], zoom: 8.5, bearing: 14, pitch: 38 };
@@ -64,6 +73,7 @@ const choroplethParams = {
   ...MAP_ASSETS,
   title: "Regional values",
   regionsGeoJsonFile: "assets/EP999/maps/regions.geojson",
+  regionsGeoJsonSha256: "1".repeat(64),
   regionIdProperty: "region_id",
   regions: [{ id: "north", label: "North", value: 72 }, { id: "south", label: "South", value: 41 }],
   legendTitle: "Sourced measure",
@@ -73,7 +83,11 @@ const choroplethParams = {
 };
 const globeParams = {
   textureFile: "build/treatments/assets/natural-earth-110m-stylized.svg",
+  textureSha256: "2".repeat(64),
   textureAttribution: "Natural Earth public-domain 1:110m land geometry",
+  coordinateCrs: "OGC:CRS84",
+  geodataBinding: { bundleFile: "assets/EP999/maps/fixture/manifest.json", sha256: "f".repeat(64) },
+  fallbackBehavior: "BLOCK",
   title: "Global corridor",
   arcs: [
     { from: [-74.006, 40.7128], to: [31.05, -17.82], label: "New York to Harare", altitude: .3 },

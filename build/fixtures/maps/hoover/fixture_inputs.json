@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "kind": "map-treatment-fixture-inputs",
+  "fixtureId": "hoover-route-locator-v1",
+  "fixtureOnly": true,
+  "productionApproved": false,
+  "coordinateCrs": "OGC:CRS84",
+  "coordinates": {
+    "lasVegas": [-115.1398, 36.1699],
+    "boulderCity": [-114.8325, 35.9786],
+    "hooverDam": [-114.7377, 36.0156]
+  },
+  "sourceRefs": [
+    {
+      "id": "hoover-dam-coordinate",
+      "url": "https://www.openstreetmap.org/?mlat=36.0156&mlon=-114.7377#map=13/36.0156/-114.7377",
+      "attribution": "© OpenStreetMap contributors",
+      "claim": "Hoover Dam fixture coordinate"
+    },
+    {
+      "id": "boulder-city-coordinate",
+      "url": "https://www.openstreetmap.org/?mlat=35.9786&mlon=-114.8325#map=13/35.9786/-114.8325",
+      "attribution": "© OpenStreetMap contributors",
+      "claim": "Boulder City fixture coordinate"
+    },
+    {
+      "id": "las-vegas-coordinate",
+      "url": "https://www.openstreetmap.org/?mlat=36.1699&mlon=-115.1398#map=10/36.1699/-115.1398",
+      "attribution": "© OpenStreetMap contributors",
+      "claim": "Las Vegas fixture coordinate"
+    }
+  ],
+  "reviewState": {
+    "gpuRender": "pending-director-integration",
+    "visualReview": "pending-director-integration",
+    "qualification": "blocked-until-independent-review"
+  }
+}

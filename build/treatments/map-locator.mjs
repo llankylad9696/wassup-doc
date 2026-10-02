@@ -1,39 +1,49 @@
 import {
   baseMapCss, beatDuration, cssAttr, escapeHtml, interpolateCamera, mapAssets, mapRootMarkup,
-  mapRuntimeTimeline, mapTheme, resolvedCanvas, slug, stringValue, validateMapAssets, validCoordinate,
+  mapRuntimeTimeline, mapTheme, resolvedCanvas, slug, stringValue, validateMapAssets, validateMapDataContract,
+  validateZoomInBounds, validCoordinate,
 } from "./map-common.mjs";
 
 export const TREATMENT_ID = "map-locator";
 export const PARAMS_SCHEMA = {
   type: "object",
-  required: ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile", "attribution", "label", "wideCamera", "targetCamera"],
+  required: ["pmtilesFile", "pmtilesSha256", "styleFile", "styleSha256", "spriteJsonFile", "spriteJsonSha256", "spritePngFile", "spritePngSha256", "glyphFontFile", "glyphFontSha256", "attribution", "coordinateCrs", "geodataBinding", "fallbackBehavior", "zoomBounds", "label", "wideCamera", "targetCamera"],
   properties: {
-    pmtilesFile: { type: "string", minLength: 1 }, styleFile: { type: "string", minLength: 1 },
-    spriteJsonFile: { type: "string", minLength: 1 }, spritePngFile: { type: "string", minLength: 1 }, glyphFontFile: { type: "string", minLength: 1 },
+    pmtilesFile: { type: "string", minLength: 1 }, pmtilesSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    styleFile: { type: "string", minLength: 1 }, styleSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    spriteJsonFile: { type: "string", minLength: 1 }, spriteJsonSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    spritePngFile: { type: "string", minLength: 1 }, spritePngSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    glyphFontFile: { type: "string", minLength: 1 }, glyphFontSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
     attribution: { type: "string", minLength: 1, maxLength: 180 }, title: { type: "string", maxLength: 120 }, label: { type: "string", minLength: 1, maxLength: 80 },
+    coordinateCrs: { type: "string", const: "OGC:CRS84" },
+    geodataBinding: { type: "object", required: ["bundleFile", "sha256"], properties: { bundleFile: { type: "string", minLength: 1 }, sha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" } }, additionalProperties: true },
+    fallbackBehavior: { type: "string", const: "BLOCK" },
+    zoomBounds: { type: "object", required: ["minZoom", "maxZoom"], properties: { minZoom: { type: "number", minimum: 0, maximum: 16 }, maxZoom: { type: "number", minimum: 0, maximum: 16 } }, additionalProperties: false },
     wideCamera: { type: "object" }, targetCamera: { type: "object" }, regionRing: { type: "array", minItems: 4, maxItems: 256 },
   },
   additionalProperties: true,
 };
 
-function validateCamera(camera, label, errors) {
+function validateCamera(camera, label, errors, zoomBounds) {
   if (!camera || typeof camera !== "object" || Array.isArray(camera)) { errors.push(`${label} must be an object`); return; }
   validCoordinate(camera.center, `${label}.center`, errors);
-  const zoom = Number(camera.zoom);
-  if (!Number.isFinite(zoom) || zoom < 0 || zoom > 16) errors.push(`${label}.zoom must be within [0,16]`);
-  for (const key of ["bearing", "pitch"]) if (camera[key] !== undefined && !Number.isFinite(Number(camera[key]))) errors.push(`${label}.${key} must be finite`);
-  if (camera.pitch !== undefined && (Number(camera.pitch) < 0 || Number(camera.pitch) > 70)) errors.push(`${label}.pitch must be within [0,70]`);
+  const zoom = camera.zoom;
+  if (typeof zoom !== "number" || !Number.isFinite(zoom) || zoom < 0 || zoom > 16) errors.push(`${label}.zoom must be within [0,16]`);
+  if (zoomBounds && Number.isFinite(zoomBounds.minZoom) && Number.isFinite(zoomBounds.maxZoom)) validateZoomInBounds(zoom, zoomBounds, errors, `${label}.zoom`);
+  for (const key of ["bearing", "pitch"]) if (camera[key] !== undefined && (typeof camera[key] !== "number" || !Number.isFinite(camera[key]))) errors.push(`${label}.${key} must be finite`);
+  if (camera.pitch !== undefined && (camera.pitch < 0 || camera.pitch > 70)) errors.push(`${label}.pitch must be within [0,70]`);
 }
 
 export function validateParams(params) {
   const errors = [];
   if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
   validateMapAssets(params, errors);
+  validateMapDataContract(params, errors);
   stringValue(params.attribution, "attribution", errors, 180);
   stringValue(params.label, "label", errors, 80);
   if (params.title !== undefined && String(params.title).length > 120) errors.push("title must be at most 120 characters");
-  validateCamera(params.wideCamera, "wideCamera", errors);
-  validateCamera(params.targetCamera, "targetCamera", errors);
+  validateCamera(params.wideCamera, "wideCamera", errors, params.zoomBounds);
+  validateCamera(params.targetCamera, "targetCamera", errors, params.zoomBounds);
   if (params.regionRing !== undefined) {
     if (!Array.isArray(params.regionRing) || params.regionRing.length < 4 || params.regionRing.length > 256) errors.push("regionRing must contain 4-256 coordinates");
     else {

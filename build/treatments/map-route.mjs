@@ -1,18 +1,25 @@
 import {
   baseMapCss, beatDuration, clamp, cssAttr, escapeHtml, interpolateLongitude, mapAssets,
   mapRootMarkup, mapRuntimeTimeline, mapTheme, resolvedCanvas, slug, stringValue, text,
-  validateMapAssets, validCoordinate,
+  validateMapAssets, validateMapDataContract, validateZoomInBounds, validCoordinate,
 } from "./map-common.mjs";
 
 export const TREATMENT_ID = "map-route";
 export const PARAMS_SCHEMA = {
   type: "object",
-  required: ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile", "attribution", "coordinates", "startLabel", "endLabel", "zoom"],
+  required: ["pmtilesFile", "pmtilesSha256", "styleFile", "styleSha256", "spriteJsonFile", "spriteJsonSha256", "spritePngFile", "spritePngSha256", "glyphFontFile", "glyphFontSha256", "attribution", "coordinateCrs", "geodataBinding", "fallbackBehavior", "zoomBounds", "coordinates", "startLabel", "endLabel", "zoom"],
   properties: {
-    pmtilesFile: { type: "string", minLength: 1 }, styleFile: { type: "string", minLength: 1 },
-    spriteJsonFile: { type: "string", minLength: 1 }, spritePngFile: { type: "string", minLength: 1 }, glyphFontFile: { type: "string", minLength: 1 },
+    pmtilesFile: { type: "string", minLength: 1 }, pmtilesSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    styleFile: { type: "string", minLength: 1 }, styleSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    spriteJsonFile: { type: "string", minLength: 1 }, spriteJsonSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    spritePngFile: { type: "string", minLength: 1 }, spritePngSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    glyphFontFile: { type: "string", minLength: 1 }, glyphFontSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
     attribution: { type: "string", minLength: 1, maxLength: 180 }, title: { type: "string", maxLength: 120 },
     coordinates: { type: "array", minItems: 2, maxItems: 128 }, startLabel: { type: "string", minLength: 1, maxLength: 60 }, endLabel: { type: "string", minLength: 1, maxLength: 60 },
+    coordinateCrs: { type: "string", const: "OGC:CRS84" },
+    geodataBinding: { type: "object", required: ["bundleFile", "sha256"], properties: { bundleFile: { type: "string", minLength: 1 }, sha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" } }, additionalProperties: true },
+    fallbackBehavior: { type: "string", const: "BLOCK" },
+    zoomBounds: { type: "object", required: ["minZoom", "maxZoom"], properties: { minZoom: { type: "number", minimum: 0, maximum: 16 }, maxZoom: { type: "number", minimum: 0, maximum: 16 } }, additionalProperties: false },
     waypoints: { type: "array", maxItems: 24 }, zoom: { type: "number", minimum: 0, maximum: 16 }, pitch: { type: "number", minimum: 0, maximum: 70 },
   },
   additionalProperties: true,
@@ -49,22 +56,31 @@ export function routeCameraAt(params, progress) {
   const previous = route.prefix[Math.max(0, route.prefix.length - 2)] || route.coordinate;
   const longitudeDelta = ((Number(route.coordinate[0]) - Number(previous[0]) + 540) % 360) - 180;
   const bearing = Math.atan2(longitudeDelta, route.coordinate[1] - previous[1]) * 180 / Math.PI;
-  return { center: route.coordinate, zoom: Number(params.zoom), bearing: Number.isFinite(bearing) ? bearing : 0, pitch: Number(params.pitch || 36) };
+  const bounds = params.zoomBounds || { minZoom: 0, maxZoom: 16 };
+  return { center: route.coordinate, zoom: clamp(Number(params.zoom) - .65, Number(bounds.minZoom), Number(bounds.maxZoom)), bearing: Number.isFinite(bearing) ? bearing : 0, pitch: Number(params.pitch || 36) };
 }
 
 export function validateParams(params) {
   const errors = [];
   if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
   validateMapAssets(params, errors);
+  validateMapDataContract(params, errors);
   stringValue(params.attribution, "attribution", errors, 180);
   stringValue(params.startLabel, "startLabel", errors, 60);
   stringValue(params.endLabel, "endLabel", errors, 60);
   if (params.title !== undefined && String(params.title).length > 120) errors.push("title must be at most 120 characters");
   if (!Array.isArray(params.coordinates) || params.coordinates.length < 2 || params.coordinates.length > 128) errors.push("coordinates must contain 2-128 points");
-  else params.coordinates.forEach((coordinate, index) => validCoordinate(coordinate, `coordinates[${index}]`, errors));
-  const zoom = Number(params.zoom), pitch = Number(params.pitch ?? 36);
-  if (!Number.isFinite(zoom) || zoom < 0 || zoom > 16) errors.push("zoom must be within [0,16]");
-  if (!Number.isFinite(pitch) || pitch < 0 || pitch > 70) errors.push("pitch must be within [0,70]");
+  else {
+    params.coordinates.forEach((coordinate, index) => validCoordinate(coordinate, `coordinates[${index}]`, errors));
+    for (let index = 1; index < params.coordinates.length; index += 1) {
+      const prior = params.coordinates[index - 1], current = params.coordinates[index];
+      if (Array.isArray(prior) && Array.isArray(current) && prior.length === 2 && current.length === 2 && prior[0] === current[0] && prior[1] === current[1]) errors.push(`coordinates[${index}] duplicates the preceding route point`);
+    }
+  }
+  const zoom = params.zoom, pitch = params.pitch ?? 36;
+  if (typeof zoom !== "number" || !Number.isFinite(zoom) || zoom < 0 || zoom > 16) errors.push("zoom must be within [0,16]");
+  if (params.zoomBounds && typeof params.zoomBounds === "object" && Number.isFinite(params.zoomBounds.minZoom) && Number.isFinite(params.zoomBounds.maxZoom)) validateZoomInBounds(params.zoom, params.zoomBounds, errors, "zoom");
+  if (typeof pitch !== "number" || !Number.isFinite(pitch) || pitch < 0 || pitch > 70) errors.push("pitch must be within [0,70]");
   if (params.waypoints !== undefined) {
     if (!Array.isArray(params.waypoints) || params.waypoints.length > 24) errors.push("waypoints must contain at most 24 rows");
     else params.waypoints.forEach((row, index) => {

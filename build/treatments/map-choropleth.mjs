@@ -1,36 +1,45 @@
 import {
   baseMapCss, beatDuration, cssAttr, escapeHtml, interpolateCamera, mapAssets, mapRootMarkup,
-  mapRuntimeTimeline, mapTheme, resolvedCanvas, slug, stringValue, text, validateMapAssets,
-  validCoordinate,
+  mapRuntimeTimeline, mapTheme, resolvedCanvas, slug, stringValue, text, validateMapAssets, validateMapDataContract,
+  validateSha256, validateZoomInBounds, validCoordinate,
 } from "./map-common.mjs";
 
 export const TREATMENT_ID = "map-choropleth";
 export const PARAMS_SCHEMA = {
   type: "object",
-  required: ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile", "attribution", "regionsGeoJsonFile", "regionIdProperty", "regions", "legendTitle", "sourceLine", "wideCamera", "targetCamera"],
+  required: ["pmtilesFile", "pmtilesSha256", "styleFile", "styleSha256", "spriteJsonFile", "spriteJsonSha256", "spritePngFile", "spritePngSha256", "glyphFontFile", "glyphFontSha256", "attribution", "coordinateCrs", "geodataBinding", "fallbackBehavior", "zoomBounds", "regionsGeoJsonFile", "regionsGeoJsonSha256", "regionIdProperty", "regions", "legendTitle", "sourceLine", "wideCamera", "targetCamera"],
   properties: {
-    pmtilesFile: { type: "string", minLength: 1 }, styleFile: { type: "string", minLength: 1 },
-    spriteJsonFile: { type: "string", minLength: 1 }, spritePngFile: { type: "string", minLength: 1 }, glyphFontFile: { type: "string", minLength: 1 },
+    pmtilesFile: { type: "string", minLength: 1 }, pmtilesSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    styleFile: { type: "string", minLength: 1 }, styleSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    spriteJsonFile: { type: "string", minLength: 1 }, spriteJsonSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    spritePngFile: { type: "string", minLength: 1 }, spritePngSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
+    glyphFontFile: { type: "string", minLength: 1 }, glyphFontSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" },
     attribution: { type: "string", minLength: 1, maxLength: 180 }, title: { type: "string", maxLength: 120 },
-    regionsGeoJsonFile: { type: "string", minLength: 1 }, regionIdProperty: { type: "string", minLength: 1, maxLength: 80 },
+    coordinateCrs: { type: "string", const: "OGC:CRS84" },
+    geodataBinding: { type: "object", required: ["bundleFile", "sha256"], properties: { bundleFile: { type: "string", minLength: 1 }, sha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" } }, additionalProperties: true },
+    fallbackBehavior: { type: "string", const: "BLOCK" },
+    zoomBounds: { type: "object", required: ["minZoom", "maxZoom"], properties: { minZoom: { type: "number", minimum: 0, maximum: 16 }, maxZoom: { type: "number", minimum: 0, maximum: 16 } }, additionalProperties: false },
+    regionsGeoJsonFile: { type: "string", minLength: 1 }, regionsGeoJsonSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" }, regionIdProperty: { type: "string", minLength: 1, maxLength: 80 },
     regions: { type: "array", minItems: 1, maxItems: 96 }, legendTitle: { type: "string", minLength: 1, maxLength: 100 }, sourceLine: { type: "string", minLength: 1, maxLength: 240 },
     wideCamera: { type: "object" }, targetCamera: { type: "object" },
   },
   additionalProperties: true,
 };
 
-function validateCamera(camera, label, errors) {
+function validateCamera(camera, label, errors, zoomBounds) {
   if (!camera || typeof camera !== "object" || Array.isArray(camera)) { errors.push(`${label} must be an object`); return; }
   validCoordinate(camera.center, `${label}.center`, errors);
-  const zoom = Number(camera.zoom), pitch = Number(camera.pitch ?? 0);
-  if (!Number.isFinite(zoom) || zoom < 0 || zoom > 16) errors.push(`${label}.zoom must be within [0,16]`);
-  if (!Number.isFinite(pitch) || pitch < 0 || pitch > 70) errors.push(`${label}.pitch must be within [0,70]`);
+  const zoom = camera.zoom, pitch = camera.pitch ?? 0;
+  if (typeof zoom !== "number" || !Number.isFinite(zoom) || zoom < 0 || zoom > 16) errors.push(`${label}.zoom must be within [0,16]`);
+  if (zoomBounds && Number.isFinite(zoomBounds.minZoom) && Number.isFinite(zoomBounds.maxZoom)) validateZoomInBounds(zoom, zoomBounds, errors, `${label}.zoom`);
+  if (typeof pitch !== "number" || !Number.isFinite(pitch) || pitch < 0 || pitch > 70) errors.push(`${label}.pitch must be within [0,70]`);
 }
 
 export function validateParams(params) {
   const errors = [];
   if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
   validateMapAssets(params, errors);
+  validateMapDataContract(params, errors);
   stringValue(params.attribution, "attribution", errors, 180);
   stringValue(params.regionIdProperty, "regionIdProperty", errors, 80);
   stringValue(params.legendTitle, "legendTitle", errors, 100);
@@ -39,6 +48,7 @@ export function validateParams(params) {
   const file = text(params.regionsGeoJsonFile);
   if (!file) errors.push("regionsGeoJsonFile is required");
   else if (/^(?:[a-z]+:|\/|\\)/i.test(file) || file.split(/[\\/]/).includes("..")) errors.push("regionsGeoJsonFile must be a safe project-relative file");
+  validateSha256(params.regionsGeoJsonSha256, "regionsGeoJsonSha256", errors);
   if (!Array.isArray(params.regions) || params.regions.length < 1 || params.regions.length > 96) errors.push("regions must contain 1-96 rows");
   else {
     const ids = new Set();
@@ -48,11 +58,11 @@ export function validateParams(params) {
       else if (ids.has(id)) errors.push(`regions[${index}].id is duplicated`);
       ids.add(id);
       stringValue(row?.label, `regions[${index}].label`, errors, 80);
-      if (!Number.isFinite(Number(row?.value))) errors.push(`regions[${index}].value must be finite`);
+      if (typeof row?.value !== "number" || !Number.isFinite(row.value)) errors.push(`regions[${index}].value must be finite`);
     });
   }
-  validateCamera(params.wideCamera, "wideCamera", errors);
-  validateCamera(params.targetCamera, "targetCamera", errors);
+  validateCamera(params.wideCamera, "wideCamera", errors, params.zoomBounds);
+  validateCamera(params.targetCamera, "targetCamera", errors, params.zoomBounds);
   return { valid: errors.length === 0, errors };
 }
 

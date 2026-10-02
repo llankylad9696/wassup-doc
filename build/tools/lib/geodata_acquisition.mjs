@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { assembleGeodataBundle, verifyGeodataBundleManifest } from "./geodata_bundle.mjs";
@@ -7,6 +8,8 @@ const text = value => String(value ?? "").trim();
 const object = value => value && typeof value === "object" && !Array.isArray(value) ? value : null;
 const list = value => Array.isArray(value) ? value : [];
 const safeId = value => text(value).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "beat";
+const COORDINATE_CRS = "OGC:CRS84";
+const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
 function coordinate(row) {
   const value = row?.coordinate || row?.coordinates || row?.location || row;
@@ -67,11 +70,12 @@ export async function prepareGeodataForBeat({ root = process.cwd(), episode, all
     verifyGeodataBundleManifest(root, existingManifest);
     return {
       ...input,
+      coordinateCrs: input.coordinateCrs ?? COORDINATE_CRS,
       geodataBinding: {
         ...(input.geodataBinding || {}),
         bundleFile: existingManifestFile.replaceAll("\\", "/"),
         manifestSha256: existingManifest.registrationSha256,
-        sha256: existingManifest.registrationSha256,
+        sha256: sha256File(path.resolve(root, existingManifestFile)),
       },
     };
   }
@@ -113,6 +117,7 @@ export async function prepareGeodataForBeat({ root = process.cwd(), episode, all
   return {
     ...input,
     mapKind,
+    coordinateCrs: COORDINATE_CRS,
     coordinates: beat?.coordinates || coordinates,
     places: beat?.places || places,
     ...(regions.length ? { regions } : {}),
@@ -121,7 +126,7 @@ export async function prepareGeodataForBeat({ root = process.cwd(), episode, all
       bundleFile: bundle.manifestFile,
       directory: bundle.directory,
       manifestSha256: bundle.manifest.registrationSha256,
-      sha256: bundle.manifest.registrationSha256,
+      sha256: sha256File(path.resolve(root, bundle.manifestFile)),
     },
   };
 }

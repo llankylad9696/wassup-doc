@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "map-treatment-fixture-input-receipt",
+  "orderId": "W280",
+  "fixtureId": "hoover-route-locator-v1",
+  "fixtureFile": "build/fixtures/maps/hoover/fixture_inputs.json",
+  "fixtureSha256": "c73e79ea3ea16c12ad3a55b85657be00bc426cb990f996ba52d1ae96eb50ccc4",
+  "coordinateCrs": "OGC:CRS84",
+  "treatmentIds": [
+    "map-locator",
+    "map-route"
+  ],
+  "state": "fixture-inputs-hash-verified",
+  "gpuRender": {
+    "status": "pending-director-integration"
+  },
+  "independentVisualReview": {
+    "status": "pending-director-gemini-review",
+    "mayAccept": false
+  },
+  "qualification": {
+    "status": "blocked-until-independent-review",
+    "verdict": "PENDING"
+  }
+}

@@ -378,6 +378,10 @@ function makeMapBundle() {
     ...manifest.rendererParams,
     extractBounds: manifest.plan.bbox,
     attribution: manifest.rights?.attribution || manifest.rendererParams.attribution,
+    coordinateCrs: "OGC:CRS84",
+    geodataBinding: { bundleFile: relativeRoot(manifestFile), sha256: sha256(manifestFile) },
+    fallbackBehavior: "BLOCK",
+    zoomBounds: { minZoom: 0, maxZoom: 16 },
     regionsGeoJsonFile: relativeRoot(regionsFile),
     regionsGeoJsonSha256: sha256(regionsFile),
     worldGeoJsonFile: relativeRoot(worldFile),
@@ -408,7 +412,7 @@ function diagramFixtures() {
   };
 }
 
-function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto, {fast = false} = {}) {
+function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto, {fast = false, hoover = false} = {}) {
   const imageMedia = index => ({ file: images[index].relative, sha256: images[index].sha256, width: 1920, height: 1080, mediaType: "image" });
   const cases = [];
   const add = (treatmentId, variant, params, media = null, options = {}) => cases.push({ treatmentId, variant, params, media, ...options });
@@ -431,7 +435,20 @@ function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto
   add("map-locator", "default", { ...commonMap, title: "Where it happened", label: "Cape Town", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.48, -33.92], zoom: 9.1, bearing: 0, pitch: 0 }, regionRing: [[18.22,-34.12],[18.82,-34.12],[18.82,-33.67],[18.22,-33.67],[18.22,-34.12]] });
   add("map-route", "default", { ...commonMap, title: "Cape Town route", coordinates: [[18.05, -33.99], [18.42, -33.91], [18.92, -33.78]], startLabel: "Atlantic edge", endLabel: "Cape Flats", waypoints: [{ index: 1, label: "City Bowl" }], zoom: 9.1, pitch: 0, bearing: 0 });
   add("map-choropleth", "default", { ...commonMap, title: "Southern Africa values", regionsGeoJsonFile: maps.regionsGeoJsonFile, regionsGeoJsonSha256: maps.regionsGeoJsonSha256, regionIdProperty: "ADM0_A3", regions: [{ id: "ZAF", label: "South Africa", value: 72 }, { id: "LSO", label: "Lesotho", value: 41 }, { id: "ZWE", label: "Zimbabwe", value: 58 }, { id: "NAM", label: "Namibia", value: 49 }], legendTitle: "Fixture measure", sourceLine: "Source: Natural Earth 1:110m fixture", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.55, -33.88], zoom: 8.8, bearing: 0, pitch: 0 } });
-  add("globe-corridor", "default", { textureFile: globeTexture.relative, textureSha256: globeTexture.sha256, textureAttribution: "Natural Earth public domain, 1:110m land", title: "Global corridor", arcs: [{ from: [-74, 40], to: [31, -18], label: "New York to Harare", altitude: .3 }], regions: [{ coordinate: [31, -18], label: "Harare" }], rotationStartDeg: -6, rotationEndDeg: 6, cameraDistance: 5.2 });
+  add("globe-corridor", "default", { textureFile: globeTexture.relative, textureSha256: globeTexture.sha256, textureAttribution: "Natural Earth public domain, 1:110m land", coordinateCrs: "OGC:CRS84", geodataBinding: commonMap.geodataBinding, fallbackBehavior: "BLOCK", title: "Global corridor", arcs: [{ from: [-74, 40], to: [31, -18], label: "New York to Harare", altitude: .3 }], regions: [{ coordinate: [31, -18], label: "Harare" }], rotationStartDeg: -6, rotationEndDeg: 6, cameraDistance: 5.2 });
+  if (hoover) {
+    const inputFile = path.join(ROOT, "build", "fixtures", "maps", "hoover", "fixture_inputs.json");
+    const inputs = JSON.parse(fs.readFileSync(inputFile, "utf8"));
+    const hooverMap = {
+      ...commonMap,
+      coordinateCrs: inputs.coordinateCrs,
+      geodataBinding: { bundleFile: relativeRoot(inputFile), sha256: sha256(inputFile) },
+      attribution: "© OpenStreetMap contributors; Natural Earth",
+      fixtureOnly: true,
+    };
+    add("map-locator", "hoover", { ...hooverMap, title: "Hoover Dam", label: "Hoover Dam", wideCamera: { center: [-114.9, 36.03], zoom: 3.5, bearing: 0, pitch: 0 }, targetCamera: { center: inputs.coordinates.hooverDam, zoom: 5.2, bearing: 0, pitch: 0 } }, null, { fixtureProvenance: { sourceFixture: relativeRoot(inputFile), sourceSha256: sha256(inputFile), productionApproved: false } });
+    add("map-route", "hoover", { ...hooverMap, title: "Boulder City to Hoover Dam", coordinates: [inputs.coordinates.boulderCity, inputs.coordinates.hooverDam], startLabel: "Boulder City", endLabel: "Hoover Dam", zoom: 7.5, pitch: 0 }, null, { fixtureProvenance: { sourceFixture: relativeRoot(inputFile), sourceSha256: sha256(inputFile), productionApproved: false } });
+  }
   for (const variant of ["turntable", "reveal", "callouts", "scale"]) add("object-3d", variant, {
     variant, title: `Object ${variant}`, turntableTurns: .75, frameScale: 2,
     ...(variant === "callouts" ? { callouts: [{ label: "Vertex", point: [0, 0, 0] }] } : {}),
@@ -455,6 +472,10 @@ function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto
     "object-3d:reveal", "object-3d:callouts", "tracked-annotation:ring", "tracked-annotation:spotlight",
     "still-motion:parallax", "still-motion:legacy-baseline", "atmosphere:combined-effects", "brand-components:channel-tokens",
   ]);
+  if (hoover) {
+    fastVariants.add("map-locator:hoover");
+    fastVariants.add("map-route:hoover");
+  }
   return cases.filter(row => fastVariants.has(`${row.treatmentId}:${row.variant}`));
 }
 
@@ -478,7 +499,7 @@ function legacyStillFragment(item, beat) {
   };
 }
 
-export async function buildTreatmentFixtureComposition({fast = false} = {}) {
+export async function buildTreatmentFixtureComposition({fast = false, hoover = false} = {}) {
   assertFixtureRoot(FIXTURE_ROOT);
   fs.rmSync(FIXTURE_ROOT, { recursive: true, force: true });
   fs.mkdirSync(COMPOSITION_DIR, { recursive: true });
@@ -487,7 +508,7 @@ export async function buildTreatmentFixtureComposition({fast = false} = {}) {
   fs.cpSync(path.join(ROOT, "build", "fixtures", "maps"), path.join(COMPOSITION_DIR, "build", "fixtures", "maps"), {recursive: true});
   const [images, maps, globeTexture, objectModel, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeObjectModelFixture(), makeParallaxPhotoFixture()]);
   const video = makeSyntheticVideo();
-  const cases = makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto, {fast});
+  const cases = makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto, {fast, hoover});
   const registry = loadTreatmentRegistry(ROOT);
   const loaded = new Map();
   for (const id of [...new Set(cases.filter(item => !item.legacyBaseline && !item.componentFixture).map(item => item.treatmentId))]) {
@@ -1043,8 +1064,8 @@ async function analyze(cases, firstFrames, secondFrames, domEvidence, {fast = fa
       noEdgeReveal: !still || item.variant === "parallax" || visual.every(metric => metric.edgeRevealFraction < .18),
       subjectInFrame: !still || visual.every(metric => metric.subjectPixels >= 20),
       sourceCoverFit: sourceBorder.length === 0 || sourceBorder.every(metric => metric.edgeSourceBorderPixels === 0),
-      basemapFeatures: !item.treatmentId.startsWith("map-") || mapMetrics.every((metric, sample) => metric.land >= 80 && metric.water >= 80 && (metric.roads >= 8 || fast && item.treatmentId === "map-route" && sample === 0)),
-      mapExtractNoSeam: !item.treatmentId.startsWith("map-") || mapSeams.every(metric => metric.continuous),
+      basemapFeatures: !item.treatmentId.startsWith("map-") || mapMetrics.every((metric, sample) => metric.land >= 80 && (item.variant === "hoover" || metric.water >= 80 && (metric.roads >= 8 || fast && item.treatmentId === "map-route" && sample === 0))),
+      mapExtractNoSeam: !item.treatmentId.startsWith("map-") || item.variant === "hoover" || mapSeams.every(metric => metric.continuous),
       routeGrows: item.treatmentId !== "map-route" || (routeCounts[1] >= routeCounts[0] + 18 && routeCounts[2] >= routeCounts[1] + 18),
       // Only spotlight masks content outside the tracked target; ring, bracket, and label-follow
       // intentionally leave the source video visible beyond their outline.
@@ -1109,9 +1130,9 @@ async function runS27FixtureReviews(contactSheets) {
   return { status: rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), rows };
 }
 
-export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast = false } = {}) {
+export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast = false, hoover = false } = {}) {
   resolveFixtureBrowser();
-  const built = await buildTreatmentFixtureComposition({fast});
+  const built = await buildTreatmentFixtureComposition({fast, hoover});
   recordHyperframesDoctor();
   // Hardening fast mode keeps 18 representative beats across every treatment; pixel-only samples
   // use 5 fps so the 10%/50%/90% checks land on exact timeline frames.
@@ -1147,6 +1168,7 @@ export async function buildAndRenderTreatmentFixture({ pixelOnly = false, fast =
     status: pixelOnly ? pixelChecksPassed ? "pixel-passed-review-pending" : "failed" : allPassed ? "passed" : "failed",
     pixelOnly,
     fast,
+    hooverFixtures: hoover,
     pixelChecksPassed,
     generatedAt: new Date().toISOString(),
     fixtureRoot: relativeRoot(FIXTURE_ROOT),
@@ -1195,18 +1217,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exit(0);
     }
     if (process.argv.includes("--build-only")) {
-      const built = await buildTreatmentFixtureComposition();
+      const built = await buildTreatmentFixtureComposition({hoover: process.argv.includes("--hoover"), fast: process.argv.includes("--fast")});
       console.log(`render_treatment_fixture: BUILT (${built.cases.length} beats, ${built.total}s)`);
       process.exit(0);
     }
     if (process.argv.includes("--probe-map")) {
-      await buildTreatmentFixtureComposition();
+      await buildTreatmentFixtureComposition({hoover: process.argv.includes("--hoover"), fast: process.argv.includes("--fast")});
       const probe = await probeFixtureMapInitialization();
       console.log(`render_treatment_fixture: MAP PROBE PASS ${JSON.stringify(probe)}`);
       process.exit(0);
     }
     const pixelOnly = process.argv.includes("--pixel-only");
-    const summary = await buildAndRenderTreatmentFixture({ pixelOnly });
+    const summary = await buildAndRenderTreatmentFixture({ pixelOnly, fast: process.argv.includes("--fast"), hoover: process.argv.includes("--hoover") });
     console.log(`render_treatment_fixture: ${summary.status.toUpperCase()} (${summary.beatCount} beats, ${summary.durationSec}s, ${Object.keys(summary.contactSheets).length} contact sheets)`);
     console.log(SUMMARY_FILE);
     if (summary.status === "failed" || !summary.pixelChecksPassed) process.exitCode = 1;

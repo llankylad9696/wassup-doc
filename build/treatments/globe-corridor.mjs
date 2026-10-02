@@ -1,12 +1,18 @@
-import { beatDuration, cssAttr, escapeHtml, mapTheme, resolvedCanvas, slug, stringValue, text, validCoordinate } from "./map-common.mjs";
+import {
+  beatDuration, cssAttr, escapeHtml, mapTheme, resolvedCanvas, slug, stringValue, text,
+  validateCoordinateCrs, validateFallbackBehavior, validateGeodataBinding, validateSha256, validGeographicCoordinate,
+} from "./map-common.mjs";
 
 export const TREATMENT_ID = "globe-corridor";
 export const PARAMS_SCHEMA = {
   type: "object",
-  required: ["textureFile", "textureAttribution", "title", "arcs"],
+  required: ["textureFile", "textureSha256", "textureAttribution", "title", "coordinateCrs", "geodataBinding", "fallbackBehavior", "arcs"],
   properties: {
-    textureFile: { type: "string", minLength: 1 }, textureAttribution: { type: "string", minLength: 1, maxLength: 180 },
+    textureFile: { type: "string", minLength: 1 }, textureSha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" }, textureAttribution: { type: "string", minLength: 1, maxLength: 180 },
     title: { type: "string", minLength: 1, maxLength: 120 },
+    coordinateCrs: { type: "string", const: "OGC:CRS84" },
+    geodataBinding: { type: "object", required: ["bundleFile", "sha256"], properties: { bundleFile: { type: "string", minLength: 1 }, sha256: { type: "string", pattern: "^[a-fA-F0-9]{64}$" } }, additionalProperties: true },
+    fallbackBehavior: { type: "string", const: "BLOCK" },
     arcs: {
       type: "array", minItems: 1, maxItems: 16,
       items: { type: "object", required: ["from", "to", "label"], properties: { from: { type: "array", minItems: 2, maxItems: 2 }, to: { type: "array", minItems: 2, maxItems: 2 }, label: { type: "string", minLength: 1, maxLength: 100 }, altitude: { type: "number", minimum: .05, maximum: .8 }, width: { type: "number", minimum: .004, maximum: .03 } } },
@@ -54,26 +60,31 @@ export function validateParams(params) {
   const texture = text(params.textureFile);
   if (!texture) errors.push("textureFile is required");
   else if (/^(?:[a-z]+:|\/|\\)/i.test(texture) || texture.split(/[\\/]/).includes("..")) errors.push("textureFile must be a safe project-relative file");
+  validateSha256(params.textureSha256, "textureSha256", errors);
+  validateCoordinateCrs(params.coordinateCrs, errors);
+  validateGeodataBinding(params.geodataBinding, errors);
+  validateFallbackBehavior(params.fallbackBehavior, errors);
   stringValue(params.textureAttribution, "textureAttribution", errors, 180);
   stringValue(params.title, "title", errors, 120);
   if (!Array.isArray(params.arcs) || params.arcs.length < 1 || params.arcs.length > 16) errors.push("arcs must contain 1-16 rows");
   else params.arcs.forEach((arc, index) => {
-    validCoordinate(arc?.from, `arcs[${index}].from`, errors);
-    validCoordinate(arc?.to, `arcs[${index}].to`, errors);
+    validGeographicCoordinate(arc?.from, `arcs[${index}].from`, errors);
+    validGeographicCoordinate(arc?.to, `arcs[${index}].to`, errors);
+    if (Array.isArray(arc?.from) && Array.isArray(arc?.to) && arc.from.length === 2 && arc.to.length === 2 && arc.from[0] === arc.to[0] && arc.from[1] === arc.to[1]) errors.push(`arcs[${index}] endpoints must be distinct`);
     stringValue(arc?.label, `arcs[${index}].label`, errors, 100);
-    if (arc?.altitude !== undefined && (!finite(Number(arc.altitude)) || Number(arc.altitude) < 0.05 || Number(arc.altitude) > 0.8)) errors.push(`arcs[${index}].altitude must be within [0.05,0.8]`);
-    if (arc?.width !== undefined && (!finite(Number(arc.width)) || Number(arc.width) < .004 || Number(arc.width) > .03)) errors.push(`arcs[${index}].width must be within [0.004,0.03]`);
+    if (arc?.altitude !== undefined && (!finite(arc.altitude) || arc.altitude < 0.05 || arc.altitude > 0.8)) errors.push(`arcs[${index}].altitude must be within [0.05,0.8]`);
+    if (arc?.width !== undefined && (!finite(arc.width) || arc.width < .004 || arc.width > .03)) errors.push(`arcs[${index}].width must be within [0.004,0.03]`);
   });
   if (params.regions !== undefined) {
     if (!Array.isArray(params.regions) || params.regions.length > 24) errors.push("regions must contain at most 24 rows");
     else params.regions.forEach((region, index) => {
-      validCoordinate(region?.coordinate, `regions[${index}].coordinate`, errors);
+      validGeographicCoordinate(region?.coordinate, `regions[${index}].coordinate`, errors);
       stringValue(region?.label, `regions[${index}].label`, errors, 80);
-      if (region?.radius !== undefined && (!finite(Number(region.radius)) || Number(region.radius) < .03 || Number(region.radius) > .2)) errors.push(`regions[${index}].radius must be within [0.03,0.2]`);
+      if (region?.radius !== undefined && (!finite(region.radius) || region.radius < .03 || region.radius > .2)) errors.push(`regions[${index}].radius must be within [0.03,0.2]`);
     });
   }
-  for (const key of ["rotationStartDeg", "rotationEndDeg"]) if (params[key] !== undefined && !finite(Number(params[key]))) errors.push(`${key} must be finite`);
-  if (params.cameraDistance !== undefined && (!finite(Number(params.cameraDistance)) || Number(params.cameraDistance) < 3.2 || Number(params.cameraDistance) > 8)) errors.push("cameraDistance must be within [3.2,8]");
+  for (const key of ["rotationStartDeg", "rotationEndDeg"]) if (params[key] !== undefined && !finite(params[key])) errors.push(`${key} must be finite`);
+  if (params.cameraDistance !== undefined && (!finite(params.cameraDistance) || params.cameraDistance < 3.2 || params.cameraDistance > 8)) errors.push("cameraDistance must be within [3.2,8]");
   return { valid: errors.length === 0, errors };
 }
 
@@ -122,7 +133,10 @@ export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
     `tl.to(${JSON.stringify(selector)},{opacity:0,duration:${outro.toFixed(4)},ease:"power2.in"},t0+${Math.max(0, duration - outro).toFixed(4)});` + runtime({ rootId, duration, params, theme, width: size.width, height: size.height });
   return {
     html, css, timeline,
-    assets: [{ role: "natural-earth-texture", file: params.textureFile, ...(text(params.textureSha256) ? { sha256: text(params.textureSha256).toLowerCase() } : {}) }],
+    assets: [
+      { role: "natural-earth-texture", file: params.textureFile, sha256: text(params.textureSha256).toLowerCase() },
+      { role: "geodata-binding", file: params.geodataBinding.bundleFile || params.geodataBinding.file || params.geodataBinding.manifestFile, sha256: text(params.geodataBinding.sha256 || params.geodataBinding.manifestSha256 || params.geodataBinding.bundleSha256).toLowerCase() },
+    ],
     qa: { expectText: [...new Set([params.title, ...labels, params.textureAttribution])], expectElements: ["globe-canvas", "globe-title", "globe-label", "globe-attribution"] },
   };
 }
