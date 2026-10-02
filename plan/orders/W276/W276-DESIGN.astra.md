@@ -392,3 +392,132 @@ Rendering fixtures; qualification harness execution; visual-review authorship; q
    ```
 
    A missing W272 dependency keeps readiness at `no`; it does not permit skipping the W276 lane checks.
+
+
+## Amendment 2
+
+1. **Resolve the `enabled`/`blocked` contradiction by separating registry status from effective snapshot status.**
+
+   In `build/config/treatment_registry.json`, the invariant applies to the registry record and therefore to the snapshot field `registryStatus`:
+
+   - `registryStatus: "enabled"` or `"qualified"` requires `enabled: true`.
+   - `registryStatus: "blocked"` or `"deprecated"` requires `enabled: false`.
+
+   In `build/schemas/CapabilitySnapshotV1.schema.json` and `build/tools/lib/capability_registry.mjs`, `status` is the effective runtime status and may differ from `registryStatus` only as follows:
+
+   | `registryStatus` | Qualification result | Snapshot `status` | `enabled` | `executable` |
+   |---|---|---|---:|---:|
+   | `enabled` | not applicable | `enabled` | `true` | `false` |
+   | `blocked` | not applicable | `blocked` | `false` | `false` |
+   | `deprecated` | not applicable | `deprecated` | `false` | `false` |
+   | `qualified` | every receipt and renderer passes | `qualified` | `true` | `true` |
+   | `qualified` | any receipt or renderer is stale, unavailable, invalid, or failed | `blocked` | `true` | `false` |
+
+   Therefore, `registryStatus: "qualified"`, `status: "blocked"`, and `enabled: true` is an explicitly valid effective snapshot entry. This is the only valid `status: "blocked"` / `enabled: true` combination.
+
+2. **Define the exact snapshot transition rules.**
+
+   In `build/tools/lib/capability_registry.mjs`, `buildCapabilitySnapshot()` must copy:
+
+   - `registryStatus` from the registry record’s `status`.
+   - `enabled` from the registry record’s `enabled`.
+   - `statusReason` from the registry record’s `statusReason`.
+   - All sorted capability and dependency fields from the registry record.
+
+   It must then apply these exact transitions:
+
+   - Registry `enabled` remains effective `status: "enabled"` with `blockReasons: ["QUALIFICATION_REQUIRED"]`, plus `DEPENDENCY_DECLARATION_UNKNOWN` when `requiredDataKinds` or `rendererDependencies` is `null`.
+   - Registry `blocked` remains effective `status: "blocked"` with `blockReasons: ["REGISTRY_BLOCKED"]`.
+   - Registry `deprecated` remains effective `status: "deprecated"` with `blockReasons: ["REGISTRY_DEPRECATED"]`.
+   - Registry `qualified` becomes effective `status: "qualified"` and `executable: true` only when every qualification reference and renderer dependency passes.
+   - Registry `qualified` becomes effective `status: "blocked"` and `executable: false` when any required check fails. Keep `registryStatus: "qualified"`, `enabled: true`, and the registry `statusReason`; add the applicable computed reasons in the specified enum order.
+
+   `assertTreatmentAvailable()` must require both `entry.status === "qualified"` and `entry.executable === true`. A qualified registry entry whose effective snapshot is blocked must throw.
+
+3. **Encode the exception in the snapshot schema and runtime validation.**
+
+   In `build/schemas/CapabilitySnapshotV1.schema.json`, retain both required fields `registryStatus` and `status`. Apply the boolean consistency rule to `registryStatus` and `enabled`, not blindly to effective `status`.
+
+   Add these runtime-valid transition constraints in `build/tools/lib/capability_registry.mjs`:
+
+   - `registryStatus: "enabled"` permits only `status: "enabled"`, `enabled: true`, `executable: false`.
+   - `registryStatus: "blocked"` permits only `status: "blocked"`, `enabled: false`, `executable: false`.
+   - `registryStatus: "deprecated"` permits only `status: "deprecated"`, `enabled: false`, `executable: false`.
+   - `registryStatus: "qualified"` permits either:
+     - `status: "qualified"`, `enabled: true`, `executable: true`; or
+     - `status: "blocked"`, `enabled: true`, `executable: false`.
+
+   `validateCapabilitySnapshot()` must rebuild the snapshot from context and accept the qualified-to-effective-blocked case only when the rebuilt result has exactly those values.
+
+4. **Update the status tests to distinguish registry validation from snapshot validation.**
+
+   In `build/tools/test_treatment_status_validation.mjs`, the eight status/boolean combinations apply to registry records and `registryStatus`; exactly these four pass:
+
+   - `enabled` / `true`
+   - `qualified` / `true`
+   - `blocked` / `false`
+   - `deprecated` / `false`
+
+   Add a separate test for a `qualified` registry record whose evidence is stale or unavailable. It must produce:
+
+   ```text
+   registryStatus: "qualified"
+   status: "blocked"
+   enabled: true
+   executable: false
+   ```
+
+   `validateCapabilitySnapshot()` must accept that result, and `assertTreatmentAvailable()` must reject it.
+
+5. **Proceed without W272 and classify its absence only as an integration blocker.**
+
+   The absence reported by Luna applies to these W272 dependencies:
+
+   - W272 baseline config
+   - W272 implementation module
+   - W272 freeze CLI
+   - W272 retained-artifact manifest
+   - W272 readiness report
+
+   Their absence does not permit stopping W276 implementation and does not permit inventing substitutes. Luna must modify or create only these W276 files named in `W276-DESIGN.astra.md` and Amendment 1:
+
+   - `build/config/treatment_registry.json`
+   - `build/tools/lib/capability_registry.mjs`
+   - `build/schemas/CapabilitySnapshotV1.schema.json`
+   - `build/schemas/TreatmentQualificationV1.schema.json`
+   - `build/tools/test_capability_registry.mjs`
+   - `build/tools/test_treatment_status_validation.mjs`
+   - `build/tools/test_p00_capability_snapshot.mjs`
+   - `build/tools/test_capability_profile_validation.mjs`
+
+   Do not create or modify any W272 baseline, module, CLI, manifest, or readiness artifact, and do not fabricate a W272 commit.
+
+6. **Record the W272 blocker and keep readiness at `no`.**
+
+   The W276 lane report containing `W276-READY-TO-SHIP` must record that all five W272 dependencies listed above are absent from the checkout. The final line remains:
+
+   ```text
+   W276-READY-TO-SHIP: no
+   ```
+
+   This remains `no` until the director verifies W272 integration, existing P00/profile suites, unchanged production routing, and preservation of the `object-3d` hold.
+
+7. **Run the available W276 checks despite the missing W272 files.**
+
+   After implementation, Luna must run:
+
+   ```sh
+   node --check build/tools/lib/capability_registry.mjs
+   node build/tools/test_capability_registry.mjs
+   node build/tools/test_treatment_status_validation.mjs
+   git diff --check
+   ```
+
+   Luna must create the two director-time test files but must not treat the missing W272 integration tree as a reason to claim those checks passed. The director runs:
+
+   ```sh
+   node build/tools/test_p00_capability_snapshot.mjs
+   node build/tools/test_capability_profile_validation.mjs
+   ```
+
+   Any sandbox `spawn EPERM` remains pending integration and cannot be converted into a passing result.
