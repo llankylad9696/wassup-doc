@@ -28,8 +28,19 @@ if [ "${LANE_REPAIR_WORKER:-0}" != "1" ]; then
     design|architecture|diagnosis|review|integration|implementation|complex) ;;
     *) echo "lane refused: order $order has no valid 'Kind:' line (facts|mechanical|design|architecture|diagnosis|review|integration|implementation|complex)" >&2; exit 65 ;;
   esac
+  # User 2026-10-02: "ASTRA should simply decide what to do and then luna lanes ... can all implement". Luna may run an
+  # implementation order only when it names an Astra decision spec (`Design: <path>.astra.md`, produced by
+  # plan/tools/ask_astra.mjs) that exists. Design/architecture/diagnosis/review/integration/complex stay on Astra.
   case "$kind" in
     facts|mechanical) ;;
+    implementation)
+      case "$model" in gpt-6-astra) ;;
+        *luna*)
+          design="$(grep -m1 -iE '^Design:[[:space:]]*' "$order" 2>/dev/null | sed -E 's/^[Dd]esign:[[:space:]]*//; s/[[:space:]]+$//')"
+          case "$design" in *.astra.md) ;; *) echo "lane refused: Luna implementation order needs 'Design: <spec>.astra.md' (an Astra decision spec)" >&2; exit 66 ;; esac
+          [ -f "$root/$design" ] || [ -f "$design" ] || { echo "lane refused: Astra design spec not found: $design" >&2; exit 66; } ;;
+        *) echo "lane refused: implementation runs on gpt-6-luna with an Astra design spec, or on gpt-6-astra (requested $model)" >&2; exit 66 ;;
+      esac ;;
     *) case "$model" in gpt-6-astra) ;; *) echo "lane refused: Kind '$kind' is complex work and must run on gpt-6-astra (requested $model)" >&2; exit 66 ;; esac ;;
   esac
 fi
