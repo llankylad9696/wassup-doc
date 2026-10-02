@@ -1,6 +1,8 @@
 # Work order W268-PROVIDER-QUERY-INTELLIGENCE: build each provider its own query, the way its 2026 docs recommend
 
-Worker: gpt-6-luna. Work ONLY in `.worktrees/W268` (fresh at HEAD). ORDER = W268. Network allowed.
+Kind: implementation
+
+Worker: gpt-6-astra. Work ONLY in `.worktrees/W268` (fresh at HEAD). ORDER = W268. Network allowed.
 
 ## Authority
 This file is the work order. The director (Opus) dispatches it through `plan/tools/lane.sh`, as for W181-W258, under the standing statement (2026-09-28, verbatim): "Everything that needs to be approved for full channels and episodes going forward is appproved". No control-packet entry is required. The packet runtime sidecar only tracks HEAD identity; a packet head that differs from the worktree HEAD is expected and does not block this order. The report format is plain markdown.
@@ -51,3 +53,10 @@ Also: "It needs to be context aware always so "workers" doesn't show people in t
 
 ## Rules
 Never remove a provider. Acceptance adds `node build/tools/test_sourcing_query_planner.mjs`, `node build/tools/test_provider_profiles.mjs`, `node --test engine/tests/pool_harvest.test.mjs`.
+
+## Resume note (2026-10-02 19:35)
+The previous run of this order failed on infrastructure (elevated Windows sandbox account lockout, error 1909, and/or Agent.Space 429). Lanes now run the unelevated sandbox. Any changes already in this worktree are yours: review them, finish every task, run the acceptance checks, and write the full report.
+
+
+## Astra takeover (2026-10-02 19:50)
+This order is complex work and now runs on gpt-6-astra (user hard rule: complex work goes to Astra, not Luna). Any changes already in this worktree were made by a Luna worker and are UNREVIEWED drafts: review them critically, keep only what is correct and complete, redo what is not, then finish every task and write the full report.
