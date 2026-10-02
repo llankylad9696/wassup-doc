@@ -153,8 +153,8 @@ try {
   write("build/tools/test_ok_a.mjs", `${stamp("a")} setTimeout(() => {}, 300);`);
   write("build/tools/test_ok_b.mjs", `${stamp("b")} setTimeout(() => {}, 300);`);
   write("build/tools/test_fails.mjs", `${stamp("f")} console.error("boom"); process.exit(3);`);
-  write("build/tools/test_engine_release_train.mjs", `${stamp("git-heavy", 500)}`);
-  write("build/tools/test_treatment_fixture_render.mjs", `${stamp("gpu-a", 250)}`);
+  write("build/tools/test_engine_release_train.mjs", `${stamp("git-heavy", 4000)}`); // long enough to overlap under heavy preship load
+  write("build/tools/test_treatment_fixture_render.mjs", `${stamp("gpu-a", 1500)}`);
   write("build/tools/test_pipeline_e2e_fixture.mjs", `${stamp("gpu-b", 250)}`);
   const tests = ["build/tools/test_engine_release_train.mjs", "build/tools/test_ok_a.mjs", "build/tools/test_fails.mjs", "build/tools/test_ok_b.mjs", "build/tools/test_treatment_fixture_render.mjs", "build/tools/test_pipeline_e2e_fixture.mjs"];
   const rows = runAffectedTests(root, tests, {status: () => "", continueOnFailure: true, stdio: "pipe", concurrency: 3});
