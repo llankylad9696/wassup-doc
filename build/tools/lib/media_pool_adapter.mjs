@@ -757,17 +757,22 @@ function capPoolCandidates({entityMedia, allCandidates}, plan, isApiSlot, maxCan
     if (!byAllocation.has(alias.allocationId)) byAllocation.set(alias.allocationId, []);
     byAllocation.get(alias.allocationId).push(candidate);
   }
-  const keep = new Set();
+  // A candidate stays in an entity group only when a slot of THAT entity kept it: the published slot
+  // items carry only their own allocation's aliases, so S13 needs an alias for every (entity, candidate)
+  // pair a slice references ("candidate ... has no allocation alias for coverage entity ...").
+  const keep = new Set(), keepByEntity = new Set();
   for (const item of plan.items) {
     if (!item?.allocationId || !isApiSlot(item)) continue;
     const fallbackTypes = mediaTypeFallbackLadder(item.mediaType, item);
     const eligible = (byAllocation.get(item.allocationId) || []).filter(candidate => candidate.mediaType === item.mediaType || fallbackTypes.includes(candidate.mediaType));
     eligible.sort((a, b) => (Number(b.relevanceScore) || 0) - (Number(a.relevanceScore) || 0) || cmp(a.id, b.id));
-    for (const candidate of eligible.slice(0, maxCandidatesPerSlot)) keep.add(candidate.id);
+    for (const candidate of eligible.slice(0, maxCandidatesPerSlot)) {
+      keep.add(candidate.id);
+      for (const alias of candidate.allocationAliases) if (alias.allocationId === item.allocationId) keepByEntity.add(`${alias.coverageEntityId} ${candidate.id}`);
+    }
   }
-  if (keep.size === allCandidates.length) return {entityMedia, allCandidates};
   const capped = new Map();
-  for (const [key, group] of entityMedia) capped.set(key, {...group, candidateIds: new Set([...group.candidateIds].filter(id => keep.has(id)))});
+  for (const [key, group] of entityMedia) capped.set(key, {...group, candidateIds: new Set([...group.candidateIds].filter(id => keepByEntity.has(`${group.entityId} ${id}`)))});
   return {entityMedia: capped, allCandidates: allCandidates.filter(candidate => keep.has(candidate.id))};
 }
 

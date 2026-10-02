@@ -719,3 +719,42 @@ test("per-slot cap keeps pool slices and slot items on one candidate set (S13 'a
   for (const item of Object.values(result.batch.items)) assert.ok(item.candidates.length <= cap, "each slot respects the configured cap");
   for (const slice of result.batch.poolSlices || []) for (const ref of slice.items) assert.ok(batchIds.has(ref.candidateId), `slice ref ${ref.candidateId} exists in the batch`);
 });
+
+test("per-slot cap keeps a shared candidate in an entity's slices only when that entity's slot kept it (S13 'no allocation alias for coverage entity' regression)", async () => {
+  const plan = makePlan();
+  // Two coverage entities, one slot each, so a candidate shared by both can be kept by one slot only.
+  const [entity] = plan.coverageEntities;
+  plan.coverageEntities = plan.items.map((item, index) => ({...entity, entityId: `${entity.entityId}-${index + 1}`, allocationIds: [item.allocationId], beatIds: [item.scriptBeatId]}));
+  plan.coverageEntitiesSha256 = hashCanonical(plan.coverageEntities);
+  const base = harvestArgs(plan);
+  const result = await harvestPoolFirst({
+    ...base,
+    maxResults: 120,
+    // The same 100 records come back for every slot, ranked differently per slot, so slot caps keep
+    // different subsets of one shared candidate set.
+    // Both slots see the same 60 shared records; slot 2 also sees 60 better unique records, so its cap
+    // drops shared records that slot 1 keeps.
+    search: async job => {
+      const second = job.sourceSlot.allocationId === "allocation-2";
+      const row = (id, index, score) => ({
+        id, provider: job.providerId, providerId: id.split(":").slice(1).join(":"),
+        title: "Harbor survey route", description: "A survey route along a harbor edge.", mediaType: job.mediaType,
+        previewUrl: `https://example.test/p/${id}.jpg`, downloadUrl: `https://example.test/m/${id}.jpg`,
+        recordUrl: `https://example.test/r/${encodeURIComponent(id)}`, creator: "Fixture archive", rawRights: "CC BY 4.0",
+        license: "cc-by", rightsStatus: "usable", attribution: "Fixture archive", relevanceScore: score,
+      });
+      const shared = Array.from({length: 60}, (_, index) => row(`${job.providerId}:${job.searchMediaType}-shared-${index}`, index, 0.1 + index / 200));
+      const unique = second ? Array.from({length: 60}, (_, index) => row(`${job.providerId}:${job.searchMediaType}-unique-${index}`, 1000 + index, 0.9 + index / 1000)) : [];
+      return {candidates: [...shared, ...unique]};
+    },
+  });
+  assert.equal(result.status, "succeeded");
+  const aliasEntities = new Map();
+  for (const item of Object.values(result.batch.items)) for (const candidate of item.candidates) {
+    if (!aliasEntities.has(candidate.id)) aliasEntities.set(candidate.id, new Set());
+    for (const alias of candidate.allocationAliases) aliasEntities.get(candidate.id).add(alias.coverageEntityId);
+  }
+  for (const slice of result.batch.poolSlices || []) for (const ref of slice.items) {
+    assert.ok(aliasEntities.get(ref.candidateId)?.has(slice.entityId), `slice ref ${ref.candidateId} has an alias for entity ${slice.entityId}`);
+  }
+});
