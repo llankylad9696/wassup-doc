@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import {candidateBatchPoolBinding} from "./batch_hash.mjs";
 import {mediaTypeFallbackLadder} from "./sourcing_policy.mjs";
 import {compactProviderQuery, poolSearchTierPolicy, providerFitsContentClass, providerTierRankFor} from "./sourcing_query_planner.mjs";
@@ -741,7 +743,15 @@ function createPoolSlices({entityMedia, allCandidates, rightsSnapshotSha256, pla
   return {slices, overflowGaps, poolHash: computePoolHash({slices, overflowGaps})};
 }
 
-function assembleBatch({plan, jobs, completed, producerAgent, producerRunId, planPath, planContentSha256, isApiSlot}) {
+function poolSlotCandidateCap(root = process.cwd()) {
+  try {
+    const value = JSON.parse(fs.readFileSync(path.join(root, "build/config/provider_capabilities.json"), "utf8"))?.poolSearchTiering?.maxCandidatesPerSlot;
+    if (value !== undefined && (!Number.isInteger(value) || value < 1)) throw new Error("poolSearchTiering.maxCandidatesPerSlot must be a positive integer");
+    return value ?? 120;
+  } catch (error) { if (error?.code === "ENOENT") return 120; throw error; }
+}
+
+function assembleBatch({plan, jobs, completed, producerAgent, producerRunId, planPath, planContentSha256, isApiSlot, maxCandidatesPerSlot = poolSlotCandidateCap()}) {
   const trace = process.env.W190_SHADOW_TRACE === "1";
   const traceAt = trace ? Date.now() : 0;
   const traceStep = name => { if (trace) process.stdout.write(`[w190-shadow] S12 assemble ${name} elapsedMs=${Date.now() - traceAt}\n`); };
@@ -792,6 +802,13 @@ function assembleBatch({plan, jobs, completed, producerAgent, producerRunId, pla
       ...candidate,
       allocationAliases: candidate.allocationAliases.filter(alias => alias.allocationId === item.allocationId),
     })).sort((a, b) => cmp(a.id, b.id));
+    // Each slot carries at most the configured number of best candidates (relevance first). Without a
+    // cap every slot copied its entity's whole pool and the published batch overflowed JSON.stringify.
+    if (candidates.length > maxCandidatesPerSlot) {
+      const keep = new Set([...candidates].sort((a, b) => (Number(b.relevanceScore) || 0) - (Number(a.relevanceScore) || 0) || cmp(a.id, b.id))
+        .slice(0, maxCandidatesPerSlot).map(candidate => candidate.id));
+      for (let index = candidates.length - 1; index >= 0; index -= 1) if (!keep.has(candidates[index].id)) candidates.splice(index, 1);
+    }
     const queries = uniqueSorted(itemJobs.map(job => job.query));
     const aliasByHash = new Map();
     for (const candidate of candidates) for (const alias of candidate.allocationAliases) {

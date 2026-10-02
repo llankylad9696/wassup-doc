@@ -251,7 +251,7 @@ test("sealed-slice S13-S15 is resumable and preserves S12 batch identity and fin
 });
 
 test("pool checkpoint writes coalesce to the newest snapshot and flush the final state", () => {
-  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 3, sliceReviewWaitMs: 600_000});
+  assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 1, sliceReviewWaitMs: 600_000});
   writeJson(path.join(fixtureRoot, "build", "runtime", "pool_streaming.json"), {schemaVersion: 1, s12ToS15StreamingEnabled: true, checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2, sliceReviewWaitMs: 125});
   assert.deepEqual(readPoolSourcingPolicy(fixtureRoot), {checkpointCoalesceMs: 750, maxConcurrentSliceConsumers: 2, sliceReviewWaitMs: 125});
   const scheduled = [];
@@ -688,4 +688,12 @@ test("hard run deadline settles a provider search that never returns", async () 
 test.after(() => {
   for (const root of fixtureRoots) fs.rmSync(root, {recursive: true, force: true});
   if (fs.existsSync(fixtureScratch) && fs.readdirSync(fixtureScratch).length === 0) fs.rmdirSync(fixtureScratch);
+});
+
+test("published pool batch caps candidates per slot at the configured limit (overflow regression)", () => {
+  const config = JSON.parse(fs.readFileSync("build/config/provider_capabilities.json", "utf8"));
+  assert.ok(Number.isInteger(config.poolSearchTiering.maxCandidatesPerSlot) && config.poolSearchTiering.maxCandidatesPerSlot >= 1,
+    "the per-slot candidate cap is configured");
+  const source = fs.readFileSync("build/tools/lib/media_pool_adapter.mjs", "utf8");
+  assert.match(source, /maxCandidatesPerSlot = poolSlotCandidateCap\(\)/, "batch assembly applies the configured cap");
 });

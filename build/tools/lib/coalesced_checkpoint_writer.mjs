@@ -4,7 +4,7 @@ import {readJson, writeJson} from "./files.mjs";
 
 export function readPoolSourcingPolicy(root = process.cwd()) {
   const file = path.join(root, "build", "runtime", "pool_streaming.json");
-  if (!fs.existsSync(file)) return {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 3, sliceReviewWaitMs: 600_000};
+  if (!fs.existsSync(file)) return {checkpointCoalesceMs: 2000, maxConcurrentSliceConsumers: 1, sliceReviewWaitMs: 600_000};
   const value = readJson(file);
   if (value?.schemaVersion !== 1 || value.checkpointCoalesceMs !== undefined && (!Number.isInteger(value.checkpointCoalesceMs) || value.checkpointCoalesceMs < 1) ||
       value.maxConcurrentSliceConsumers !== undefined && (!Number.isInteger(value.maxConcurrentSliceConsumers) || value.maxConcurrentSliceConsumers < 1 || value.maxConcurrentSliceConsumers > 8) ||
@@ -12,7 +12,7 @@ export function readPoolSourcingPolicy(root = process.cwd()) {
     throw new Error("pool sourcing config is invalid");
   return {
     checkpointCoalesceMs: value.checkpointCoalesceMs ?? 2000,
-    maxConcurrentSliceConsumers: value.maxConcurrentSliceConsumers ?? 3,
+    maxConcurrentSliceConsumers: value.maxConcurrentSliceConsumers ?? 1,
     sliceReviewWaitMs: value.sliceReviewWaitMs ?? 600_000,
   };
 }
