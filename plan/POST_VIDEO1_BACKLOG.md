@@ -37,3 +37,51 @@ Recorded 2026-10-01 by the director. The user's instruction: finish Video 1 firs
 
 ## Next content
 20. **EP2** on the full sourcing-first engine, after the items above that reduce wall clock (1, 2, 5).
+
+## Streaming / parallel pipeline (user design 2026-10-01; audit in .worktrees/W211/plan/orders/W211/W211.report.md, copy kept in plan/orders/W211)
+21. **Per-allocation closed loop.** Search a tier, slice/preview, review, then accept or deny. A denial widens the search for only that allocation; the loop ends on exhaustion, which goes to S17. It replaces the S13-S16 barriers and records append-only checkpointed events. Global de-duplication/assignment runs through a serialized coordinator, plus a final reconciliation pass. (W211 rank 3)
+22. **Stream S12 sealed slices into S13/S14 unit work.** (W211 rank 2) Do this after W210 has landed.
+23. **Per-chapter S23 to S24 streaming** after the S22 lock; the GPU semaphore stays narrow. (W211 rank 4)
+24. **Supervisor ready-unit queue** with leases, heartbeats and per-resource-class concurrency pools: network wide, creative-model calls by quota, local GPU at 1. (W211 rank 5)
+25. **S12 should not wait for S11.** Remote search needs only the plan, config and provider health.
+26. **Audio in parallel (W212 attempt, 2026-10-01): not feasible as a small change.**
+    - The supervisor dispatches workflows synchronously (`executeWorkflow`, with `spawnSync` package launches), so a side lane needs the item 24 ready-unit queue first.
+    - The map gives the S19/S20 author steps census inputs. S20 also reads S15 review evidence and S19's music plan; check whether those are real data needs.
+    - Do this together with item 24.
+27. **S12 slice re-seal and delivery is CPU-bound, about 5 s per slice.**
+    - Seen 2026-10-01 at 23:40 after the W210 ship: the process used 1.8 GB and wrote no checkpoint for more than 10 minutes while it rewrote `pool-slices/*/stream.json`.
+    - Profile it. Likely causes are an O(n^2) stream rewrite and re-hashing the 72 MB candidates file.
+    - Persist the checkpoint during re-seal.
+28. **The ship script's preship runs the protected "all" hardening suite.** `affected_tests --preship` missed `astra_recovery_policy` for a `fetch_history_media` change (now mapped). Make the director's preship run exactly the same suite (see item 5).
+29. **`ship_release.sh` adopt.** `if (... | tail -1)` hides adopt failures, because the pipeline exit status is tail's. Use pipefail or check the output.
+30. **[RESOLVED 2026-10-02 by ba6b56b; W239 verified] Pre-existing test failure:** `engine/tests/youtube_excerpt_pool_pipeline.test.mjs` fails with "S18 visual validator requires the resolved domain sourcing contract with provenance". It already failed at 83a065e and is likely a W196 domain-strategy fixture gap. Fix the fixture.
+31. **W216 offline S12 job-plan dry run** (built in `.worktrees/W216`, not integrated).
+    - Its routing uses the preflight stamp bound to the previous W103 gate (`cutoverGateSha256`), so after every gate republish it reports 74 stranded entities.
+    - Make it either evaluate preflight authorization offline from the registry plus credentials, or accept the latest stamp when only the gate hash differs.
+    - Its `affected_tests` run also needs the pinned HyperFrames 0.8.67 package in the worktree.
+    - Then wire it into preship.
+32. **The gate manifest is 465 MB** (`build/gate_manifest.json`, 535 delegated approvals each embedding about 8 MB of `validationEvidence`). Every gate inspection parses it, which costs seconds and GB of memory per stage. Store the evidence content-addressed in a sidecar and keep only hashes in the manifest, with a migration. The tier is HARDCODED gate integrity, so design it carefully. The episode cursor was already trimmed on 2026-10-02 after it overflowed.
+33. **Closed-loop per-slice review (the user's core design) does not work yet.** Seen live on 2026-10-02:
+    - Concurrent consumers collide on one stage-journal name (`pool-s12-slice-index already has a fresh active run`).
+    - The S14 stream fails with `candidate [object Object] not found` (`fetch_history_media.mjs` materializeStrips: `job.id` is an object).
+    - Outcomes are `{ok:true, passingCandidates:[]}`, so `stoppedAllocations` stays at 0, nothing early-stops, and tiers 2-3 never widen before the 1-hour deadline.
+    - Fix: per-slice stage identity, the S14 id bug, and a real-run test. Then raise consumers and the deadline policy.
+34. **Held lane patches, ready to ship after Video 1 passes S16** (in `.tmp/held/`):
+    - `W220.patch`: closed-loop consumers fixed (per-slice stage identity, S14 id bug; verified on a copy).
+    - `W221.patch`: gate manifest goes from 512 MB to 1.2 MB with content-addressed evidence, plus a migration tool. Run its dry run first, then the migration on the live channel.
+    - `W222.patch`: the offline S12 dry run, 14,112 jobs with 0 stranded, wired into preship.
+    - Apply each with `git apply --3way` onto codex/astra, run its focused tests, and ship.
+    - `W227.patch`: OmniRoute auto-start plus health check in the autopilot. Before shipping, change it so a failed health check holds only passes whose next stage actually uses an OmniRoute route. Today it holds every pass, which is a false blocker.
+    - `W226.patch`: shared reuse-identity helper plus a rule and a static guard. It invalidates existing stage, S12 checkpoint and cache identities (one-time recompute), so ship it only between episodes, never mid-episode.
+    - `W228.patch`: streamed JSON read, write and hash with no 512 MB ceiling, and aliases stored once per slot (smaller candidates). Verified at 1.09 GB synthetic. Raise `maxCandidatesPerSlot` once it ships. It changes the batch format, so ship it between episodes.
+    - `W229.patch`: duration budgets from real Video 1 timings, with best-effort journal timing writes. Low risk; integrate at the next ship.
+    - `W231.patch`: metadata-only channel search cache. Ship it between episodes.
+    - W230 (per-provider timing targets) was blocked: the S12 checkpoint is deleted after publish. Rerun it against the `providersAttempted` and timestamps in `assets/history/_review/candidates.json`, or persist the timing data at publish.
+    - `W232.patch` (supersedes W227): OmniRoute auto-start; a failed health check holds only passes whose next stage uses an OmniRoute route.
+    - `W233.patch`: per-provider rate limits from the Video 1 batch. S12 now records request timing and writes `s12_provider_timing.json` at publish. Historical latencies were unavailable.
+    - W234 (npm audit): report only, in `plan/orders/W234/W234.report.md`. Compatible patch releases exist; decide on any upgrades between episodes.
+35. **Quiet output for the protected suite runner** (`verify_project_hardening.mjs`) was reverted on 2026-10-02: `engine:release` builds the delegated re-pin evidence (`outputSha256`/`outputLineCount`) from the runner output. Redo it only by binding the evidence to structured results, not printed lines.
+36. **Keep the S12 search checkpoint until S13 accepts the batch.** On 2026-10-02 the 10:15 batch was internally inconsistent; the checkpoint had been deleted at publish, so the fix needed a full ~1 h re-search via `history:invalidate`. Also: an engine fix that changes S12 output must change the S12 reuse identity (W226), so a release alone re-publishes.
+37. **W221 shipped early (2026-10-02 15:20)**: the gate manifest hit 536.9 MB and adopt failed with "Invalid string length". Migrated on titanic-works (backup in %TEMP%/gate_manifest.pre-W221.json; delete after the next successful adopt). Remove W221 from the held list.
+38. **W245 Modal probe harness (held, .tmp/held/W245.patch)**: before using, review its `cloud/modal_render/app.py` change: it replaced `render_chapter.mjs` with bare `hyperframes render ... --gpu`; the Modal function is CPU-only (cpu=2), so `--gpu` may fail there and the wrapper rule is bypassed. S16 command: `node plan/tools/modal_probe.mjs --channel ..\channels\titanic-works --chapter <id>`.
+39. **Adopt leaves new build/gate_evidence/*.json uncommitted in the channel** (2026-10-02, release 207c843); the next ship preflight refused. Adopt must commit the evidence it writes, in the same commit as gate_manifest.json.
