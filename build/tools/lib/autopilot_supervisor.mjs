@@ -7043,8 +7043,9 @@ export class AutopilotSupervisor {
       if (!workflowOrder) return {ok: false, classification: "engineering-repair-required", error: `workflow order missing for ${stepId}`};
       const currentOrder = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders[workflowOrder.id];
       if (!currentOrder) return {ok: false, classification: "engineering-repair-required", error: `workflow order disappeared for ${stepId}`};
-      // A durable completed unit is the restart checkpoint. Never rerun it merely because the
-      // outer stage was interrupted after the package boundary.
+      // W275 item frontiers checkpoint pages, candidate checks, allocations, and render nodes;
+      // this completed workflow order remains the supervisor's outer dispatch checkpoint.
+      // Never rerun its package merely because the stage was interrupted after the package boundary.
       if (currentOrder.status === WorkOrderState.COMPLETED) {
         if ((step.owner === "creative-author" || step.kind === "producer") && step.artifact) {
           lastArtifactAuthor = step;

@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {openCheckpointStore, CHECKPOINT_MAX_ATTEMPTS} from "./lib/checkpoint_store.mjs";
+import {computeWorkUnitKey} from "./lib/work_unit_key.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "checkpoint-store-"));
+const hash = value => `sha256:${crypto.createHash("sha256").update(value).digest("hex")}`;
+const runId = `run-v1-${"a".repeat(64)}`;
+const inputHashes = {script: hash("script-v1")};
+const workUnitId = computeWorkUnitKey({runId, stageId: "S12", unitType: "query-page", unitId: "q/page-1", producerVersion: "test-v1", inputHashes});
+const store = openCheckpointStore({root, runId});
+const initial = {runId, workUnitId, inputHashes, status: "running", attempt: 1, retryClass: "transport"};
+
+try {
+  assert.equal(store.readCheckpoint(workUnitId), null);
+  assert.deepEqual(store.writeCheckpoint(workUnitId, initial), initial);
+  assert.deepEqual(store.writeCheckpoint(workUnitId, initial), initial);
+  const complete = store.completeCheckpoint(workUnitId, hash("manifest"));
+  assert.equal(complete.status, "completed");
+  assert.deepEqual(store.recoverCheckpoint(workUnitId), {status: "completed", action: "DO_NOT_REPLAY", checkpoint: complete});
+  assert.deepEqual(store.completeCheckpoint(workUnitId, hash("manifest")), complete);
+  assert.throws(() => store.completeCheckpoint(workUnitId, hash("different")), /STALE_CHECKPOINT/);
+  assert.equal(store.readCheckpoint(`work-v1-${"b".repeat(64)}`), null);
+
+  const retryId = computeWorkUnitKey({runId, stageId: "S12", unitType: "candidate-check", unitId: "candidate-1", producerVersion: "test-v1", inputHashes});
+  store.writeCheckpoint(retryId, {...initial, workUnitId: retryId});
+  const recovered = store.recoverCheckpoint(retryId);
+  assert.equal(recovered.status, "pending");
+  assert.equal(recovered.action, "RETRY");
+  assert.equal(recovered.checkpoint.attempt, 2);
+  store.writeCheckpoint(retryId, {...recovered.checkpoint, status: "running"});
+  store.writeCheckpoint(retryId, {...recovered.checkpoint, status: "running", attempt: CHECKPOINT_MAX_ATTEMPTS});
+  const exhausted = store.recoverCheckpoint(retryId);
+  assert.equal(exhausted.status, "terminal");
+  assert.equal(exhausted.action, "DO_NOT_REPLAY");
+
+  assert.deepEqual(store.recoverCheckpoint(`work-v1-${"c".repeat(64)}`), {status: "STALE_CHECKPOINT", action: "REOPEN_CHECKPOINT", checkpoint: null});
+  const saved = fs.readFileSync(path.join(root, "build", "runtime", "checkpoints", runId, `${workUnitId}.json`), "utf8");
+  assert.match(saved, /outputManifestHash/);
+  assert.doesNotMatch(saved, /media bytes|sourceUrl|secret/i);
+  console.log("CHECKPOINT STORE PASS: atomic persistence, stable completion reuse, stale rejection, bounded retry, and terminal recovery");
+} finally {
+  fs.rmSync(root, {recursive: true, force: true});
+}
