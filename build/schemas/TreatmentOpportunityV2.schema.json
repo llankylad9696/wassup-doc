@@ -1,0 +1,557 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TreatmentOpportunityV2.schema.json",
+  "title": "TreatmentOpportunityV2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "opportunityId",
+    "ruleId",
+    "beatId",
+    "chapterId",
+    "sourceSpan",
+    "trigger",
+    "purpose",
+    "context",
+    "dataRefs",
+    "requiredness",
+    "candidateTreatmentIds",
+    "fallbackTreatmentIds",
+    "timing",
+    "inventoryQuery",
+    "status"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "2.0.0"
+    },
+    "opportunityId": {
+      "type": "string",
+      "pattern": "^opp-[a-f0-9]{24}$"
+    },
+    "ruleId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "beatId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "chapterId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceSpan": {
+      "$ref": "#/$defs/sourceSpan"
+    },
+    "trigger": {
+      "$ref": "#/$defs/trigger"
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "context": {
+      "$ref": "#/$defs/context"
+    },
+    "dataRefs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/dataRef"
+      }
+    },
+    "requiredness": {
+      "enum": [
+        "essential",
+        "optional"
+      ]
+    },
+    "candidateTreatmentIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "fallbackTreatmentIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "timing": {
+      "$ref": "#/$defs/timing"
+    },
+    "inventoryQuery": {
+      "$ref": "#/$defs/inventoryQuery"
+    },
+    "status": {
+      "const": "DERIVED"
+    }
+  },
+  "$defs": {
+    "sourceSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claimIds",
+        "sourceRefIds",
+        "wordIds",
+        "startMs",
+        "endMs"
+      ],
+      "properties": {
+        "claimIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "sourceRefIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "wordIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^w-[0-9]{6}$"
+          }
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endMs": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event",
+        "requiredFields"
+      ],
+      "properties": {
+        "event": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requiredFields": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entityId",
+        "name",
+        "type",
+        "aliases",
+        "conflictsWith"
+      ],
+      "properties": {
+        "entityId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "person",
+            "organization",
+            "group",
+            "object",
+            "other"
+          ]
+        },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "conflictsWith": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "era": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dateId",
+        "label",
+        "fromYear",
+        "toYear"
+      ],
+      "properties": {
+        "dateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fromYear": {
+          "type": "integer"
+        },
+        "toYear": {
+          "type": "integer"
+        }
+      }
+    },
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "placeId",
+        "label"
+      ],
+      "properties": {
+        "placeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actionId",
+        "label"
+      ],
+      "properties": {
+        "actionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claimId",
+        "text",
+        "sourceRefIds"
+      ],
+      "properties": {
+        "claimId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceRefIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceRefId",
+        "title",
+        "url"
+      ],
+      "properties": {
+        "sourceRefId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "negativeContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "negativeContextId",
+        "mustAvoid"
+      ],
+      "properties": {
+        "negativeContextId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mustAvoid": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entities",
+        "eras",
+        "places",
+        "actions",
+        "claims",
+        "sources",
+        "negativeContext"
+      ],
+      "properties": {
+        "entities": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/entity"
+          }
+        },
+        "eras": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/era"
+          }
+        },
+        "places": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/place"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        },
+        "claims": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/claim"
+          }
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        },
+        "negativeContext": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/negativeContext"
+          }
+        }
+      }
+    },
+    "dataRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "refIds"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "coordinates",
+            "entity",
+            "numeric-series",
+            "paired-states",
+            "media-candidate",
+            "model3d",
+            "source-claim",
+            "chapter-boundary"
+          ]
+        },
+        "refIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "startWordId",
+        "endWordId",
+        "startMs",
+        "endMs",
+        "durationMs"
+      ],
+      "properties": {
+        "startWordId": {
+          "type": "string",
+          "pattern": "^w-[0-9]{6}$"
+        },
+        "endWordId": {
+          "type": "string",
+          "pattern": "^w-[0-9]{6}$"
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endMs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "protectedContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "exactQuery",
+        "entities",
+        "places",
+        "eras",
+        "exclusions"
+      ],
+      "properties": {
+        "mode": {
+          "const": "structured"
+        },
+        "exactQuery": {
+          "type": "null"
+        },
+        "entities": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "places": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "eras": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "exclusions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "inventoryQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protectedContext",
+        "negativeContext"
+      ],
+      "properties": {
+        "protectedContext": {
+          "$ref": "#/$defs/protectedContext"
+        },
+        "negativeContext": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
