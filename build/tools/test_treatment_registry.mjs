@@ -68,7 +68,7 @@ assert.equal(registry.aliases["atmosphere-overlay"], "atmosphere");
 assert.equal(registry.treatments.find(row => row.id === "still-motion")?.renderer?.legacyRenderer, "build/gen.mjs");
 assert.equal(registry.treatments.find(row => row.id === "still-motion")?.renderer?.active, "module", "fixture-approved still-motion must use the module renderer");
 assert.deepEqual(registry.treatments.find(row => row.id === "callout").paramsSchema.required, ["variant", "target"]);
-assert.deepEqual(registry.treatments.find(row => row.id === "chart").paramsSchema.required, ["variant", "series", "source"]);
+assert.deepEqual(registry.treatments.find(row => row.id === "chart").paramsSchema.required, ["variant", "series", "source", "claimId", "locale", "numberFormat", "durationSec", "easing", "missingDataPolicy"]);
 for (const id of ["stat-callout", "comparison", "diagram"]) {
   const treatment = registry.treatments.find(row => row.id === id);
   assert.equal(treatment.costClass, "zero");

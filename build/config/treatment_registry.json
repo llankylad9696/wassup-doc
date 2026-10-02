@@ -407,10 +407,21 @@
       ],
       "paramsSchema": {
         "type": "object",
+        "allOf": [
+          {
+            "$ref": "../schemas/DataTreatmentParamsV1.schema.json"
+          }
+        ],
         "required": [
           "variant",
           "series",
-          "source"
+          "source",
+          "claimId",
+          "locale",
+          "numberFormat",
+          "durationSec",
+          "easing",
+          "missingDataPolicy"
         ],
         "properties": {
           "variant": {
@@ -428,9 +439,33 @@
             "maxItems": 48
           },
           "source": {
+            "type": "object"
+          },
+          "claimId": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 280
+            "minLength": 1
+          },
+          "locale": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 35
+          },
+          "numberFormat": {
+            "type": "object"
+          },
+          "durationSec": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 30
+          },
+          "easing": {
+            "type": "string"
+          },
+          "missingDataPolicy": {
+            "type": "string",
+            "enum": [
+              "error"
+            ]
           },
           "sourceLine": {
             "type": "string",
@@ -463,7 +498,9 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
+      "requiredDataKinds": [
+        "numeric-series"
+      ],
       "rendererDependencies": null,
       "fallbackTreatmentIds": []
     },
@@ -485,6 +522,53 @@
       ],
       "paramsSchema": {
         "type": "object",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "variant": {
+                  "const": "number"
+                }
+              },
+              "required": [
+                "variant"
+              ]
+            },
+            "then": {
+              "required": [
+                "value",
+                "locale",
+                "sourceEvidence",
+                "claimId",
+                "durationSec",
+                "easing",
+                "missingDataPolicy"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "unit"
+                  ]
+                },
+                {
+                  "required": [
+                    "currency"
+                  ]
+                },
+                {
+                  "required": [
+                    "suffix"
+                  ]
+                }
+              ],
+              "properties": {
+                "sourceEvidence": {
+                  "$ref": "../schemas/DataTreatmentParamsV1.schema.json#/$defs/source"
+                }
+              }
+            }
+          }
+        ],
         "required": [
           "variant"
         ],
@@ -517,6 +601,27 @@
           "unit": {
             "type": "string",
             "maxLength": 32
+          },
+          "claimId": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "sourceEvidence": {
+            "type": "object"
+          },
+          "durationSec": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 30
+          },
+          "easing": {
+            "type": "string"
+          },
+          "missingDataPolicy": {
+            "type": "string",
+            "enum": [
+              "error"
+            ]
           },
           "secondaryValue": {
             "type": "number",
@@ -670,7 +775,9 @@
       "enabledByDefault": true,
       "status": "enabled",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
+      "requiredDataKinds": [
+        "numeric-series"
+      ],
       "rendererDependencies": null,
       "fallbackTreatmentIds": []
     },
@@ -3714,6 +3821,11 @@
         "required": [
           "source",
           "points"
+        ],
+        "allOf": [
+          {
+            "$ref": "../schemas/DataTreatmentParamsV1.schema.json"
+          }
         ]
       },
       "rightsPolicy": "bound-source-reviewed-or-project-designed",
@@ -3734,7 +3846,9 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
+      "requiredDataKinds": [
+        "numeric-series"
+      ],
       "rendererDependencies": null,
       "fallbackTreatmentIds": []
     },
@@ -3887,6 +4001,11 @@
           "source",
           "value",
           "unit"
+        ],
+        "allOf": [
+          {
+            "$ref": "../schemas/DataTreatmentParamsV1.schema.json"
+          }
         ]
       },
       "rightsPolicy": "bound-source-reviewed-or-project-designed",
@@ -3907,7 +4026,9 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
+      "requiredDataKinds": [
+        "numeric-series"
+      ],
       "rendererDependencies": null,
       "fallbackTreatmentIds": []
     },
@@ -4060,6 +4181,11 @@
           "source",
           "value",
           "unit"
+        ],
+        "allOf": [
+          {
+            "$ref": "../schemas/DataTreatmentParamsV1.schema.json"
+          }
         ]
       },
       "rightsPolicy": "bound-source-reviewed-or-project-designed",
@@ -4080,7 +4206,9 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
+      "requiredDataKinds": [
+        "numeric-series"
+      ],
       "rendererDependencies": null,
       "fallbackTreatmentIds": []
     },
@@ -4237,6 +4365,11 @@
         "required": [
           "source",
           "rows"
+        ],
+        "allOf": [
+          {
+            "$ref": "../schemas/DataTreatmentParamsV1.schema.json"
+          }
         ]
       },
       "rightsPolicy": "bound-source-reviewed-or-project-designed",
@@ -4257,7 +4390,9 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
+      "requiredDataKinds": [
+        "numeric-series"
+      ],
       "rendererDependencies": null,
       "fallbackTreatmentIds": []
     },
@@ -4409,6 +4544,11 @@
         "required": [
           "source",
           "points"
+        ],
+        "allOf": [
+          {
+            "$ref": "../schemas/DataTreatmentParamsV1.schema.json"
+          }
         ]
       },
       "rightsPolicy": "bound-source-reviewed-or-project-designed",
@@ -4429,7 +4569,9 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
+      "requiredDataKinds": [
+        "numeric-series"
+      ],
       "rendererDependencies": null,
       "fallbackTreatmentIds": []
     },
@@ -4586,6 +4728,11 @@
         "required": [
           "source",
           "rows"
+        ],
+        "allOf": [
+          {
+            "$ref": "../schemas/DataTreatmentParamsV1.schema.json"
+          }
         ]
       },
       "rightsPolicy": "bound-source-reviewed-or-project-designed",
@@ -4606,7 +4753,9 @@
       },
       "status": "blocked",
       "qualificationRefs": [],
-      "requiredDataKinds": null,
+      "requiredDataKinds": [
+        "numeric-series"
+      ],
       "rendererDependencies": null,
       "fallbackTreatmentIds": []
     },

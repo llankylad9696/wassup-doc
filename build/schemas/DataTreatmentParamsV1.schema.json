@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "DataTreatmentParamsV1",
+  "title": "DataTreatmentParamsV1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["source", "claimId", "locale", "numberFormat", "durationSec", "easing", "missingDataPolicy"],
+  "properties": {
+    "value": { "type": "number" },
+    "unit": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "source": { "$ref": "#/$defs/source" },
+    "claimId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "series": { "type": "array", "minItems": 1, "maxItems": 48, "items": { "$ref": "#/$defs/row" } },
+    "rows": { "type": "array", "minItems": 1, "maxItems": 48, "items": { "$ref": "#/$defs/row" } },
+    "points": { "type": "array", "minItems": 1, "maxItems": 48, "items": { "$ref": "#/$defs/row" } },
+    "locale": { "type": "string", "minLength": 2, "maxLength": 35 },
+    "numberFormat": { "$ref": "#/$defs/numberFormat" },
+    "durationSec": { "type": "number", "minimum": 0.5, "maximum": 30 },
+    "easing": { "type": "string", "enum": ["linear", "power1.in", "power1.out", "power1.inOut", "power2.in", "power2.out", "power2.inOut", "power3.in", "power3.out", "power3.inOut"] },
+    "missingDataPolicy": { "type": "string", "enum": ["error"] }
+  },
+  "$defs": {
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sourceId", "citation", "sha256"],
+      "properties": {
+        "sourceId": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "citation": { "type": "string", "minLength": 8, "maxLength": 1200 },
+        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+      }
+    },
+    "numberFormat": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "style": { "type": "string", "enum": ["decimal", "percent", "currency"] },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+        "minimumFractionDigits": { "type": "integer", "minimum": 0, "maximum": 6 },
+        "maximumFractionDigits": { "type": "integer", "minimum": 0, "maximum": 6 },
+        "useGrouping": { "type": "boolean" }
+      }
+    },
+    "row": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["label", "value", "unit", "sourceId", "claimId"],
+          "properties": {
+            "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "value": { "type": "number" },
+            "unit": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "sourceId": { "type": "string", "minLength": 2, "maxLength": 160 },
+            "claimId": { "type": "string", "minLength": 1, "maxLength": 160 }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["label", "sourceId", "claimId", "values"],
+          "properties": {
+            "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "sourceId": { "type": "string", "minLength": 2, "maxLength": 160 },
+            "claimId": { "type": "string", "minLength": 1, "maxLength": 160 },
+            "values": { "type": "array", "minItems": 1, "maxItems": 48, "items": { "$ref": "#/$defs/dataPoint" } }
+          }
+        }
+      ]
+    },
+    "dataPoint": {
+      "type": "object", "additionalProperties": false,
+      "required": ["label", "value", "unit"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "value": { "type": "number" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    }
+  }
+}

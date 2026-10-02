@@ -5,6 +5,7 @@
  */
 
 import {brandComponentAttributes} from "./brand_components.mjs";
+import { validateDataTreatmentParams } from "./data_treatment_params.mjs";
 
 export const TREATMENT_ID = "stat-callout";
 
@@ -12,6 +13,10 @@ const VARIANTS = ["number", "date", "quote", "lower-third", "countdown-rank", "v
 
 export const PARAMS_SCHEMA = {
   type: "object",
+  allOf: [{
+    if: { properties: { variant: { const: "number" } }, required: ["variant"] },
+    then: { required: ["value", "locale", "sourceEvidence", "claimId", "durationSec", "easing", "missingDataPolicy"], anyOf: [{ required: ["unit"] }, { required: ["currency"] }, { required: ["suffix"] }], properties: { sourceEvidence: { $ref: "../schemas/DataTreatmentParamsV1.schema.json#/$defs/source" } } },
+  }],
   required: ["variant"],
   additionalProperties: true,
   properties: {
@@ -20,6 +25,11 @@ export const PARAMS_SCHEMA = {
     prefix: { type: "string", maxLength: 32 },
     suffix: { type: "string", maxLength: 96 },
     unit: { type: "string", maxLength: 32 },
+    claimId: { type: "string", maxLength: 160 },
+    sourceEvidence: { type: "object" },
+    durationSec: { type: "number", minimum: 0.5, maximum: 30 },
+    easing: { type: "string" },
+    missingDataPolicy: { type: "string", enum: ["error"] },
     secondaryValue: { type: "number", minimum: -1e15, maximum: 1e15 },
     secondaryUnit: { type: "string", maxLength: 32 },
     locale: { type: "string", maxLength: 32 },
@@ -136,6 +146,27 @@ export function validateParams(params) {
   const errors = [];
   if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
   errors.push(...variantErrors(params));
+  if (params.variant === "number") {
+    const linked = {
+      ...params,
+      source: params.sourceEvidence,
+      durationSec: params.durationSec,
+      locale: params.locale,
+      numberFormat: {
+        style: params.currency ? "currency" : "decimal",
+        ...(params.currency ? { currency: String(params.currency).toUpperCase() } : {}),
+        ...(params.decimals !== undefined ? { minimumFractionDigits: params.decimals, maximumFractionDigits: params.decimals } : {}),
+        ...(params.minimumFractionDigits !== undefined ? { minimumFractionDigits: params.minimumFractionDigits } : {}),
+        ...(params.maximumFractionDigits !== undefined ? { maximumFractionDigits: params.maximumFractionDigits } : {}),
+        useGrouping: params.useGrouping !== false,
+      },
+      easing: params.easing,
+      missingDataPolicy: params.missingDataPolicy,
+    };
+    errors.push(...validateDataTreatmentParams("stat-callout", linked, { requireTiming: false }).errors);
+    if (!Number.isFinite(params.durationSec) || params.durationSec < 0.5 || params.durationSec > 30) errors.push("durationSec must be between 0.5 and 30 seconds");
+    if (!params.easing) errors.push("easing is required for a numeric callout");
+  }
   for (const [key, rule] of Object.entries(PARAMS_SCHEMA.properties)) {
     if (!(key in params) || params[key] === null || params[key] === undefined) continue;
     const value = params[key];
@@ -258,7 +289,7 @@ function cssSelectorValue(value) {
   return cssValue(value, "beat").replace(/[^a-zA-Z0-9_-]/g, (character) => `\\${character.codePointAt(0).toString(16)} `);
 }
 
-function timelineFor({ kind, beatId, duration, finalText, numberLocale, numberOptions, numberPrefix = "", numberSuffix = "" }) {
+function timelineFor({ kind, beatId, duration, finalText, numberLocale, numberOptions, numberEasing = "power3.out", numberPrefix = "", numberSuffix = "" }) {
   const d = Math.max(0.05, duration);
   const intro = Math.min(0.48, d * 0.24);
   const settle = Math.min(0.62, d * 0.28);
@@ -268,7 +299,7 @@ function timelineFor({ kind, beatId, duration, finalText, numberLocale, numberOp
   const base = `const trRoots=Array.from(document.querySelectorAll(${jsString(selector)}));const trRoot=trRoots.find((node)=>node.dataset.beat===${jsString(beatId)});if(trRoot){const trSurface=trRoot.querySelector('[data-role="surface"]');const trContent=trRoot.querySelector('[data-role="content"]');const trAccent=trRoot.querySelector('[data-role="accent"]');`;
   const entrance = `tl.fromTo(trSurface,{opacity:0},{opacity:1,duration:${intro.toFixed(4)},ease:"power3.out"},t0);tl.fromTo(trContent,{opacity:0,y:32,scale:0.96},{opacity:1,y:0,scale:1,duration:${settle.toFixed(4)},ease:"expo.out"},t0+${revealStart.toFixed(4)});tl.fromTo(trAccent,{scaleX:0,transformOrigin:"left center"},{scaleX:1,duration:${Math.min(0.4, d * 0.2).toFixed(4)},ease:"power3.out"},t0+${Math.min(d * 0.12, Math.max(0, d - 0.4)).toFixed(4)});`;
   if (kind === "number") {
-    return `${base}${entrance}const trCounter=trRoot.querySelector('[data-role="counter"]');const trState={value:0};const trTarget=Number(trCounter?.dataset?.target||0);const trFinal=${jsString(finalText)};const trNumberFormat=new Intl.NumberFormat(${jsString(numberLocale||"en-US")},${JSON.stringify(numberOptions||{})});const trPrefix=${jsString(numberPrefix)};const trSuffix=${jsString(numberSuffix)};tl.set(trCounter,{textContent:trPrefix+trNumberFormat.format(0)+trSuffix},t0);tl.to(trState,{value:trTarget,duration:${Math.min(0.88, d * 0.58).toFixed(4)},ease:"power3.out",onUpdate:()=>{if(trCounter){trCounter.textContent=trPrefix+trNumberFormat.format(trState.value)+trSuffix;}},onComplete:()=>{if(trCounter)trCounter.textContent=trFinal;}},t0+${Math.min(d * 0.12, Math.max(0, d - 0.88)).toFixed(4)});tl.call(()=>{if(trCounter)trCounter.textContent=trFinal;},[],t0+${finalAt.toFixed(4)});}`;
+    return `${base}${entrance}const trCounter=trRoot.querySelector('[data-role="counter"]');const trState={value:0};const trTarget=Number(trCounter?.dataset?.target||0);const trFinal=${jsString(finalText)};const trNumberFormat=new Intl.NumberFormat(${jsString(numberLocale||"en-US")},${JSON.stringify(numberOptions||{})});const trPrefix=${jsString(numberPrefix)};const trSuffix=${jsString(numberSuffix)};tl.set(trCounter,{textContent:trPrefix+trNumberFormat.format(0)+trSuffix},t0);tl.to(trState,{value:trTarget,duration:${Math.min(0.88, d * 0.58).toFixed(4)},ease:${JSON.stringify(numberEasing)},onUpdate:()=>{if(trCounter){trCounter.textContent=trPrefix+trNumberFormat.format(trState.value)+trSuffix;}},onComplete:()=>{if(trCounter)trCounter.textContent=trFinal;}},t0+${Math.min(d * 0.12, Math.max(0, d - 0.88)).toFixed(4)});tl.call(()=>{if(trCounter)trCounter.textContent=trFinal;},[],t0+${finalAt.toFixed(4)});}`;
   }
   if (kind === "date") {
     return `${base}${entrance}const trDate=trRoot.querySelector('[data-role="date"]');const trText=${jsString(finalText)};const trState={count:0};tl.to(trState,{count:trText.length,duration:${Math.min(0.82, d * 0.58).toFixed(4)},ease:"none",onUpdate:()=>{if(trDate)trDate.textContent=trText.slice(0,Math.floor(trState.count));},onComplete:()=>{if(trDate)trDate.textContent=trText;}},t0+${Math.min(d * 0.1, Math.max(0, d - 0.82)).toFixed(4)});tl.call(()=>{if(trDate)trDate.textContent=trText;},[],t0+${finalAt.toFixed(4)});}`;
@@ -285,7 +316,7 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
   const content = contentFor(params, fallbackLocale);
   const asset = resolvedMedia(media, params);
   const beatId = text(beat.id) || "beat";
-  const duration = beatDuration(beat);
+  const duration = Number(params.durationSec) || beatDuration(beat);
   const toneColor = content.kind === "verdict" ? semanticTone(params, colors) : colors.signal;
   const mainText = content.main;
   const secondaryText = content.secondary;
@@ -308,7 +339,7 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
   const beatSelector = cssSelectorValue(beatId);
   const css = `.tr-stat-callout[data-beat="${beatSelector}"]{position:absolute;inset:0;overflow:hidden;font-family:"${colors.body}";color:${colors.paper};isolation:isolate}.tr-stat-callout[data-beat="${beatSelector}"] .tr-stat-callout__surface{position:absolute;inset:0;overflow:hidden;background:${colors.ink}}.tr-stat-callout[data-beat="${beatSelector}"] [data-role="background"]{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tr-stat-callout[data-beat="${beatSelector}"] .tr-stat-callout__media{filter:saturate(.82) contrast(1.08);transform:scale(1.03)}.tr-stat-callout[data-beat="${beatSelector}"] .tr-stat-callout__paper{position:absolute;inset:0;background:${colors.ink};background-image:radial-gradient(circle at 16% 12%,${colors.signal}22,transparent 36%),radial-gradient(circle at 86% 86%,${colors.paper}12,transparent 42%)}.tr-stat-callout[data-beat="${beatSelector}"] .tr-stat-callout__dim{position:absolute;inset:0;background:${colors.ink};opacity:${asset ? ".58" : ".12"}}.tr-stat-callout[data-beat="${beatSelector}"] .tr-stat-callout__accent{position:absolute;left:9%;top:18%;width:22%;height:10px;background:${toneColor};transform-origin:left center;border-radius:999px;box-shadow:0 0 28px ${toneColor}55}.tr-stat-callout[data-beat="${beatSelector}"] .tr-stat-callout__content{position:absolute;left:11%;right:11%;top:25%;display:flex;flex-direction:column;align-items:flex-start;gap:20px;transform-origin:left center;text-shadow:0 4px 24px ${colors.ink}99}.tr-stat-callout[data-beat="${beatSelector}"] [data-role="counter"],.tr-stat-callout[data-beat="${beatSelector}"] [data-role="date"],.tr-stat-callout[data-beat="${beatSelector}"] [data-role="main"]{font-family:"${colors.display}";font-weight:850;letter-spacing:-.045em;line-height:.96;font-size:clamp(72px,10vw,184px);color:${colors.paper};max-width:92%;overflow-wrap:anywhere}.tr-stat-callout[data-beat="${beatSelector}"] [data-role="secondary"]{font-family:"${colors.body}";font-size:clamp(24px,2.25vw,44px);font-weight:600;line-height:1.2;letter-spacing:.01em;color:${colors.paper};max-width:78%}.tr-stat-callout--quote[data-beat="${beatSelector}"] .tr-stat-callout__content{top:22%;max-width:74%;gap:28px}.tr-stat-callout--quote[data-beat="${beatSelector}"] [data-role="main"]{font-size:clamp(42px,5vw,94px);font-weight:700;line-height:1.08;letter-spacing:-.025em}.tr-stat-callout--lower-third[data-beat="${beatSelector}"] .tr-stat-callout__content{top:auto;bottom:13%;left:8%;right:8%;gap:8px;padding:24px 32px;background:${colors.ink}e8;border-left:8px solid ${toneColor}}.tr-stat-callout--lower-third[data-beat="${beatSelector}"] [data-role="main"]{font-size:clamp(36px,4vw,76px);letter-spacing:-.02em}.tr-stat-callout--lower-third[data-beat="${beatSelector}"] [data-role="secondary"]{font-size:clamp(22px,2vw,38px);color:${colors.muted}}.tr-stat-callout--countdown-rank[data-beat="${beatSelector}"] .tr-stat-callout__content{top:28%;left:12%;gap:24px}.tr-stat-callout--countdown-rank[data-beat="${beatSelector}"] [data-role="main"]{color:${toneColor};font-size:clamp(88px,12vw,220px)}.tr-stat-callout--countdown-rank[data-beat="${beatSelector}"] [data-role="secondary"]{font-size:clamp(30px,3.1vw,62px);font-weight:750}.tr-stat-callout--verdict[data-beat="${beatSelector}"] .tr-stat-callout__content{top:32%;left:12%;gap:0}.tr-stat-callout--verdict[data-beat="${beatSelector}"] [data-role="main"]{display:inline-flex;align-items:center;padding:24px 42px;border:8px solid ${toneColor};border-radius:18px;color:${toneColor};font-size:clamp(58px,7vw,132px);letter-spacing:.02em;line-height:1}`;
   const assets = asset ? [{ role: "background", file: asset.file, ...(asset.sha256 ? { sha256: asset.sha256 } : {}) }] : [];
-  const timeline = timelineFor({ kind: content.kind, beatId, duration, finalText: content.final, numberLocale: content.kind === "number" ? safeLocale(params.locale || params.numberLocale, fallbackLocale) : undefined, numberOptions: content.kind === "number" ? numberFormatOptions(params) : undefined, numberPrefix: content.kind === "number" ? text(params.prefix) : "", numberSuffix: content.kind === "number" ? `${text(params.unit)}${text(params.suffix)}` : "" });
+  const timeline = timelineFor({ kind: content.kind, beatId, duration, finalText: content.final, numberLocale: content.kind === "number" ? safeLocale(params.locale || params.numberLocale, fallbackLocale) : undefined, numberOptions: content.kind === "number" ? numberFormatOptions(params) : undefined, numberEasing: params.easing || "power3.out", numberPrefix: content.kind === "number" ? text(params.prefix) : "", numberSuffix: content.kind === "number" ? `${text(params.unit)}${text(params.suffix)}` : "" });
   const expectText = [content.final];
   if (secondaryText !== undefined && secondaryText !== null && text(secondaryText) !== "") expectText.push(String(secondaryText));
   return { html, css, timeline, assets, qa: { expectText, expectElements: [`.tr-stat-callout[data-beat="${cssValue(beatId, "beat")}"]`, `[data-role="${mainRole}"]`, "[data-role=\"accent\"]"] } };

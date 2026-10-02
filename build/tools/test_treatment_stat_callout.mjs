@@ -10,6 +10,14 @@ const look = {
 };
 const canvas = { width: 1920, height: 1080, fps: 25 };
 const beat = { id: "stat-beat", startSec: 4, endSec: 7, durationSec: 3, narrationText: "bound evidence" };
+const linkedNumber = params => ({
+  ...params,
+  sourceEvidence: { sourceId: "source-stat-fixture", citation: "Published fixture source, row eleven", sha256: "a".repeat(64) },
+  claimId: "claim-stat-fixture",
+  durationSec: 3,
+  easing: "power3.out",
+  missingDataPolicy: "error",
+});
 
 assert.equal(TREATMENT_ID, "stat-callout");
 assert.equal(PARAMS_SCHEMA.properties.variant.enum.length, 6);
@@ -18,9 +26,9 @@ assert.equal(validateParams({ variant: "number" }).valid, false);
 assert.equal(validateParams({ variant: "quote", text: "verbatim" }).valid, false);
 
 const cases = [
-  { variant: "number", value: 300000, currency: "USD", locale: "en-US" },
-  { variant: "number", value: 41, suffix: " of 48", locale: "en-US", useGrouping: false },
-  { variant: "number", value: 221.4, unit: " m", secondaryValue: 726.38, secondaryUnit: "ft", locale: "en-US" },
+  linkedNumber({ variant: "number", value: 300000, currency: "USD", locale: "en-US" }),
+  linkedNumber({ variant: "number", value: 41, suffix: " of 48", locale: "en-US", useGrouping: false }),
+  linkedNumber({ variant: "number", value: 221.4, unit: " m", secondaryValue: 726.38, secondaryUnit: "ft", locale: "en-US" }),
   { variant: "date", dateText: "OCT 2, 1925" },
   { variant: "quote", text: "The line opened on schedule.", attribution: "Richmond Times-Dispatch" },
   { variant: "lower-third", name: "Ada Lovelace", title: "Mathematician", entityId: "entity-ada", startWordId: "w-000001", endWordId: "w-000002", wordStartMs: 0, wordEndMs: 1500 },
@@ -50,12 +58,12 @@ for (const params of cases) {
   for (const expected of first.qa.expectText) assert.match(first.html, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${params.variant} visible text must be parameter-derived`);
 }
 
-const number = render({ params: { variant: "number", value: 300000, currency: "USD", locale: "en-US" }, look, beat, canvas });
+const number = render({ params: linkedNumber({ variant: "number", value: 300000, currency: "USD", locale: "en-US" }), look, beat, canvas });
 assert.deepEqual(number.qa.expectText, ["$300,000.00"], "number final text must be Intl formatted");
 assert.match(number.html, /data-final-text="\$300,000\.00"/);
 assert.match(number.timeline, /trFinal="\$300,000\.00"/);
 
-const dualUnit = render({params:{variant:"number",value:221.4,unit:" m",secondaryValue:726.38,secondaryUnit:"ft",locale:"en-US"},look,beat,canvas});
+const dualUnit = render({params:linkedNumber({variant:"number",value:221.4,unit:" m",secondaryValue:726.38,secondaryUnit:"ft",locale:"en-US"}),look,beat,canvas});
 assert.deepEqual(dualUnit.qa.expectText,["221.4 m (726.38 ft)","726.38 ft"]);
 assert.match(dualUnit.html,/726\.38 ft/);
 assert.equal(validateParams({variant:"number",value:12,secondaryUnit:"ft"}).valid,false,"paired unit output requires both the converted value and unit");

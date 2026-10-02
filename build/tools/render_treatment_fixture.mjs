@@ -386,11 +386,16 @@ function makeMapBundle() {
 }
 
 function chartFixtures() {
+  const sourceId = "SYNTH-W279-chart";
+  const source = { sourceId, citation: "Synthetic chart fixture; not factual evidence.", sha256: sha256Json({ sourceId, values: [10, 20, 15, 25, 75] }) };
+  const claimId = "SYNTH-W279-claim-chart";
+  const common = { source, claimId, locale: "en-US", numberFormat: { maximumFractionDigits: 2 }, durationSec: DURATION, easing: "power1.out", missingDataPolicy: "error" };
+  const row = (label, value, unit = "kg") => ({ label, value, unit, sourceId: source.sourceId, claimId });
   return {
-    bar: { variant: "bar", title: "Bar", units: "kg", source: "Fixture evidence", highlightIndex: 1, series: [{ label: "A", value: 10 }, { label: "B", value: 20 }] },
-    line: { variant: "line", title: "Line", source: "Fixture evidence", series: [{ label: "Jan", value: 10 }, { label: "Feb", value: 20 }, { label: "Mar", value: 15 }] },
-    donut: { variant: "donut", title: "Donut", source: "Fixture evidence", series: [{ label: "A", value: 25 }, { label: "B", value: 75 }] },
-    "stacked-bar": { variant: "stacked-bar", title: "Stacked", source: "Fixture evidence", series: [{ label: "A", values: [{ label: "One", value: 10 }, { label: "Two", value: 20 }] }, { label: "B", values: [{ label: "One", value: 15 }, { label: "Two", value: 5 }] }] },
+    bar: { ...common, variant: "bar", title: "Bar", units: "kg", highlightIndex: 1, series: [row("A", 10), row("B", 20)] },
+    line: { ...common, variant: "line", title: "Line", series: [row("Jan", 10), row("Feb", 20), row("Mar", 15)] },
+    donut: { ...common, variant: "donut", title: "Donut", series: [row("A", 25), row("B", 75)] },
+    "stacked-bar": { ...common, variant: "stacked-bar", title: "Stacked", series: [{ label: "A", sourceId: source.sourceId, claimId, values: [{ label: "One", value: 10, unit: "kg" }, { label: "Two", value: 20, unit: "kg" }] }, { label: "B", sourceId: source.sourceId, claimId, values: [{ label: "One", value: 15, unit: "kg" }, { label: "Two", value: 5, unit: "kg" }] }] },
   };
 }
 
@@ -410,7 +415,7 @@ function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto
   for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surround"]) add("callout", variant, { variant, target: { x: .266, y: .306, w: .177, h: .315 }, label: "Named detail" }, imageMedia(1));
   for (const [variant, params] of Object.entries(chartFixtures())) add("chart", variant, params);
   const statCases = {
-    number: { variant: "number", value: 300000, currency: "USD", locale: "en-US" },
+    number: { variant: "number", value: 300000, currency: "USD", locale: "en-US", sourceEvidence: { sourceId: "SYNTH-W279-stat", citation: "Synthetic number fixture; not factual evidence.", sha256: sha256Json({ sourceId: "SYNTH-W279-stat", value: 300000, currency: "USD" }) }, claimId: "SYNTH-W279-claim-stat", durationSec: DURATION, easing: "power3.out", missingDataPolicy: "error" },
     date: { variant: "date", dateText: "OCT 2, 1925" },
     quote: { variant: "quote", text: "The fixture stays bounded.", attribution: "Synthetic source" },
     "lower-third": { variant: "lower-third", name: "Ada Example", title: "Fixture subject" },

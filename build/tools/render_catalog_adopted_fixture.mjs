@@ -52,10 +52,13 @@ function fixturePayload(id, family, sourceSha) {
     return params;
   }
   if (family === "data-viz") {
-    const base = { source, label: id === "before-after-wipe" ? "Synthetic before / after" : "Synthetic capacity trend", value: 47, unit: "MW", points: rows, fontPxAt1080: 42 };
+    const claimId = `SYNTH-W69-claim-${id}`;
+    source.sha256 = sha(Buffer.from(JSON.stringify({ fixtureId: `W69-${id}`, values: [47, 32, 35, 48] })));
+    const dataRows = rows.map(row => ({ ...row, claimId }));
+    const base = { source, claimId, label: id === "before-after-wipe" ? "Synthetic before / after" : "Synthetic capacity trend", value: 47, unit: "MW", points: dataRows, locale: "en-US", numberFormat: { maximumFractionDigits: 2 }, durationSec: 4, easing: "power1.out", missingDataPolicy: "error", fontPxAt1080: 42 };
     if (id === "bar-chart-race") base.frames = [
-      { date: "2020", dateSourceId: source.dateSourceId, rows: [{ ...rows[0], value: 47 }, { ...rows[1], value: 32 }] },
-      { date: "2024", dateSourceId: source.dateSourceId, rows: [{ ...rows[0], value: 35 }, { ...rows[1], value: 48 }] },
+      { date: "2020", dateSourceId: source.dateSourceId, rows: [{ ...dataRows[0], value: 47 }, { ...dataRows[1], value: 32 }] },
+      { date: "2024", dateSourceId: source.dateSourceId, rows: [{ ...dataRows[0], value: 35 }, { ...dataRows[1], value: 48 }] },
     ];
     if (id === "before-after-wipe") base.states = [
       { file: "synthetic-source.svg", sha256: sourceSha, label: "Before state", date: "2020", dateSourceId: source.dateSourceId, sourceId: source.sourceId, citation: source.citation },
