@@ -378,3 +378,98 @@ Use `no` if any direct test, integration suite, schema check, prose-hash check, 
     The director must still run the previously listed legacy integration suites and confirm schema validation, retained-byte/hash preservation, populated-reference integrity, and unchanged routing.
 
     `W293-READY-TO-SHIP: yes` now means the additive converter and its fail-closed readiness gate pass those checks. An **expected and tested** EP001 strict-context rejection is not an implementation failure. It does not authorize production consumption of that package. Report `no` while required checks are unrun or if any actual check fails. Filling EP001’s missing evidence and enabling strict production consumption require a separate evidence-backed order.
+
+
+I’m checking the actual EP001 artifacts, legacy schema, and converter/test conventions so the amendment resolves Luna’s contradictions against the repository rather than against the prose alone.I’ll verify the exact legacy field names and the current validator behavior, then return only the replacement amendment section with explicit file, field, and acceptance decisions.## Amendment 1
+
+1. **Treat EP001’s files as legacy component artifacts, not as a complete V2 or complete S06 package.**  
+   The existing `beats.json` and `sources.json` artifacts reported in `W293-LUNA.md` must remain readable without adding V2 fields. Missing `sectionStart`, `visualIntent`, `anchors`, `claimBindings`, and `unmatchedFactualSentences` is therefore a compatibility condition, not a conversion error. The converter must not validate these component records as `ScriptPackageV2` records.
+
+2. **Preserve the legacy S06 contract file unchanged.**  
+   Do not modify `build/contracts/s06_script_package.schema.json`, and do not replace it with a `$ref`. Existing complete S06 documents and their consumers continue to use that contract. The EP001 compatibility reader in `build/tools/lib/script_package.mjs` must accept the exact observed legacy component shapes and must not return `INVALID_LEGACY_INPUT` solely because V2 fields such as `sectionStart` or `claimBindings` are absent.
+
+3. **Add an explicit compatibility payload to `BeatV2`.**  
+   In `build/schemas/ScriptPackageV2.schema.json`, define these required fields exactly:
+
+   ```text
+   chapterId: string | null
+   sourceSpan: { startChar: integer, endChar: integer } | null
+   legacyRecord: object | null
+   ```
+
+   `legacyRecord` must contain the complete original legacy beat object, with its original keys and values unchanged. Do not add `sectionStart`, `visualIntent`, `anchors`, or any other fabricated property to that object. `additionalProperties: false` remains in force for `BeatV2`; the unrestricted object is allowed only inside `legacyRecord`.
+
+4. **Convert EP001’s legacy beats without inventing chapter or span data.**  
+   For the unmarked `scripts/EP001/script.md`, `parseRetainedScript(scriptText)` must return exactly:
+
+   ```js
+   { chapters: [], beats: [] }
+   ```
+
+   `convertS06ToScriptPackageV2` must independently emit all 16 legacy beats in their existing array order. For each emitted beat:
+
+   ```text
+   beatId       = original legacy beat ID
+   order        = zero-based legacy array index
+   prose        = original legacy narration verbatim
+   chapterId    = null
+   sourceSpan   = null
+   legacyRecord = complete untouched legacy beat object
+   ```
+
+   Do not synthesize chapters, titles, source spans, or substring relationships between legacy narration and `script.md`.
+
+5. **Keep V2 reference fields present but permit unavailable context.**  
+   Every emitted `BeatV2` must contain these fields, even when no supported evidence exists:
+
+   ```text
+   claimIds
+   entityIds
+   aliasIds
+   dateIds
+   placeIds
+   actionIds
+   sourceRefIds
+   pronunciationIds
+   negativeContextIds
+   ```
+
+   Empty arrays are valid structural values. For EP001, populate an array only with a successfully normalized, related, resolvable V2 record. Do not copy unresolved legacy source IDs into `sourceRefIds`, and do not create placeholder claims, entities, dates, places, actions, pronunciations, or negative-context records.
+
+6. **Accept the observed `sources.json` shape without adding legacy fields.**  
+   `sources.json` must continue to contain its existing `sources` data only. Do not add `claimBindings` or `unmatchedFactualSentences`, and do not require them during EP001 conversion. Normalize an item into `sourceRefs` only when it supplies every required `SourceRefV2` value and can support a valid V2 reference. Unsupported or incomplete source items remain in the unchanged legacy artifact and are omitted from `sourceRefs`; the resulting package is context-blocked.
+
+7. **Separate structural validation from contextual readiness.**  
+   Add this required top-level field to `build/schemas/ScriptPackageV2.schema.json`:
+
+   ```text
+   contextStatus: "READY" | "BLOCKED"
+   ```
+
+   `validateScriptPackageV2(packageValue, { requireContext: false })` must validate schema shape, hashes, IDs, spans, conflicts, and every populated reference without requiring contextual arrays to be nonempty. The default `requireContext: true` must additionally require each beat to have nonempty `claimIds`, `entityIds`, `dateIds`, `placeIds`, `actionIds`, `sourceRefIds`, and `negativeContextIds`, plus non-null `chapterId` and `sourceSpan`.
+
+   EP001 must produce `contextStatus: "BLOCKED"`. A package is `READY` only when those strict requirements pass. An incorrect declared value must return `CONTEXT_STATUS_MISMATCH`.
+
+8. **Allow a structurally valid blocked EP001 package.**  
+   `convertS06ToScriptPackageV2` and `writeScriptPackageV2` must validate EP001 with `requireContext: false`, so missing legacy context does not abort conversion or atomic writing. The generated `scripts/EP001/script_package_v2.json` may be written for validation but must not be committed or consumed by downstream production stages. Strict consumers must call the default validator and reject its `contextStatus: "BLOCKED"` result.
+
+9. **Keep the retained source byte-exact.**  
+   Read `scripts/EP001/script.md` as UTF-8 bytes, compute `sha256(Buffer.from(scriptText, "utf8"))`, and preserve the exact text in `scriptText`. Validate the internal `scriptHash` always; when `sourceText` is provided, require exact text equality. Do not alter `scripts/EP001/script.md`, normalize line endings, or derive legacy beat prose from it.
+
+10. **Update the authoritative V2 schema and implementation only in the V2 files.**  
+    `build/schemas/ScriptPackageV2.schema.json` is authoritative for the aggregate package. `build/tools/lib/script_package.mjs` must implement the compatibility behavior above. `build/contracts/s06_script_package.schema.json`, the existing EP001 legacy artifacts, `build/config/llm_routing.json`, and `build/config/worker_orchestration.json` must remain unchanged.
+
+11. **Make the direct tests assert the compatibility result.**  
+    `build/tools/test_script_package_v2.mjs` must verify that:
+
+    - `parseRetainedScript` returns empty `chapters` and `beats` for the unmarked retained script.
+    - Conversion retains all 16 legacy beats, original IDs, order, narration, and complete `legacyRecord` objects.
+    - Missing `sectionStart`, `visualIntent`, `anchors`, `claimBindings`, and `unmatchedFactualSentences` do not produce `INVALID_LEGACY_INPUT`.
+    - The EP001 fixture passes structural validation with `requireContext: false`.
+    - The same fixture fails strict validation with `MISSING_FIELD` errors and remains `contextStatus: "BLOCKED"`.
+    - Unresolved populated references, malformed V2 records, ID conflicts, hash mismatches, and incorrect `contextStatus` fail in both modes.
+    - The exact fixture `{ "keyword": "workers" }` returns `KEYWORD_ONLY_CONTEXT` before ordinary schema errors in both modes.
+    - Synthetic in-memory data may be used only to prove that a complete strict-context package can reach `contextStatus: "READY"`.
+
+12. **Change the shipping interpretation.**  
+    `W293-READY-TO-SHIP: yes` is allowed when the additive converter, structural V2 validation, byte/hash preservation, compatibility tests, and unchanged legacy-contract checks pass. EP001’s expected strict-context failure is a passing fail-closed readiness result. No EP001 package may be treated as production-ready until a separate evidence-backed change supplies the missing contextual records.
