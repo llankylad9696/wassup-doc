@@ -139,6 +139,11 @@ function providerCacheFile(providerId, query, options = {}) {
     // brand-domain adapters consume the typed normalized hostname, not a keyword cache entry.
     youtubeMaxDurationSec: Number(options.item?.youtubeMaxDurationSec || 0),
     domain: String(options.item?.domain || ""),
+    // Page identity is part of the cache key. A cursor/page/offset result must never alias the
+    // first page, or a resumed frontier can silently consume a duplicate page as new evidence.
+    cursor: options.cursor ?? options.nativeQuery?.cursor ?? null,
+    page: options.page ?? null,
+    offset: options.offset ?? null,
     queryOptions: JSON.stringify(Object.fromEntries(["startDate","endDate","dates","series","typeOfMaterials","fieldFilters","facets","acousticFilters","similarTo","similaritySpace","terrainOperation","path","bbox","resolutionM","pointsPerSegment","demResolution"].filter(key => options[key] !== undefined).map(key => [key, options[key]]))),
   });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
@@ -1505,6 +1510,17 @@ async function searchProviderInternal(providerId, query, options, {qualification
     endpoint: options?.endpoint,
   });
   const {contract, variant: queryVariant} = providerQueryVariant(providerId, descriptor.normalizedQuery, options || {}, descriptor.queryKind, qualificationProbe);
+  const pageCursor = options?.cursor ?? options?.nativeQuery?.cursor ?? null;
+  if (pageCursor !== null && contract.pagination.style === "none") {
+    throw new ContractError("CAPABILITY_UNAVAILABLE", `provider ${providerId} does not declare pagination`, {providerId});
+  }
+  if (pageCursor !== null && ["page", "offset"].includes(contract.pagination.style)) {
+    const numericCursor = Number(pageCursor);
+    const minimum = contract.pagination.style === "page" ? 1 : 0;
+    if (!Number.isSafeInteger(numericCursor) || numericCursor < minimum) {
+      throw new ContractError("SCHEMA_MISMATCH", `provider ${providerId} received an invalid ${contract.pagination.style} cursor`, {providerId});
+    }
+  }
   const normalizedOptions = {
     ...(options || {}),
     queryKind: descriptor.queryKind,
@@ -1514,6 +1530,15 @@ async function searchProviderInternal(providerId, query, options, {qualification
     queryVariant,
     item: options?.item ? {...options.item, ...(descriptor.queryKind === "domain" ? {domain: descriptor.normalizedQuery} : {})} : options?.item,
   };
+  // Provider adapters use different native names for the same documented pagination contract.
+  // Keep the original cursor and add its declared native alias at this one boundary.
+  if (pageCursor !== null) {
+    const style = contract.pagination.style;
+    if (style === "page" && normalizedOptions.page === undefined) normalizedOptions.page = Number(pageCursor);
+    if (style === "offset" && normalizedOptions.offset === undefined) normalizedOptions.offset = Number(pageCursor);
+    if (style === "cursor" && normalizedOptions.cursor === undefined) normalizedOptions.cursor = pageCursor;
+    if (style === "link" && normalizedOptions.next === undefined) normalizedOptions.next = pageCursor;
+  }
   // NARA terms explicitly prohibit caching returned catalog content. Injected request functions
   // are fixture seams and must never read or write a live-provider cache entry.
   const channelPolicy = !qualificationProbe && providerSearchIsCacheable(providerId, normalizedOptions) ? channelSearchCachePolicy(providerId) : null;
@@ -1527,7 +1552,8 @@ async function searchProviderInternal(providerId, query, options, {qualification
     if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object" && Array.isArray(normalizedOptions.telemetry.dispatchTrace) && normalizedOptions.sourceQueryTrace) {
       normalizedOptions.telemetry.dispatchTrace.push({...normalizedOptions.sourceQueryTrace, phase: "cache", provider: descriptor.providerId, queryKind: descriptor.queryKind, query: descriptor.normalizedQuery, operation: descriptor.operation, endpoint: descriptor.endpoint});
     }
-    return normalizeProviderResult(providerId, cached, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
+    const normalized = normalizeProviderResult(providerId, cached, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
+    return {...normalized, rawResponseHash: sha256(cached)};
   }
   const result = await withRequestPolicy({totalDeadlineMs:Number(options?.requestDeadlineMs || 0), telemetry: normalizedOptions.telemetry || null}, () => dispatchSourceQuery({
     providerId,
@@ -1541,11 +1567,28 @@ async function searchProviderInternal(providerId, query, options, {qualification
   }));
   if (cacheIdentity) writeChannelSearchCache({root: process.cwd(), identity: cacheIdentity, result, ...channelPolicy});
   else if (cacheFile) writeProviderCache(cacheFile, result);
-  return normalizeProviderResult(providerId, result, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
+  const normalized = normalizeProviderResult(providerId, result, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
+  return {...normalized, rawResponseHash: sha256(result)};
 }
 
 export async function searchProvider(providerId, query, options) {
   return searchProviderInternal(providerId, query, options, {qualificationProbe: false});
+}
+
+/** One cursor-bound page of normalized candidates, with identity of the adapter envelope. */
+export async function searchProviderPage(providerId, query, options = {}) {
+  const result = await searchProviderInternal(providerId, query, options, {qualificationProbe: false});
+  if (!/^[a-f0-9]{64}$/i.test(String(result.rawResponseHash || ""))) {
+    throw new ProviderShapeError(providerId, "provider page is missing its raw response hash");
+  }
+  return {
+    ...result,
+    page: {
+      cursor: options.cursor ?? options.nativeQuery?.cursor ?? null,
+      nextCursor: result.paginationContract?.cursor ?? result.next ?? null,
+      rawResponseHash: result.rawResponseHash,
+    },
+  };
 }
 
 /** One-item, non-caching adapter probe for provider qualification only. */
@@ -1596,6 +1639,8 @@ export function providerAdapterFingerprint(providerId) {
       ? [candidate.toString(), providerResult.toString(), assessCandidateRelevance.toString()]
       : [];
   const archiveSource = archival ? archivalAdapterFingerprintSource(providerId) : "";
-  const implementation = [client.toString(), ...(archival && archival !== client ? [archival.toString()] : []), archiveSource, ...shared].join("\n");
+  // The page boundary defines cursor translation, raw response identity, and cache semantics.
+  // Bind its source too so a checkpoint cannot survive a change to this shared executable layer.
+  const implementation = [client.toString(), ...(archival && archival !== client ? [archival.toString()] : []), archiveSource, ...shared, providerSourceFingerprint].join("\n");
   return crypto.createHash("sha256").update(`${providerId}\0${implementation}\0${candidateNormalizerFingerprint}`).digest("hex");
 }
