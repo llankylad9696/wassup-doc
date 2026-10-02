@@ -343,3 +343,47 @@ Acceptance requires:
 - Replacing Opus final decisions, Luna bounded work, existing AssemblyAI transcription, ffmpeg/ffprobe delivery checks, or HyperFrames rendering.
 - Increasing any quota above published/configured ceilings without a later evidence-backed configuration change.
 - Treating Gemini/Gemma observations as acceptance, relevance adjudication, allocation, treatment selection, or final QA approval.
+
+
+## Amendment 1
+
+1. **Daily reset rule:** In `build/tools/lib/gemini_admission.mjs`, reset `state.dailyUsed` and each scope’s daily accounting only when the computed `America/Los_Angeles` calendar date changes. Use `state.laDate` as the stored date key. Do not reset on elapsed 24-hour intervals, UTC-date changes, offset changes, or DST transitions.
+
+2. **Spring DST transition:** In `build/tools/test_gemini_admission.mjs`, change the spring assertion for:
+
+   `2026-03-08T09:59:59Z → 2026-03-08T10:00:00Z`
+
+   to require:
+
+   - `state.laDate === "2026-03-08"` before and after the transition.
+   - `dailyUsed` remains unchanged.
+   - No RPD capacity is restored.
+   - No reset event is recorded.
+
+   These timestamps represent `01:59:59 PST → 03:00:00 PDT`; the Los Angeles calendar date remains March 8.
+
+3. **Fall DST transition:** In `build/tools/test_gemini_admission.mjs`, change the fall assertion for:
+
+   `2026-11-01T08:59:59Z → 2026-11-01T09:00:00Z`
+
+   to require:
+
+   - `state.laDate === "2026-11-01"` before and after the transition.
+   - `dailyUsed` remains unchanged.
+   - No RPD capacity is restored.
+   - No reset event is recorded.
+
+   These timestamps represent `01:59:59 PDT → 01:00:00 PST`; the Los Angeles calendar date remains November 1.
+
+4. **Actual midnight acceptance cases:** Add calendar-date reset assertions to `build/tools/test_gemini_admission.mjs` at both DST-season midnights:
+
+   - `2026-03-08T07:59:59Z → 2026-03-08T08:00:00Z`: Los Angeles March 7 to March 8; require `state.laDate` to change to `"2026-03-08"` and daily usage to reset.
+   - `2026-11-01T06:59:59Z → 2026-11-01T07:00:00Z`: Los Angeles October 31 to November 1; require `state.laDate` to change to `"2026-11-01"` and daily usage to reset.
+
+5. **Date calculation:** Implement the date comparison in `build/tools/lib/gemini_admission.mjs` with an `Intl.DateTimeFormat` calculation for `America/Los_Angeles`, producing an ISO `YYYY-MM-DD` value. The implementation must not derive reset timing by adding 24 hours or by comparing UTC dates.
+
+6. **Spec correction:** Replace the DST test bullet in `plan/orders/W299/W299-DESIGN.astra.md` with:
+
+   `DST: with fake clock, assert no RPD reset across 2026-03-08T09:59:59Z → 10:00:00Z and 2026-11-01T08:59:59Z → 09:00:00Z because the Los Angeles calendar date is unchanged; separately assert reset at Los Angeles midnight across each date boundary.`
+
+7. **Acceptance interpretation:** The amended DST behavior is mandatory for `node build/tools/test_gemini_admission.mjs` and the shared admission implementation. W299 may resume implementation after applying these decisions.
