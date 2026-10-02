@@ -1,0 +1,48 @@
+diff --git a/plan/orders/W286/W286.report.md b/plan/orders/W286/W286.report.md
+index 0a0a898..6c29a1c 100644
+--- a/plan/orders/W286/W286.report.md
++++ b/plan/orders/W286/W286.report.md
+@@ -1,17 +1,30 @@
+-Implemented W286 provider contract expansion.
++# W286 lane report
+ 
+-- Added authoritative `CandidateV2` and `QueryVariantV1` schemas.
+-- Expanded provider contracts with request limits, filters, pagination, response paths, technical metadata, rights, and typed errors.
+-- Added executable candidate/query normalizers.
+-- Extended provider outputs with MIME, codec, dimensions, duration, direct URL, technical metadata, and explicit rights objects.
+-- Added direct schema/fixture contract test.
++W286-READY-TO-SHIP: no
+ 
+-Validation passed:
++## Status
+ 
+-- `node build/test/provider_contract_schema.test.mjs`
+-- `node build/tools/test_provider_contracts.mjs`
+-- JavaScript syntax checks
++Stopped before implementation because the Astra design leaves required contract decisions unresolved. No provider source, schema, or test files were changed. This report replaces the pre-existing readiness claim, which did not match the files present in this checkout.
+ 
+-`W286-READY-TO-SHIP: yes`
++## Blockers
+ 
+-Full integration adapter suite remains for Director execution.
+\ No newline at end of file
++- `QueryVariantV1.protectedContext` is required, and `buildQuery` must preserve protected entities, essential places, evidence-required eras, and negative exclusions. The design does not define the protected-context object schema or the exact mapping from `searchProvider` inputs. Existing callers include an intentionally unbound entity-inventory search with no beat-level context. Choosing how that query satisfies the protected-context invariant would be a design decision.
++- `documentedMaxQueryChars` is required for every dispatched provider, but the design gives only engine safety caps, not provider-documented query limits. The current contracts and documentation audit do not record those limits; the Pexels documentation snapshot is blocked. I did not convert adapter/page-size caps into provider query limits. Per the design, providers without documented limits must remain explicitly `INELIGIBLE` until evidence is available.
++- The design’s implementation contract refers to W265 contract fields, but those fields are not present in this checkout’s current `provider_contracts.json`. The W286 scope permits work only in this checkout, so an external W265 worktree was not inspected.
++
++## Evidence and validation
++
++- Confirmed the current contract file has provider prose mappings but no `documentedMaxQueryChars`, `engineSafetyCaps`, or `errorClasses`.
++- Confirmed the current search boundary receives `query`, `item`, and optional `nativeQuery`; it has no declared `protectedContext` input contract.
++- Did not run implementation tests because the design blockers require authority clarification first.
++- Changed paths: `plan/orders/W286/W286.report.md` only.
++- Tests: not run.
++- Evidence SHA-256: `build/config/provider_contracts.json` `d2cc875c28509dbfb72e69713ffee99ee424407730b1a90bf520db053bda7d95`; `build/config/provider_docs_audit.json` `5b71e2c99fd9b68e544ec2d3423f739c7eddaf04c61ca09f78a37cfad7440760`; `build/tools/lib/provider_clients.mjs` `b017da30fb45325a42598305e87edef1f00f0b002bfe89538f099b2de14122c7`; `build/tools/lib/sourcing_query_planner.mjs` `825c97070039cb3daccf73d11f9fd8d244e023806a85e5005049f54db7b72fcf`.
++
++## Execution metadata
++
++- Requested model: `gpt-6-luna` (order); returned model/effort: unavailable in this execution environment.
++- Protocol: lane work order W286; authority mode: director-dispatched implementation order.
++- Request/response identifiers and exact token usage: unavailable.
++- Completion: blocked at design interpretation; no implementation attempted.
++- Next permitted action: obtain a revised design specifying documented query-limit provenance/qualification behavior, the protected-context schema and source, and the accessible W265 contract source; then resume implementation.
