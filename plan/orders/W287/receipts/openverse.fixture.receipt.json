@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "openverse",
+  "probeType": "fixture",
+  "endpointLabel": "api.openverse.org",
+  "contractHash": "e26c2f95b012cc3a838fe85c0dc938d3ea78eb14d1e3380b6af62e094e7f064f",
+  "requestHash": "29b843ea26cfb522b86b1e33bb20d4d17af7717d0d5228c59080b4446eb05ad3",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 20,
+    "maxPageSize": 20
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.331Z"
+}

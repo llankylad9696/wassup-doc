@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "fixture-local",
+  "probeType": "fixture",
+  "endpointLabel": "local-fixture",
+  "contractHash": "dd5e3a5d2875d77675304a1dd0901419a707ee523de3808c650253ab77c16390",
+  "requestHash": "0e4ee62757448155ab26a907c1bb14f2df6e2206d4e9e8affeb784ccdcb1cadc",
+  "responseHash": "cfa032b647990c3d23fc8a3c83946f4545c1d68f0b7018749fd3b709f4d7a882",
+  "observedPaths": [
+    "candidates",
+    "candidates.0",
+    "candidates.0.providerItemId",
+    "candidates.0.rightsEvidence",
+    "candidates.0.technicalEvidence",
+    "candidates.0.technicalEvidence.bytes",
+    "candidates.0.technicalEvidence.mimeType",
+    "totalAvailable"
+  ],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 50,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [
+    "rightsEvidence"
+  ],
+  "technicalEvidencePaths": [
+    "technicalEvidence.bytes",
+    "technicalEvidence.mimeType"
+  ],
+  "verdict": "PASS",
+  "error": null,
+  "recordedAt": "2026-10-02T22:51:09.299Z"
+}

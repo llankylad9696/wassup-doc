@@ -31,6 +31,29 @@ const SECRET_QUERY_KEYS = /^(?:api[_-]?key|key|token|api[_-]?token|access[_-]?(?
 // outgoing call unless the caller already supplied its own "user-agent" header.
 let defaultUserAgent = "";
 const requestPolicyStorage = new AsyncLocalStorage();
+const fetchLimitStorage = new AsyncLocalStorage();
+
+/** Scope a provider qualification operation to a bounded number of network requests. */
+export function withFetchLimit({maxRequests = 1, fetchImpl = globalThis.fetch, onRequest = null, onResponse = null} = {}, task) {
+  if (typeof task !== "function" || typeof fetchImpl !== "function") throw new TypeError("fetch limit requires a task and fetch implementation");
+  const limit = Math.max(1, Math.min(10, Number(maxRequests) || 1));
+  let requests = 0;
+  const boundedFetch = async (url, options = {}) => {
+    if (requests >= limit) {
+      const error = new Error("provider qualification request budget reached");
+      error.code = "PROBE_REQUEST_LIMIT_REACHED";
+      throw error;
+    }
+    requests++;
+    const prepared = typeof onRequest === "function" ? await onRequest(url, options) : null;
+    const requestUrl = prepared?.url ?? url;
+    const requestOptions = prepared?.options ?? options;
+    const response = await fetchImpl(requestUrl, requestOptions);
+    if (typeof onResponse === "function") await onResponse(response.clone());
+    return response;
+  };
+  return fetchLimitStorage.run(boundedFetch, task);
+}
 export function setDefaultUserAgent(value) {
   defaultUserAgent = String(value || "");
 }
@@ -129,7 +152,8 @@ async function beginRequest(url, options = {}, timeoutMs = 20000, fetchImpl = gl
   try {
     const headers = {...(defaultUserAgent ? {"user-agent": defaultUserAgent} : {}), ...(options.headers || {})};
     const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
-    const response = await fetchImpl(url, {...options, headers, signal, redirect: "follow"});
+    const scopedFetch = fetchLimitStorage.getStore();
+    const response = await (scopedFetch || fetchImpl)(url, {...options, headers, signal, redirect: "follow"});
     if (!response.ok && !acceptedStatuses.includes(response.status)) {
       const rawBody = await response.text();
       const body = redactSensitiveText(rawBody.slice(0, 500));

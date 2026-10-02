@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ProviderQualificationReceiptV1.schema.json",
+  "title": "ProviderQualificationReceiptV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "providerId", "probeType", "endpointLabel", "contractHash", "requestHash", "responseHash", "observedPaths", "declaredLimits", "rightsEvidencePaths", "technicalEvidencePaths", "verdict", "error", "recordedAt"],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "providerId": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$"},
+    "probeType": {"enum": ["fixture", "live"]},
+    "endpointLabel": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[A-Za-z0-9][A-Za-z0-9._ -]*$"},
+    "contractHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "requestHash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "responseHash": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "observedPaths": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Za-z0-9_$-]+(?:\\.[A-Za-z0-9_$-]+)*$", "maxLength": 320}},
+    "declaredLimits": {
+      "type": "object", "additionalProperties": false,
+      "required": ["documentedMaxQueryChars", "effectiveMaxQueryChars", "engineSafetyCap", "pageSize", "maxPageSize"],
+      "properties": {
+        "documentedMaxQueryChars": {"type": ["integer", "null"], "minimum": 1},
+        "effectiveMaxQueryChars": {"type": ["integer", "null"], "minimum": 1},
+        "engineSafetyCap": {"type": ["integer", "null"], "minimum": 1},
+        "pageSize": {"type": ["integer", "null"], "minimum": 1},
+        "maxPageSize": {"type": ["integer", "null"], "minimum": 1}
+      }
+    },
+    "rightsEvidencePaths": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 320}},
+    "technicalEvidencePaths": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 320}},
+    "verdict": {"enum": ["PASS", "FAIL", "DEFERRED"]},
+    "error": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"enum": ["SCHEMA_MISMATCH", "MISSING_FIELD", "AUTH_UNAVAILABLE", "RATE_LIMIT", "TRANSPORT_FAILURE", "PROVIDER_SHAPE_ERROR", "UNKNOWN_RIGHTS", "TECHNICAL_REJECT", "RELEVANCE_REJECT", "NO_COVERAGE", "CAPABILITY_UNAVAILABLE", "QUOTA_EXHAUSTED", "RENDER_FAILURE", "QA_FAILURE", "STALE_CHECKPOINT"]},
+        "message": {"type": "string", "minLength": 1, "maxLength": 180}
+      }
+    },
+    "recordedAt": {"type": "string", "format": "date-time"}
+  }
+}

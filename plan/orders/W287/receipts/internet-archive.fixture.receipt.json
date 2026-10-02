@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "internet-archive",
+  "probeType": "fixture",
+  "endpointLabel": "archive.org",
+  "contractHash": "ed2d97ae45982fa708949bb755082a47f0c5832d904a057b82f838b265da20ad",
+  "requestHash": "6baa7c2635468b2866e2ba999df53ef13639425cd440f67cc56d0e36c789d440",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.305Z"
+}

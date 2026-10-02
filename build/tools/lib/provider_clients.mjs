@@ -18,9 +18,9 @@ import {buildSotSearchQuery} from "./transcript_match.mjs";
 import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
 import {compactProviderQuery} from "./sourcing_query_planner.mjs";
 import {channelSearchCacheIdentity, readChannelSearchCache, writeChannelSearchCache} from "./channel_search_cache.mjs";
-import {ContractError, buildQueryVariant, contractHash, loadProviderContract, validateProviderContract, validateQueryVariant} from "./provider_contracts.mjs";
+import {ContractError, buildQueryVariant, canonicalJson, contractHash, QUERY_VARIANT_VERSION, sha256, loadProviderContract, validateProviderContract, validateQueryVariant} from "./provider_contracts.mjs";
 import {normalizeCandidateV2, CandidateNormalizationError, quarantineCandidate} from "./candidate_normalizer.mjs";
-import {ProviderShapeError} from "./provider_normalizer.mjs";
+import {normalizeProviderRecord, ProviderShapeError} from "./provider_normalizer.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -1372,14 +1372,14 @@ export function providerCorpusFingerprint(providerId) {
 export const CORPUS_STATE_UNKNOWN = "corpus-state-unknown";
 export const supportedProviderIds = Object.freeze(Object.keys(clients));
 
-function providerQueryVariant(providerId, query, options, queryKind) {
+function providerQueryVariant(providerId, query, options, queryKind, qualificationProbe = false) {
   const root = process.cwd();
   const contract = loadProviderContract(root, providerId);
   const validation = validateProviderContract(contract);
   if (!validation.ok) throw new ContractError("SCHEMA_MISMATCH", validation.errors.join("; "), {providerId});
   const filters = {...(options?.contractFilters || options?.filters || {})};
   if (options?.mediaType && !Object.hasOwn(filters, "mediaType")) filters.mediaType = options.mediaType;
-  const variant = buildQueryVariant({
+  const variantInput = {
     contract,
     query,
     queryKind,
@@ -1388,10 +1388,44 @@ function providerQueryVariant(providerId, query, options, queryKind) {
     protectedContext: options?.protectedContext,
     negativeContext: options?.negativeContext ?? [],
     cursor: options?.cursor ?? options?.nativeQuery?.cursor ?? null,
-  });
+  };
+  const variant = qualificationProbe ? buildQualificationQueryVariant(variantInput) : buildQueryVariant(variantInput);
   const errors = validateQueryVariant(variant).errors;
   if (errors.length) throw new ContractError("SCHEMA_MISMATCH", errors.join("; "), {providerId});
   return {contract, variant};
+}
+
+function buildQualificationQueryVariant({contract, query, queryKind, requirementId, filters = {}, negativeContext = [], cursor = null} = {}) {
+  const contractValidation = validateProviderContract(contract);
+  if (!contractValidation.ok) throw new ContractError("SCHEMA_MISMATCH", contractValidation.errors.join("; "), {providerId: contract?.providerId});
+  if (typeof query !== "string" || !query.trim()) throw new ContractError("MISSING_FIELD", "provider query must be a nonempty string", {providerId: contract.providerId});
+  if (!filters || typeof filters !== "object" || Array.isArray(filters)) throw new ContractError("SCHEMA_MISMATCH", "filters must be an object");
+  const unsupported = Object.keys(filters).filter(name => !contract.filters.supported.includes(name));
+  if (unsupported.length) throw new ContractError("CAPABILITY_UNAVAILABLE", "provider does not support one or more requested filters", {providerId: contract.providerId, filters: unsupported});
+  if (!Array.isArray(negativeContext) || negativeContext.some(value => typeof value !== "string" || !value.trim())) throw new ContractError("SCHEMA_MISMATCH", "negativeContext must be an array of nonempty strings");
+  const normalizedFilters = Object.entries(filters).sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => ({
+    name,
+    value: typeof value === "string" ? value : JSON.stringify(canonicalJson(value)),
+  }));
+  const core = {
+    schemaVersion: QUERY_VARIANT_VERSION,
+    requirementId: String(requirementId || "provider-qualification-probe"),
+    providerId: contract.providerId,
+    queryKind: String(queryKind),
+    query,
+    filters: normalizedFilters,
+    protectedContext: {mode: "exact-query", exactQuery: query, entities: [], places: [], eras: [], exclusions: []},
+    negativeContext: [...negativeContext],
+    documentedMaxQueryChars: contract.documentedMaxQueryChars,
+    effectiveMaxQueryChars: contract.effectiveMaxQueryChars,
+    contractHash: contractHash(contract),
+    cursor: cursor ?? null,
+  };
+  const canonicalKey = sha256(core);
+  const variant = {schemaVersion: QUERY_VARIANT_VERSION, variantId: canonicalKey.slice(0, 24), ...core, canonicalKey};
+  const errors = validateQueryVariant(variant).errors;
+  if (errors.length) throw new ContractError("SCHEMA_MISMATCH", errors.join("; "), {providerId: contract.providerId});
+  return variant;
 }
 
 function normalizeProviderResult(providerId, result, contract, queryVariant, query, options = {}) {
@@ -1460,7 +1494,7 @@ function normalizeProviderResult(providerId, result, contract, queryVariant, que
   };
 }
 
-export async function searchProvider(providerId, query, options) {
+async function searchProviderInternal(providerId, query, options, {qualificationProbe = false} = {}) {
   const client = clients[providerId];
   if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
   const descriptor = sourceQueryDescriptor({
@@ -1470,7 +1504,7 @@ export async function searchProvider(providerId, query, options) {
     operation: options?.operation,
     endpoint: options?.endpoint,
   });
-  const {contract, variant: queryVariant} = providerQueryVariant(providerId, descriptor.normalizedQuery, options || {}, descriptor.queryKind);
+  const {contract, variant: queryVariant} = providerQueryVariant(providerId, descriptor.normalizedQuery, options || {}, descriptor.queryKind, qualificationProbe);
   const normalizedOptions = {
     ...(options || {}),
     queryKind: descriptor.queryKind,
@@ -1482,11 +1516,11 @@ export async function searchProvider(providerId, query, options) {
   };
   // NARA terms explicitly prohibit caching returned catalog content. Injected request functions
   // are fixture seams and must never read or write a live-provider cache entry.
-  const channelPolicy = providerSearchIsCacheable(providerId, normalizedOptions) ? channelSearchCachePolicy(providerId) : null;
+  const channelPolicy = !qualificationProbe && providerSearchIsCacheable(providerId, normalizedOptions) ? channelSearchCachePolicy(providerId) : null;
   const channelRoot = fs.existsSync(path.join(process.cwd(), "build", "channel_project.json"));
   const cacheIdentity = channelPolicy && channelRoot ? channelSearchIdentity(providerId, descriptor, normalizedOptions) : null;
   const channelCached = cacheIdentity ? readChannelSearchCache({root: process.cwd(), identity: cacheIdentity, ...channelPolicy}) : {hit: false, result: null};
-  const cacheFile = !channelRoot && providerSearchIsCacheable(providerId, normalizedOptions) ? providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions) : null;
+  const cacheFile = !qualificationProbe && !channelRoot && providerSearchIsCacheable(providerId, normalizedOptions) ? providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions) : null;
   const cached = channelCached.hit ? channelCached.result : cacheFile ? readProviderCache(cacheFile) : null;
   if (cached) {
     if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object") normalizedOptions.telemetry.cacheHits = Number(normalizedOptions.telemetry.cacheHits || 0) + 1;
@@ -1508,6 +1542,47 @@ export async function searchProvider(providerId, query, options) {
   if (cacheIdentity) writeChannelSearchCache({root: process.cwd(), identity: cacheIdentity, result, ...channelPolicy});
   else if (cacheFile) writeProviderCache(cacheFile, result);
   return normalizeProviderResult(providerId, result, contract, queryVariant, descriptor.normalizedQuery, normalizedOptions);
+}
+
+export async function searchProvider(providerId, query, options) {
+  return searchProviderInternal(providerId, query, options, {qualificationProbe: false});
+}
+
+/** One-item, non-caching adapter probe for provider qualification only. */
+export async function searchProviderQualificationProbe({providerId, contract, env = process.env, requestDeadlineMs = 6500} = {}) {
+  if (!clients[providerId] || contract?.providerId !== providerId) {
+    const error = new Error(`qualification probe contract is unavailable for ${providerId}`);
+    error.code = "CAPABILITY_UNAVAILABLE";
+    throw error;
+  }
+  const registryFile = path.join(process.cwd(), "build", "config", "provider_registry.json");
+  const registry = JSON.parse(fs.readFileSync(registryFile, "utf8"));
+  if (registry.providers?.find(row => row.id === providerId)?.enabled !== true) {
+    const error = new Error(`provider ${providerId} is not enabled for qualification`);
+    error.code = "CAPABILITY_UNAVAILABLE";
+    throw error;
+  }
+  const current = loadProviderContract(process.cwd(), providerId);
+  if (contractHash(current) !== contractHash(contract)) {
+    const error = new Error("qualification probe contract does not match the checked-in provider contract");
+    error.code = "SCHEMA_MISMATCH";
+    throw error;
+  }
+  const queryKind = providerId === "brandfetch" ? "domain" : undefined;
+  const query = queryKind === "domain" ? "example.com" : "qualification probe";
+  const mediaType = contract.filters?.supported?.includes("mediaType")
+    ? contract.query?.acceptedMediaKinds?.includes("image") ? "image" : contract.query?.acceptedMediaKinds?.[0]
+    : undefined;
+  return searchProviderInternal(providerId, query, {
+    env,
+    queryKind,
+    mediaType,
+    limit: 1,
+    requestDeadlineMs,
+    item: {id: "provider-qualification-probe", name: "provider qualification probe", mediaType},
+    requirementId: "provider-qualification-probe",
+    disableProviderCache: true,
+  }, {qualificationProbe: true});
 }
 
 /** Stable per-provider executable identity for S12 completed-job reuse. */

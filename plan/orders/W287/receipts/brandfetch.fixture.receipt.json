@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "brandfetch",
+  "probeType": "fixture",
+  "endpointLabel": "api.brandfetch.io",
+  "contractHash": "abc1864ed7a8c525a908f98f11bb21b65bc6bce7fc4a666c53d509271d069f21",
+  "requestHash": "d7cf0fa48fdeb56fe26f3510700ea182f79690460f1c1786f47a643067a3c258",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 253,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.284Z"
+}

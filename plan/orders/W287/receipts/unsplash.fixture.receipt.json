@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "unsplash",
+  "probeType": "fixture",
+  "endpointLabel": "api.unsplash.com",
+  "contractHash": "e7099fc08dae86a1005a142b5d12adbb50b3500a7abc37ee5d4efa74574e7653",
+  "requestHash": "c84d72559f08f712cd8106dcbee9c607438f6b47e8ca55bb49a3cb3fdc2c4403",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 30,
+    "maxPageSize": 30
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.345Z"
+}

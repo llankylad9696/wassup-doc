@@ -1,0 +1,17 @@
+{
+  "provider": "fixture-local",
+  "source": "synthetic normalized adapter response; no media bytes or rights claim",
+  "response": {
+    "candidates": [
+      {
+        "providerItemId": "fixture-asset-1",
+        "rightsEvidence": "synthetic fixture only",
+        "technicalEvidence": {
+          "mimeType": "image/png",
+          "bytes": 100
+        }
+      }
+    ],
+    "totalAvailable": 1
+  }
+}

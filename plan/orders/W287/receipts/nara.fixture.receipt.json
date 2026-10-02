@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "nara",
+  "probeType": "fixture",
+  "endpointLabel": "catalog.archives.gov",
+  "contractHash": "52be7c1594bf61eabd0ac13561df8470182be2706f4811936365c040c5dc60e2",
+  "requestHash": "1e59087f14dd61657d273faad4092bb11fe9b70b3993e8eec17f6cbeed4c1338",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.317Z"
+}

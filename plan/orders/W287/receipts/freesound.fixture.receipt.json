@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "freesound",
+  "probeType": "fixture",
+  "endpointLabel": "freesound.org",
+  "contractHash": "15afeec736d9e76ebcaf7a03659f633df652d72ba2cd5679d9908bd5b9506e77",
+  "requestHash": "ad5118365a47cd0d5c385e8af8c3be851a9ef4ee30701eb2e23c8ae19c20f013",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 150,
+    "maxPageSize": 150
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.302Z"
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "klipy",
+  "probeType": "fixture",
+  "endpointLabel": "api.klipy.com",
+  "contractHash": "2c0d3d32a94c3a8a905e0a891019a6fb33bbeabeeb5bcc6190db64e7075541c9",
+  "requestHash": "dfe25be3efe9dea617e18ed66e230538d9b8f018b48af5c4b48040c213dc56b9",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.308Z"
+}

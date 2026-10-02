@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "europeana",
+  "probeType": "fixture",
+  "endpointLabel": "api.europeana.eu",
+  "contractHash": "eee467711b5064f9ddb4401b5e2a010b89039cdf0b422196783b800c853f9261",
+  "requestHash": "5e811febb103aef6609b3aa8fabd69107182ab5d965ef36bc469176e722f3aa1",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.296Z"
+}

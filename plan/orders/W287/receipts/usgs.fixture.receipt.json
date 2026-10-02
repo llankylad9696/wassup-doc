@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "usgs",
+  "probeType": "fixture",
+  "endpointLabel": "www.sciencebase.gov",
+  "contractHash": "2c515a853abf8abdf8ad656bf85efacf191730c3c4d6067dce2e6a289e6dc635",
+  "requestHash": "95cce58ed9b9cb1364a741b779fefa8e00b7eea8b1ca27b2e47b1d1271edb281",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.348Z"
+}

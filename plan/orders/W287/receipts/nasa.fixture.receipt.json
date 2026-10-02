@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "nasa",
+  "probeType": "fixture",
+  "endpointLabel": "images-api.nasa.gov",
+  "contractHash": "036f08791984529b8ef8ba1b5081f0ec1964b267a82f9e128c7d2da2954769a1",
+  "requestHash": "1ff9a6cebde1e10701246e843568206c639b9843dff8943afa335e3e3dec4040",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.319Z"
+}

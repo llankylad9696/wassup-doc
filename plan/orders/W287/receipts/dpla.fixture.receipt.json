@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "dpla",
+  "probeType": "fixture",
+  "endpointLabel": "api.dp.la",
+  "contractHash": "a075ee1477f2f86786de69e4d16840980a6a7c28cb0c2c031e7450e4e688aa9d",
+  "requestHash": "f49f0f04bb4f65101966537263407aaed869268ad9af4da102f3b43d0d9da45d",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.293Z"
+}

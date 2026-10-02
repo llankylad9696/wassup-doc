@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "wikimedia",
+  "probeType": "fixture",
+  "endpointLabel": "commons.wikimedia.org",
+  "contractHash": "3d49dd3f2db5e1faa0a0aaa4edd444633fb8a7801048b13c634acb698c4cce31",
+  "requestHash": "66ea5f434339c2a999130f00ed5b6c27fb9bf253e6c7a9df2e6d3410b684b878",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 50,
+    "maxPageSize": 50
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.353Z"
+}

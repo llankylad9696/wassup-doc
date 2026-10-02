@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "polyhaven",
+  "probeType": "fixture",
+  "endpointLabel": "api.polyhaven.com",
+  "contractHash": "c7f0d515607357477a00d79e8e719a5648522dbb9768dcd3b0a2be30b44b0d8d",
+  "requestHash": "0adee65742d68c1c7fde025b2ebdae75f35e80f7a119bde4a10b2f93da0a964d",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 48,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.340Z"
+}

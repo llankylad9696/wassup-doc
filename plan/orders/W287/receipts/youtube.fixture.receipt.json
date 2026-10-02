@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "youtube",
+  "probeType": "fixture",
+  "endpointLabel": "local-command",
+  "contractHash": "584cb79711ddbfc5f7dff0fd6165993d4ddda5afef5dc5ab1633719f4b37ec6b",
+  "requestHash": "7ce21600b1856522f47fa87a50cc28246c755923225c91fa8a308323af38b579",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.355Z"
+}

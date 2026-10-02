@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "pexels",
+  "probeType": "fixture",
+  "endpointLabel": "api.pexels.com",
+  "contractHash": "3f87b697415b2b55569d87a6a38d428588f1d56963a42f9478e6b76a6743c7df",
+  "requestHash": "adff922b898e70f2c7dfa8b587a512298adc635dbe48b835501e854310159363",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 80,
+    "maxPageSize": 80
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.334Z"
+}

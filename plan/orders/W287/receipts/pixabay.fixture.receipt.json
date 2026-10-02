@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "pixabay",
+  "probeType": "fixture",
+  "endpointLabel": "pixabay.com",
+  "contractHash": "94843fffaa29cf8e13ffa6575bf3c30a1579436977ba0660d76144435c7ef7d4",
+  "requestHash": "0804e8b8f9ba1ce569b3d3db46f8bf893e251e3d2aa12a98efbbad891d9dc8e6",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 50,
+    "maxPageSize": 50
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.337Z"
+}

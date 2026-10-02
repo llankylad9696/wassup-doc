@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "usgs-3dep",
+  "probeType": "fixture",
+  "endpointLabel": "api.water.usgs.gov",
+  "contractHash": "65b8a9410808098ef17892ef015a77268bd045eb41c19e201e2d27bfa8b1c8a9",
+  "requestHash": "6059bcd81cd026af1f37bf7166d748e6f1b3d09b8dccd337aaa99f4391633c6b",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.350Z"
+}

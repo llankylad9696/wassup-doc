@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "nasa-3d",
+  "probeType": "fixture",
+  "endpointLabel": "api.github.com",
+  "contractHash": "9b98e3c273432c027bb86ac3e03ad5e2d76d4fefd37971ad339fd8cb6052410c",
+  "requestHash": "7b8eff19a14f2cb93838eb83466cc0aa02979e70b4bfec1c0a13110b1a6225c1",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 64,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.323Z"
+}

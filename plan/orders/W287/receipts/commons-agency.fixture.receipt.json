@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "commons-agency",
+  "probeType": "fixture",
+  "endpointLabel": "commons.wikimedia.org",
+  "contractHash": "b33f379b44a10592d574ccb5a5e58c49c1071156a0405b21b63aadc68ef90fe9",
+  "requestHash": "2641a59653408b4a57c98f5c6764c049e9230f3966f00ae3a2acaaefd81b4ecb",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 50,
+    "maxPageSize": 50
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.289Z"
+}

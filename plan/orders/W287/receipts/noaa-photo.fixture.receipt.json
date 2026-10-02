@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "noaa-photo",
+  "probeType": "fixture",
+  "endpointLabel": "www.photolib.noaa.gov",
+  "contractHash": "f3ce95df239d0bb05a0e034597e5c7e5d4833a81fdd161f88f7bae835e8a1c43",
+  "requestHash": "2ed8c7ad4556e06e33c444812589741eb182bede2d169d3aa1c283903c52f78f",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 10,
+    "maxPageSize": 10
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.328Z"
+}

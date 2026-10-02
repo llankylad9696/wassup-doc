@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "nasa-svs",
+  "probeType": "fixture",
+  "endpointLabel": "svs.gsfc.nasa.gov",
+  "contractHash": "570f82446f7560b26a69b90f068fa82aa80df82aff0859005c42ad776961f111",
+  "requestHash": "e1a302f5df62b9f190230428a1f43d3c41327b873968c8a9e4ffbaefc4ba91fc",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 80,
+    "pageSize": 50,
+    "maxPageSize": 50
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.326Z"
+}

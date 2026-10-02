@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "loc",
+  "probeType": "fixture",
+  "endpointLabel": "www.loc.gov",
+  "contractHash": "81134b218a77ac908bd3bbbade6a77eacad56a748bc7b039f125770a78ac2b1c",
+  "requestHash": "80187e4e90b8b90610eb87d72e2ab622ed74c4ada080081788e60d9e12d2f4d6",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 96,
+    "pageSize": 100,
+    "maxPageSize": 100
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.311Z"
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "providerId": "logo-dev",
+  "probeType": "fixture",
+  "endpointLabel": "api.logo.dev",
+  "contractHash": "0c37c80191770e104f746b9d10301943f8b9182d4242207d1cdc5869a8777319",
+  "requestHash": "560933854f38679dd18baf8dc7ef33dfcba1f1d660c18c1ed1bebb21be91b865",
+  "responseHash": null,
+  "observedPaths": [],
+  "declaredLimits": {
+    "documentedMaxQueryChars": null,
+    "effectiveMaxQueryChars": null,
+    "engineSafetyCap": 253,
+    "pageSize": 10,
+    "maxPageSize": null
+  },
+  "rightsEvidencePaths": [],
+  "technicalEvidencePaths": [],
+  "verdict": "FAIL",
+  "error": {
+    "code": "CAPABILITY_UNAVAILABLE",
+    "message": "normalized response fixture is unavailable for contract validation"
+  },
+  "recordedAt": "2026-10-02T22:51:09.314Z"
+}
