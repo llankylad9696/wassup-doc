@@ -7,7 +7,7 @@
 set -u
 # Run from a private snapshot so editing this file while it runs cannot corrupt it (bash reads incrementally).
 if [ -z "${SCRIPT_SNAPSHOT:-}" ]; then snap="$(mktemp "${TMPDIR:-/tmp}/$(basename "$0").XXXXXX")"; cp "$0" "$snap"; SCRIPT_SNAPSHOT="$snap" SCRIPT_ORIGIN="$0" exec bash "$snap" "$@"; fi
-trap 'rm -f "$SCRIPT_SNAPSHOT"' EXIT
+trap 'rm -f "$SCRIPT_SNAPSHOT"' EXIT; export -n SCRIPT_SNAPSHOT SCRIPT_ORIGIN
 id="$1"; route="$2"; root="$(cd "$(dirname "${SCRIPT_ORIGIN:-$0}")/../.." && pwd)"; cd "$root" || exit 2
 d="plan/orders/$id"; wt=".worktrees/$id"; report="$d/$id.report.md"
 schem="plan/orders/W270/SCHEMATICS/$id.astra.md"; index="plan/orders/W270/SCHEMATICS/INDEX.md"
