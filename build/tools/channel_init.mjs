@@ -160,7 +160,7 @@ export function clearCopiedState(root) {
   // in a worktree, but remove it defensively if a fixture or legacy checkout tracked one.
   removeRelative(root, ".env");
   for (const relative of [
-    "build/episode_cursor.json", "build/stage_journal.json", "build/STAGE_STATUS.md", "build/production_mode.json", "build/tool_invocation_log.json",
+    "build/episode_cursor.json", "build/stage_journal.json", "build/STAGE_STATUS.md", "build/production_mode.json", "build/tool_invocation_log.json", "build/tool_invocation_log.segments",
     "build/preflight_pass.json", "build/preflight_result.json", "build/media_preflight_pass.json", "build/briefing_ack.json", "build/creative_contract.json",
     "build/media_plan.json", "build/music_plan.json", "build/sfx_generation_plan.json", "build/slice_manifest.json", "build/data.mjs", "build/render_plan.json",
     "build/storyboard", "build/semantic_qa", "build/audit_pass.json", "build/visual_qa_pass.json", "build/final_media_pass.json", "build/youtube_meta_pass.json",

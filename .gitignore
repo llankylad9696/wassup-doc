@@ -115,6 +115,7 @@ build/tools/lib/__pycache__/
 /build/episode_cursor.json
 /build/production_mode.json
 /build/tool_invocation_log.json
+/build/tool_invocation_log.segments/
 /build/intake/
 /production/jobs/
 /production/reservations/

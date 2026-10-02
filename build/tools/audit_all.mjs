@@ -17,7 +17,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
-import { verifyInvocationLedger } from "./lib/invocation_log.mjs";
+import { findInvocationMatches, verifyInvocationLedger } from "./lib/invocation_log.mjs";
 import { transcriptCandidates, findTranscript, canonicalTranscriptPath } from "./lib/transcript_path.mjs";
 import { validate } from "./lib/schema_check.mjs";
 import { readJson, renameWithRetry } from "./lib/files.mjs";
@@ -554,13 +554,12 @@ if (epMatch) {
   // entry with a file dropped in place passes every check above undetected. Cross-check every
   // fetched-tier (pexels/pixabay/openmedia/archive/logos — not own/ai-gen, which have their own
   // provenance already) manifest entry actually USED in a rendered chapter against
-  // build/tool_invocation_log.json for a matching successful (exitCode 0) entry from the tool
+  // the segmented build/tool_invocation_log.json for a matching successful (exitCode 0) entry from the tool
   // that should have produced it, within a generous time window of the manifest entry's own
   // timestamp. Same pattern as the CLIP REUSE / slice_manifest.json cross-check above — don't
   // reinvent it, just point it at a different manifest/ledger pair.
   {
     const ledgerPath = path.join(ROOT_DIR, "build", "tool_invocation_log.json");
-    const ledger = fs.existsSync(ledgerPath) ? (() => { try { return readJson(ledgerPath); } catch { return null; } })() : null;
     // {manifest file, timestamp field, tool(s) that may have produced an entry}
     const FETCHED_TIERS = [
       { manifest: path.join(ROOT_DIR, "assets", "history", "history_manifest.json"), tsField: "selectedAt", tools: ["fetch_history_media.mjs"], label: "unified media" },
@@ -572,6 +571,7 @@ if (epMatch) {
     // fetched via the new flow". A manifest entry with no ledger backing is a defect regardless
     // of whether it made it into a chapter yet; catching it here is strictly earlier/cheaper.
     const WINDOW_MS = 24 * 60 * 60 * 1000; // generous — fetch + review + storyboard lock can span a day
+    const proofItems=[];
     for (const tier of FETCHED_TIERS) {
       if (!fs.existsSync(tier.manifest)) continue;
       let entries;
@@ -582,16 +582,20 @@ if (epMatch) {
         if (m.status === "UNRESOLVED" || !m[tier.tsField]) continue;
         const ts = Date.parse(m[tier.tsField]);
         if (!Number.isFinite(ts)) continue;
-        if (!ledger) {
-          provenanceOk = false;
-          console.error(`✘ PROVENANCE FAIL [TOOL LEDGER]: no build/tool_invocation_log.json — ${tier.label} manifest entry "${m.name || m.file}" claims a fetch but there is no ledger to prove ${tier.tools.join("/")} actually ran. Re-run the real fetch tool (it now logs itself).`);
-          continue;
-        }
-        const match = ledger.some(e => tier.tools.includes(e.tool) && e.exitCode === 0 && Math.abs(Date.parse(e.finishedAt) - ts) <= WINDOW_MS);
-        if (!match) {
-          provenanceOk = false;
-          console.error(`✘ PROVENANCE FAIL [TOOL LEDGER]: ${tier.label} manifest entry "${m.name || m.file}" (fetchedAt=${m[tier.tsField]}) has no matching successful ${tier.tools.join("/")} entry in build/tool_invocation_log.json — looks hand-written or copy-pasted rather than fetched. Re-run the real tool.`);
-        }
+        proofItems.push({tier,manifestEntry:m,ts});
+      }
+    }
+    const matches=fs.existsSync(ledgerPath)&&proofItems.length?findInvocationMatches(proofItems.map(({tier,ts})=>e=>tier.tools.includes(e.tool)&&e.exitCode===0&&Math.abs(Date.parse(e.finishedAt)-ts)<=WINDOW_MS),ledgerPath):[];
+    for(let i=0;i<proofItems.length;i++){
+      const {tier,manifestEntry:m}=proofItems[i];
+      if (!fs.existsSync(ledgerPath)) {
+        provenanceOk = false;
+        console.error(`✘ PROVENANCE FAIL [TOOL LEDGER]: no build/tool_invocation_log.json — ${tier.label} manifest entry "${m.name || m.file}" claims a fetch but there is no ledger to prove ${tier.tools.join("/")} actually ran. Re-run the real fetch tool (it now logs itself).`);
+        continue;
+      }
+      if (!matches[i]) {
+        provenanceOk = false;
+        console.error(`✘ PROVENANCE FAIL [TOOL LEDGER]: ${tier.label} manifest entry "${m.name || m.file}" (fetchedAt=${m[tier.tsField]}) has no matching successful ${tier.tools.join("/")} entry in build/tool_invocation_log.json — looks hand-written or copy-pasted rather than fetched. Re-run the real tool.`);
       }
     }
   }
