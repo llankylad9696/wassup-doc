@@ -1,0 +1,137 @@
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {sha256} from "./provider_contracts.mjs";
+import {validate as validateJsonSchema} from "./schema_check.mjs";
+import {validateCandidateV2} from "./candidate_normalizer.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SCHEMAS = path.resolve(HERE, "../../schemas");
+const CHECK_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "CandidateCheckV1.schema.json"), "utf8"));
+const REJECTION_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "RejectionLedgerV2.schema.json"), "utf8"));
+const UNCERTAINTY_SCHEMA = JSON.parse(fs.readFileSync(path.join(SCHEMAS, "UncertaintyLedgerV1.schema.json"), "utf8"));
+const HASH = /^[a-f0-9]{64}$/;
+const LICENSES = new Set(["public-domain", "cc0", "cc-by", "cc-by-sa", "free-to-use", "no-known-restrictions", "pd-usgov"]);
+
+function evidence(kind, value, source = "candidate") {
+  return {kind, sha256: sha256(value), source};
+}
+
+function check(type, status, reason, value, source) {
+  return {type, status, reason, evidenceRef: evidence(type, value, source)};
+}
+
+function validateGeminiObservation(observation, contentHash) {
+  if (observation == null) return {ok: false, reason: "no Gemini observation supplied"};
+  const schemaPath = path.join(SCHEMAS, "GeminiObservationV1.schema.json");
+  const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
+  const errors = validateJsonSchema(observation, schema);
+  if (errors.length || observation.mayAccept !== false || !Array.isArray(observation.mediaHashes) || (contentHash && !observation.mediaHashes.includes(contentHash)))
+    return {ok: false, reason: "Gemini observation is malformed, acceptance-capable, or not bound to candidate media"};
+  return {ok: true, ref: evidence("gemini-observation", observation, "gemini")};
+}
+
+function capabilityStatus(snapshot, treatmentIds, requiredDataKinds) {
+  if (!snapshot || snapshot.schemaVersion !== "CapabilitySnapshotV1" || !HASH.test(String(snapshot.registryHash || "")) || !Array.isArray(snapshot.treatments))
+    return {status: "UNKNOWN", reason: "capability snapshot is missing or malformed"};
+  if (!Array.isArray(treatmentIds) || treatmentIds.length === 0) return {status: "UNKNOWN", reason: "requirement has no enumerated compatible treatments"};
+  const rows = snapshot.treatments.filter(row => treatmentIds.includes(row.id));
+  if (rows.length !== treatmentIds.length) return {status: "REJECT", reason: "requirement references a treatment absent from the current capability snapshot"};
+  const qualified = rows.filter(row => ["enabled", "qualified"].includes(row.status)
+    && (!Array.isArray(requiredDataKinds) || requiredDataKinds.every(kind => Array.isArray(row.requiredDataKinds) && row.requiredDataKinds.includes(kind))));
+  return qualified.length ? {status: "PASS", reason: "at least one enumerated treatment is available with required data"}
+    : {status: "REJECT", reason: "no enumerated treatment is enabled or qualified with the required data"};
+}
+
+/** Independent deterministic candidate checks; this never makes an editorial selection. */
+export function runCandidateChecks({candidate, requirement, capabilitySnapshot, mediaProbe, observation} = {}) {
+  const candidateHash = sha256(candidate ?? null);
+  const requirementHash = sha256(requirement ?? null);
+  const candidateErrors = validateCandidateV2(candidate);
+  const requirementId = requirement?.opportunityId || requirement?.requirementId || requirement?.id || null;
+  const checks = [];
+  if (candidateErrors.length) {
+    checks.push(check("rights", "INVALID", "candidate is missing or fails CandidateV2 validation", {candidateHash, candidateErrors}));
+    checks.push(check("technical", "INVALID", "candidate technical fields cannot be trusted until CandidateV2 validates", {candidateHash, candidateErrors}));
+  } else {
+    const rights = candidate.rights;
+    const expiry = rights.expiresAt || rights.expiryDate || rights.validUntil;
+    const expired = expiry && (!Number.isFinite(Date.parse(expiry)) || Date.parse(expiry) <= Date.now());
+    const rightsStatus = candidate.fieldStates.rights === "VALUE" && rights.status === "KNOWN" && LICENSES.has(String(rights.license || "").toLowerCase()) && Boolean(rights.statement || rights.evidenceUri) && !expired ? "PASS"
+      : rights.status === "INVALID" || candidate.fieldStates.rights === "INVALID" || expired ? "INVALID" : "REJECT";
+    checks.push(check("rights", rightsStatus, rightsStatus === "PASS" ? "known, supported rights basis and evidence are current" : expired ? "rights evidence is expired or has an invalid expiry" : "rights are unknown, synthetic, unsupported, or lack evidence", rights));
+
+    const measured = mediaProbe?.measured;
+    const technicalState = mediaProbe?.status === "PASS" && measured && (measured.fileSha256 || mediaProbe.evidenceRef?.sha256) ? "PASS"
+      : mediaProbe?.status === "REJECT" ? "REJECT"
+        : mediaProbe?.status === "INVALID" ? "INVALID" : "UNKNOWN";
+    const proxyOnly = candidate.fieldStates.directUrl !== "VALUE" || !candidate.directUrl
+      || (candidate.fieldStates.thumbnailUrl === "VALUE" && candidate.directUrl === candidate.thumbnailUrl);
+    const technicalStatus = proxyOnly ? "REJECT" : technicalState;
+    checks.push(check("technical", technicalStatus, proxyOnly ? "candidate is thumbnail/proxy-only and has no independently decodable direct media" : technicalStatus === "PASS" ? "local media probe confirms decodable technical properties" : mediaProbe?.reason || "fresh technical probe evidence is missing", mediaProbe || candidate.technical, mediaProbe?.evidenceRef?.source || "candidate"));
+  }
+
+  const relevance = candidate?.relevance;
+  const rubric = requirement?.relevanceRubric;
+  const minimumScore = Number(rubric?.minimumScore);
+  const minCoverage = Number(rubric?.minimumCoverage);
+  const scoreValid = Number.isFinite(relevance?.score) && Number.isFinite(minimumScore);
+  const coverageValid = Number.isFinite(relevance?.coverage) && Number.isFinite(minCoverage);
+  const irrelevant = relevance?.warning === true || (scoreValid && relevance.score < minimumScore) || (coverageValid && relevance.coverage < minCoverage);
+  const relevanceStatus = candidateErrors.length || !rubric || (!scoreValid && !coverageValid) ? "UNKNOWN" : irrelevant ? "REJECT" : "PASS";
+  checks.push(check("relevance", relevanceStatus, relevanceStatus === "PASS" ? "Luna score/extraction meets the supplied relevance rubric" : relevanceStatus === "REJECT" ? "candidate fails the supplied relevance rubric" : "supplied relevance rubric or bounded Luna score/extraction is missing", {relevance, rubric}));
+
+  const treatmentIds = requirement?.candidateTreatmentIds || requirement?.treatmentIds;
+  const requiredDataKinds = requirement?.dataRefs?.map(row => row.kind).filter(Boolean) || requirement?.requiredDataKinds || [];
+  const capability = capabilityStatus(capabilitySnapshot, treatmentIds, requiredDataKinds);
+  checks.push(check("capability", capability.status, capability.reason, {capabilitySnapshotHash: capabilitySnapshot?.registryHash || null, treatmentIds: treatmentIds || null, requiredDataKinds}));
+
+  const observationResult = validateGeminiObservation(observation, candidate?.contentHash || null);
+  checks.push(check("gemini", observationResult.ok ? "PASS" : "UNKNOWN", observationResult.ok ? "Gemini supplied a schema-valid observation with mayAccept false" : observationResult.reason, observation || {missing: true}, "gemini"));
+  const ambiguous = relevance?.warning === true || checks.some(row => row.status === "UNKNOWN");
+  const receipt = requirement?.opusAdjudicationReceipt || null;
+  const receiptValid = receipt && typeof receipt === "object" && typeof receipt.receiptId === "string" && receipt.receiptId.length > 0 && HASH.test(String(receipt.sha256 || ""));
+  const adjudicationStatus = ambiguous ? (receiptValid ? "PASS" : "UNKNOWN") : "NOT_APPLICABLE";
+  checks.push(check("adjudication", adjudicationStatus, ambiguous ? receiptValid ? "ambiguity has a hash-bound Opus adjudication receipt" : "ambiguous candidate requires a hash-bound Opus adjudication receipt" : "no ambiguity requires editorial adjudication", receipt || {required: ambiguous}));
+
+  const failures = checks.some(row => ["REJECT", "UNKNOWN", "INVALID"].includes(row.status));
+  return {
+    schemaVersion: "CandidateCheckV1",
+    candidateId: candidate?.candidateId || null,
+    candidateHash,
+    requirementId,
+    requirementHash,
+    checks,
+    luna: {score: Number.isFinite(relevance?.score) ? relevance.score : null, coverage: Number.isFinite(relevance?.coverage) ? relevance.coverage : null, matchedTerms: Array.isArray(relevance?.matchedTerms) ? relevance.matchedTerms : []},
+    geminiObservationRef: observationResult.ref || null,
+    geminiStatus: observationResult.ok ? "OBSERVED" : "UNKNOWN",
+    opusAdjudicationReceipt: receiptValid ? receipt : null,
+    decision: failures ? "REJECT" : "ELIGIBLE_FOR_EDITORIAL_REVIEW",
+  };
+}
+
+function ledgerBase({checks = [], candidateHash, requirementHash, generatedAt = new Date().toISOString()} = {}) {
+  if (!HASH.test(String(candidateHash || "")) || !HASH.test(String(requirementHash || ""))) throw new TypeError("candidateHash and requirementHash must be SHA-256 hashes");
+  if (!Array.isArray(checks)) throw new TypeError("checks must be an array");
+  return {candidateHash, requirementHash, generatedAt, checks};
+}
+
+export function buildRejectionLedger(input = {}) {
+  const base = ledgerBase(input);
+  const rejectedChecks = base.checks.flatMap(result => (result.checks || []).filter(row => ["REJECT", "UNKNOWN", "INVALID"].includes(row.status)).map(row => ({candidateId: result.candidateId, requirementId: result.requirementId, check: row})));
+  const ledger = {schemaVersion: "2.0.0", candidateHash: base.candidateHash, requirementHash: base.requirementHash, generatedAt: base.generatedAt, rejections: rejectedChecks};
+  const errors = validateJsonSchema(ledger, REJECTION_SCHEMA);
+  if (errors.length) throw new TypeError(`invalid rejection ledger: ${errors.join("; ")}`);
+  return ledger;
+}
+
+export function buildUncertaintyLedger(input = {}) {
+  const base = ledgerBase(input);
+  const uncertain = base.checks.flatMap(result => (result.checks || []).filter(row => row.status === "UNKNOWN").map(row => ({candidateId: result.candidateId, requirementId: result.requirementId, check: row})));
+  const ledger = {schemaVersion: "1.0.0", candidateHash: base.candidateHash, requirementHash: base.requirementHash, generatedAt: base.generatedAt, uncertainties: uncertain};
+  const errors = validateJsonSchema(ledger, UNCERTAINTY_SCHEMA);
+  if (errors.length) throw new TypeError(`invalid uncertainty ledger: ${errors.join("; ")}`);
+  return ledger;
+}
+
+export function validateCandidateCheck(value) { return validateJsonSchema(value, CHECK_SCHEMA); }

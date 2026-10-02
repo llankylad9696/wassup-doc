@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "UncertaintyLedgerV1.schema.json",
+  "title": "UncertaintyLedgerV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "candidateHash", "requirementHash", "generatedAt", "uncertainties"],
+  "properties": {
+    "schemaVersion": {"const": "1.0.0"},
+    "candidateHash": {"$ref": "#/$defs/hash"},
+    "requirementHash": {"$ref": "#/$defs/hash"},
+    "generatedAt": {"type": "string", "format": "date-time"},
+    "uncertainties": {"type": "array", "items": {"$ref": "#/$defs/uncertainty"}}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "evidenceRef": {"type": "object", "additionalProperties": false, "required": ["kind", "sha256", "source"], "properties": {"kind": {"type": "string", "minLength": 1}, "sha256": {"$ref": "#/$defs/hash"}, "source": {"type": "string", "minLength": 1}}},
+    "check": {"type": "object", "additionalProperties": false, "required": ["type", "status", "reason", "evidenceRef"], "properties": {"type": {"enum": ["rights", "technical", "relevance", "capability", "gemini", "adjudication"]}, "status": {"enum": ["PASS", "REJECT", "UNKNOWN", "NOT_APPLICABLE", "INVALID"]}, "reason": {"type": "string", "minLength": 1}, "evidenceRef": {"$ref": "#/$defs/evidenceRef"}}},
+    "uncertainty": {"type": "object", "additionalProperties": false, "required": ["candidateId", "requirementId", "check"], "properties": {"candidateId": {"type": ["string", "null"]}, "requirementId": {"type": ["string", "null"]}, "check": {"$ref": "#/$defs/check"}}}
+  }
+}
