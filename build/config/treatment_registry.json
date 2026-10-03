@@ -116,7 +116,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "503793b15cfa27c901480b8b3f835eeb10fcf8b9428f5201b9bf8c081e371043"
+        "96add67f1d3492b6c0f3ada3c9fd68975ffbffd554c085c77545be27377b28b3"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -535,7 +535,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "7a017771204d0a0e3b07e7e115de6d3ac7bffb2260d67823d769be25df0de606"
+        "4d14f451399b63c1b14b206e6f79b1ecda3a4eb329a53a130f2118d09080323f"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -834,7 +834,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "8ca4c8e9126db6a86fa3c7180969aadc7b07008d5f0c912d959197ad22cdb4ca"
+        "444c26c7b513977b19156162e84ec83b67362eff63ef8775ad3d5b87f37b6edf"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -1007,10 +1007,10 @@
       "qaProfile": "comparison-v1",
       "costClass": "zero",
       "hardwareClass": "light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "6c8a9532f9d42277ed8f8388114fa56b208087d2084d6388189ea6a288de996a"
+        "63de1d40975903aa0acfff44ae78ebc46ef1114e25f6ccd45e000ccd97ab48f1"
       ],
       "requiredDataKinds": [
         "paired-states"
@@ -1290,7 +1290,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "7582ee0ddff0e9565d8e8141326f7d00aff150c61a82227e6808e24f96eae320"
+        "3d0492150e23171e563127ae5c78e84178333d98fbaf947ad4876a82a3e7a40f"
       ],
       "requiredDataKinds": [
         "coordinates"
@@ -1480,7 +1480,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "7a27b67f14486b2a0c5ca30dc501a4017d162d645be14ff9b2517cedf2852f60"
+        "fc4d1ae12563df9ff92016cfd9bbd52684ec5053927b6e8d7a6316281a3ee246"
       ],
       "requiredDataKinds": [
         "coordinates"
@@ -1857,10 +1857,10 @@
       "qaProfile": "globe-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "38e66bc3a01ab0bb3c02af686d1f278c99290a08da75b4f6cc372aceef9eb63f"
+        "99952d9a126a1cd12056555ebf09b3b3836cb5272aed8c0b09d8ecee9742f360"
       ],
       "requiredDataKinds": [
         "coordinates"
@@ -1935,7 +1935,7 @@
       "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "1f614371018ce581cd2734197cb0c5a4b4c33d985d3598dbbaf7befcb312dbda"
+        "93be94ac0226bcbd57f3a0ccbb698a14e5e3bd7d329167cbdcc7521688c30ce3"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -1998,14 +1998,10 @@
       "qaProfile": "tracked-annotation-v1",
       "costClass": "medium",
       "hardwareClass": "cpu",
-      "enabledByDefault": false,
-      "hold": {
-        "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
-        "since": "2026-09-23"
-      },
+      "enabledByDefault": true,
       "status": "qualified",
       "qualificationRefs": [
-        "367ebc98c66a183c18de9d36f1a088853873b6ee2cda20ffec6f032b346ff4ef"
+        "aceb5c5071e14616a54f2a2825040d29dea2a7a71adc3cefe2c39bcc38134c18"
       ],
       "requiredDataKinds": [
         "entity",
@@ -2250,13 +2246,11 @@
       "qaProfile": "object-3d-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-medium",
-      "enabledByDefault": false,
-      "hold": {
-        "reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md",
-        "since": "2026-09-23"
-      },
-      "status": "blocked",
-      "qualificationRefs": [],
+      "enabledByDefault": true,
+      "status": "qualified",
+      "qualificationRefs": [
+        "e1eac2aaee051cf2caf47768ac856e7a71428e95585228a0ed3359b9e8d86d5e"
+      ],
       "requiredDataKinds": [
         "model3d"
       ],
@@ -2389,7 +2383,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -2399,7 +2393,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "17ebb6de1405297d35c625b403949ebe645e2dba639d7bfc76187a4bd0596aa0"
+        "ed9fe67219a105a90db810e96fa08e998655907b66ccc02dca652fa02fba4f52"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -2529,7 +2523,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -2539,7 +2533,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "9a394e116a5cd6ba98a444d4467d379746b47319a281565a50ea3baa7174c6a1"
+        "fda50bfb51ce4cd973f37cddb459c583e546c262113e719d9682b3e88cd5fe70"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -2669,7 +2663,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -2679,7 +2673,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "8c3df756f4e6fd5b059acc5c81ecdd7722cea46d2939eac3b3a8140fe7ebcfde"
+        "38c3bb912872b4cd177756fdd83c85d12a7bcb258d79ae4163d14244be095528"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -2825,7 +2819,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -2835,7 +2829,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "b8de4d4c34427ce34347b3ee0a9922f1561ac778c342f2bbfd543921812286cf"
+        "1949d8eb59d191bc03b909428d0408f413a13993efea28e48baed6bc514c7088"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -2965,7 +2959,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -2975,7 +2969,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "489774c82eecbfa3ba7f2c0a0f9393f55d17eaa2434f71d2cbe01f8c8bb69d8f"
+        "8c2edfab1791f915cd31d410288f7ada8a5ff62bdec137717e92f533a4d02005"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3121,7 +3115,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -3131,7 +3125,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "f94da5952edf45d3594d346dbfa26f1abd92939b2c81e5c3084c1e20fd9d8872"
+        "7f2b1c02a82e4471a50ccb67a53a667667991ae30a85e905a05d2e7031b34b39"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3261,7 +3255,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -3271,7 +3265,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "a85693b68e3375b838e8667606567b2900d01a69edf16676f3aaaaee2db93422"
+        "347ba75d7945b38f391693cd6583eb70ac3e9e743b90180fecc712e3188428fe"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3401,7 +3395,7 @@
       "qaProfile": "catalog-annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 35,
@@ -3411,7 +3405,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "26b92e9dd8dca534a788ed587ab99a60bb545c72cd66b2033e81f35839d3af3d"
+        "f80367983870fec0781f5d96ade904d871faf5161e48be50a659fc447828846c"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3575,7 +3569,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -3585,7 +3579,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "c913c8aa89d644f53bcb3d0d8f946d7f0202d032eb8ba067ea49305abac69540"
+        "82f386096e1c6548c88e95fc2d940c1577baec1b54f1222bf38a589657c672e3"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3749,7 +3743,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -3759,7 +3753,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "835073a4d860187110eab0daf0f58e8c8818f69e857337677018dd7097fba322"
+        "c1e9913626228991e5a89481b82c0feebcc08b553a1f4753120bc26043ce3f18"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -3923,7 +3917,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -3933,7 +3927,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "9e05668f7e5e9448c5faac848f5b721c4127b749e716763872aa1f49d87c2304"
+        "042daae26c6d0e8eefa6a87e38e0845e4aae33e9d20f753e924fc5bac18fcad9"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4094,7 +4088,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -4104,7 +4098,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "791b6fd90cb9754e9d926c27c4f857c6bf3e642f5935afc692728e88df2485d9"
+        "0ca7e40df0efb5098a64f24bbedef52ac758716220afb0b0fed816a55a897edc"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4265,7 +4259,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -4275,7 +4269,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "a675512eea02630cc284274768a2041474e1a1abcf6b4627c6097c473c118a6c"
+        "b5527ecc5d5b7f5b748de81537e01f76c1d8e7d750922e4dff4cb2fb8b060578"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4440,7 +4434,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -4450,7 +4444,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "b817c91530c7d05f6b335b084cb46768923b908ebfda51abf15c7085a837d6ed"
+        "dbe27b1731e564fcc573f053258487d32725f8c7e26351446ad72522e1f803bb"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4619,7 +4613,7 @@
       "qaProfile": "catalog-still-camera-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 50,
@@ -4629,7 +4623,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "ad57e6492c26439ea30668f934e6139dbf6bfae272b02e32df54b6c25427bff0"
+        "0427c565234f422b103c2322af33ec583c6a6055eeba46cd329b45add8b5b7ac"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -4805,7 +4799,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -4815,7 +4809,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "27ea6737e86784f2227a2c29a1c95864013b0f6ab66d9aa27b010944463a6791"
+        "b3f36bd261f0517459d973cf66ff8b2effd16b94be3cb4c957ba965dcced55d2"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -4992,7 +4986,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5002,7 +4996,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "a3d4046aae5df1a9c71abe58c0bc5ba4ff2cd4a2e9ff0eb199b83679b22b4d07"
+        "8c140b7f546b7f060d4a0274579ce339c19aac701aed892fde073fc48fe49b7f"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5179,7 +5173,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5189,7 +5183,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "c67ba37adcd32bd3e3c675ebac7e09a345307548570d0858bd736a875d415508"
+        "2dedeed907810fdf44e2ab67b7554b9de9d2327157fd7816bb47c2b0a4dc60be"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5370,7 +5364,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5380,7 +5374,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "22c24a9e9e566fb64fb7e392b0e8e1d32fac1bd45e97d58fc30b76c318b1822b"
+        "ae6b36b401bc59eb8cdb7ffafedbac196ffbb80fc5f2e49bb26eec7399e715aa"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5556,7 +5550,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5566,7 +5560,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "aea14f0d38576c01ad1a59eec385a506e0c9ae0c783830010341e15d77bd48bc"
+        "eaefa9a5d3900944f07de5273b4f501d472e6fb7a5113af3cacaf675f68cd93f"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5747,7 +5741,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5757,7 +5751,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "4892b248ab18be4c713f9128136a6597bab4a249fde09cbca9fba4515b6eb247"
+        "b4889a153a0c19e3a5af277d4ff70b897862b0e529ace00b189aa8505b61b869"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -5928,7 +5922,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -5938,7 +5932,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "c1a71e46513b8d6fd382e12b2ee778a86b7842bf747bd684055e70cf8a175297"
+        "ab74fb1068c3902904bbc7f56cb74d03c3f5c20d259deb4cd4625616876be085"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -6170,7 +6164,7 @@
       "qaProfile": "catalog-data-viz-reveal-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -6180,7 +6174,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "6158d030af04dd1fb6704067bbf4c37f12b9307794ec87a01ae3d8f774f0db56"
+        "ab10511f4da37b6d42d4dbfd250d117f9bf363021fa5b732c176b4032fa9bea4"
       ],
       "requiredDataKinds": [
         "numeric-series"
@@ -6412,7 +6406,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -6422,7 +6416,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "38c9596a61fdd218a8434fafa71355e0afbaf0b7cd905cc762b59510f9812bcf"
+        "d7db3cc2aff4d9e616a69e819b67e9a8c9803a7fc9c9c9eb7a0acef4d8751a3b"
       ],
       "requiredDataKinds": [
         "paired-states"
@@ -6729,7 +6723,7 @@
       "qaProfile": "catalog-data-viz-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 45,
@@ -6739,7 +6733,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "3c82ccbc2d1d8c01a7fc05538a224d76d800f80b3c6879a3ce53d1ed84426d67"
+        "ca4f1b5218eacf7c552374c21a149a24788f05339d06d635f3de4482bc4e7ead"
       ],
       "requiredDataKinds": [
         "paired-states"
@@ -7189,7 +7183,7 @@
       "qaProfile": "catalog-document-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 40,
@@ -7199,7 +7193,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "34221fea71426059b8f9c9e8929f3e56983b8b80b674e14b936dee88ab22ca0b"
+        "0faaf3c2cf1a2ed3bbfecb9bca92cacebba2594de3850e7b4ebb9bd01c5d4824"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7334,7 +7328,7 @@
       "qaProfile": "catalog-document-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 40,
@@ -7344,7 +7338,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "e31a417cb745dd757eaf033ccc10b5e48b5cfe011beb81530e52a241e161878b"
+        "ff8f74984099c8d954acc3db992d72756a1fbcf4108e0dbdcac8a527204ffe11"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7437,7 +7431,7 @@
       "qaProfile": "catalog-archival-texture-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 55,
@@ -7447,7 +7441,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "747b091d879ca3f70436b80a68927bbddeb83ebcdf153450f9b3b46444f3b46c"
+        "3402fc7860ae57becfcc304b96763786b2bb11bbc86a17cd85a2cb461481054d"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7540,7 +7534,7 @@
       "qaProfile": "catalog-archival-texture-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 55,
@@ -7550,7 +7544,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "18323672e4ac3c2077ceedaf0a4792f8f4383d63b3e6f2b59bfc5923a35a6b98"
+        "c7fdacdf4a4655ebd10121faea036232448bd2e5892473d86b9f5cd519e6908e"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7643,7 +7637,7 @@
       "qaProfile": "catalog-archival-texture-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 55,
@@ -7653,7 +7647,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "15dff1603c1d746a1c268894e0f2947f8d8ad8f5c68019bd6900805b43d7502f"
+        "7292752178fe1c0910b7e4e2e09fea75e250f9e56195ef8229a40d0922088ad7"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7805,7 +7799,7 @@
       "qaProfile": "catalog-archival-texture-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 2,
         "minSpacingSec": 55,
@@ -7815,7 +7809,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "d7abc0465f84621a68057b6889a21c4a9ae0e9d6f917d5595a50006ce78fbc6f"
+        "75febdff5d4e486d3b7cc4e704691724b862c16be5d08aa515cc1d15e1d7300a"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -7949,7 +7943,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -7959,7 +7953,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "6bcbcf443d312dbc1d76cb6a5ac603d23b872324b317c2289db2e7d806fb8132"
+        "d9fdd9b91e70b2539ebc60c0e6bc9ed5252374f5dfe7a3e47f1327371ac7ae30"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8214,7 +8208,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8224,7 +8218,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "97c9efd3f98b94e97935844c120cd213bc86f1e014fdbda94db94e7ebf9bc89d"
+        "9361bda01554313bf03879fc23c62845e42a8e329b71a7602dc0d9e094b4e94c"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8339,7 +8333,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8349,7 +8343,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "a386973bb4e93d45ae355c568a38a568a2c8a8d1d8b0ffe237ccc2c64569e7cf"
+        "758c08a6905b982a38eddceeb93ebca6429a07be7ca5b5dee0d1f396ab34397d"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8464,7 +8458,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8474,7 +8468,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "a19d9cc1d20172b3782f2a1a975edcb50575bad1ae1a6ce6f18814e2d53baec3"
+        "6888a0758743e3e01e3a686e302d22d1b60ac69dc4eeed541d3817ad88d292da"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8589,7 +8583,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8599,7 +8593,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "1cd491862a89a17f2b5f6db3d0e6dedc84b1e60302a1e7150b412bbbe8cdc873"
+        "ffaeb46af91a8821a73402e586e084d1c02ee3ade7792026a2337ab0b40c72a8"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8714,7 +8708,7 @@
       "qaProfile": "catalog-structure-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 60,
@@ -8724,7 +8718,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "b8cfff463cb3a625ef30f0fd2e096804e217a0727bd548dd24665b745c0e89c0"
+        "351557faf759fd021fb81052eb817e5dd1c8db1ffc40e08eb714f03f14f1c77a"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -8887,7 +8881,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -8897,7 +8891,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "4997161925186607f7117a38fa289f15227444f03b10ff685827bd754777a419"
+        "f20fd7a6a4a33b190b72b76a9a12b96a88cd230ea7cc8c8eb03ce0707d0d259e"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9058,7 +9052,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9068,7 +9062,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "3e8efcf064de143aaf39e3e1df77c05f60c420062e199955dbfe055b4d434071"
+        "1e34650f3a46f178cd380171ba38a254380fd165dae775c15e09afacbace3afd"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9231,7 +9225,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9241,7 +9235,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "1b2221610c10efa4e285f6fb0d855fe94f49c59589e1cfb6978d4e278d1d8cbd"
+        "139fe281642b536b7dc4f78ede4bbdddc67f636f5430ec3f424e394c68d68894"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9403,7 +9397,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9413,7 +9407,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "13351a2ada0f202b54e7700b504d22f2d292e5f44776c5262f4c1ac366e614a9"
+        "49732297b5ac81ce53c7b28eab579d26ccbfefdff4031631ead1d3eb4f17174b"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9574,7 +9568,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9584,7 +9578,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "51b02050066d1322a32d6ae0d4f939af6abc35ce0ef21f1d27c1504b003a84c8"
+        "08cd4567ae361b85822ae6a02e78144b3e2c6ef5d9e34283086a6cc9b706c2f7"
       ],
       "requiredDataKinds": [
         "media-candidate"
@@ -9749,7 +9743,7 @@
       "qaProfile": "catalog-seam-transition-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
-      "enabledByDefault": false,
+      "enabledByDefault": true,
       "variationCaps": {
         "maxConsecutive": 1,
         "minSpacingSec": 30,
@@ -9759,7 +9753,7 @@
       },
       "status": "qualified",
       "qualificationRefs": [
-        "edadeb842c0deebdd2ee7662719d5fb7f3501adff3a14baedbe4f24895a504e7"
+        "ffad729e0e521cc2996bf634da6f2eadd38700890ff6fa93050a2fdc23c7e024"
       ],
       "requiredDataKinds": [
         "media-candidate"
