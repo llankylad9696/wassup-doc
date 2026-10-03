@@ -28,6 +28,17 @@ const { ffmpegPath } = resolveHyperframesBinaries(ROOT);
 
 function write(file, content) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content); }
 
+function stageCatalogMediaFile(relative) {
+  const source = path.resolve(PROTO_ROOT, relative);
+  const target = path.resolve(PROJECT, relative);
+  if (!target.startsWith(`${PROJECT}${path.sep}`)) throw new Error("fixture media target escaped its composition directory");
+  if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`fixture media source is missing: ${relative}`);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const sourceHash = sha(fs.readFileSync(source));
+  if (!fs.existsSync(target)) fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
+  if (sha(fs.readFileSync(target)) !== sourceHash) throw new Error(`fixture media staging hash mismatch: ${relative}`);
+}
+
 function stageFixtureAssetSources(fragment) {
   for (const asset of fragment.assets || []) {
     const relative = String(asset.file || "").replaceAll("\\", "/");
@@ -146,6 +157,7 @@ export async function buildCatalogAdoptedFixtureComposition() {
   write(path.join(PROTO_ROOT, depthRel), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><defs><linearGradient id="d"><stop stop-color="black"/><stop offset=".5" stop-color="gray"/><stop offset="1" stop-color="white"/></linearGradient></defs><rect width="1920" height="1080" fill="url(#d)"/></svg>`);
   const subjectSha = sha(fs.readFileSync(path.join(PROTO_ROOT, foregroundRel)));
   write(path.join(PROTO_ROOT, "synthetic-source-after.svg"), mimeSvg().replace("#26384a", "#33495a").replace("#b8cbd1", "#f2a900").replace("x=\"1010\"", "x=\"840\""));
+  for (const relative of [sourceRel, foregroundRel, depthRel, "synthetic-source-after.svg"]) stageCatalogMediaFile(relative);
   const sourceSha = sha(fs.readFileSync(path.join(PROTO_ROOT, sourceRel)));
   const registry = loadTreatmentRegistry(ROOT);
   const registryHash = computeRegistryHash(JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/treatment_registry.json"), "utf8")));
@@ -170,7 +182,8 @@ export async function buildCatalogAdoptedFixtureComposition() {
     stageFixtureAssetSources(fragment);
     fragment = stageTreatmentFragmentAssets(PROTO_ROOT, PROJECT, item.id, fragment);
     const start = index * DURATION;
-    clips.push(`<section id="fixture-${item.id}" class="clip" data-catalog-fixture="${item.id}" data-start="${start.toFixed(3)}" data-duration="${DURATION.toFixed(3)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:#071A2B">${fragment.html}</section>`);
+    const sourceBearing = ["annotation", "still-camera", "document", "archival-texture"].includes(item.family);
+    clips.push(`<section id="fixture-${item.id}" class="clip" data-catalog-fixture="${item.id}" data-source-bearing="${sourceBearing}" data-start="${start.toFixed(3)}" data-duration="${DURATION.toFixed(3)}" data-track-index="1" style="position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;background:#071A2B">${fragment.html}</section>`);
     if (fragment.css.trim()) css.push(fragment.css);
     timelines.push(`{const t0=${start.toFixed(3)};${fragment.timeline}\n}`);
     rows.push({
@@ -192,7 +205,7 @@ export async function buildCatalogAdoptedFixtureComposition() {
   if (strictSafeGsap === gsapSource) throw new Error("fixture GSAP compatibility wrapper was not found");
   write(path.join(PROJECT, "assets/vendor/gsap.min.js"), strictSafeGsap);
   const total = approved.items.length * DURATION;
-  const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071A2B}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="w69-catalog-fixture" data-start="0" data-duration="${total}" data-fps="30" data-width="1920" data-height="1080">${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total});window.__timelines=window.__timelines||{};window.__timelines["w69-catalog-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071A2B}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="w69-catalog-fixture" data-start="0" data-duration="${total}" data-fps="30" data-width="1920" data-height="1080">${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total});window.__timelines=window.__timelines||{};window.__timelines["w69-catalog-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();const sections=[...document.querySelectorAll('[data-source-bearing="true"]')];for(const section of sections)if(!section.querySelector('img[src]'))throw new Error('catalog fixture source image element is missing: '+section.dataset.catalogFixture);const images=sections.flatMap(section=>[...section.querySelectorAll('img[src]')]);Promise.all(images.map(async image=>{await image.decode();if(!image.complete||image.naturalWidth<=0)throw new Error('catalog fixture source image failed decode: '+image.closest('[data-catalog-fixture]')?.dataset.catalogFixture+' '+image.currentSrc);})).then(()=>{window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;});},0));}})();</script></main></body></html>`;
   write(path.join(PROJECT, "index.html"), html);
   return { rows, total, registryHash, qaProfilesHash };
 }
