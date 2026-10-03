@@ -1,0 +1,14 @@
+auto_tier_targets: added 0
+[0] build/tools/test_capability_registry.mjs :: test_capability_registry: passed 
+[0] build/tools/test_comparison_treatment.mjs :: test_comparison_treatment: PASS (paired identities, source/right hashes, dimensions, color space, transition window/easing, and receipt-backed registry availability) 
+[0] build/tools/test_production_routing.mjs :: test_production_routing: PASS 
+[0] build/tools/test_qualification_identity.mjs :: test_qualification_identity: PASS 
+[0] build/tools/test_review_scoring.mjs :: test temp cleanup warning: could not remove C:\Users\munya\AppData\Local\Temp\ledger-prompt-recovery-psQTf5: EPERM, Permission denied: \\?\C:\Users\munya\AppData\Local\Temp\ledger-prompt-recovery-psQTf5 '\\?\C:\Users\munya\AppData\Local\Temp\ledger-prompt-recovery-psQTf5' test temp cleanup warning: could not remove C:\Users\munya\AppData\Local\Temp\ledger-transport-recovery-dkvks1: EPERM, Permission denied: \\?\C:\Users\munya\AppData\Local\Temp\ledger-transport-recovery-dkvks1 '\\?\C:\Users\munya\AppData\Local\Temp\ledger-transport-recovery-dkvks1' test temp cleanup warning: could not remove C
+[0] build/tools/test_test_temp.mjs :: test temp cleanup safety: ok 
+[0] build/tools/test_treatment_3d_schema.mjs :: TREATMENT 3D SCHEMA PASS: source hashes, Poly Haven/NASA rights, disclosure, procedural fallback, and receipt-backed qualification verified 
+[0] build/tools/test_treatment_registry.mjs :: test_treatment_registry: PASS (62 treatments; generic=14, space=15, landmark=14; three distinct looks) 
+[0] build/tools/test_undefined_identifiers.mjs :: 
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
