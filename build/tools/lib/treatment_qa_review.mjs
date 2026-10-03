@@ -29,6 +29,17 @@ function blocked({treatmentId, qaProfile, errorClass, reason, contactSheet, cont
   };
 }
 
+// Bounded review concurrency per process: a qualification run otherwise fires every vote of every treatment at once.
+const REVIEW_CONCURRENCY = 4;
+let activeReviews = 0;
+const reviewQueue = [];
+async function withReviewSlot(action) {
+  if (activeReviews >= REVIEW_CONCURRENCY) await new Promise(resolve => reviewQueue.push(resolve));
+  activeReviews += 1;
+  try { return await action(); }
+  finally { activeReviews -= 1; reviewQueue.shift()?.(); }
+}
+
 function truncated(result) {
   return result?.errorClass === "truncated-completion"
     || result?.completionTelemetry?.failure && /terminated non-authoritatively \((?:length|max_tokens|truncated)\)/i.test(String(result.completionTelemetry.failure));
@@ -162,17 +173,17 @@ export async function reviewTreatmentContactSheet({
   };
   const reviewVote = async voteIndex => {
     const reviewCacheIdentity = buildSemanticFrameReviewCacheIdentity({...baseReviewCacheIdentity, voteIndex});
-    const request = budget => runLlmTask(root, "semantic-frame-review", {
+    const request = budget => withReviewSlot(() => runLlmTask(root, "semantic-frame-review", {
       userText: prompt, media, jsonMode: true, episode: fixtureEpisode,
       transmissionPurpose: "semantic-frame-review", requestedOutputTokens: budget,
       providerMaxOutputTokens, requestCacheIdentity: reviewCacheIdentity.sha256,
-    });
+    }));
     let result = await request(requestedOutputTokens);
     let retryCount = 0;
-    // Provider unavailability (Gemini 500/503 under batch load) is not a review outcome; retry it with backoff instead
-    // of spending the vote. 2026-10-03: whole treatments went BLOCKED on 4-5 provider-error votes in one batch run.
-    for (let attempt = 1; attempt <= 4 && (result?.fallback === true || result?.available === false || !result?.text) && !truncated(result); attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 5000 * attempt));
+    // Provider unavailability or 429 under batch load is not a review outcome; retry with backoff that outlasts the
+    // one-minute RPM/TPM window instead of spending the vote (2026-10-03: ~200 parallel image reviews hit 429/500).
+    for (let attempt = 1; attempt <= 5 && (result?.fallback === true || result?.available === false || !result?.text) && !truncated(result); attempt++) {
+      await new Promise(resolve => setTimeout(resolve, (result?.errorClass === "rate-limit" ? 30000 : 5000) * attempt));
       retryCount += 1;
       result = await request(requestedOutputTokens);
     }
