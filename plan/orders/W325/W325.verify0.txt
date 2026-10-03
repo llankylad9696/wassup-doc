@@ -1,0 +1,8 @@
+auto_tier_targets: added 1: build/tools/channel_profile.mjs
+[0] build/tools/test_channel_profile_cli.mjs :: test_channel_profile_cli: PASS 
+[0] build/tools/test_channel_profile_proposal.mjs :: test_channel_profile_proposal: PASS 
+[0] build/tools/test_channel_profile_validator.mjs :: test_channel_profile_validator: PASS 
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[1] build/tools/test_execution_blueprint.mjs ::   expected: true,   operator: 'strictEqual',   diff: 'simple' }  Node.js v24.16.0 
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
