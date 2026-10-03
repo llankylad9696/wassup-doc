@@ -1,0 +1,265 @@
+[1] build/tools/test_affected_tests_pool.mjs :: Error: affected-test override row is malformed  Node.js v24.16.0 
+[0] build/tools/test_acceptance_matrix.mjs :: test_acceptance_matrix: PASS 
+[0] build/tools/test_agent_space_route.mjs :: test_agent_space_route: PASS (transient drops defer, real failures carry the provider error) 
+[0] build/tools/test_alignment_gate.mjs :: test_alignment_gate: PASS (P02 receipt boundary, P03-P12 timing gate, and legacy-stage refusal) 
+[0] build/tools/test_analysis_envelope.mjs :: analysis envelope tests: ok 
+[0] build/tools/test_architecture_regressions.mjs :: TQP ARCHITECTURE REGRESSION PASS: P00-P13 map/package/gate bijection, supervisor-owned startup and recovery, typed receipt validation, and no selectable legacy stage routes verified. 
+[0] build/tools/test_ambience_generation.mjs :: test_ambience_generation: PASS 
+[0] build/tools/test_artifact_dag.mjs :: Artifact DAG tests passed 
+[0] build/tools/test_artifact_journal.mjs :: ARTIFACT JOURNAL PASS: ordered hash-only append, replay/index, idempotent duplicate, and conflict rejection 
+[0] build/tools/test_archival_sources.mjs :: test_archival_sources: PASS (7 adapters, rights mapping/rejection, normalization, detail resolution, pagination bounds, missing-key and typed transport errors) 
+[0] build/tools/test_artifact_manifest.mjs :: ArtifactManifestV1 tests passed 
+[0] build/tools/test_asr_timing.mjs :: test_asr_timing: PASS (spoken anchor times from S05 transcripts, ms/sec units, next-episode cue) 
+[0] build/tools/test_atmosphere_look_layer.mjs :: test_atmosphere_look_layer: PASS (contract, deterministic seek state, caps, three look profiles, evidence grade hold) 
+[0] build/tools/test_audio_sound_design.mjs :: test_audio_sound_design: PASS 
+[0] build/tools/test_audio_plan.mjs :: P09 audio discovery and final cue planning PASS: checked candidates, rights receipts, deterministic exclusion, allocation timing, silence, and stale-input rejection verified. 
+[0] build/tools/test_autopilot_drain.mjs :: autopilot drain: PASS (stop claiming, wait for package boundary, terminate descendants after drain) 
+[0] build/tools/test_audio_timeline.mjs :: test_audio_timeline: PASS 
+[0] build/tools/test_autopilot_omniroute_start.mjs :: test_autopilot_omniroute_start: PASS (local endpoint, route-scoped health hold, unrelated pass warning) 
+[0] build/tools/test_autopilot_workflow_resume_integration.mjs :: test_autopilot_workflow_resume_integration: PASS (generic workflow cursor preflight, dry-run planning, supervisor order, and post-run sealing) 
+[0] build/tools/test_camera_parameters.mjs :: CAMERA PARAMETERS PASS: radius, progress, angle, FOV, margins, disclosure, and catalog camera render bounds verified 
+[0] build/tools/test_candidate_checks.mjs :: CANDIDATE CHECKS PASS: rights, technical, relevance, capability, observer, and hash-bound ledger checks fail closed. 
+[0] build/tools/test_candidate_normalizer.mjs :: CANDIDATE NORMALIZER PASS: CandidateV2 values and four-state provenance are strict; malformed and undeclared data is sanitized and quarantined. 
+[0] build/tools/test_build_delegation.mjs :: test_build_delegation: PASS (explicit capabilities, delegated gate-repin boundary, validation-bound audit, completion revocation, final guard) 
+[0] build/tools/test_capability_profile_validation.mjs :: test_capability_profile_validation: passed 
+[0] build/tools/test_capability_registry.mjs :: test_capability_registry: passed 
+[0] build/tools/test_capability_lease_fingerprint.mjs :: test_capability_lease_fingerprint: PASS (nested repositories and ignored directories are skipped by class) 
+[0] build/tools/test_catalog_adopted_treatments.mjs :: test_catalog_adopted_treatments: PASS (46 registry/scene contracts, channel enablement, provenance failures, storyboard binding, local font hashes) 
+[0] build/tools/test_channel_neutral_engine_invariants.mjs :: test_channel_neutral_engine_invariants: PASS (bounded recovery, typed transport, rights/provenance, review-contract identity) 
+[0] build/tools/test_adaptive_contract.mjs :: test_adaptive_contract: PASS (channel fixtures, neutral defaults, provenance, audience bounds, EDIT_DNA, family and storyboard locks, audio QA) 
+[0] build/tools/test_channel_profile_cli.mjs :: test_channel_profile_cli: PASS 
+[0] build/tools/test_channel_profile_proposal.mjs :: test_channel_profile_proposal: PASS 
+[1] build/tools/test_channel_profile_review.mjs :: }  Node.js v24.16.0 
+[0] build/tools/test_channel_profile_validator.mjs :: test_channel_profile_validator: PASS 
+[0] build/tools/test_channel_portability.mjs :: test_channel_portability: PASS (space-explainer -> fixture-space-studies/science_tech, 6 beats/6 allocations; landmark-history -> fixture-place-history/documentary, 6 beats/6 allocations; synthetic strategies isolated) 
+[0] build/tools/test_channel_search_cache.mjs :: test_channel_search_cache: PASS (miss, hit, adapter invalidation, TTL, metadata-only) 
+[0] build/tools/test_channel_standards.mjs :: CHANNEL STANDARDS TEST PASS: synthetic generation, hard fail, soft warning, similarity, drift, and evidence update 
+[0] build/tools/test_checkpoint_store.mjs :: CHECKPOINT STORE PASS: atomic persistence, stable completion reuse, stale rejection, bounded retry, and terminal recovery 
+[0] build/tools/test_clip_credit_binding.mjs :: clip credit binding fixture tests passed 
+[0] build/tools/test_clip_credits.mjs :: clip credits, bounded metadata, and delivery document fixture tests passed 
+[0] build/tools/test_clip_use_decision.mjs :: clip use decision fixture tests passed 
+[0] build/tools/test_cloud_render_scheduler.mjs :: ℹ skipped 0 ℹ todo 0 ℹ duration_ms 276.749 
+[0] build/tools/test_codex_image_route.mjs :: test_codex_image_route: PASS 
+[0] build/tools/test_color_title_parameters.mjs :: test_color_title_parameters: PASS (grade color-space policy and title-safe bounds) 
+[0] build/tools/test_comments_learn.mjs :: test_comments_learn: PASS rows=7 topicRequests=1 mergedAdvisories=3 
+[0] build/tools/test_comparative_media_review.mjs :: test_comparative_media_review: PASS 
+[0] build/tools/test_comparison_treatment.mjs :: test_comparison_treatment: PASS (paired identities, source/right hashes, dimensions, color space, transition window/easing, and blocked-until-review catalog paths) 
+[0] build/tools/test_competitor_evidence_collector.mjs :: test_competitor_evidence_collector: PASS 
+[0] build/tools/test_contact_sheet_observation.mjs :: test_contact_sheet_observation: PASS 
+[0] build/tools/test_coordinate_crs_validation.mjs :: test_coordinate_crs_validation: PASS (CRS84 axis order, coordinate bounds, route continuity, globe latitude range and zoom bounds) 
+[0] build/tools/test_auto_repair_runner.mjs :: automatic repair runner: PASS (dispatch to ship, invalid report, preship failure, channel path, exclusive lock, repair bound, route attestation, shipped-hash retry) 
+[0] build/tools/test_corpus_identity.mjs ::   ok   the builder rejects a cross-fixture alias rather than freezing it  FIXTURE CORPUS IDENTITY PASS: 20 fixture ids, each over distinct media and a distinct provider source. 
+[0] build/tools/test_data_treatment_schema.mjs :: test_data_treatment_schema: PASS 
+[0] build/tools/test_delivery_integrity_audio_qa.mjs :: test_delivery_integrity_audio_qa: PASS 
+[0] build/tools/test_delivery_quality.mjs :: test_delivery_quality: PASS (profile, cadence, closure, final watch-through, upload master, and S30 retention) 
+[0] build/tools/test_director_tooling_scope.mjs :: test_director_tooling_scope: PASS (301 test sources scanned) 
+[0] build/tools/test_disk_budget.mjs :: disk budget tests: all passed 
+[0] build/tools/test_disk_budget_lifetime.mjs :: test_disk_budget_lifetime: PASS 
+[0] build/tools/test_domain_portability.mjs :: test_domain_portability: PASS (neutral fallback, fail-closed strategy registry, subject-safe query hygiene, generic planning and research) 
+[0] build/tools/test_creative_director.mjs :: test_creative_director: PASS (registry-owned aliases, hybrid normalization, policy-bound transitions/audio/narrative/presenter data, fail-closed identities, CTA/geography/attribution contract) 
+[0] build/tools/test_editorial_scenes.mjs ::   ✓ per-beat designed-scene copy ownership is untouched by this layer  ✓ editorial-scenes contract: 33/33 cases passed 
+[0] build/tools/test_episode_cursor_gate_projection.mjs :: episode cursor gate projection: PASS 
+[0] build/tools/test_entity_manifest_drift.mjs :: ℹ skipped 0 ℹ todo 0 ℹ duration_ms 243.2736 
+[0] build/tools/test_channel_projects.mjs :: test_channel_projects: PASS (bootstrap isolation, pointer-backed credentials and skills, registry, merge sync, and status) 
+[0] build/tools/test_episode_flow.mjs ::   ok   spoken-number coverage includes the full two-digit range  EPISODE FLOW TEST PASS: transcript -> snap -> chapters -> warp -> strategy-specific media planning all remain bound to one fail-closed cue authority. 
+[0] build/tools/test_episode_worker_boundary.mjs :: test_episode_worker_boundary: PASS (identity, evidence, exact paths, traversal, atomic materialization) 
+[0] build/tools/test_evidence_card.mjs :: test_evidence_card: PASS (eligibility, ladder, terminal routing, registration, renderer smoke) 
+[0] build/tools/test_episode_intake.mjs :: SYMLINK ESCAPE TEST SKIPPED: Windows symlink privilege unavailable EPISODE INTAKE TEST PASS 
+[0] build/tools/test_execution_blueprint.mjs :: production blueprint: PASS (P00-P13 map, gates, registry and package routes) 
+[0] build/tools/test_explicit_episode_reservation.mjs :: test_explicit_episode_reservation: PASS (fresh explicit episode reserved, resume untouched, foreign reservation collides, unnamed job advances) 
+[0] build/tools/test_final_delivery_verification.mjs :: test_final_delivery_verification: PASS 
+[0] build/tools/test_fetch_history_media_identity.mjs :: ℹ skipped 0 ℹ todo 0 ℹ duration_ms 1469.6153 
+[0] build/tools/test_free_first_routing.mjs :: free-first routing tests: ok 
+[0] build/tools/test_gemini_embedding.mjs :: Gemini embedding tests: ok 
+[0] build/tools/test_gate_evidence.mjs :: gate evidence content-addressing and migration passed 
+[0] build/tools/test_gemini_key_loader.mjs :: test_gemini_key_loader: PASS 
+[0] build/tools/test_gemini_flash_temporal.mjs :: gemini flash temporal tests: ok 
+[0] build/tools/test_gemini_admission.mjs :: test_gemini_admission: PASS 
+[0] build/tools/test_gemini_key_probe.mjs :: test_gemini_key_probe: PASS 
+[0] build/tools/test_gemini_live_temporal.mjs :: gemini live temporal tests: ok 
+[0] build/tools/test_gemini_qualification.mjs :: test_gemini_qualification: PASS 
+[0] build/tools/test_gemini_workload.mjs :: test_gemini_workload: PASS 
+[0] build/tools/test_gemini_routing.mjs :: test_gemini_routing: PASS 
+[0] build/tools/test_hardening_harness.mjs :: test_hardening_harness: PASS (read-only CI, immutable actions, bounded children, doctrine truth, no hidden failures/runtime test patching/arbitrary delay, explicit live-test opt-in) 
+[0] build/tools/test_geodata.mjs :: test_geodata: PASS (coordinate parsing, Wikidata disambiguation, deterministic Natural Earth raster, ISO join, PMTiles bundle hashing/rights/attribution) 
+[0] build/tools/test_host_rate_limiter.mjs :: test_host_rate_limiter: PASS (documented budgets, cross-process state, 429, HTML challenge, Retry-After, MARCXML cooldown) 
+[0] build/tools/test_hoover_retained_hashes.mjs :: dangling symlink fixture skipped (symlink creation unavailable) test_hoover_retained_hashes: PASS (digest-only hashing, availability drift, content drift, report canonicalization, unsafe paths, and episode scope) 
+[0] build/tools/test_hyperframes_registry_watch.mjs :: test_hyperframes_registry_watch: PASS (pinned catalog diff, review-only additions, idempotence, removals, typed network defer) 
+[0] build/tools/test_idempotency_keys.mjs :: IDEMPOTENCY KEYS PASS: stable page/candidate/allocation/render identities and first-incomplete crash resume 
+[0] build/tools/test_hyperframes_catalog.mjs :: test_hyperframes_catalog: PASS (complete index, per-channel policy, generic binding/cache, fail-closed fallback, authored transitions, mocked daily registry) 
+[0] build/tools/test_inventory_summary.mjs :: INVENTORY SUMMARY PASS: current validated inventory, independent coverage, stale/pending/proxy exclusion, and terminal gaps verified. 
+[0] build/tools/test_image_treatment.mjs :: test_image_treatment: PASS (eligibility, rights, RGBA/edge QA, bound parallax/depth, and S30 render-intermediate purge) 
+[0] build/tools/test_item_structure.mjs ::   ✓ nothing in this module knows any channel's vocabulary  ✓ item structure: 14/14 cases passed 
+[0] build/tools/test_invocation_log_segments.mjs :: ✔ invocation ledger segment rotation, chained verification, tamper detection, provenance lookup, and large legacy migration 
+[0] build/tools/test_lexical_relevance.mjs ::   ok   the shortlist stage refreshes relevance BEFORE it ranks, not after  all checks passed 
+[0] build/tools/test_lease_pid_reuse.mjs :: test_lease_pid_reuse: PASS (reused and definitely-dead lease owners are recoverable) 
+[0] build/tools/test_local_candidate_analysis.mjs :: local candidate analysis tests: ok 
+[0] build/tools/test_llm_output_budget.mjs :: test_llm_output_budget: PASS (shared admission, 35% headroom, complete termination, strict failure, and route telemetry) 
+[0] build/tools/test_local_vision_model_acquisition.mjs :: test_local_vision_model_acquisition: PASS 
+[0] build/tools/test_local_vision.mjs :: test_local_vision: PASS (canonical typed operations, identity/telemetry, fail-closed promotion, strict review validation) 
+[0] build/tools/test_map_treatment_schema.mjs :: test_map_treatment_schema: PASS (registry schemas, source hashes, attribution, CRS, zoom bounds, fallback blocking and Hoover fixture inputs) 
+[0] build/tools/test_maintenance.mjs :: test_maintenance: PASS (stale-only refresh, bounded provider/media-cache cleanup, runtime stamps, source binding, gate fail-closed, no production work) 
+[0] build/tools/test_media_enhance_archival.mjs :: test_media_enhance_archival: synthetic detection and provenance assertions passed 
+[0] build/tools/test_maps_globe_treatments.mjs :: test_maps_globe_treatments: PASS (4 validators/fragments, deterministic cameras/routes/globe, mocked acquisition plus real Cape Town PMTiles/admin-0 readback, rights and attribution) 
+[0] build/tools/test_media_toolchain.mjs :: test_media_toolchain: PASS 
+[0] build/tools/test_miss_shortlist_contract.mjs :: test_miss_shortlist_contract: PASS (top-five identity, declared pool bindings, and stale/foreign refusal) 
+[0] build/tools/test_media_role_policy.mjs :: test_media_role_policy: live-beat role calibration, soft/hard constraints, archive widening, reviewed still bases, and mix warnings passed 
+[0] build/tools/test_model3d_adapters.mjs :: MODEL3D ADAPTER TEST PASS: NASA tree/index/rights, Poly Haven CC0 filtering, Smithsonian CC0 filtering, candidate identity, review hook, and credential aliases. 
+[0] build/tools/test_music_candidate_manifest.mjs :: music candidate manifest: PASS 
+[0] build/tools/test_music_plan.mjs :: test_music_plan: PASS (pure validation only; no provider call) 
+[0] build/tools/test_narration_alignment.mjs :: PASS narration alignment validation, retained S05 adapter, and timing-source checks 
+[0] build/tools/test_narration_alignment_fingerprint.mjs :: PASS narration alignment input fingerprint binding 
+[0] build/tools/test_ncei_access.mjs :: test_ncei_access: PASS (request parameters, encoded offsets, JSON provenance, 400 error parsing) 
+[0] build/tools/test_niche_presets.mjs :: test_niche_presets: PASS (engineering-megaprojects/driving-industrial, earth-ocean-science/deep-aqueous-spatial, lost-local-history/warm-analog-room, military-engineering-history/dark-low-tense; ambient-longform overlay resolved for all presets) 
+[0] build/tools/test_no_local_media_retention.mjs :: {"status":"passed","mediaLibrary":"metadata-only by default","smallAssetCaps":"enforced","s10Refetch":"mock provider","closePurged":19,"staleState":"terminal episode purged"} 
+[0] build/tools/test_numeric_fidelity.mjs :: test_numeric_fidelity: PASS 
+[0] build/tools/test_omniroute_client.mjs :: OmniRoute client tests: ok 
+[0] build/tools/test_object_3d.mjs :: OBJECT-3D TEST PASS: renderer/limits/determinism/contract/contact-sheet 640x180 via hyperframes-cache 
+[0] build/tools/test_omniroute_free_inventory.mjs :: test_omniroute_free_inventory: PASS (read-only discovery, documented limits, disabled-by-default candidates, no secret or routing mutation) 
+[0] build/tools/test_omniroute_free_lane_fixture_qualification.mjs :: test_omniroute_free_lane_fixture_qualification: PASS (20-case synthetic contract benchmark, stable identity checks, missing key-bucket fail-closed, no network or promotion) 
+[0] build/tools/test_openrouter_shadow.mjs :: openrouter shadow tests: ok 
+[0] build/tools/test_overlay_density_readability.mjs :: test_overlay_density_readability: PASS (tracking precondition, density, cooldown, identity, aligned readability) 
+[0] build/tools/test_p00_capability_snapshot.mjs :: test_p00_capability_snapshot: passed 
+[0] build/tools/test_ox_engineering_writer.mjs :: test_ox_engineering_writer: PASS (Ox model identity, source allowlist, delegated actor, runtime immutability, atomic rollback, canonical commit boundary) 
+[1] build/tools/test_p03_requirements.mjs :: }  Node.js v24.16.0 
+[1] build/tools/test_p03_p06_pipeline.mjs :: }  Node.js v24.16.0 
+[0] build/tools/test_p04_discovery_routing.mjs :: P04 discovery routing fixtures passed 
+[0] build/tools/test_p04_frontier.mjs :: P04 FRONTIER PASS: page identity, cursor progression, raw hashes, candidate deduplication, W255-bound reuse, typed rate-limit defer, and no acceptance/allocation side effects 
+[0] build/tools/test_p07_base_allocation.mjs :: P07a base allocation PASS: enumerated IDs, mandatory signature coverage, current capability, word timing, budget exhaustion, and Opus outage pause verified. 
+[0] build/tools/test_p07_overlay.mjs :: test_p07_overlay: PASS (fixed base, exact word alignment, render-space tracking, fabricated choice refusal, density, cooldown and readability) 
+[0] build/tools/test_p07_p11_pipeline.mjs :: P07-P11 PIPELINE CONTRACT PASS: producer exports, strict schemas, empty terminal ledger, canonical stage scripts, and fail-closed predecessor gates. 
+[0] build/tools/test_p08_gap_resolution.mjs :: P08 bounded gap resolution tests passed 
+[0] build/tools/test_p12_p13_pipeline.mjs :: P12/P13 pipeline PASS: passing delivery verifies, failed QA blocks concat, purge requires P12, and interrupted P13 resumes idempotently. 
+[0] build/tools/test_p11_render_route.mjs :: P11 render route PASS: bare graph input, run identity, scoped child boundary, --gpu, hash-bound chapter output and unchanged-render reuse verified. 
+[0] build/tools/test_p_retained_boundary.mjs :: P retained boundary contract tests passed 
+[0] build/tools/test_p_pipeline_migration.mjs :: P pipeline migration tests passed 
+[0] build/tools/test_p_stage_runtime.mjs :: P stage runtime tests passed 
+[0] build/tools/test_page_resume.mjs :: PAGE RESUME PASS: raw page response and cursor survive interruption; recorded candidates resume before the next provider page 
+[0] build/tools/test_performance_metrics.mjs :: performance metrics: ok (p95, complete token/cost truth, time classes, resources, amplification) 
+[0] build/tools/test_job_revision.mjs :: test_job_revision: PASS 
+[0] build/tools/test_preship_test_requirement.mjs :: ℹ skipped 0 ℹ todo 0 ℹ duration_ms 8755.3973 
+[0] build/tools/test_production_model_routes.mjs :: PASS production route guard scans task, fallback, creative, worker orchestration, and supervisor policy models; Astra and Sol fixtures are rejected 
+[0] build/tools/test_production_readiness_registry.mjs :: test_production_readiness_registry: PASS (contiguous P00-P13 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary) 
+[1] build/tools/test_production_routing.mjs :: }  Node.js v24.16.0 
+[0] build/tools/test_provider_cache_maintenance.mjs :: test_provider_cache_maintenance: PASS (expired JSON only, bounded, scoped, idempotent) 
+[0] build/tools/test_provider_contract_schema.mjs ::   ok   searchProvider blocks an ineligible route before dispatch  PROVIDER CONTRACT SCHEMA PASS 
+[0] build/tools/test_provider_contract_watch.mjs :: test_provider_contract_watch: PASS (diff classes, config-fix/revert guard, rights protection, blocked detection, canary shape, snapshots, lifecycle start/no-op, atomic lease) 
+[0] build/tools/test_provider_contracts.mjs :: PROVIDER CONTRACT TEST PASS: 29 media contracts, 26 executable search adapters, 8 coverage regressions, 19 scoped-preflight regressions, 6 media-suite classification checks, 15 underused-route cases, and 8 transport/deadline/census-mode regressions verified. 
+[0] build/tools/test_provider_normalizer_contract.mjs :: PROVIDER NORMALIZER CONTRACT PASS: CandidateV2 provenance, strict fields, URL/MIME/technical quarantine, unknown rights, and fixture rights are enforced. 
+[0] build/tools/test_provider_probe_receipt.mjs :: test_provider_probe_receipt: PASS 
+[0] build/tools/test_provider_profiles.mjs :: Provider profile tests passed: 24 media providers; registered formats, profile coverage and routing. 
+[0] build/tools/test_provider_rate_limits.mjs :: test_provider_rate_limits: PASS (normalized adapters, shared scopes, clocks, fallback, persistence, reservations, refresh)  
+[0] build/tools/test_query_builder_limits.mjs :: QUERY BUILDER LIMITS PASS: protected context, exclusions, contract and cursor identity, limits, canonical keys, and bounded widening verified 
+[0] build/tools/test_quota_epoch.mjs :: test_quota_epoch: PASS (fresh provider epoch, cooldown preservation, reservation pruning, secret-safe baseline) 
+[0] build/tools/test_recovery_resume.mjs :: test_recovery_resume: PASS (P00-P13 receipt frontier, no S fallback, exact invocation) 
+[0] build/tools/test_p_supervisor.mjs :: PASS G08d launch error identity PASS G11c quota interruption and transport classification test_p_supervisor: PASS (12 safety groups) 
+[0] build/tools/test_release_marker.mjs :: test_release_marker: PASS (owner lifecycle, stale PID cleanup, release-aware concurrency) 
+[0] build/tools/test_render_bridge.mjs :: test_render_bridge: PASS (D/E producer + serializer) 
+[0] build/tools/test_render_input.mjs ::   ✓ itemless documentary render input emits empty ITEMS and recap without weakening ranked-list validation  ✓ render-input contract: 32/32 cases passed 
+[0] build/tools/test_render_graph_compile.mjs :: render graph compile: valid closure, deterministic hashes, missing IDs, stale capability, invalid parameters, rights mismatch, geometry/audio timing, and edited graph checks passed 
+[0] build/tools/test_pool_slice_stream.mjs :: ℹ skipped 0 ℹ todo 0 ℹ duration_ms 89109.4669 
+[0] build/tools/test_render_output_contract.mjs :: test_render_output_contract: PASS (single canonical render/provenance convention; legacy flat outputs fail closed) 
+[0] build/tools/test_research_evidence.mjs :: test_research_evidence: PASS (injected search/fetch, verified merge, unresolved retention, malformed/id-collision rejection, immutable claims, CRLF transaction) 
+[0] build/tools/test_retention_feedback.mjs :: test_retention_feedback: PASS events=5 advisories=13 
+[0] build/tools/test_reuse_identity.mjs :: test_reuse_identity: PASS 
+[0] build/tools/test_review_contract_identity.mjs ::   ok   known fa44 never rebinds from a complete fake proof  S15 REVIEW CONTRACT IDENTITY PASS: 12 checks. 
+[0] build/tools/test_review_frontier.mjs ::   ok   tier 2 relaxes the ranking signal, never a real eligibility gate  all checks passed 
+[0] build/tools/test_review_frontier_scope.mjs :: REVIEW FRONTIER SCOPE PASS 
+[0] build/tools/test_resume_anytime.mjs :: test_resume_anytime: PASS (cascade, recurring TTL, read-only audit, all upcoming gates, adoption wake-up) 
+[0] build/tools/test_review_funnel.mjs :: test_review_funnel: PASS 
+[0] build/tools/test_review_gateway_contracts.mjs :: test_review_gateway_contracts: PASS (trusted destinations, dynamic catalogs, explicit model identity, bounded images, funding/qualification separation, secret-safe errors) 
+[0] build/tools/test_review_gateway_qualification.mjs :: test_review_gateway_qualification: PASS (provenance-bound manifest, strict schema, deterministic benchmark metrics, actual-model stability, stale-evidence invalidation) 
+[0] build/tools/test_review_provider_pool.mjs :: test_review_provider_pool: PASS (qualification gating, AgentRouter quarantine, scoped image lanes, work-conserving rotation, separate transport/admissibility health, telemetry redaction) 
+[0] build/tools/test_rule_registry.mjs :: test_rule_registry: PASS (128 rules; 15 AGENTS HARD RULE declarations; all config files tiered) 
+[0] build/tools/test_review_scoring.mjs ::   ok   library role: the live fixture shape no longer offers backdrops to every video beat  REVIEW SCORING TEST PASS: producer and verifier share one composite; evidence remains at semantic>=8/weighted>=75, narrative B-roll uses configured semantic>=4/weighted>=52, and designed beats route to regist
+[0] build/tools/test_run_config.mjs :: RunConfigV1 tests passed 
+[0] build/tools/test_runtime_record_migrations.mjs :: runtime record migrations: PASS (delegation, job state, work-order store) 
+[0] build/tools/test_runtime_sync_liveness.mjs :: test_runtime_sync_liveness: PASS (dead owners and released leases do not block sync; unknown ownership stays fail-closed) 
+[0] build/tools/test_retention_thumbnail.mjs :: test_retention_thumbnail: PASS bad=60.8/100 good=95/100 thumbnails=3 
+[0] build/tools/test_s05_transcription_retry.mjs :: test_s05_transcription_retry: PASS (bounded external transcription retry and HTTP deadline) 
+[0] build/tools/test_s09_media_plan.mjs :: MEDIA PLAN PASS: 3 rungs across 3 allocations, exact 30.000s coverage MEDIA PLAN PASS: 3 rungs across 3 allocations, exact 30.000s coverage S09 media-plan fixture regressions passed 
+[0] build/tools/test_s12_provider_timing.mjs :: S12 provider timing summary: PASS 
+[0] build/tools/test_s09_terminal_recovery.mjs :: test_s09_terminal_recovery: PASS (known S09 media-plan failure eligibility is bounded) 
+[0] build/tools/test_s11_bridge_recovery.mjs :: test_s11_bridge_recovery: PASS (known S11 bridge recovery is bounded) 
+[0] build/tools/test_s15_exact_assignment_merge.mjs :: test_s15_exact_assignment_merge: PASS (provider-free parent hydration/merge; 28-row residual reduced to 27) 
+[0] build/tools/test_s15_evidence_repair.mjs :: test_s15_evidence_repair: PASS 
+[0] build/tools/test_s15_exact_review_scope.mjs :: test_s15_exact_review_scope: PASS 
+[0] build/tools/test_s15_route_provenance.mjs :: test_s15_route_provenance: PASS (exact provider/model binding, route metadata, and typed mismatch) 
+[0] build/tools/test_s15_s30_no_network_guard.mjs :: S15-S30 no-network guard: PASS 
+[0] build/tools/test_s15_successor_route_policy.mjs :: test_s15_successor_route_policy: PASS (configured bucket seal, explicit rotation, foreign/empty fail-closed, zero provider calls) 
+[0] build/tools/test_s15_parent_assignment_snapshot.mjs :: test_s15_parent_assignment_snapshot: ok 
+[0] build/tools/test_s15_verifier_exclusions.mjs :: s15 verifier exclusion regressions A-J: PASS 
+[0] build/tools/test_s24_slice_resume_contract.mjs :: S24 slice resume contract: PASS 
+[0] build/tools/test_script_beat_lineage.mjs :: script-beat lineage tests passed 
+[0] build/tools/test_scene_router.mjs ::   ok   the range boundaries themselves are accepted  SCENE ROUTER TEST PASS: unbound data cannot route a designed scene, a kind that could never be chosen is refused at load, falling back is always a recorded deficit, and selection is deterministic. 
+[0] build/tools/test_schema_check.mjs ::   ok   every schema keyword in build/schemas/ is checkable  SCHEMA VALIDATOR TEST PASS: unimplemented keywords are refused rather than ignored, and the render plan contract is enforced from the schema file instead of a second copy in JavaScript. 
+[0] build/tools/test_secret_redaction_slugs.mjs :: test_secret_redaction_slugs: PASS (slugs/paths kept, standalone tokens redacted, S12 seals persisted bytes) 
+[0] build/tools/test_script_package.mjs :: test_script_package: PASS 
+[0] build/tools/test_semantic_frame_cache.mjs :: semantic frame cache: PASS 
+[0] build/tools/test_sfx_generation_manifest.mjs :: sfx generation manifest: PASS 
+[0] build/tools/test_sfx_autoplace.mjs :: test_sfx_autoplace: PASS cues=5 risers=3 
+[0] build/tools/test_sfx_library.mjs :: SFX LIBRARY TEST PASS: empty channel bootstrap is fail-closed, files hash-verified, approval source survives reset. (2 dynamic call site(s) checked via parameter defaults.) 
+[0] build/tools/test_sfx_kit.mjs :: test_sfx_kit: PASS 
+[0] build/tools/test_sfx_mixed_plan.mjs :: test_sfx_mixed_plan: PASS 
+[0] build/tools/test_sot_phase_a.mjs :: test_sot_phase_a: all assertions passed 
+[0] build/tools/test_sot_update.mjs :: test_sot_update: checksum pass/fail and rollback assertions passed 
+[0] build/tools/test_ship_preflight.mjs :: ship preflight: PASS (cleanliness, channel JSON size/parse, delegated gate scope) 
+[0] build/tools/test_source_query_contract.mjs :: test_source_query_contract: PASS (typed query dispatch, pre-adapter rejection, truthful telemetry, bounded source-work identity, and no channel-specific route) 
+[0] build/tools/test_source_query_propagation_offline.mjs :: test_source_query_propagation_offline: PASS (domain identity preserved through validation, telemetry, and adapter boundary) 
+[0] build/tools/test_sourcing_policy.mjs :: sourcing policy: generic narrative video, rights-aware quality stop, and media widening rules pass 
+[0] build/tools/test_sourcing_query_planner.mjs :: Sourcing query planner tests passed: seven recorded S12 examples, generic S09 niche, caller routing, compact digits and noise filtering. 
+[0] build/tools/test_spatial_visuals.mjs :: PASS spatial visual routing, provenance, novelty, and truth contracts 
+[0] build/tools/test_spoken_text.mjs :: test_spoken_text: PASS (conversion, validation, S06 exemptions, TTS guards, mocked AI33 dictionary) 
+[0] build/tools/test_sot_phase_b.mjs :: SOT phase B fixture episode flow passed 
+[0] build/tools/test_startup_zero_touch_contract.mjs :: test_startup_zero_touch_contract: PASS (policy-owned startup, canonical profile authority, S07→S08 lifecycle) 
+[0] build/tools/test_still_motion.mjs :: test_still_motion: PASS (focus proxy, cache identity, mask path, cover-scale extremes, deterministic pan, treatment contract and parallax fallback) 
+[0] build/tools/test_streaming_batch_hash.mjs :: streaming batch hash parity passed 
+[0] build/tools/test_stage_input_fingerprint.mjs :: test_stage_input_fingerprint: PASS (content fingerprints, changed-input retries, legacy fallback, reviewer terminal protection, and distinct retry limits) 
+[0] build/tools/test_supervisor_state_reference.mjs :: SUPERVISOR STATE REFERENCE PASS: manifest-first durable patch, hash-only journal reference, and replayed projection 
+[0] build/tools/test_temporal_frame_packet.mjs :: temporal frame packet: PASS 
+[0] build/tools/test_temporal_frame_verdict.mjs :: temporal frame verdict tests: ok 
+[0] build/tools/test_terminal_assignment.mjs :: terminal assignment regressions: PASS 
+[0] build/tools/test_stage_timing.mjs :: test_stage_timing: PASS (heartbeat retention, per-episode bound, attempts, failures, sinks, budgets) 
+[0] build/tools/test_terminal_review_recovery.mjs :: test_terminal_review_recovery: PASS 
+[0] build/tools/test_timestamp_authority.mjs :: test_timestamp_authority: PASS 
+[0] build/tools/test_tracking_result.mjs :: test_tracking_result: PASS (source hash, transform binding, confidence/coverage/loss guards) 
+[0] build/tools/test_transcript_cue.mjs ::   ok   en-GB ASR spellings match US script spellings; short words never collapse  TRANSCRIPT CUE TEST PASS: an unresolvable cue fails loudly instead of guessing, segment-only transcripts are refused, and the warp cannot reorder a reviewed timeline. 
+[0] build/tools/test_transcript_path.mjs ::   ok   no tool constructs the legacy transcript filename any more  TRANSCRIPT RESOLVER TEST PASS: canonical/legacy precedence, loud failure, explicit override, and repo-wide literal ban verified. 
+[0] build/tools/test_streaming_json.mjs :: {"status":"passed","itemCount":105000,"serializedBytesLowerBound":1075200000,"streamedBytes":1091889088} 
+[0] build/tools/test_transparent_image_artifacts.mjs :: test_transparent_image_artifacts: PASS (decoded alpha, checkerboard rejection, registration/compositor preservation, and durable typed work-order reconciliation) 
+[0] build/tools/test_treatment_3d_schema.mjs :: TREATMENT 3D SCHEMA PASS: source hashes, Poly Haven/NASA rights, disclosure, procedural fallback, and blocked qualification status verified 
+[0] build/tools/test_treatment_callout.mjs :: test_treatment_callout: PASS (validation, five variants, deterministic output, look usage, timeline bounds) 
+[0] build/tools/test_treatment_carrythrough.mjs :: test_treatment_carrythrough: PASS (four S18 outcome classes survive S21, S22, S23, HyperFrames markup, and QA binding) 
+[0] build/tools/test_treatment_comparison.mjs :: comparison treatment tests: all cases passed 
+[0] build/tools/test_treatment_diagram.mjs :: test_treatment_diagram: PASS (validation, variants, deterministic output, geometry, timeline bounds) 
+[0] build/tools/test_treatment_chart.mjs :: test_treatment_chart: PASS (validation, source guard, variants, deterministic output, d3 geometry, timeline bounds) 
+[0] build/tools/test_treatment_dispatch.mjs :: test_treatment_dispatch: PASS (62 registry renderers; dynamic import, hard validation, fragment injection bindings, and S27 QA profiles) 
+[0] build/tools/test_treatment_hyperframes_binaries.mjs :: test_treatment_hyperframes_binaries: PASS (absolute bundled media/browser binaries, overrides, child env, render/check wiring, --gpu) 
+[0] build/tools/test_treatment_precompute.mjs :: test_treatment_precompute: PASS (focus, tracking fallback, geodata fallback, 3D attestation) 
+[0] build/tools/test_treatment_ladder_identity.mjs :: test_treatment_ladder_identity: PASS (shared allocation identity, row hashes, selection state, planned registry evidence, and fail-closed ambiguity) 
+[0] build/tools/test_treatment_planner.mjs :: test_treatment_planner: PASS (synthetic channel fixtures, space, landmark, evidence, pacing, domain deny) 
+[0] build/tools/test_treatment_stat_callout.mjs :: test_treatment_stat_callout: PASS 
+[0] build/tools/test_treatment_qa_profiles.mjs :: test_treatment_qa_profiles: PASS (62 treatments resolve a profile) 
+[0] build/tools/test_treatment_status_validation.mjs :: test_treatment_status_validation: passed 
+[0] build/tools/test_treatment_tracked_annotation.mjs :: test_treatment_tracked_annotation: PASS (contain/cover mapping, direct SVG geometry, framework-owned media hoist, readiness, spotlight mask) 
+[0] build/tools/test_validate_architecture_image_route.mjs :: test_validate_architecture_image_route: PASS 
+[0] build/tools/test_treatment_registry.mjs :: test_treatment_registry: PASS (62 treatments; generic=14, space=15, landmark=14; three distinct looks) 
+[0] build/tools/test_visual_fill_priority.mjs :: visual fill priority: complete registry, fresh catalog, rung order, clip preference, overlays, card cap, gate failure, variety, and mix warning passed 
+[0] build/tools/test_w22c_providers.mjs :: test_w22c_providers: PASS (Claude CLI, Agent.Space text/image, bounded script loop, deprecated-provider guard) 
+[0] build/tools/test_vo_master.mjs :: test_vo_master: PASS before=-27.7 LUFS after=-28.9 LUFS, crest 5.733->5.848 dB, sibilance -48.886127->-49.444065 dB, noise -27.004114->-28.148694 dB 
+[0] build/tools/test_undefined_identifiers.mjs :: 
+[0] build/tools/test_w23_i_integration.mjs :: test_w23_i_integration: PASS (automatic image route, Agent.Space PNG stub, geodata bundle, typed ambiguity) 
+[0] build/tools/test_w27_section_sound.mjs :: test_w27_section_sound: PASS (war SFX 1, sad SFX 0, VO dominance 34.9 dB, measured -31.2 LUFS) 
+[0] build/tools/test_w27_sound_design.mjs :: test_w27_sound_design: PASS (measured VO -34.90 LUFS, bed -66.30 LUFS, dominance 31.40 dB) 
+[0] build/tools/test_w87_runtime_write_inventory.mjs :: test_w87_runtime_write_inventory: PASS (49 owner targets plus 40 stage evidence paths runtime-classified; approved inputs remain persistent) 
+[0] build/tools/test_work_unit_key.mjs :: Work-unit key tests passed 
+[0] build/tools/test_worker_scheduler_failure.mjs :: test_worker_scheduler_failure: PASS (failures drain, cycles preflight, malformed quota fails closed, deferred branches do not idle independent work, cleanup errors are contained) 
+[0] build/tools/test_workflow_resume_cursor.mjs :: workflow resume cursor: PASS 
+[0] build/tools/test_worker_orchestration.mjs :: test_worker_orchestration: PASS (direct Go API discovery/execution, cost routing, cache, cooldown, isolated packets, bounded DAG, deterministic reducer) 
+[0] build/tools/test_workflow_resume_preflight.mjs :: workflow resume preflight: PASS 
+[0] build/tools/test_workstation_acceptance_s15_s30.mjs :: workstation S15-S30 acceptance contract: PASS 
+[0] build/tools/test_youtube_packaging.mjs :: test_youtube_packaging: PASS 
+[0] build/tools/test_w248b_scale_risks.mjs :: S24 chapters=12 shotsPerChapter=96 pairsCompared=54720 findings=156 elapsedMs=13.0 rssDeltaMiB=0.00 S25 childOutputMiB=50 retainedBytes=52428800 sha256=a27017450ed5f6ac334ffa9be401a5ae1f24465aac9b98a790d0eec6833599d9 elapsedMs=2116.9 rssPeakGrowthMiB=6.96 tailBytes=65536 S25 childOutputMiB=200 retai
+[0] build/tools/test_workspace_hygiene.mjs :: test_workspace_hygiene: PASS (dead temps, Python caches, archive-only leftovers, preship inventory, packet runtime sidecar) 
+[0] build/tools/test_zero_touch_delivery.mjs :: test_zero_touch_delivery: PASS (synthetic S26-S30 profile, QA, upload-master, and integrity coverage) 
+[0] build/tools/test_channel_init_portability.mjs :: test_channel_init_portability: PASS (engine contracts preserved; neutral format, domain profile, and empty SFX bootstrap satisfy channel contracts) 
