@@ -28,7 +28,7 @@ fi
 run_luna() { # $1 = order file
   rm -f "$report"
   case "$route" in agent-space) export LANE_ROUTE=agent-space ;; *) export LANE_ROUTE= ;; esac
-  plan/tools/lane_retry.sh "$1" "$report" "$d/$id.log" gpt-6-luna 1 >/dev/null 2>&1
+  plan/tools/lane_retry.sh "$1" "$report" "$d/$id.log" "${LANE_BUILD_MODEL:-gpt-6-luna}" 1 >/dev/null 2>&1
 }
 write_order() { # $1 = order path, $2 = extra text file (may be empty)
   {
