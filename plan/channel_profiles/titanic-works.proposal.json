@@ -1,0 +1,454 @@
+{
+  "schemaVersion": "ChannelProfileProposalV1",
+  "proposalId": "cpp-cbba7b47e27a1e119572cdfc",
+  "channelId": "titanic-works",
+  "status": "PROPOSED",
+  "builderVersion": "channel-profile-builder-v1",
+  "generatedAt": "2026-10-03T11:00:17.978Z",
+  "registrySnapshotHash": "af11b42a90d59114d93a9c08f5c9651e0731f732c25b7e0974e727d1d6c0b662",
+  "evidencePackageId": "evidence-f760e82db81bdd4a372e5167",
+  "evidenceRefs": [
+    "obs-before-after-1",
+    "obs-before-after-2",
+    "obs-camera-movement-1",
+    "obs-camera-movement-2",
+    "obs-cutaway-1",
+    "obs-cutaway-2",
+    "obs-diagram-1",
+    "obs-diagram-2",
+    "obs-key-statistic-1",
+    "obs-key-statistic-2",
+    "obs-lower-third-1",
+    "obs-lower-third-2",
+    "obs-maps-location-1",
+    "obs-maps-location-2",
+    "obs-maps-route-claim-1",
+    "obs-maps-route-claim-2",
+    "obs-single-headline-number-1",
+    "obs-single-headline-number-2",
+    "obs-timeline-1",
+    "obs-timeline-2",
+    "obs-title-card-1",
+    "obs-title-card-2",
+    "obs-tracked-tags-1",
+    "obs-tracked-tags-2"
+  ],
+  "visualSignature": {
+    "essentialRules": [
+      {
+        "ruleId": "essential-4648bc29d2df",
+        "scope": "chapter",
+        "trigger": {
+          "event": "chapter_open",
+          "requiredFields": [
+            "structure_mechanism_or_scale_opportunity"
+          ]
+        },
+        "treatmentFamily": "3d-cutaway",
+        "candidateTreatmentIds": [
+          "designed-scene",
+          "object-3d"
+        ],
+        "fallbackTreatmentIds": [
+          "camera-rig-depth-stack",
+          "diagram"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "minSpacingMs": 18000,
+        "maxSpacingMs": null,
+        "minDurationMs": 900,
+        "cooldownGroup": "chapter-cutaway",
+        "requiredDataKinds": [
+          "media-candidate",
+          "model3d"
+        ],
+        "evidenceRefs": [
+          "obs-cutaway-1",
+          "obs-cutaway-2"
+        ],
+        "mustBeMeaningful": true,
+        "qualificationRequired": true
+      },
+      {
+        "ruleId": "essential-09ebdf8ef7ea",
+        "scope": "trigger",
+        "trigger": {
+          "event": "phase_change",
+          "requiredFields": [
+            "matching_angle",
+            "place"
+          ]
+        },
+        "treatmentFamily": "before-after",
+        "candidateTreatmentIds": [
+          "before-after-wipe"
+        ],
+        "fallbackTreatmentIds": [
+          "comparison"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "minSpacingMs": 18000,
+        "maxSpacingMs": null,
+        "minDurationMs": 900,
+        "cooldownGroup": "before-after",
+        "requiredDataKinds": [
+          "media-candidate",
+          "paired-states"
+        ],
+        "evidenceRefs": [
+          "obs-before-after-1",
+          "obs-before-after-2"
+        ],
+        "mustBeMeaningful": true,
+        "qualificationRequired": true
+      },
+      {
+        "ruleId": "essential-c2cbffd534fc",
+        "scope": "trigger",
+        "trigger": {
+          "event": "numeric_claim",
+          "requiredFields": [
+            "source",
+            "unit",
+            "value"
+          ]
+        },
+        "treatmentFamily": "data-viz",
+        "candidateTreatmentIds": [
+          "animated-bar-chart",
+          "chart",
+          "stat-callout"
+        ],
+        "fallbackTreatmentIds": [
+          "stat-callout"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "minSpacingMs": 18000,
+        "maxSpacingMs": null,
+        "minDurationMs": 900,
+        "cooldownGroup": "key-statistic",
+        "requiredDataKinds": [
+          "numeric-series",
+          "source-claim"
+        ],
+        "evidenceRefs": [
+          "obs-key-statistic-1",
+          "obs-key-statistic-2"
+        ],
+        "mustBeMeaningful": true,
+        "qualificationRequired": true
+      },
+      {
+        "ruleId": "essential-d2df63a884f0",
+        "scope": "trigger",
+        "trigger": {
+          "event": "numeric_claim",
+          "requiredFields": [
+            "single_headline",
+            "source",
+            "value"
+          ]
+        },
+        "treatmentFamily": "data-viz",
+        "candidateTreatmentIds": [
+          "count-up",
+          "stat-callout"
+        ],
+        "fallbackTreatmentIds": [
+          "stat-callout"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "minSpacingMs": 18000,
+        "maxSpacingMs": null,
+        "minDurationMs": 900,
+        "cooldownGroup": "key-statistic",
+        "requiredDataKinds": [
+          "numeric-series",
+          "source-claim"
+        ],
+        "evidenceRefs": [
+          "obs-single-headline-number-1",
+          "obs-single-headline-number-2"
+        ],
+        "mustBeMeaningful": true,
+        "qualificationRequired": true
+      },
+      {
+        "ruleId": "essential-6267d447a378",
+        "scope": "trigger",
+        "trigger": {
+          "event": "numeric_claim",
+          "requiredFields": [
+            "distance",
+            "endpoints",
+            "route"
+          ]
+        },
+        "treatmentFamily": "map",
+        "candidateTreatmentIds": [
+          "globe-corridor",
+          "map-locator",
+          "map-route"
+        ],
+        "fallbackTreatmentIds": [
+          "map-locator"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "minSpacingMs": 18000,
+        "maxSpacingMs": null,
+        "minDurationMs": 900,
+        "cooldownGroup": "location-map",
+        "requiredDataKinds": [
+          "coordinates",
+          "source-claim"
+        ],
+        "evidenceRefs": [
+          "obs-maps-route-claim-1",
+          "obs-maps-route-claim-2"
+        ],
+        "mustBeMeaningful": true,
+        "qualificationRequired": true
+      },
+      {
+        "ruleId": "essential-84eea8201858",
+        "scope": "trigger",
+        "trigger": {
+          "event": "place_change",
+          "requiredFields": [
+            "coordinates",
+            "place"
+          ]
+        },
+        "treatmentFamily": "map",
+        "candidateTreatmentIds": [
+          "globe-corridor",
+          "map-locator",
+          "map-route"
+        ],
+        "fallbackTreatmentIds": [
+          "map-locator"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "minSpacingMs": 18000,
+        "maxSpacingMs": null,
+        "minDurationMs": 900,
+        "cooldownGroup": "location-map",
+        "requiredDataKinds": [
+          "coordinates",
+          "source-claim"
+        ],
+        "evidenceRefs": [
+          "obs-maps-location-1",
+          "obs-maps-location-2"
+        ],
+        "mustBeMeaningful": true,
+        "qualificationRequired": true
+      },
+      {
+        "ruleId": "essential-3f68ff9054cb",
+        "scope": "trigger",
+        "trigger": {
+          "event": "named_entity",
+          "requiredFields": [
+            "entity",
+            "trackable"
+          ]
+        },
+        "treatmentFamily": "tracked-annotation",
+        "candidateTreatmentIds": [
+          "tracked-annotation"
+        ],
+        "fallbackTreatmentIds": [
+          "callout"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "minSpacingMs": 18000,
+        "maxSpacingMs": null,
+        "minDurationMs": 900,
+        "cooldownGroup": "tracked-tag",
+        "requiredDataKinds": [
+          "entity",
+          "media-candidate"
+        ],
+        "evidenceRefs": [
+          "obs-tracked-tags-1",
+          "obs-tracked-tags-2"
+        ],
+        "mustBeMeaningful": true,
+        "qualificationRequired": true
+      }
+    ],
+    "optionalRules": [],
+    "forbiddenRules": [],
+    "globalLimits": {
+      "maxSimultaneousTreatments": 1,
+      "maxOverlayCountPerMinute": 12,
+      "defaultMinSpacingMs": 18000
+    }
+  },
+  "fallbackPolicy": {
+    "maxDepth": 2,
+    "allowCrossFamily": false,
+    "terminalAction": "BLOCKED"
+  },
+  "blockedSignals": [
+    {
+      "signalKey": "3d-cutaway|chapter_open|designed-scene,object-3d|media-candidate,model3d",
+      "evidenceRefs": [
+        "obs-cutaway-1",
+        "obs-cutaway-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "designed-scene",
+        "object-3d",
+        "camera-rig-depth-stack",
+        "diagram"
+      ]
+    },
+    {
+      "signalKey": "before-after|phase_change|before-after-wipe|media-candidate,paired-states",
+      "evidenceRefs": [
+        "obs-before-after-1",
+        "obs-before-after-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "before-after-wipe",
+        "comparison"
+      ]
+    },
+    {
+      "signalKey": "camera-movement|named_entity|parallax-zoom,pull-back-reveal,push-in|media-candidate",
+      "evidenceRefs": [
+        "obs-camera-movement-1",
+        "obs-camera-movement-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "parallax-zoom",
+        "pull-back-reveal",
+        "push-in",
+        "still-motion"
+      ]
+    },
+    {
+      "signalKey": "data-viz|numeric_claim|animated-bar-chart,chart,stat-callout|numeric-series,source-claim",
+      "evidenceRefs": [
+        "obs-key-statistic-1",
+        "obs-key-statistic-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "animated-bar-chart",
+        "chart",
+        "stat-callout"
+      ]
+    },
+    {
+      "signalKey": "data-viz|numeric_claim|count-up,stat-callout|numeric-series,source-claim",
+      "evidenceRefs": [
+        "obs-single-headline-number-1",
+        "obs-single-headline-number-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "count-up",
+        "stat-callout"
+      ]
+    },
+    {
+      "signalKey": "diagram|mechanism_explanation|diagram|source-claim",
+      "evidenceRefs": [
+        "obs-diagram-1",
+        "obs-diagram-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "diagram",
+        "still-motion"
+      ]
+    },
+    {
+      "signalKey": "lower-third|named_entity|lt-side-rule|entity",
+      "evidenceRefs": [
+        "obs-lower-third-1",
+        "obs-lower-third-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "lt-side-rule",
+        "callout"
+      ]
+    },
+    {
+      "signalKey": "map|numeric_claim|globe-corridor,map-locator,map-route|coordinates,source-claim",
+      "evidenceRefs": [
+        "obs-maps-route-claim-1",
+        "obs-maps-route-claim-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "globe-corridor",
+        "map-locator",
+        "map-route"
+      ]
+    },
+    {
+      "signalKey": "map|place_change|globe-corridor,map-locator,map-route|coordinates,source-claim",
+      "evidenceRefs": [
+        "obs-maps-location-1",
+        "obs-maps-location-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "globe-corridor",
+        "map-locator",
+        "map-route"
+      ]
+    },
+    {
+      "signalKey": "timeline|phase_change|scroll-camera-story|chapter-boundary,source-claim",
+      "evidenceRefs": [
+        "obs-timeline-1",
+        "obs-timeline-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "scroll-camera-story",
+        "diagram"
+      ]
+    },
+    {
+      "signalKey": "title-card|chapter_open|titlecard-calm|chapter-boundary",
+      "evidenceRefs": [
+        "obs-title-card-1",
+        "obs-title-card-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "titlecard-calm",
+        "diagram"
+      ]
+    },
+    {
+      "signalKey": "tracked-annotation|named_entity|tracked-annotation|entity,media-candidate",
+      "evidenceRefs": [
+        "obs-tracked-tags-1",
+        "obs-tracked-tags-2"
+      ],
+      "reason": "CAPABILITY_UNAVAILABLE",
+      "treatmentIds": [
+        "tracked-annotation",
+        "callout"
+      ]
+    }
+  ]
+}
