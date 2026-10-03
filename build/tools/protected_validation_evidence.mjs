@@ -20,7 +20,8 @@ export function sha256(value) {
 
 export function protectedSuiteOutputEvidence(output) {
   const rows = String(output || "").split(/\r?\n/).flatMap(line => {
-    const match = line.trim().match(/^(PASS|FAIL)\s+(\S+)/);
+    // Only the hardening runner's per-test rows ("PASS name 1.23s") count; tests may print their own PASS sub-check lines.
+    const match = line.trim().match(/^(PASS|FAIL)\s+(\S+)\s+\d+(?:\.\d+)?s(?:\s|$)/);
     return match ? [{status: match[1], test: match[2]}] : [];
   });
   return {outputSha256: sha256(rows), outputLineCount: rows.length, outputRows: rows};

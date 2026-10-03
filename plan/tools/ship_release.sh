@@ -159,7 +159,7 @@ fi
 chash="$(cd "$channel" && node -e 'import("./build/tools/lib/engine_tree.mjs").then(m=>console.log(m.computeEngineTreeHash(process.cwd()).hash))')"
 [ "$chash" = "$hash" ] || { say "channel engine tree $chash != $hash (reset drifted engine-owned files)"; exit 5; }
 step_started_ms="$(clock_ms)"; step_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
-if adopt_output="$(cd "$channel" && PRODUCTION_AGENT=agent npm.cmd run mode -- --adopt-release --episode "$episode" 2>&1)"; then
+if adopt_output="$(cd "$channel" && PRODUCTION_AGENT=agent node build/tools/production_mode.mjs --adopt-release --episode "$episode" 2>&1)"; then
   printf '%s\n' "$adopt_output" | tail -1
   record_release_step adopt "$step_started_ms" "$step_started_at" completed
 else
