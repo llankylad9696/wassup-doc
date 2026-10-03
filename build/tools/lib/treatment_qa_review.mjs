@@ -23,8 +23,7 @@ function blocked({treatmentId, qaProfile, errorClass, reason, contactSheet, cont
     contactSheetSha256,
     qaProfileSha256,
     reviewInputSha256,
-    retryCount: chosen?.retryCount ?? attempts[0]?.retryCount ?? 0,
-    voteRetryCount: Math.max(0, attempts.length - 3),
+    retryCount,
     mayAccept: false,
     authoredBy: null,
   };
@@ -158,7 +157,7 @@ export async function reviewTreatmentContactSheet({
     contactSheetSha256: effectiveContactHash,
     qaProfileSha256: effectiveProfileHash,
     reviewInputSha256,
-    retryCount,
+    retryCount: 0, // replaced by the summed vote retries in the final row
     mayAccept: false,
   };
   const reviewVote = async voteIndex => {
